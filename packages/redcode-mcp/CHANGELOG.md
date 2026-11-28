@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+**Changed**
+
+- `anim_edit_info` gives a made clip's `draft`: steps the modder changed in REDcode's Edit tab or timeline and has not applied. `anim_edit` stops when there is one, since it would drop them, unless it is given `overDraft: true` after asking the modder.
+
 ## 0.7.0 (2026-11-25)
 
 The Animation Editor, lip sync and sector tools. Works with REDbridge 0.18.0, as 0.6.0.

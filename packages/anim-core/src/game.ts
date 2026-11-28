@@ -220,6 +220,11 @@ export interface AnimRecord {
    */
   edited?: string;
   edits?: unknown[];
+  /**
+   * Steps changed in REDcode's Edit tab or timeline and not applied yet (REDcode's own field): kept as they change,
+   * so closing the tab loses nothing; Apply, Undo and Redo clear it. The clip still plays `edits`.
+   */
+  draft?: unknown[];
 }
 
 /** Thrown when a clip about to be made again or replaced has EDGEfab's edits, and the caller did not allow it. */
@@ -245,7 +250,23 @@ export function recordOf(project: Project, clip: string, set = addedSet(project,
 }
 
 /** Whether a record carries edits (the Animation Editor's or EDGEfab's), which making the clip again would lose. */
-export const hasEdits = (r: AnimRecord | undefined) => !!r && (!!r.edited || (Array.isArray(r.edits) && r.edits.length > 0));
+export const hasEdits = (r: AnimRecord | undefined) => !!r && (!!r.edited || (Array.isArray(r.edits) && r.edits.length > 0) || (Array.isArray(r.draft) && r.draft.length > 0));
+
+/**
+ * Keeps a made clip's unapplied steps in its record (`draft`), or takes them out: with no steps, or steps the same
+ * as its `edits`. The clip itself is not rebuilt. False when the clip has no record.
+ */
+export function saveDraft(project: Project, clip: string, steps: EditStep[] | null | undefined, set = addedSet(project, clip)): boolean {
+  const file = path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.edgefab.json`);
+  const record = recordOf(project, clip, set);
+  if (!record) return false;
+  const same = !steps || JSON.stringify(steps) === JSON.stringify(record.edits ?? []);
+  if (same && record.draft === undefined) return true;
+  if (same) delete record.draft;
+  else record.draft = steps!;
+  fs.writeFileSync(file, JSON.stringify(record, null, 2));
+  return true;
+}
 
 /**
  * What Uthana's terms say of its output (Terms of Use 2.0.0, effective 2026-11-09, read 2026-11-22; the plan is the
@@ -427,6 +448,8 @@ export async function editClip(
   const r = await importClip(bridge, project, set, clip, glb, { rig: rig.rig });
   const edited = steps.length > 0;
   const record: AnimRecord = { ...old, anim: { ...old.anim, seconds: Math.round(report.seconds * 1000) / 1000, loop: steps.some((x) => x.step === "loop") } };
+  // Applied: the steps waiting for Apply are the clip's now (or were put aside by an Undo or Redo).
+  delete record.draft;
   if (edited) {
     record.edited = new Date().toISOString();
     record.edits = steps;

@@ -40,6 +40,7 @@
   "scripts": {
     "build": "node esbuild.mjs && tsc -p tsconfig.json --emitDeclarationOnly --declaration --noEmit false --outDir dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "check:timeline": "node scripts/check-timeline.mjs"
+    "check:timeline": "node scripts/check-timeline.mjs",
+    "check:draft": "node scripts/check-draft.mjs"
   }
 }

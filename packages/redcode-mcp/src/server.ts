@@ -468,6 +468,7 @@ tool("anim_edit_info", "A made clip's edits (REDcode's Animation Editor): its le
     seconds: made.anim.seconds,
     loop: made.anim.loop,
     steps: made.edits ?? [],
+    ...(Array.isArray(made.draft) ? { draft: made.draft, draftNote: "Steps the modder changed in REDcode's Edit tab or timeline and has not applied yet; the clip plays steps. anim_edit asks before it replaces them." } : {}),
     edited: made.edited,
     boneGroups: Object.fromEntries(anim.BoneGroups.map((g) => [g, anim.bonesOf(g, names)])),
     pinAndMoveBones: anim.IkBones,
@@ -483,11 +484,13 @@ tool("anim_edit", "Edit a made clip (REDcode's Animation Editor) and import it a
   steps: z.array(EditStepSchema).optional().describe("The whole list, replacing the clip's steps."),
   add: EditStepSchema.optional().describe("One step added at the end of the clip's steps."),
   remove: z.number().int().min(0).optional().describe("The index of a step to take out."),
+  overDraft: z.boolean().optional().describe("Edit even though the modder has unapplied steps in REDcode (anim_edit_info's draft), which this drops. Ask the modder first."),
 }, async (a, b) => {
   const project = animProject(a.project);
   const made = anim.madeClips(project).find((m) => m.name === a.clip);
   if (!made) throw new Error(`No made clip ${a.clip} in ${project.name}`);
   if ([a.steps, a.add, a.remove].filter((x) => x !== undefined).length !== 1) throw new Error("Give one of steps, add or remove");
+  if (Array.isArray(made.draft) && !a.overDraft) throw new Error(`${a.clip} has ${made.draft.length} step(s) the modder changed in REDcode and has not applied (anim_edit_info's draft), which this edit would drop. Ask the modder; pass overDraft: true to edit anyway.`);
   let steps = (made.edits ?? []) as anim.EditStep[];
   if (a.steps) steps = a.steps as anim.EditStep[];
   if (a.add) steps = [...steps, a.add as anim.EditStep];

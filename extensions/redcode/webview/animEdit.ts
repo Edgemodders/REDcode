@@ -23,6 +23,8 @@ export interface EditInfo {
   clip: string;
   seconds: number;
   steps: EditStep[];
+  /** Steps changed here or on the timeline and not applied yet, from the clip's record: the panel starts from them. */
+  draft?: EditStep[];
   edited?: string;
   canUndo: boolean;
   canRedo?: boolean;
@@ -40,6 +42,8 @@ export interface EditApi {
   info(): Promise<EditInfo | null>;
   /** The clip rebuilt from these steps; the tab then opens again on it. */
   apply(steps: EditStep[]): Promise<unknown>;
+  /** The steps not applied yet, kept in the clip's record as they change (null: none wait). */
+  draft?(steps: EditStep[] | null): void;
   /** The steps before the last Apply, put back. */
   undo(): Promise<unknown>;
   /** The last Undo taken back. */
@@ -147,7 +151,10 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
   box.hidden = true;
   box.append(el("div", "label", `Edit ${info.clip}`));
   const applied = JSON.stringify(info.steps);
-  let steps: EditStep[] = JSON.parse(applied);
+  // Steps left unapplied when the tab last closed come back from the record (the owner, 2026-11-28: save as you go).
+  let steps: EditStep[] = JSON.parse(info.draft ? JSON.stringify(info.draft) : applied);
+  /** The draft as the host has it, so only a change is sent. */
+  let sent = info.draft ? JSON.stringify(info.draft) : "null";
   let busy = false;
   /** The step clicked last, drawn yellow like the bone marker it shows (the owner's AE2 run). */
   let chosen = -1;
@@ -237,7 +244,13 @@ Click: go to its time, mark its bone, and change it in the form below`;
     const pending = dirty() && !busy;
     status.classList.toggle("editpending", pending);
     apply.classList.toggle("editready", pending);
-    if (pending) status.textContent = `Not applied yet: ${steps.length} step${steps.length === 1 ? "" : "s"} wait for Apply, which rebuilds the clip.`;
+    if (pending) status.textContent = `Not applied yet: ${steps.length} step${steps.length === 1 ? "" : "s"} wait for Apply, which rebuilds the clip. They are kept if the tab closes.`;
+    // Kept in the clip's record as they change; while a rebuild runs, its own Apply or Undo clears the record's draft.
+    const now = dirty() ? JSON.stringify(steps) : "null";
+    if (!busy && now !== sent) {
+      sent = now;
+      api.draft?.(now === "null" ? null : steps);
+    }
     view.changed?.(steps);
   };
   const run = async (what: string, job: () => Promise<unknown>) => {

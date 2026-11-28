@@ -349,6 +349,8 @@ export interface AnimMaker {
   editInfo(file: string): import("./animCommands").EditInfo | undefined;
   /** The Animation Timeline (TL2): the clip as made (no source) or an animation block's clip, as a one-clip .glb in base64. */
   clipBytes(file: string, source?: import("../../../packages/anim-core/src/index").LayerSource): Promise<string>;
+  /** Unapplied steps kept in the clip's record as they change (null: none, the applied ones stand). */
+  draft(file: string, steps: import("../../../packages/anim-core/src/index").EditStep[] | null): void;
   /** AE2: the clip rebuilt from these steps; its tab opens again on the new set. */
   edit(file: string, steps: import("../../../packages/anim-core/src/index").EditStep[]): Promise<unknown>;
   /** AE2: the steps before the last edit, put back. */
@@ -1060,6 +1062,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             // The Edit panel (AE2): only a project's made clip, in its own set.
             if (!this.animMaker || document.gamePath) return reply(m.id, null);
             return reply(m.id, this.animMaker.editInfo(document.uri.fsPath) ?? null);
+          case "animsEditDraft":
+            // The Edit tab's and the timeline's unapplied steps, kept in the clip's record so a closed tab loses nothing.
+            if (this.animMaker && !document.gamePath) this.animMaker.draft(document.uri.fsPath, m.steps ?? null);
+            return;
           case "animsEditClip":
             if (!this.animMaker || document.gamePath) throw new Error("Only a project's made clip has a timeline");
             return reply(m.id, await this.animMaker.clipBytes(document.uri.fsPath, m.source ?? undefined));

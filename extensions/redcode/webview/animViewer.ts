@@ -1199,7 +1199,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   tabRow.hidden = sideTabs.length < 2;
   // A clip just rebuilt from the Edit panel opens on Edit, where the modder left it, and an edited clip too, since its
   // steps are what it is about; a made clip's own tab opens on Clip, its words and how it was made.
-  showTab(editTab && (editInfo?.open || editInfo?.edited) ? editTab : clipTab && source.make?.from && !source.make.why ? clipTab : animsTab);
+  showTab(editTab && (editInfo?.open || editInfo?.edited || editInfo?.draft) ? editTab : clipTab && source.make?.from && !source.make.why ? clipTab : animsTab);
   const rows: HTMLElement[] = source.animations.map((a, i) => {
     const row = el("div", "part animrow");
     const fps = fpsOf(a);

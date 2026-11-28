@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, clipOnBody, editClip, editSourceGlb, footContacts, IkBones, madeClips, projectAt, readGlb, rebaseClip, rigFor, Rigs, standInGlb, suggestPins, type EditStep, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, clipOnBody, editClip, editSourceGlb, footContacts, IkBones, madeClips, projectAt, readGlb, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimMaker } from "./cr2wEditor";
 import { gamePathOfUri } from "./gameFs";
@@ -29,6 +29,8 @@ export interface EditInfo {
   clip: string;
   seconds: number;
   steps: EditStep[];
+  /** Steps changed in the Edit tab or the timeline and not applied yet, kept in the record (`draft`). */
+  draft?: EditStep[];
   edited?: string;
   canUndo: boolean;
   /** An Undo to take back (the owner's AE5 run). */
@@ -242,6 +244,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       clip: m.name,
       seconds: m.anim.seconds,
       steps: (m.edits ?? []) as EditStep[],
+      ...(Array.isArray(m.draft) ? { draft: m.draft as EditStep[] } : {}),
       edited: m.edited,
       canUndo: (history.get(m.id)?.length ?? 0) > 0,
       canRedo: (future.get(m.id)?.length ?? 0) > 0,
@@ -253,8 +256,42 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       others: madeClips(projectAt(dir)).filter((x) => x.name !== m.name && x.anim.rig.toLowerCase() === m.anim.rig.toLowerCase()).map((x) => x.name),
     };
   };
+  /**
+   * Unapplied steps waiting to be written into their clip's record, by file: a drag on the timeline changes them many
+   * times a second, so the last one is written a moment later. The timer runs in the extension, so a tab closed
+   * straight after a change still keeps it.
+   */
+  const drafts = new Map<string, { file: string; steps: EditStep[] | null; timer: ReturnType<typeof setTimeout> }>();
+  const writeDraft = (key: string, file: string, steps: EditStep[] | null) => {
+    drafts.delete(key);
+    const m = madeOf(file);
+    const dir = host.projectDir();
+    if (!m || !dir) return;
+    try {
+      saveDraft(projectAt(dir), m.name, steps, m.set);
+    } catch (e) {
+      host.deps.log.appendLine(`Animation Editor: ${m.name}'s unapplied steps were not kept: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  /** A change waiting to be written is dropped: Apply, Undo and Redo clear the draft themselves. */
+  const dropDraft = (file: string) => {
+    const key = path.resolve(file).toLowerCase();
+    const was = drafts.get(key);
+    if (was) clearTimeout(was.timer);
+    drafts.delete(key);
+  };
+  context.subscriptions.push({
+    // REDcode closing: what waits is written now.
+    dispose: () => {
+      for (const [key, d] of [...drafts]) {
+        clearTimeout(d.timer);
+        writeDraft(key, d.file, d.steps);
+      }
+    },
+  });
   /** Rebuilds the clip from its steps, then reopens its tab at it (the set on disk is new). */
   const applySteps = async (file: string, steps: EditStep[], remember: boolean) => {
+    dropDraft(file);
     const m = madeOf(file);
     if (!m) throw new Error("This file is not a made clip's own set: only made clips can be edited here for now");
     const dir = host.projectDir()!;
@@ -304,6 +341,12 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       if (!m) throw new Error("This file is not a made clip's own set");
       const bytes = await editSourceGlb(asBridge(host.deps.bridge()), projectAt(host.projectDir()!), m.name, source, { cacheDir: host.deps.cacheDir, set: m.set });
       return bytes.toString("base64");
+    },
+    draft: (file, steps) => {
+      const key = path.resolve(file).toLowerCase();
+      const was = drafts.get(key);
+      if (was) clearTimeout(was.timer);
+      drafts.set(key, { file, steps, timer: setTimeout(() => writeDraft(key, file, steps), 400) });
     },
     edit: (file, steps) => applySteps(file, steps, true),
     undo: (file) => travel(file, history, future, "Nothing to undo"),
