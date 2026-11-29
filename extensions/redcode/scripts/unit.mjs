@@ -1826,6 +1826,35 @@ await check("cr2wValues: a buffer REDbridge sends whole becomes a read-only tree
   await assert.rejects(cv.readNode(fetch, cache, "nodes.179.Data.buffer.Data.InnerNodes.570"), /No item 570/);
 });
 
+await check("a modder's report of 2026-11-29: places in metres, an entry's copies, proxies by their hide distances", async () => {
+  const cv = require("../dist/cr2wValues.js");
+  const fx = (m) => ({ $type: "FixedPoint", Bits: Math.round(m * 131072) });
+  const copy = { $type: "RenderProxyTransform", transform: { $type: "WorldTransform", Position: { $type: "WorldPosition", x: fx(-1299.93), y: fx(1212.94), z: fx(61.55) }, Orientation: { $type: "Quaternion", i: 0, j: 0, k: -0.0436193384, r: 0.999048233 } }, scale: { $type: "Vector3", X: 1, Y: 1, Z: 1 } };
+  assert.equal(cv.placePreview(fx(-1299.93)), "-1299.93 m");
+  assert.equal(cv.placePreview(copy.transform.Position), "-1299.93, 1212.94, 61.55 m");
+  assert.equal(cv.placePreview(copy), "at -1299.93, 1212.94, 61.55 m · turn 0, 0, -0.044, 0.999 · scale 1, 1, 1");
+  assert.equal(cv.placePreview({ $type: "worldInstancedMeshInnerNode", mesh: {} }), undefined, "anything else keeps its type's name");
+  assert.equal(cv.jsonChild("1541", copy).preview, cv.placePreview(copy), "a copy's row in the tree says where it stands");
+  assert.equal(cv.jsonChild("x", fx(2)).preview, "2 m");
+  // Links: an instanced entry's range of its node's transforms, so a copy's own transform can be opened.
+  const s = sectorJson();
+  s.Data.RootChunk.nodes.push({ HandleId: "3", Data: { $type: "worldInstancedMeshNode", buffer: { BufferId: "1", Data: { InnerNodes: [{ $type: "worldInstancedMeshInnerNode", mesh: depot("a.mesh") }, { $type: "worldInstancedMeshInnerNode", mesh: depot("b.mesh") }], TransformRanges: [{ transformCount: 3, transformIndex: 0 }, { transformCount: 26, transformIndex: 3 }] } }, cookedWorldTransformsBuffer: { BufferId: "2", Data: { Transforms: [] } } } });
+  const node = s.Data.RootChunk.nodes.length - 1;
+  s.Data.RootChunk.nodeData.Data.push({ ...entry(node, 50, 9), instanceIndex: 1 });
+  const links = sn.entryLinks("s", s, s.Data.RootChunk.nodeData.Data.length - 1);
+  assert.deepEqual(links.copies, { path: `nodes.${node}.Data.cookedWorldTransformsBuffer.Data.Transforms`, from: 3, count: 26 });
+  assert.equal(sn.entryLinks("s", s, 0).copies, undefined, "a thing with no copies has none");
+  // Roles: a proxy class's mesh the game never hides up close is detail; hide distances ride on each placement.
+  const wv = require("../dist/worldViewHost.js");
+  assert.equal(wv.roleOf("worldCookedGenericProxyMeshNode"), "proxy");
+  assert.equal(wv.roleOf("worldCookedGenericProxyMeshNode", true), "detail");
+  assert.equal(wv.roleOf("worldStaticOccluderMeshNode", true), "helper", "only proxies change");
+  assert.equal(wv.roleOf("worldEntityProxyMeshNode", true), "proxy", "an entity's proxy stands in for the entity, whatever its near distance");
+  const item = (index, hide) => ({ index, node: 0, kind: "worldCookedGenericProxyMeshNode", resource: "base\\a\\wall.mesh", transform: { position: [0, 0, 0], rotation: [0, 0, 0, 1] }, ...(hide ? { hide } : {}) });
+  const placed = wv.itemsToBatches("s", [item(0, { near: 54.4, far: 319.6 }), item(1, { near: 0, far: 300 }), item(2)]).meshes.get("base\\a\\wall.mesh").placements;
+  assert.deepEqual(placed.map((p) => p.hide), [{ near: 54.4, far: 319.6 }, { far: 300 }, undefined], "0 is no near distance; an older REDbridge gives none");
+});
+
 await check("sectorProps: what the selected entries and their nodes share, and the changes an edit makes", async () => {
   const sp = require("../dist/sectorProps.js");
   const cname = (v) => ({ $type: "CName", $storage: "string", $value: v });

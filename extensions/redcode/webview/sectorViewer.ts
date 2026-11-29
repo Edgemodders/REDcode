@@ -108,8 +108,8 @@ export interface SectorSource {
   load(coarser: boolean): Promise<void>;
   /** A thing was picked: its node data entry in this sector's tree, or null for another sector's or nothing. */
   picked(path: string | null): void;
-  /** Show in Tree: the tree at that path. */
-  showInTree(path: string): void;
+  /** Show in Tree: the tree at that path. copy: the copy of an instanced mesh it came from, for the entry's list of copies to mark. */
+  showInTree(path: string, copy?: number): void;
   /** The entry or entries to select at first (REDcodeApi.openSector's select). */
   /** Node data entries; an instanced mesh's copy as "<entry>.<copy>". */
   select?: number | number[] | string;
@@ -160,6 +160,8 @@ export interface LinksInfo {
   placements: number[];
   inner?: { index: number; path: string; type: string };
   files: string[];
+  /** An instanced mesh's copies: the tree path of the node's transforms, and this entry's range of them. */
+  copies?: { path: string; from: number; count: number };
   /** The thing is the opened sector's: its tree is this tab's. */
   opened: boolean;
 }
@@ -297,7 +299,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const fit = button("Frame", "Fit the view to the sector, or to the thing picked");
   const coarser = button("Coarser levels", "Also draw the coarser sectors over this one: from above, they hold what is far. Level 0 is only the near layer");
-  const culling = button("Streamed", "Show each thing only within its streaming distance of the camera, as the game does; off, everything shows");
+  const culling = button("Streamed", "Show each thing only where the game would from the camera: within its streaming distance, and by its hide distances (a stand-in mesh for distance goes when the camera is close); off, everything shows");
   const colour = el("select");
   colour.title = "Colour each mesh, or each material name";
   for (const [v, l] of [["mesh", "By mesh"], ["material", "By material"]]) {
@@ -398,7 +400,12 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
 
   let picked: string | null = null;
   /** What each placement draws, from the host's meshes: for the picked panel and its buttons. */
-  const drawnAs = new Map<string, { mesh: string; appearance?: string }>();
+  const drawnAs = new Map<string, { mesh: string; appearance?: string; hide?: { near?: number; far?: number } }>();
+  /** When the game shows a thing, from its hide distances: " · hidden closer than 54 m, farther than 320 m". */
+  const hideText = (hide?: { near?: number; far?: number }) => {
+    const parts = [hide?.near !== undefined ? `closer than ${Math.round(hide.near)} m` : "", hide?.far !== undefined ? `farther than ${Math.round(hide.far)} m` : ""].filter((x) => x);
+    return parts.length ? ` · hidden ${parts.join(", ")}` : "";
+  };
   const markerOf = new Map<string, PageMarker>();
   /** The meshes drawn so far, by game path in lower case, for By material. */
   const drawnMeshes = new Map<string, string>();
@@ -426,6 +433,12 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (cut < 0 || id.slice(0, cut).toLowerCase() !== source.sector.toLowerCase()) return null;
     const entry = id.slice(cut + 1).split(".")[0];
     return /^\d+$/.test(entry) ? `nodeData.Data.${entry}` : null;
+  };
+
+  /** Which copy of an instanced mesh an id is (#<entry>.<copy>); undefined for anything else. */
+  const copyOf = (id: string): number | undefined => {
+    const m = /#\d+\.(\d+)$/.exec(id);
+    return m ? Number(m[1]) : undefined;
   };
 
   /** A thing's sector and node data entry, from its id (<sector>#<entry>, or #<entry>.<copy> for an instanced copy). */
@@ -475,6 +488,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             );
           }
           if (l.inner) linksRow.append(linkButton(`Inner ${l.inner.index}`, `The ${l.inner.type} this entry places, in the tree`, own(l.inner.path)));
+          // One copy of an instanced mesh: where this copy stands is its own transform, not the entry's.
+          if (l.copies && copy !== undefined && Number(copy) < l.copies.count) {
+            const t = l.copies.from + Number(copy);
+            linksRow.append(linkButton(`Transform ${t}`, `Copy ${copy} of ${l.copies.count}: its place is transform ${t} of nodes[${l.node}], in the tree`, own(`${l.copies.path}.${t}`)));
+          }
           if (!l.opened && source.openAt) linksRow.append(linkButton("Open Its Sector", `${at.sector}\nOpens in its own tab with this thing picked`, openThere));
           for (const f of l.files) {
             const b = linkButton(f.slice(f.lastIndexOf("\\") + 1), `${f}\nOpen it in REDcode`, () => source.openFile?.(f).catch((e) => source.say?.(e instanceof Error ? e.message : String(e))));
@@ -515,16 +533,18 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     pickedMeta.title = "";
     if (what) {
       const name = what.mesh.slice(what.mesh.lastIndexOf("\\") + 1);
-      pickedMeta.textContent = `${name} · ${what.appearance || "default"}`;
-      pickedMeta.title = what.mesh;
+      const hides = hideText(what.hide);
+      const hideTitle = what.hide ? `\nThe game hides it ${hides.slice(" · hidden ".length)}${what.hide.near !== undefined ? " (a stand-in for distance: up close the game draws the detail in its place)" : ""}. Streamed goes by this.` : "";
+      pickedMeta.textContent = `${name} · ${what.appearance || "default"}${hides}`;
+      pickedMeta.title = `${what.mesh}${hideTitle}`;
       void meshInfo(what.mesh).then(
         (list) => {
           if (picked !== id) return;
           const look = lookOf(list, what.appearance);
           const mats = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
-          pickedMeta.textContent = `${name} · ${look?.name ?? what.appearance ?? "default"}${mats.length ? ` · ${mats.length} material${mats.length === 1 ? "" : "s"}: ${mats.join(", ")}` : ""}`;
+          pickedMeta.textContent = `${name} · ${look?.name ?? what.appearance ?? "default"}${mats.length ? ` · ${mats.length} material${mats.length === 1 ? "" : "s"}: ${mats.join(", ")}` : ""}${hides}`;
           const differs = what.appearance && look && look.name.toLowerCase() !== what.appearance.toLowerCase();
-          pickedMeta.title = `${what.mesh}\nAppearance: ${look?.name ?? "(none)"}${differs ? ` (the node names ${what.appearance})` : ""}\nPer submesh: ${(look?.chunkMaterials ?? []).map((x, i) => `${i}: ${x}`).join(", ")}`;
+          pickedMeta.title = `${what.mesh}\nAppearance: ${look?.name ?? "(none)"}${differs ? ` (the node names ${what.appearance})` : ""}\nPer submesh: ${(look?.chunkMaterials ?? []).map((x, i) => `${i}: ${x}`).join(", ")}${hideTitle}`;
         },
         () => undefined,
       );
@@ -557,12 +577,23 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     view.setHidden(isolated, "ghost");
     isolate.classList.add("on");
   };
+  /**
+   * The selection drawn. One copy of an instanced mesh alone: the entry's other copies paler round it, so the
+   * whole entry shows (a modder's ask, 2026-11-29); they are not selected, only drawn.
+   */
+  const paint = () => {
+    const only = selection.length === 1 ? selection[0] : null;
+    const entry = only ? /^(.*#\d+)\.\d+$/.exec(only)?.[1] : undefined;
+    const copies = entry ? idsOfId(entry) : [];
+    if (only && copies.length > 1) view.highlight(copies, only);
+    else view.highlight(selection, picked);
+  };
   const select = (ids: string[], current?: string | null) => {
     selection = [...new Set(ids)];
     const now = current && selection.includes(current) ? current : (selection[0] ?? null);
     picked = now;
     if (!travelling) remember(selection, now);
-    view.highlight(selection, now);
+    paint();
     if (isolated) {
       if (selection.length) applyIsolate();
       else endIsolate();
@@ -615,7 +646,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const setCurrent = (id: string) => {
     picked = id;
-    view.highlight(selection, id);
+    paint();
     shownCurrent = id;
     showCurrent();
     for (const r of rows.children) (r as HTMLElement).classList.toggle("current", (r as HTMLElement).dataset.id === id);
@@ -850,7 +881,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   nearby.className = "num ovnum";
   nearbyBox.append(document.createTextNode("Nearby"), nearby, document.createTextNode("m"));
   const helpersCheck = checkBox("Helpers", "Helpers: occluders, collision, sound, navigation, crowds, areas and light volumes take part. Off: only what the game draws");
-  const proxiesCheck = checkBox("Proxies", "Proxies: the stand-in meshes the game draws from far take part");
+  const proxiesCheck = checkBox("Proxies", "Proxies: the stand-in meshes the game draws from far take part. A proxy mesh the game never hides up close counts as detail and always takes part");
   ovControls.append(scopeSector, scopeArea, nearbyBox, helpersCheck.box, proxiesCheck.box);
   // Area: the Volume's box in the game's axes, typed or set around the camera; the same box the Volume tool draws.
   const ovArea = el("div", "ovarea");
@@ -1193,7 +1224,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (path)
       rowButton(Icons.tree, "Show in Tree: its node data entry", () => {
         setCurrent(id);
-        source.showInTree(path);
+        source.showInTree(path, copyOf(id));
       });
     if (source.showInGame && gameEntryOf(id))
       rowButton(Icons.game, "Show in Game: EDGEbuilder's camera to it in the running game", () => {
@@ -1425,7 +1456,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   });
   toTree.addEventListener("click", () => {
     const path = picked ? pathOf(picked) : null;
-    if (path) source.showInTree(path);
+    if (path) source.showInTree(path, copyOf(picked!));
   });
   toGame.addEventListener("click", () => {
     if (picked) showInGame(picked);
@@ -1598,7 +1629,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     receive(m) {
       switch (m.type) {
         case "sectorMesh":
-          for (const p of m.placements) drawnAs.set(p.id, { mesh: m.mesh, ...(p.appearance ? { appearance: p.appearance } : {}) });
+          for (const p of m.placements) drawnAs.set(p.id, { mesh: m.mesh, ...(p.appearance ? { appearance: p.appearance } : {}), ...(p.hide ? { hide: p.hide } : {}) });
           view.addMesh(m.mesh, b64(m.data), m.placements).then(
             () => {
               drawnMeshes.set(m.mesh.toLowerCase(), m.mesh);

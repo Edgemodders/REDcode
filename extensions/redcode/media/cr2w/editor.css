@@ -59,6 +59,12 @@ li.more { color: var(--cyan); cursor: pointer; }
 .refsection { margin: 16px 0 4px; padding-left: 12px; border-left: 2px solid var(--accent); }
 .refhead { display: flex; gap: 10px; align-items: baseline; margin: 0 0 6px; }
 .refhead .reftitle { color: var(--accent); font-weight: 600; }
+/* An instanced mesh's copies in a nodeData entry's grid: one line each, the one picked in 3D marked. */
+.copies .prow { grid-template-columns: 5.5em 5em 1fr auto; padding: 2px 0 2px 6px; border-left: 2px solid transparent; }
+.copies .prow.current { background: var(--vscode-list-activeSelectionBackground); color: var(--vscode-list-activeSelectionForeground, inherit); border-left-color: var(--accent); }
+.copies .copytext { font-family: var(--mono); font-size: 12px; }
+.copiesnote .link { margin-left: 4px; }
+.leaf.fixed { display: flex; gap: 6px; align-items: center; }
 .srow { display: contents; }
 .sname { font-family: var(--mono); font-size: 12px; color: var(--dim); padding-top: 3px; }
 .leaf input[type=text], .leaf select { width: 100%; min-width: 120px; box-sizing: border-box; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 2px 6px; font: inherit; font-family: var(--mono); font-size: 12px; }

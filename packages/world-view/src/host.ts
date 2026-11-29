@@ -37,6 +37,12 @@ export interface Placement {
   range?: number;
   /** The node's mesh appearance, when the sector names one: which material each submesh shows (see meshMaterials). */
   appearance?: string;
+  /**
+   * The distances at which the game hides it, in metres, when the sector keeps them (REDbridge after 0.20.0):
+   * near, closer than which it is hidden (a proxy mesh that stands in from far; 0 for none), and far, farther
+   * than which it is hidden.
+   */
+  hide?: { near?: number; far?: number };
 }
 
 /** A unique mesh of one sector: its .glb (exported once, cached) and every place the sector draws it. */
@@ -149,6 +155,16 @@ export interface SectorItem {
   instances?: { position: number[]; rotation: number[]; scale?: number[] }[] | null;
   streaming?: { primary?: number | null; secondary?: number | null } | null;
   bounds?: Box | null;
+  /** nearAutoHideDistance and forcedAutoHideDistance of what the entry places (REDbridge after 0.20.0). */
+  hide?: { near?: number | null; far?: number | null } | null;
+}
+
+/** An item's hide distances as a placement carries them: only the ones above 0. */
+function hideOf(it: SectorItem): { near?: number; far?: number } | undefined {
+  const near = it.hide?.near;
+  const far = it.hide?.far;
+  const out = { ...(typeof near === "number" && near > 0 ? { near } : {}), ...(typeof far === "number" && far > 0 ? { far } : {}) };
+  return out.near === undefined && out.far === undefined ? undefined : out;
 }
 
 /** A marker's group, from the node's class. */
@@ -179,7 +195,8 @@ export function itemsToBatches(sector: string, items: SectorItem[], kinds?: stri
       if (!batch) meshes.set(res.toLowerCase(), (batch = { mesh: res, placements: [] }));
       const list = batch.placements;
       const copies = it.instances?.length ? it.instances : undefined;
-      const extra = { ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}) };
+      const hide = hideOf(it);
+      const extra = { ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}), ...(hide ? { hide } : {}) };
       if (copies) copies.forEach((c, k) => list.push({ id: `${id}.${k}`, matrix: transformToGltf(c.position, c.rotation, c.scale), ...extra }));
       else list.push({ id, matrix: transformToGltf(it.transform.position, it.transform.rotation, it.transform.scale), ...extra });
       continue;
@@ -404,7 +421,7 @@ export type OverlapGroup = "neighbours" | "levels" | "interiors" | "exteriors" |
 
 /**
  * What a placed thing is for, by its node class: REDcode's labels, not the game's. detail: what the game draws
- * up close; proxy: a stand-in mesh for distance; helper: occluders, collision, sound, navigation, crowds, areas,
+ * up close; proxy: a stand-in mesh for distance, hidden up close; helper: occluders, collision, sound, navigation, crowds, areas,
  * light and fog volumes, never drawn as geometry; unknown: none of these, treated as detail.
  */
 export type ThingRole = "detail" | "proxy" | "helper" | "unknown";
@@ -414,10 +431,15 @@ const DetailClass = /mesh|decal|light|entity|particle|device|advertisement|destr
 /** Detail with no box of its own still counts by where it stands. */
 const ByPositionClass = /entity|decal|light|particle|device|decoration/;
 
-/** A node class's role (sector-overlaps.md, O1). Checked on game 2.5's sectors: proxies are the *Proxy* classes. */
-export function roleOf(cls: string): ThingRole {
+/**
+ * A node class's role (sector-overlaps.md, O1). Checked on game 2.5's sectors: proxies are the *Proxy* classes.
+ * shownNear: the sector says the game never hides it up close (its nearAutoHideDistance is 0), so a proxy class's
+ * mesh is the only geometry there and counts as detail (a modder's report, 2026-11-29).
+ */
+export function roleOf(cls: string, shownNear = false): ThingRole {
   const c = cls.toLowerCase();
-  if (c.includes("proxy")) return "proxy";
+  // An entity's proxy stands in for the entity itself, which the game swaps by distance another way: always a proxy.
+  if (c.includes("proxy")) return shownNear && !c.includes("entityproxy") ? "detail" : "proxy";
   if (HelperClass.test(c)) return "helper";
   if (DetailClass.test(c)) return "detail";
   return "unknown";
@@ -516,13 +538,15 @@ export interface OverlapOptions {
 const GroupOrder: OverlapGroup[] = ["neighbours", "levels", "interiors", "exteriors", "other", "global"];
 
 /**
- * A sector's things, kept per sector in the cache (version 2: 1 kept boxes and positions only). Per thing i:
+ * A sector's things, kept per sector in the cache (version 3: 1 kept boxes and positions only, 2 no hide
+ * distances). hide: REDbridge gave hide distances, so the shownNear flag can be trusted. Per thing i:
  * e[i] its node data entry, c[i] its class (an index into classes), r[i] its file (an index into resources, -1
  * for none), f[i] flags (ThingFlag), and six numbers at b[6i]: its box, or its position twice when it has none.
  * A number that is not one (NaN or infinite in REDbridge's answer) is stored as null.
  */
 interface ThingTable {
-  v: 2;
+  v: 3;
+  hide?: boolean;
   classes: string[];
   resources: string[];
   e: number[];
@@ -539,6 +563,8 @@ const ThingFlag = {
   origin: 2,
   /** REDbridge read its copies (an instanced mesh's group): its box covers them all. */
   copies: 4,
+  /** The sector says the game never hides it up close: its nearAutoHideDistance is 0. */
+  shownNear: 8,
 } as const;
 
 /** Larger than this on any side, a box is taken as wrong. */
@@ -547,19 +573,23 @@ const MaxBoxSide = 2000;
 const meetsBox = (a: Box, b: Box) => [0, 1, 2].every((i) => a.min[i] <= b.max[i] && a.max[i] >= b.min[i]);
 const grown = (b: Box, m: number): Box => (m ? { min: b.min.map((v) => v - m), max: b.max.map((v) => v + m) } : b);
 
-/** A sector's things, kept in cacheDir for a game sector (a project's or mod's copy is read each time). */
-async function thingTable(bridge: Bridge, ref: SectorRef, cacheDir: string | null): Promise<ThingTable> {
-  const file = cacheDir && !ref.root && !ref.archive ? path.join(cacheDir, `${createHash("sha1").update(ref.path.toLowerCase()).digest("hex").slice(0, 24)}-v2.json`) : null;
+/**
+ * A sector's things, kept in cacheDir for a game sector (a project's or mod's copy is read each time).
+ * wantHide: this REDbridge gives hide distances, so a table kept from one that did not is read again.
+ */
+async function thingTable(bridge: Bridge, ref: SectorRef, cacheDir: string | null, wantHide = false): Promise<ThingTable> {
+  const file = cacheDir && !ref.root && !ref.archive ? path.join(cacheDir, `${createHash("sha1").update(ref.path.toLowerCase()).digest("hex").slice(0, 24)}-v3.json`) : null;
   if (file) {
     try {
       const t = JSON.parse(fs.readFileSync(file, "utf8")) as ThingTable;
-      if (t.v === 2) return t;
+      if (t.v === 3 && (t.hide || !wantHide)) return t;
     } catch {
       // Not read yet.
     }
   }
   const r = await bridge.request<{ items: SectorItem[] }>("sector.nodes", { path: ref.path, bounds: true, ...(ref.archive ? { archive: ref.archive } : {}), ...(ref.root ? { root: ref.root } : {}) });
-  const out: ThingTable = { v: 2, classes: [], resources: [], e: [], c: [], r: [], f: [], b: [] };
+  // wantHide: the same REDbridge gave another sector hide distances, so a sector with none has none to give.
+  const out: ThingTable = { v: 3, ...(wantHide ? { hide: true } : {}), classes: [], resources: [], e: [], c: [], r: [], f: [], b: [] };
   const classIndex = new Map<string, number>();
   const resourceIndex = new Map<string, number>();
   const indexIn = (map: Map<string, number>, list: string[], s: string) => {
@@ -577,7 +607,8 @@ async function thingTable(bridge: Bridge, ref: SectorRef, cacheDir: string | nul
     out.e.push(i.index);
     out.c.push(indexIn(classIndex, out.classes, i.kind));
     out.r.push(i.resource ? indexIn(resourceIndex, out.resources, i.resource) : -1);
-    out.f.push((i.bounds ? ThingFlag.box : 0) | (p.every((v) => v === 0) ? ThingFlag.origin : 0) | (i.instances?.length ? ThingFlag.copies : 0));
+    if (i.hide) out.hide = true;
+    out.f.push((i.bounds ? ThingFlag.box : 0) | (p.every((v) => v === 0) ? ThingFlag.origin : 0) | (i.instances?.length ? ThingFlag.copies : 0) | (i.hide?.near === 0 ? ThingFlag.shownNear : 0));
     if (i.bounds) out.b.push(...i.bounds.min.slice(0, 3).map(num), ...i.bounds.max.slice(0, 3).map(num));
     else out.b.push(...p.map(num), ...p.map(num));
   }
@@ -587,6 +618,8 @@ async function thingTable(bridge: Bridge, ref: SectorRef, cacheDir: string | nul
     const part = `${file}.${process.pid}.part`;
     fs.writeFileSync(part, JSON.stringify(out));
     fs.renameSync(part, file);
+    // The table an older version kept for this sector is read no more.
+    fs.rmSync(file.replace(/-v3\.json$/, "-v2.json"), { force: true });
   }
   return out;
 }
@@ -603,7 +636,7 @@ function thingsOf(t: ThingTable): Thing[] {
     const f = t.f[i];
     const raw = t.b.slice(i * 6, i * 6 + 6);
     const box: Box = { min: raw.slice(0, 3) as number[], max: raw.slice(3, 6) as number[] };
-    const thing: Thing = { entry: t.e[i], class: cls, role: roleOf(cls), box, ...(t.r[i] >= 0 ? { resource: t.resources[t.r[i]] } : {}), ...(f & ThingFlag.box ? {} : { byPosition: true }), ...(f & ThingFlag.copies ? { group: true } : {}) };
+    const thing: Thing = { entry: t.e[i], class: cls, role: roleOf(cls, !!(f & ThingFlag.shownNear)), box, ...(t.r[i] >= 0 ? { resource: t.resources[t.r[i]] } : {}), ...(f & ThingFlag.box ? {} : { byPosition: true }), ...(f & ThingFlag.copies ? { group: true } : {}) };
     if (raw.some((v) => typeof v !== "number")) thing.leftOut = "its box is not a number";
     else if (box.min.some((v, k) => v > box.max[k])) thing.leftOut = "its box is inside out";
     else if (box.max.some((v, k) => v - box.min[k] > MaxBoxSide)) thing.leftOut = `its box is over ${MaxBoxSide / 1000} km`;
@@ -680,7 +713,8 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
   const helpers = !!o.helpers;
   const proxies = !!o.proxies;
   const matchLimit = o.matchLimit ?? 50;
-  const mine = thingsOf(await thingTable(bridge, ref, null));
+  const ownTable = await thingTable(bridge, ref, null);
+  const mine = thingsOf(ownTable);
   const footprintThings = o.area ? [] : mine.filter((t) => !t.byPosition && takesPart(t, helpers, proxies));
   const area: Box | null = o.area ? { min: o.area.min.slice(0, 3), max: o.area.max.slice(0, 3) } : null;
   const grid = new BoxGrid(area ? [grown(area, margin)] : footprintThings.map((t) => grown(t.box, margin)));
@@ -745,7 +779,7 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
     let leftOutThere = 0;
     const matches: OverlapMatch[] = [];
     try {
-      for (const t of thingsOf(await thingTable(bridge, { path: c.s.path }, o.cacheDir))) {
+      for (const t of thingsOf(await thingTable(bridge, { path: c.s.path }, o.cacheDir, !!ownTable.hide))) {
         if (t.leftOut) leftOutThere++;
         if (!takesPart(t, helpers, proxies)) continue;
         const hit = grid.firstMeeting(t.box);

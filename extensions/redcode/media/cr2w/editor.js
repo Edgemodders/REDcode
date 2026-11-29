@@ -422,6 +422,9 @@
   let pendingSectorEntry = null;
   let pendingScriptLine = null;
 
+  /** Show in Tree came from one copy of an instanced mesh: { path, copy }, for the entry's copies section to mark. */
+  let pendingCopy = null;
+
   function renderSector() {
     return mountOnce(buildSector);
   }
@@ -458,7 +461,8 @@
         load: (coarser) => request("sectorLoad", { coarser }),
         // The Properties view follows what is picked; the tree stays where it was until Show in Tree.
         picked: (path) => { followedEntries = ""; if (path) vscode.postMessage({ type: "selected", path }); },
-        showInTree: (path) => {
+        showInTree: (path, copy) => {
+          pendingCopy = Number.isInteger(copy) ? { path, copy } : null;
           selected = path;
           mode = "tree";
           void render(true).then(() => revealInTree(path));
@@ -609,7 +613,10 @@
     const canExpand = child.kind !== "value" && child.kind !== "null";
     const toggle = el("span", "toggle", canExpand ? (expanded.has(path) ? "▾" : "▸") : "");
     const name = el("span", "name", child.name);
-    const preview = el("span", "preview", child.preview);
+    // A FixedPoint (a world position's x, y or z) in metres, not its type's name.
+    const fixed = child.type === "FixedPoint" && child.preview === child.type ? bitsOf(child.value) : null;
+    const preview = el("span", "preview", fixed === null ? child.preview : `${metresText(fixed)} m`);
+    if (PlaceTypes[child.type] !== undefined && child.preview === child.type) placeLater(path, child.type, preview);
     row.append(toggle, name, preview);
     row.title = `${path}\n${child.type}`;
     row.addEventListener("click", (e) => { e.stopPropagation(); void select(path); });
@@ -730,6 +737,7 @@
   /** Selects a path and shows it in the grid. silent: the selection came from another page, so do not echo it back. */
   async function select(path, force = false, silent = false) {
     if (path === selected && !force) return;
+    if (pendingCopy && pendingCopy.path !== path) pendingCopy = null;
     selected = path;
     for (const r of document.querySelectorAll("#tree .row.selected")) r.classList.remove("selected");
     const li = document.querySelector(`li[data-path="${CSS.escape(path)}"]`);
@@ -760,6 +768,13 @@
     switch (n.kind) {
       case "class": {
         const desc = await typeOf(n.type).catch(() => null);
+        // A FixedPoint picked in the tree: its value in metres above its Bits.
+        const bits = n.type === "FixedPoint" ? bitsOf({ Bits: n.children?.find((c) => c.name === "Bits")?.value }) : null;
+        if (bits !== null) {
+          const row = el("div", "prow");
+          row.append(el("span", "pname", "metres"), el("span", "ptype", "Bits ÷ 131,072"), fixedEditor(selected, bits, readOnly));
+          rows.push(row);
+        }
         for (const c of n.children) rows.push(await propertyRow(selected, c, desc?.properties?.find((p) => p.name === c.name), readOnly));
         break;
       }
@@ -790,7 +805,16 @@
     // A sector's nodeData entry: what its nodeIdx and instanceIndex point at, below its own fields (a modder's ask,
     // 2026-11-24: no scrolling between nodeData and nodes).
     if (info?.type === "worldStreamingSector" && n.kind === "class" && /^nodeData\.Data\.\d+$/.test(selected)) {
-      rows.push(...(await nodeDataRefs(n)));
+      const refs = await nodeDataRefs(n);
+      // An entry with copies: said above its own transform, which is not where the copies stand.
+      if (refs.copies) {
+        const banner = el("div", "banner copiesnote", `${refs.copies.count.toLocaleString()} ${refs.copies.count === 1 ? "copy" : "copies"}, each with its own place: this entry's transform is what they are placed from, not where they stand. `);
+        const go = el("button", "link", "Show the copies");
+        go.addEventListener("click", () => refs.copies.section.scrollIntoView({ block: "start" }));
+        banner.appendChild(go);
+        rows.unshift(banner);
+      }
+      rows.push(...refs);
     }
     } catch (e) {
       // A child fetch failed (the bridge went away, for instance): say so instead of an empty grid.
@@ -801,6 +825,8 @@
     if (mode === "texture") rows.unshift(textureStage());
     $("propsLabel").textContent = selected ? `${selected}  ·  ${n.type}` : `${n.type}`;
     grid.replaceChildren(...rows);
+    // Show in Tree on one copy of an instanced mesh: its row among the copies.
+    grid.querySelector(".copies .prow.current")?.scrollIntoView({ block: "center" });
   }
 
   // ---- texture view (CBitmapTexture) --------------------------------------------------------------
@@ -906,48 +932,159 @@
       const body = [];
       if (i !== inst) body.push(el("div", "note", `${inst} is past the ${count} inner nodes, so the first is used.`));
       for (const c of inner.children ?? []) body.push(await propertyRow(innerPath, c, null, true));
+      out.push(refSection(`${title} → InnerNodes[${i}]`, inner.type, innerPath, body));
+      // An instanced mesh's copies: the inner record's range of the node's transforms, in a section of their own,
+      // first (a modder's report, 2026-11-29: the entry's own transform is zero and the copies were far below).
       if (buf.children.some((c) => c.name === "TransformRanges") && node.children.some((c) => c.name === "cookedWorldTransformsBuffer")) {
         const range = await fetchNode(`${bufPath}.TransformRanges.${i}`);
         const from = numberOf(range, "transformIndex");
         const n = numberOf(range, "transformCount");
-        if (from !== null && n) body.push(...(await transformRows(`${nodePath}.cookedWorldTransformsBuffer.Data.Transforms`, from, n)));
+        if (from !== null && n) await copiesSection(out, `${nodePath}.cookedWorldTransformsBuffer.Data.Transforms`, from, n, `nodes[${nodeIdx}] transforms ${from}${n > 1 ? ` to ${from + n - 1}` : ""}`);
       }
-      out.push(refSection(`${title} → InnerNodes[${i}]`, inner.type, innerPath, body));
     } catch (e) {
       out.push(refSection(title, "", null, [el("div", "error", e.message)]));
     }
     return out;
   }
 
-  /** An instance's transforms, one row each: where (metres), the turn and the scale, with open. */
-  async function transformRows(listPath, from, count) {
-    const shown = Math.min(count, 20);
-    const head = el("div", "prow");
-    head.append(el("span", "pname", "transforms"), el("span", "ptype", "RenderProxyTransform"), el("span", "dim", `${count} from [${from}]${count > shown ? `, the first ${shown} shown` : ""}`));
-    const rows = [head];
-    const fixed = (v) => (v && typeof v === "object" && "Bits" in v ? Number(v.Bits) / 131072 : Number(v));
-    const f = (x, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "?");
-    for (let k = from; k < from + shown; k++) {
+  /** Puts a section with an entry's copies first in a nodeData entry's sections, and notes it for the banner. */
+  function copiesSection(out, listPath, from, count, where) {
+    const body = el("div", "copies");
+    const section = refSection(`${count.toLocaleString()} ${count === 1 ? "copy" : "copies"} → ${where}`, "", `${listPath}.${from}`, [body]);
+    out.unshift(section);
+    out.copies = { count, section };
+    const picked = pendingCopy && pendingCopy.path === selected ? pendingCopy.copy : null;
+    // A long list waits for a click past the first 100, but the picked copy always shows.
+    const fill = async (limit) => {
+      const rows = await copyRows(listPath, from, Math.min(count, limit), picked);
+      if (count > limit) {
+        const more = el("button", "more", `Show all ${count.toLocaleString()} copies`);
+        more.addEventListener("click", () => { body.replaceChildren(el("div", "note", "Reading…")); void fill(count); });
+        rows.push(more);
+      }
+      body.replaceChildren(...rows);
+      if (picked !== null) body.querySelector(".prow.current")?.scrollIntoView({ block: "center" });
+    };
+    return fill(picked !== null && picked >= 100 ? count : 100).catch((e) => body.replaceChildren(el("div", "error", e.message)));
+  }
+
+  /** Copies' transforms, one row each: its number as the 3D view names it, where (metres), the turn and the scale, with open. */
+  async function copyRows(listPath, from, count, picked) {
+    const rows = [];
+    // One read for the lot: each transform's preview is its place in words (src/cr2wValues.ts, placePreview).
+    const page = await getNode(listPath, from, count);
+    const f = (x, d = 2) => (Number.isFinite(x) ? String(Number(x.toFixed(d))) : "?");
+    // A REDbridge that walks the buffer itself (0.20.0) gives no such preview: the parts, all in one read.
+    const parts = new Map();
+    if (!(page.children?.[0]?.preview ?? "").startsWith("at ")) {
+      const paths = [];
+      for (let k = from; k < from + count; k++) paths.push(`${listPath}.${k}`, `${listPath}.${k}.transform`, `${listPath}.${k}.transform.Position`);
+      try { for (const n of await getNodes(paths)) parts.set(n.path, n); } catch { /* each row says what it lacks */ }
+    }
+    for (let k = from; k < from + count; k++) {
       const item = `${listPath}.${k}`;
       try {
-        const scale = (await getNode(item)).children?.find((c) => c.name === "scale")?.value;
-        const t = await getNode(`${item}.transform`);
-        const q = t.children?.find((c) => c.name === "Orientation")?.value;
-        const p = await getNode(`${item}.transform.Position`);
-        const at = ["x", "y", "z"].map((a) => fixed(p.children?.find((c) => c.name === a)?.value));
-        const text = `at ${at.map((x) => f(x)).join(", ")} m  ·  turn ${q ? [q.i, q.j, q.k, q.r].map((x) => f(Number(x), 3)).join(", ") : "?"}  ·  scale ${scale ? [scale.X, scale.Y, scale.Z].map((x) => f(Number(x), 3)).join(", ") : "?"}`;
+        let text = page.children?.find((c) => c.name === String(k))?.preview ?? "";
+        if (!text.startsWith("at ")) {
+          const scale = parts.get(item)?.children?.find((c) => c.name === "scale")?.value;
+          const q = parts.get(`${item}.transform`)?.children?.find((c) => c.name === "Orientation")?.value;
+          const p = parts.get(`${item}.transform.Position`);
+          if (!p) throw new Error("its transform could not be read");
+          const at = ["x", "y", "z"].map((a) => (bitsOf(p.children?.find((c) => c.name === a)?.value) ?? NaN) / FixedOne);
+          text = `at ${at.map((x) => f(x)).join(", ")} m · turn ${q ? [q.i, q.j, q.k, q.r].map((x) => f(Number(x), 3)).join(", ") : "?"} · scale ${scale ? [scale.X, scale.Y, scale.Z].map((x) => f(Number(x), 3)).join(", ") : "?"}`;
+        }
         const open = el("button", "link", "open");
+        open.title = `${item}\nThis copy's transform in the tree`;
         open.addEventListener("click", async () => { await revealInTree(item); void select(item); });
         const cell = el("span", "pvalue");
-        cell.append(el("span", "dim", text), open);
-        const row = el("div", "prow");
-        row.append(el("span", "pname", `[${k}]`), el("span", "ptype", "transform"), cell);
+        cell.append(el("span", "copytext", text), open);
+        const row = el("div", "prow" + (picked === k - from ? " current" : ""));
+        const name = el("span", "pname", `copy ${k - from}`);
+        name.title = `#${selected.slice(selected.lastIndexOf(".") + 1)}.${k - from} in the 3D view`;
+        row.append(name, el("span", "ptype", `[${k}]`), cell);
         rows.push(row);
       } catch (e) {
         rows.push(el("div", "error", `[${k}]: ${e.message}`));
       }
     }
     return rows;
+  }
+
+  // ---- world places: FixedPoint, WorldPosition, WorldTransform ---------------------------------
+  // A world position keeps x, y and z as FixedPoint: Bits, metres times 2^17. Shown and typed in metres.
+  const FixedOne = 131072;
+  const bitsOf = (v) => (v && typeof v === "object" && "Bits" in v && Number.isFinite(Number(v.Bits)) ? Number(v.Bits) : null);
+  const metresText = (bits) => String(Number((bits / FixedOne).toFixed(4)));
+
+  /** Where each kind of place keeps its WorldPosition, from its own path. */
+  const PlaceTypes = { WorldPosition: "", WorldTransform: ".Position", RenderProxyTransform: ".transform.Position" };
+  /** Tree rows waiting for their place in words: read together a moment later, one call for all that are shown. */
+  let placeQueue = [];
+  let placeTimer = null;
+  function placeLater(path, type, span) {
+    placeQueue.push({ at: `${path}${PlaceTypes[type]}`, type, span });
+    if (placeTimer) return;
+    placeTimer = setTimeout(async () => {
+      placeTimer = null;
+      const batch = placeQueue.filter((q) => q.span.isConnected);
+      placeQueue = [];
+      if (!batch.length) return;
+      try {
+        const byPath = new Map((await getNodes(batch.map((q) => q.at))).map((n) => [n.path, n]));
+        for (const q of batch) {
+          const p = byPath.get(q.at);
+          const at = ["x", "y", "z"].map((a) => bitsOf(p?.children?.find((c) => c.name === a)?.value));
+          if (at.every((b) => b !== null)) q.span.textContent = `${q.type === "WorldPosition" ? "" : "at "}${at.map((b) => String(Number((b / FixedOne).toFixed(2)))).join(", ")} m`;
+        }
+      } catch {
+        // The type's name stays.
+      }
+    }, 30);
+  }
+
+  /** A FixedPoint at a path, in metres: typing a number writes its Bits. */
+  function fixedEditor(path, bits, readOnly) {
+    const wrap = el("span", "leaf fixed");
+    const input = el("input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.className = "num";
+    const text = metresText(bits);
+    input.value = text;
+    input.title = `${path}\nBits ${bits}: a fixed-point number, metres × 131,072`;
+    const done = () => {
+      const parsed = Number(input.value);
+      if (input.value.trim() === "" || Number.isNaN(parsed)) { input.classList.add("bad"); return; }
+      input.classList.remove("bad");
+      const to = Math.round(parsed * FixedOne);
+      if (to === bits) { input.value = text; return; }
+      if (to < -2147483648 || to > 2147483647) { input.classList.add("bad"); return; }
+      void apply([{ op: "replace", path: `${path}.Bits`, value: to }], `Set ${path}`, path);
+    };
+    input.addEventListener("change", done);
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } if (e.key === "Escape") { input.value = text; } });
+    input.disabled = !!readOnly;
+    wrap.append(input, el("span", "dim", "m"));
+    return wrap;
+  }
+
+  /** A WorldPosition's x, y and z in metres, and for a WorldTransform its turn too, each edited at its own path. */
+  async function placeStruct(path, type, readOnly) {
+    const sub = el("div", "struct");
+    const line = (label, editor) => { const srow = el("div", "srow"); srow.append(el("span", "sname", label), editor); sub.appendChild(srow); };
+    const posPath = type === "WorldTransform" ? `${path}.Position` : path;
+    const p = await fetchNode(posPath);
+    for (const a of ["x", "y", "z"]) {
+      const c = p.children?.find((x) => x.name === a);
+      if (!c) continue;
+      const bits = bitsOf(c.value) ?? bitsOf({ Bits: (await fetchNode(`${posPath}.${a}`)).children?.find((x) => x.name === "Bits")?.value });
+      if (bits !== null) line(a, fixedEditor(`${posPath}.${a}`, bits, readOnly || !!p.readOnly));
+    }
+    if (type === "WorldTransform") {
+      const q = await fetchNode(`${path}.Orientation`).catch(() => null);
+      for (const c of q?.children ?? []) line(`turn ${c.name}`, await leafEditor(`${path}.Orientation.${c.name}`, c.type, c.value, readOnly || !!q.readOnly));
+    }
+    return sub;
   }
 
   async function propertyRow(parentPath, c, pdesc, readOnly) {
@@ -965,7 +1102,12 @@
         cell.appendChild(el("span", "dim", "null"));
         break;
       case "class": {
-        if (c.value && typeof c.value === "object") {
+        if (c.type === "FixedPoint" && bitsOf(c.value) !== null) {
+          cell.appendChild(fixedEditor(path, bitsOf(c.value), readOnly));
+        } else if (c.type === "WorldPosition" || c.type === "WorldTransform") {
+          // A place: its numbers here, in metres, with open for the tree.
+          try { cell.append(await placeStruct(path, c.type, readOnly), open()); } catch { cell.append(el("span", "dim", c.preview), open()); }
+        } else if (c.value && typeof c.value === "object") {
           // A small struct: its fields inline, each edited at its own path.
           const n = await fetchNode(path);
           const sub = el("div", "struct");

@@ -277,6 +277,8 @@ export interface EntryLinks {
   inner?: { index: number; path: string; type: string };
   /** The files it uses, by game path. */
   files: string[];
+  /** An instanced mesh's copies: the tree path of the node's transforms, and this entry's range of them. */
+  copies?: { path: string; from: number; count: number };
 }
 
 export function entryLinks(sector: string, json: unknown, entry: number): EntryLinks {
@@ -294,7 +296,16 @@ export function entryLinks(sector: string, json: unknown, entry: number): EntryL
   // Its files: the inner record's, then the node's own outside its buffer (a destructible's effect), not every record's.
   const files = inner ? resourcesIn(list![inner.index]) : [];
   for (const f of resourcesIn({ ...(n.json.node ?? {}), buffer: undefined })) if (!files.includes(f)) files.push(f);
-  return { entry, type: n.type, node: n.nodeIndex, nodePath: `nodes.${n.nodeIndex}`, placements, ...(inner ? { inner } : {}), files: files.slice(0, 24) };
+  // An instanced mesh's copies: the inner record's range of the node's cooked transforms (copy k is transform from + k).
+  let copies: EntryLinks["copies"];
+  const ranges = ((n.json.node?.buffer as Json | undefined)?.Data as Json | undefined)?.TransformRanges as Json[] | undefined;
+  const range = inner && Array.isArray(ranges) ? ranges[inner.index] : undefined;
+  if (range && isObject(n.json.node?.cookedWorldTransformsBuffer)) {
+    const from = Number(plainValue(range.transformIndex));
+    const count = Number(plainValue(range.transformCount));
+    if (Number.isInteger(from) && Number.isInteger(count) && count > 0) copies = { path: `nodes.${n.nodeIndex}.Data.cookedWorldTransformsBuffer.Data.Transforms`, from, count };
+  }
+  return { entry, type: n.type, node: n.nodeIndex, nodePath: `nodes.${n.nodeIndex}`, placements, ...(inner ? { inner } : {}), files: files.slice(0, 24), ...(copies ? { copies } : {}) };
 }
 
 /**

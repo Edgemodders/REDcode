@@ -91,6 +91,16 @@ Built 2026-11-26. In the package (`packages/world-view/src/host.ts`): `roleOf`, 
 
 Things with no box count **by position** only when they are entities, devices, decals, lights, particles or decorations. The only class seen at 0, 0, 0 with no copies read is `worldInstancedOccluderNode`: those are the things left out today (117 in `exterior_-3_2_0_3`). A box that is not a number, inside out or over 2 km on a side is left out too.
 
+**Proxies by their hide distances** (2026-11-29, a modder's report: many proxy meshes are the world's geometry, so the class alone is too blunt). REDbridge's `sector.nodes` gives each mesh `hide: { near, far }` (after 0.20.0; its `main`, f3b77e1): `near` is `nearAutoHideDistance`, closer than which the game hides it, `far` is `forcedAutoHideDistance`. Measured on `exterior_-6_4_0_2` (level 2): of 682 `worldCookedGenericProxyMeshNode` entries, 677 have a near distance (median 54 m; the detail's far distance has a median of 98 m, so the two cross over) and 5 have none; all 25 road proxies have 150 m; all 25 entity proxies have 0, since the game swaps an entity and its proxy another way. On `exterior_-22_7_0_0` (level 0) all 3 proxies have one. So:
+
+| Rule | Where |
+|---|---|
+| A proxy class's mesh with a near distance of 0 is **Detail**: nothing replaces it up close. An entity's proxy stays a Proxy | `roleOf(class, shownNear)`; the cache's third version keeps the flag |
+| **Streamed** hides a thing closer than its near distance and farther than its far distance, as well as out of its streaming range: from far the proxies are the world, close up the detail is | the page half's `culling: "streaming"`, `Placement.hide` |
+| The picked thing's line says both distances | `webview/sectorViewer.ts` |
+
+With an older REDbridge there are no distances: roles go by class and Streamed by the streaming range, as before. **Unverified:** that the game hides by exactly these two numbers (they are the sector's own fields; not compared with the running game), and what an entity proxy's swap distance is (`entityAttachDistance` is the likely field). O3's drawing switch can use the same numbers.
+
 **Changed from the page above:** Include proxies came forward from O3 as a **Proxies** checkbox in the tab, beside Helpers, since decision 2 keeps proxies out of searches and the matching had to know them already. O3 keeps the drawing switch. **Camera** in Area takes the box round the point the camera orbits, not the camera: a framed view's camera stands far off, often in the air. Area, typed numbers and Camera all set the Volume, so the box is drawn, its handles work, and it selects what is in it as the Volume tool does.
 
 **Measured** (REDbridge 0.19.0, `tools/probes/sector-overlaps/o1-check.mjs`):

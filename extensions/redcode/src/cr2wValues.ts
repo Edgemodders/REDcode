@@ -59,6 +59,45 @@ const isSmall = (o: Json) => {
   });
 };
 
+/** A FixedPoint's Bits are metres times 2^17 (a world position's x, y and z). */
+export const FixedOne = 131072;
+
+const isJson = (v: unknown): v is Json => v !== null && typeof v === "object" && !Array.isArray(v);
+const num = (v: unknown, digits: number) => {
+  const x = Number(v);
+  return Number.isFinite(x) ? String(Number(x.toFixed(digits))) : "?";
+};
+const metres = (v: unknown): number | undefined => (isJson(v) && "Bits" in v && Number.isFinite(Number(v.Bits)) ? Number(v.Bits) / FixedOne : undefined);
+
+/**
+ * A place read out of a value, in the words the tree shows: a FixedPoint in metres, a WorldPosition, a rotation,
+ * a scale, a WorldTransform, or a RenderProxyTransform (an instanced mesh's copy) as "at x, y, z m · turn i, j, k, r
+ * · scale x, y, z". Undefined for anything else (a modder's report, 2026-11-29: the tree showed Bits, not metres).
+ */
+export function placePreview(v: unknown): string | undefined {
+  if (!isJson(v)) return undefined;
+  const keys = Object.keys(v).filter((k) => k !== "$type");
+  const m = metres(v);
+  if (m !== undefined && keys.length === 1) return `${num(m, 3)} m`;
+  const has = (...names: string[]) => keys.length === names.length && names.every((n) => n in v);
+  if (has("x", "y", "z") && metres(v.x) !== undefined) return `${[v.x, v.y, v.z].map((a) => num(metres(a), 2)).join(", ")} m`;
+  if (has("i", "j", "k", "r")) return [v.i, v.j, v.k, v.r].map((a) => num(a, 3)).join(", ");
+  if (has("X", "Y", "Z") || has("X", "Y", "Z", "W")) return keys.map((k) => num(v[k], 3)).join(", ");
+  const position = v.Position ?? v.position;
+  const turn = v.Orientation ?? v.orientation;
+  if (keys.length === 2 && isJson(position) && isJson(turn)) {
+    const at = placePreview(position);
+    const q = placePreview(turn);
+    return at && q ? `at ${at}${at.endsWith(" m") ? "" : " m"} · turn ${q}` : undefined;
+  }
+  if (has("transform", "scale")) {
+    const t = placePreview(v.transform);
+    const s = placePreview(v.scale);
+    return t && s ? `${t} · scale ${s}` : undefined;
+  }
+  return undefined;
+}
+
 /** One child of a value's node. Big objects and arrays carry no value: their node is read when opened. */
 export function jsonChild(name: string, v: unknown): NodeChild {
   if (Array.isArray(v)) return { name, kind: "array", type: typeOf(v), preview: `${v.length.toLocaleString("en-US")} items`, count: v.length, value: null };
@@ -66,7 +105,7 @@ export function jsonChild(name: string, v: unknown): NodeChild {
     const o = v as Json;
     if ("$value" in o) return { name, kind: "value", type: String(o.$type ?? "value"), preview: JSON.stringify(o.$value), count: null, value: o };
     const type = typeOf(o);
-    return { name, kind: "class", type, preview: type, count: null, value: isSmall(o) ? o : null };
+    return { name, kind: "class", type, preview: placePreview(o) ?? type, count: null, value: isSmall(o) ? o : null };
   }
   if (v === null || v === undefined) return { name, kind: "null", type: "null", preview: "null", count: null, value: null };
   return { name, kind: "value", type: typeOf(v), preview: typeof v === "string" ? JSON.stringify(v) : String(v), count: null, value: v };

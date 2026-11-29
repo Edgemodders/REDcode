@@ -20,6 +20,8 @@ export interface PagePlacement {
   range?: number;
   /** The node's mesh appearance: which material each submesh shows, once setMaterials has named them. */
   appearance?: string;
+  /** The distances at which the game hides it (the host half's Placement.hide): culling "streaming" goes by them too. */
+  hide?: { near?: number; far?: number };
 }
 
 /** A mesh appearance as the host half's meshMaterials reads it: the material named per submesh index. */
@@ -246,9 +248,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   const visible = (record: MeshRecord, i: number) => {
     const p = record.placements[i];
     if (hidden.has(p.id) || ghosted.has(p.id) || replaced.has(p.id)) return false;
-    if (opts.culling !== "streaming" || p.range === undefined || p.range === null) return true;
-    record.boxes[i].getCenter(centre);
-    return centre.distanceTo(camPos) <= p.range;
+    if (opts.culling !== "streaming" || ((p.range === undefined || p.range === null) && !p.hide)) return true;
+    const d = record.boxes[i].getCenter(centre).distanceTo(camPos);
+    // As the game: out of its streaming range, a proxy closer than it shows from, a mesh farther than it shows to.
+    if (p.range !== undefined && p.range !== null && d > p.range) return false;
+    return !(p.hide?.near !== undefined && d < p.hide.near) && !(p.hide?.far !== undefined && d > p.hide.far);
   };
 
   /** Rebuilds a mesh's instanced draws for the placements that show now. */
@@ -454,10 +458,14 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   const shownBoxes = (): [string, THREE.Box3][] => {
     const out: [string, THREE.Box3][] = [];
     const c = new THREE.Vector3();
-    const inRange = (b: THREE.Box3, range?: number) => opts.culling !== "streaming" || range === undefined || range === null || b.getCenter(c).distanceTo(camera.position) <= range;
+    const inRange = (b: THREE.Box3, range?: number, hide?: { near?: number; far?: number }) => {
+      if (opts.culling !== "streaming" || ((range === undefined || range === null) && !hide)) return true;
+      const d = b.getCenter(c).distanceTo(camera.position);
+      return !(range !== undefined && range !== null && d > range) && !(hide?.near !== undefined && d < hide.near) && !(hide?.far !== undefined && d > hide.far);
+    };
     for (const r of records.values()) {
       r.placements.forEach((p, i) => {
-        if (!hidden.has(p.id) && inRange(r.boxes[i], p.range)) out.push([p.id, r.boxes[i]]);
+        if (!hidden.has(p.id) && inRange(r.boxes[i], p.range, p.hide)) out.push([p.id, r.boxes[i]]);
       });
     }
     if (opts.markers !== false) for (const [id, m] of markers) if (!hidden.has(id) && inRange(m.box, m.marker.range)) out.push([id, m.box]);

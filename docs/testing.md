@@ -60,6 +60,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | | Not run (checked by script) |
+| [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | Not run (R1 to R3 checked in Chrome over the real REDbridge; the rest by script) |
 | [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 not run |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
@@ -1738,6 +1739,24 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 - M3: `red` again. M4: with the tab open the list stayed `red`; with it closed it opened on `default`. M5 (first pass): back on 3D the list said `red` and the sneakers were red.
 - M6 with EDGEmat main bf866d4 as a development extension, shading on EDGEmat: `red` drew red, `default` by the command dark. The command had no `white`, so it was picked in the bar's own list: grey-white with dark blocky patches on the sides (described, not judged).
 - Changed after it: the steps above say what shows without EDGEmat, and the command lists `white`.
+
+## A modder's report: copies, metres, proxies
+
+Built 2026-11-29 from a modder's report on `exterior_-6_4_0_2` (screenshots of the tree: a copy's transform as `Bits`, an instanced entry's own transform at zero, its copies far below). Checked by `npm test` (the previews, an entry's range of transforms, roles, hide distances on placements), by REDbridge's probe (hide distances on that sector: 682 proxy meshes, 677 hidden up close) and in Chrome on the editor page over the real REDbridge, both a REDbridge that walks the buffers (0.20.0) and one that does not: R1 to R3 pass there. **Not run:** in VS Code; R4 to R8 need the 3D view. R6 to R8 need a REDbridge newer than 0.20.0 (built from its `main`, f3b77e1 or later).
+
+F5 with **Run REDcode**. Open `base\worlds\03_night_city\_compiled\default\exterior_-6_4_0_2.streamingsector` from Game Assets.
+
+| # | Do | Expected |
+|---|---|---|
+| R1 | **Tree**; in the search box type `nodeData.Data.2579`, Enter | Above the fields: "26 copies, each with its own place…" with **Show the copies**. Below the fields, first: **26 copies → nodes[251] transforms 1541 to 1566**, one line a copy: `copy 0`, `[1541]`, `at -1299.93, 1212.94, 61.55 m · turn 0, 0, -0.044, 0.999 · scale 1, 1, 1`, **open**. Then the node's and the inner record's sections, as before |
+| R2 | **open** on copy 0 | The tree goes to `…Transforms.1541`. Its row and its neighbours' say `at x, y, z m`. The grid shows **transform** as x, y, z in metres with the four turn numbers, and **scale** |
+| R3 | In the tree open transform, Position, and click `x` | The row says `-1299.9252 m`. The grid shows **metres** above **Bits** |
+| R4 | **3D**; pick one copy of a mesh that has several (the canopy pieces round -1310, 1210; its id ends `.<number>`) | The picked copy in the selection colour, the entry's other copies paler. The list still says 1 selected |
+| R5 | In the Links row, **Transform <n>**; then back to 3D, pick a copy again and **Show in Tree** | Transform: the tree at that copy's own transform. Show in Tree: the entry, with that copy's line marked in the copies section and scrolled into view |
+| R6 | Pick a proxy mesh (By mesh; a `…_mproxy.mesh`, or `plastic_fence_v1.mesh`) | The line under the view ends "· hidden closer than <n> m, farther than <n> m"; its tooltip says what that means |
+| R7 | **Streamed** on; fly close to the proxy, then away | Close, the proxy goes; away, it comes back and the detail meshes near it go beyond their own far distance. Off: everything shows |
+| R8 | **Overlaps**, Proxies off, search; **Copy Diagnostics** | The first search reads each sector again (a progress line, about a minute and a half). The footprint counts 5 more things than before this change: the proxy meshes with a near distance of 0 |
+| R9 | A project's copy of the sector (**Add to Project**), **Tree**, a copy's transform, type a new x in metres, Enter, save, open 3D | The copy stands at the new place. Needs REDbridge 0.20.0 or newer (it walks the buffer); on an older one the field is read-only |
 
 ## Sector overlaps O1
 
