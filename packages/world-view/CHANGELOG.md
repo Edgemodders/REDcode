@@ -11,7 +11,7 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 **New**
 
 - `roleOf(class)`: detail, proxy, helper or unknown, by node class. `roleOf(class, shownNear)`: a proxy class's mesh the game never hides up close is detail (an entity's proxy stays a proxy).
-- `Placement.hide` (`{ near, far }`, metres) when REDbridge's `sector.nodes` gives hide distances (after 0.20.0): the page half's `culling: "streaming"` hides a placement closer than `near` and farther than `far`, as well as out of its streaming range.
+- `Placement.hide` (`{ near, far }`, metres) when REDbridge's `sector.nodes` gives hide distances (0.21.0): the page half's `culling: "streaming"` hides a placement closer than `near` and farther than `far`, as well as out of its streaming range.
 - `findOverlaps` keeps its per-sector tables in a third version (`-v3.json`), read again once: a table says whether its REDbridge gave hide distances, and one kept from a REDbridge that did not is read again by one that does.
 - The page half's `volume.set(box)` puts a box there as if drawn, with its handles.
 

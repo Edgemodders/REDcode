@@ -1742,7 +1742,7 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 
 ## A modder's report: copies, metres, proxies
 
-Built 2026-11-29 from a modder's report on `exterior_-6_4_0_2` (screenshots of the tree: a copy's transform as `Bits`, an instanced entry's own transform at zero, its copies far below). Checked by `npm test` (the previews, an entry's range of transforms, roles, hide distances on placements), by REDbridge's probe (hide distances on that sector: 682 proxy meshes, 677 hidden up close) and in Chrome on the editor page over the real REDbridge, both a REDbridge that walks the buffers (0.20.0) and one that does not: R1 to R3 pass there. **Not run:** in VS Code; R4 to R8 need the 3D view. R6 to R8 need a REDbridge newer than 0.20.0 (built from its `main`, f3b77e1 or later).
+Built 2026-11-29 from a modder's report on `exterior_-6_4_0_2` (screenshots of the tree: a copy's transform as `Bits`, an instanced entry's own transform at zero, its copies far below). Checked by `npm test` (the previews, an entry's range of transforms, roles, hide distances on placements), by REDbridge's probe (hide distances on that sector: 682 proxy meshes, 677 hidden up close) and in Chrome on the editor page over the real REDbridge, both a REDbridge that walks the buffers (0.20.0) and one that does not: R1 to R3 pass there. **Not run:** in VS Code; R4 to R8 need the 3D view. R6 to R8 need REDbridge 0.21.0 (released 2026-11-29; **REDcode: Update REDbridge**).
 
 F5 with **Run REDcode**. Open `base\worlds\03_night_city\_compiled\default\exterior_-6_4_0_2.streamingsector` from Game Assets.
 
