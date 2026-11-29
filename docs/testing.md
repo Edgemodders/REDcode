@@ -54,7 +54,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector materials (M1)](#sector-materials-m1) | By hand | C5 | 2026-11-21 | Pass (owner), all 10 steps; the fix's retest R1 to R3 passed 2026-11-22 |
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
-| [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 not run; the size selector S1 to S5 not run |
+| [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 not run; the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
 | [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Not run (checked by script) |
 | [Sector scripts](#sector-scripts) | By hand | Sector scripts | 2026-11-23 | **Passed** (owner, 2026-11-24), steps 1 to 15 with 3b and 3c, with the fixes and changes run 1 raised |
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
@@ -1545,7 +1545,7 @@ Built 2026-11-22 ([design](design/game-view.html)) against the interim helper sc
 | R1 | Run Game in Tab, click the game while it loads, press Ctrl+Alt+Backspace; again in the main menu | VS Code has the focus and a free pointer both times. The REDcode log has a line "Game in tab: released" with what was in front |
 | R2 | A tab about as tall as the game | The status line with **Play** and **Undock** shows below the game |
 
-### The size selector (built 2026-11-23, not run)
+### The size selector (built 2026-11-23, passed 2026-11-29)
 
 A **Size** list in the status line, and a fitting size for a game docked as it ran, through the `redcode` REDnode package 0.3.0 (a request file in `%LOCALAPPDATA%\REDcode`, no ask in the game; `redcode__display` for assistants). Checked by script (`npm test`: the request and its answer against a stand-in game, a size the game does not list refused). Needs REDnode running in the game. The package updates itself when the F5 window starts with the game folder set.
 
@@ -1556,6 +1556,11 @@ A **Size** list in the status line, and a fitting size for a game docked as it r
 | S3 | **Undock** with the game running | The game goes back to your own window mode and size (Borderless at the screen's size here) |
 | S4 | With the game running full screen, **Run Game in Tab** | It docks, then switches by itself to Windowed at the largest size that fits the tab |
 | S5 | Close the tab, quit the game, start it normally | Your own window mode and size |
+
+Result (the owner, 2026-11-29, told through the REDnode session): **S1 to S5 pass**, with two observations, neither fixed yet:
+
+- **A pick from Size did not always take at once.** Sometimes it took a few picks before the game drew at the chosen size. Cause unverified: REDcode's request file and REDnode's answer, the game's settings system, or the window following (REDbridge `window.*`, #22, which the REDnode session offered to look at).
+- **Closing the tab leaves the game running.** The owner expected it to close the game too. As built, closing the tab releases the game's window and leaves it running. Whether to quit the game (with a question first, since unsaved progress is lost) is the owner's choice.
 
 ## Sector scripts
 
