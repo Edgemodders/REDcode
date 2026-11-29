@@ -295,7 +295,12 @@ tool("game_stop", "Close Cyberpunk 2077: asks its window to close and, when it h
 // ---- made animations (REDcode's docs/design/animation-tools.md, AT2), over @edgemodders/anim-core ----
 
 const animCache = path.join(process.env.LOCALAPPDATA ?? os.tmpdir(), "REDcode", "mcp-cache", "anim");
-const RigSchema = z.enum(["man_base", "woman_base"]).optional().describe("The rig: man_base (default) or woman_base, the base man's and woman's rigs the game's NPC clips use.");
+const RigSchema = z
+  .enum(["man_base", "woman_base", "player_man", "player_woman"])
+  .optional()
+  .describe(
+    "Who the clip is for: man_base (default) or woman_base, the base man's and woman's rigs the game's NPC clips use, or player_man or player_woman, V's skeletons. NPC clips do not play on V: a V clip is made on the NPC rig of the same body (no second Uthana upload) and given V's control bones (IK targets, the first person camera's aim) from its body.",
+  );
 const ProjectSchema = z.string().describe("The WolvenKit project's folder (the one with the .cpmodproj).");
 
 /** The project at a folder, which must hold a .cpmodproj. */
@@ -373,7 +378,7 @@ tool("anim_add_clip", "Add a clip from a .glb already on the game's rig (bone na
   const { name } = animName(project, anim.slug(a.name ?? path.basename(a.file).replace(/\.(anims\.)?glb$/i, "")), a.again);
   const bridge = anim.asBridge(b);
   const motion = fs.readFileSync(a.file);
-  const { glb, report } = anim.fitClip(anim.readGlb(motion), await anim.referenceClip(bridge, animCache, rig), name);
+  const { glb, report } = await anim.fitFor(bridge, animCache, rig, anim.readGlb(motion), name);
   const r = await anim.addClip(bridge, project, rig, name, glb, { seconds: report.duration, overwriteEdited: a.again === "edited", license: { source: "own", note: `From ${path.basename(a.file)}, imported through redcode-mcp` } }, { motion, record: { source: "glb", file: path.basename(a.file) } });
   return madeOut(r, project, { fit: report });
 });
@@ -395,14 +400,14 @@ tool("anim_replace_clip", "Replace one of the game's own clips with a made one, 
   const rigPath = info.items?.[0]?.rig;
   if (!rigPath) throw new Error(`${a.set}: ${info.items?.[0]?.error ?? "not an animation set in the game"}`);
   const rig = anim.rigFor(rigPath);
-  if (!rig) throw new Error(`${a.set} is on ${rigPath}; made clips go on man_base or woman_base for now`);
+  if (!rig) throw new Error(`${a.set} is on ${rigPath}; made clips go on man_base, woman_base or V's skeletons for now`);
   if (a.prompt) {
     const key = await uthanaKey(b);
     const r = await anim.generate({ bridge, uthana: anim.uthana(key), key, rig, project, cacheDir: animCache, prompt: a.prompt, length: a.length, model: a.model, inPlace: a.inPlace, replace: { set: a.set, clip: a.clip } });
     return madeOut(r, project, { cost: r.cost, motionId: r.motionId, fit: r.report });
   }
   const motion = fs.readFileSync(a.file!);
-  const { glb, report } = anim.fitClip(anim.readGlb(motion), await anim.referenceClip(bridge, animCache, rig), a.clip);
+  const { glb, report } = await anim.fitFor(bridge, animCache, rig, anim.readGlb(motion), a.clip);
   const r = await anim.replaceClip(bridge, project, a.set, a.clip, glb, { motion, record: { source: "glb", file: path.basename(a.file!) } });
   return madeOut(r, project, { fit: report });
 });

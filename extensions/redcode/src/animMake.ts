@@ -74,7 +74,7 @@ export function makeRig(rigPath: string): { rig?: anim.Rig; why?: string } {
   const rig = anim.rigFor(rigPath);
   if (rig) return { rig };
   const name = rigPath.split("\\").pop() || "this file's rig";
-  return { why: `Clips are made on the base man's and woman's rigs (man_base, woman_base) for now, not on ${name}.` };
+  return { why: `Clips are made on the base man's and woman's rigs (man_base, woman_base) and V's skeletons for now, not on ${name}.` };
 }
 
 /** Closes every editor tab on a file; false when one was not closed (its unsaved changes kept). */
@@ -170,9 +170,10 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
   } else {
     onStage("fitting");
     const motion = fs.readFileSync(file!);
-    const { glb, report } = anim.fitClip(anim.readGlb(motion), await anim.referenceClip(bridge, deps.cacheDir, rig), name);
+    const { glb, report } = await anim.fitFor(bridge, deps.cacheDir, rig, anim.readGlb(motion), name);
     if (report.missingBones.length) notes.push(`${report.missingBones.length} of the rig's bones are not in the file and hold their rest pose: ${report.missingBones.slice(0, 6).join(", ")}${report.missingBones.length > 6 ? "…" : ""}`);
-    if (report.restDifference.degrees > 1) notes.push(`The file's rest pose differs from the rig's by up to ${report.restDifference.degrees.toFixed(0)} degrees (${report.restDifference.bone}): is it on the game's rig?`);
+    // V's skeleton keeps another rest pose than the NPC rig a V clip is made on, so the difference says nothing there.
+    if (!rig.madeOn && report.restDifference.degrees > 1) notes.push(`The file's rest pose differs from the rig's by up to ${report.restDifference.degrees.toFixed(0)} degrees (${report.restDifference.bone}): is it on the game's rig?`);
     onStage("importing", name);
     const source = { motion, record: { source: "glb", file: path.basename(file!), made: new Date().toISOString() } };
     result = req.replace

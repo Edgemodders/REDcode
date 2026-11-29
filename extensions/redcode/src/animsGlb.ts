@@ -97,6 +97,8 @@ const gamePathOf = (...parts: string[]) => parts.join(BS);
 const ManBase = gamePathOf("base", "characters", "base_entities", "man_base");
 const WomanBase = gamePathOf("base", "characters", "base_entities", "woman_base");
 const Bodies = gamePathOf("base", "characters", "common", "base_bodies");
+const Player = gamePathOf("base", "characters", "entities", "player");
+const PlayerBodies = gamePathOf("base", "characters", "common", "player_base_bodies");
 
 /** A base body for a rig: its mesh, and the rigs its skin is joined from. */
 export interface BaseBody {
@@ -119,6 +121,13 @@ export function baseBodyFor(rig: string): BaseBody | undefined {
   }
   if (r === gamePathOf(WomanBase, "woman_base.rig")) {
     return { mesh: gamePathOf(Bodies, "woman_average", "t0_000_wa_base__full.mesh"), rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")], label: "Base female body" };
+  }
+  // V's skeletons (Probe E, 2026-11-29): V's bodies skin to the NPC deformations rigs beside them (268 joints).
+  if (r === gamePathOf(Player, "player_man_skeleton.rig")) {
+    return { mesh: gamePathOf(PlayerBodies, "player_man_average", "t0_000_pma_base__full.mesh"), rigs: [rig, gamePathOf(ManBase, "deformations_rigs", "man_base_deformations.rig")], label: "V's male body" };
+  }
+  if (r === gamePathOf(Player, "player_woman_skeleton.rig")) {
+    return { mesh: gamePathOf(PlayerBodies, "player_female_average", "t0_000_pwa_base__full.mesh"), rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")], label: "V's female body" };
   }
   return undefined;
 }

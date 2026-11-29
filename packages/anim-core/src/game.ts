@@ -4,10 +4,11 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { applyEdits, type EditReport, type EditStep } from "./edit";
+import { applyEdits, framesOf, writeFrames, type EditReport, type EditStep } from "./edit";
 import type { LayerSource } from "./timeline";
 import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
-import { fitClip } from "./fit";
+import { fitClip, type FitOptions, type FitReport } from "./fit";
+import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
 import type { Uthana } from "./uthana";
 
 /** What anim-core needs of REDbridge: REDcode's BridgeClient has request; REDnode's kernel.bridge() has call. */
@@ -31,8 +32,13 @@ const at = (...parts: string[]) => parts.join(BS);
 
 /** A rig made clips can go on: its base body and a standing idle clip on it, the reference for the fit. */
 export interface Rig {
-  id: "man_base" | "woman_base";
+  id: "man_base" | "woman_base" | "player_man" | "player_woman";
   label: string;
+  /**
+   * For V's skeletons: the NPC rig a motion is made on (Uthana's stand-in), whose 72 bones V's skeleton has; the
+   * clip then gets V's control bones from controls.ts. NPC clips do not play on V (REDnode #47's test, 2026-11-23).
+   */
+  madeOn?: "man_base" | "woman_base";
   rig: string;
   deformations: string;
   body: string;
@@ -60,7 +66,33 @@ export const Rigs: Record<Rig["id"], Rig> = {
     // Her __01 set has only variations (warm-ups, exercises); __02 is one plain standing idle.
     referenceClip: "stand__2h_on_sides__02",
   },
+  // V (Probe E, 2026-11-29): V's skeletons, 153 nodes, the NPC rig's 72 within 1 cm and 81 control bones. The
+  // reference is V's own wave from the standing set, which both skeletons have, its first frame a plain stand; the
+  // set's other clips teach the control rig. V's bodies export skinned with the NPC deformations rigs.
+  player_man: {
+    id: "player_man",
+    label: "V (man)",
+    madeOn: "man_base",
+    rig: at("base", "characters", "entities", "player", "player_man_skeleton.rig"),
+    deformations: at("base", "characters", "base_entities", "man_base", "deformations_rigs", "man_base_deformations.rig"),
+    body: at("base", "characters", "common", "player_base_bodies", "player_man_average", "t0_000_pma_base__full.mesh"),
+    referenceSet: at("base", "animations", "player", "interactive_scene", "player_male__stand__2h_on_sides.anims"),
+    referenceClip: "stand__2h_on_sides__01__rh_hi__01",
+  },
+  player_woman: {
+    id: "player_woman",
+    label: "V (woman)",
+    madeOn: "woman_base",
+    rig: at("base", "characters", "entities", "player", "player_woman_skeleton.rig"),
+    deformations: at("base", "characters", "base_entities", "woman_base", "deformations_rigs", "woman_base_deformations.rig"),
+    body: at("base", "characters", "common", "player_base_bodies", "player_female_average", "t0_000_pwa_base__full.mesh"),
+    referenceSet: at("base", "animations", "player", "interactive_scene", "player_female__stand__2h_on_sides.anims"),
+    referenceClip: "stand__2h_on_sides__01__rh_hi__01",
+  },
 };
+
+/** The rigs a made clip can be for: the NPC rigs, then V's. */
+export const isPlayerRig = (rig: Rig) => !!rig.madeOn;
 
 /** The rig anim-core knows for a rig path, or undefined. */
 export function rigFor(rigPath: string): Rig | undefined {
@@ -121,6 +153,44 @@ export async function referenceClip(bridge: Bridge, cacheDir: string, rig: Rig):
   return clipOf(await exportGame(bridge, cacheDir, rig.referenceSet, ".anims.glb", {}, "anims"), rig.referenceClip);
 }
 
+/**
+ * V's control rig for a V rig (controls.ts), learnt from the clips of its reference set and kept beside the set's
+ * export in the cache (the cache empties when the game changes); undefined for an NPC rig.
+ */
+export async function controlRigFor(bridge: Bridge, cacheDir: string, rig: Rig): Promise<ControlRig | undefined> {
+  if (!rig.madeOn) return undefined;
+  const file = await exportGame(bridge, cacheDir, rig.referenceSet, ".anims.glb", {}, "anims");
+  const kept = `${file}.${rig.id}.controls.json`;
+  if (mtime(kept) > mtime(file)) return controlRigOf(fs.readFileSync(kept, "utf8"));
+  const all = readGlb(fs.readFileSync(file));
+  const names = (all.json.animations ?? []).map((a) => a.name ?? "").filter(Boolean);
+  const clips = names.map((n) => framesOf(clipOf(file, n))).filter((f) => f.count > 1);
+  const body = new Set((await referenceClip(bridge, cacheDir, Rigs[rig.madeOn])).json.nodes.map((n) => n.name ?? ""));
+  const controls = learnControlRig(clips, body, framesOf(clipOf(file, rig.referenceClip)));
+  fs.writeFileSync(kept, controlRigJson(controls));
+  return controls;
+}
+
+/** A clip on a V rig with its control bones worked out from its body (a clip on an NPC rig as it is). */
+export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string): Promise<Buffer> {
+  const controls = await controlRigFor(bridge, cacheDir, rig);
+  return controls ? writeFrames(applyControlRig(framesOf(readGlb(glb)), controls), name) : glb;
+}
+
+/**
+ * A motion fitted onto a rig (fit.ts) against the rig's reference clip; for V, with the control bones worked out,
+ * which the motion lacks without being missing.
+ */
+export async function fitFor(bridge: Bridge, cacheDir: string, rig: Rig, motion: Glb, name: string, options: FitOptions = {}): Promise<{ glb: Buffer; report: FitReport }> {
+  const fitted = fitClip(motion, await referenceClip(bridge, cacheDir, rig), name, options);
+  const controls = await controlRigFor(bridge, cacheDir, rig);
+  if (!controls) return fitted;
+  const ctl = new Set(controls.rules.map((r) => r.bone));
+  const glb = writeFrames(applyControlRig(framesOf(readGlb(fitted.glb)), controls), name);
+  const computed = controls.rules.filter((r) => r.pos || r.rot).length;
+  return { glb, report: { ...fitted.report, missingBones: fitted.report.missingBones.filter((b) => !ctl.has(b)), controls: { computed, held: controls.rules.length - computed } } };
+}
+
 /** The stand-in: the rig's base body skinned on the rig and its deformations rig, without materials (about 2 MB). */
 export async function standInGlb(bridge: Bridge, cacheDir: string, rig: Rig): Promise<string> {
   return exportGame(bridge, cacheDir, rig.body, ".glb", { rigs: [rig.rig, rig.deformations], meshMaterials: false }, "rigged");
@@ -139,7 +209,9 @@ export const keyFingerprint = (key: string) => crypto.createHash("sha256").updat
  * the game's bone names and rest pose). Uthana answers the same id for the same file, so a lost record costs only
  * an upload.
  */
-export async function standIn(bridge: Bridge, client: Uthana, key: string, rig: Rig, cacheDir: string, store = charactersFile()): Promise<{ id: string; uploaded: boolean }> {
+export async function standIn(bridge: Bridge, client: Uthana, key: string, forRig: Rig, cacheDir: string, store = charactersFile()): Promise<{ id: string; uploaded: boolean }> {
+  // A clip for V is made on the NPC rig V's skeleton holds: the same stand-in, no second upload.
+  const rig = forRig.madeOn ? Rigs[forRig.madeOn] : forRig;
   let known: Record<string, { id: string; at: string }> = {};
   try {
     known = JSON.parse(fs.readFileSync(store, "utf8"));
@@ -434,7 +506,7 @@ export async function editClip(
   const old = recordOf(project, clip, set);
   if (!old) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
-  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; edits work on man_base and woman_base`);
+  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; edits work on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
   const clipFile = path.join(dir, `${clip}.glb`);
   const baseFile = path.join(dir, `${clip}.base.glb`);
@@ -443,7 +515,10 @@ export async function editClip(
     fs.copyFileSync(clipFile, baseFile);
   }
   const layer = (src: LayerSource) => layerGlb(bridge, project, src, options.cacheDir);
-  const { glb, report } = await applyEdits(readGlb(fs.readFileSync(baseFile)), steps, { layer, name: clip });
+  const edited0 = await applyEdits(readGlb(fs.readFileSync(baseFile)), steps, { layer, name: clip });
+  const { report } = edited0;
+  // On V, the steps moved the body: the control bones follow it again.
+  const glb = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip) : edited0.glb;
   fs.rmSync(path.join(project.archiveDir, ...set.split(BS)), { force: true });
   const r = await importClip(bridge, project, set, clip, glb, { rig: rig.rig });
   const edited = steps.length > 0;
@@ -482,7 +557,7 @@ export async function rebaseClip(
   const old = recordOf(project, clip, set);
   if (!old) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
-  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; only man_base and woman_base clips can be edited`);
+  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; only clips on the rigs anim-core knows can be edited`);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
   const clipFile = path.join(dir, `${clip}.glb`);
   const baseFile = path.join(dir, `${clip}.base.glb`);
@@ -492,7 +567,7 @@ export async function rebaseClip(
     fs.copyFileSync(fs.existsSync(baseFile) ? baseFile : clipFile, file);
     before = { file, steps: (old.edits ?? []) as EditStep[] };
   }
-  const { glb } = fitClip(readGlb(motion), await referenceClip(bridge, options.cacheDir, rig), clip, { face: false, ground: false });
+  const { glb } = await fitFor(bridge, options.cacheDir, rig, readGlb(motion), clip, { face: false, ground: false });
   fs.writeFileSync(baseFile, glb);
   const r = await editClip(bridge, project, clip, [], { cacheDir: options.cacheDir, set });
   // What made the new start, beside where the clip came from (EDGEdir and EDGEfab skip fields they do not know).

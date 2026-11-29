@@ -65,6 +65,8 @@ export interface MeshView {
   dispose(): void;
   /** Asks for the rendered materials again, such as after EDGEmat changed one. */
   refreshMaterials(): void;
+  /** Shows the mesh's appearance of this name (matched without case); false when the mesh has none such (#38). */
+  showAppearance(name: string): boolean;
 }
 
 type Shading = "flat" | "own" | "edgemat";
@@ -114,6 +116,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
         renderer.dispose();
       },
       refreshMaterials: () => undefined,
+      showAppearance: () => false,
     };
   }
   note.remove();

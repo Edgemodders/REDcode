@@ -553,7 +553,7 @@
         initial,
         // AT2: Generate with Uthana, and clips from a .glb, as new clips or in place of the one shown.
         make: payload.make
-          ? { why: payload.make.why, game: !!payload.make.game, made: payload.make.made, from: payload.make.from, run: (make) => request("animsMake", { make }) }
+          ? { why: payload.make.why, game: !!payload.make.game, made: payload.make.made, from: payload.make.from, rigs: payload.make.rigs, rig: payload.make.rig, run: (make) => request("animsMake", { make }) }
           : undefined,
         restore: (() => { const k = keptAnimState; keptAnimState = null; return k ?? undefined; })(),
         // AE2: a made clip's edit steps (docs/design/animation-editor.md).

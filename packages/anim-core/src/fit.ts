@@ -39,6 +39,8 @@ export interface FitReport {
    * turn: the largest turn of the Root, in degrees, moved onto the hips.
    */
   travel?: { net: number; kept: number; turn: number };
+  /** For a clip on V's skeleton (game.ts fitFor): control bones worked out from the body, and held. */
+  controls?: { computed: number; held: number };
 }
 
 export interface FitOptions {

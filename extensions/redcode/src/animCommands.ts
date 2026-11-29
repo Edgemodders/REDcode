@@ -52,7 +52,7 @@ export interface EditInfo {
 export interface GenerateAnimationOptions {
   /** What the animation shows. */
   prompt: string;
-  /** "man_base" (default), "woman_base", or the rig's game path. */
+  /** "man_base" (default), "woman_base", "player_man" or "player_woman" (V), or the rig's game path. */
   rig?: string;
   /** Seconds: 4 to 10 for text-to-motion-3.0, 5 to 10 for its Lite and Mini. Default 5. */
   length?: number;
@@ -70,9 +70,9 @@ export interface GenerateAnimationOptions {
 }
 
 const rigPathOf = (rig: string | undefined) => {
-  if (!rig || rig === "man_base") return Rigs.man_base.rig;
-  if (rig === "woman_base") return Rigs.woman_base.rig;
-  return rig.toLowerCase();
+  if (!rig) return Rigs.man_base.rig;
+  const known = (Rigs as Record<string, (typeof Rigs)[keyof typeof Rigs] | undefined>)[rig];
+  return known ? known.rig : rig.toLowerCase();
 };
 
 /** A make with a notification showing its stages. */
@@ -101,7 +101,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const pickRig = async (): Promise<string | undefined> => {
     const pick = await vscode.window.showQuickPick(
       Object.values(Rigs).map((r) => ({ label: r.label, description: r.id, rig: r.rig })),
-      { title: "The rig the clip is for", placeHolder: "NPCs on the base man's or woman's rig" },
+      { title: "Who the clip is for", placeHolder: "NPCs on the base man's or woman's rig, or V (NPC clips do not play on V)" },
     );
     return pick?.rig;
   };
@@ -314,6 +314,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   };
   const maker: AnimMaker = {
     why: (rig) => (!host.projectDir() ? "Open a project first: made clips go into it." : makeRig(rig).why),
+    rigs: () => Object.values(Rigs).map((r) => ({ id: r.id, label: r.label, rig: r.rig })),
     run: async (req, onStage) => {
       if (making) throw new Error("Another clip is being made; wait for it to finish.");
       making = true;
@@ -355,7 +356,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       const m = madeOf(file);
       if (!m) throw new Error("This file is not a made clip's own set");
       const rig = rigFor(m.anim.rig);
-      if (!rig) throw new Error(`${m.name} is on ${m.anim.rig}; only man_base and woman_base clips open in Blender`);
+      if (!rig) throw new Error(`${m.name} is on ${m.anim.rig}; only clips on the base man's and woman's rigs and V's open in Blender`);
       const dir = host.projectDir()!;
       const bridge = asBridge(host.deps.bridge());
       // The clip as it plays now, on the base body, for Blender (decision 7 of docs/design/animation-timeline.md).

@@ -332,13 +332,15 @@ interface Request {
   /** animsEdit: a made clip's whole list of edit steps (docs/design/animation-editor.md, AE2). */
   steps?: import("../../../packages/anim-core/src/index").EditStep[];
   /** animsMake: what to make (docs/design/animation-tools.md, AT2); replace is the clip the view shows, by name. */
-  make?: { action: "generate" | "glb"; prompt?: string; length?: number; model?: string; inPlace?: boolean; upperBodyOnly?: boolean; asWritten?: boolean; name?: string; replace?: string };
+  make?: { action: "generate" | "glb"; prompt?: string; length?: number; model?: string; inPlace?: boolean; upperBodyOnly?: boolean; asWritten?: boolean; name?: string; replace?: string; for?: string };
 }
 
 /** Making clips in the animation view: the extension's side (src/animMake.ts), set by extension.ts. */
 export interface AnimMaker {
   /** Why making is not offered for a file on this rig, or undefined when it is. */
   why(rig: string): string | undefined;
+  /** Who a new clip can be for (anim-core's rigs, the NPCs' and V's), by id and label, and a rig's id or game path. */
+  rigs(): { id: string; label: string; rig: string }[];
   /** Makes the clip, reports each stage, and opens the result. */
   run(req: import("./animMake").MakeRequest, onStage: (stage: string, detail?: string) => void): Promise<import("./animMake").MakeResult>;
   /** The clip names of the project's made clip whose own set this file is, or undefined (then a replace makes it again). */
@@ -1017,7 +1019,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const makeWhy = this.animMaker ? this.animMaker.why(rig) : "Making clips is not available";
             const madeClip = document.gamePath ? undefined : this.animMaker?.madeClipOf(document.uri.fsPath);
             return reply(m.id, {
-              make: { why: makeWhy, game: document.gamePath !== undefined, made: madeClip, from: madeClip ? this.animMaker?.madeFromOf(document.uri.fsPath) : undefined },
+              make: {
+                why: makeWhy,
+                game: document.gamePath !== undefined,
+                made: madeClip,
+                from: madeClip ? this.animMaker?.madeFromOf(document.uri.fsPath) : undefined,
+                rigs: this.animMaker?.rigs().map(({ id, label }) => ({ id, label })),
+                rig: this.animMaker?.rigs().find((x) => x.rig === rig.toLowerCase())?.id,
+              },
               lipSync: !!this.lipSync?.isSet(this.lipSyncSetOf(document) ?? ""),
               skeleton: animsSkeleton(anims).toString("base64"),
               animations,
@@ -1057,11 +1066,13 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (!this.animMaker) throw new Error("Making clips is not available");
             const want = m.make;
             if (!want) throw new Error("Nothing to make");
-            const rig = await this.animsRig(document);
+            const setRig = await this.animsRig(document);
             const madeClip = document.gamePath ? undefined : this.animMaker.madeClipOf(document.uri.fsPath);
             const set = meshGamePath();
             // Replacing a made clip in its own set is making it again under its name; a game clip is replaced in a copy of its set.
             const replace = want.replace && !madeClip ? (set ? { set, clip: want.replace } : undefined) : undefined;
+            // A new clip is for whom the panel says (an NPC or V); a replacement stays on the set's own rig.
+            const rig = (!want.replace && want.for && this.animMaker.rigs().find((x) => x.id === want.for)?.rig) || setRig;
             if (want.replace && !madeClip && !replace) throw new Error("This file is not under a project's Archive folder or in the game, so its clips cannot be replaced");
             const result = await this.animMaker.run(
               {

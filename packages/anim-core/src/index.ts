@@ -12,3 +12,4 @@ export * from "./generate";
 export * from "./pose";
 export * from "./edit";
 export * from "./timeline";
+export * from "./controls";

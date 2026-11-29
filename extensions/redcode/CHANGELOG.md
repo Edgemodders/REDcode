@@ -6,6 +6,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 
+- **Animations for V:** the **Clip** tab's new **For** list makes a clip for an NPC (the base man or woman) or for V (man's or woman's body). The game does not play NPC clips on V, so a clip for V goes on V's own skeleton. It is made from the same Uthana motion, with V's IK targets and first person camera worked out from the body. The animation view shows it on V's own body. Playing it on V in the game waits on REDnode (https://github.com/Edgemodders/REDnode/issues/47).
 - **EDGEworld: Open Sector Here** opens the sector V stands in, in the sector view, with the thing nearest V picked: the interior when V is inside one, else the street's level 0 sector, and the project's copy when the project has one. It needs the game running with REDnode and a save loaded.
 - **Open in REDcode from the game:** REDcode's REDnode package (0.4.0) has `openSector`, so EDGEbuilder and assistants in the game can open a sector in REDcode at a node. The REDcode window last used with a project opens it.
 - **Sector layers across sectors:** with layers turned on, a sector script can run on the layers too, and select and change their things; changes in several sectors are asked about once and land in each sector's own tab, the game's sectors added to the project together.

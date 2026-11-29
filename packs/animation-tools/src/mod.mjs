@@ -22,8 +22,12 @@ const Characters = [
   { value: 'Character.LightCrowd_corpoplaza_ma', label: 'Corpo plaza man (man)', rig: 'man_base' },
   { value: 'Character.LightCrowd_corpoplaza_wa', label: 'Corpo plaza woman (woman)', rig: 'woman_base' },
   { value: 'other', label: 'Another record…', rig: '' },
-  { value: 'v', label: 'V (waits on REDnode #47)', rig: '', disabled: true },
+  // V: clips on V's own skeleton (NPC clips do not play on V: REDnode #47's test), made on the NPC rig of the same
+  // body and given V's control bones. Playing them on V waits on REDnode's call for it (#47).
+  { value: 'v_woman', label: "V (woman's body)", rig: 'player_woman', v: true },
+  { value: 'v_man', label: "V (man's body)", rig: 'player_man', v: true },
 ];
+const VWaits = "Playing on V waits on REDnode's call for it (REDnode #47). Clips made for V play in REDcode's animation view meanwhile.";
 const Models = [
   { value: 'text-to-motion-3.0', label: '3.0, $0.10/s', perSecond: 0.1, min: 4 },
   { value: 'text-to-motion-3.0-lite', label: '3.0 Lite, $0.10/s', perSecond: 0.1, min: 5 },
@@ -420,6 +424,7 @@ async function workspotFor(rig) {
 
 function spawn() {
   return step('Spawn', async () => {
+    if (character.v) throw new Error(`V is already here. ${VWaits}`);
     const record = recordOf();
     const rig = rigOf();
     if (!record || !rig) throw new Error('Pick a character (and for another record, its rig)');
@@ -531,7 +536,7 @@ function generateClip() {
       await refreshClips(made.clip);
       nameInput.set({ value: '' });
       name = '';
-      show(`Made ${made.clip}.${playWhenMade && actor ? ' Playing it…' : ' Pick it and Play.'}`, 'accent');
+      show(character.v ? `Made ${made.clip} for V. ${VWaits}` : `Made ${made.clip}.${playWhenMade && actor ? ' Playing it…' : ' Pick it and Play.'}`, 'accent');
       if (playWhenMade && actor && actor.rig === rig.id) {
         setStage('playing');
         say(`Play: ${await playClip(made.clip)}`);

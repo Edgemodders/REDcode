@@ -86,6 +86,9 @@ export interface MakeApi {
   made?: string;
   /** How that made clip was made (its record's source): prompt, model, length, upperBodyOnly, inPlace, made; or source "glb" and file. */
   from?: Record<string, unknown>;
+  /** Who a new clip can be for (anim-core's rigs: the NPCs' and V's), and the open set's, when it is one of them. */
+  rigs?: { id: string; label: string }[];
+  rig?: string;
   run(req: MakeAsk): Promise<{ clip: string; set: string; cost?: number; notes: string[] }>;
 }
 
@@ -100,6 +103,8 @@ export interface MakeAsk {
   name?: string;
   /** The clip to replace, by name: the one the view shows. */
   replace?: string;
+  /** A new clip's rig, by anim-core's id (a V clip is made on the NPC rig and given V's control bones). */
+  for?: string;
 }
 
 /** Uthana's text-to-motion models, as anim-core prices them (Uthana's docs, 2026-11-22). */
@@ -1685,6 +1690,17 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
   const asNew = choice("New Clip", "A new clip, in its own set in the project", true);
   const asReplace = choice("Replace Clip", "In place of the clip picked in the list", false);
   const replacingNow = () => asReplace.input.checked;
+  // Who a new clip is for: NPC clips do not play on V, nor V's on NPCs (REDnode #47's test), so each is made on
+  // its own skeleton. One motion serves either: a V clip is made on the NPC rig and given V's control bones.
+  const forRig = el("select");
+  forRig.title = "Who the new clip is for: an NPC on the base man's or woman's rig, or V. A replacement stays on the set's own rig";
+  for (const r of api.rigs ?? []) {
+    const o = el("option", "", `For ${r.label}`);
+    o.value = r.id;
+    forRig.appendChild(o);
+  }
+  if (api.rig && (api.rigs ?? []).some((r) => r.id === api.rig)) forRig.value = api.rig;
+  forRig.hidden = !(api.rigs ?? []).length;
 
   const generate = el("button", "on", "Generate");
   const fromGlb = el("button", "", "From a GLB…");
@@ -1713,8 +1729,8 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
   }
   box.append(target);
   if (madeLine) box.append(madeLine);
-  box.append(prompt, row(model, length, inPlace.wrap, upperBody.wrap, asWritten.wrap), row(asNew.wrap, asReplace.wrap), row(name), row(generate, fromGlb), bar, status);
-  const inputs: (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement)[] = [prompt, model, length, inPlace.input, upperBody.input, asWritten.input, name, asNew.input, asReplace.input, generate, fromGlb];
+  box.append(prompt, row(model, length, inPlace.wrap, upperBody.wrap, asWritten.wrap), row(asNew.wrap, asReplace.wrap), row(forRig, name), row(generate, fromGlb), bar, status);
+  const inputs: (HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | HTMLButtonElement)[] = [prompt, model, length, inPlace.input, upperBody.input, asWritten.input, name, forRig, asNew.input, asReplace.input, generate, fromGlb];
 
   /** A make is running: every input stays off until it ends. */
   let busy = false;
@@ -1732,7 +1748,10 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
     generate.textContent = `Generate, $${price().toFixed(2)}`;
     generate.title = "Uthana makes the motion from the words; it charges only a finished job";
     const replacing = replacingNow();
-    if (!busy) name.disabled = replacing;
+    if (!busy) {
+      name.disabled = replacing;
+      forRig.disabled = replacing;
+    }
   };
   model.addEventListener("change", () => {
     fillLengths();
@@ -1795,7 +1814,7 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
         inPlace: inPlace.input.checked,
         upperBodyOnly: upperBody.input.checked,
         ...(name.value.trim() && !replacing ? { name: name.value.trim() } : {}),
-        ...(replacing ? { replace: api.made ?? shown() } : {}),
+        ...(replacing ? { replace: api.made ?? shown() } : forRig.hidden ? {} : { for: forRig.value }),
       });
       // A name is for one clip: the next make names its own unless one is typed again.
       name.value = "";

@@ -129,6 +129,8 @@ Prompting and playing on V, as the owner asked, needs two things the NPCs do not
 
 Until both are in, the pack's **V** entry says what it waits on, and the rest works on NPCs.
 
+**Answered since (2026-11-23 and 2026-11-29):** REDnode's spike ran in the game on 2026-11-23. Way A works for the game's own player workspots, but NPC clips do not play on V, so clips for V must be on V's skeleton; the photo mode copy crashed the game. Probe E (2026-11-29, below) found that a clip made on the NPC rig converts to V's skeleton by bone name, so no second Uthana character is needed. What is left is REDnode's call to play a written workspot on V, with a third-person view to watch it (asked on #47, 2026-11-29, https://github.com/Edgemodders/REDnode/issues/47#issuecomment-7255294903; one build for REDcode and EDGEdir, its place in REDnode's order the owner's). See [AT4 as built](#at4-as-built-2026-11-29).
+
 ## Order
 
 | Step | What | Ends with |
@@ -138,7 +140,7 @@ Until both are in, the pack's **V** entry says what it waits on, and the rest wo
 | **AT2** | REDcode: Generate, Add and Replace in the animation view, the commands, the MCP tools, `uthana` in the Keys view. **Built 2026-11-22**, hand test pending | A hand test: a clip from words in REDcode, then in the game through Pack and Play and Probe D's package |
 | **AT3** | The Animation Tools pack, on NPCs: character, spawn, prompt, the clip list, play. **Built 2026-11-22**, hand test pending | A hand test in the game, with REDcode closed, then with it open |
 | **AT3r** | Its release: the zip, a GitHub release `animation-tools-v<version>` from REDcode's release workflow, and its own Nexus page, which the owner makes (the page, then its images) | After AT3's hand test passes, on the owner's go |
-| **AT4** | V: Probe E, then V in the pack once REDnode #47 lands | A clip made for V plays on V |
+| **AT4** | V: Probe E, then V in the pack once REDnode #47 lands. **REDcode's side built 2026-11-29** (clips for V made, converted, shown and listed); playing on V waits on REDnode's call | A clip made for V plays on V |
 
 Each step has its hand test in [testing](../testing.html) before the next starts.
 
@@ -205,6 +207,39 @@ Checked offline: typecheck and build; the unit checks (75); anim-core's check (2
 Checked outside the game (`packs/animation-tools/check.mjs`): the built `mod.mjs` with a stand-in `rednode` over the real REDbridge and a fake Uthana serving Probe D's motion. The window finds a REDcode project from a stand-in `project.json`; Spawn; Generate runs the whole chain (stand-in upload, job, download in place at 30 fps, fit with the hips lifted 3.1 cm, import into its own set with its record, pack, swap, workspot, play); a second Generate of the same words is `_2` and the workspot then holds both; Play of the first jumps, with no pack or swap; Stop; the woman's list is empty. Found and fixed there: the character faced away from V (a turn too many), and every Play packed and swapped again.
 
 **Unverified until the hand test:** the corpo plaza crowd records on their rigs with a written workspot; the woman's stand-in on Uthana (not uploaded yet, so its first Generate uploads it); REDnode's key window for `uthana` (it takes any service id, unnamed).
+
+## AT4 as built (2026-11-29)
+
+The owner's goal (2026-11-29): make new animations for V and play them on V in the game on demand. The owner also asked for a way to choose whether a clip is for an NPC or V, and hoped one Uthana motion could serve either. It can.
+
+### Probe E: V's skeleton, from the game's files
+
+Scripts in `tools/probes/anim-probe-e/` (read only; exports in a temp cache).
+
+| Finding | So |
+|---|---|
+| `player_man_skeleton.rig` and `player_woman_skeleton.rig` have 153 nodes. All 72 of `man_base` / `woman_base` are there, within 1 cm (0.96 cm on the man, 0.85 cm on the woman, the hips the most). Their rest rotations differ (up to 10 degrees on the feet), which does not matter for a pose made of local rotations | A clip made on the NPC rig converts to V's by bone name: the same Uthana stand-in, no second upload |
+| The other 81 nodes are the animators' control rig: hand and foot IK targets, pole vectors, hips and chest controls, the first-person camera's aim and target, the weapon IK, `arms_*_space` | They must be keyed: an NPC clip keys only 142 channels, and REDnode's test saw one throw V's first-person camera over |
+| V's own clips key all 153 nodes. A one-frame idle has 304 channels; a moving clip has 456, with scale | A converted clip keys rotation and translation on every node (304), as the one-frame idles do |
+| In V's own clips the control bones move with the body. For example, the right hand's IK target moves 56 cm in V's wave | They cannot be held still: they are worked out from the body pose |
+| Learnt from V's own standing set (`player_male__stand__2h_on_sides.anims` and `player_female__...`, which both have the wave `stand__2h_on_sides__01__rh_hi__01`): 39 control bones follow one body bone's position within 1 cm, and 43 its rotation within 2 degrees, in every frame of the set | Those follow their body bone; the rest keep the reference's local value under their parent |
+| V's own wave rebuilt from its body bones alone: the body-following bones come back within 0.34 cm. The camera's aim and target, the arm pole vectors, `arms_*_space` and the spine's aim targets come out 10 to 85 cm off on other clips | Those are aim constraints, not rigid links. **Unverified:** whether the game reads them when V plays a workspot |
+| V's bodies (`player_base_bodies\...\t0_000_pma_base__full.mesh`, `..._pwa_...`) export skinned on V's skeleton with the NPC deformations rig beside it (268 joints, 0.9 MB) | REDcode shows a V clip on V's body |
+
+### As built
+
+| Where | What |
+|---|---|
+| anim-core `src/controls.ts` | `learnControlRig` (from V's clips: which body bone each control bone follows, if any, with the reference's offset), `applyControlRig` (the control bones frame by frame from the body). No Node imports |
+| anim-core `src/game.ts` | `Rigs.player_man`, `Rigs.player_woman` ("V (man)", "V (woman)", `madeOn` the NPC rig; the reference is V's wave in V's standing set). `standIn` uploads the `madeOn` rig's stand-in. `controlRigFor` learns the rig once and keeps it beside the set's export in the cache. `fitFor` is the fit plus the control bones, used by Generate, Add, Replace, Edit in Blender and the MCP tools. `editClip` works the control bones out again after the steps |
+| REDcode's Make panel | **For**: who a new clip is for (the NPC man, the NPC woman, V (man), V (woman)). It defaults to the open set's rig and is greyed out for Replace, which stays on the set's own rig. The quick pick of the commands says that NPC clips do not play on V |
+| REDcode's animation view | V's male and female bodies on V's skeletons (`baseBodyFor`), with the NPC deformation graph for the muscles |
+| redcode-mcp | `rig` takes `player_man` and `player_woman` |
+| The pack | **V (woman's body)** and **V (man's body)** in Character: Generate makes the clip for V; Spawn and the status line say that playing on V waits on REDnode #47 |
+
+Checked: `packages/anim-core/scripts/check-v.mjs` (all pass on both skeletons, against the game: the control rig learnt in about 3 s and cached; V's own wave rebuilt within 0.34 cm; an NPC idle fitted onto V keys all 304 channels with the body's turns unchanged and the camera's aim at the head), and the pack's `check.mjs` (a clip for V's man's body made through the fake Uthana, imported by REDbridge into a set on `player_man_skeleton.rig`, 153 nodes, 304 channels, one stand-in upload for both).
+
+**Not run:** anything in VS Code; anything in the game. Playing on V needs REDnode's call (#47), and a third-person view, which REDnode says needs a spike of its own first.
 
 ## A made clip's words, and takes (the owner, 2026-11-22)
 

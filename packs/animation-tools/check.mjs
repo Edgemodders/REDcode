@@ -201,6 +201,27 @@ find("select", (n) => n.label === "Character").onChange("Character.LightCrowd_co
 await wait(50);
 console.log("woman's clips:", JSON.stringify(clipPick.options), clipPick.placeholder);
 
+// 5. V (Probe E): a clip made for V (man's body, so Probe D's man_base motion fits) goes on V's skeleton with V's
+// control bones; Spawn says V is already here and what playing on V waits on.
+find("select", (n) => n.label === "Character").onChange("v_man");
+await wait(50);
+find("input", (n) => n.label === "What it shows").onChange("a man stands relaxed, raises his right hand and waves hello");
+await press("Generate");
+console.log("V: status after generate:", statusNode.text);
+console.log("V: clips:", clipPick.options.map((o) => o.value).join(", "));
+await press("Spawn");
+console.log("V: spawn says:", logNode.lines.filter((l) => /Spawn failed/.test(l)).pop() ?? "(no failure line)");
+{
+  const vRecord = fs.readdirSync(path.join(projectDir, "source", "raw"), { recursive: true }).map(String).filter((f) => /edgefab\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(projectDir, "source", "raw", f), "utf8"))).find((r) => /player_man_skeleton/.test(r.anim.rig));
+  console.log("V: record", vRecord ? `${vRecord.name} on ${vRecord.anim.rig}` : "none on V's skeleton");
+  const vGlb = vRecord && path.join(projectDir, "source", "raw", "harnessproject", "anims", vRecord.name, `${vRecord.name}.glb`);
+  if (vGlb && fs.existsSync(vGlb)) {
+    const buf = fs.readFileSync(vGlb);
+    const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8"));
+    console.log(`V: the clip has ${json.nodes.length} nodes and ${json.animations[0].channels.length} channels`);
+  }
+}
+
 console.log("\nevents:\n  " + events.join("\n  "));
 console.log("\nuthana calls:", calls.join(" | "));
 console.log("\nlog:\n  " + logNode.lines.join("\n  "));

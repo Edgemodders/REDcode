@@ -6,6 +6,7 @@ What changed in each release of `@edgemodders/anim-core`. Changes are grouped as
 
 **New**
 
+- **Clips for V:** the rigs `player_man` and `player_woman` (V's skeletons). A V clip is made on the NPC rig of the same body (the same Uthana stand-in) and converted by bone name. V's 81 control bones (IK targets, the first person camera's aim, the weapon IK) are worked out from the body by `learnControlRig` and `applyControlRig` (`controls.ts`), learnt from V's own clips and cached. `fitFor` is the fit with them, and `editClip` works them out again after the steps. Checked by `scripts/check-v.mjs` against the game.
 - **Clips read in a page:** `parseGlb` and `framesOfData` read a clip's `.glb` from its bytes with no Node imports, so REDcode's timeline plays its blocks live; `framesOf` uses them. `editSourceGlb` gives a made clip's clip as made, or another clip a block plays.
 - **Unapplied steps in the record:** `saveDraft` keeps a made clip's steps that wait for Apply as its record's `draft` (or takes it out when they match `edits`), so REDcode's Edit tab and timeline lose nothing when the tab closes. `editClip` clears it, and `hasEdits` counts it. Checked by `npm run check:draft`.
 - A jump on the timeline counts only what a block's edge adds to the motion below it: a step already in that motion is not one.

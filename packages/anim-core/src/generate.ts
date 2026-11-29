@@ -1,8 +1,8 @@
 // From words to a clip in a project: the stand-in, Uthana's job, the download, the fit, and the import, each
 // stage reported, as REDcode's Generate panel and the Animation Tools pack show them.
 
-import { fitClip, type FitReport } from "./fit";
-import { addClip, EditedClipError, hasEdits, recordOf, referenceClip, replaceClip, slug, standIn, uthanaLicense, type AnimRecord, type Bridge, type ImportResult, type Project, type Rig } from "./game";
+import type { FitReport } from "./fit";
+import { addClip, EditedClipError, fitFor, hasEdits, recordOf, replaceClip, slug, standIn, uthanaLicense, type AnimRecord, type Bridge, type ImportResult, type Project, type Rig } from "./game";
 import { readGlb } from "./glb";
 import { cost, Models, motionIdOf, type Model, type Uthana } from "./uthana";
 
@@ -103,7 +103,7 @@ export async function generate(o: GenerateOptions): Promise<Generated> {
   const motion = await o.uthana.download(character.id, motionId, { fps: 30, inPlace: false, torsoOnly: !!o.upperBodyOnly });
 
   stage("fitting");
-  const { glb, report } = fitClip(readGlb(motion), await referenceClip(o.bridge, o.cacheDir, o.rig), clip, { inPlace: o.inPlace !== false });
+  const { glb, report } = await fitFor(o.bridge, o.cacheDir, o.rig, readGlb(motion), clip, { inPlace: o.inPlace !== false });
   if (report.missingBones.length) throw new Error(`Uthana's motion lacks ${report.missingBones.length} of the rig's bones (${report.missingBones.slice(0, 5).join(", ")}): it is not on the game's skeleton`);
 
   stage("importing", clip);
