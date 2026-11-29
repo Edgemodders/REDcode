@@ -25,9 +25,10 @@ export interface StartMessage {
   selection?: number[];
   /**
    * The layers turned on, when the modder ran on This Sector and Its Layers On (docs/design/sector-layers.md, L2):
-   * each sector's game path and its CR2W JSON. Their nodes follow the opened sector's in ctx.nodes().
+   * each sector's game path and its CR2W JSON. Their nodes follow the opened sector's in ctx.nodes(). only: the
+   * layer's node data entries the view draws (sector-overlaps.md, O2); the rest of it is not in the run.
    */
-  layers?: { sector: string; json: string }[];
+  layers?: { sector: string; json: string; only?: number[] }[];
   /** Run on Selection and the selection, by id (`<sector>#<entry>`): things of the layers too. */
   onlyIds?: string[];
   selectionIds?: string[];
@@ -88,7 +89,14 @@ async function run(m: StartMessage): Promise<RunnerMessage> {
   const changes = new Map<string, NodeChange>();
   const own = sectorNodes(m.sector, JSON.parse(fs.readFileSync(m.json, "utf8")), changes);
   // The layers' nodes after the opened sector's: each names its own sector (node.sector, node.id).
-  const all = [...own, ...(m.layers ?? []).flatMap((l) => sectorNodes(l.sector, JSON.parse(fs.readFileSync(l.json, "utf8")), changes))];
+  const all = [
+    ...own,
+    ...(m.layers ?? []).flatMap((l) => {
+      const nodes = sectorNodes(l.sector, JSON.parse(fs.readFileSync(l.json, "utf8")), changes);
+      const drawn = l.only ? new Set(l.only) : undefined;
+      return drawn ? nodes.filter((n) => drawn.has(n.entry)) : nodes;
+    }),
+  ];
   const ownId = (e: number) => `${m.sector}#${e}`;
   const ids = (entries?: number[], more?: string[]) => (entries || more ? new Set([...(entries ?? []).map(ownId), ...(more ?? [])]) : undefined);
   const only = ids(m.only, m.onlyIds);

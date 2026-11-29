@@ -139,8 +139,11 @@ export interface SectorSource {
   stopScript?(): Promise<unknown>;
   /** The Overlaps tab: the host finds the sectors whose things reach in, and sends them as it finds them. A new search stops the last. */
   overlaps?(settings?: OverlapSettings): Promise<unknown>;
-  /** The layers turned on (Ghost or Shown), by game path: the host loads them beside the opened sector. */
-  layers?(paths: string[]): Promise<unknown>;
+  /**
+   * The layers turned on (Ghost or Shown), by game path: the host loads them beside the opened sector. full: of
+   * those, the ones to draw whole; the rest draw only the things that matched (sector-overlaps.md, O2).
+   */
+  layers?(paths: string[], full?: string[]): Promise<unknown>;
   /** A layer's Open: its sector in its own tab. */
   openSector?(path: string): Promise<unknown>;
   /** Show in Game: EDGEbuilder's camera to a sector's node data entry ("focus"), or the pick sent along to it ("select"). */
@@ -838,6 +841,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const LayerOpacity = 0.3;
   const layers: OverlapLayer[] = [];
   const layerState = new Map<string, LayerState>();
+  /** Layers drawn whole (Full), by path in lower case; the others draw only their matching things. */
+  const fullLayers = new Set<string>();
   const loadingLayers = new Set<string>();
   const collapsed = new Set<string>(["global"]);
   let overlapsStarted = false;
@@ -971,7 +976,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
 
   const sendLayers = () => {
     const on = layers.filter((l) => stateOf(l.path) !== "off").map((l) => l.path);
-    source.layers?.(on).catch((e) => source.say?.(e instanceof Error ? e.message : String(e)));
+    source.layers?.(on, on.filter((p) => fullLayers.has(p.toLowerCase()))).catch((e) => source.say?.(e instanceof Error ? e.message : String(e)));
   };
   const setLayers = (list: OverlapLayer[], state: LayerState) => {
     let load = false;
@@ -994,8 +999,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const box = el("span", "laystate");
     for (const [state, label, what] of [
       ["off", "Off", "not drawn"],
-      ["ghost", "Ghost", "drawn see-through in the group's colour"],
-      ["shown", "Shown", "drawn as this sector's things are"],
+      ["ghost", "Ghost", "drawn see-through in the group's colour: the things that matched, or all of it with Full"],
+      ["shown", "Shown", "drawn as this sector's things are: the things that matched, or all of it with Full"],
     ] as [LayerState, string, string][]) {
       const b = button(label, `${label}: ${tip} ${what}`, current === state);
       b.addEventListener("click", (e) => {
@@ -1070,6 +1075,25 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         if (l.project) row.appendChild(el("span", "ovtag", "project"));
         if (l.replaces) row.appendChild(el("span", "ovtag", "PL"));
         if (loadingLayers.has(l.path.toLowerCase())) row.appendChild(el("span", "makespin"));
+        // Full: the whole sector, not only the things that matched; for this row, and only while it is on.
+        if (state !== "off") {
+          const key = l.path.toLowerCase();
+          const full = el("label", "ovfull");
+          full.title = `Full: draw the whole sector. Off, only its ${l.reach.toLocaleString()} thing${l.reach === 1 ? "" : "s"} that ${ovSettings.scope === "area" ? "are in the area" : "meet this sector's"} are drawn`;
+          const box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = fullLayers.has(key);
+          full.addEventListener("click", (e) => e.stopPropagation());
+          box.addEventListener("change", () => {
+            if (box.checked) fullLayers.add(key);
+            else fullLayers.delete(key);
+            loadingLayers.add(key);
+            sendLayers();
+            renderOverlaps();
+          });
+          full.append(box, document.createTextNode("Full"));
+          row.appendChild(full);
+        }
         row.appendChild(stateSwitch(state, "this sector", (st) => setLayers([l], st)));
         if (source.openSector) {
           const open = iconButton(Icons.open, "Open: this sector in its own tab");

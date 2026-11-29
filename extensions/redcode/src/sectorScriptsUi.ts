@@ -45,6 +45,8 @@ export interface ScriptHost {
   selectedIds?: string[];
   /** Writes a layer's CR2W JSON to a file: the project's copy (with its unsaved edits when open) or the game's. */
   layerJson?(sector: string, file: string): Promise<void>;
+  /** A layer's node data entries the view draws, when it draws only what matched (sector-overlaps.md, O2); undefined for its whole sector. */
+  layerOnly?(sector: string): number[] | undefined;
 }
 
 const PlaceLabel: Record<ScriptPlace, string> = { project: "This project", mine: "My scripts", example: "Examples" };
@@ -390,13 +392,14 @@ export class SectorScriptsUi {
     this.running.set(document, placeholder);
     try {
       await document.snapshotJson(host.bridge, json, path.join(scratch, "sector.streamingsector"));
-      const layerFiles: { sector: string; json: string }[] = [];
+      const layerFiles: { sector: string; json: string; only?: number[] }[] = [];
       for (const [i, l] of layers.entries()) {
         if (cancelled) throw new ScriptStopped();
         host.post({ type: "sectorScript", state: "running", name: s.name, done: 0, total: 0, note: `Reading the layers… ${i + 1} of ${layers.length}` });
         const file = path.join(scratch, `layer-${i}.json`);
         await host.layerJson!(l, file);
-        layerFiles.push({ sector: l, json: file });
+        const drawn = host.layerOnly?.(l);
+        layerFiles.push({ sector: l, json: file, ...(drawn ? { only: drawn } : {}) });
       }
       if (cancelled) throw new ScriptStopped();
       run = runScript({

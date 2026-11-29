@@ -60,6 +60,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | | Not run (checked by script) |
+| [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-11-29 | Not run (checked by script and by a probe against the game) |
 | [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | Not run (R1 to R3 checked in Chrome over the real REDbridge; the rest by script) |
 | [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 not run |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
@@ -1739,6 +1740,24 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 - M3: `red` again. M4: with the tab open the list stayed `red`; with it closed it opened on `default`. M5 (first pass): back on 3D the list said `red` and the sneakers were red.
 - M6 with EDGEmat main bf866d4 as a development extension, shading on EDGEmat: `red` drew red, `default` by the command dark. The command had no `white`, so it was picked in the bar's own list: grey-white with dark blocky patches on the sides (described, not judged).
 - Changed after it: the steps above say what shows without EDGEmat, and the command lists `white`.
+
+## Sector overlaps O2
+
+Built 2026-11-29 ([design](design/sector-overlaps.html), O2 as built): a layer draws only what matched. Checked by `npm test` (a layer's matching entries, a sector loaded as a list, another list reading it again, a script on what is drawn) and against the game by `tools/probes/sector-overlaps/o2-check.mjs` (114 layers of `exterior_-6_4_0_2`: 20,490 places by their matches against 146,801 whole; each layer draws exactly its matching entries). **Not run:** in VS Code; the Full checkbox has never been on a screen.
+
+F5 with **Run REDcode**. Open `base\worlds\03_night_city\_compiled\default\exterior_-6_4_0_2.streamingsector` from Game Assets, and the **Overlaps** tab; wait for the search.
+
+| # | Do | Expected |
+|---|---|---|
+| O2-1 | Note the count in the bar ("… meshes, … copies"). On `exterior_-5_4_0_2` (Neighbours, 6 beside it) click **Shown** | In a moment a few things appear beside the sector, not a whole neighbouring sector: 1 mesh copy and 5 markers on REDbridge 0.20.0's roles (the numbers shift a little with Proxies or 0.21.0). A **Full** checkbox shows on the row |
+| O2-2 | Tick **Full** | A spinner on the row, then the whole neighbour is drawn; the copies count rises by about 3,000 |
+| O2-3 | Untick **Full** | Back to the few matching things |
+| O2-4 | Open the row's Why list and click a line | Both things are selected and framed, as before |
+| O2-5 | **Ghost** on the row, then **Off** | Ghost: the same few things, see-through in the group's colour. Off: gone, and the Full checkbox with them |
+| O2-6 | Turn the Neighbours group **Shown** with its switch | Every neighbour's matching things, quickly; no whole sectors |
+| O2-7 | With layers on, tick **Proxies** above (the search runs again) | When the search ends the layers draw their new matches (more things, the proxies among them), with no click |
+| O2-8 | **Scripts**, an example that selects (Select by class or the like), **This Sector and Its Layers On** | It selects among this sector's things and the layers' drawn things only; nothing is selected that is not on screen |
+| O2-9 | **Coarser levels** on, with a coarser sector also turned on as a layer | The coarser sector is drawn whole |
 
 ## A modder's report: copies, metres, proxies
 

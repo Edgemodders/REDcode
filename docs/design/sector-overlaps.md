@@ -119,6 +119,27 @@ The first search after the update reads every candidate again for the new cache:
 - The package's loader takes a list of ids per sector (`<sector>#<entry>` or `<sector>#<entry>.<copy>`, the ids selections use). Things not on the list are not exported, so turning a layer on costs only what it draws.
 - Selecting, scripts over layers, and Add to Project work on what is drawn, as L2 does now.
 
+### O2 as built
+
+Built 2026-11-29, hand test pending (`docs/testing.md`, Sector overlaps O2).
+
+| Part | Where |
+|---|---|
+| A sector loaded as a list of its things: `SectorRef.only`, node data entries or `"<entry>.<copy>"`. The rest is neither exported nor sent. Another list for a loaded sector takes it out and reads it again | `packages/world-view/src/host.ts`: `itemsToBatches`'s `only`, `createSectorLoader` |
+| Every matching entry of a layer, not only the first 50 kept for Why: `OverlapLayer.entries` | `findOverlaps` |
+| The host keeps each layer's entries from the last search and hands them to the loader; a layer with **Full** is loaded whole. A search run again with layers on draws their new matches when it ends | `layerEntries`, `layerDrawn`, `sectorsToDraw` in `src/cr2wEditor.ts` |
+| **Full** on a layer's row, shown while the layer is on | `webview/sectorViewer.ts` |
+| A script over layers visits a layer's drawn things only (`ctx.nodes()` holds them alone) | `layers[].only` in `src/scriptRunner.ts`, `layerOnly` on the script host |
+
+**Measured** on `exterior_-6_4_0_2` (`tools/probes/sector-overlaps/o2-check.mjs`, REDbridge 0.20.0 code, Helpers and Proxies off): its 114 layers hold 23,818 meshes to export, 146,801 places and 31,044 markers when drawn whole; by their matches, 4,942 meshes, 20,490 places and 2,578 markers. The neighbour `exterior_-5_4_0_2` goes from 330 meshes and 2,976 places to 1 and 1. In every layer the things drawn are exactly its matching entries.
+
+**As it differs from the plan, and what is left:**
+
+- Matching is by node data entry, so an instanced mesh that matches is drawn with all its copies (its box is the group's). `SectorRef.only` already takes one copy; matching copy by copy can use REDbridge 0.21.0's `instanceBounds` later.
+- A coarser sector that is also a layer is drawn whole while **Coarser levels** is on.
+- A layer's matches are worked out on the game's copy of its sector. When the project has its own copy with entries added or removed, the entry numbers may not line up: use **Full** there. Unverified how often that matters.
+- Full is kept per row for as long as the tab is open, not saved.
+
 ## O3: proxies as their own layer
 
 - A **Proxies** switch, **Off**, **Ghost** or **Shown**, in the sector view's bar. It covers the opened sector and its layers.

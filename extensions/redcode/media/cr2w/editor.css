@@ -202,6 +202,8 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .ovrow .selname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
 .sectorside .ovmeta { flex: none; min-width: 2.5em; text-align: right; }
 .sectorside .ovtag { flex: none; font-size: 10px; padding: 0 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--vscode-descriptionForeground); }
+.sectorside .ovfull { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--vscode-descriptionForeground); cursor: pointer; }
+.sectorside .ovfull input { margin: 0; }
 .sectorside .laystate { display: inline-flex; flex: none; }
 .sectorside .laystate button { font-size: 11px; padding: 0 5px; border-radius: 0; margin-left: -1px; }
 .sectorside .laystate button:first-child { border-radius: 2px 0 0 2px; margin-left: 0; }

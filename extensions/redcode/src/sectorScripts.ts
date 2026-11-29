@@ -103,7 +103,7 @@ export const ScriptApi =
   "visit is called once for every node, or for the selected ones; run is called once and walks ctx.nodes() or ctx.selected() itself. Either may be async. " +
   "node: id (<sector>#<entry>), sector, entry, type, debugName, mesh, resource, appearance, position [x, y, z] (game axes), streamingDistance, get(path), set(path, value), json { node, entry }, inner (a cooked node's inner node). " +
   "ctx: select(node), deselect(node), log(...), nodes(), selected(), sector, sectors(), await game.read(path); " +
-  "run on a sector's layers too (in REDcode, This Sector and Its Layers On), nodes() holds every layer's nodes after the opened sector's, each with its own sector, and sectors() lists them; select(n) with a number picks an entry of the opened sector. " +
+  "run on a sector's layers too (in REDcode, This Sector and Its Layers On), nodes() holds every layer's nodes after the opened sector's (of a layer that draws only what matched, those things), each with its own sector, and sectors() lists them; select(n) with a number picks an entry of the opened sector. " +
   "tools.call(extension, method, ...args) and agent.request(text, nodes) work only in REDcode. " +
   "node.set only records a change: nothing is written until the modder chooses Apply in REDcode, or script_run is called with apply: true.";
 
@@ -207,7 +207,7 @@ export interface RunOptions {
   /** The view's selection at the start, for ctx.selected(); defaults to only. */
   selection?: number[];
   /** The layers turned on, each with its CR2W JSON file; and the selections by id, the layers' things too. */
-  layers?: { sector: string; json: string }[];
+  layers?: { sector: string; json: string; only?: number[] }[];
   onlyIds?: string[];
   selectionIds?: string[];
   debug?: boolean;

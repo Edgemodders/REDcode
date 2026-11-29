@@ -1733,6 +1733,75 @@ await check("sector layers: findOverlaps keeps sectors whose things reach in, in
   assert.deepEqual(calls.filter((c) => c.startsWith("sector.nodes")), ["sector.nodes own.streamingsector"]);
 });
 
+await check("sector overlaps O2: a layer's matching entries, a sector loaded as a list of its things, a script on what is drawn", async () => {
+  const box = (a, b) => ({ min: a, max: b });
+  const t = (x) => ({ position: [x, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] });
+  const mesh = (index, res, min, max, more = {}) => ({ index, node: index, kind: "worldMeshNode", resource: res, transform: t(min[0]), bounds: box(min, max), ...more });
+  const L = "layer.streamingsector";
+  const layer = [
+    mesh(0, "m\\wall.mesh", [35, 35, 35], [60, 60, 60]),
+    mesh(1, "m\\far.mesh", [80, 80, 80], [90, 90, 90]),
+    { index: 2, node: 2, kind: "worldInstancedMeshNode", resource: "m\\wall.mesh", transform: t(0), instances: [t(20), t(21), t(22)], bounds: box([15, 15, 15], [25, 25, 25]) },
+    { index: 3, node: 3, kind: "worldEntityNode", resource: "e\\lamp.ent", transform: { position: [20, 20, 20], rotation: [0, 0, 0, 1] }, bounds: null },
+    { index: 4, node: 4, kind: "worldEntityNode", resource: "e\\far.ent", transform: { position: [95, 95, 95], rotation: [0, 0, 0, 1] }, bounds: null },
+  ];
+  const sectors = [
+    { path: "own.streamingsector", kind: "exterior", level: 0, box: box([0, 0, 0], [100, 100, 100]) },
+    { path: L, kind: "exterior", level: 0, box: box([0, 0, 0], [100, 100, 100]) },
+  ];
+  const calls = [];
+  const bridge = {
+    async request(method, params) {
+      calls.push(method);
+      if (method === "sector.find") return { sectors };
+      if (method === "sector.nodes") return { items: params.path === L ? layer : [mesh(0, "m\\own.mesh", [10, 10, 10], [40, 40, 40])] };
+      if (method === "archive.extract") {
+        fs.mkdirSync(path.dirname(params.outFile), { recursive: true });
+        fs.writeFileSync(params.outFile, "mesh");
+        return {};
+      }
+      if (method === "project.export") {
+        const out = path.join(params.rawDir, path.relative(params.archiveDir, params.file)).replace(/\.mesh$/i, ".glb");
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, "glb");
+        return { ok: true };
+      }
+      throw new Error(`unexpected ${method}`);
+    },
+  };
+  // Every matching entry, not only the first few kept for Why.
+  const [found] = await wv.findOverlaps(bridge, "own.streamingsector", { cacheDir: path.join(tmp, "overlaps-o2"), matchLimit: 1 });
+  assert.deepEqual([found.path, found.reach, found.matches.length, found.entries], [L, 3, 1, [0, 2, 3]]);
+  // itemsToBatches: an entry keeps all its copies, "<entry>.<copy>" one; a mesh with no place left is not there.
+  const only = (list) => wv.itemsToBatches(L, layer, undefined, new Set(list.map(String)));
+  const a = only(found.entries);
+  assert.deepEqual([...a.meshes.keys()], ["m\\wall.mesh"]);
+  assert.deepEqual(a.meshes.get("m\\wall.mesh").placements.map((p) => p.id.split("#")[1]), ["0", "2.0", "2.1", "2.2"]);
+  assert.deepEqual(a.markers.map((m) => m.id.split("#")[1]), ["3"]);
+  assert.deepEqual(only(["2.1"]).meshes.get("m\\wall.mesh").placements.map((p) => p.id.split("#")[1]), ["2.1"]);
+  assert.equal(only([]).meshes.size + only([]).markers.length, 0, "an empty list draws nothing");
+  // The loader: only the listed things' meshes are exported; another list for the same sector reads it again.
+  const got = [];
+  const marked = [];
+  const unloaded = [];
+  const loader = wv.createSectorLoader(bridge, { cacheDir: path.join(tmp, "wvcache-o2"), onMesh: (m) => got.push(`${m.mesh}:${m.placements.length}`), onMarkers: (s, m) => marked.push(m.length), onUnload: (s) => unloaded.push(s) });
+  calls.length = 0;
+  await loader.set([{ path: L, only: found.entries }]);
+  assert.deepEqual([got, marked, calls.filter((c) => c === "project.export").length], [["m\\wall.mesh:4"], [1], 1], "m\\far.mesh is not exported");
+  await loader.set([{ path: L, only: [...found.entries].reverse() }]);
+  assert.deepEqual([unloaded, calls.filter((c) => c === "sector.nodes").length], [[], 1], "the same list in another order is the same load");
+  got.length = 0;
+  await loader.set([{ path: L }]);
+  assert.deepEqual([unloaded, got.sort(), marked], [[L], ["m\\far.mesh:1", "m\\wall.mesh:4"], [1, 2]], "Full: taken out and read whole");
+  // A script over a layer that draws only what matched visits those things alone.
+  const runner = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "scriptRunner.js");
+  const json = write("scripts/o2-own.json", JSON.stringify(sectorJson()));
+  const other = write("scripts/o2-layer.json", JSON.stringify(sectorJson()));
+  const count = write("scripts/o2-count.mjs", `export default { visit(node, ctx) { ctx.select(node); } };`);
+  const r = await ss.runScript({ runner, script: count, sector: "a", json, layers: [{ sector: "b", json: other, only: [1] }] }).result;
+  assert.deepEqual(r.selectedIds, ["a#0", "a#1", "a#2", "b#1"]);
+});
+
 await check("sector overlaps O1: thing to thing, by role, wrong boxes left out, Nearby, Area, and why", async () => {
   const box = (a, b) => ({ min: a, max: b });
   let n = 0;

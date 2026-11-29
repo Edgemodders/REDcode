@@ -10,6 +10,7 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 **New**
 
+- `SectorRef.only`: a sector loaded as a list of its things (node data entries, or `"<entry>.<copy>"` for one copy of an instanced mesh); the rest is neither exported nor sent, and another list for a loaded sector reads it again. `itemsToBatches` takes the same list as a set. `findOverlaps` gives each layer `entries`, every matching thing's entry, to pass as `only`.
 - `roleOf(class)`: detail, proxy, helper or unknown, by node class. `roleOf(class, shownNear)`: a proxy class's mesh the game never hides up close is detail (an entity's proxy stays a proxy).
 - `Placement.hide` (`{ near, far }`, metres) when REDbridge's `sector.nodes` gives hide distances (0.21.0): the page half's `culling: "streaming"` hides a placement closer than `near` and farther than `far`, as well as out of its streaming range.
 - `findOverlaps` keeps its per-sector tables in a third version (`-v3.json`), read again once: a table says whether its REDbridge gave hide distances, and one kept from a REDbridge that did not is read again by one that does.

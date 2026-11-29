@@ -291,6 +291,8 @@ interface Request {
   value?: unknown;
   /** sectorLayers: the layers to draw beside the opened sector (docs/design/sector-layers.md). */
   layers?: string[];
+  /** sectorLayers: of those, the ones drawn whole; the rest draw only their matching things (sector-overlaps.md, O2). */
+  full?: string[];
   /** sectorOverlaps: the Overlaps tab's settings (docs/design/sector-overlaps.md, O1). */
   options?: { margin?: number; helpers?: boolean; proxies?: boolean; area?: { min: number[]; max: number[] } | null };
   /** sectorGame: Show in Game (focus) or the pick sent along (select), for a sector's node data entry. */
@@ -813,11 +815,33 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     let coarserOn = false;
     let coarserList: string[] | null = null;
     let layersOn: string[] = [];
+    /** Of the layers on, the ones drawn whole (Full), by path in lower case. */
+    let layersFull = new Set<string>();
+    /** Each listed layer's matching node data entries from the last search, by path in lower case (sector-overlaps.md, O2). */
+    const layerEntries = new Map<string, number[]>();
     let overlapsRun: { stopped: boolean } | null = null;
     /** A sector to load: the project's own copy when the opened sector is a project's and it has one. */
     const layerRef = (gamePath: string): SectorRef => {
       const root = document.gamePath ? null : archiveRootOf(document.uri.fsPath);
       return root && fs.existsSync(path.join(root, gamePath)) ? { path: gamePath, root } : { path: gamePath };
+    };
+    /** What a layer draws: its matching things, or its whole sector with Full (undefined). */
+    const layerOnly = (gamePath: string): number[] | undefined => (layersFull.has(gamePath.toLowerCase()) ? undefined : layerEntries.get(gamePath.toLowerCase()));
+    /** A layer to draw: only what matched, unless it is Full or the search knows no matches for it. */
+    const layerDrawn = (gamePath: string): SectorRef => {
+      const only = layerOnly(gamePath);
+      return only ? { ...layerRef(gamePath), only } : layerRef(gamePath);
+    };
+    /** Everything the loader draws now: the opened sector, the coarser ones over it when on, the layers on. */
+    const sectorsToDraw = async (sector: string): Promise<(SectorRef | string)[]> => {
+      const sectors: (SectorRef | string)[] = [sectorRef(sector)];
+      if (coarserOn) {
+        coarserList ??= await sectorsOver(this.requireBridge(), sector).catch(() => [sector]);
+        sectors.push(...coarserList.filter((x) => x.toLowerCase() !== sector.toLowerCase()));
+      }
+      // A coarser sector that is also a layer is drawn whole, as Coarser levels asks.
+      for (const l of layersOn) if (!sectors.some((x) => (typeof x === "string" ? x : x.path).toLowerCase() === l.toLowerCase())) sectors.push(layerDrawn(l));
+      return sectors;
     };
     /**
      * A sector's CR2W JSON written to a file (docs/design/sector-layers.md, L2 and L3): the opened sector with its
@@ -1178,13 +1202,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             }
             this.log.appendLine(`sector view: loading ${sector}${m.coarser ? " with the coarser sectors" : ""}${layersOn.length ? ` and ${layersOn.length} layer(s)` : ""} (cache ${worldCache})`);
             coarserOn = !!m.coarser;
-            const own = sectorRef(sector);
-            const sectors: (SectorRef | string)[] = [own];
-            if (coarserOn) {
-              coarserList ??= await sectorsOver(bridge, sector).catch(() => [sector]);
-              sectors.push(...coarserList.filter((x) => x.toLowerCase() !== sector.toLowerCase()));
-            }
-            for (const l of layersOn) if (!sectors.some((x) => (typeof x === "string" ? x : x.path).toLowerCase() === l.toLowerCase())) sectors.push(layerRef(l));
+            const sectors = await sectorsToDraw(sector);
             // Answers at once; the meshes follow as messages, and sectorDone at the end.
             const t0 = Date.now();
             void sectorLoader.set(sectors).then(
@@ -1208,6 +1226,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const run = { stopped: false };
             overlapsRun = run;
             const cacheDir = path.join(await worldCacheDir(), "overlaps");
+            // A new search: the matches of the last no longer hold.
+            layerEntries.clear();
             let lastPost = 0;
             const t0 = Date.now();
             // The tab's settings (docs/design/sector-overlaps.md, O1): Nearby, Helpers, Proxies, and an area for Area.
@@ -1226,7 +1246,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               onLayer: (layer) => {
                 if (run.stopped) return;
                 const own = layerRef(layer.path);
-                post({ type: "sectorOverlapLayer", layer: { ...layer, project: !!own.root } });
+                // The entries stay here: the page asks for a layer by path, and the loader takes them.
+                const { entries, ...listed } = layer;
+                layerEntries.set(layer.path.toLowerCase(), entries);
+                post({ type: "sectorOverlapLayer", layer: { ...listed, project: !!own.root } });
               },
               onProgress: (done, total) => {
                 const now = Date.now();
@@ -1239,6 +1262,12 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 if (run.stopped) return;
                 this.log.appendLine(`sector view: ${found.length} sector(s) reach into ${path.basename(sector)}, found in ${Date.now() - t0} ms`);
                 post({ type: "sectorOverlapDone", count: found.length });
+                // Layers on while the search ran again (other settings): each draws its new matches.
+                if (layersOn.some((l) => !layersFull.has(l.toLowerCase())) && sectorLoader) {
+                  void sectorsToDraw(sector)
+                    .then((sectors) => sectorLoader!.set(sectors).then((r) => post({ type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) })))
+                    .catch((e) => this.log.appendLine(`sector view: layers after a search: ${e instanceof Error ? e.message : String(e)}`));
+                }
               },
               (e) => {
                 this.log.appendLine(`sector view: overlaps failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
@@ -1250,16 +1279,12 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "sectorLayers": {
             // The layers turned on changed: the loader loads the new ones and unloads the rest.
             layersOn = (m.layers ?? []).filter((x) => /\.streamingsector$/i.test(x));
+            layersFull = new Set((m.full ?? []).map((x) => x.toLowerCase()));
             const sector = meshGamePath();
             if (!sector || !sectorLoader) return reply(m.id, null);
-            const bridge = this.requireBridge();
-            const sectors: (SectorRef | string)[] = [sectorRef(sector)];
-            if (coarserOn) {
-              coarserList ??= await sectorsOver(bridge, sector).catch(() => [sector]);
-              sectors.push(...coarserList.filter((x) => x.toLowerCase() !== sector.toLowerCase()));
-            }
-            for (const l of layersOn) sectors.push(layerRef(l));
-            this.log.appendLine(`sector view: ${layersOn.length} layer(s) on`);
+            const sectors = await sectorsToDraw(sector);
+            const whole = layersOn.filter((l) => !layerOnly(l)).length;
+            this.log.appendLine(`sector view: ${layersOn.length} layer(s) on, ${whole} whole, the rest by their matches`);
             void sectorLoader.set(sectors).then(
               (r) => post({ type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) }),
               (e) => post({ type: "sectorDone", skipped: [{ id: sector, why: e instanceof Error ? e.message : String(e) }], sectors: [] }),
@@ -1362,6 +1387,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               layers: [...layersOn],
               selectedIds: m.ids ?? [],
               layerJson: sectorJsonTo,
+              layerOnly,
             };
             reply(m.id, null);
             void this.scripts.menu(host, m.entries ?? []).catch((e) => {

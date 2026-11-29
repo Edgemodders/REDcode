@@ -23,7 +23,17 @@ export interface SectorRef {
   path: string;
   archive?: string;
   root?: string;
+  /**
+   * Only these of its things are loaded (sector-overlaps.md, O2): node data entries, or "<entry>.<copy>" for one
+   * copy of an instanced mesh, as the ids after the "#" say. The rest is neither exported nor sent. All when not given.
+   */
+  only?: (number | string)[];
 }
+
+/** A sector's only list as a set of "<entry>" and "<entry>.<copy>"; undefined for the whole sector. */
+const onlySet = (ref: SectorRef): Set<string> | undefined => (ref.only ? new Set(ref.only.map(String)) : undefined);
+/** What tells two loads of one sector apart: the same list is the same load. */
+const onlyKey = (ref: SectorRef | undefined): string => (ref?.only ? [...new Set(ref.only.map(String))].sort().join(",") || "none" : "");
 
 /**
  * One place a mesh is drawn. id is "<sector path>#<entry>", or "<sector path>#<entry>.<copy>" for one copy
@@ -179,14 +189,18 @@ export function markerKind(cls: string, resource?: string | null): string {
   return "other";
 }
 
-/** A sector's items as meshes with their placements, and markers for the rest. */
-export function itemsToBatches(sector: string, items: SectorItem[], kinds?: string[]): { meshes: Map<string, { mesh: string; placements: Placement[] }>; markers: Marker[] } {
+/**
+ * A sector's items as meshes with their placements, and markers for the rest. only: the things to keep, as
+ * "<entry>" (an instanced mesh with all its copies) or "<entry>.<copy>" (that copy).
+ */
+export function itemsToBatches(sector: string, items: SectorItem[], kinds?: string[], only?: ReadonlySet<string>): { meshes: Map<string, { mesh: string; placements: Placement[] }>; markers: Marker[] } {
   const want = kinds?.length ? new Set(kinds.map((k) => k.toLowerCase())) : undefined;
   /** By the mesh's path in lower case; mesh keeps its first spelling. */
   const meshes = new Map<string, { mesh: string; placements: Placement[] }>();
   const markers: Marker[] = [];
   for (const it of items) {
     if (want && !want.has(it.kind.toLowerCase())) continue;
+    const whole = !only || only.has(String(it.index));
     const range = it.streaming?.primary ?? undefined;
     const id = `${sector}#${it.index}`;
     const res = it.resource ?? undefined;
@@ -197,10 +211,16 @@ export function itemsToBatches(sector: string, items: SectorItem[], kinds?: stri
       const copies = it.instances?.length ? it.instances : undefined;
       const hide = hideOf(it);
       const extra = { ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}), ...(hide ? { hide } : {}) };
-      if (copies) copies.forEach((c, k) => list.push({ id: `${id}.${k}`, matrix: transformToGltf(c.position, c.rotation, c.scale), ...extra }));
-      else list.push({ id, matrix: transformToGltf(it.transform.position, it.transform.rotation, it.transform.scale), ...extra });
+      if (copies)
+        copies.forEach((c, k) => {
+          if (whole || only!.has(`${it.index}.${k}`)) list.push({ id: `${id}.${k}`, matrix: transformToGltf(c.position, c.rotation, c.scale), ...extra });
+        });
+      else if (whole) list.push({ id, matrix: transformToGltf(it.transform.position, it.transform.rotation, it.transform.scale), ...extra });
+      // A mesh none of whose places are wanted is not exported.
+      if (!list.length) meshes.delete(res.toLowerCase());
       continue;
     }
+    if (!whole) continue;
     markers.push({
       id,
       kind: markerKind(it.kind, res),
@@ -281,6 +301,8 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
         const ref = typeof s === "string" ? { path: s } : s;
         wanted.set(ref.path.toLowerCase(), ref);
       }
+      // Loaded with another list of things (a layer's matches, then its whole sector): read again.
+      const asLoaded = (key: string, ref: SectorRef) => loaded.has(key) && complete.has(key) && onlyKey(loaded.get(key)) === onlyKey(ref);
       for (const key of [...loaded.keys()]) {
         if (!wanted.has(key)) {
           options.onUnload(loaded.get(key)!.path);
@@ -291,17 +313,18 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
       const skipped: { id: string; why: string }[] = [];
       // Every new sector's items first, so the page shows its cached meshes and markers at once.
       const queue: { sector: SectorRef; mesh: string; placements: Placement[] }[] = [];
-      const toRead = [...wanted.keys()].filter((key) => !(loaded.has(key) && complete.has(key))).length;
+      const toRead = [...wanted].filter(([key, ref]) => !asLoaded(key, ref)).length;
       let read = 0;
       for (const [key, ref] of wanted) {
-        if (loaded.has(key) && complete.has(key)) continue;
+        if (asLoaded(key, ref)) continue;
         // Reading many sectors (the coarser levels) takes seconds each: said, so the page shows it is working.
         if (toRead > 1) options.onProgress?.({ phase: "reading", done: read, total: toRead, current: ref.path });
         read++;
-        // Read but not finished: taken out and read again, so the page gets all of it.
+        // Read but not finished, or with another list: taken out and read again, so the page gets all of it.
         if (loaded.has(key)) {
           options.onUnload(ref.path);
           loaded.delete(key);
+          complete.delete(key);
         }
         let items: SectorItem[];
         try {
@@ -313,7 +336,7 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
         }
         if (mine !== generation || disposed) return { skipped };
         loaded.set(key, ref);
-        const { meshes, markers } = itemsToBatches(ref.path, items, options.kinds);
+        const { meshes, markers } = itemsToBatches(ref.path, items, options.kinds, onlySet(ref));
         if (markers.length) options.onMarkers(ref.path, markers);
         for (const batch of meshes.values()) queue.push({ sector: ref, mesh: batch.mesh, placements: batch.placements });
       }
@@ -487,6 +510,8 @@ export interface OverlapLayer {
   distance: number;
   /** The first matches, for Why (matchLimit of them). */
   matches: OverlapMatch[];
+  /** Every matching thing's node data entry: what a layer draws when it draws only what matched (O2), as SectorRef.only. */
+  entries: number[];
   /** Its things whose boxes were left out. */
   leftOut: number;
 }
@@ -778,6 +803,7 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
     let byPosition = 0;
     let leftOutThere = 0;
     const matches: OverlapMatch[] = [];
+    const entries: number[] = [];
     try {
       for (const t of thingsOf(await thingTable(bridge, { path: c.s.path }, o.cacheDir, !!ownTable.hide))) {
         if (t.leftOut) leftOutThere++;
@@ -785,6 +811,7 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
         const hit = grid.firstMeeting(t.box);
         if (hit < 0) continue;
         reach++;
+        entries.push(t.entry);
         if (t.byPosition) byPosition++;
         if (matches.length < matchLimit) {
           const { leftOut: _l, ...thing } = t;
@@ -796,7 +823,7 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
     }
     done++;
     if (reach) {
-      const layer: OverlapLayer = { path: c.s.path, kind: c.s.kind, level: c.s.level, group: c.group, reach, byPosition, variants: c.s.variants ?? 0, replaces: !!c.s.replaces, distance: Math.round(c.distance), matches, leftOut: leftOutThere };
+      const layer: OverlapLayer = { path: c.s.path, kind: c.s.kind, level: c.s.level, group: c.group, reach, byPosition, variants: c.s.variants ?? 0, replaces: !!c.s.replaces, distance: Math.round(c.distance), matches, entries, leftOut: leftOutThere };
       found.push(layer);
       o.onLayer?.(layer);
     }
