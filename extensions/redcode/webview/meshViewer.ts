@@ -47,6 +47,8 @@ export interface RenderedMaps {
 export interface MountOptions {
   /** A .mesh's appearances: each names one material per submesh (render chunk), by index. */
   appearances?: { name: string; chunkMaterials: string[] }[];
+  /** The appearance to show first (REDcodeApi.openMesh); the first when not given or not in the mesh. */
+  appearance?: string;
   /** Renderable materials by name for an appearance, when EDGEmat is there. */
   materials?: (appearance: string | undefined, names: string[]) => Promise<Record<string, RenderedMaps>>;
   /** Toolbar buttons after Frame; each gets the appearance shown. Find Items is one. */
@@ -143,7 +145,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   // Appearances: each submesh's material is the one the appearance names for its index.
   const appearances = options.appearances ?? [];
-  let appearance: string | undefined = appearances[0]?.name;
+  // REDcodeApi.openMesh's appearance (REDcode issue #38), matched without case; the first when it is not in the mesh.
+  const lookNamed = (name: string | undefined) => (name ? appearances.find((a) => a.name.toLowerCase() === name.toLowerCase())?.name : undefined);
+  let appearance: string | undefined = lookNamed(options.appearance) ?? appearances[0]?.name;
   const nameFor = (p: Part) => appearances.find((a) => a.name === appearance)?.chunkMaterials[p.submesh] || p.base;
 
   // Rendered materials from EDGEmat, by name, for the current appearance.
@@ -252,21 +256,25 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     pick.addEventListener("change", () => { lod = Number(pick.value); renderSide(); apply(); });
     bar.appendChild(pick);
   }
+  let lookPick: HTMLSelectElement | undefined;
+  const showLook = async (name: string) => {
+    appearance = name;
+    if (lookPick) lookPick.value = name;
+    if (shading === "edgemat") await loadRendered();
+    paint();
+    setWireframe();
+    renderSide();
+  };
   if (appearances.length > 0) {
-    const pick = el("select");
+    const pick = (lookPick = el("select"));
     pick.title = "The appearance: which material each submesh shows";
     for (const a of appearances) {
       const o = el("option", "", a.name);
       o.value = a.name;
+      o.selected = a.name === appearance;
       pick.appendChild(o);
     }
-    pick.addEventListener("change", async () => {
-      appearance = pick.value;
-      if (shading === "edgemat") await loadRendered();
-      paint();
-      setWireframe();
-      renderSide();
-    });
+    pick.addEventListener("change", () => void showLook(pick.value));
     bar.appendChild(pick);
   }
   const shadings: [Shading, string, boolean][] = [["flat", "Flat colours", true], ["own", "Own textures", hasTextures], ["edgemat", "EDGEmat", !!options.materials]];
@@ -380,6 +388,13 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
         paint();
         setWireframe();
       });
+    },
+    /** Shows an appearance by name, without case (REDcodeApi.openMesh on an open view); false when the mesh has none of that name. */
+    showAppearance: (name: string): boolean => {
+      const found = lookNamed(name);
+      if (!found) return false;
+      if (found !== appearance) void showLook(found);
+      return true;
     },
   };
 }

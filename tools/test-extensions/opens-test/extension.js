@@ -77,6 +77,21 @@ exports.activate = (context) => {
         void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
       }
     }),
+    vscode.commands.registerCommand("openstest.openMesh", async () => {
+      // REDcode issue #38 (EDGEmat's View in 3D): a mesh's 3D view on a given look; a second pick switches the open tab.
+      const api = await redcode();
+      if (typeof api?.openMesh !== "function") {
+        void vscode.window.showWarningMessage("This REDcode has no openMesh.");
+        return;
+      }
+      const appearance = await vscode.window.showQuickPick(["red", "default", "RED", "not_a_look"], { placeHolder: "The look to open the sneakers on" });
+      if (!appearance) return;
+      try {
+        await api.openMesh("base\\characters\\garment\\player_equipment\\feet\\s1_055_shoe__converse\\s1_055_pwa_shoe__converse.mesh", { appearance });
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
     vscode.commands.registerCommand("openstest.openAnimationSet", async () => {
       // A3 (REDcode 0.10.15): the soldiers' landing as a synced set, the AV and soldier_02 with it, soldier_02 on the paramedic.
       const api = await redcode();

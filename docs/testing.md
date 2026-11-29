@@ -66,6 +66,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Timeline TL2 to TL4](#animation-timeline-tl2-to-tl4) | By hand | Animation Timeline | 2026-11-26 | **Partly run**: T1 to T10, the trim and retests R1 to R13 pass (EDGEweb by script, 2026-11-25 and 27); T2 and T3 pass (owner); R4's Fist fix, Use in Timeline's U5 fix and Clip search's S8 fix not run again; Saved as you go D1 to D7 not run; the looks are the owner's; T11 needs the game. Use in Timeline U1 to U4 and Clip search S1 to S8 pass (EDGEweb by script) |
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
+| [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | | Not run (built 2026-11-28) |
 | [Library view (#23)](#library-view-23) | By hand | Requests | 2026-11-15 | Pass, two fixes |
 | [Run Game without ELECTRON_RUN_AS_NODE (#24)](#run-game-without-electron_run_as_node-24) | By hand, in the game | Requests | 2026-11-20 | Pass |
 | [New File](#new-file) | By hand | Requests | 2026-11-20 | Pass, steps 1 to 13, four fixes |
@@ -1654,6 +1655,21 @@ F5 with **Run REDcode with Opens Test and EDGEmat** (the EDGEmat clone at `../ED
 | E5 | Disable EDGEmat (or run **Run REDcode with Opens Test (no other extensions)**), open the mesh again | No EDGEmat in the shading list; Own textures or Flat colours |
 
 Result, EDGEweb's session by script on 2026-11-25 (EDGEkit 1.143.1 trial on a scratch profile, REDcode at 30796ef, EDGEmat 0.3.4 at its main 0d32b58, both as dev paths, REDbridge 0.19.0, `q306__metal_pin_badge.mesh` in the scratch project; EDGEkit's built-in EDGEfab, EDGEhack, EDGEwave and REDsave ran beside them): **E1 to E5 pass**, the pictures looked at by this session. E1: "Flat colours, EDGEmat" with EDGEmat chosen, "EDGEmat: approximate", the badge in its orange-yellow metal. E2: a pale colour per material, then the look back. E3: the game's copy the same. E4: Open in EDGEmat opened the project's `.mlsetup` (multilayered) and put the mesh on the Desk; layer 0 recoloured to a light greyish blue and saved: REDcode's tab, never closed, drew the body grey-blue (the lit pixels' mean from (168,150,116) to (161,162,165)). E5: with REDcode alone the bar has no shading list (one choice only), and Open in EDGEmat stays, offering to install it. Found: with Flat colours chosen the note still said "EDGEmat: approximate"; it now shows only while EDGEmat's look is chosen (not run again).
+
+## A mesh on a given look (#38)
+
+Built 2026-11-28 for EDGEmat's View in 3D (REDcode #38): `REDcodeApi.openMesh(path, { appearance })` opens a `.mesh` in the 3D view on that appearance, matched without case, and switches an open tab to it; one the mesh does not have keeps the first (a closed tab) or the shown one (an open tab). Checked before: type check, build, the unit checks (96). **Not run:** anything in VS Code.
+
+F5 with **Run REDcode with Opens Test (no other extensions)**. No game needs to run. The command **Opens Test: Open a Mesh on a Look** asks for a look and opens `base\characters\garment\player_equipment\feet\s1_055_shoe__converse\s1_055_pwa_shoe__converse.mesh` on it (16 looks, `default` first, `red` the fourth).
+
+| # | Do | Expected |
+|---|---|---|
+| M1 | With the sneakers' tab closed: **Open a Mesh on a Look**, `red` | The sneakers open on 3D in red; the bar's appearance list says `red` |
+| M2 | With that tab open: the command again, `default` | The same tab, now dark: the list says `default`; no second tab |
+| M3 | The command, `RED` | Red again (the name is matched without case) |
+| M4 | The command, `not_a_look`, with the tab open; then close the tab and do it again | Open: the look stays as it was. Closed: the sneakers open on `default` |
+| M5 | Switch the tab to **Tree**, run the command with `red`, then back to **3D** | The 3D view shows red |
+| M6 | With EDGEmat (**Run REDcode with Opens Test and EDGEmat**), shading on **EDGEmat**: the command, `red`, then `white` | EDGEmat's materials of each look, redrawn on the switch |
 
 ## Sector overlaps O1
 

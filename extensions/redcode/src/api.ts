@@ -162,6 +162,13 @@ export interface REDcodeApi {
    */
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
   /**
+   * Opens a .mesh in REDcode's 3D view, on options.appearance (matched without case; the first when not given or
+   * not in the mesh). path is what openFile takes: a game path, a file on disk, or a file: or redcode-game: URI
+   * string. When the mesh's tab is open, it comes to the front and switches to that appearance. Unreleased
+   * (REDcode issue #38, for EDGEmat's View in 3D): check that the member is there before calling it.
+   */
+  openMesh(path: string, options?: { appearance?: string }): Promise<void>;
+  /**
    * Makes an animation from words with Uthana onto the base man's or woman's rig, as a new clip in the open project
    * (its own set, with the record EDGEdir reads, as EDGEfab #7 agreed) or in place of a game clip, and opens it in
    * REDcode's animation view unless options.open is false. It spends the modder's Uthana credit with their key:
@@ -223,6 +230,7 @@ export interface ApiHost {
   openModel(file: string, options?: { title?: string }): Promise<void>;
   closeModel(fileOrFolder: string): number;
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
+  openMesh(path: string, options?: { appearance?: string }): Promise<void>;
   generateAnimation(options: GenerateAnimationOptions, caller: string): Promise<MadeAnimation>;
   openLipSync(character?: string, clip?: string): Promise<void>;
 }
@@ -343,6 +351,7 @@ export function createApi(host: ApiHost): REDcodeApi {
     openModel: host.openModel,
     closeModel: host.closeModel,
     openSector: host.openSector,
+    openMesh: host.openMesh,
     generateAnimation: host.generateAnimation,
     openLipSync: host.openLipSync,
   };

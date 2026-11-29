@@ -362,6 +362,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     openModel: (file: string, options?: { title?: string }) => openModelInView(file, options),
     closeModel: (fileOrFolder: string) => (typeof fileOrFolder === "string" && fileOrFolder ? meshViewer.closeModel(fileOrFolder) : 0),
     openSector: (target: string, options?: { select?: number | number[] }) => openSectorInEditor(target, options),
+    openMesh: (target: string, options?: { appearance?: string }) => openMeshInEditor(target, options),
     generateAnimation: (options, caller) => {
       if (typeof caller !== "string" || !caller.trim()) return Promise.reject(new Error("generateAnimation: name the tool that asks (caller)"));
       return anims.generateAnimation(options, caller.trim());
@@ -1039,6 +1040,17 @@ async function openSectorInEditor(target: string, options?: { select?: number | 
   for (const e of entries) if (!Number.isInteger(e) || e < 0) throw new Error(`openSector's select takes node data entries (0 or more), not ${e}`);
   if (Array.isArray(select) && !select.length) throw new Error("openSector's select takes at least one node data entry");
   if (select !== undefined) cr2wEditor.showSectorEntry(uri, select);
+  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
+}
+
+/** REDcodeApi.openMesh (REDcode issue #38): a .mesh in the 3D view, on an appearance when given. */
+async function openMeshInEditor(target: string, options?: { appearance?: string }): Promise<void> {
+  if (typeof target !== "string" || !target) throw new Error("openMesh takes a game path, a file on disk or a URI string");
+  const uri = /^[a-z][\w+.-]+:/i.test(target) ? vscode.Uri.parse(target) : path.isAbsolute(target) ? vscode.Uri.file(target) : gameUri(target);
+  if (!/\.mesh$/i.test(uri.path)) throw new Error(`openMesh takes a .mesh, not ${target}`);
+  const appearance = options?.appearance;
+  if (appearance !== undefined && (typeof appearance !== "string" || !appearance)) throw new Error("openMesh's appearance takes an appearance name");
+  if (appearance) cr2wEditor.showMeshAppearance(uri, appearance);
   await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
 }
 

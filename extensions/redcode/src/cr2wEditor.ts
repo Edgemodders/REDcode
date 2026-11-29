@@ -411,6 +411,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   private readonly pendingSets = new Set<string>();
   /** A sector's node data entry to select once the editor page is ready, by URI (REDcodeApi.openSector). */
   private readonly pendingSectorEntries = new Map<string, number | number[] | string>();
+  /** A mesh's appearance to show once the editor page is ready, by URI (REDcodeApi.openMesh, REDcode issue #38). */
+  private readonly pendingAppearances = new Map<string, string>();
   /** A sector script's line to show under the view once the editor page is ready, by URI (a run applied to a project's copy). */
   private readonly pendingScriptLines = new Map<string, { name: string; line: string }>();
   /** Sector scripts (docs/design/sector-scripts.md), made when the Scripts button is first used. */
@@ -535,6 +537,21 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       return;
     }
     for (const w of pages) void w.postMessage({ type: "showSectorEntry", entry });
+  }
+
+  /**
+   * Shows a .mesh's 3D view on an appearance: the open pages of the document switch to it, or the editor page
+   * starts on it when it opens. One the mesh does not have leaves the view as it is. For REDcodeApi.openMesh.
+   */
+  showMeshAppearance(uri: vscode.Uri, name: string): void {
+    const key = uri.toString();
+    const document = this.documents.get(key);
+    const pages = document ? [...(this.pages.get(document) ?? [])] : [];
+    if (pages.length === 0) {
+      this.pendingAppearances.set(key, name);
+      return;
+    }
+    for (const w of pages) void w.postMessage({ type: "showAppearance", name });
   }
 
   /**
@@ -878,6 +895,11 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (sectorEntry !== undefined) {
               this.pendingSectorEntries.delete(key);
               post({ type: "showSectorEntry", entry: sectorEntry });
+            }
+            const look = this.pendingAppearances.get(key);
+            if (look !== undefined) {
+              this.pendingAppearances.delete(key);
+              post({ type: "showAppearance", name: look });
             }
             const scriptLine = this.pendingScriptLines.get(key);
             if (scriptLine !== undefined) {

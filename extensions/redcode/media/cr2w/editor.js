@@ -116,6 +116,11 @@
       if (sidebar) return;
       if (mode === "sector" && meshView?.selectEntry) meshView.selectEntry(m.entry);
       else pendingSectorEntry = m.entry;
+    } else if (m.type === "showAppearance") {
+      // REDcodeApi.openMesh's appearance (REDcode issue #38): the open 3D view switches; before it is up, it waits.
+      if (sidebar) return;
+      if (mode === "mesh" && meshShown && meshView?.showAppearance) meshView.showAppearance(m.name);
+      else pendingAppearance = m.name;
     } else if (m.type === "timelineAddGameClip") {
       // Use in Timeline from another tab: the clip goes on this page's timeline at its time marker.
       meshView?.addGameClip?.(m.set, m.clip);
@@ -307,6 +312,11 @@
       await renderAtlas();
     } else if (mode === "mesh") {
       await renderMesh();
+      // An appearance asked for while the tree showed (REDcodeApi.openMesh): the kept view shows it.
+      if (pendingAppearance !== null && meshView?.showAppearance) {
+        meshView.showAppearance(pendingAppearance);
+        pendingAppearance = null;
+      }
     } else if (mode === "anims") {
       await renderAnims();
       // An animation asked for while the tree showed: the kept view goes to it.
@@ -368,6 +378,9 @@
   }
 
   /** Mounts the 3D view once; an undo or an edit keeps it (and its camera), a save or revert builds it again. */
+  /** REDcodeApi.openMesh's appearance for a view not up yet (REDcode issue #38). */
+  let pendingAppearance = null;
+
   function renderMesh() {
     return mountOnce(buildMesh);
   }
@@ -381,8 +394,11 @@
     try {
       const payload = await request("meshPayload");
       const source = payload.json ? { json: payload.json } : { data: base64ToBuffer(payload.data) };
+      const appearance = pendingAppearance ?? undefined;
+      pendingAppearance = null;
       meshView = await window.REDcodeMesh.mount(grid, source, payload.dirty ? "Shows the saved file; save to see your edits" : "", {
         appearances: payload.appearances,
+        appearance,
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,
