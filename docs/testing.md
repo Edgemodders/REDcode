@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
-| [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-11-29 | **Not run** by hand (check-v.mjs and the pack's check pass); the game part waits on REDnode #47 |
+| [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-11-29 | **Not run** by hand (check-v.mjs and the pack's check pass); the game part needs REDnode 0.78.0 (built, not yet in the game) |
 | [Sector Properties tab](#sector-properties-tab) | By hand | Sector selection | 2026-11-25 | **Passed** (EDGEweb by script, P1 to P6; the owner, the two fixes) |
 | [Animation Editor (AE5)](#animation-editor-ae5) | By hand, with Blender | Animation Editor AE5 | 2026-11-25 | **Passed** (the owner, B1 to B5) |
 | [Animation view: tabs, transport, Redo](#animation-view-tabs-transport-redo) | By hand | Animation Editor | 2026-11-25 | **Passed** (the owner) |
@@ -980,7 +980,7 @@ Result 2026-11-22, reported by the owner: P1 and P2 pass.
 
 Built 2026-11-29 ([design](design/animation-tools.html#at4-as-built-2026-11-29)): clips made for V on V's skeleton, from a motion made on the NPC rig, with V's control bones worked out from the body. Checked by script: `node packages/anim-core/scripts/check-v.mjs` (all pass on both of V's skeletons, against the game) and the pack's `check.mjs` (a clip for V made through a fake Uthana and imported on `player_man_skeleton.rig`, 153 nodes, 304 channels). **Not run:** in VS Code, in the game.
 
-By hand, with F5 **Run REDcode** on Probe D's project (`C:\Users\VYRAL\Documents\AnimProbeD`). Steps 1 to 6 are free (a .glb from Probe D's downloads); step 7 costs about $0.50 on Uthana.
+By hand, with F5 **Run REDcode** on Probe D's project (`C:\Users\VYRAL\Documents\AnimProbeD`). Steps 1 to 6 and 8 to 11 are free (a .glb from Probe D's downloads); step 7 costs about $0.50 on Uthana.
 
 | # | Do | Expected |
 |---|---|---|
@@ -991,7 +991,10 @@ By hand, with F5 **Run REDcode** on Probe D's project (`C:\Users\VYRAL\Documents
 | 5 | On `wave_v`'s tab, **Edit**: add a Key on the right hand, **Apply** | The edit plays on V's body; nothing jumps at the hands (their IK targets follow) |
 | 6 | **Edit in Blender** on `wave_v` (optional) | Blender opens V's male body with the clip |
 | 7 | Optional, about $0.50: **For V (woman)**, words "a woman stands relaxed and waves hello", **Generate** | Made on Uthana's woman stand-in (uploaded the first time), shown on V's female body |
-| 8 | In the game, later | Waits on REDnode's call to play a written workspot on V, and a third-person view (REDnode #47) |
+| 8 | In the game, with REDnode 0.78.0 or later and the pack installed (`node packs/animation-tools/build.mjs --install <game>`), REDcode still open on AnimProbeD. In Animation Tools, Character **V (man's body)** or **V (woman's body)** to match your V | **Custom animations** lists `wave_v` (or `wave_vw`); **Spawn** says V is already here |
+| 9 | Pick the clip, **Play** | V waves. You see it in first person (V's arms; no third-person view yet). Say whether the camera stays upright and steady, whether V can still walk, and anything odd at the hands |
+| 10 | **Stop** | V is free to walk again |
+| 11 | Pick the clip for the other body than your V's, **Play** (optional) | Say what happens: the game's own player clips use the man's set for both bodies |
 
 ## Animation Tools pack (AT3)
 

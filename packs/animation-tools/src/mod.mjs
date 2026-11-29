@@ -23,11 +23,13 @@ const Characters = [
   { value: 'Character.LightCrowd_corpoplaza_wa', label: 'Corpo plaza woman (woman)', rig: 'woman_base' },
   { value: 'other', label: 'Another record…', rig: '' },
   // V: clips on V's own skeleton (NPC clips do not play on V: REDnode #47's test), made on the NPC rig of the same
-  // body and given V's control bones. Playing them on V waits on REDnode's call for it (#47).
+  // body and given V's control bones, played on V through REDnode 0.78.0's world.useWorkspot("player").
   { value: 'v_woman', label: "V (woman's body)", rig: 'player_woman', v: true },
   { value: 'v_man', label: "V (man's body)", rig: 'player_man', v: true },
 ];
-const VWaits = "Playing on V waits on REDnode's call for it (REDnode #47). Clips made for V play in REDcode's animation view meanwhile.";
+const VHere = 'V is already here: pick a clip and Play.';
+// REDnode has no third-person view of V in a workspot yet (#47: a camera spike first).
+const VView = 'V plays it in first person for now: a third-person view is still to come in REDnode.';
 const Models = [
   { value: 'text-to-motion-3.0', label: '3.0, $0.10/s', perSecond: 0.1, min: 4 },
   { value: 'text-to-motion-3.0-lite', label: '3.0 Lite, $0.10/s', perSecond: 0.1, min: 5 },
@@ -424,7 +426,10 @@ async function workspotFor(rig) {
 
 function spawn() {
   return step('Spawn', async () => {
-    if (character.v) throw new Error(`V is already here. ${VWaits}`);
+    if (character.v) {
+      show(VHere);
+      return 'V needs no spawn';
+    }
     const record = recordOf();
     const rig = rigOf();
     if (!record || !rig) throw new Error('Pick a character (and for another record, its rig)');
@@ -457,8 +462,34 @@ function remove() {
 
 /** Plays a made clip on the character: the project swapped in, the rig's workspot written, the clip jumped to. */
 /** Plays a made clip on the character: the project swapped in when it changed, the rig's workspot written, the clip jumped to. */
+/** V in the rig's workspot, through REDnode 0.78.0's "player" (a device at V's feet carries it). */
+let onV = null; // { workspot, playing }
+
+async function playOnV(clip) {
+  const rig = rigOf();
+  show(`Packing and swapping ${clip} in…`);
+  say(`project: ${await swapProject()}`);
+  const workspot = await workspotFor(rig);
+  if (onV?.playing && onV.workspot === workspot && (await world.jumpWorkspot('player', clip).catch(() => false))) {
+    // jumped
+  } else {
+    if (onV?.playing) await world.stopWorkspot('player').catch(() => false);
+    let r;
+    try {
+      r = await world.useWorkspot('player', { workspot, entry: clip });
+    } catch (e) {
+      throw new Error(`Playing on V needs REDnode 0.78.0 or later (${e instanceof Error ? e.message : String(e)})`);
+    }
+    if (!r?.started) throw new Error(`the workspot did not start on V: ${r?.why ?? 'unknown'}`);
+    onV = { workspot, playing: true };
+  }
+  show(`V plays ${clip}. ${VView} Stop gives V back.`, 'accent');
+  return `playing ${clip} on V`;
+}
+
 async function playClip(clip) {
   if (!clip) throw new Error('Pick a clip');
+  if (character.v) return playOnV(clip);
   if (!actor) throw new Error('Spawn a character first');
   const rig = anim.Rigs[actor.rig];
   show(`Packing and swapping ${clip} in…`);
@@ -486,6 +517,13 @@ function play(clip) {
 
 function stop() {
   return step('Stop', async () => {
+    if (character.v) {
+      if (!onV?.playing) return 'not playing';
+      await world.stopWorkspot('player');
+      onV.playing = false;
+      show('Stopped: V is free again.');
+      return 'stopped V';
+    }
     if (!actor?.playing) return 'not playing';
     await world.stopWorkspot(actor.id);
     actor.playing = false;
@@ -536,8 +574,9 @@ function generateClip() {
       await refreshClips(made.clip);
       nameInput.set({ value: '' });
       name = '';
-      show(character.v ? `Made ${made.clip} for V. ${VWaits}` : `Made ${made.clip}.${playWhenMade && actor ? ' Playing it…' : ' Pick it and Play.'}`, 'accent');
-      if (playWhenMade && actor && actor.rig === rig.id) {
+      const playsNow = playWhenMade && (character.v || (actor && actor.rig === rig.id));
+      show(`Made ${made.clip}${character.v ? ' for V' : ''}.${playsNow ? ' Playing it…' : ' Pick it and Play.'}`, 'accent');
+      if (playsNow) {
         setStage('playing');
         say(`Play: ${await playClip(made.clip)}`);
       }

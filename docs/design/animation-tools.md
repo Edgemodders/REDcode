@@ -235,11 +235,11 @@ Scripts in `tools/probes/anim-probe-e/` (read only; exports in a temp cache).
 | REDcode's Make panel | **For**: who a new clip is for (the NPC man, the NPC woman, V (man), V (woman)). It defaults to the open set's rig and is greyed out for Replace, which stays on the set's own rig. The quick pick of the commands says that NPC clips do not play on V |
 | REDcode's animation view | V's male and female bodies on V's skeletons (`baseBodyFor`), with the NPC deformation graph for the muscles |
 | redcode-mcp | `rig` takes `player_man` and `player_woman` |
-| The pack | **V (woman's body)** and **V (man's body)** in Character: Generate makes the clip for V; Spawn and the status line say that playing on V waits on REDnode #47 |
+| The pack | **V (woman's body)** and **V (man's body)** in Character. Generate makes the clip for V. **Play** writes the rig's workspot `animtools_player_man` or `_woman` and plays it on V through REDnode 0.78.0's `world.useWorkspot("player", { workspot, entry })` (built at the owner's word on 2026-11-29, dde8e24, not tested in the game), or jumps with `jumpWorkspot("player", clip)`. **Stop** is `stopWorkspot("player")`, and REDnode gives V back at the end and when the package stops. Spawn says V is already here. An older REDnode's error says it needs 0.78.0 |
 
-Checked: `packages/anim-core/scripts/check-v.mjs` (all pass on both skeletons, against the game: the control rig learnt in about 3 s and cached; V's own wave rebuilt within 0.34 cm; an NPC idle fitted onto V keys all 304 channels with the body's turns unchanged and the camera's aim at the head), and the pack's `check.mjs` (a clip for V's man's body made through the fake Uthana, imported by REDbridge into a set on `player_man_skeleton.rig`, 153 nodes, 304 channels, one stand-in upload for both).
+Checked: `packages/anim-core/scripts/check-v.mjs` (all pass on both skeletons, against the game: the control rig learnt in about 3 s and cached; V's own wave rebuilt within 0.34 cm; an NPC idle fitted onto V keys all 304 channels with the body's turns unchanged and the camera's aim at the head), and the pack's `check.mjs` (a clip for V's man's body made through the fake Uthana, imported by REDbridge into a set on `player_man_skeleton.rig`, 153 nodes, 304 channels, one stand-in upload for both; played on V through a stand-in REDnode answering as 0.78.0's `"player"`, and Stop gave V back).
 
-**Not run:** anything in VS Code; anything in the game. Playing on V needs REDnode's call (#47), and a third-person view, which REDnode says needs a spike of its own first.
+**Not run:** anything in VS Code; anything in the game. **Unverified until the game:** whether a converted clip plays on V without throwing the first-person camera (the held control bones), and how it looks from outside. REDnode has no third-person view yet (a camera spike in its V acting test).
 
 ## A made clip's words, and takes (the owner, 2026-11-22)
 

@@ -64,6 +64,7 @@ let windowSpec;
 // The world as REDnode keeps it: each spawn's options and whether it is in its workspot.
 const live = new Map();
 let nextId = 1;
+let playerIn; // the workspot V is in (REDnode 0.78.0's "player")
 const respawnHandlers = [];
 const respawnAs = (id, changes = {}) => {
   const e = live.get(id);
@@ -106,6 +107,12 @@ globalThis.__rednode = {
       return { ...written, swap: { reloaded: [], failed: [], ms: 5, world: users.map((entity) => ({ entity, how: "respawn" })) } };
     },
     useWorkspot: async (id, o) => {
+      // REDnode 0.78.0: "player" is the real V, in a device at V's feet.
+      if (id === "player") {
+        playerIn = o.workspot;
+        events.push(`useWorkspot player ${o.workspot?.split("\\").pop()} entry ${o.entry}`);
+        return { id: "player", started: true, device: "dev1" };
+      }
       if (!live.has(id)) throw new Error("world.useWorkspot plays on a person this package spawned with world.spawn");
       const now = o.workspot && o.workspot !== live.get(id).options.workspot ? respawnAs(id, { workspot: o.workspot }) : id;
       live.get(now).inWorkspot = true;
@@ -113,11 +120,11 @@ globalThis.__rednode = {
       return { id: now, started: true };
     },
     jumpWorkspot: async (id, to) => {
-      const ok = !!live.get(id)?.inWorkspot;
+      const ok = id === "player" ? !!playerIn : !!live.get(id)?.inWorkspot;
       events.push(`jumpWorkspot ${id} ${to}${ok ? "" : " (not in a workspot: false)"}`);
       return ok;
     },
-    stopWorkspot: async (id) => (events.push(`stopWorkspot ${id}`), live.get(id) && (live.get(id).inWorkspot = false), true),
+    stopWorkspot: async (id) => (events.push(`stopWorkspot ${id}`), id === "player" ? (playerIn = undefined) : live.get(id) && (live.get(id).inWorkspot = false), true),
     onRespawn: (h) => (respawnHandlers.push(h), () => {}),
   },
   ui: {
@@ -202,15 +209,17 @@ await wait(50);
 console.log("woman's clips:", JSON.stringify(clipPick.options), clipPick.placeholder);
 
 // 5. V (Probe E): a clip made for V (man's body, so Probe D's man_base motion fits) goes on V's skeleton with V's
-// control bones; Spawn says V is already here and what playing on V waits on.
+// control bones and plays on V through REDnode 0.78.0's "player"; Spawn says V is already here.
 find("select", (n) => n.label === "Character").onChange("v_man");
 await wait(50);
+await press("Spawn");
+console.log("V: spawn says:", statusNode.text);
 find("input", (n) => n.label === "What it shows").onChange("a man stands relaxed, raises his right hand and waves hello");
 await press("Generate");
 console.log("V: status after generate:", statusNode.text);
 console.log("V: clips:", clipPick.options.map((o) => o.value).join(", "));
-await press("Spawn");
-console.log("V: spawn says:", logNode.lines.filter((l) => /Spawn failed/.test(l)).pop() ?? "(no failure line)");
+await press("Stop");
+console.log("V: after Stop:", statusNode.text, "| V in a workspot:", playerIn ?? "no");
 {
   const vRecord = fs.readdirSync(path.join(projectDir, "source", "raw"), { recursive: true }).map(String).filter((f) => /edgefab\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(projectDir, "source", "raw", f), "utf8"))).find((r) => /player_man_skeleton/.test(r.anim.rig));
   console.log("V: record", vRecord ? `${vRecord.name} on ${vRecord.anim.rig}` : "none on V's skeleton");
