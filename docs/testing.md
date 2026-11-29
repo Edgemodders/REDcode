@@ -1560,7 +1560,7 @@ A **Size** list in the status line, and a fitting size for a game docked as it r
 Result (the owner, 2026-11-29, told through the REDnode session): **S1 to S5 pass**, with two observations, neither fixed yet:
 
 - **A pick from Size did not always take at once.** Sometimes it took a few picks before the game drew at the chosen size. Cause unverified: REDcode's request file and REDnode's answer, the game's settings system, or the window following (REDbridge `window.*`, #22, which the REDnode session offered to look at).
-- **Closing the tab leaves the game running.** The owner expected it to close the game too. As built, closing the tab releases the game's window and leaves it running. Whether to quit the game (with a question first, since unsaved progress is lost) is the owner's choice.
+- **Closing the tab leaves the game running.** The owner expected it to close the game too. As built, closing the tab releases the game's window and leaves it running. The owner decided on 2026-11-29 to keep it so.
 
 ## Sector scripts
 
