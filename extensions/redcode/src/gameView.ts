@@ -123,8 +123,14 @@ function page(title: string, releaseKey: string, nonce: string): string {
 /** REDcode: Run Game in Tab. */
 async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void> {
   if (session && !session.ended) {
-    session.panel.reveal();
-    return;
+    // A tab whose game has closed (its helper ended) starts the game again in a fresh tab; one whose
+    // game runs, or is still starting, is only brought forward.
+    const helper = session.helper;
+    if (!helper || (helper.exitCode === null && helper.signalCode === null)) {
+      session.panel.reveal();
+      return;
+    }
+    session.panel.dispose();
   }
   const script = helperScript(extensionDir);
   if (!script) {

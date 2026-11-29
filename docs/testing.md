@@ -55,7 +55,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
 | [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 not run; the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
-| [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Not run (checked by script) |
+| [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; two fixes from it wait on retests R3 to R5 |
 | [Sector scripts](#sector-scripts) | By hand | Sector scripts | 2026-11-23 | **Passed** (owner, 2026-11-24), steps 1 to 15 with 3b and 3c, with the fixes and changes run 1 raised |
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
@@ -1697,6 +1697,17 @@ Built 2026-11-23 ([design](design/game-testing.html)): `game_start`, `game_stop`
 | T3 | Ask it to stop the game | It asks first unless it started it; the game closes; the answer names your own window mode and size as restored |
 | T4 | With the F5 window (Run REDcode) open, ask it to start the game | `tab: true`; the F5 window opens the game tab and the game docks in it |
 | T5 | Start the game normally afterwards | Your own window mode and size |
+
+Result (the owner, 2026-11-29): **T1 to T5 pass.** `game_stop` closed the game at its first ask ("The game closed.", BorderlessWindowed 3840x2160 put back). The tools were held back behind `REDCODE_MCP_GAME_TOOLS=1` until this test; redcode-mcp offers them without it since (unreleased). Found on the way, fixed the same day:
+
+- **A second start into a REDcode window could start nothing.** The window still had its game tab open from the first run, showing "The game has closed", so it only brought that tab forward; `game_start` answered `started: true` because a window had taken the request. Now a tab whose game has closed starts the game again in a fresh tab, and `game_start` says `started` only once the game's process is there (up to 30 seconds), else `started: false` with what to try.
+- **The helper read the screens at the main screen's scale** (the Size observation above): it now asks for per-monitor scaling and its first log line says which it got (`"event":"dpi"`, `awareness` 2).
+
+| # | Retest | Expected |
+|---|---|---|
+| R3 | Start the game in a tab, quit it from its own menu, leave the tab open, then ask the session to start the game again | The old tab closes, a fresh one starts the game; `game_start` answers `started: true` with a `pid` |
+| R4 | The REDcode log after a Run Game in Tab | A line `Game in tab helper: {"awareness":2,"perMonitor":true,"event":"dpi"}`; while the game is docked, the `moved` lines no longer flip between two sizes 2x apart |
+| R5 | Pick three sizes from **Size**, one after another | Each takes at the first pick |
 
 | # | Do | Expected |
 |---|---|---|

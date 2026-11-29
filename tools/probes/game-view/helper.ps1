@@ -52,6 +52,10 @@ public static class GV {
   [DllImport("user32.dll")] public static extern bool ClipCursor(IntPtr r);
   [DllImport("user32.dll")] public static extern bool AdjustWindowRectEx(ref RECT r, uint style, bool menu, uint exStyle);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+  [DllImport("user32.dll")] public static extern IntPtr GetThreadDpiAwarenessContext();
+  [DllImport("user32.dll")] public static extern int GetAwarenessFromDpiAwarenessContext(IntPtr c);
   // Visible top-level windows of one class, optionally of one process.
   public static List<IntPtr> Windows(string cls, uint pid) {
     var found = new List<IntPtr>();
@@ -67,9 +71,17 @@ public static class GV {
   }
 }
 '@
-[void][GV]::SetProcessDPIAware()
+# Every screen at its own scale (per-monitor v2). Only system-aware, a desk with screens at different
+# scales read the tab and the game at two scales by turns, 2x apart, and the game was placed and sized
+# by the wrong one (the owner's three screens, 2026-11-29). Windows older than 10 1703 get system-aware.
+$perMonitor = [IntPtr](-4)
+$dpiSet = [GV]::SetProcessDpiAwarenessContext($perMonitor)
+if (-not $dpiSet) { [void][GV]::SetProcessDPIAware() }
+[void][GV]::SetThreadDpiAwarenessContext($perMonitor)
 
 function Emit($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); [Console]::Out.Flush() }
+# 0 unaware, 1 system, 2 per monitor: REDcode's log shows it.
+Emit @{ event = 'dpi'; perMonitor = [bool]$dpiSet; awareness = [GV]::GetAwarenessFromDpiAwarenessContext([GV]::GetThreadDpiAwarenessContext()) }
 function Take($name) { $f = Join-Path $dir $name; if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue; return $true }; return $false }
 
 # The release key: modifiers and one key.

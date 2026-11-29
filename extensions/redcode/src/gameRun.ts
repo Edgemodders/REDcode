@@ -138,6 +138,17 @@ export function watchTabRequests(run: () => void, focused: () => boolean): { dis
 
 // ---- start, stop, status ----
 
+/** The game's pid once its process is there, checked every second for up to `ms`. */
+async function appears(ms: number): Promise<number | undefined> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const pid = await gamePid();
+    if (pid) return pid;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return undefined;
+}
+
 export interface StartResult {
   started: boolean;
   /** Why not, when not started. */
@@ -157,7 +168,11 @@ export async function startGame(gamePath: string, opts: { resolution?: string; t
   const running = await gamePid();
   if (running) return { started: false, pid: running, note: "The game is already running." };
   if (opts.tab !== false && (await askTab())) {
-    return { started: true, tab: true, note: "A REDcode window is starting the game in its game tab, windowed at a size that fits the tab. Ask game_status until it runs." };
+    // A window taking the request is not yet a game: say started only once its process is there.
+    const pid = await appears(30000);
+    return pid
+      ? { started: true, pid, tab: true, note: "A REDcode window started the game in its game tab, windowed at a size that fits the tab. Ask game_status until rednode is true." }
+      : { started: false, tab: true, note: "A REDcode window took the request, but the game did not start within 30 seconds: its game tab says why. Try again with tab false to start it as a window of its own." };
   }
   const target = launchTarget(gamePath, "exe", opts.redmod ?? false);
   if (target.kind !== "exe" || !fs.existsSync(target.exe)) return { started: false, note: `The game's exe was not found under ${gamePath}.` };

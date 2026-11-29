@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+**New**
+
+- `game_start`, `game_status` and `game_stop`, for a test an assistant runs by itself: start Cyberpunk 2077 windowed at a small size (or in REDcode's game tab when a REDcode window offers one), wait until REDnode answers, and close it again, with the player's own window mode and size put back afterwards. The assistant asks the player before it starts or stops the game.
+
 **Changed**
 
 - `anim_generate`, `anim_add_clip` and `anim_replace_clip` make clips for V: `rig` takes `player_man` and `player_woman` (V's skeletons). The motion is made on the NPC rig of the same body, and V's control bones are worked out from it. NPC clips do not play on V.
