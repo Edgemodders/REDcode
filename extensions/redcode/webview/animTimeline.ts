@@ -678,7 +678,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
           build.textContent = "Reading…";
           host.buildClipIndex!().then(
             (done) => {
-              if (done) host.say(`Read ${done.clips.toLocaleString()} clips in ${done.files.toLocaleString()} files`, true);
+              if (!done) {
+                // Cancelled: the button again at once. A search now would wait for REDbridge, still on the batch it
+                // was reading when Cancel came (EDGEweb's S8: Reading… for 11 s after Cancel).
+                build.disabled = false;
+                build.textContent = "Read Clips";
+                return;
+              }
+              host.say(`Read ${done.clips.toLocaleString()} clips in ${done.files.toLocaleString()} files`, true);
               void search();
             },
             (e) => {

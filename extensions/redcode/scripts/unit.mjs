@@ -513,7 +513,11 @@ await check("library: Add to Library on a made clip writes the agreed anim item,
   // Add Another: a second animation, with an id of its own.
   const second = await lib.writeAnimAsset(clip, { name: "MyMod", dir: proj }, { root, folder: "Anims", ifExists: "another", tool: "REDcode test" });
   assert.equal(second.relative, "Anims/wave_2.anim.asset");
-  assert.notEqual(second.id, "c0ffee-clip-id");
+  assert.match(second.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, "a UUID, as made clips' ids are");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(second.item, "asset.json"), "utf8")).name, "wave_2", "it reads apart from the first");
+  assert.equal(lib.readLibraryItem(second.item).name, "wave_2");
+  const third = await lib.writeAnimAsset(clip, { name: "MyMod", dir: proj }, { root, folder: "Other", ifExists: "another", tool: "REDcode test" });
+  assert.equal(lib.readLibraryItem(third.item).name, "wave (2)");
   // Another animation of the same name in the folder is never written over.
   const proj3 = madeClipProject("mc3", { id: "another-clip" });
   const clip3 = lib.madeClipOf(proj3, path.join(proj3, "source", "raw", "mymod", "anims", "wave", "wave.glb"));

@@ -59,15 +59,15 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | | Not run (checked by script) |
-| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-27 | **Partly run** (EDGEweb by script): steps 1 to 7, 9 and 11 pass; step 8's handles, step 10's layer that stays on and most of step 12 not run |
+| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 not run |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
 | [The tree in its own tab](#the-tree-in-its-own-tab) | By hand | Sector view | 2026-11-26 | **Passed** (owner: "looks good"; the panel tab renamed Sector after it) |
-| [Animation Timeline TL2 to TL4](#animation-timeline-tl2-to-tl4) | By hand | Animation Timeline | 2026-11-26 | **Partly run**: T1 to T10, the trim and retests R1 to R13 pass (EDGEweb by script, 2026-11-25 and 27); T2 and T3 pass (owner); R4's Fist fix, Use in Timeline's U5 fix and Clip search's S8 fix not run again; Saved as you go D1 to D7 not run; the looks are the owner's; T11 needs the game. Use in Timeline U1 to U4 and Clip search S1 to S8 pass (EDGEweb by script) |
+| [Animation Timeline TL2 to TL4](#animation-timeline-tl2-to-tl4) | By hand | Animation Timeline | 2026-11-28 | **Partly run**: T1 to T10, the trim and retests R1 to R13 pass (EDGEweb by script, 2026-11-25 and 27); T2 and T3 pass (owner); Use in Timeline U1 to U5 and Clip search S1 to S7 pass (EDGEweb by script); Saved as you go D1 to D7 pass (EDGEweb by script, 2026-11-28) with one fix (D4's status line), retest D-R1 and D-R2 not run; R4's Fist and S8's Cancel fixed again, not run; the looks are the owner's; T11 needs the game |
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
-| [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | | Not run (built 2026-11-28) |
-| [Made clips in the Library (#39)](#made-clips-in-the-library-39) | By hand | Requests | | Not run (built 2026-11-28) |
+| [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6; the steps' colours corrected) |
+| [Made clips in the Library (#39)](#made-clips-in-the-library-39) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, L1 to L6; L6's same-id half not run); L4's id and name changed after it, not run |
 | [Library view (#23)](#library-view-23) | By hand | Requests | 2026-11-15 | Pass, two fixes |
 | [Run Game without ELECTRON_RUN_AS_NODE (#24)](#run-game-without-electron_run_as_node-24) | By hand, in the game | Requests | 2026-11-20 | Pass |
 | [New File](#new-file) | By hand | Requests | 2026-11-20 | Pass, steps 1 to 13, four fixes |
@@ -704,9 +704,17 @@ F5 with **Run REDcode** on a project with a made clip, such as `AnimProbeD`'s `m
 | L1 | In the Project view, right-click the clip's `.anims` under `source/archive/<mod>/anims/<name>/`: **Add to Library**, pick a folder | The picker's title says `<name>.anim.asset`. A message: "Added `<folder>/<name>.anim.asset` in the Library: the clip `<name>`, N file(s)". The Library view shows it at once |
 | L2 | Show in Explorer, open `asset.json` | `kind` is `anim`, `id` the same as in the project's `<name>.edgefab.json`, `main` `source/raw/<mod>/anims/<name>/<name>.glb`, an `anim` object with `rig`, `seconds`, `fps`, `rootMotion`, `loop` and `name`. The item has the clip's raw folder and its `.anims`; its record has no `draft` |
 | L3 | Right-click the clip's `<name>.edgefab.json` under `source/raw`: **Add to Library** | A question: the clip is in the Library already, as that item. **Update It**: no folder picker; the same item, version 2 |
-| L4 | The same again, **Add Another** | The picker; a second item `<name>_2.anim.asset` in that folder, with another id |
+| L4 | The same again, **Add Another** | The picker; a second item `<name>_2.anim.asset` in that folder, with another id (a UUID), named `<name>_2` in the Library view and in EDGEdir |
 | L5 | Open another project (or a new one), and in the Library view **Add to Project** on the first item | The clip's folders appear under `source/raw` and `source/archive` at the same paths, and REDcode lists it as a made clip: its `.anims` opens with the Edit tab and the timeline |
 | L6 | With EDGEdir (its Animations view), with no project open | The clip is listed from the Library, with its length; a clip of the open project with the same id shows once, the project's |
+
+Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b8115 as a development host, a scratch Library `S:\EDGE Library`, never the owner's, a fresh copy of AnimProbeD's `man_stands_relaxed_crosses`; EDGEdir 0.0.35 for L6): **L1 to L6 as expected**, L6's same-id half not run, two things noted in L4.
+- L1: the picker's title "Add to Library: man_stands_relaxed_crosses.anim.asset"; a new folder Night Anims; "Added Night Anims/man_stands_relaxed_crosses.anim.asset in the Library: the clip man_stands_relaxed_crosses, 6 file(s)." The Library view showed it at once.
+- L2: `kind` `anim`, `id` `499eb529-…` (the record's), `main` `source/raw/animprobed/anims/man_stands_relaxed_crosses/man_stands_relaxed_crosses.glb`, `anim` with the rig, 4.967 s, 30 fps, no root motion, no loop, and the clip's name; version 1. The raw folder's 5 files and the `.anims`; the item's record has no `draft`.
+- L3, with a `draft` of 6 steps in the project's record: the question named the item; Update It: no picker, "Updated …", the same id, version 2, the item's record still without a `draft`.
+- L4: the second item, `man_stands_relaxed_crosses_2.anim.asset`, version 1. **Noted:** its id was 16 hex characters, not a UUID like the first, and the Library view (and EDGEdir) listed both under the same name. Changed 2026-11-29 (unit-checked, not run in VS Code): a second item gets a UUID and its folder's name (`<name>_2`, or `<name> (2)` in another folder).
+- L5, in a new empty project: "added man_stands_relaxed_crosses in LibTest: 6 files" (the `_2` item, the row clicked); the folders at the same paths and `source/library.json`; the `.anims` opened with the Edit tab (5 steps) and the timeline.
+- L6 (EDGEdir's T5, a window on a folder that is no project): the Animations view's Library group listed the clip with "4.97 s · man_base"; Add to Track made a 4.967 s clip, and the 3D preview showed the body in the clip's pose. Not run: the same id in an open project and the Library at once. Noted for the step: EDGEdir reads `EDGE_LIBRARY_CONFIG` before `%APPDATA%\EDGE\library.json`.
 
 ## Animations A2
 
@@ -895,6 +903,23 @@ Result, EDGEweb's session by script on 2026-11-27 (EDGEkit 1.143.2 trial on a sc
 Retest: U5 again; S8's Cancel (the form goes back to Read Clips at once); the line after Read Clips in the plain colour.
 
 **Saved as you go** (the owner's answer to the note above, 2026-11-28: keep the unapplied steps in the clip's record; built, type-checked, `npm run check:draft` in `packages/anim-core` passes 10 of 10 on a made-up project; the page and host not run): D1 on AnimProbeD's made clip, add a move on the timeline and add a Pin in the Edit tab, without Apply: the status says the steps wait for Apply and are kept if the tab closes; D2 within a second of the last change, close the tab: no question; the record `man_stands_relaxed_crosses.edgefab.json` has a `draft` with both, and `edits` as before; D3 open the set again: it opens on the Edit tab, the move and the Pin back, the timeline playing them, Apply lit; D4 **Revert**: the record's `draft` goes; D5 make a change again, then **Apply**: the clip rebuilds and the record has no `draft`; D6 make a change, then **Undo**: the record has no `draft` (Undo drops unapplied steps, as before); D7 with a `draft` in the record, an assistant's `anim_edit` stops and names it; `anim_edit_info` shows it.
+
+Result, EDGEweb's session by script on 2026-11-28 (a trial EDGEkit on a scratch profile, real clicks and keys over CDP, the VSIX of main 074a51d, REDbridge 0.19.0, game 2.5 read only, a fresh copy of AnimProbeD; nothing used a key): **D1 to D7 as expected, D2 twice; one finding in D4.**
+
+- D1: a timeline move (RightHand by IK, with its blend) and an Edit tab Pin (RightFoot 1 to 2 s), no Apply. The record had a `draft` (7 steps) right after the move, before the Pin. Noted: the status said "8 steps wait for Apply", counting the 5 applied ones too.
+- D2, quick: a third change and Ctrl+F4 2 ms after the Add Step click returned. No question; the record's `draft` had 9 steps ending with the new Pin, `edits` the same 5. Slow (5 s): `draft` 10, `edits` 5.
+- D3: it opened again on the Edit tab with the steps, the timeline showing the move, its blend and the pins, playing them, both Apply buttons lit. Noted: a clip with no draft also opens on Edit, so this does not tell the two apart.
+- D4: **Revert** put 5 steps back and the record's `draft` went. **Found:** the status still said "Not applied yet: 10 steps wait for Apply…", with Apply and Revert off, until the next change.
+- D5: Pin, Apply: the `.anims` rewritten (40,543 to 40,559 bytes); the record `edits` 6, no `draft`. D6: Pin (`draft` 7), then Undo: 5 steps, the `.anims` back to 40,543 bytes, no `draft`, Redo lit.
+- D7 (redcode-mcp from the same commit): with no draft, `anim_edit_info` has no `draft` key. With one (6 steps), `anim_edit_info` gave it and its `draftNote`; `anim_edit` stopped with "…has 6 step(s) the modder changed in REDcode and has not applied…, pass overDraft: true to edit anyway"; `anim_edit_info` after it gave the same draft, and the record was unchanged. `overDraft: true` not run.
+
+Fixed 2026-11-29 (not run): the status line clears when the steps are back as applied (Revert, or changed back by hand), and it counts what changed: "Not applied yet: 3 steps added or changed, 8 steps in all…", with steps taken out counted too. Retest D-R1: a Pin, then Revert: the line clears; D-R2: a Pin and × on an applied step: "1 step added or changed, 1 taken out".
+
+Retests of the night before's fixes, the same run:
+- R4's Fist after Undo: **different.** The carry-over to the next bone is gone (LeftHand read 0, and RightHand again 0), but at the Undo itself the slider stayed at 1 while RightHand stayed grabbed. EDGEweb's guess from the bundle was right: with no timeline preview left, the page returned before the sliders were set again. Fixed 2026-11-29 (not run): they are set from the applied clip's pose. Retest R4 again.
+- S8's Cancel: **different.** The form said Reading… and offered Read Clips again 11.6 s after Cancel (in an earlier run, not within 9 s). The cause: after Cancel the page searched again, and that search waited on REDbridge, still on the batch it was reading. Fixed 2026-11-29 (not run): Cancel puts the Read Clips button back at once, with no search. Retest S8 again.
+- The line after Read Clips: as expected, "Read 146,814 clips in 14,016 files" in the body's colour after a full read (136 s).
+- U5: as expected. With the made clip's tab closed, Use said in the game file's tab: "Open a made clip in the animation view first: its timeline takes the clip". No error.
 
 Found by the owner the same day: on a move with one key in its middle, a click after the key seemed to do nothing, and the ease's label did not read "Into key 1". The click did select the move, but after its last key a move holds, so there was no ease to show, only the "1 key" count; and "Into key 1" was there in the dim text, easy to miss beside the count. Changed: after the last key, the click lights that stretch and the bar says "After key 1: holds it to the clip's end" (its tooltip: the blend after the clip carries it back, and has its own ease); before a key, the bar says "Ease into key N" in plain text, the first stretch's tooltip naming the clip's left edge. Checked in Chrome on the harness: both halves of a 2 s move with its key at 1 s. Then, the owner's word: the stretches between a move's keys are **segments**; the bar reads "Segment into key N", then **Ease** before its list as a blend's bar has it, and "Segment after key N: holds it to the clip's end". Retest R13: click before and after a key.
 
@@ -1680,12 +1705,18 @@ F5 with **Run REDcode with Opens Test (no other extensions)**. No game needs to 
 
 | # | Do | Expected |
 |---|---|---|
-| M1 | With the sneakers' tab closed: **Open a Mesh on a Look**, `red` | The sneakers open on 3D in red; the bar's appearance list says `red` |
-| M2 | With that tab open: the command again, `default` | The same tab, now dark: the list says `default`; no second tab |
-| M3 | The command, `RED` | Red again (the name is matched without case) |
+| M1 | With the sneakers' tab closed: **Open a Mesh on a Look**, `red` | The sneakers open on 3D; the bar's appearance list says `red`. Without EDGEmat they show flat colours, one per material name (red only with EDGEmat, M6) |
+| M2 | With that tab open: the command again, `default` | The same tab: the list says `default`, the flat colours change; no second tab |
+| M3 | The command, `RED` | `red` again (the name is matched without case) |
 | M4 | The command, `not_a_look`, with the tab open; then close the tab and do it again | Open: the look stays as it was. Closed: the sneakers open on `default` |
-| M5 | Switch the tab to **Tree**, run the command with `red`, then back to **3D** | The 3D view shows red |
-| M6 | With EDGEmat (**Run REDcode with Opens Test and EDGEmat**), shading on **EDGEmat**: the command, `red`, then `white` | EDGEmat's materials of each look, redrawn on the switch |
+| M5 | Switch the tab to **Tree**, run the command with `red`, then back to **3D** | The list says `red` |
+| M6 | With EDGEmat (**Run REDcode with Opens Test and EDGEmat**), shading on **EDGEmat**: the command, `red`, `default`, then `white` | Red; dark, near black; grey-white: EDGEmat's materials of each look, redrawn on the switch |
+
+Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b8115 as a development host with Opens Test, REDbridge 0.19.0, a trial EDGEkit, whose own extensions stay on under `--disable-extensions`, so a second pass turned every other EDGE extension off by name): **M1 to M6 as expected**, with the test page's colours wrong.
+- M1: one tab, on 3D, the list `red`. With no EDGEmat the sneakers were flat pale green (flat colours); with EDGEmat (the first pass) red, with grey toe caps, laces and soles. M2: the same tab, `default`, no second tab: pale lilac without EDGEmat, near black with it.
+- M3: `red` again. M4: with the tab open the list stayed `red`; with it closed it opened on `default`. M5 (first pass): back on 3D the list said `red` and the sneakers were red.
+- M6 with EDGEmat main bf866d4 as a development extension, shading on EDGEmat: `red` drew red, `default` by the command dark. The command had no `white`, so it was picked in the bar's own list: grey-white with dark blocky patches on the sides (described, not judged).
+- Changed after it: the steps above say what shows without EDGEmat, and the command lists `white`.
 
 ## Sector overlaps O1
 
@@ -1724,6 +1755,12 @@ Steps (F5, a sector from Game Assets; the first search after this update reads e
 - 12: only what the other steps used (selection, Volume, a layer on, the search) was seen working; Frame All, materials and coarser levels not looked at.
 
 Left to run: step 8's handles, step 10's layer that stays on, step 12's other controls.
+
+**Result, EDGEweb's session by script on 2026-11-28** (the same setup, the VSIX of main 074a51d, `exterior_-11_11_0_1` with 27 sectors reaching in): **steps 8 and 10 as expected; 12 partly, with one finding.**
+
+- 8: after **Camera** (16 sectors, max Y 1523.1), one handle dragged 53 px: the number followed during the drag (1537.4 midway, 1552 at the end), and one search ran after it: 23 sectors. The cursor over the handle read "auto".
+- 10, both halves: `exterior_-12_11_0_1` set Shown in the Area list (738 meshes), then **Sector**: 27 again, the layer still Shown. Then `exterior_-12_12_0_1`, which is not in the Sector list, set Shown in Area (853 meshes), then Sector: it went off, the other stayed.
+- 12: Frame, Reset, Volume on and off, Materials on ("Materials by REDcode (EDGEmat's renderer), approximate") and off, and a click selecting a layer's mesh all worked. **Found:** **Coarser levels** turned into a disabled "Loading coarser levels…" with "Exporting meshes: 1,943 of 21,021, about 26 min left" (later 40), drawing as it went, the view usable, but it could not be turned off. Fixed 2026-11-29 (not run): the button stays clickable while it loads, and a click stops it (the host's newer load already cancels the older one's exports and unloads the coarser sectors). Retest O1-R1: turn on Coarser levels, click it again after a few meshes: the coarser sectors go and the export stops. Coarser levels to the end not run.
 
 ## Sector search
 

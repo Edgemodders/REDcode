@@ -30,6 +30,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- **Coarser levels** in the sector view can be turned off while they load: a click stops the export, which can take half an hour on a big street, and takes the coarser sectors away.
 - The sector view's search box finds things by their class (`worldEntityNode`) and by the mesh of a cooked or instanced node (`catwalk` selects the catwalks). Before, it read only the file's values, so those found nothing.
 
 ## 0.10.17 (2026-11-25)

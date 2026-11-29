@@ -84,7 +84,7 @@ exports.activate = (context) => {
         void vscode.window.showWarningMessage("This REDcode has no openMesh.");
         return;
       }
-      const appearance = await vscode.window.showQuickPick(["red", "default", "RED", "not_a_look"], { placeHolder: "The look to open the sneakers on" });
+      const appearance = await vscode.window.showQuickPick(["red", "default", "white", "RED", "not_a_look"], { placeHolder: "The look to open the sneakers on" });
       if (!appearance) return;
       try {
         await api.openMesh("base\\characters\\garment\\player_equipment\\feet\\s1_055_shoe__converse\\s1_055_pwa_shoe__converse.mesh", { appearance });

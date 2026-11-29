@@ -741,11 +741,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const previewFrames = (f: Frames | null) => {
     const t = action?.time ?? 0;
     if (!f) {
-      if (!previewClip) return;
+      // Back to the applied clip (an Undo to "As applied"): the sliders follow that pose too (EDGEweb's R4).
+      if (!previewClip) return refreshCurls();
       mixer.uncacheClip(previewClip);
       previewClip = undefined;
       previewDuration = undefined;
-      if (current >= 0) void pick(current, t, true);
+      if (current >= 0) void pick(current, t, true).then(() => refreshCurls());
+      else refreshCurls();
       return;
     }
     const times = Float32Array.from({ length: f.count }, (_, i) => i / f.fps);

@@ -198,6 +198,7 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
     );
   });
   const dirty = () => JSON.stringify(steps) !== applied;
+  let shownPending = false;
   const renderSteps = () => {
     list.replaceChildren();
     if (!steps.length) list.append(el("div", "dim", "No steps."));
@@ -244,7 +245,25 @@ Click: go to its time, mark its bone, and change it in the form below`;
     const pending = dirty() && !busy;
     status.classList.toggle("editpending", pending);
     apply.classList.toggle("editready", pending);
-    if (pending) status.textContent = `Not applied yet: ${steps.length} step${steps.length === 1 ? "" : "s"} wait for Apply, which rebuilds the clip. They are kept if the tab closes.`;
+    if (pending) {
+      // What changed since Apply, not every step (EDGEweb's D1): steps added or changed, and steps taken out.
+      const before = (JSON.parse(applied) as EditStep[]).map((s) => JSON.stringify(s));
+      const left = [...before];
+      let added = 0;
+      for (const s of steps) {
+        const at = left.indexOf(JSON.stringify(s));
+        if (at >= 0) left.splice(at, 1);
+        else added++;
+      }
+      const parts = [added ? `${added} step${added === 1 ? "" : "s"} added or changed` : "", left.length ? `${left.length} taken out` : ""].filter(Boolean);
+      const what = parts.length ? parts.join(", ") : "the steps' new order";
+      status.textContent = `Not applied yet: ${what}, ${steps.length} step${steps.length === 1 ? "" : "s"} in all. Apply rebuilds the clip; until then they are kept if the tab closes.`;
+      shownPending = true;
+    } else if (shownPending && !busy) {
+      // Revert, or steps changed back by hand: the line said they waited (EDGEweb's D4).
+      status.textContent = "";
+      shownPending = false;
+    }
     // Kept in the clip's record as they change; while a rebuild runs, its own Apply or Undo clears the record's draft.
     const now = dirty() ? JSON.stringify(steps) : "null";
     if (!busy && now !== sent) {

@@ -4,7 +4,7 @@
 // No VS Code imports: the MCP server's library_add uses this too.
 
 import { execFile, execFileSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -500,8 +500,13 @@ export async function writeAnimAsset(clip: MadeClip, project: { name: string; di
   if (had && (opts.ifExists ?? "stop") === "stop") throw new ItemExists(item);
   if (had && opts.ifExists === "another") item = freeFolder(item);
   const replacing = had && (own || opts.ifExists === "replace") ? readAssetJson(item) : undefined;
-  // A second item of the same clip is a second animation: it gets an id of its own.
-  const id = opts.ifExists === "another" && itemById(root, "anim", clip.record.id) ? randomBytes(8).toString("hex") : clip.record.id;
+  // A second item of the same clip is a second animation: it gets an id of its own, a UUID as made clips' ids are,
+  // and its folder's name (wave_2), so the two read apart in the Library view and EDGEdir (EDGEweb's L4).
+  const second = opts.ifExists === "another" && !!itemById(root, "anim", clip.record.id);
+  const id = second ? randomUUID() : clip.record.id;
+  const stem = path.basename(item).replace(/\.anim\.asset$/i, "");
+  // In another folder its folder has the clip's own name: the name says it is the second.
+  const ownName = !second ? undefined : stem.toLowerCase() === clip.name.toLowerCase() ? `${clip.name} (2)` : stem;
 
   const parent = path.dirname(item);
   fs.mkdirSync(parent, { recursive: true });
@@ -527,14 +532,14 @@ export async function writeAnimAsset(clip: MadeClip, project: { name: string; di
     copyDir(clip.archiveDir, path.join(building, "source", "archive", ...relParts), () => false);
     // The record goes along as it is, but for the steps waiting for Apply in that project and its id.
     const { draft: _draft, ...kept } = clip.record;
-    fs.writeFileSync(path.join(rawOut, `${clip.name}.edgefab.json`), JSON.stringify({ ...kept, id }, null, 2));
+    fs.writeFileSync(path.join(rawOut, `${clip.name}.edgefab.json`), JSON.stringify({ ...kept, id, ...(ownName ? { name: ownName } : {}) }, null, 2));
     files++;
 
     const entry = { tool: opts.tool, did: `${replacing ? "Replaced" : "Added"} from project ${project.name}`, date: new Date().toISOString() };
     const asset = {
       format: 1,
       id,
-      name: replacing?.name ?? (typeof clip.record.name === "string" && clip.record.name ? clip.record.name : clip.name),
+      name: ownName ?? replacing?.name ?? (typeof clip.record.name === "string" && clip.record.name ? clip.record.name : clip.name),
       kind: "anim",
       main: ["source", "raw", ...relParts, `${clip.name}.glb`].join("/"),
       version: (replacing?.version ?? 0) + 1,

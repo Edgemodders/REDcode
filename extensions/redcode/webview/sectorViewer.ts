@@ -1482,13 +1482,16 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     loadBar.hidden = true;
     coarser.disabled = false;
     coarser.textContent = "Coarser levels";
+    coarser.title = "Also draw the coarser sectors over this one: from above, they hold what is far. Level 0 is only the near layer";
   };
   const load = async (withCoarser: boolean) => {
     progress.textContent = withCoarser ? "Finding the coarser sectors over this one…" : "Reading the sector…";
     busy();
     if (withCoarser) {
-      coarser.disabled = true;
+      // Left clickable: a click stops it, as the host's newer load cancels the older one's exports and unloads
+      // the coarser sectors (EDGEweb's O1 step 12: 26 minutes to go, and no way to turn it off).
       coarser.textContent = "Loading coarser levels…";
+      coarser.title = "Click to stop: the coarser sectors loaded so far go, and the exports left are not made";
     }
     try {
       await source.load(withCoarser);
