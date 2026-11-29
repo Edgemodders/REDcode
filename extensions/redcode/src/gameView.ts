@@ -242,6 +242,14 @@ async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void>
         } satisfies DisplayRestore);
       }
       status(`Changing the game to ${resolution}…`);
+      // Hidden and shown again first, as a switch away from the tab and back does: with that the game
+      // took the new size every time, and without it only sometimes (the owner, retest R5, 2026-11-29).
+      // Why is unverified.
+      signal("hide");
+      await new Promise((r) => setTimeout(r, 300));
+      if (mine.ended) return;
+      if (panel.visible) signal("show");
+      await new Promise((r) => setTimeout(r, 300));
       const got = await requestDisplay({ windowMode: WindowModes[0], resolution }, 15000);
       if (mine.ended) return;
       if (!got) return status("REDnode did not answer: the game keeps its size.");

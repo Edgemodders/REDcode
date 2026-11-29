@@ -55,7 +55,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
 | [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 not run; the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
-| [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; two fixes from it wait on retests R3 to R5 |
+| [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; retests R3 and R4 pass, R5 failed (a size pick); its new fix waits on R6 |
 | [Sector scripts](#sector-scripts) | By hand | Sector scripts | 2026-11-23 | **Passed** (owner, 2026-11-24), steps 1 to 15 with 3b and 3c, with the fixes and changes run 1 raised |
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
@@ -1708,6 +1708,12 @@ Result (the owner, 2026-11-29): **T1 to T5 pass.** `game_stop` closed the game a
 | R3 | Start the game in a tab, quit it from its own menu, leave the tab open, then ask the session to start the game again | The old tab closes, a fresh one starts the game; `game_start` answers `started: true` with a `pid` |
 | R4 | The REDcode log after a Run Game in Tab | A line `Game in tab helper: {"awareness":2,"perMonitor":true,"event":"dpi"}`; while the game is docked, the `moved` lines no longer flip between two sizes 2x apart |
 | R5 | Pick three sizes from **Size**, one after another | Each takes at the first pick |
+
+Retest result (the owner, 2026-11-29): **R3 and R4 pass; R5 fails** as before: a pick from Size sometimes does not show at the new size. The owner found that switching away from the game tab and back before the pick makes it take every time. So the scale was not the cause (or not the whole of it). Changed the same day, cause still unverified: before each size change, REDcode hides the game and shows it again, as that switch does (a short blink).
+
+| # | Retest | Expected |
+|---|---|---|
+| R6 | Restart the F5 window. Pick five sizes from **Size**, one after another, without leaving the tab | The game blinks once at each pick, then takes the new size at the first pick every time |
 
 | # | Do | Expected |
 |---|---|---|
