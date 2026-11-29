@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
-import { gameVersionOf, isInside, itemFolder, itemName, libraryConfigFile, libraryFolders, planAsset, readLibraryRoot, safeFolder, suggestedLibraryRoot, writeAsset, writeLibraryRoot, type AssetSource } from "./library";
+import { gameVersionOf, isInside, ItemExists, itemFolder, itemName, libraryConfigFile, libraryFolders, libraryItems, planAsset, readLibraryRoot, safeFolder, suggestedLibraryRoot, writeAnimAsset, writeAsset, writeLibraryRoot, type AssetSource, type MadeClip } from "./library";
 
 const LastFolder = "redcode.library.lastFolder";
 const UseGamePath = "redcode.library.useGamePath";
@@ -132,6 +132,63 @@ async function closeEditorsUnder(folder: string): Promise<boolean> {
 
 /** Fires when Add to Library has written an item, so the Library view shows it. */
 export const libraryChanged = new vscode.EventEmitter<void>();
+
+/**
+ * Add to Library on a made clip (REDcode issue #39): one anim item, as EDGEfab #7 agreed, so EDGEdir lists it with
+ * no project open. The same clip again updates its own item, wherever it is in the Library.
+ */
+export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project: { name: string; dir: string }, context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {
+  const info = await b.info();
+  const root = await libraryRoot(info.gameDir);
+  if (!root) return;
+  const own = libraryItems(root).find((i) => i.kind === "anim" && i.id === clip.record.id);
+  let picked: { folder: string; gamePath: boolean } | undefined;
+  let ifExists: "stop" | "replace" | "another" = "stop";
+  if (own) {
+    const update = "Update It";
+    const another = "Add Another";
+    const rel = path.relative(root, own.dir).split(path.sep).join("/");
+    const answer = await vscode.window.showWarningMessage(
+      `${clip.name} is in the Library already, as ${rel}.`,
+      { modal: true, detail: "Update It puts this copy of the clip in its item and raises the item's version, keeping its id, so EDGEdir's clips that use it get the new one.\n\nAdd Another makes a second item, a separate animation with an id of its own." },
+      update,
+      another,
+    );
+    if (!answer) return;
+    ifExists = answer === update ? "replace" : "another";
+    if (ifExists === "replace" && !(await closeEditorsUnder(own.dir))) return;
+  }
+  if (ifExists !== "replace") {
+    picked = await pickFolder(context, root, `${clip.rel.split("/").join("\\")}\\${clip.name}.anim`);
+    if (!picked) return;
+  }
+  const write = (how: typeof ifExists) =>
+    writeAnimAsset(clip, project, { root, folder: picked?.folder, gamePathFolders: picked?.gamePath, ifExists: how, tool: `REDcode ${context.extension.packageJSON.version as string}`, gameDir: info.gameDir });
+  const result = await write(ifExists)
+    .catch(async (e: unknown) => {
+      // Another animation of the same name in that folder: never written over, but one beside it is offered.
+      if (!(e instanceof ItemExists)) throw e;
+      const another = "Add Another";
+      const answer = await vscode.window.showWarningMessage(`Another animation called ${clip.name} is in this Library folder.`, { modal: true, detail: "Add Another puts this clip beside it, as a separate animation." }, another);
+      return answer === another ? write("another") : undefined;
+    })
+    .catch((e: unknown) => {
+      void vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`);
+      return undefined;
+    });
+  if (!result) return;
+  libraryChanged.fire();
+  if (picked) {
+    await context.globalState.update(LastFolder, picked.folder);
+    await context.globalState.update(UseGamePath, picked.gamePath);
+  }
+  log.appendLine(`Add to Library: ${result.item}: the made clip ${clip.name}, version ${result.version}, ${result.files} file(s), ${result.bytes.toLocaleString()} bytes, id ${result.id}`);
+  const long = result.longPaths ? ` ${result.longPaths} path(s) are past Windows' old limit of 259 characters, which Explorer and some tools refuse.` : "";
+  const shown = "Show in Explorer";
+  const say = long ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
+  const pick = await say(`${result.version > 1 ? "Updated" : "Added"} ${result.relative} in the Library: the clip ${clip.name}, ${result.files} file(s).${long}`, shown);
+  if (pick === shown) await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(path.join(result.item, "asset.json")));
+}
 
 /** Add to Library on a file in Game Assets or the Project view. */
 export async function addToLibrary(b: BridgeClient, source: AssetSource, context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {

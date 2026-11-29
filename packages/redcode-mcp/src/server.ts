@@ -18,7 +18,7 @@ import { audioFormat, GameSoundIndex, opusSound, parseOpusInfo, wwiseHash, type 
 import { BridgeClient, KeyAccess } from "../../../extensions/redcode/src/bridgeClient";
 import * as anim from "../../anim-core/src/index";
 import * as lipsync from "../../lipsync-core/src/index";
-import { gameVersionOf, isInside, libraryFolders, planAsset, readLibraryRoot, suggestedLibraryRoot, writeAsset, writeLibraryRoot, type AssetSource } from "../../../extensions/redcode/src/library";
+import { gameVersionOf, isInside, libraryFolders, madeClipOf, planAsset, readLibraryRoot, suggestedLibraryRoot, writeAnimAsset, writeAsset, writeLibraryRoot, type AssetSource } from "../../../extensions/redcode/src/library";
 import { gameStatus, startGame, stopGame } from "../../../extensions/redcode/src/gameRun";
 import { findProject, gamePathOf } from "../../../extensions/redcode/src/project";
 import type { PatchOp } from "../../../extensions/redcode/src/types";
@@ -238,7 +238,7 @@ tool("project_import", "Import a raw file under a project's source/raw back into
 }, (a, b) => b.importFile(a.file, a.rawDir, a.archiveDir, a.keep ?? true, a.template, a.texture));
 
 tool("library_add", "Add a game file or a project's file to the EDGE Library, the modder's store shared by every EDGE tool, as one asset item: <name>.<kind>.asset with asset.json and source/archive holding the file and the files it needs (a mesh's materials and textures; an entity's appearances and meshes), at their game paths. Game-wide files (base materials, templates, surfaces, effects, rigs) stay in the game and are referred to. Returns the item's folder, id, version, the files copied, those that stay, and those it names that are not in the game (the game's own files name some such). Writes outside the game, in the modder's Library only. With no Library yet, it answers where one would go: ask the modder, then call again with root. With no folder, it answers the modder's folders: ask which, or pass the folder, since the folders are theirs and tools never pick one on their own.", {
-  path: z.string().describe("A game path (base\\...\\comfy_rocker.mesh), or the full path of a file under a WolvenKit project's source/archive, whose project copies then win over the game's."),
+  path: z.string().describe("A game path (base\\...\\comfy_rocker.mesh), or the full path of a file under a WolvenKit project's source/archive, whose project copies then win over the game's. A made animation clip's record, .glb or .anims (under source/raw or source/archive at <mod>/anims/<name>/) makes one <name>.anim.asset item instead, with the record's id and anim facts, as EDGEdir reads it; the same clip again is found by its id and updated where it is when ifExists is replace."),
   folder: z.string().optional().describe("A folder under the Library's root, with /, for example Production/Meshes; made if missing. An empty string is the root itself."),
   gamePathFolders: z.boolean().optional().describe("Puts the item in its game path's folders under the folder, each made if missing: <folder>/base/.../comfy_rocker.mesh.asset, so the Library browses like the game's files. The modder's choice."),
   root: z.string().optional().describe("Only when there is no Library yet: where to make it, written to %APPDATA%\\EDGE\\library.json for every EDGE tool. Ask the modder first."),
@@ -254,6 +254,11 @@ tool("library_add", "Add a game file or a project's file to the EDGE Library, th
   if (a.folder === undefined) return { needsFolder: true, root, folders: libraryFolders(root), note: "Ask the modder which folder, or for a new one, then call again with folder (an empty string is the root)." };
 
   const source: AssetSource = { path: a.path };
+  // A made clip (its record, .glb or .anims): one anim item with the record's id (REDcode #39, EDGEfab #7's shape).
+  const inProject = path.isAbsolute(a.path) ? /^(.*?)[\\/]source[\\/](?:archive|raw)[\\/]/i.exec(a.path) : null;
+  const clipProject = inProject ? findProject(inProject[1]) : undefined;
+  const clip = clipProject && madeClipOf(clipProject.dir, path.normalize(a.path));
+  if (clipProject && clip) return writeAnimAsset(clip, { name: clipProject.name, dir: clipProject.dir }, { root, folder: a.folder, gamePathFolders: a.gamePathFolders, ifExists: a.ifExists, tool: `redcode-mcp ${Version}`, gameDir: info.gameDir });
   if (path.isAbsolute(a.path)) {
     const m = /^(.*?)[\\/]source[\\/]archive[\\/]/i.exec(a.path);
     const project = m ? findProject(m[1]) : undefined;

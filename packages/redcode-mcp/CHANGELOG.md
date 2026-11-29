@@ -6,6 +6,7 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 **Changed**
 
+- `library_add` on a made animation clip (its record, `.glb` or `.anims`) makes one `<name>.anim.asset` item with the clip's id and facts, which EDGEdir lists with no project open (https://github.com/Edgemodders/REDcode/issues/39).
 - `anim_edit_info` gives a made clip's `draft`: steps the modder changed in REDcode's Edit tab or timeline and has not applied. `anim_edit` stops when there is one, since it would drop them, unless it is given `overDraft: true` after asking the modder.
 
 ## 0.7.0 (2026-11-25)

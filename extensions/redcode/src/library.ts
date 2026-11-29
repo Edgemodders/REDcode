@@ -429,6 +429,144 @@ export async function writeAsset(b: LibraryBridge, source: AssetSource, plan: As
   }
 }
 
+// ---- a made clip as an anim item (REDcode issue #39, the shape agreed on EDGEfab #7) ----------------
+// A clip REDcode or EDGEfab made sits in a project as source\raw\<mod>\anims\<name>\ (<name>.glb beside its record
+// <name>.edgefab.json, kind "anim") and source\archive\<mod>\anims\<name>\<name>.anims. In the Library it is one
+// <name>.anim.asset item: asset.json with the record's id, kind "anim", the anim facts and main the clip's .glb
+// (relative to the item, with /), and both folders at the same paths, so the project's copy and the Library's are
+// one animation, and Add to Project puts it back as a made clip.
+
+export interface MadeClip {
+  /** The clip's name, as in <name>.glb. */
+  name: string;
+  /** source\raw\<mod>\anims\<name> on disk, and the same under source\archive (which may be missing). */
+  rawDir: string;
+  archiveDir: string;
+  /** <mod>/anims/<name>, with /: where both folders sit under source/raw and source/archive. */
+  rel: string;
+  record: Record<string, unknown> & { kind: "anim"; id: string; name?: string; anim: Record<string, unknown> };
+}
+
+/**
+ * The made clip a project file belongs to: its record (<name>.edgefab.json), its .glb, or its .anims under
+ * source\archive at the clip's place. Undefined for any other file, and for a record that is not an animation's.
+ */
+export function madeClipOf(projectDir: string, file: string): MadeClip | undefined {
+  const raw = path.join(projectDir, "source", "raw");
+  const archive = path.join(projectDir, "source", "archive");
+  const full = path.resolve(file);
+  const under = isInside(full, raw) ? raw : isInside(full, archive) ? archive : undefined;
+  if (!under) return undefined;
+  const rel = path.relative(under, path.dirname(full));
+  const parts = rel.split(path.sep);
+  if (parts.length !== 3 || parts[1].toLowerCase() !== "anims") return undefined;
+  const name = parts[2];
+  const base = path.basename(full).toLowerCase();
+  const ownFile = under === raw ? [`${name}.edgefab.json`, `${name}.glb`].map((f) => f.toLowerCase()).includes(base) : base === `${name}.anims`.toLowerCase();
+  if (!ownFile) return undefined;
+  const rawDir = path.join(raw, rel);
+  let record: unknown;
+  try {
+    record = JSON.parse(fs.readFileSync(path.join(rawDir, `${name}.edgefab.json`), "utf8"));
+  } catch {
+    return undefined;
+  }
+  const r = record as MadeClip["record"];
+  if (!r || r.kind !== "anim" || typeof r.id !== "string" || !r.id || !r.anim || typeof r.anim !== "object") return undefined;
+  if (!fs.existsSync(path.join(rawDir, `${name}.glb`))) return undefined;
+  return { name, rawDir, archiveDir: path.join(archive, rel), rel: parts.join("/"), record: r };
+}
+
+/** A Library item of a kind, by its asset.json id, anywhere under the root. */
+function itemById(root: string, kind: string, id: string): string | undefined {
+  return libraryItems(root).find((i) => i.kind === kind && i.id === id)?.dir;
+}
+
+/**
+ * Add to Library on a made clip: the anim item. The same clip again (by its record's id) replaces its item where
+ * it is, one version up, unless ifExists is "another". Built beside its place and moved there whole.
+ */
+export async function writeAnimAsset(clip: MadeClip, project: { name: string; dir: string }, opts: AddOptions): Promise<AddResult> {
+  const root = path.resolve(opts.root);
+  if (opts.gameDir && isInside(root, opts.gameDir)) throw new Error(`The Library must not be inside the game's folder: ${root}`);
+  if (isInside(clip.rawDir, root)) throw new Error("That clip is in the Library already.");
+  const folderName = `${clip.name.toLowerCase()}.anim.asset`;
+  const gameFolders = opts.gamePathFolders ? clip.rel.split("/") : [];
+  const wanted = path.join(root, ...safeFolder(opts.folder).split("/").filter(Boolean), ...gameFolders, folderName);
+  // One animation, one item: the clip's own item is found by its id wherever the modder put it.
+  const own = opts.ifExists === "another" ? undefined : itemById(root, "anim", clip.record.id);
+  let item = own ?? wanted;
+  const had = fs.existsSync(item);
+  if (had && (opts.ifExists ?? "stop") === "stop") throw new ItemExists(item);
+  if (had && opts.ifExists === "another") item = freeFolder(item);
+  const replacing = had && (own || opts.ifExists === "replace") ? readAssetJson(item) : undefined;
+  // A second item of the same clip is a second animation: it gets an id of its own.
+  const id = opts.ifExists === "another" && itemById(root, "anim", clip.record.id) ? randomBytes(8).toString("hex") : clip.record.id;
+
+  const parent = path.dirname(item);
+  fs.mkdirSync(parent, { recursive: true });
+  const tag = randomBytes(6).toString("hex");
+  const building = path.join(parent, `.redcode-add-${tag}`);
+  try {
+    let files = 0;
+    let bytes = 0;
+    const copyDir = (from: string, to: string, skip: (f: string) => boolean) => {
+      for (const f of fs.existsSync(from) ? filesUnder(from) : []) {
+        if (skip(f)) continue;
+        const out = path.join(to, path.relative(from, f));
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.copyFileSync(f, out);
+        files++;
+        bytes += fs.statSync(f).size;
+      }
+    };
+    const relParts = clip.rel.split("/");
+    const rawOut = path.join(building, "source", "raw", ...relParts);
+    const recordFile = path.join(clip.rawDir, `${clip.name}.edgefab.json`).toLowerCase();
+    copyDir(clip.rawDir, rawOut, (f) => f.toLowerCase() === recordFile);
+    copyDir(clip.archiveDir, path.join(building, "source", "archive", ...relParts), () => false);
+    // The record goes along as it is, but for the steps waiting for Apply in that project and its id.
+    const { draft: _draft, ...kept } = clip.record;
+    fs.writeFileSync(path.join(rawOut, `${clip.name}.edgefab.json`), JSON.stringify({ ...kept, id }, null, 2));
+    files++;
+
+    const entry = { tool: opts.tool, did: `${replacing ? "Replaced" : "Added"} from project ${project.name}`, date: new Date().toISOString() };
+    const asset = {
+      format: 1,
+      id,
+      name: replacing?.name ?? (typeof clip.record.name === "string" && clip.record.name ? clip.record.name : clip.name),
+      kind: "anim",
+      main: ["source", "raw", ...relParts, `${clip.name}.glb`].join("/"),
+      version: (replacing?.version ?? 0) + 1,
+      anim: clip.record.anim,
+      from: { project: project.name, path: `source/raw/${clip.rel}/${clip.name}.edgefab.json` },
+      license: clip.record.license ?? { source: "own", note: "From a REDcode project: record its source and terms before releasing it." },
+      ...(typeof clip.record.madeBy === "string" ? { madeBy: clip.record.madeBy } : {}),
+      history: [...(replacing?.history ?? []), entry],
+    };
+    fs.writeFileSync(path.join(building, "asset.json"), JSON.stringify(asset, null, 2) + "\n");
+    const longPaths = filesUnder(building).filter((f) => item.length + f.length - building.length > 259).length;
+
+    if (replacing) {
+      const old = path.join(parent, `.redcode-old-${tag}`);
+      await renameFolder(item, old);
+      try {
+        await renameFolder(building, item);
+      } catch (e) {
+        await renameFolder(old, item);
+        throw e;
+      }
+      fs.rmSync(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } else {
+      await renameFolder(building, item);
+    }
+    const relative = path.relative(root, item).split(path.sep).join("/");
+    return { item, relative, id, kind: "anim", main: asset.main, version: asset.version, files, bytes, stay: [], missing: [], unread: [], badPaths: [], unnamed: 0, longPaths };
+  } finally {
+    fs.rmSync(building, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+}
+
 async function existsInGame(b: LibraryBridge, gamePath: string): Promise<boolean> {
   return b.toJson(gamePath).then(
     () => true,
@@ -492,7 +630,8 @@ export function readLibraryItem(dir: string): LibraryItem {
     ...(last ? { tool: last.split(" ")[0] } : {}),
     addable: false,
   };
-  item.addable = !!kind && !OtherToolKinds.has(kind) && fs.existsSync(path.join(dir, "source", "archive"));
+  // A made clip (kind anim) goes back with its source/raw too: the clip and its record.
+  item.addable = !!kind && !OtherToolKinds.has(kind) && fs.existsSync(path.join(dir, "source", kind === "anim" ? "raw" : "archive"));
   return item;
 }
 
@@ -596,8 +735,11 @@ export function planAddToProject(itemDir: string, projectDir: string): AddToProj
     throw new Error(`${item.name} is a ${item.kind || "Library item"} that ${who} adds to a project, not REDcode.`);
   }
   if (!item.id) throw new Error(`${item.name} has no id in its asset.json, so the project could not find it in the Library again.`);
-  const archive = path.join(itemDir, "source", "archive");
-  const files = filesUnder(archive).map((f) => ["source", "archive", ...path.relative(archive, f).split(path.sep)].join("/"));
+  const folders = item.kind === "anim" ? ["archive", "raw"] : ["archive"];
+  const files = folders.flatMap((sub) => {
+    const dir = path.join(itemDir, "source", sub);
+    return fs.existsSync(dir) ? filesUnder(dir).map((f) => ["source", sub, ...path.relative(dir, f).split(path.sep)].join("/")) : [];
+  });
   if (!files.length) throw new Error(`${item.name} has no files in its source/archive.`);
   const previous = readNote(projectDir).items.find((e) => isOurs(e, item.id));
   const before = new Set((previous?.files ?? []).map((f) => f.toLowerCase()));

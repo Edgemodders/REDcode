@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { folderIcon, iconFor } from "./assetBrowser";
+import { madeClipOf } from "./library";
 import { isExportable, isImportable, sourceFolderOf } from "./modkit";
 import { compileFilter, type TreeFilter } from "./treeFilter";
 import { OptionalFolders, ProjectFolders, type ProjectFolderKey, type ProjectInfo } from "./project";
@@ -154,7 +155,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
     // "Edit in Blender"; the tree sets no resourceExtname for its items, so menus match the kind here.
     // Other extensions match .sound (EDGEwave) and .mlsetup (EDGEmat) for their entries; see docs/api.md.
     const kind = ProjectExplorer.Kinds.find(([re]) => re.test(node.file))?.[1] ?? "";
-    item.contextValue = "projectFile" + kind + this.tags(node.file, false);
+    // A made clip's record (REDcode issue #39): Add to Library makes the clip's anim item from it.
+    const project = this.getProject();
+    const clip = project && /\.edgefab\.json$/i.test(node.file) && madeClipOf(project.dir, node.file) ? ".clip" : "";
+    item.contextValue = "projectFile" + kind + this.tags(node.file, false) + clip;
     item.resourceUri = vscode.Uri.file(node.file);
     item.tooltip = node.file;
     item.command = { command: "redcode.openProjectFile", title: "Open", arguments: [node] };

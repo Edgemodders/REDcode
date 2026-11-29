@@ -8,7 +8,8 @@ import { AssetBrowser, type AssetNode } from "./assetBrowser";
 import { searchGameFiles as showGameSearch } from "./gameSearch";
 import { ItemIndex } from "./itemSearch";
 import { newFile } from "./newFileCommand";
-import { addToLibrary, libraryChanged, libraryRoot } from "./libraryCommand";
+import { madeClipOf } from "./library";
+import { addClipToLibrary, addToLibrary, libraryChanged, libraryRoot } from "./libraryCommand";
 import { registerLibraryView, type LibraryTree } from "./libraryView";
 import { BridgeClient } from "./bridgeClient";
 import {
@@ -2468,6 +2469,9 @@ async function addNodeToLibrary(b: BridgeClient, node: AssetNode | ProjectNode, 
   const file = node.file;
   if (typeof file !== "string") return addToLibrary(b, { path: file.name }, context, log);
   const p = requireProject();
+  // A made clip (its record, or its .anims): the anim item EDGEfab #7 agreed (REDcode issue #39).
+  const clip = madeClipOf(p.dir, file);
+  if (clip) return addClipToLibrary(b, clip, { name: p.name, dir: p.dir }, context, log);
   const gamePath = gamePathOf(p, file);
   if (!gamePath) {
     void vscode.window.showWarningMessage("REDcode: Add to Library takes files under the project's source/archive.");

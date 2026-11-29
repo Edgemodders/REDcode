@@ -449,6 +449,77 @@ await check("library: other tools' items and bakes are theirs to add, and an ite
   assert.throws(() => lib.planAddToProject(noId, proj), /has no id/);
 });
 
+// A made clip as EDGEfab #7 has it in a project: source/raw/<mod>/anims/<name>/ and source/archive/<mod>/anims/<name>/.
+const madeClipProject = (dir, extra = {}) => {
+  const rec = { kind: "anim", id: "c0ffee-clip-id", name: "Waves", anim: { rig: "base\\animations\\rig\\man_base.rig", seconds: 2.5, fps: 30, rootMotion: false, loop: true, name: "wave" }, madeBy: "REDcode 0.10.17", license: { source: "uthana", note: "n" }, draft: [{ step: "trim" }], ...extra };
+  write(`${dir}/source/raw/mymod/anims/wave/wave.edgefab.json`, JSON.stringify(rec));
+  write(`${dir}/source/raw/mymod/anims/wave/wave.glb`, "glb");
+  write(`${dir}/source/raw/mymod/anims/wave/wave.base.glb`, "base");
+  write(`${dir}/source/archive/mymod/anims/wave/wave.anims`, "anims");
+  return path.join(tmp, dir);
+};
+
+await check("library: a made clip is found from its record, its .glb or its .anims, and nothing else", () => {
+  const proj = madeClipProject("mc1");
+  for (const f of ["source/raw/mymod/anims/wave/wave.edgefab.json", "source/raw/mymod/anims/wave/wave.glb", "source/archive/mymod/anims/wave/wave.anims"]) {
+    const c = lib.madeClipOf(proj, path.join(proj, ...f.split("/")));
+    assert.equal(c?.name, "wave", f);
+    assert.equal(c.rel, "mymod/anims/wave");
+    assert.equal(c.record.id, "c0ffee-clip-id");
+  }
+  assert.equal(lib.madeClipOf(proj, path.join(proj, "source", "raw", "mymod", "anims", "wave", "wave.base.glb")), undefined);
+  write("mc1/source/raw/other/props/chair/chair.edgefab.json", JSON.stringify({ kind: "prop", id: "p" }));
+  assert.equal(lib.madeClipOf(proj, path.join(proj, "source", "raw", "other", "props", "chair", "chair.edgefab.json")), undefined);
+  const propClip = madeClipProject("mc1b", { kind: "prop" });
+  assert.equal(lib.madeClipOf(propClip, path.join(propClip, "source", "raw", "mymod", "anims", "wave", "wave.edgefab.json")), undefined);
+});
+
+await check("library: Add to Library on a made clip writes the agreed anim item, and updates it by id", async () => {
+  const proj = madeClipProject("mc2");
+  const root = path.join(tmp, "mc2lib");
+  fs.mkdirSync(root, { recursive: true });
+  const clip = lib.madeClipOf(proj, path.join(proj, "source", "archive", "mymod", "anims", "wave", "wave.anims"));
+  const r = await lib.writeAnimAsset(clip, { name: "MyMod", dir: proj }, { root, folder: "Anims", tool: "REDcode test" });
+  assert.equal(r.relative, "Anims/wave.anim.asset");
+  assert.equal(r.kind, "anim");
+  assert.equal(r.files, 4);
+  const asset = JSON.parse(fs.readFileSync(path.join(r.item, "asset.json"), "utf8"));
+  assert.equal(asset.kind, "anim");
+  assert.equal(asset.id, "c0ffee-clip-id");
+  assert.equal(asset.name, "Waves");
+  assert.equal(asset.main, "source/raw/mymod/anims/wave/wave.glb");
+  assert.deepEqual(asset.anim, { rig: "base\\animations\\rig\\man_base.rig", seconds: 2.5, fps: 30, rootMotion: false, loop: true, name: "wave" });
+  assert.equal(asset.license.source, "uthana");
+  assert.equal(fs.readFileSync(path.join(r.item, ...asset.main.split("/")), "utf8"), "glb");
+  assert.ok(fs.existsSync(path.join(r.item, "source", "archive", "mymod", "anims", "wave", "wave.anims")));
+  const rec = JSON.parse(fs.readFileSync(path.join(r.item, "source", "raw", "mymod", "anims", "wave", "wave.edgefab.json"), "utf8"));
+  assert.equal(rec.draft, undefined, "the project's unapplied steps stay in the project");
+  assert.equal(rec.id, "c0ffee-clip-id");
+  // The Library view lists it as REDcode's, and Add to Project takes both folders back.
+  const item = lib.readLibraryItem(r.item);
+  assert.equal(item.kind, "anim");
+  assert.equal(item.addable, true);
+  const other = path.join(tmp, "mc2proj");
+  const plan = lib.planAddToProject(r.item, other);
+  assert.deepEqual(plan.files.sort(), ["source/archive/mymod/anims/wave/wave.anims", "source/raw/mymod/anims/wave/wave.base.glb", "source/raw/mymod/anims/wave/wave.edgefab.json", "source/raw/mymod/anims/wave/wave.glb"]);
+  lib.addItemToProject(plan, root, other);
+  assert.equal(lib.madeClipOf(other, path.join(other, "source", "raw", "mymod", "anims", "wave", "wave.glb"))?.record.id, "c0ffee-clip-id");
+  // The same clip again stops unless asked to replace; then, from any folder the modder picks: its own item, one version up, the id kept.
+  await assert.rejects(lib.writeAnimAsset(clip, { name: "MyMod", dir: proj }, { root, folder: "Elsewhere", tool: "REDcode test" }), /already in the Library/);
+  const again = await lib.writeAnimAsset(clip, { name: "MyMod", dir: proj }, { root, folder: "Elsewhere", ifExists: "replace", tool: "REDcode test" });
+  assert.equal(again.item, r.item);
+  assert.equal(again.version, 2);
+  assert.equal(again.id, "c0ffee-clip-id");
+  // Add Another: a second animation, with an id of its own.
+  const second = await lib.writeAnimAsset(clip, { name: "MyMod", dir: proj }, { root, folder: "Anims", ifExists: "another", tool: "REDcode test" });
+  assert.equal(second.relative, "Anims/wave_2.anim.asset");
+  assert.notEqual(second.id, "c0ffee-clip-id");
+  // Another animation of the same name in the folder is never written over.
+  const proj3 = madeClipProject("mc3", { id: "another-clip" });
+  const clip3 = lib.madeClipOf(proj3, path.join(proj3, "source", "raw", "mymod", "anims", "wave", "wave.glb"));
+  await assert.rejects(lib.writeAnimAsset(clip3, { name: "Mod3", dir: proj3 }, { root, folder: "Anims", tool: "REDcode test" }), /already in the Library/);
+});
+
 await check("Add to Library: a folder rename waits for a file held open, and says so if it stays open", async () => {
   const dir = path.join(tmp, "rename");
   const from = path.join(dir, "from");

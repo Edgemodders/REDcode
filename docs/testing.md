@@ -67,6 +67,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | | Not run (built 2026-11-28) |
+| [Made clips in the Library (#39)](#made-clips-in-the-library-39) | By hand | Requests | | Not run (built 2026-11-28) |
 | [Library view (#23)](#library-view-23) | By hand | Requests | 2026-11-15 | Pass, two fixes |
 | [Run Game without ELECTRON_RUN_AS_NODE (#24)](#run-game-without-electron_run_as_node-24) | By hand, in the game | Requests | 2026-11-20 | Pass |
 | [New File](#new-file) | By hand | Requests | 2026-11-20 | Pass, steps 1 to 13, four fixes |
@@ -691,6 +692,21 @@ Run 1 (2026-11-15, scripted by the EDGEweb session: an EDGEkit trial editor on a
 Run 1, the rest: steps 4 to 8, 10 and 11 pass; step 12 not run yet. A made-up `"by": "edgefab"` entry in the note was kept through steps 6, 7 and 9. Step 7 asked about the one file, Cancel changed nothing, Replace replaced it. Step 9 failed while the item's mesh was still open from step 4: **Replace It** in Add to Library waited about 13 s and said something had a file open, "such as an antivirus" (EPERM), twice; the item stayed whole at version 1. With the editors closed it worked at once, and Refresh Project from Library offered "version 1 → 2" and refreshed 3 files. Fixed: Replace It first closes REDcode's editors on files inside the item (one with unsaved changes asks), and the message names an editor among the causes. Steps 3 and 9 wait for a rerun. Seen, as designed: quickhack items show with Reveal only; `.scene.json` files in the Library are not listed (EDGEbuilder's, as EDGEfab's view does not list them either).
 
 Reruns on 032a635 (2026-11-15, the same setup): steps 3, 9 and 12 pass. Step 3: the new item showed a second later, with the message still up, no Refresh pressed (also on 6709eb5). Step 9 as written, with the step 4 tab open: Replace It took under a second, the tab closed by itself, the item went from version 2 to 3, and Refresh Project from Library offered "version 2 → 3" and refreshed 3 files. The question for a tab with unsaved changes was not tried. Step 12 (on 6709eb5, EDGEfab 0.1.0 loaded, two REDcode entries in the note): EDGEfab's Refresh Project from Library said the project has no props from the Library and left `source/library.json` byte for byte the same; EDGEfab refreshing its own item beside REDcode's was not tried, as the project had none. **The Library view passes.**
+
+## Made clips in the Library (#39)
+
+Built 2026-11-28 for EDGEdir (REDcode #39, the shape agreed on EDGEfab #7): Add to Library on a made clip writes `<name>.anim.asset` with the record's id, `kind: "anim"`, the `anim` facts and `main` as the clip's `.glb`. Checked before: type check, build, the unit checks (98, two for this: the clip found from its record, `.glb` or `.anims` and nothing else; the item, its update by id, Add Another, another clip of the same name refused, and Add to Project taking both folders back). **Not run:** anything in VS Code, and EDGEdir reading a real item.
+
+F5 with **Run REDcode** on a project with a made clip, such as `AnimProbeD`'s `man_stands_relaxed_crosses`. Use a scratch Library, or note the item's folder to delete it after.
+
+| # | Do | Expected |
+|---|---|---|
+| L1 | In the Project view, right-click the clip's `.anims` under `source/archive/<mod>/anims/<name>/`: **Add to Library**, pick a folder | The picker's title says `<name>.anim.asset`. A message: "Added `<folder>/<name>.anim.asset` in the Library: the clip `<name>`, N file(s)". The Library view shows it at once |
+| L2 | Show in Explorer, open `asset.json` | `kind` is `anim`, `id` the same as in the project's `<name>.edgefab.json`, `main` `source/raw/<mod>/anims/<name>/<name>.glb`, an `anim` object with `rig`, `seconds`, `fps`, `rootMotion`, `loop` and `name`. The item has the clip's raw folder and its `.anims`; its record has no `draft` |
+| L3 | Right-click the clip's `<name>.edgefab.json` under `source/raw`: **Add to Library** | A question: the clip is in the Library already, as that item. **Update It**: no folder picker; the same item, version 2 |
+| L4 | The same again, **Add Another** | The picker; a second item `<name>_2.anim.asset` in that folder, with another id |
+| L5 | Open another project (or a new one), and in the Library view **Add to Project** on the first item | The clip's folders appear under `source/raw` and `source/archive` at the same paths, and REDcode lists it as a made clip: its `.anims` opens with the Edit tab and the timeline |
+| L6 | With EDGEdir (its Animations view), with no project open | The clip is listed from the Library, with its length; a clip of the open project with the same id shows once, the project's |
 
 ## Animations A2
 

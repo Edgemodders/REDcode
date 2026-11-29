@@ -1081,7 +1081,7 @@
         },
         {
           "command": "redcode.addToLibrary",
-          "when": "view == redcode.project && viewItem =~ /^projectFile.*\\.(export|archive)$/",
+          "when": "view == redcode.project && viewItem =~ /^projectFile.*\\.(export|archive|clip)$/",
           "group": "1_modkit@5"
         },
         {
