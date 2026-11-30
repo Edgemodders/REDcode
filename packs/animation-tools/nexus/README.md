@@ -8,9 +8,22 @@ The source of Animation Tools' own Nexus Mods page, beside REDcode's (`nexus/` a
 |---|---|
 | `nexus.json` | The page id and how a new version is uploaded (the Nexus tool in EDGErepo writes the rest) |
 | `description.bbcode` | The page's description, in Nexus's BBCode, pushed by the release run. Check it with `node tools/check-bbcode.mjs packs/animation-tools/nexus/description.bbcode`. Pull before changing it, once the page exists |
+| `brand/banner.png` | 2560 x 640, at the top of the description (loaded from GitHub's `main`, so it shows once pushed) |
+| `brand/nexus.png` | 1280 x 640, the page's primary image: the social layout moved down 55 px, with the top left empty for the EDGEmodders header, which the owner adds by hand, as on REDnode's packs and Remove Doors. Drawing it again clears the header: add it again after |
+| `brand/social.png` | 1280 x 640, for links shared on social sites |
+| `brand/icon.png` | 256 x 256 |
+| `brand/source.html` | What the images are drawn from, in the style of REDnode's packs (below) |
 | `README.md` | This page |
 
-Brand images (a banner, the page's primary image, an icon) come with the page, made as Remove Doors' were (EDGEbuilder's `packs/remove-doors/nexus/brand/`).
+## The images
+
+`brand/source.html` draws all four: the title, the kicker `// REDnode app`, three rows (Your words, Play, Keep) and a figure waving, its arm drawn at each key over a timeline. To draw them again after a change, from the repo root:
+
+```powershell
+.\tools\brand\render-pack.ps1 packs\animation-tools\nexus\brand
+```
+
+It uses headless Chrome, as `tools/brand/render.ps1` does; REDnode's Electron `render.cjs` fails to capture on this PC (UnknownVizError, 2026-11-30). The fonts come from Google Fonts, so drawing needs the internet.
 
 ## The Nexus form
 
@@ -22,8 +35,8 @@ Brand images (a banner, the page's primary image, an icon) come with the page, m
 | Brief overview | Make animations from your own words with Uthana and play them on a character in front of V, straight into the running game. A small REDnode app; the clips go into your REDcode project, ready to pack into a mod. (255 characters at most; this is 205) |
 | Author | Edgemodders |
 | Language | English |
-| Primary image | The pack's own, with the EDGEmodders header added |
-| Requirements | REDnode (note: "0.68.0 or later"), Codeware, REDbridge (REDcode installs it), an Uthana account and key (https://uthana.com) |
+| Primary image | `brand/nexus.png`, with the EDGEmodders header added. The banner is already at the top of the description |
+| Requirements | REDnode (note: "0.68.0 or later; 0.78.0 or later for clips on V"), Codeware, REDbridge (REDcode installs it), an Uthana account and key (https://uthana.com) |
 | Permissions | MIT, as REDcode |
 | Tags | Utility, Animations |
 

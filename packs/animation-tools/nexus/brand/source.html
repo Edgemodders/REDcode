@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Animation Tools brand</title>
+<!-- The source of Animation Tools' brand images, in the style of REDnode's app packs
+     (REDnode/packs/sound-tools/nexus/brand/source.html) and EDGEbuilder's Remove Doors.
+     tools/brand/render.cjs draws it at each size: #banner (2560 x 640), #social and #nexus
+     (1280 x 640), #icon (256 x 256). -->
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rajdhani:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #08090d; --panel: #10131b; --line: #262c3d; --fg: #e3e6ee; --dim: #8a93a8;
+    --yellow: #fcee0a; --cyan: #19f3ff; --green: #5dffa1;
+    --display: "Chakra Petch", sans-serif; --body: "Rajdhani", sans-serif; --mono: "JetBrains Mono", monospace; }
+  html, body { margin: 0; overflow: hidden; background: var(--bg); }
+  .art { position: relative; overflow: hidden; background:
+      radial-gradient(ellipse at 0% 100%, rgba(252, 238, 10, .08), transparent 55%),
+      linear-gradient(rgba(25, 243, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, rgba(25, 243, 255, .045) 1px, transparent 1px) 0 0 / 40px 40px,
+      var(--bg); }
+  .corner { position: absolute; width: 58px; height: 58px; border: 0 solid var(--yellow); }
+  .corner.tl { left: 32px; top: 32px; border-left-width: 3px; border-top-width: 3px; }
+  .corner.br { right: 32px; bottom: 32px; border-right-width: 3px; border-bottom-width: 3px; }
+  .kicker { font: 500 28px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--cyan); white-space: nowrap; }
+  .title { font: 700 150px/0.9 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--fg); white-space: nowrap; }
+  .title b { color: var(--yellow); font-weight: 700; }
+  .tag { font: 500 46px/1.25 var(--body); color: #c9cfdd; }
+  .rule { height: 4px; background: var(--line); position: relative; }
+  .rule::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 18%; background: var(--yellow); }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 40px; font: 500 22px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .row span:first-child { color: var(--dim); }
+  .row + .row { border-top: 2px solid var(--line); }
+  .c { color: var(--cyan); } .y { color: var(--yellow); } .g { color: var(--green); }
+
+  /* A figure waving, its arm drawn at each key as onion skin, over a timeline with its keys
+     and a playhead on the last. */
+  .motion { position: absolute; }
+  .motion svg { display: block; overflow: visible; }
+
+  /* banner: 2560 x 640 */
+  #banner { width: 2560px; height: 640px; }
+  #banner .text { position: absolute; left: 112px; top: 96px; width: 1300px; }
+  #banner .title { margin: 26px 0 30px; }
+  #banner .tag { max-width: 940px; }
+  #banner .rule { margin-top: 44px; width: 940px; }
+  #banner .panel { position: absolute; right: 112px; top: 178px; width: 620px; padding: 22px 44px; }
+  #banner .row { padding: 22px 0; }
+  #banner .motion { left: 1400px; top: 92px; }
+
+  /* social: 1280 x 640 */
+  #social, #nexus { width: 1280px; height: 640px; }
+  #social .corner, #nexus .corner { width: 36px; height: 36px; left: 16px; top: 16px; }
+  #social .corner.br, #nexus .corner.br { left: auto; top: auto; right: 16px; bottom: 16px; }
+  #social .text { position: absolute; left: 80px; top: 92px; width: 1120px; }
+  #social .kicker, #nexus .kicker { font-size: 17px; }
+  #social .title, #nexus .title { font-size: 96px; margin: 22px 0 22px; }
+  #social .tag, #nexus .tag { font-size: 30px; max-width: 680px; }
+  #social .rule, #nexus .rule { margin-top: 26px; width: 560px; }
+  #social .panel { position: absolute; left: 80px; right: 80px; top: 440px; display: flex; padding: 22px 22px; }
+  #social .row, #nexus .row { flex: 1; display: block; padding: 0; font-size: 15px; }
+  #social .row + .row, #nexus .row + .row { border-top: 0; }
+  #social .row span, #nexus .row span { display: block; }
+  #social .row span + span, #nexus .row span + span { margin-top: 8px; }
+  #social .motion { right: 92px; top: 150px; }
+
+  /* nexus: 1280 x 640, the social layout 55 px lower, leaving the top left for the EDGEmodders header
+     the owner adds by hand (as on REDnode's packs) */
+  #nexus .text { position: absolute; left: 74px; top: 147px; width: 1120px; }
+  #nexus .panel { position: absolute; left: 74px; right: 86px; top: 495px; display: flex; padding: 22px 22px; }
+  #nexus .motion { right: 98px; top: 205px; }
+
+  /* icon: 256 x 256 */
+  #icon { width: 256px; height: 256px; clip-path: polygon(0 0, 214px 0, 256px 42px, 256px 256px, 42px 256px, 0 214px); }
+  #icon .corner { width: 26px; height: 26px; border-width: 0; }
+  #icon .corner.tl { left: 20px; top: 20px; border-left-width: 5px; border-top-width: 5px; }
+  #icon .corner.br { right: 20px; bottom: 20px; border-right-width: 5px; border-bottom-width: 5px; }
+  #icon .title { position: absolute; left: 22px; top: 70px; font-size: 92px; }
+  #icon .motion { right: 30px; top: 40px; }
+</style>
+</head>
+<body>
+<script>
+  // Which image: ?kind=banner, social, nexus or icon (or the same as the URL's hash).
+  const kind = new URLSearchParams(location.search).get('kind') || location.hash.slice(1) || 'banner';
+
+  // A stick figure on a 120 x 220 grid (feet at the bottom), waving its right arm. Each key is
+  // [upper arm, forearm] in degrees (0 to the right, 90 down); the last key is drawn bright,
+  // the earlier ones fainter, as an animator's onion skin.
+  const keys = [[35, 5], [-10, -45], [-45, -110], [-40, -55]];
+  const at = ([x, y], deg, len) => [x + Math.cos(deg * Math.PI / 180) * len, y + Math.sin(deg * Math.PI / 180) * len];
+  const line = (a, b, cls) => `<line class="${cls}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;
+  const dot = (p, r, cls) => `<circle class="${cls}" cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${r}"/>`;
+  const shoulderR = [78, 58];
+  const arm = ([u, f], cls, joints) => {
+    const elbow = at(shoulderR, u, 32);
+    const hand = at(elbow, f, 30);
+    return line(shoulderR, elbow, cls) + line(elbow, hand, cls) + (joints ? dot(elbow, 3.6, 'j') + dot(hand, 3.6, 'j') : '');
+  };
+  const body = () => {
+    const neck = [60, 48], pelvis = [60, 118], shoulderL = [42, 58];
+    const elbowL = [34, 90], handL = [36, 120];
+    const hipL = [51, 120], hipR = [69, 120], kneeL = [47, 164], kneeR = [74, 163], footL = [44, 208], footR = [80, 207];
+    const bones = [[neck, pelvis], [shoulderL, shoulderR], [shoulderL, elbowL], [elbowL, handL], [hipL, hipR],
+      [hipL, kneeL], [kneeL, footL], [hipR, kneeR], [kneeR, footR]];
+    const joints = [neck, pelvis, shoulderL, shoulderR, elbowL, handL, kneeL, kneeR, footL, footR];
+    return `<circle class="b" cx="60" cy="28" r="14" fill="none"/>` + bones.map(([a, b]) => line(a, b, 'b')).join('') +
+      joints.map((p) => dot(p, 3.6, 'j')).join('');
+  };
+  // The figure at `scale`, with a timeline of `width` (in figure units) under it when `track`.
+  const motion = (scale, track) => {
+    const ghosts = keys.slice(0, -1).map((k, i) => `<g opacity="${(0.16 + 0.14 * i).toFixed(2)}">${arm(k, 'g')}</g>`).join('');
+    const now = arm(keys[keys.length - 1], 'b', true);
+    let w = 140, h = 222, tl = '';
+    if (track) {
+      const x0 = -40, x1 = 180, y = 246;
+      const xs = keys.map((_, i) => x0 + 20 + i * ((x1 - x0 - 40) / (keys.length - 1)));
+      tl = line([x0, y], [x1, y], 't') +
+        xs.map((x, i) => `<rect class="${i === keys.length - 1 ? 'kn' : 'k'}" x="${x - 5}" y="${y - 5}" width="10" height="10" transform="rotate(45 ${x} ${y})"/>`).join('') +
+        line([xs[xs.length - 1], 0], [xs[xs.length - 1], y + 16], 'p');
+      w = x1 - x0; h = y + 18;
+    }
+    const left = track ? -40 : -10;
+    return `<div class="motion"><svg width="${Math.round(w * scale)}" height="${Math.round(h * scale)}" viewBox="${left} -10 ${w} ${h}">
+      <style>
+        .b, .g { stroke: var(--cyan); stroke-width: 4; stroke-linecap: round; }
+        .g { stroke: var(--cyan); }
+        .j { fill: var(--yellow); }
+        .t { stroke: var(--line); stroke-width: 3; }
+        .k { fill: var(--panel); stroke: var(--cyan); stroke-width: 2; }
+        .kn { fill: var(--yellow); }
+        .p { stroke: var(--yellow); stroke-width: 2; stroke-dasharray: 6 6; opacity: .55; }
+      </style>
+      ${ghosts}${body()}${now}${tl}
+    </svg></div>`;
+  };
+
+  const rows = `
+    <div class="row"><span>Your words</span><span class="c">Motion by Uthana</span></div>
+    <div class="row"><span>Play</span><span class="y">In the running game</span></div>
+    <div class="row"><span>Keep</span><span class="g">Ready to pack</span></div>`;
+  const text = (kicker) => `
+    <div class="text">
+      <div class="kicker">${kicker}</div>
+      <div class="title">Animation<b>Tools</b></div>
+      <div class="tag">Say what a character should do, and watch them do it in Night City.</div>
+      <div class="rule"></div>
+    </div>`;
+  const kicker = '// REDnode app · Cyberpunk 2077 PC';
+  const art = {
+    banner: `${text(kicker)}<div class="panel">${rows}</div>${motion(1.6, true)}`,
+    social: `${text(kicker)}<div class="panel">${rows}</div>${motion(1.05, false)}`,
+    nexus: `${text(kicker)}<div class="panel">${rows}</div>${motion(1.05, false)}`,
+    icon: `<div class="title">A<b>T</b></div>${motion(0.62, false)}`,
+  }[kind];
+  document.body.innerHTML = `<div id="${kind}" class="art"><div class="corner tl"></div><div class="corner br"></div>${art}</div>`;
+</script>
+</body>
+</html>
