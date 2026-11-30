@@ -48,6 +48,25 @@ Timings, with the game running:
 - **Material names:** 105 meshes in about 2 s the first time, then from the cache.
 - **A building's rendering:** 1.5 to 2.4 s.
 
+## M2 as built
+
+Built 2026-11-30, hand test pending ([testing](../testing.html#sector-materials-m2)). Not run in VS Code yet.
+
+| Part | Where |
+|---|---|
+| Open in EDGEmat's answer `{ desk, mesh }` is kept: `mesh` is the game mesh's copy on the Desk | `openInEdgemat` in `src/edgemat.ts`, `deskCopies` in `src/cr2wEditor.ts` |
+| A change EDGEmat names by a Desk copy is kept the same way, so a mesh put on the Desk from EDGEmat's side is known from its first change | `deskCopyGamePath` (the copy's path ends in the game path, after `desk\items\<id>\source\archive\`), `noteDeskCopy` |
+| The picked thing's materials are rendered from the Desk copy when there is one, and the material each part names is read from the copy too | `sectorRender` |
+| The note says "Materials by EDGEmat, from its Desk" | `webview/sectorViewer.ts` |
+
+**As it differs from the plan, and what is left:**
+
+- The Desk's version is drawn on the picked thing only, as M1 draws materials. Every copy at once is M3a's, through the project.
+- The geometry stays the game's export. Only materials come from the Desk's copy.
+- REDcode knows a Desk copy for as long as the sector's tab is open, and only from Open in EDGEmat or a change. A mesh already on the Desk when the tab opens shows the game's look until it is changed or opened again.
+- There is no switch back to the game's look while the entry is on the Desk: take it off the Desk.
+- A project's own mesh opened in EDGEmat is edited in place, not on a Desk copy, so it is drawn from the project's file as in M1.
+
 ## Not in this design
 
 - Changing one copy of an instanced mesh: a mutation changes the whole node, every copy with it.

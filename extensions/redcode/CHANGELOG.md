@@ -6,6 +6,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 
+- **EDGEmat's edits in the sector view:** with **Materials** on, **Open in EDGEmat** on a picked thing puts its mesh on EDGEmat's Desk, and the thing is then drawn from the Desk's copy: change a layer or a part's material in EDGEmat and the sector shows it in a few seconds. The note under the view says "from its Desk". Needs EDGEmat 0.3.4 or later.
 - **Animations for V:** the **Clip** tab's new **For** list makes a clip for an NPC (the base man or woman) or for V (man's or woman's body). The game does not play NPC clips on V, so a clip for V goes on V's own skeleton. It is made from the same Uthana motion, with V's IK targets and first person camera worked out from the body. The animation view shows it on V's own body. Playing it on V in the game waits on REDnode (https://github.com/Edgemodders/REDnode/issues/47).
 - **EDGEworld: Open Sector Here** opens the sector V stands in, in the sector view, with the thing nearest V picked: the interior when V is inside one, else the street's level 0 sector, and the project's copy when the project has one. It needs the game running with REDnode and a save loaded.
 - **Open in REDcode from the game:** REDcode's REDnode package (0.4.0) has `openSector`, so EDGEbuilder and assistants in the game can open a sector in REDcode at a node. The REDcode window last used with a project opens it.

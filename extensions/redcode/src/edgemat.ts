@@ -48,7 +48,7 @@ const OpenMesh = "edgemat.openMesh";
  * The mesh viewer's Open in EDGEmat (REDcode issue #13): the mesh on EDGEmat's Desk with that look open.
  * Without EDGEmat, offers to install it. Run on a click, so activating EDGEmat here is fine.
  */
-export async function openInEdgemat(ref: { mesh: string; appearance?: string }, log: vscode.OutputChannel): Promise<void> {
+export async function openInEdgemat(ref: { mesh: string; appearance?: string }, log: vscode.OutputChannel): Promise<{ desk?: string; mesh?: string } | undefined> {
   const ext = vscode.extensions.getExtension(EDGEmatId);
   if (!ext) {
     const pick = await vscode.window.showInformationMessage("Open in EDGEmat needs EDGEmat, the EDGE material editor.", "Install EDGEmat");
@@ -60,13 +60,24 @@ export async function openInEdgemat(ref: { mesh: string; appearance?: string }, 
         await vscode.commands.executeCommand("workbench.extensions.search", EDGEmatId);
       }
     }
-    return;
+    return undefined;
   }
   if (!ext.isActive) await ext.activate();
   if (!(await vscode.commands.getCommands(true)).includes(OpenMesh)) {
     void vscode.window.showWarningMessage(`EDGEmat ${String((ext.packageJSON as { version?: string }).version ?? "")} cannot open meshes from REDcode yet (no ${OpenMesh}). Update EDGEmat.`);
-    return;
+    return undefined;
   }
   log.appendLine(`Open in EDGEmat: ${JSON.stringify(ref)}`);
-  await vscode.commands.executeCommand(OpenMesh, ref);
+  // EDGEmat 0.3.4 and later answer { desk, mesh }: the Desk entry, and for a mesh its copy there (EDGEmat #17).
+  const r = await vscode.commands.executeCommand<unknown>(OpenMesh, ref);
+  return r && typeof r === "object" ? (r as { desk?: string; mesh?: string }) : undefined;
+}
+
+/**
+ * The game path of the mesh a Desk entry's copy stands for: the copy's path ends in it, after
+ * `...\desk\items\<id>\source\archive\` (EDGEmat #17). Undefined for any other file.
+ */
+export function deskCopyGamePath(file: string): string | undefined {
+  const m = /[\\/]desk[\\/]items[\\/][^\\/]+[\\/]source[\\/]archive[\\/](.+\.mesh)$/i.exec(file);
+  return m ? m[1].replace(/\//g, "\\").toLowerCase() : undefined;
 }

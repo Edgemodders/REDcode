@@ -218,6 +218,8 @@ export interface RenderedThing {
   appearance?: string;
   chunkMaterials: string[];
   edgemat: boolean;
+  /** Drawn from the mesh's copy on EDGEmat's Desk (M2). */
+  desk?: boolean;
   maps?: Record<string, RenderedMaps>;
   mapsError?: string;
 }
@@ -1423,11 +1425,16 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       const approximate = Object.values(r.maps ?? {}).some((x) => x.fidelity !== "checked");
       const wanted = [...new Set(r.chunkMaterials.filter((x) => x))];
       const missing = wanted.filter((x) => !rendered.includes(x));
-      const who = r.edgemat ? "EDGEmat" : "REDcode (EDGEmat's renderer)";
+      const who = r.desk ? "EDGEmat, from its Desk" : r.edgemat ? "EDGEmat" : "REDcode (EDGEmat's renderer)";
       realNote.textContent = rendered.length
         ? `Materials by ${who}${approximate ? ", approximate" : ""}${missing.length ? `; ${missing.length} not rendered` : ""}`
         : `No materials rendered${r.mapsError ? `: ${r.mapsError}` : ""}`;
-      realNote.title = missing.length ? `Not rendered (nothing to show, or not readable): ${missing.join(", ")}` : "";
+      realNote.title = [
+        r.desk ? "This mesh is on EDGEmat's Desk: its copy there is drawn, and redrawn as you change it. Only this picked thing shows it; take the entry off the Desk to see the game's again" : "",
+        missing.length ? `Not rendered (nothing to show, or not readable): ${missing.join(", ")}` : "",
+      ]
+        .filter((x) => x)
+        .join("\n");
     } catch (e) {
       if (token === renderToken) realNote.textContent = `Could not draw its materials: ${e instanceof Error ? e.message : String(e)}`;
     }

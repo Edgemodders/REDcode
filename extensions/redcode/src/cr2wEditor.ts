@@ -21,7 +21,7 @@ import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterial
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
 import { gameCacheReady, stampFolder } from "./exportCache";
 import { buildClipIndex, loadClipIndex, searchClips, type ClipIndex } from "./clipIndex";
-import { findEdgemat, mapsForWebview, openInEdgemat, type RenderedMaterial } from "./edgemat";
+import { deskCopyGamePath, findEdgemat, mapsForWebview, openInEdgemat, type RenderedMaterial } from "./edgemat";
 import type { LipSync } from "./lipsync";
 import { ProjectFolders } from "./project";
 import type { TextureViewer } from "./textureViewer";
@@ -898,6 +898,16 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       return path.join(this.textures.root.fsPath, "mesh", "world", stampFolder(stamp));
     };
     let materialWatch: vscode.Disposable | undefined;
+    /**
+     * Sector materials M2: a game mesh's copy on EDGEmat's Desk, by the mesh's game path in lower case. Known from
+     * Open in EDGEmat's answer and from EDGEmat's changes while this tab is open; the picked thing is then drawn
+     * from the copy, so the Desk's edits show in the sector.
+     */
+    const deskCopies = new Map<string, string>();
+    const noteDeskCopy = (file: string | undefined) => {
+      const game = file ? deskCopyGamePath(file) : undefined;
+      if (game && file) deskCopies.set(game, file);
+    };
     const messages = webview.onDidReceiveMessage(async (m: Request) => {
       try {
         switch (m.type) {
@@ -1360,18 +1370,28 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const cache = await worldCacheDir();
             const from = sectorRef(sector);
             const glb = cachedGlb(cache, m.mesh, from) ?? (await texturedGlb(bridge, m.mesh, cache, from));
-            const look = appearanceOf(await meshMaterials(bridge, cache, m.mesh, from).catch(() => []), m.appearance);
-            const names = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
             // A project's own copy is rendered from its file.
             const loose = from.root ? path.join(from.root, ...m.mesh.split(/[\\/]/)) : undefined;
-            const req = { mesh: loose && fs.existsSync(loose) ? loose : m.mesh, ...(look ? { appearance: look.name } : {}), ...(names.length ? { materials: names } : {}) };
             const edgemat = await findEdgemat();
+            // On EDGEmat's Desk (M2): its copy there, with the edits being made. A copy taken off the Desk is gone.
+            const copy = edgemat ? deskCopies.get(m.mesh.toLowerCase()) : undefined;
+            const desk = copy && fs.existsSync(copy) ? copy : undefined;
+            if (copy && !desk) deskCopies.delete(m.mesh.toLowerCase());
+            // The materials each part names come from the Desk's copy too: a part can wear another material there.
+            const namesFrom: SectorRef = desk ? { path: sector, root: desk.slice(0, desk.length - m.mesh.length - 1) } : from;
+            const look = appearanceOf(await meshMaterials(bridge, cache, m.mesh, namesFrom).catch(() => []), m.appearance);
+            const names = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
+            const req = { mesh: desk ?? (loose && fs.existsSync(loose) ? loose : m.mesh), ...(look ? { appearance: look.name } : {}), ...(names.length ? { materials: names } : {}) };
             let maps: Record<string, Record<string, string | undefined>> | undefined;
             let mapsError: string | undefined;
             try {
               let r: Record<string, RenderedMaterial>;
               if (edgemat) {
-                if (!materialWatch) materialWatch = edgemat.onDidChangeMaterials((e) => post({ type: "materialsChanged", mesh: e.mesh, materials: e.materials }));
+                if (!materialWatch)
+                  materialWatch = edgemat.onDidChangeMaterials((e) => {
+                    noteDeskCopy(e.mesh);
+                    post({ type: "materialsChanged", mesh: e.mesh, materials: e.materials });
+                  });
                 r = await edgemat.renderMaterials(req);
               } else {
                 r = await renderMaterials(bridgeOver((method, params) => bridge.request(method, params)), undefined, path.join(this.textures.root.fsPath, "edgemat"), req, (line) => this.log.appendLine(`sector view: render: ${line}`));
@@ -1381,7 +1401,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               mapsError = e instanceof Error ? e.message : String(e);
               this.log.appendLine(`sector view: could not render the materials of ${m.mesh}: ${mapsError}`);
             }
-            return reply(m.id, { data: fs.readFileSync(glb).toString("base64"), appearance: look?.name, chunkMaterials: look?.chunkMaterials ?? [], edgemat: !!edgemat, ...(maps ? { maps } : {}), ...(mapsError ? { mapsError } : {}) });
+            return reply(m.id, { data: fs.readFileSync(glb).toString("base64"), appearance: look?.name, chunkMaterials: look?.chunkMaterials ?? [], edgemat: !!edgemat, desk: !!desk, ...(maps ? { maps } : {}), ...(mapsError ? { mapsError } : {}) });
           }
           case "sectorScripts": {
             // The Scripts button: the menu answers at once; a run tells the page how it goes (sectorScript).
@@ -1541,9 +1561,15 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const loose = root ? path.join(root, ...mesh.split(/[\\/]/)) : undefined;
             const inProject = !!loose && fs.existsSync(loose);
             switch (m.action) {
-              case "openInEdgemat":
-                await openInEdgemat({ mesh: inProject ? loose! : mesh, ...(m.appearance ? { appearance: m.appearance } : {}) }, this.log);
+              case "openInEdgemat": {
+                const opened = await openInEdgemat({ mesh: inProject ? loose! : mesh, ...(m.appearance ? { appearance: m.appearance } : {}) }, this.log);
+                // Its copy on the Desk (M2): the picked thing is drawn from it from now on.
+                if (opened?.mesh) {
+                  noteDeskCopy(opened.mesh);
+                  if (deskCopies.has(mesh.toLowerCase())) post({ type: "materialsChanged", mesh: opened.mesh, materials: [] });
+                }
                 break;
+              }
               case "openMesh":
                 if (inProject) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(loose!), cr2wViewTypeFor(mesh));
                 else await this.openGameFile(mesh);

@@ -51,6 +51,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Replace with a WAV, titled models (#29), every window's project (#32)](#replace-with-a-wav-titled-models-29-and-every-windows-project-32) | By hand, in the game | Requests | 2026-11-20 | Pass (owner), with two fixes |
 | [Replace All](#replace-all) | By hand, in the game | Requests | 2026-11-20 | Pass (owner), with one fix |
 | [Sector view](#sector-view) | By hand | C5 | 2026-11-20 | Pass (owner), with two fixes and five changes, each retested |
+| [Sector materials (M2)](#sector-materials-m2) | By hand, with EDGEmat | C5 | 2026-11-30 | Not run (type check and build only) |
 | [Sector materials (M1)](#sector-materials-m1) | By hand | C5 | 2026-11-21 | Pass (owner), all 10 steps; the fix's retest R1 to R3 passed 2026-11-22 |
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
@@ -1302,6 +1303,23 @@ Result 2026-11-20, reported by the owner: R1 to R3 pass. Found in it: **Show in 
 
 Result 2026-11-20, reported by the owner: R4 and R5 pass. The Sector view test is complete.
 
+## Sector materials (M2)
+
+Built 2026-11-30 ([design](design/sector-materials.html), M2 as built): the picked thing is drawn from its mesh's copy on EDGEmat's Desk while it is changed there. Checked by type check and build only; the Desk copy's path rule was read off a real Desk folder. **Not run:** anything in VS Code, with or without EDGEmat.
+
+Needs EDGEmat 0.3.4 or later: F5 with **Run REDcode with Opens Test and EDGEmat**. Open `exterior_-22_7_0_0.streamingsector` from Game Assets on 3D. No game running, no sign-in.
+
+| # | Do | Expected |
+|---|---|---|
+| M2-1 | **Materials** on; pick a thing whose mesh has a layered material (a building or a sidewalk) | It is drawn with its materials; the note says "Materials by EDGEmat" |
+| M2-2 | **Open in EDGEmat** | The mesh is on EDGEmat's Desk with its setup open. Back in the sector tab the thing is drawn again and the note says "Materials by EDGEmat, from its Desk"; its tooltip says so |
+| M2-3 | In EDGEmat, change a layer's colour on that setup | Within a few seconds the picked thing in the sector shows the new colour. The other copies of the mesh keep their flat colour |
+| M2-4 | Pick another copy of the same mesh | It is drawn with the Desk's version too, and the first goes back to its flat colour |
+| M2-5 | Pick a thing with another mesh, then one of the first mesh's again | The other mesh: "Materials by EDGEmat". The first: "from its Desk" again |
+| M2-6 | Take the entry off the Desk in EDGEmat; turn **Materials** off and on | The game's look again; the note says "Materials by EDGEmat" |
+| M2-7 | In EDGEmat, put a game material on one part of the Desk's mesh (Use a Game Material), with the thing picked | That part is drawn with the new material |
+| M2-8 | F5 with **Run REDcode** (no EDGEmat): Materials on, pick the same thing | As before M2: "Materials by REDcode (EDGEmat's renderer)", no error |
+
 ## Sector materials (M1)
 
 Built 2026-11-21 ([design](design/sector-materials.html)): **By material** by the real material names, the **Materials** switch for the picked thing, and the picked panel. Checked before:
@@ -1793,7 +1811,7 @@ Result, EDGEweb's session by script on 2026-11-29 (the same build as the modder'
 - O2-5: Ghost keeps the counts and Full; Off: 690 and 5,927, the Full checkbox gone.
 - O2-6: Neighbours Shown: 734 meshes, 6,324 copies after 8 s, each row with Full, none whole.
 - O2-7: Proxies ticked with the layers on: the search ran again (about 8 s, "184 sectors reach in"), and with no click the bar went to 853 meshes, 7,358 copies.
-- O2-8: Select Lights on This Sector and Its Layers On (5): "5 selected, 0 changed, 4,410 nodes, 0.3 s". Noted, not followed up: the scope still named `exterior_-7_3_0_2` among the 5, where EDGEweb read the group's fifth row as `-7_5` (Off).
+- O2-8: Select Lights on This Sector and Its Layers On (5): "5 selected, 0 changed, 4,410 nodes, 0.3 s". The 5 layers were the group's five rows still Shown after the Proxies search (`exterior_-7_3_0_2` among them, with 2 things; the new row `-7_5` was Off).
 - O2-9: with `exterior_-3_2_0_3` Shown and Coarser levels on, 1,436 meshes and 29,462 copies with 47 minutes of exports left; whether that one sector was whole could not be told from the counts. Not run to the end.
 
 ## A modder's report: copies, metres, proxies
