@@ -14,7 +14,7 @@ A Cyberpunk 2077 modding IDE built on VS Code.
 
 REDcode brings the workflows of [WolvenKit](https://github.com/WolvenKit/WolvenKit), browsing game archives, editing game files, importing and exporting assets, packing mods, into VS Code as extensions. WolvenKit's own C# engine does the file work inside [REDbridge](https://github.com/Edgemodders/REDbridge), a local process the extensions talk to. The name is RED for REDengine and code for VS Code.
 
-REDcode is the build-time half of an AI-first, Node-based modding ecosystem; [REDnode](https://github.com/Edgemodders/REDnode) is the runtime half. A REDnode mod is edited in REDcode, deployed to the running game without a restart, debugged live, and its events stream back.
+REDcode is the build-time half of an AI-first, Node-based modding ecosystem; [REDnode](https://github.com/Edgemodders/REDnode) is the runtime half. Today a mod packed in REDcode is swapped into the running game through REDnode (Pack and Play). Planned, not built yet: a REDnode mod edited in REDcode, deployed to the running game without a restart, debugged live, with its events streaming back.
 
 **[Read the docs](https://edgemodders.github.io/REDcode/)** &middot; [REDbridge](https://github.com/Edgemodders/REDbridge) &middot; [REDnode](https://github.com/Edgemodders/REDnode)
 
@@ -37,7 +37,7 @@ The [extension's guide](extensions/redcode/README.md) explains every view, comma
  │ project explorer, asset browser│    │ WolvenKit engine     │       │ mods attached to the │
  │ CR2W, texture, mesh editors    │◄──►│ JSON-RPC over stdio  │       │ running game         │
  │ import / export / pack         │    │ MCP for AI assistants│       │ hot reload, debugger │
- │ REDnode console and debugger   │◄───┼──────────────────────┼──────►│ events and logs      │
+ │ Pack and Play (console: later) │◄───┼──────────────────────┼──────►│ events and logs      │
  └────────────────────────────────┘    └──────────────────────┘       └──────────────────────┘
 ```
 
@@ -88,7 +88,7 @@ Setup for a new machine, including the .NET runtime the bridge needs: [Dev setup
 | C2 Browse | Project view, Game Assets, extract, log | Done |
 | C3 Edit | CR2W editor, texture viewer, TweakXL language support | Done |
 | C4 Ship | Export, import, pack, install, run the game | Done; on the stores since 0.8.2 |
-| C5 View | Mesh viewer (V1), audio player (V2), TweakDB (V3), LocKeys (V4), the MCP server; the REDnode loop (V5) | V1 to V4 and the MCP server done; V5 to come. The script runner was dropped |
+| C5 View | Mesh viewer (V1), audio player (V2), TweakDB (V3), LocKeys (V4), the MCP server; the REDnode loop (V5) | V1 to V4 and the MCP server done; V5 to come. The general script runner was dropped; the sector view's scripts (0.10.17) are a narrower thing |
 | C6 Parity | Graph editors, ink preview | Not started. Quest and scene graphs moved to EDGEquest, material preview to EDGEmat |
 | C7 Brand | A Code - OSS build with REDcode branding, bundled extensions and bridge, Open VSX | Not started |
 
