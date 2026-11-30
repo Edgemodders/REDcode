@@ -813,6 +813,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     let sectorLoader: SectorLoader | undefined;
     // What the loader draws: the opened sector, the coarser ones over it when asked, and the layers turned on.
     let coarserOn = false;
+    /**
+     * Counts the loader's sets: only the newest says sectorDone. An older one, ended early by the newer, said it
+     * too, and the page took the newer load for finished (EDGEweb's O1-R1: "Loading coarser levels…" gone at once).
+     */
+    let drawSeq = 0;
+    const postDone = (seq: number, message: Record<string, unknown>) => {
+      if (seq === drawSeq) post(message);
+    };
     let coarserList: string[] | null = null;
     let layersOn: string[] = [];
     /** Of the layers on, the ones drawn whole (Full), by path in lower case. */
@@ -1205,14 +1213,15 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const sectors = await sectorsToDraw(sector);
             // Answers at once; the meshes follow as messages, and sectorDone at the end.
             const t0 = Date.now();
+            const seq = ++drawSeq;
             void sectorLoader.set(sectors).then(
               (r) => {
                 this.log.appendLine(`sector view: done in ${Date.now() - t0} ms: ${sent} mesh(es) sent, ${r.skipped.length} skipped${r.skipped.length ? `, first: ${r.skipped[0].id}: ${r.skipped[0].why}` : ""}`);
-                post({ type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) });
+                postDone(seq, { type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) });
               },
               (e) => {
                 this.log.appendLine(`sector view: failed: ${e instanceof Error ? e.stack ?? e.message : String(e)}`);
-                post({ type: "sectorDone", skipped: [{ id: sector, why: e instanceof Error ? e.message : String(e) }], sectors: [] });
+                postDone(seq, { type: "sectorDone", skipped: [{ id: sector, why: e instanceof Error ? e.message : String(e) }], sectors: [] });
               },
             );
             return reply(m.id, null);
@@ -1264,8 +1273,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 post({ type: "sectorOverlapDone", count: found.length });
                 // Layers on while the search ran again (other settings): each draws its new matches.
                 if (layersOn.some((l) => !layersFull.has(l.toLowerCase())) && sectorLoader) {
+                  const seq = ++drawSeq;
                   void sectorsToDraw(sector)
-                    .then((sectors) => sectorLoader!.set(sectors).then((r) => post({ type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) })))
+                    .then((sectors) => sectorLoader!.set(sectors).then((r) => postDone(seq, { type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) })))
                     .catch((e) => this.log.appendLine(`sector view: layers after a search: ${e instanceof Error ? e.message : String(e)}`));
                 }
               },
@@ -1285,9 +1295,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const sectors = await sectorsToDraw(sector);
             const whole = layersOn.filter((l) => !layerOnly(l)).length;
             this.log.appendLine(`sector view: ${layersOn.length} layer(s) on, ${whole} whole, the rest by their matches`);
+            const seq = ++drawSeq;
             void sectorLoader.set(sectors).then(
-              (r) => post({ type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) }),
-              (e) => post({ type: "sectorDone", skipped: [{ id: sector, why: e instanceof Error ? e.message : String(e) }], sectors: [] }),
+              (r) => postDone(seq, { type: "sectorDone", skipped: r.skipped, sectors: sectors.map((x) => (typeof x === "string" ? x : x.path)) }),
+              (e) => postDone(seq, { type: "sectorDone", skipped: [{ id: sector, why: e instanceof Error ? e.message : String(e) }], sectors: [] }),
             );
             return reply(m.id, null);
           }
@@ -1404,21 +1415,44 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (!sector) throw new Error("No game path for this sector");
             const entries = new Set<number>();
             const nodesHit = new Set<number>();
+            // A hit inside one inner record of a cooked node (REDbridge 0.20.0 walks those buffers) is that record's
+            // entries only, not every thing the node places (EDGEweb's RC14, 2026-11-29: a mesh name inside an
+            // instanced node selected its 2,258 things). A hit among its copies' transforms selects nothing.
+            const innerHit = new Map<number, Set<number>>();
             for (const p of (m.paths ?? []) as string[]) {
               const e = /^nodeData\.Data\.(\d+)(?:\.|$)/.exec(p);
               if (e) entries.add(Number(e[1]));
               const n = /^nodes\.(\d+)(?:\.|$)/.exec(p);
-              if (n) nodesHit.add(Number(n[1]));
+              if (!n) continue;
+              const node = Number(n[1]);
+              const inner = /^nodes\.\d+\.Data\.buffer\.Data\.(?:InnerNodes|TransformRanges)\.(\d+)(?:\.|$)/.exec(p);
+              if (inner) innerHit.set(node, (innerHit.get(node) ?? new Set<number>()).add(Number(inner[1])));
+              else if (!/^nodes\.\d+\.Data\.cookedWorldTransformsBuffer(?:\.|$)/.test(p)) nodesHit.add(node);
             }
+            for (const n of nodesHit) innerHit.delete(n);
             // With the search's words (EDGEweb's SR2, 2026-11-27): also every thing whose class, mesh or resource holds
             // them, as sector.nodes reads them. The file's values miss a cooked or instanced node's mesh (its path sits
             // in data cr2w.search does not walk) and every class name.
             const query = typeof m.query === "string" ? m.query.trim().toLowerCase() : "";
-            if (nodesHit.size || query) {
-              const r = await this.requireBridge().request<{ items: { index: number; node: number; kind?: string; ref?: string | null; resource?: string | null }[] }>("sector.nodes", { ...sectorRef(sector) });
+            if (nodesHit.size || innerHit.size || query) {
+              const bridge = this.requireBridge();
+              const r = await bridge.request<{ items: { index: number; node: number; kind?: string; ref?: string | null; resource?: string | null }[] }>("sector.nodes", { ...sectorRef(sector) });
+              const ofInner: { index: number; node: number }[] = [];
               for (const i of r.items ?? []) {
                 if (nodesHit.has(i.node)) entries.add(i.index);
                 else if (query && [i.kind, i.ref, i.resource].some((t) => t?.toLowerCase().includes(query))) entries.add(i.index);
+                else if (innerHit.has(i.node)) ofInner.push(i);
+              }
+              // Which inner record each of those entries places: its instanceIndex (none: the first).
+              for (let at = 0; at < ofInner.length; at += 500) {
+                const part = ofInner.slice(at, at + 500);
+                const read = (await bridge.getNodes(document.doc, part.map((i) => `nodeData.Data.${i.index}`), 400)) as PropsNode[];
+                part.forEach((i, k) => {
+                  const c = read[k]?.children?.find((x) => x.name === "instanceIndex");
+                  const v = c?.value && typeof c.value === "object" && "$value" in (c.value as Record<string, unknown>) ? (c.value as Record<string, unknown>).$value : c?.value;
+                  const inner = Number(v);
+                  if (innerHit.get(i.node)!.has(Number.isInteger(inner) && inner >= 0 && inner < 0xffffffff ? inner : 0)) entries.add(i.index);
+                });
               }
             }
             return reply(m.id, [...entries].sort((a, b) => a - b));

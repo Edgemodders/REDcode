@@ -60,9 +60,9 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | | Not run (checked by script) |
-| [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-11-29 | Not run (checked by script and by a probe against the game) |
-| [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | Not run (R1 to R3 checked in Chrome over the real REDbridge; the rest by script) |
-| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 not run |
+| [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-11-29 | **Partly run** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-8 as expected; O2-5's Ghost look is the owner's; O2-9 not confirmed |
+| [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Partly run** (EDGEweb by script): R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked; the search fix it raised, retest RC14-S1 not run |
+| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed, not run; Coarser levels to the end not run |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
 | [The tree in its own tab](#the-tree-in-its-own-tab) | By hand | Sector view | 2026-11-26 | **Passed** (owner: "looks good"; the panel tab renamed Sector after it) |
@@ -1775,7 +1775,7 @@ F5 with **Run REDcode**. Open `base\worlds\03_night_city\_compiled\default\exter
 
 | # | Do | Expected |
 |---|---|---|
-| O2-1 | Note the count in the bar ("… meshes, … copies"). On `exterior_-5_4_0_2` (Neighbours, 6 beside it) click **Shown** | In a moment a few things appear beside the sector, not a whole neighbouring sector: 1 mesh copy and 5 markers on REDbridge 0.20.0's roles (the numbers shift a little with Proxies or 0.21.0). A **Full** checkbox shows on the row |
+| O2-1 | Note the count in the bar ("… meshes, … copies"). On `exterior_-5_4_0_2` (Neighbours, 6 beside it) click **Shown** | In a moment a few things appear beside the sector, not a whole neighbouring sector: 1 mesh copy more in the bar (its 5 other matches are places without a mesh, which a layer does not draw). A **Full** checkbox shows on the row |
 | O2-2 | Tick **Full** | A spinner on the row, then the whole neighbour is drawn; the copies count rises by about 3,000 |
 | O2-3 | Untick **Full** | Back to the few matching things |
 | O2-4 | Open the row's Why list and click a line | Both things are selected and framed, as before |
@@ -1784,6 +1784,17 @@ F5 with **Run REDcode**. Open `base\worlds\03_night_city\_compiled\default\exter
 | O2-7 | With layers on, tick **Proxies** above (the search runs again) | When the search ends the layers draw their new matches (more things, the proxies among them), with no click |
 | O2-8 | **Scripts**, an example that selects (Select by class or the like), **This Sector and Its Layers On** | It selects among this sector's things and the layers' drawn things only; nothing is selected that is not on screen |
 | O2-9 | **Coarser levels** on, with a coarser sector also turned on as a layer | The coarser sector is drawn whole |
+
+Result, EDGEweb's session by script on 2026-11-29 (the same build as the modder's report's run, REDbridge 0.21.0, the game's copy): **O2-1 to O2-4 and O2-6 to O2-8 as expected; O2-5 run, the Ghost look the owner's; O2-9 not confirmed.**
+
+- O2-1: before, "690 meshes, 5,927 of 5,927 copies shown, 623 markers"; `exterior_-5_4_0_2` (6) Shown: 691 meshes, 5,928 copies, and a **Full** checkbox whose tooltip says "Off, only its 6 things that meet this sector's are drawn". The markers stayed 623: a layer's markers are not drawn, matched or whole, as before O2 (only the opened sector's are), which the step's "5 markers" got wrong; they are still selected from Why.
+- O2-2: a spinner, then 916 meshes, 8,874 copies (2,946 more). O2-3: back to 691 and 5,928.
+- O2-4: Why's 6 lines (one mesh to mesh, five by position); a click selects both.
+- O2-5: Ghost keeps the counts and Full; Off: 690 and 5,927, the Full checkbox gone.
+- O2-6: Neighbours Shown: 734 meshes, 6,324 copies after 8 s, each row with Full, none whole.
+- O2-7: Proxies ticked with the layers on: the search ran again (about 8 s, "184 sectors reach in"), and with no click the bar went to 853 meshes, 7,358 copies.
+- O2-8: Select Lights on This Sector and Its Layers On (5): "5 selected, 0 changed, 4,410 nodes, 0.3 s". Noted, not followed up: the scope still named `exterior_-7_3_0_2` among the 5, where EDGEweb read the group's fifth row as `-7_5` (Off).
+- O2-9: with `exterior_-3_2_0_3` Shown and Coarser levels on, 1,436 meshes and 29,462 copies with 47 minutes of exports left; whether that one sector was whole could not be told from the counts. Not run to the end.
 
 ## A modder's report: copies, metres, proxies
 
@@ -1802,6 +1813,17 @@ F5 with **Run REDcode**. Open `base\worlds\03_night_city\_compiled\default\exter
 | R7 | **Streamed** on; fly close to the proxy, then away | Close, the proxy goes; away, it comes back and the detail meshes near it go beyond their own far distance. Off: everything shows |
 | R8 | **Overlaps**, Proxies off, search; **Copy Diagnostics** | The first search reads each sector again (a progress line, about a minute and a half). The footprint counts 5 more things than before this change: the proxy meshes with a near distance of 0 |
 | R9 | A project's copy of the sector (**Add to Project**), **Tree**, a copy's transform, type a new x in metres, Enter, save, open 3D | The copy stands at the new place. Needs REDbridge 0.20.0 or newer (it walks the buffer); on an older one the field is read-only |
+
+Result, EDGEweb's session by script on 2026-11-29 (a scratch build of main da96b9c in a trial EDGEkit on a scratch profile, REDbridge 0.21.0, R9 in a scratch project): **R1, R2, R3, R5, R6 and R9 as expected; R4, R7 and R8 run, with what is left below.**
+
+- R1: the banner and "26 copies → nodes[251] transforms 1541 to 1566", copy 0 `[1541] at -1299.93, 1212.94, 61.55 m · turn 0, 0, -0.044, 0.999 · scale 1, 1, 1`, to copy 25 `[1566]`. R2: the tree at `…Transforms.1541`, rows "1541 at -1299.93, 1212.94, 61.55 m", the grid x -1299.9252 m, y 1212.9386 m, z 61.5533 m with the turn and scale. R3: "x -1299.9252 m", **metres** above **Bits**.
+- R4, **the look is the owner's:** picked `#3242.1` (a canopy entry with 2 copies, the other 20 m below), "1 selected". EDGEweb could not say from the picture which band was the picked copy and which the paler one.
+- R5: Transform 3752 put the tree at `…Transforms.3752`; Show in Tree put it at `nodeData.Data.3242` with copy 1's line marked and in view.
+- R6: `#502 diner_v1_toms_sign_mproxy.mesh` "· hidden closer than 102 m, farther than 348 m", with the tooltip.
+- R7, **the look not judged:** Streamed on, 4,436 of 5,927 copies shown; closer 4,360; away 4,606; far 1,112 (the big shapes, no small detail); off 5,927. The picked proxy was still drawn at the flown-to distance, the camera's distance not known. The **Zoom** + and − did nothing on a scripted click: they move the camera while held, so a click with no hold moves it by a frame at most.
+- R8: the first search about 100 s, "114 sectors reach in", the footprint 2,282 of 3,648 things, 0 left out. The count before this change is not on record, so "5 more" was not checked.
+- R9: x typed -1290 on `Transforms.1541`, saved; the entry's copy 0 reads "at -1290, 1212.94, 61.55 m", and in 3D a Volume at the new place takes `#2579.0` and one at the old place does not.
+- **Found on the way:** the 3D view's search selected far too much for words found inside a cooked node: `tech_canopy_a_underside_ceiling_w1500_l1500_a` selected 2,258 things, `toms_sign_mproxy` 682. REDbridge 0.20.0 and later walk those buffers, so the search hit one inner record and REDcode selected every thing its node places. Fixed 2026-11-30 (not run in VS Code; against the game by script: those two words now give 4 and 1, `plastic_fence_v1` 209): a hit in an inner record selects that record's entries, and a hit among the copies' transforms selects nothing. A number such as `2579` still matches inside other numbers (106 values), as the Tree's search does. Retest RC14-S1: on 3D, search `toms_sign_mproxy`: 1 thing selected.
 
 ## Sector overlaps O1
 
@@ -1846,6 +1868,7 @@ Left to run: step 8's handles, step 10's layer that stays on, step 12's other co
 - 8: after **Camera** (16 sectors, max Y 1523.1), one handle dragged 53 px: the number followed during the drag (1537.4 midway, 1552 at the end), and one search ran after it: 23 sectors. The cursor over the handle read "auto".
 - 10, both halves: `exterior_-12_11_0_1` set Shown in the Area list (738 meshes), then **Sector**: 27 again, the layer still Shown. Then `exterior_-12_12_0_1`, which is not in the Sector list, set Shown in Area (853 meshes), then Sector: it went off, the other stayed.
 - 12: Frame, Reset, Volume on and off, Materials on ("Materials by REDcode (EDGEmat's renderer), approximate") and off, and a click selecting a layer's mesh all worked. **Found:** **Coarser levels** turned into a disabled "Loading coarser levels…" with "Exporting meshes: 1,943 of 21,021, about 26 min left" (later 40), drawing as it went, the view usable, but it could not be turned off. Fixed 2026-11-29 (not run): the button stays clickable while it loads, and a click stops it (the host's newer load already cancels the older one's exports and unloads the coarser sectors). Retest O1-R1: turn on Coarser levels, click it again after a few meshes: the coarser sectors go and the export stops. Coarser levels to the end not run.
+- O1-R1, EDGEweb by script on 2026-11-29 (main da96b9c): **as expected.** While it exported (1,881 of 14,058, about 49 min left) a click stopped it: the copies fell from 29,612 to 7,582 and the progress went back to the layer's own. **Different:** the button kept the label "Coarser levels" while loading. The likely cause, not confirmed: an older load, ended by the newer one, said it was done and the page took that for the newer. Changed 2026-11-30 (not run): only the newest load says so. Coarser levels to the end: still not run.
 
 ## Sector search
 
