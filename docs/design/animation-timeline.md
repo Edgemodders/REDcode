@@ -266,6 +266,13 @@ Asked by REDnode on 2026-11-30, at the owner's ask, for a phone clip in EDGEmobi
 | In the 3D view | The item's mesh on the slot's bone between the two marks, when the item leads to a mesh | A line from the aim to the target; later a view from V's eyes |
 | Only for | Any rig with the slot's bone | V's rigs |
 
+**The owner's input (2026-12-01, from the Clips for V test):** in the game, `hands_vw` showed V's first person view turned about 30 degrees while the body faced ahead (a fault of the fit, fixed the same day: the camera's bones hang from the Root, which a GLB's motion started turned). The owner asks for:
+
+- **A first person view in the animation view** when a clip for V is open: what V's camera sees, placed and aimed as the game places it, since V's view is not tied to the head's place in every scene.
+- **Two lanes for V:** one for the head's place, and one for the first person camera (where it is and where it looks), each keyed over the clip.
+
+The camera lane is TL9's. The head is a body bone, so its lane could be moves on the head and neck shown as a lane of their own; to settle in the design.
+
 **To find out first:**
 
 - Whether WolvenKit's import keeps a clip's `events` when REDbridge writes the clip back, or REDcode must write them into the `.anims` itself after the import (`cr2w.patch`). Unverified.

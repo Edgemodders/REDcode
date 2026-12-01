@@ -39,6 +39,8 @@ export interface FitReport {
    * turn: the largest turn of the Root, in degrees, moved onto the hips.
    */
   travel?: { net: number; kept: number; turn: number };
+  /** Degrees the Root's first key was turned to start as the game clip's, moved onto its children (world kept). */
+  rootStart?: number;
   /** For a clip on V's skeleton (game.ts fitFor): control bones worked out from the body, and held. */
   controls?: { computed: number; held: number };
 }
@@ -172,6 +174,36 @@ function travelInPlace(nodes: GlbNode[], channels: Channel[]): { net: number; ke
   if (rootT >= 0) channels[rootT] = { ...channels[rootT], values: channels[rootT].values.map(() => [0, 0, 0]) };
   if (rootR >= 0) channels[rootR] = { ...channels[rootR], values: channels[rootR].values.map(() => [0, 0, 0, 1]) };
   return { net: Math.hypot(end[0] - start[0], end[1] - start[1], end[2] - start[2]), kept, turn };
+}
+
+/**
+ * The Root started as the game clip's: its first key's difference from the game clip's moved onto the Root's
+ * children, so every bone's world pose stays and any turning within the clip stays on the Root. A motion from a GLB
+ * (or an older Uthana download) starts with the Root turned about 37 degrees and the hips turned back; the facing
+ * step lines up the hips only. An NPC does not mind, but V's first person camera and other control bones hang from
+ * the Root by fixed offsets, so V's view turned 30 degrees or so while the body faced ahead (the owner, 2026-12-01).
+ * Returns the degrees moved.
+ */
+function rootAtStart(nodes: GlbNode[], channels: Channel[], game: Channel[]): number {
+  const rootR = channels.findIndex((c) => c.node === "Root" && c.path === "rotation");
+  if (rootR < 0 || !channels[rootR].values.length) return 0;
+  const rootNode = nodes.find((n) => n.name === "Root");
+  const want = qnorm(game.find((c) => c.node === "Root" && c.path === "rotation")?.values[0] ?? rootNode?.rotation ?? [0, 0, 0, 1]);
+  const start = qnorm(channels[rootR].values[0]);
+  // Root'(t) = Root(t) * m, so Root'(0) is the game's; each child' = m^-1 * child, so Root' * child' = Root * child.
+  const m = qnorm(qmul(qconj(start), want));
+  const degrees = quatAngle(m, [0, 0, 0, 1]);
+  if (degrees < 0.01) return 0;
+  const back = qconj(m);
+  channels[rootR] = { ...channels[rootR], values: channels[rootR].values.map((q) => qnorm(qmul(q, m))) };
+  const children = new Set((rootNode?.children ?? []).map((i) => nodes[i].name));
+  for (let k = 0; k < channels.length; k++) {
+    const c = channels[k];
+    if (!children.has(c.node)) continue;
+    if (c.path === "rotation") channels[k] = { ...c, values: c.values.map((q) => qnorm(qmul(back, q))) };
+    else if (c.path === "translation") channels[k] = { ...c, values: c.values.map((t) => qrot(back, t)) };
+  }
+  return degrees;
 }
 
 const quatAngle = (a: number[], b: number[]) => (2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180) / Math.PI;
@@ -339,6 +371,7 @@ export function fitClip(motion: Glb, reference: Glb, name: string, options: FitO
   const refChannels = channelsOf(reference);
   const facing = options.face === false ? 0 : yawBetween(gj.nodes, refChannels, channels);
   if (Math.abs(facing) > 0.5) turnMotion(gj.nodes, channels, facing);
+  const rootStart = rootAtStart(gj.nodes, channels, refChannels);
 
   const gameLowest = lowestFoot(gj.nodes, refChannels);
   const motionLowest = lowestFoot(gj.nodes, channels);
@@ -370,6 +403,7 @@ export function fitClip(motion: Glb, reference: Glb, name: string, options: FitO
       grounding: { motionLowest, gameLowest, lift },
       facing,
       ...(travel ? { travel } : {}),
+      ...(rootStart ? { rootStart } : {}),
     },
   };
 }

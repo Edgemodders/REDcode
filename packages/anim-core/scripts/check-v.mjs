@@ -126,6 +126,26 @@ try {
     console.log(`     camera aim at ${cam.map((v) => v.toFixed(2)).join(", ")}, head at ${head.map((v) => v.toFixed(2)).join(", ")}`);
     check(core.len(core.sub(cam, head)) < 1.2, "the camera's aim stays near the head");
 
+    // The same motion with its Root starting turned 37 degrees and the hips turned back (the world pose unchanged), as
+    // a GLB from Uthana comes: V's camera hangs from the Root, so it must still look where the body faces (the owner,
+    // 2026-12-01: V's first person view turned about 30 degrees while the body faced ahead).
+    const turned = core.framesOf(motion);
+    const t = [0, Math.sin((37 * Math.PI) / 360), 0, Math.cos((37 * Math.PI) / 360)];
+    const tb = core.qconj(t);
+    turned.rot.set("Root", turned.rot.get("Root").map((q) => core.qmul(q, t)));
+    turned.rot.set("Hips", turned.rot.get("Hips").map((q) => core.qmul(tb, q)));
+    turned.pos.set("Hips", turned.pos.get("Hips").map((p) => core.qrot(tb, p)));
+    const fitTurned = await core.fitFor(bridge, cache, rig, core.readGlb(core.writeFrames(turned, "check_v")), "check_v", {});
+    const ft = core.framesOf(core.readGlb(fitTurned.glb));
+    const look = (fr) => {
+      const w = core.worldAt(fr, core.skeletonOf(fr.json.nodes), 0);
+      const d = core.sub(w.p.get("Torso_fppCamera_Target_JNT"), w.p.get("Torso_fppCamera_Aim_JNT"));
+      return (Math.atan2(d[0], -d[2]) * 180) / Math.PI;
+    };
+    const off = Math.abs(((look(ft) - look(f) + 540) % 360) - 180);
+    console.log(`     Root started turned: moved ${(fitTurned.report.rootStart ?? 0).toFixed(1)} deg back onto the hips; the camera looks ${off.toFixed(1)} deg from the plain fit's`);
+    check(off < 1, "with the motion's Root started turned, the camera still looks where the body faces");
+
     // Into a .anims and read back. V's standing set is SIMD and its export says preferSIMD; WolvenKit's SIMD encoder
     // garbled V's clips (the owner, 2026-12-01: arms and a leg gone in the game), so made clips ask for its compressed one.
     check(a.extras?.optimizationHints?.preferSIMD === false, "the clip asks WolvenKit for its compressed buffer, not SIMD");
