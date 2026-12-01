@@ -51,7 +51,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Replace with a WAV, titled models (#29), every window's project (#32)](#replace-with-a-wav-titled-models-29-and-every-windows-project-32) | By hand, in the game | Requests | 2026-11-20 | Pass (owner), with two fixes |
 | [Replace All](#replace-all) | By hand, in the game | Requests | 2026-11-20 | Pass (owner), with one fix |
 | [Sector view](#sector-view) | By hand | C5 | 2026-11-20 | Pass (owner), with two fixes and five changes, each retested |
-| [Sector materials (M2)](#sector-materials-m2) | By hand, with EDGEmat | C5 | 2026-11-30 | Not run (type check and build only) |
+| [Sector materials (M2)](#sector-materials-m2) | By hand, with EDGEmat | C5 | 2026-11-30 | **Partly run** (EDGEweb by script, 2026-11-30): M2-1 to M2-8 as expected; two looks not checked by eye (the other copies staying flat in M2-3 and M2-4) |
 | [Sector materials (M1)](#sector-materials-m1) | By hand | C5 | 2026-11-21 | Pass (owner), all 10 steps; the fix's retest R1 to R3 passed 2026-11-22 |
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
@@ -62,8 +62,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | | Not run (checked by script) |
 | [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-11-29 | **Partly run** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-8 as expected; O2-5's Ghost look is the owner's; O2-9 not confirmed |
-| [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Partly run** (EDGEweb by script): R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked; the search fix it raised, retest RC14-S1 not run |
-| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed, not run; Coarser levels to the end not run |
+| [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Partly run** (EDGEweb by script): R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked (2,282 in the footprint both nights, no count from before); the search fix it raised, retest RC14-S1 as expected (2026-11-30: "1 thing selected", #502) |
+| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports); Coarser levels to the end not run |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
 | [The tree in its own tab](#the-tree-in-its-own-tab) | By hand | Sector view | 2026-11-26 | **Passed** (owner: "looks good"; the panel tab renamed Sector after it) |
@@ -1327,6 +1327,21 @@ Needs EDGEmat 0.3.4 or later: F5 with **Run REDcode with Opens Test and EDGEmat*
 | M2-6 | Take the entry off the Desk in EDGEmat; turn **Materials** off and on | The game's look again; the note says "Materials by EDGEmat" |
 | M2-7 | In EDGEmat, put a game material on one part of the Desk's mesh (Use a Game Material), with the thing picked | That part is drawn with the new material |
 | M2-8 | F5 with **Run REDcode** (no EDGEmat): Materials on, pick the same thing | As before M2: "Materials by REDcode (EDGEmat's renderer)", no error |
+
+Each note also ends ", approximate" while EDGEmat's renderer has not checked a material against the game, as in M1; the steps leave it out.
+
+Result, EDGEweb's session by script on 2026-11-30 (a scratch build of main 8be7500, REDbridge 0.21.0, EDGEmat main 683705e as a development extension with a scratch Desk, on `exterior_-22_7_0_0`): **M2-1 to M2-8 as expected by the notes and the picked thing's drawing; two looks not checked by eye** (M2-3's other copies keeping their flat colour, M2-4's first copy going back to flat).
+
+- M2-1: #465.25, `cct_cpz_building_a_f_6m.mesh`, one material: "Materials by EDGEmat, approximate".
+- M2-2: on the Desk with `ml_cct_cpz_building_a.mlsetup` open; the note "Materials by EDGEmat, from its Desk, approximate" with its tooltip.
+- M2-3: layer 0 to orange, then green: the picked thing showed each within about 9 s (the script's wait, not timed finer).
+- M2-4: #466.1 and #467.15: "from its Desk", drawn green.
+- M2-5: four other meshes "Materials by EDGEmat, approximate"; the first again "from its Desk".
+- M2-6: off the Desk, the note went back to "Materials by EDGEmat, approximate" at once, before Materials was switched; after off and on, the game's look.
+- M2-7: Use a Game Material (`mi_notell_emissive_blue.mi`) on its one part: drawn blue, "from its Desk".
+- M2-8: without EDGEmat: "Materials by REDcode (EDGEmat's renderer), approximate", no error.
+
+Seen on the way, none a failure of M2: with 64 things selected the note speaks for the current one; the 3D search for a mesh's name selects one thing per entry, an instanced entry by its first copy (as built: `idIn`; whether it should take every copy is open); a picked `f_6m_h4m` copy drew near black with Materials on (not looked into).
 
 ## Sector materials (M1)
 
