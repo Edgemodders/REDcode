@@ -1807,7 +1807,7 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 - M3: `red` again. M4: with the tab open the list stayed `red`; with it closed it opened on `default`. M5 (first pass): back on 3D the list said `red` and the sneakers were red.
 - M6 with EDGEmat main bf866d4 as a development extension, shading on EDGEmat: `red` drew red, `default` by the command dark. The command had no `white`, so it was picked in the bar's own list: grey-white with dark blocky patches on the sides (described, not judged).
 - Changed after it: the steps above say what shows without EDGEmat, and the command lists `white`.
-- M6 with `white` from the command, EDGEweb by script on 2026-11-29 (main da96b9c, EDGEmat bf866d4): **as expected.** The command lists red, default, white, RED and not_a_look; `white` switched the same tab, the appearance box reading white. The shoes drew grey-white with white soles, laces and lining and dark blocky patches on the sides; whether the patches are right is the owner's or EDGEmat's to judge.
+- M6 with `white` from the command, EDGEweb by script on 2026-11-29 (main da96b9c, EDGEmat bf866d4): **as expected.** The command lists red, default, white, RED and not_a_look; `white` switched the same tab, the appearance box reading white. The shoes drew grey-white with white soles, laces and lining and dark blocky patches on the sides; whether the patches are right is the owner's or EDGEmat's to judge. EDGEmat, 2026-11-30: the blocky edges were its own (small `.mlmask` masks enlarged by repeating pixels), fixed on its main 7953399, not retested; the dark patches stay, with smooth edges, and whether they belong on the white look is the owner's question.
 
 ## Sector overlaps O2
 
