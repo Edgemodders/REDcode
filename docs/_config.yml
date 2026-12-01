@@ -56,6 +56,8 @@ nav:
     url: /design/sector-layers.html
   - title: Sector overlaps and the world index
     url: /design/sector-overlaps.html
+  - title: Other tools in the sector view
+    url: /design/sector-plugins.html
   - title: Keys
     url: /design/keys.html
   - title: Animation Tools

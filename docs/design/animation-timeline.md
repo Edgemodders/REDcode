@@ -242,6 +242,35 @@ Decisions for the owner: (1) selection lives in the Bones tab, and Ctrl+click on
 | **TL5** | The same page in the game through the Animation Tools pack (AE3), and the MCP tools for blocks | A hand test in the game |
 | **TL6** | [A line on the timeline](#a-line-on-the-timeline-tl6): the Line lane, the head on the body with the face moving to the voice, Open in Lip Sync. Needs TL1 to TL4 and Lip Sync L2 | The check on the head's bones first, then a hand test: Judy walks, gestures and speaks a made line |
 | **TL7** | Any rig (REDcode #37, from EDGEfab's F7a animated props, 2026-11-26): a prop's mesh drawn on its rig from a GLB skin; rigs beyond `man_base` and `woman_base` passed by path through anim-core and the `anim_*` tools; a clip from nothing (the rest pose for a chosen length as the clip as made); `REDcodeApi.openAnimationEditor({ rig, mesh, clip? })`. The `.rig` the game needs comes from REDbridge (#14's rig import from the same GLB), found by its skin GLB at the same path under `source/raw`. Timed before EDGEfab's F7a; a short design section first | A test prop from EDGEfab: a part turning on its bone, applied and played in the game |
+| **TL8** (asked, not agreed) | [A prop lane](#asked-a-prop-lane-and-vs-camera-redcode-40-and-41) (REDcode #41): the clip's `animAnimEvent_WorkspotItem` events as marks, added, moved and removed | anim-core's check on a game clip's events kept through Apply, then the phone in V's hand in the game |
+| **TL9** (asked, not agreed) | [V's camera lane](#asked-a-prop-lane-and-vs-camera-redcode-40-and-41) (REDcode #40): where V looks, keyed or copied from a game clip, drawn in the 3D view | The view looking down at the hand in the game |
+
+## Asked: a prop lane and V's camera (REDcode #40 and #41)
+
+Asked by REDnode on 2026-11-30, at the owner's ask, for a phone clip in EDGEmobile: V takes out a phone and looks at it. Neither is agreed or placed in the order yet; this section is where their design goes.
+
+**What there is today:**
+
+- A made clip has **no events**: the fit writes none (`packages/anim-core/src/fit.ts`), and the editor never reads a clip's `events`. So a clip made from a game clip that equips a phone loses the phone.
+- V's camera bones are **worked out from the body** (`packages/anim-core/src/controls.ts`). The camera's aim comes out 10 to 85 cm off, and nothing lets the modder set it.
+- REDnode found (its `docs/world.md`, "V's first person view in a clip") that V's view follows two joints, `Torso_fppCamera_Aim_JNT` and `Torso_fppCamera_Target_JNT`, and not the head, neck or eyes.
+
+**The shape, as a first sketch:**
+
+| | A prop lane (TL8) | V's camera lane (TL9) |
+|---|---|---|
+| On the timeline | A lane of marks, as the Line lane is: Equip (an item, a slot) and Unequip (a slot), or "until the end" | A lane of keys: a look-at point and the aim's place and tilt |
+| In the record | `{ "step": "prop", "at": 4.1, "equip": "Items.crowd_cellphone", "slot": "AttachmentSlots.WeaponRight" }` and `{ "step": "prop", "at": 22, "unequip": "AttachmentSlots.WeaponRight" }` | `{ "step": "camera", "keys": [ { "at": 1, "look": [x, y, z], "aim": ... } ] }`, or `{ "step": "camera", "from": { "file": ..., "name": ... } }` to copy a game clip's |
+| In the clip | The game's own `animAnimEvent_WorkspotItem` events, written on Apply | Keys on the two joints, in place of the worked-out ones |
+| A clip that has them already | Its events read into the lane | Its two joints' keys shown as the lane's keys |
+| In the 3D view | The item's mesh on the slot's bone between the two marks, when the item leads to a mesh | A line from the aim to the target; later a view from V's eyes |
+| Only for | Any rig with the slot's bone | V's rigs |
+
+**To find out first:**
+
+- Whether WolvenKit's import keeps a clip's `events` when REDbridge writes the clip back, or REDcode must write them into the `.anims` itself after the import (`cr2w.patch`). Unverified.
+- Whether the game also reads V's arm and leg IK controls in a workspot (REDnode's open question, and AT4's).
+- REDnode's test saw a clip written on V's skeleton tear the mesh. AT4 makes V's clips on the NPC rig with V's control bones added, and its hand test (Clips for V) has not run, so which of the two the game needs is open.
 
 ## Decisions
 
