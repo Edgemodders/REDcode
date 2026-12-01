@@ -919,7 +919,7 @@ await check("redcode service: every window's project, the last focused first; a 
     assert.equal(globalThis.__display.confirmed, 1, "both values, one confirm");
     await assert.rejects(rs.requestDisplay({ resolution: "1000x700" }, 6000), /does not list the resolution 1000x700/);
     assert.equal((await svc.display()).resolution, "1920x1080", "a size the game does not list changes nothing");
-    assert.equal(manifest.version, "0.4.0");
+    assert.equal(manifest.version, "0.4.1");
 
     // V's place for EDGEworld: Open Sector Here, through place-request.json (docs/design/sector-layers.md, L4).
     assert.deepEqual(await rs.requestPlace(6000).then((p) => [p.position, p.forward]), [[-1350.5, 470.25, 12], [0, 1, 0]]);
@@ -944,6 +944,25 @@ await check("redcode service: every window's project, the last focused first; a 
     await assert.rejects(svc.openSector({ sector: "base\\x.streamingsector", entry: -1 }), /node data index/);
     mine.dispose();
     bare.dispose();
+
+    // A claim read in the moment between its making and its process id (H5 of the Sector Tools test read window 0).
+    const stateDir = path.join(local, "REDcode");
+    const slow = svc.openSector("base\\worlds\\x\\exterior_1_2_0_0.streamingsector", 3);
+    let req;
+    for (let i = 0; i < 40 && !req; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      try {
+        req = JSON.parse(fs.readFileSync(path.join(stateDir, "open-request.json"), "utf8"));
+      } catch {
+        // Not written yet.
+      }
+    }
+    assert.ok(req, "the request is written");
+    const slowClaim = path.join(stateDir, `open-${req.id}.claim`);
+    fs.writeFileSync(slowClaim, "", { flag: "wx" });
+    await new Promise((r) => setTimeout(r, 500));
+    fs.writeFileSync(slowClaim, "4242");
+    assert.deepEqual(await slow, { opened: true, window: 4242 }, "an empty claim is taken, and its process id read once written");
 
     // The MCP server's game tools: the tab asked for through a file, and the player's values kept.
     const gr = require("../dist/gameRun.js");

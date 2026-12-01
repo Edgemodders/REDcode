@@ -295,15 +295,20 @@ export async function openSector(sector, entry) {
   fs.renameSync(tmp, openRequest);
   const claim = path.join(dir, `open-${id}.claim`);
   const end = Date.now() + 4000;
+  let taken = false;
   while (Date.now() < end) {
     await new Promise((r) => setTimeout(r, 150));
     try {
+      // The window makes the claim, then writes its process id into it: an empty claim is taken, its id on the
+      // way (H5 of the Sector Tools test read window 0 so, 2026-12-01).
       const pid = Number(fs.readFileSync(claim, 'utf8'));
-      return { opened: true, window: pid };
+      taken = true;
+      if (pid > 0) return { opened: true, window: pid };
     } catch {
       // Not yet.
     }
   }
+  if (taken) return { opened: true };
   fs.rmSync(openRequest, { force: true });
   return { opened: false, why: 'No REDcode window answered: open VS Code with REDcode 0.10.18 or later.' };
 }

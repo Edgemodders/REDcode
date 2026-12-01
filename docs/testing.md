@@ -1757,7 +1757,7 @@ By hand, with the game (REDnode with its MCP server on, EDGEbuilder 0.13.2 or la
 | H8 | **Show in Game** with the game closed | "The game is not running with REDnode", with **Run Game** |
 | H9 | With EDGEbuilder's folder moved out of `red4ext\plugins\REDnode\apps` (put it back after), open a sector; then open another | The offer of EDGEbuilder's Nexus page once, not on the second |
 
-Not run yet.
+Result (the owner, 2026-12-01, REDnode 0.83.0, the package 0.4.0 already in the game): **H1 to H3 pass.** H4 and H5 were called from this session through REDnode's MCP server, with V at (-1166.9, 1326.4), so the level 0 exterior `exterior_-19_20_0_0`: H4 (entry 10, one window, AnimProbeD) answered `opened: true, window: 83080`; H5 (entry 20, a second window on EDGEbuilder_Doors_Test focused last, as `projects()` listed) answered `opened: true` with **`window: 0`**. Found: the window makes its claim file and then writes its process id, and the package read it in between (`Number("")` is 0); the open itself is not affected. Fixed the same day: an empty claim counts as taken and is read again for its id (`openSector` in `rednode/redcode/service.mjs`, the package 0.4.1); a unit case makes the claim empty and writes the id 500 ms later (fails on 0.4.0, passes on 0.4.1; `npm test` 100 pass). What the two windows showed is the owner's to confirm.
 
 ## The game tools for assistants (redcode-mcp `game_*`)
 
