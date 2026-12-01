@@ -1035,7 +1035,7 @@ Retest result (the owner, the same day): **V-R4 passes** (the view looks straigh
 | V-R6 | Restart the F5 window, open `hands_vw`'s tab in the animation view | V's female body with both arms, the hands coming up in front of the face; **Muscles** on and off both look right at the shoulders |
 | V-R7 | The same on a clip for V (man), such as `wave_v` (optional) | V's male body with both arms |
 
-Retest result (the owner, the same day): **V-R6 passes** (V's female body with both arms), and **V-R7 passes** (V's male body with both arms). V-R5 (optional) not reported.
+Retest result (the owner, the same day): **V-R6 passes** (V's female body with both arms), and **V-R7 passes** (V's male body with both arms). Then `wave_v` made again for V (man) from `mz78xjkXMWPK-moving.glb` (its Root now starts at 0, against 37.6 before): the doll has both arms, and **it played on V in the game**, seen from EDGEbuilder's free camera since there is no third-person view (the man's side of V-R5; no twist reported). `wave_vw` (V-R5 itself) not made again.
 
 ## Animation Tools pack (AT3)
 
