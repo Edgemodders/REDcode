@@ -241,6 +241,13 @@ Checked: `packages/anim-core/scripts/check-v.mjs` (all pass on both skeletons, a
 
 **Not run:** anything in VS Code; anything in the game. **Unverified until the game:** whether a converted clip plays on V without throwing the first-person camera (the held control bones), and how it looks from outside. REDnode has no third-person view yet (a camera spike in its V acting test).
 
+**Found in the Clips for V test (the owner, 2026-12-01; `docs/testing.md`, Clips for V):** V's clips were written SIMD (fixed: always compressed); a motion from a GLB started with the Root turned, which turned V's first person view (fixed: the Root starts as the game's); and the animation view's V was armless, since the game keeps V's arms in meshes of their own (`arms_hq\a0_000_p*a_base_hq__l.mesh` and `__r.mesh`, as `a0_000_p*a_base__full.ent` has them). The view now draws them, bound to the body's bones by name (`BaseBody.parts`, `bodyScene` in `webview/animViewer.ts`).
+
+**The owner's input, the same day (not designed, not agreed):**
+
+- **Clips for V's arms alone.** The arms carry most of what shows in first person (every weapon's handling), and the game keeps them apart from the body, so a new weapon may need only an arms clip. An author would open one of the game's arms clips with its arms mesh, see it through V's first person camera (TL9's view), change the arms only, and let the game combine it with the body. To find out first: how the game's first person arms clips are kept (their sets and rig, whether they key the arms alone) and how the game lays them over the body. Unverified.
+- **Natural hands.** Uthana's fingers come out stiff and crooked. A spike to find relaxed hand poses in the game's clips (or elsewhere) and graft them onto a made clip's hands: this is the Animation Editor's AE4 probe (`docs/design/animation-editor.md`, Hand pose). The Layer step can already lay another clip on **Left fingers** or **Right fingers**; whether it serves on V's skeleton is untested.
+
 ## A made clip's words, and takes (the owner, 2026-11-22)
 
 Asked in AT2's hand test: a made clip's tab should show the words that made it, and offer more takes.

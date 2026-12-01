@@ -96,6 +96,6 @@ AE1 alone already lets an assistant fix a clip ("pin the left foot from 1.2 s to
 
 ## Open, for the build
 
-- Which game clips hold good hand poses on `man_base` and `woman_base` (a probe in AE4).
+- Which game clips hold good hand poses on `man_base` and `woman_base` (a probe in AE4). The owner asked for it on 2026-12-01 as a spike: Uthana's fingers come out stiff and crooked (seen on `hands_vw` in the Clips for V test), so a relaxed hand from the game's clips grafted onto a made clip's hands. Include V's skeletons.
 - Whether a REDnode overlay window can host the editor's 3D view at a usable frame rate over the game (AE3; REDnode's overlay apps run Chromium pages).
 - How a Layer from a clip of another length lines up: by time from its start (the first answer), or stretched.

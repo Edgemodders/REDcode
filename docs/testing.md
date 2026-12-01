@@ -1028,6 +1028,13 @@ Retest result (the owner, 2026-12-01): **V-R1 passes; V-R2 partly: the legs are 
 | V-R4 | Restart the F5 window. `hands_vw` again as in V-R1 (**For V (woman)**, **From a GLB…** `hands2_vw.source.glb`, **Make It Again**); in the game, switch Animation Tools off and on, **V (woman's body)**, refresh, **Play** | In first person the view looks straight ahead and both hands come up in front of it |
 | V-R5 | `wave_vw` again with **For V (woman)** from `mz78xjkXMWPK-moving.glb`, **Play** in the game (V-R3, optional) | The view straight ahead, the wave without the twist |
 
+Retest result (the owner, the same day): **V-R4 passes** (the view looks straight ahead). V-R5 not reported. Also reported: **REDcode's animation view shows V armless**, and the made clip's hands and fingers look stiff and crooked (Uthana's; the owner asks for a spike to graft a relaxed hand from the game's clips, AE4's probe). **The arms, found and fixed the same day:** the game keeps V's arms in meshes of their own (`arms_hq\a0_000_pwa_base_hq__l.mesh` and `__r.mesh`, `a0_000_pma_...` for the man, as the game's `a0_000_p*a_base__full.ent` has them), and the view drew the torso and legs alone. The base body now has parts (`BaseBody.parts` in `src/animsGlb.ts`), exported on the same rigs and sent with the body, and the page binds their skin to the body's bones by name (`bodyScene` in `webview/animViewer.ts`), so the clip and the muscles move them. Checked by script: both bodies' arms export on V's rigs with all 268 joints in the body's. Type check and build; not run in VS Code.
+
+| # | Retest | Expected |
+|---|---|---|
+| V-R6 | Restart the F5 window, open `hands_vw`'s tab in the animation view | V's female body with both arms, the hands coming up in front of the face; **Muscles** on and off both look right at the shoulders |
+| V-R7 | The same on a clip for V (man), such as `wave_v` (optional) | V's male body with both arms |
+
 ## Animation Tools pack (AT3)
 
 The REDnode pack in the game ([design](design/animation-tools.html#at3-as-built-2026-11-22); files in `packs/animation-tools/README.md`). Installed in the game's REDnode apps folder on 2026-11-22 (`node packs/animation-tools/build.mjs --install <game>`). Up to four Generates, about $2 on the owner's Uthana account. REDnode 0.68.0 or later, with REDbridge found by REDnode (its Mod Manager offers **Get REDbridge** when not).

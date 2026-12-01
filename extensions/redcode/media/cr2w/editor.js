@@ -538,7 +538,7 @@
         rig: payload.rig,
         animations: payload.animations,
         clip: async (index, rootMotion) => base64ToBuffer(await request("animClip", { index, rootMotion })),
-        body: payload.body ? { data: base64ToBuffer(payload.body.data), label: payload.body.label, notes: payload.body.notes ?? [] } : undefined,
+        body: payload.body ? { data: base64ToBuffer(payload.body.data), label: payload.body.label, notes: payload.body.notes ?? [], parts: (payload.body.parts ?? []).map(base64ToBuffer) } : undefined,
         // The body's deformation graph (docs/design/bodies.md, B2): its muscle and twist helpers move as the game moves them.
         deform: payload.deform,
         // Use in Timeline: a clip of this file onto the made clip's timeline in another tab; and this page's own timeline, told to the host.
@@ -575,7 +575,7 @@
             return {
               skeleton: base64ToBuffer(r.skeleton),
               clip: base64ToBuffer(r.clip),
-              body: r.body ? { data: base64ToBuffer(r.body.data), label: r.body.label, notes: r.body.notes ?? [] } : undefined,
+              body: r.body ? { data: base64ToBuffer(r.body.data), label: r.body.label, notes: r.body.notes ?? [], parts: (r.body.parts ?? []).map(base64ToBuffer) } : undefined,
               bodyNote: r.bodyNote,
             };
           },

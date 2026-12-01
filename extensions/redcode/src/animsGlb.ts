@@ -103,6 +103,8 @@ const PlayerBodies = gamePathOf("base", "characters", "common", "player_base_bod
 /** A base body for a rig: its mesh, and the rigs its skin is joined from. */
 export interface BaseBody {
   mesh: string;
+  /** More meshes on the same rigs, drawn with it: V's arms, a mesh of their own beside the torso and legs. */
+  parts?: string[];
   rigs: string[];
   label: string;
 }
@@ -123,11 +125,23 @@ export function baseBodyFor(rig: string): BaseBody | undefined {
     return { mesh: gamePathOf(Bodies, "woman_average", "t0_000_wa_base__full.mesh"), rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")], label: "Base female body" };
   }
   // V's skeletons (Probe E, 2026-11-29): V's bodies skin to the NPC deformations rigs beside them (268 joints).
+  // V's arms are meshes of their own, the left and the right as the game's a0_000_p*a_base__full.ent has them: the
+  // torso and legs alone left the view armless (the owner, 2026-12-01).
   if (r === gamePathOf(Player, "player_man_skeleton.rig")) {
-    return { mesh: gamePathOf(PlayerBodies, "player_man_average", "t0_000_pma_base__full.mesh"), rigs: [rig, gamePathOf(ManBase, "deformations_rigs", "man_base_deformations.rig")], label: "V's male body" };
+    return {
+      mesh: gamePathOf(PlayerBodies, "player_man_average", "t0_000_pma_base__full.mesh"),
+      parts: ["l", "r"].map((s) => gamePathOf(PlayerBodies, "player_man_average", "arms_hq", `a0_000_pma_base_hq__${s}.mesh`)),
+      rigs: [rig, gamePathOf(ManBase, "deformations_rigs", "man_base_deformations.rig")],
+      label: "V's male body",
+    };
   }
   if (r === gamePathOf(Player, "player_woman_skeleton.rig")) {
-    return { mesh: gamePathOf(PlayerBodies, "player_female_average", "t0_000_pwa_base__full.mesh"), rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")], label: "V's female body" };
+    return {
+      mesh: gamePathOf(PlayerBodies, "player_female_average", "t0_000_pwa_base__full.mesh"),
+      parts: ["l", "r"].map((s) => gamePathOf(PlayerBodies, "player_female_average", "arms_hq", `a0_000_pwa_base_hq__${s}.mesh`)),
+      rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")],
+      label: "V's female body",
+    };
   }
   return undefined;
 }
@@ -139,12 +153,32 @@ export interface BodyGlb {
   label: string;
   /** What was put on the skeleton or left out, for an entity; empty for a base body. */
   notes: string[];
+  /** The .glb of each of the base body's parts. */
+  parts?: string[];
+}
+
+/** A body as the page gets it: the .glb and its parts' in base64. */
+export function bodyPayload(body: BodyGlb): { data: string; label: string; notes: string[]; parts?: string[] } {
+  const read = (file: string) => fs.readFileSync(file).toString("base64");
+  return { data: read(body.glb), label: body.label, notes: body.notes, ...(body.parts?.length ? { parts: body.parts.map(read) } : {}) };
 }
 
 /** A base body skinned on its rigs, without materials (one character with them writes about 940 files). */
 export async function baseBodyGlb(bridge: BridgeClient, cacheRoot: string, body: BaseBody): Promise<BodyGlb> {
   const r = await cachedExport(bridge, cacheRoot, { gamePath: body.mesh }, ".glb", { rigs: body.rigs, meshMaterials: false }, "glTF", "rigged");
-  return { glb: r.file, cached: r.cached, label: body.label, notes: [] };
+  const parts: string[] = [];
+  const notes: string[] = [];
+  let cached = r.cached;
+  for (const part of body.parts ?? []) {
+    try {
+      const p = await cachedExport(bridge, cacheRoot, { gamePath: part }, ".glb", { rigs: body.rigs, meshMaterials: false }, "glTF", "rigged");
+      parts.push(p.file);
+      cached &&= p.cached;
+    } catch (err) {
+      notes.push(`Left out ${part.split("\\").pop()}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return { glb: r.file, cached, label: body.label, notes, ...(parts.length ? { parts } : {}) };
 }
 
 /**

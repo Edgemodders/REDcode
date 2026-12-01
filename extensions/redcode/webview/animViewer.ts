@@ -15,6 +15,53 @@ import { timelinePanel, type ClipSearch, type TimelinePanel } from "./animTimeli
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 
+/**
+ * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
+ * their own beside the torso and legs).
+ */
+export interface BodyData {
+  data: ArrayBuffer;
+  label: string;
+  notes: string[];
+  parts?: ArrayBuffer[];
+}
+
+/**
+ * The body's scene with its parts' skinned meshes moved into it and bound to the body's bones by name, so the
+ * clip and the deformation graph move them too. A part that cannot be read is left out.
+ */
+async function bodyScene(loader: GLTFLoader, body: BodyData): Promise<THREE.Object3D> {
+  const scene = (await loader.parseAsync(body.data, "")).scene;
+  if (!body.parts?.length) return scene;
+  const bones = new Map<string, THREE.Bone>();
+  let host: THREE.Object3D = scene;
+  scene.traverse((o) => {
+    if ((o as THREE.Bone).isBone && !bones.has(o.name)) bones.set(o.name, o as THREE.Bone);
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh && host === scene && o.parent) host = o.parent;
+  });
+  for (const data of body.parts) {
+    let part: THREE.Object3D;
+    try {
+      part = (await loader.parseAsync(data, "")).scene;
+    } catch (e) {
+      console.log("body part not read", e);
+      continue;
+    }
+    part.updateMatrixWorld(true);
+    const meshes: THREE.SkinnedMesh[] = [];
+    part.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
+    });
+    for (const mesh of meshes) {
+      const skeleton = new THREE.Skeleton(mesh.skeleton.bones.map((b) => bones.get(b.name) ?? b), mesh.skeleton.boneInverses);
+      mesh.removeFromParent();
+      host.add(mesh);
+      mesh.bind(skeleton, mesh.bindMatrix);
+    }
+  }
+  return scene;
+}
+
 export interface AnimClipInfo {
   name: string;
   duration: number;
@@ -33,7 +80,7 @@ export interface AnimsSource {
    * A body on the rig (A2): a .glb whose skin has the bones the clips drive, by name. A base body, or a
    * character's or vehicle's meshes. Without one, the bones show alone.
    */
-  body?: { data: ArrayBuffer; label: string; notes: string[] };
+  body?: BodyData;
   /** The body's deformation graph, cut to what deformGraph.ts runs: its muscle and twist helpers follow the clip. */
   deform?: DeformGraph;
   /** Use in Timeline: a clip of this file onto the made clip's timeline last worked on, in its own tab. */
@@ -183,7 +230,7 @@ export interface SetApi {
   list(clip: string): Promise<{ members: SetMemberInfo[]; why?: string }>;
   place(clip: string, include: number[]): Promise<SetPlace[]>;
   /** A member's skeleton, its clip with root motion, and its body when its rig has one. */
-  member(index: number): Promise<{ skeleton: ArrayBuffer; clip: ArrayBuffer; body?: { data: ArrayBuffer; label: string; notes: string[] }; bodyNote?: string }>;
+  member(index: number): Promise<{ skeleton: ArrayBuffer; clip: ArrayBuffer; body?: BodyData; bodyNote?: string }>;
 }
 
 export interface AnimsViewState {
@@ -266,7 +313,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa3b5, roughness: 0.75, metalness: 0 });
   if (source.body) {
     try {
-      bodyRoot = (await loader.parseAsync(source.body.data, "")).scene;
+      bodyRoot = await bodyScene(loader, source.body);
       // Exported without materials: one plain material, and no culling by the bind pose's bounds, which
       // root motion leaves behind.
       bodyRoot.traverse((o) => {
@@ -1458,7 +1505,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     let memberBody: THREE.Object3D | undefined;
     if (data.body) {
       try {
-        memberBody = (await loader.parseAsync(data.body.data, "")).scene;
+        memberBody = await bodyScene(loader, data.body);
       } catch {
         memberBody = undefined;
       }
