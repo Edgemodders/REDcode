@@ -16,6 +16,10 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 - `findOverlaps` keeps its per-sector tables in a third version (`-v3.json`), read again once: a table says whether its REDbridge gave hide distances, and one kept from a REDbridge that did not is read again by one that does.
 - The page half's `volume.set(box)` puts a box there as if drawn, with its handles.
 
+**Fixed**
+
+- Looking around with the right button holds the cursor in place (the pointer lock), so it no longer wanders out of the window; where a page may not lock the pointer, looking works as before.
+
 ## 0.1.0 (2026-11-25)
 
 The first release: what draws the sector view of REDcode 0.10.17.

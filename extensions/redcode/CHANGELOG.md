@@ -38,6 +38,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- Looking around in the sector view with the right mouse button holds the cursor in place, so it no longer wanders out of the window onto the desktop.
 - The sector view's search no longer selects everything an instanced or cooked node places when the words are found in one of its meshes: with REDbridge 0.20.0 or later, a mesh name such as `toms_sign_mproxy` selected hundreds of things. It now selects the things that use that mesh.
 - **Coarser levels** in the sector view can be turned off while they load: a click stops the export, which can take half an hour on a big street, and takes the coarser sectors away.
 - The sector view's search box finds things by their class (`worldEntityNode`) and by the mesh of a cooked or instanced node (`catwalk` selects the catwalks). Before, it read only the file's values, so those found nothing.

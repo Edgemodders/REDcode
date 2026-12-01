@@ -405,6 +405,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   let downAt: { x: number; y: number } | null = null;
   /** The right button held: the camera turns where it stands, and the wheel sets the fly speed. */
   let looking: { pointer: number; x: number; y: number } | null = null;
+  /** The pointer lock asked for this look (and not refused). */
+  let lockAsked = false;
   const onDown = (e: PointerEvent) => {
     glide = null;
     if (e.button === 2) {
@@ -414,6 +416,16 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         canvas.setPointerCapture(e.pointerId);
       } catch {
         // No such pointer (a scripted event): the moves still come while the cursor is over the canvas.
+      }
+      // The cursor held where it is while looking, as a game does: without the lock it wandered out of the
+      // window onto the desktop (the owner, 2026-12-01). Where the page may not lock it, looking works as before.
+      try {
+        lockAsked = true;
+        const locked = (canvas.requestPointerLock as () => Promise<void> | void)();
+        if (locked && typeof (locked as Promise<void>).catch === "function") (locked as Promise<void>).catch(() => (lockAsked = false));
+      } catch {
+        // No pointer lock here.
+        lockAsked = false;
       }
     }
     // Any button gives the view the keyboard (W A S D, and the caller's Ctrl+A, F and Esc).
@@ -426,7 +438,9 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   };
   const onMove = (e: PointerEvent) => {
     if (looking && e.pointerId === looking.pointer) {
-      look(e.clientX - looking.x, e.clientY - looking.y);
+      // Locked, the cursor stays put and only the movement comes.
+      if (document.pointerLockElement === canvas) look(e.movementX, e.movementY);
+      else look(e.clientX - looking.x, e.clientY - looking.y);
       looking.x = e.clientX;
       looking.y = e.clientY;
     }
@@ -438,6 +452,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     if (looking && e.pointerId === looking.pointer && e.button === 2) {
       looking = null;
       controls.enableZoom = true;
+      lockAsked = false;
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
     }
     const p = pick(e.clientX, e.clientY);
     for (const l of pointerListeners) l("up", e, p?.id ?? null);
@@ -446,6 +462,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     if (e.button === 0) downAt = null;
   };
   const onLost = () => {
+    // Taking the pointer lock may release the capture: the look goes on, and ends with the right button.
+    if (looking && lockAsked) return;
     looking = null;
     controls.enableZoom = true;
   };
