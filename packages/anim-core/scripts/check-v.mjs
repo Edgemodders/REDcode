@@ -30,6 +30,41 @@ const check = (ok, what) => {
 };
 const ang = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180) / Math.PI;
 
+/** Imports a clip as a new set on the rig in a scratch project, exports it again and compares each bone's turns. */
+async function checkRoundTrip(rig, glb) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anim-core-check-v-project-"));
+  try {
+    const project = core.projectAt(dir);
+    const { set } = await core.addClip(bridge, project, rig, "check_v", glb, { seconds: 1 });
+    const file = path.join(project.archiveDir, ...set.split("\\"));
+    const doc = (await bridge.request("cr2w.open", { file })).doc;
+    let type = "?";
+    try {
+      const node = await bridge.request("cr2w.getNode", { doc, path: "animations.0.Data.animation.Data.animBuffer.Data" });
+      type = node.type;
+    } finally {
+      await bridge.request("cr2w.close", { doc });
+    }
+    const rawDir = path.join(dir, "raw-back");
+    const r = await bridge.request("project.export", { file, archiveDir: project.archiveDir, rawDir, options: {} });
+    const back = core.framesOf(core.readGlb(fs.readFileSync(path.resolve(rawDir, r.written.find((w) => w.toLowerCase().endsWith(".glb"))))));
+    const made = core.framesOf(core.readGlb(glb));
+    let worst = 0;
+    let bone = "";
+    for (const [name, keys] of made.rot) {
+      const got = back.rot.get(name);
+      if (!got) continue;
+      for (let i = 0; i < Math.min(keys.length, got.length); i++) {
+        const d = ang(keys[i], got[i]);
+        if (d > worst) [worst, bone] = [d, name];
+      }
+    }
+    return { type, worst, bone, bones: made.rot.size };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const exe = process.argv[2] || process.env.REDBRIDGE_EXE || setting("redcode.bridgePath");
 const game = process.argv[3] || process.env.REDCODE_GAME_PATH || setting("redcode.gamePath");
 const cache = path.join(os.tmpdir(), "anim-core-check-v");
@@ -90,6 +125,14 @@ try {
     const head = w.p.get("Head");
     console.log(`     camera aim at ${cam.map((v) => v.toFixed(2)).join(", ")}, head at ${head.map((v) => v.toFixed(2)).join(", ")}`);
     check(core.len(core.sub(cam, head)) < 1.2, "the camera's aim stays near the head");
+
+    // Into a .anims and read back. V's standing set is SIMD and its export says preferSIMD; WolvenKit's SIMD encoder
+    // garbled V's clips (the owner, 2026-12-01: arms and a leg gone in the game), so made clips ask for its compressed one.
+    check(a.extras?.optimizationHints?.preferSIMD === false, "the clip asks WolvenKit for its compressed buffer, not SIMD");
+    const roundTrip = await checkRoundTrip(rig, glb);
+    console.log(`     imported and read back: ${roundTrip.type}, worst ${roundTrip.worst.toFixed(2)} deg on ${roundTrip.bone} over ${roundTrip.bones} bones`);
+    check(roundTrip.type === "animAnimationBufferCompressed", "the .anims holds a compressed buffer");
+    check(roundTrip.worst < 2, "every bone reads back within 2 degrees of the clip as made");
   }
 } finally {
   client.stop();

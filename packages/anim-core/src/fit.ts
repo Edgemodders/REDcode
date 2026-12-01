@@ -270,8 +270,20 @@ export function writeClipGlb(gj: Glb["json"], name: string, channels: Channel[],
     samplers.push({ input, output, interpolation: c.interpolation });
     outChannels.push({ sampler: samplers.length - 1, target: { node: nodeIndex.get(c.node)!, path: c.path } });
   }
-  const json = { ...gj, accessors, bufferViews: views, buffers: [{ byteLength: length }], animations: [{ name, channels: outChannels, samplers, extras }] };
+  const json = { ...gj, accessors, bufferViews: views, buffers: [{ byteLength: length }], animations: [{ name, channels: outChannels, samplers, extras: compressedHints(extras) }] };
   return writeGlb(json, Buffer.concat(parts));
+}
+
+/**
+ * WolvenKit's extras with its encoding hint set to its compressed buffer. A game clip stored as SIMD (V's own standing
+ * set, the reference for clips made for V) exports with preferSIMD, and WolvenKit's SIMD encoder garbles rotations: a
+ * V clip read back was up to 165 degrees off on fingers, hands and a leg, and played in the game with arms and a leg
+ * gone (the owner, 2026-12-01). Its compressed encoder reads back within 0.3 degrees.
+ */
+export function compressedHints(extras: Record<string, unknown>): Record<string, unknown> {
+  if (!extras || typeof extras !== "object") return extras;
+  const hints = (extras.optimizationHints ?? {}) as Record<string, unknown>;
+  return { ...extras, optimizationHints: { ...hints, preferSIMD: false, simdQuantizationBits: 0 } };
 }
 
 /**
