@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
-| [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-11-29 | **Not run** by hand (check-v.mjs and the pack's check pass); the game part needs REDnode 0.78.0 or later (REDnode's own #47 test passed V acting out a written workspot on 0.78.0 on 2026-11-29; its 0.78.1 retest pending) |
+| [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; **step 9 has an issue**: V waves, but seen from EDGEbuilder's free camera the body is contorted or twisted |
 | [Sector Properties tab](#sector-properties-tab) | By hand | Sector selection | 2026-11-25 | **Passed** (EDGEweb by script, P1 to P6; the owner, the two fixes) |
 | [Animation Editor (AE5)](#animation-editor-ae5) | By hand, with Blender | Animation Editor AE5 | 2026-11-25 | **Passed** (the owner, B1 to B5) |
 | [Animation view: tabs, transport, Redo](#animation-view-tabs-transport-redo) | By hand | Animation Editor | 2026-11-25 | **Passed** (the owner) |
@@ -1006,6 +1006,11 @@ By hand, with F5 **Run REDcode** on Probe D's project (`C:\Users\VYRAL\Documents
 | 9 | Pick the clip, **Play** | V waves. You see it in first person (V's arms; no third-person view yet). Say whether the camera stays upright and steady, whether V can still walk, and anything odd at the hands |
 | 10 | **Stop** | V is free to walk again |
 | 11 | Pick the clip for the other body than your V's, **Play** (optional) | Say what happens: the game's own player clips use the man's set for both bodies |
+
+Result (the owner, 2026-12-01, the F5 window on main 5dba309, REDnode 0.83.0, REDbridge 0.22.0, the pack installed from main the same day, a female V): **steps 1 to 8 and 10 pass; step 9 has an issue.** Steps 6, 7 and 11 (optional) were not reported.
+
+- The first `wave_v`, `wave_vw` and `woman_stands_relaxed_pumps` were saved on the NPC rigs (`man_base`, `woman_base`), so the pack listed nothing for V (woman's body). The owner had the wrong **For** picked; made again with **For V (woman)**, `wave_vw` was listed. Not a bug.
+- **Step 9:** nothing showed in first person. Seen from EDGEbuilder's free camera, V played it and the arm waved, but **the body looked contorted or twisted**. Cause not found yet. Leads, unverified: the 81 control bones anim-core works out for V (the animation view does not show them: V's bodies there are skinned with the NPC deformations rigs), or the motion being the man's rig's put on the woman's body (`mz78xjkXMWPK-moving.glb` was made on `man_base`).
 
 ## Animation Tools pack (AT3)
 
