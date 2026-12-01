@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
-| [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4 and V-R6 pass. Not run: optional steps 6, 7, 11 and retests V-R5, V-R7 |
+| [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
 | [Sector Properties tab](#sector-properties-tab) | By hand | Sector selection | 2026-11-25 | **Passed** (EDGEweb by script, P1 to P6; the owner, the two fixes) |
 | [Animation Editor (AE5)](#animation-editor-ae5) | By hand, with Blender | Animation Editor AE5 | 2026-11-25 | **Passed** (the owner, B1 to B5) |
 | [Animation view: tabs, transport, Redo](#animation-view-tabs-transport-redo) | By hand | Animation Editor | 2026-11-25 | **Passed** (the owner) |
@@ -1035,7 +1035,7 @@ Retest result (the owner, the same day): **V-R4 passes** (the view looks straigh
 | V-R6 | Restart the F5 window, open `hands_vw`'s tab in the animation view | V's female body with both arms, the hands coming up in front of the face; **Muscles** on and off both look right at the shoulders |
 | V-R7 | The same on a clip for V (man), such as `wave_v` (optional) | V's male body with both arms |
 
-Retest result (the owner, the same day): **V-R6 passes** (V's female body with both arms). V-R5 and V-R7 (optional) not reported.
+Retest result (the owner, the same day): **V-R6 passes** (V's female body with both arms), and **V-R7 passes** (V's male body with both arms). V-R5 (optional) not reported.
 
 ## Animation Tools pack (AT3)
 
