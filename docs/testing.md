@@ -1837,6 +1837,8 @@ Result, EDGEweb's session by script on 2026-11-29 (the same build as the modder'
 - O2-7: Proxies ticked with the layers on: the search ran again (about 8 s, "184 sectors reach in"), and with no click the bar went to 853 meshes, 7,358 copies.
 - O2-8: Select Lights on This Sector and Its Layers On (5): "5 selected, 0 changed, 4,410 nodes, 0.3 s". The 5 layers were the group's five rows still Shown after the Proxies search (`exterior_-7_3_0_2` among them, with 2 things; the new row `-7_5` was Off).
 - O2-9: with `exterior_-3_2_0_3` Shown and Coarser levels on, 1,436 meshes and 29,462 copies with 47 minutes of exports left; whether that one sector was whole could not be told from the counts. Not run to the end.
+- O2-9 again, EDGEweb by script on 2026-11-30 (main 8be7500), stopped after 25 minutes: 1,697 meshes and 31,352 copies after 1.5 minutes, 2,087 and 37,693 at 25 minutes, "Exporting meshes: 3,047 of 14,058". **Still not confirmed:** the totals hold every coarser sector, so they cannot say whether `exterior_-3_2_0_3` alone (725 meshes, 6,013 copies as a layer) is whole. It needs a check that counts that one sector's things, not the bar.
+- Seen on 2026-11-30 with Materials on: `exterior_-22_7_0_0` #903.69 (`cct_cpz_building_a_f_6m_h4m.mesh`, `ml_cct_cpz_building_a_masksset`) and #466.1 (the `f_6m` mesh, off the Desk) drew near black. Likely this material's bake by EDGEmat's renderer, not looked into.
 
 ## A modder's report: copies, metres, proxies
 
