@@ -242,6 +242,8 @@ The goal this part of the timeline works towards, as [The Speaking Scene](speaki
 | The same, woman | `base\animations\npc\generic_characters\female_average\interactive_scene\generic_female_average__stand__2h_on_sides__01.anims` | `stand__2h_on_sides__01__wait_long__01` | For V's female body. Named by REDnode, not read here |
 | V looking down at a hand (the camera's source, TL9) | `base\animations\player\interactive_scene\mq061_00_take_shard__player_female.anims` and `__player_male.anims` | `mq061_00__stand__2h_on_sides__01__take_shard__01` | V's own clip: REDnode's V phone test saw the view look down at the hand with it |
 
+**Previewed whole in REDcode Animator (the owner, 2026-12-02):** the goal includes TL9's first person view, so the head, V's camera and the arm play together in REDcode before the game: what V sees as the phone comes up and the view looks down, from the camera's two joints as the game places them. REDcode Animator is the owner's name for REDcode's animation view with its timeline and editor.
+
 To find out on the way: whether the arm alone holds the phone where V's body and camera need it (the NPC's chest, spine lean and head tilt differ, so the spine and neck may need copying too, or a move on the shoulder); whether Apply works V's arm control bones out again from a pasted arm (unverified for an edited clip); and the camera lane (TL9) to look down at it.
 
 The order, agreed 2026-12-02 (decision 14), after the next release: step 2 (choosing bones, copy and paste, the hand pose probe), then step 4 (the first person view and the camera lane, since the look down is the scene), then step 3, then step 5 if the probe of the game's own phone clips says so.
