@@ -4,6 +4,18 @@ What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, 
 
 ## Unreleased
 
+## 0.1.0 (2026-12-02)
+
+The first release: make animations from your words with Uthana and play them in the running game, on a character in front of V or on V. The in-game half of REDcode's animations, whose timeline and editor work on the same clips. Needs REDnode 0.68.0 or later (0.78.0 for clips on V), Codeware, and REDbridge, which REDcode installs.
+
+<!-- nexus
+New: Pick a character, spawn them in front of V, type what they should do and press Generate
+New: Uthana makes the motion on the game's own skeleton; it is swapped into the running game and plays at once
+New: Clips for V on V's own skeleton, played on V in first person (REDnode 0.78.0 or later)
+New: Custom animations lists the clips made for that body, ready to play again or to pack into a mod
+Needs: REDnode 0.68.0 or later, Codeware, REDbridge (REDcode installs it) and an Uthana key, on game 2.5
+-->
+
 **New**
 
 - The first version: pick a character (the Trauma Team medic, a corpo plaza man or woman, or another record on a man's or woman's rig) and **Spawn** them 3 m in front of V, on the ground even where it slopes (on a slope the clips played in the air).

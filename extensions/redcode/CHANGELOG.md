@@ -4,6 +4,25 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 ## Unreleased
 
+## 0.10.18 (2026-12-02)
+
+EDGEmat's edits in the sector view, animations for V, the Animation Timeline, Overlaps matched thing to thing, and the sector view opened from the game. Needs REDbridge 0.18.0, as 0.10.17 did; hide distances need 0.21.0. The in-game half of REDcode's animations, the EDGEanim pack for REDnode, is released beside it on its own Nexus page.
+
+<!-- nexus
+New: EDGEmat's Desk edits drawn on the thing picked in the sector view, a few seconds after each change
+New: Animations for V: the Clip tab's For list makes clips on V's own skeleton, shown with V's arms
+New: The Animation Timeline: clips and posed moves on tracks, blended live; grab a joint to pose it
+New: Find any game clip by words in the timeline and add it at the time marker
+New: Open Sector Here opens the sector V stands in; Show in Game flies EDGEbuilder's camera there
+New: Made clips in the EDGE Library; the CR2W tree in its own tab or the bottom panel's Sector tab
+Changed: Overlaps match thing to thing, with Why, Nearby and Area; a layer draws only what matched
+Changed: Ghosted layers in one tint you choose; muscles move on the base bodies in the animation view
+Changed: An instanced mesh's copies listed on its entry, with world positions in metres
+Fixed: The cursor stays in the window while looking around in the sector view
+Fixed: The sector search finds classes and cooked or instanced meshes, without selecting hundreds
+Needs: REDbridge 0.18.0 (0.21.0 for hide distances); the EDGEanim pack has its own Nexus page
+-->
+
 **New**
 
 - **EDGEmat's edits in the sector view:** with **Materials** on, **Open in EDGEmat** on a picked thing puts its mesh on EDGEmat's Desk, and the thing is then drawn from the Desk's copy: change a layer or a part's material in EDGEmat and the sector shows it in a few seconds. The note under the view says "from its Desk". Needs EDGEmat 0.3.4 or later.
@@ -16,7 +35,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Links** for the thing picked in the sector view: its definition in the tree, the other entries that place it, a cooked node's inner record, and the files it uses. Right-click a node in the tree for **Select Placements in 3D**.
 - **The Animation Timeline** under the animation view, on a made clip: its blocks on tracks played live as they change. Grab a joint and drag its handles to pose it at the playhead; a move and a blend back into the motion are made for it. **Move**, **Turn** and **Let Go** show in the view's corner while a joint is grabbed: a hand or foot moves and its arm or leg bends after it, a finger or the spine turns. On a hand or a finger, **Curl** bends that finger's joints together and **Fist** closes or opens the whole hand. A **Bones** tab shows the rig as a tree with a filter; a click selects a bone in the view, as a click on a move's block does, and **Add Clip** puts a short move and its blend for it on the selected track at the time marker. Right-click a track for **New Track Above** or **Below** and **Remove Track**, and a clip for **Move Clip Up** or **Down**; drag a track by its empty space to change the order, or a clip onto another track with room. Add moves, blends and other clips, drag, trim, split and delete blocks, see where the pose jumps and blend it away, drag the clip's end; the wheel scrolls the tracks when there are more than show. Apply rebuilds the clip.
 - **Find game clips by words** in the timeline's **Animation: a game clip…**: type words such as `fist`, `wave` or `phone call` and pick from every clip in the game, with its length and whether its rig fits the body; clips on the same rig come first. A click fills the form, **Add** puts it at the time marker, **Open** shows it on its own body in a tab. The first search offers **Read Clips**, which reads the game's 14,000 animation files once (about two minutes, again after a game patch).
-- **Made clips in the EDGE Library:** **Add to Library** on a made animation clip (its `.anims` or its record in the Project view) keeps it as one animation item with its own id and facts, so EDGEdir lists it with no project open. The same clip again offers **Update It**, and **Add to Project** from the Library brings it back as a made clip (https://github.com/Edgemodders/REDcode/issues/39).
+- **Made clips in the EDGE Library:** **Add to Library** on a made animation clip (its `.anims` or its record in the Project view) keeps it as one animation item with its own id and facts, so EDGEdirector lists it with no project open. The same clip again offers **Update It**, and **Add to Project** from the Library brings it back as a made clip (https://github.com/Edgemodders/REDcode/issues/39).
 - **A mesh can open on a given look:** other tools, such as EDGEmat's View in 3D on a look's row, can open REDcode's 3D view on that look, or switch a mesh's open tab to it. For tool makers: `REDcodeApi.openMesh(path, { appearance })` (https://github.com/Edgemodders/REDcode/issues/38).
 - **Use** on a clip in the Animations tab of any `.anims` puts it on the timeline of the made clip you last worked on, at its time marker, on a new track.
 - **The tree in its own tab:** on a sector's, mesh's or table's Tree, **To Tab** opens the tree in an editor tab of its own, which can sit beside or below the 3D view or move to its own window. A **Sector** tab in the bottom panel, beside Output and Terminal, shows the tree of the file you are on. A pick in the 3D view selects it in the tree, and a click in the tree selects the thing in 3D.

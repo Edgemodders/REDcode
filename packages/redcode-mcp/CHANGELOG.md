@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+## 0.8.0 (2026-12-02)
+
+Game tests by an assistant, and clips for V. Works with REDbridge 0.18.0, as 0.7.0.
+
 **New**
 
 - `game_start`, `game_status` and `game_stop`, for a test an assistant runs by itself: start Cyberpunk 2077 windowed at a small size (or in REDcode's game tab when a REDcode window offers one), wait until REDnode answers, and close it again, with the player's own window mode and size put back afterwards. The assistant asks the player before it starts or stops the game.
@@ -11,7 +15,7 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 **Changed**
 
 - `anim_generate`, `anim_add_clip` and `anim_replace_clip` make clips for V: `rig` takes `player_man` and `player_woman` (V's skeletons). The motion is made on the NPC rig of the same body, and V's control bones are worked out from it. NPC clips do not play on V.
-- `library_add` on a made animation clip (its record, `.glb` or `.anims`) makes one `<name>.anim.asset` item with the clip's id and facts, which EDGEdir lists with no project open (https://github.com/Edgemodders/REDcode/issues/39).
+- `library_add` on a made animation clip (its record, `.glb` or `.anims`) makes one `<name>.anim.asset` item with the clip's id and facts, which EDGEdirector lists with no project open (https://github.com/Edgemodders/REDcode/issues/39).
 - `anim_edit_info` gives a made clip's `draft`: steps the modder changed in REDcode's Edit tab or timeline and has not applied. `anim_edit` stops when there is one, since it would drop them, unless it is given `overDraft: true` after asking the modder.
 
 ## 0.7.0 (2026-11-25)
