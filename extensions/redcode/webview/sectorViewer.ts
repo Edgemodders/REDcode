@@ -843,6 +843,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const GroupOrder = Object.keys(GroupInfo) as OverlapLayer["group"][];
   const LayerOpacity = 0.3;
+  /** Every ghosted layer's tint: a dark red, which the opened sector's pastel colours never are (the owner, 2026-12-02). */
+  const GhostColour = 0xb71c1c;
   const layers: OverlapLayer[] = [];
   const layerState = new Map<string, LayerState>();
   /** Layers drawn whole (Full), by path in lower case; the others draw only their matching things. */
@@ -988,7 +990,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       const was = stateOf(l.path);
       if (was === state) continue;
       layerState.set(l.path.toLowerCase(), state);
-      view.setSectorLook(l.path, state === "ghost" ? { colour: GroupInfo[l.group].colour, opacity: LayerOpacity } : null);
+      view.setSectorLook(l.path, state === "ghost" ? { colour: GhostColour, opacity: LayerOpacity } : null);
       if ((was === "off") !== (state === "off")) load = true;
       if (was === "off" && state !== "off") loadingLayers.add(l.path.toLowerCase());
       if (state === "off") loadingLayers.delete(l.path.toLowerCase());
@@ -1003,7 +1005,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const box = el("span", "laystate");
     for (const [state, label, what] of [
       ["off", "Off", "not drawn"],
-      ["ghost", "Ghost", "drawn see-through in the group's colour: the things that matched, or all of it with Full"],
+      ["ghost", "Ghost", "drawn see-through in dark red: the things that matched, or all of it with Full"],
       ["shown", "Shown", "drawn as this sector's things are: the things that matched, or all of it with Full"],
     ] as [LayerState, string, string][]) {
       const b = button(label, `${label}: ${tip} ${what}`, current === state);
