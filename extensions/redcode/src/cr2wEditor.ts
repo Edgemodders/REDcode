@@ -304,6 +304,8 @@ interface Request {
   settings?: unknown;
   /** sideWidth: the side list's width in pixels, or none for the default. */
   width?: number;
+  /** ghostTint: the sector view's ghost tint as #rrggbb, or null for the default. */
+  hex?: string | null;
   offset?: number;
   limit?: number;
   name?: string;
@@ -369,6 +371,8 @@ export interface AnimMaker {
 const TableColumnsKey = "cr2w.tableColumns";
 /** The 3D views' light (REDcode issue #31), kept per window: brightness and mode. */
 export const LightKey = "redcode.light";
+/** The sector view's ghost tint (#rrggbb), the modder's own, in global state. */
+const GhostTintKey = "redcode.ghostTint";
 /** The width of the 3D views' side list (animations, submeshes), kept per window. */
 export const SideWidthKey = "redcode.sideWidth";
 /** Whether the animation view plays root motion, for every file. Off at first: clips play in place. */
@@ -1168,6 +1172,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "sideWidth":
             await this.context.workspaceState.update(SideWidthKey, typeof m.width === "number" ? m.width : undefined);
             return;
+          case "ghostTint":
+            // A matter of taste, so kept for the modder across windows and workspaces; none is the default dark red.
+            await this.context.globalState.update(GhostTintKey, typeof m.hex === "string" && /^#[0-9a-f]{6}$/i.test(m.hex) ? m.hex : undefined);
+            return;
           case "sectorPayload": {
             // A new 3D view (the first, or after a save or revert): a new loader, so the saved file is read again.
             if (sectorLoader) this.log.appendLine(`sector view: a new view of ${document.name}; the previous loader stops`);
@@ -1179,7 +1187,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const sector = meshGamePath();
             if (!sector) throw new Error("A sector is read by its game path: open the game's file, or a copy under the project's Archive folder");
             this.sectorGame?.opened();
-            return reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), showInGame: !!this.sectorGame });
+            return reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame });
           }
           case "sectorGame": {
             // Show in Game, and each pick sent along to EDGEbuilder (docs/design/sector-tools.md, L1).

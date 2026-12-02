@@ -491,6 +491,9 @@
         // The Properties tab: what the selection shares, set on all of it (the host asks first).
         props: (entries) => request("sectorProps", { entries }),
         setProp: (entries, propTarget, property, value) => request("sectorPropsSet", { entries, propTarget, property, value }),
+        // The Overlaps tab's ghost tint, the modder's own.
+        ghostTint: payload.ghostTint,
+        onGhostTint: (hex) => vscode.postMessage({ type: "ghostTint", hex }),
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,

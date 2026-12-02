@@ -24,7 +24,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
-- **Ghost** on an Overlaps layer draws it see-through in one dark red, not its group's pale colour, so it stands out from the opened sector's own colours when zoomed out.
+- **Ghost** on an Overlaps layer draws it see-through in one tint, dark red unless you choose another, not its group's pale colour, so it stands out from the opened sector's own colours when zoomed out. The swatch in the Overlaps tab's header opens a colour picker; your tint is kept for every window, and **Default Tint** brings back dark red.
 - **Muscles** on the base male and female bodies in the animation view: the body's muscle and twist helpers move as the game moves them (its deformation graph, matched to the game's own pose within a median of 1.6 mm), so the shoulders and chest no longer fold with the arms crossed. Muscles turns it off to compare. The first animation on each body takes a few seconds longer while REDcode reads the graph once.
 - A made clip's steps changed in the **Edit** tab or on the timeline are kept in the clip's record as you make them, so closing the tab before **Apply** loses nothing: they come back, still waiting for Apply, when the clip opens again. **Revert** goes back to the applied steps.
 - The animation view's **Play** and **Play Backward** turn into **Pause** while they play, and **Stop** goes back to the start.

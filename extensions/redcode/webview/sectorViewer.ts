@@ -127,6 +127,10 @@ export interface SectorSource {
   /** The light kept for the window (REDcode issue #31), and where a change goes to be kept. */
   light?: Partial<LightSettings>;
   onLight?: (settings: LightSettings) => void;
+  /** The ghosted layers' tint as #rrggbb, the modder's own (kept for every window); dark red without one. */
+  ghostTint?: string;
+  /** A tint chosen in the Overlaps tab, to keep; null when it went back to the default. */
+  onGhostTint?: (hex: string | null) => void;
   say?(message: string): void;
   /** The Scripts button: the host's menu, given the selected node data entries of this sector, and the whole selection by id (layers' things too). */
   scripts?(entries: number[], ids?: string[]): Promise<unknown>;
@@ -843,8 +847,12 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const GroupOrder = Object.keys(GroupInfo) as OverlapLayer["group"][];
   const LayerOpacity = 0.3;
-  /** Every ghosted layer's tint: a dark red, which the opened sector's pastel colours never are (the owner, 2026-12-02). */
-  const GhostColour = 0xb71c1c;
+  /** Every ghosted layer's tint: a dark red by default, which the opened sector's pastel colours never are; the
+   *  modder can choose another with the swatch in the tab's header, a matter of taste (the owner, 2026-12-02). */
+  const DefaultGhostColour = 0xb71c1c;
+  const hexOf = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
+  const colourOf = (hex: string | undefined) => (hex && /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : undefined);
+  let ghostColour = colourOf(source.ghostTint) ?? DefaultGhostColour;
   const layers: OverlapLayer[] = [];
   const layerState = new Map<string, LayerState>();
   /** Layers drawn whole (Full), by path in lower case; the others draw only their matching things. */
@@ -869,7 +877,26 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const ovStatus = el("span", "selcount ovstatus", "");
   const ovCopy = iconButton(Icons.copy, "Copy Diagnostics: the search, its counts, what was left out and each layer's matches, as text");
   const ovAllOff = iconButton(Icons.clear, "All Off: turn every layer off");
-  ovHead.append(ovStatus, ovCopy, ovAllOff);
+  // The ghost tint: a swatch that opens the colour picker; the layers follow as it moves, and it is kept once chosen.
+  const tintBox = el("label", "ovtint");
+  tintBox.title = "Ghost tint: the colour ghosted layers are drawn in. Click to choose another";
+  const tint = el("input");
+  tint.type = "color";
+  tint.value = hexOf(ghostColour);
+  tintBox.append(tint);
+  const tintReset = iconButton(Icons.back, `Default Tint: back to dark red (${hexOf(DefaultGhostColour)})`);
+  tintReset.hidden = ghostColour === DefaultGhostColour;
+  const setGhostColour = (c: number, keep: boolean) => {
+    ghostColour = c;
+    tint.value = hexOf(c);
+    tintReset.hidden = c === DefaultGhostColour;
+    for (const l of layers) if (stateOf(l.path) === "ghost") view.setSectorLook(l.path, { colour: c, opacity: LayerOpacity });
+    if (keep) source.onGhostTint?.(c === DefaultGhostColour ? null : hexOf(c));
+  };
+  tint.addEventListener("input", () => setGhostColour(colourOf(tint.value) ?? ghostColour, false));
+  tint.addEventListener("change", () => setGhostColour(colourOf(tint.value) ?? ghostColour, true));
+  tintReset.addEventListener("click", () => setGhostColour(DefaultGhostColour, true));
+  ovHead.append(ovStatus, tintBox, tintReset, ovCopy, ovAllOff);
   // The search's settings: Sector or Area, Nearby, Helpers, Proxies.
   const ovControls = el("div", "ovcontrols");
   const scopeSector = button("Sector", "Sector: the sectors whose things meet this sector's own things, each by its own box", true);
@@ -990,7 +1017,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       const was = stateOf(l.path);
       if (was === state) continue;
       layerState.set(l.path.toLowerCase(), state);
-      view.setSectorLook(l.path, state === "ghost" ? { colour: GhostColour, opacity: LayerOpacity } : null);
+      view.setSectorLook(l.path, state === "ghost" ? { colour: ghostColour, opacity: LayerOpacity } : null);
       if ((was === "off") !== (state === "off")) load = true;
       if (was === "off" && state !== "off") loadingLayers.add(l.path.toLowerCase());
       if (state === "off") loadingLayers.delete(l.path.toLowerCase());
@@ -1005,7 +1032,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const box = el("span", "laystate");
     for (const [state, label, what] of [
       ["off", "Off", "not drawn"],
-      ["ghost", "Ghost", "drawn see-through in dark red: the things that matched, or all of it with Full"],
+      ["ghost", "Ghost", "drawn see-through in the ghost tint (the swatch above, dark red unless you chose another): the things that matched, or all of it with Full"],
       ["shown", "Shown", "drawn as this sector's things are: the things that matched, or all of it with Full"],
     ] as [LayerState, string, string][]) {
       const b = button(label, `${label}: ${tip} ${what}`, current === state);
