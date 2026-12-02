@@ -431,6 +431,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     stats.textContent = `${s.meshes.toLocaleString()} meshes, ${s.shown.toLocaleString()} of ${s.placements.toLocaleString()} copies shown, ${s.markers.toLocaleString()} markers`;
   };
   const statsTimer = setInterval(showStats, 1000);
+  // Each sector's own counts, worked out when the pointer comes over the bar: with Coarser levels on, whether
+  // one sector is drawn whole cannot be told from the totals (Sector overlaps O2-9).
+  stats.addEventListener("mouseenter", () => {
+    const lines = view.sectors().map((s) => {
+      const c = view.stats(s);
+      return `${s.split("\\").pop()}: ${c.meshes.toLocaleString()} meshes, ${c.shown.toLocaleString()} of ${c.placements.toLocaleString()} copies shown, ${c.markers.toLocaleString()} markers`;
+    });
+    stats.title = lines.length ? `By sector:\n${lines.join("\n")}` : "";
+  });
 
   /** A sector item's id as a tree path in this sector, or null when it is another sector's. */
   const pathOf = (id: string): string | null => {

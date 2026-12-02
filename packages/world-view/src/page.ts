@@ -117,7 +117,13 @@ export interface WorldView {
   onFlySpeed(cb: (speed: number) => void): () => void;
   setOptions(options: Partial<WorldViewOptions>): void;
   /** How many placements, markers and draws are on screen now, for a status line. */
-  stats(): { meshes: number; placements: number; shown: number; markers: number; draws: number };
+  /**
+   * What is loaded and drawn. With a sector's path, only its things (placements whose id starts `<sector>#`):
+   * the meshes with any, its placements, and how many of them show; its markers; draws stays the whole view's.
+   */
+  stats(sector?: string): { meshes: number; placements: number; shown: number; markers: number; draws: number };
+  /** The sectors with things loaded, by the ids' `<sector>#` part, in the order first seen. */
+  sectors(): string[];
   readonly lighting: Stage;
   readonly scene: THREE.Scene;
   readonly renderer: THREE.WebGLRenderer;
@@ -960,16 +966,39 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       camera.getWorldPosition(camPos);
       redrawAll();
     },
-    stats() {
+    stats(sector?: string) {
       let placements = 0;
       let shown = 0;
       let draws = 0;
+      let meshes = 0;
+      const prefix = sector ? `${sector.toLowerCase()}#` : "";
+      const mine = (id: string) => !prefix || id.toLowerCase().startsWith(prefix);
       for (const r of records.values()) {
-        placements += r.placements.length;
-        shown += r.slots.length;
         draws += r.drawn.length;
+        if (!prefix) {
+          placements += r.placements.length;
+          shown += r.slots.length;
+          continue;
+        }
+        const own = r.placements.reduce((n, p) => n + (mine(p.id) ? 1 : 0), 0);
+        if (!own) continue;
+        meshes++;
+        placements += own;
+        shown += r.slots.reduce((n, i) => n + (mine(r.placements[i].id) ? 1 : 0), 0);
       }
-      return { meshes: records.size, placements, shown, markers: markers.size, draws: draws + markerMeshes.length };
+      let markerCount = 0;
+      for (const id of markers.keys()) if (mine(id)) markerCount++;
+      return { meshes: prefix ? meshes : records.size, placements, shown, markers: markerCount, draws: draws + markerMeshes.length };
+    },
+    sectors() {
+      const seen = new Map<string, string>();
+      const add = (id: string) => {
+        const cut = id.lastIndexOf("#");
+        if (cut > 0 && !seen.has(id.slice(0, cut).toLowerCase())) seen.set(id.slice(0, cut).toLowerCase(), id.slice(0, cut));
+      };
+      for (const r of records.values()) for (const p of r.placements) add(p.id);
+      for (const id of markers.keys()) add(id);
+      return [...seen.values()];
     },
     lighting: stage,
     scene,

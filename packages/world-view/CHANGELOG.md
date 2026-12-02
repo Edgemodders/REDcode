@@ -15,6 +15,7 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 - `Placement.hide` (`{ near, far }`, metres) when REDbridge's `sector.nodes` gives hide distances (0.21.0): the page half's `culling: "streaming"` hides a placement closer than `near` and farther than `far`, as well as out of its streaming range.
 - `findOverlaps` keeps its per-sector tables in a third version (`-v3.json`), read again once: a table says whether its REDbridge gave hide distances, and one kept from a REDbridge that did not is read again by one that does.
 - The page half's `volume.set(box)` puts a box there as if drawn, with its handles.
+- The page half's `stats(sector)` counts one sector's things (by the ids' `<sector>#` part), and `sectors()` lists the sectors with things loaded.
 
 **Fixed**
 
