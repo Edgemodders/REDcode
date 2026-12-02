@@ -232,6 +232,18 @@ The goal this part of the timeline works towards, as [The Speaking Scene](speaki
 | 4 | V's view looking down at the phone | TL9, V's camera lane (REDcode #40), and a first person view in REDcode's animation view | Asked, not agreed |
 | 5 | Arms only, if the game takes a phone clip as V's first person arms over the body (as weapons do) | Arms-only clips ([Animation Tools](animation-tools.html), the owner's note of 2026-12-01) | Noted; whether the phone needs it is open |
 
+**The functional requirement (the owner, 2026-12-02):** in Chooms, a first person view of V pulling a smartphone into view and looking down at it in their hand.
+
+**The research goal, and its most promising path:** graft the right arm's motion from the game's crowd phone clip onto a clip for V, with the copy and paste above (the arm with **Children**, from `RightShoulder` down, over the stretch where the phone comes up and is looked at). The arm bones are the same on V's skeletons, by name (Probe E: V's rigs have man_base's 71 body bones, plus about 80 control bones), so the paste needs no mapping. The clips, found again on 2026-12-02 (from REDnode's request, REDcode #41):
+
+| What | Set | Clip | Notes |
+|---|---|---|---|
+| The crowd's phone clip, man | `base\animations\npc\generic_characters\male_average\interactive_scene\generic_male_average__stand__2h_on_sides__01.anims` | `stand__2h_on_sides__01__wait_long__01` (animation 287) | 32.17 s, on man_base; `phone_on` at frame 124 (about 4.1 s) equips `Items.crowd_cellphone` to `AttachmentSlots.WeaponRight`, `phone_off` at frame 660 (about 22 s). Read on 2026-12-02 |
+| The same, woman | `base\animations\npc\generic_characters\female_average\interactive_scene\generic_female_average__stand__2h_on_sides__01.anims` | `stand__2h_on_sides__01__wait_long__01` | For V's female body. Named by REDnode, not read here |
+| V looking down at a hand (the camera's source, TL9) | `base\animations\player\interactive_scene\mq061_00_take_shard__player_female.anims` and `__player_male.anims` | `mq061_00__stand__2h_on_sides__01__take_shard__01` | V's own clip: REDnode's V phone test saw the view look down at the hand with it |
+
+To find out on the way: whether the arm alone holds the phone where V's body and camera need it (the NPC's chest, spine lean and head tilt differ, so the spine and neck may need copying too, or a move on the shoulder); whether Apply works V's arm control bones out again from a pasted arm (unverified for an edited clip); and the camera lane (TL9) to look down at it.
+
 The order, agreed 2026-12-02 (decision 14), after the next release: step 2 (choosing bones, copy and paste, the hand pose probe), then step 4 (the first person view and the camera lane, since the look down is the scene), then step 3, then step 5 if the probe of the game's own phone clips says so.
 
 ### Copy and paste (proposed 2026-12-02)
