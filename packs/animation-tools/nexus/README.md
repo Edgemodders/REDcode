@@ -2,7 +2,7 @@
 
 The source of Animation Tools' own Nexus Mods page, beside REDcode's (`nexus/` at the repo root), as EDGEbuilder keeps Remove Doors'. Animation Tools is a REDnode app in this repo (`packs/animation-tools/`, its own version in `pack.json`), released with the release workflow's **Animation Tools** choice: its own GitHub release (tag `animation-tools-v<version>`) and, with **Update Nexus Mods**, its zip, changelog and this description on the page (`npm run release:animation-tools:nexus`).
 
-**The page does not exist yet.** The owner makes it, with the form below, after the pack's in-game test (AT3) passes. Then put its number in `nexus.json` as `page`, and pull once (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/animation-tools/nexus`), which records the mod and file ids.
+**The page is https://www.nexusmods.com/cyberpunk2077/mods/39316**, made by the owner on 2026-12-02 and pulled the same day (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/animation-tools/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
 
 | File | What it is |
 |---|---|
