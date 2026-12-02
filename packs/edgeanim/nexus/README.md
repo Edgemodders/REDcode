@@ -29,7 +29,7 @@ It uses headless Chrome, as `tools/brand/render.ps1` does; REDnode's Electron `r
 
 | Field | Value |
 |---|---|
-| Mod name | EDGEanim (named Animation Tools until 2026-12-02; the owner renames the page on Nexus) |
+| Mod name | Animation Tools for REDcode (the owner, 2026-12-02: the page's title may keep saying what it is, for searches; the banner, the description and the app carry the name EDGEanim) |
 | Version | From `packs/edgeanim/pack.json`; the release run sets it |
 | Category | Utilities |
 | Brief overview | Make animations from your own words with Uthana and play them on a character in front of V, straight into the running game. A small REDnode app; the clips go into your REDcode project, ready to pack into a mod. (255 characters at most; this is 205) |
