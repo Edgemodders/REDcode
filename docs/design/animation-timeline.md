@@ -218,7 +218,7 @@ The owner's aim: work on part of the body (a hand closing into a fist) by pickin
 - Using it: **Lay a clip on these bones** (Add, an animation, played on the selection), and **On: the selected bones** in a block's bar.
 - **Uthana:** it cannot make a motion for one body part (its documentation), so **Make for these bones** generates the whole body and keeps the selected bones. Whether its fingers move in any detail is unverified: one paid generation answers it, asked of the owner first.
 
-Decisions for the owner: (1) selection lives in the Bones tab, and Ctrl+click on joints; (2) the buttons as above; (3) Only as a see-through body with the selected bones bold; (4) Uthana for a hand: generate the whole body and keep the selection, after the one paid probe. *Recommended*, each. Not built: the **On** list offers only the named groups (`leftHand`, `rightFingers` and the rest, `packages/anim-core/src/pose.ts`).
+**Agreed by the owner on 2026-12-02**, each as recommended: (1) selection lives in the Bones tab, and Ctrl+click on joints; (2) the buttons as above; (3) Only as a see-through body with the selected bones bold; (4) Uthana for a hand: generate the whole body and keep the selection, after the one paid probe, asked of the owner before it is spent. Built in TL10. Not built: the **On** list offers only the named groups (`leftHand`, `rightFingers` and the rest, `packages/anim-core/src/pose.ts`).
 
 ## The phone scene (the owner, 2026-12-02)
 
@@ -254,11 +254,17 @@ The owner's simple flow: open a game clip, select the hand, Ctrl+C, go to the ma
 
 ### Hand poses (AE4, proposed 2026-12-02)
 
-The [Animation Editor's](animation-editor.html) AE4 spike, asked by the owner on 2026-12-01: find the game clips with good hands, and offer them as poses in one click.
+The [Animation Editor's](animation-editor.html) AE4 spike, asked by the owner on 2026-12-01: find the game clips with good hands, and offer them as poses in one click. A "game clip" is one of the game's own animations (a named clip in an `.anims` file: bone turns and moves over time), and a hand pose is its hand's joints at one moment of it. Agreed with the owner on 2026-12-02 as below.
 
-- **Probe:** search the clip index for hand poses on man_base, woman_base and V's two rigs: relaxed, fist, open, pointing, and **holding a phone** (the crowd's phone clips, and V's own phone clips if any). Already found: the photo mode sets' one-frame `idle__fists` and `idle___fist_in_hand`. Measure each pose's finger turns, so a list can be checked against REDcode's view, and play the best on V in the game.
-- **Then:** a **Hand pose** list in the Bones tab (Relaxed, Fist, Phone grip, …) that pastes a held pose on the chosen hand at the playhead, as the copy and paste above does, named after the game clip it comes from.
-- **Checked by:** a hand test on `hands_vw`: the relaxed right hand held over the whole clip, then the phone grip, played on V in the game.
+- **Probe (once, by the REDcode session):** search the clip index for hand poses on man_base and woman_base: the photo mode sets' one-frame poses (`idle__fists` and `idle___fist_in_hand` found already), NPC clips with relaxed hands at rest, pointing, and NPCs **holding a phone**. Measure each candidate's finger and thumb bends at the chosen moment, look at it in REDcode's view, and keep the best per pose and body.
+- **What ships:** a reference only (the set, the clip and the moment, per pose and body), never the angles: they are read from the modder's own game when a pose is used, as the rule on game data asks.
+- **In the view:** with a hand grabbed (the wrist, or the Bones tab), a **Hand pose** list in the view's corner beside Fist: Relaxed, Fist, Open, Point, Phone grip. A pick puts a held pose on the hand's 19 bones (the five `InHand` bones, the thumb's base among them, and every finger joint) at the playhead, with a blend in and out, its length dragged, as a pasted pose. The wrist is left out by default, so the arm's motion stays the clip's; **With wrist** takes the pose's wrist turn too (a phone grip may need it).
+- **Amount:** a slider from the hand as it is to the pose. **Fist** becomes this slider on the game's fist, and **Curl** the same on one finger, in place of today's bends by hand (which bend the thumb outward and the middle joints too little: the owner's R4, 2026-12-02).
+- **Your own:** copy and paste (above) takes a pose or a stretch of motion from any clip; **Save as hand pose** adds a pose to the modder's own list (a reference to its clip and moment, kept in the modder's settings).
+- **Bodies:** the man's poses on man_base and V's male body, the woman's on woman_base and V's female body, by bone name. One body's pose on the other turns the same joints; whether that looks right is the probe's to check.
+- **MCP:** a step `{ "step": "pose", "pose": "fist", "hand": "right", "at": 1.2, "length": 2 }` in `anim_edit` (stored as a move on those bones, as a pasted pose is).
+- **Not known until the probe:** a clean phone grip and a good relaxed hand on the woman's clips. Any the game lacks are posed once with Curl and saved as poses. Holding the phone itself is TL8: the grip only shapes the hand.
+- **Checked by:** anim-core's check (a held pose matches its game clip's moment within 0.1 degree), then a hand test on `hands_vw`: Relaxed held over the whole clip, then Phone grip, played on V in the game.
 
 ## Built on what exists
 
