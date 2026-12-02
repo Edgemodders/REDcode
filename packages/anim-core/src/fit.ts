@@ -363,7 +363,7 @@ export function fitClip(motion: Glb, reference: Glb, name: string, options: FitO
     fromRest++;
   }
 
-  // Facing (Animation Tools' first in-game run, 2026-11-22: the character turned away from V as the clip started).
+  // Facing (EDGEanim's first in-game run, 2026-11-22: the character turned away from V as the clip started).
   // Uthana starts a motion facing its own way, 146 degrees from the game's in the first test; the game plays a
   // clip from the character's own facing. So the whole motion turns about the vertical until its first frame's
   // hips face as the game clip's do; any turning within the clip stays.

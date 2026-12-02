@@ -990,7 +990,7 @@ Result 2026-11-22, reported by the owner: P1 and P2 pass.
 
 ## Clips for V (AT4, REDcode's side)
 
-Built 2026-11-29 ([design](design/animation-tools.html#at4-as-built-2026-11-29)): clips made for V on V's skeleton, from a motion made on the NPC rig, with V's control bones worked out from the body. Checked by script: `node packages/anim-core/scripts/check-v.mjs` (all pass on both of V's skeletons, against the game) and the pack's `check.mjs` (a clip for V made through a fake Uthana and imported on `player_man_skeleton.rig`, 153 nodes, 304 channels). **Not run:** in VS Code, in the game.
+Built 2026-11-29 ([design](design/animation-tools.html#at4-as-built-2026-11-29)): clips made for V on V's skeleton, from a motion made on the NPC rig, with V's control bones worked out from the body. Checked by script: `node packages/anim-core/scripts/check-v.mjs` (all pass on both of V's skeletons, against the game) and the pack's `check.mjs` (a clip for V made through a fake Uthana and imported on `player_man_skeleton.rig`, 153 nodes, 304 channels). **Not run:** in VS Code, in the game. Since 2026-12-02 the pack is **EDGEanim** (it was Animation Tools, the name the steps below use): in a retest, switch EDGEanim on and off in the Mod Manager.
 
 By hand, with F5 **Run REDcode** on Probe D's project (`C:\Users\VYRAL\Documents\AnimProbeD`). Steps 1 to 6 and 8 to 11 are free (a .glb from Probe D's downloads); step 7 costs about $0.50 on Uthana.
 
@@ -1003,7 +1003,7 @@ By hand, with F5 **Run REDcode** on Probe D's project (`C:\Users\VYRAL\Documents
 | 5 | On `wave_v`'s tab, **Edit**: add a Key on the right hand, **Apply** | The edit plays on V's body; nothing jumps at the hands (their IK targets follow) |
 | 6 | **Edit in Blender** on `wave_v` (optional) | Blender opens V's male body with the clip |
 | 7 | Optional, about $0.50: **For V (woman)**, words "a woman stands relaxed and waves hello", **Generate** | Made on Uthana's woman stand-in (uploaded the first time), shown on V's female body |
-| 8 | In the game, with REDnode 0.78.0 or later and the pack installed (`node packs/animation-tools/build.mjs --install <game>`), REDcode still open on AnimProbeD. In Animation Tools, Character **V (man's body)** or **V (woman's body)** to match your V | **Custom animations** lists `wave_v` (or `wave_vw`); **Spawn** says V is already here |
+| 8 | In the game, with REDnode 0.78.0 or later and the pack installed (`node packs/edgeanim/build.mjs --install <game>`), REDcode still open on AnimProbeD. In Animation Tools, Character **V (man's body)** or **V (woman's body)** to match your V | **Custom animations** lists `wave_v` (or `wave_vw`); **Spawn** says V is already here |
 | 9 | Pick the clip, **Play** | V waves. You see it in first person (V's arms; no third-person view yet). Say whether the camera stays upright and steady, whether V can still walk, and anything odd at the hands |
 | 10 | **Stop** | V is free to walk again |
 | 11 | Pick the clip for the other body than your V's, **Play** (optional) | Say what happens: the game's own player clips use the man's set for both bodies |
@@ -1040,7 +1040,7 @@ Retest result (the owner, the same day): **V-R6 passes** (V's female body with b
 
 ## Animation Tools pack (AT3)
 
-The REDnode pack in the game ([design](design/animation-tools.html#at3-as-built-2026-11-22); files in `packs/animation-tools/README.md`). Installed in the game's REDnode apps folder on 2026-11-22 (`node packs/animation-tools/build.mjs --install <game>`). Up to four Generates, about $2 on the owner's Uthana account. REDnode 0.68.0 or later, with REDbridge found by REDnode (its Mod Manager offers **Get REDbridge** when not).
+The REDnode pack in the game ([design](design/animation-tools.html#at3-as-built-2026-11-22); files in `packs/edgeanim/README.md`). Installed in the game's REDnode apps folder on 2026-11-22 (`node packs/edgeanim/build.mjs --install <game>` today). **The pack is EDGEanim since 2026-12-02** (the owner): the runs below used its old name, Animation Tools, its app id `animation-tools` and its own project `Documents\REDnode\Animation Tools`; a retest uses EDGEanim, `edgeanim` and `Documents\REDnode\EDGEanim`, and `--install` removes the old test copy. Up to four Generates, about $2 on the owner's Uthana account. REDnode 0.68.0 or later, with REDbridge found by REDnode (its Mod Manager offers **Get REDbridge** when not).
 
 | # | Do | Expected |
 |---|---|---|
@@ -1740,7 +1740,7 @@ Found, three fixed the same day: after Ctrl+Z the line under the view still said
 
 ## Sector layers L4 and Sector Tools L1
 
-Built 2026-11-25 ([L4](design/sector-layers.html#l4-as-built-2026-11-25), [Sector Tools L1](design/sector-tools.html#l1-as-built-2026-11-25)): the `redcode` REDnode package 0.4.0 (`openSector`, `place`), **EDGEworld: Open Sector Here**, **Show in Game** and the pick sent to EDGEbuilder, the EDGEbuilder offer.
+Built 2026-11-25 ([L4](design/sector-layers.html#l4-as-built-2026-11-25), [Sector Tools L1](design/sector-tools.html#l1-as-built-2026-11-25)): the `redcode` REDnode package 0.4.0 (`openSector`, `place`), **REDcode: Open Sector Here**, **Show in Game** and the pick sent to EDGEbuilder, the EDGEbuilder offer.
 
 Checked by script on 2026-11-25 (`npm test` in `extensions/redcode`, 93 pass): the package's `place` answered through `place-request.json` (and its refusal with no save), `openSector` unanswered with no window, then taken once by the window last used with a project with slashes made backslashes, and its argument checks; the choice of sector (the smallest interior holding V, two metres above its things still inside, else the level 0 exterior nearest across the ground; the nearest thing with a resource, an instanced copy by its copies); any tool's reply through REDnode's MCP server. The type checks of the extension, its webviews and redcode-mcp pass.
 
@@ -1749,7 +1749,7 @@ By hand, with the game (REDnode with its MCP server on, EDGEbuilder 0.13.2 or la
 | # | Do | Expected |
 |---|---|---|
 | H1 | Start REDcode with the game folder set | The log says REDcode's REDnode package was updated to 0.4.0 (or installed) |
-| H2 | V in a street. **EDGEworld: Open Sector Here** | A level 0 `exterior_..._0` sector opens on 3D with a thing near V picked |
+| H2 | V in a street. **REDcode: Open Sector Here** | A level 0 `exterior_..._0` sector opens on 3D with a thing near V picked |
 | H3 | V inside a building with its own interior (V's apartment). The same | The interior sector opens, with a thing in the room picked |
 | H4 | From a Claude session with REDnode's MCP server: `redcode__openSector` with a sector and entry (H2's, say) | Answers `opened: true`; REDcode opens that sector at that entry. The project's copy when the project has one |
 | H5 | Two VS Code windows with projects; focus one, then call H4 again | The one focused last opens it, the other does nothing |

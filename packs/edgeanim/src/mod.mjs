@@ -1,10 +1,10 @@
-// Animation Tools (REDcode's docs/design/animation-tools.md, AT3): a REDnode pack that makes animations from words
+// EDGEanim (REDcode's docs/design/animation-tools.md, AT3): a REDnode pack that makes animations from words
 // with Uthana and plays them on a character spawned in front of V. Clips go into REDcode's open project (the
 // pack's own project when none is open), each in its own set with the record EDGEdir and EDGEfab read, through
 // @edgemodders/anim-core; the project is packed (REDcode's pack.ts) and swapped into the running game; a workspot
 // per rig, written by REDnode, holds every made clip of that rig, and the character plays the one picked.
 // Works without VS Code: REDbridge comes through REDnode (the bridge permission), the key through REDnode's own
-// key window (keys:uthana). Built into dist/packs/animation-tools by packs/animation-tools/build.mjs.
+// key window (keys:uthana). Built into dist/packs/edgeanim by packs/edgeanim/build.mjs.
 
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -128,7 +128,7 @@ async function settleAfterSwap(result, was) {
 }
 
 const cacheDir = path.join(pkg.dataDir, 'cache');
-const ownProject = () => path.join(os.homedir(), 'Documents', 'REDnode', 'Animation Tools');
+const ownProject = () => path.join(os.homedir(), 'Documents', 'REDnode', 'EDGEanim');
 
 // ---- the window ---------------------------------------------------------------------------------
 
@@ -233,7 +233,7 @@ priceButton();
 const clipPick = ui.select('Clip', [], { placeholder: 'No made clips on this rig yet', onChange: (v) => (pickedClip = v) });
 
 ui.window({
-  title: 'Animation Tools',
+  title: 'EDGEanim',
   anchor: 'left',
   x: 40,
   y: 60,
@@ -547,7 +547,7 @@ function generateClip() {
     startGenerating();
     let ok = false;
     try {
-      const key = await secrets.askShared('uthana', { reason: 'Animation Tools makes animations from your words with Uthana, on your Uthana account ($0.10 a second with its 3.0 model).' });
+      const key = await secrets.askShared('uthana', { reason: 'EDGEanim makes animations from your words with Uthana, on your Uthana account ($0.10 a second with its 3.0 model).' });
       if (!key) throw new Error('No Uthana key: set it in REDnode’s Keys window or REDcode’s Keys view (service uthana)');
       const project = anim.projectAt(projectDir);
       const clipName = freeName(project, anim.slug(name || anim.clipNameFor(words)));
@@ -589,4 +589,4 @@ function generateClip() {
 }
 
 void refreshProject();
-say(`Animation Tools ${Version} ready`);
+say(`EDGEanim ${Version} ready`);

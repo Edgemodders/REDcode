@@ -1,4 +1,4 @@
-// EDGEworld: Open Sector Here (docs/design/sector-layers.md, L4): the sector V stands in, and the thing
+// REDcode: Open Sector Here (docs/design/sector-layers.md, L4): the sector V stands in, and the thing
 // nearest V in it. The interior sector when V is inside one, else the level 0 exterior. No VS Code
 // imports, so scripts/unit.mjs runs it against a stand-in bridge.
 

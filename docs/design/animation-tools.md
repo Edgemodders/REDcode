@@ -1,12 +1,14 @@
 ---
-title: Animation Tools
+title: EDGEanim
 ---
 
-# Animation Tools: prompt, add and replace clips
+# EDGEanim: prompt, add and replace clips
 
 Draft 0.2, 2026-11-22, agreed with the owner the same day (every decision below), with the owner's wishes for the pack added. AT1, AT2 and AT3 are built the same day (the AT2 and AT3 hand tests pending); AT3r (its release) and AT4 (V) are not.
 
-The owner, 2026-11-22: a REDnode tool pack, **Animation Tools**, to prompt an animation and play it on a spawned NPC in the game, beside REDcode's own viewing, prompting and importing, so the workflow is seamless. EDGEfab's part (manual editing) is still being thought about. It may share a library with REDcode.
+**The name (the owner, 2026-12-02):** **EDGEanim** names REDcode's animation work as a whole, the animation view with its timeline and editor and the pack in the game, which carries the name because it works as one half of that whole. The pack was **Animation Tools** until then, never released, and was renamed before its first release with its ids: the folder `packs/edgeanim/`, the app id `edgeanim`, the tag `edgeanim-v<version>`, the zip `EDGEanim-<version>.zip`, its own project `Documents\REDnode\EDGEanim`. Its Nexus page (39316) is the same page. Inside REDcode the commands keep the REDcode category, as the sector view's do. This page keeps its file name and the stage names AT1 to AT4, and dated results elsewhere keep the old name.
+
+The owner, 2026-11-22: a REDnode tool pack (then called Animation Tools, now **EDGEanim**), to prompt an animation and play it on a spawned NPC in the game, beside REDcode's own viewing, prompting and importing, so the workflow is seamless. EDGEfab's part (manual editing) is still being thought about. It may share a library with REDcode.
 
 ## What the probes settled
 
@@ -27,7 +29,7 @@ Still open: a clip that moves (Probe B: workspots apply no root motion), overrid
 |---|---|---|
 | **`@edgemodders/anim-core`** | The shared library: the Uthana client, the stand-in character for a rig, the fit, and adding or replacing a clip through REDbridge. No VS Code and no REDnode imports | `packages/anim-core` in this repo, beside `world-view` |
 | **REDcode** | In the animation view: **Generate with Uthana**, **Add Clip from GLB**, **Replace Clip from GLB**; the commands, and MCP tools for assistants | `extensions/redcode` |
-| **Animation Tools** | A REDnode pack: prompt, generate, swap and play on a spawned NPC, all in the game; and play any clip the project has | `packs/animation-tools/` in this repo, released on its own, as EDGEbuilder's Remove Doors is |
+| **EDGEanim** | A REDnode pack: prompt, generate, swap and play on a spawned NPC, all in the game; and play any clip the project has | `packs/edgeanim/` in this repo, released on its own, as EDGEbuilder's Remove Doors is |
 | ~~**EDGEfab** (later)~~ | ~~Manual editing: timing, trim, loop, mirror, posing, over the same library~~ | Moved to REDcode and this pack on 2026-11-24 (the owner: EDGEfab is reduced to props and clothes for now): the [Animation Editor](animation-editor.html) |
 
 So Uthana moves from EDGEfab's planned E3 to REDcode. EDGEfab hears of it on its repo once this page is agreed, with the owner's go.
@@ -89,20 +91,20 @@ A replacement swaps the whole file, so two mods that replace clips in the same s
 
 The Uthana key from the shared store, service `uthana`, which joins the Keys view's list. It is already saved on this machine.
 
-## 3. The Animation Tools pack
+## 3. The EDGEanim pack
 
 What the owner wants of it (2026-11-22), among the rest:
 
 - **Pick a character** (an NPC), **spawn** it in front of V, **prompt** a new animation for it, **pick** it from a list of the custom animations for that character, and **play** it on the NPC.
 - **Prompt animations for V**, pick them, and play them on V at once.
 
-Its own release and Nexus page, as EDGEbuilder's Remove Doors has: `packs/animation-tools/` with `pack.json` (id, name, version, the REDnode it needs, its guide), its own changelog with Nexus lines, `nexus/` for the page, and its apps under `apps/`. REDcode's release workflow gains **Animation Tools** beside REDcode, the theme, redcode-mcp and world-view, with its own tag (`animation-tools-v<version>`) and **Update Nexus Mods**, through EDGErepo's Nexus tool. Its wiki page in EDGEweb follows each of its releases.
+Its own release and Nexus page, as EDGEbuilder's Remove Doors has: `packs/edgeanim/` with `pack.json` (id, name, version, the REDnode it needs, its guide), its own changelog with Nexus lines, `nexus/` for the page, and its apps under `apps/`. REDcode's release workflow gains **EDGEanim** beside REDcode, the theme, redcode-mcp and world-view, with its own tag (`edgeanim-v<version>`) and **Update Nexus Mods**, through EDGErepo's Nexus tool. Its wiki page in EDGEweb follows each of its releases.
 
 A REDnode Node mod with one window, made in Node with REDnode's `ui`, as Remove Doors and the probes are:
 
 | Part | |
 |---|---|
-| **Project** | REDcode's open project, from `%LOCALAPPDATA%\REDcode\project.json`, which the `redcode` package reads. A menu when several windows have one (`projects()`). When none is open, the pack's own WolvenKit project, made on first use in `Documents\REDnode\Animation Tools` (**unverified** whether REDnode would rather name the place) |
+| **Project** | REDcode's open project, from `%LOCALAPPDATA%\REDcode\project.json`, which the `redcode` package reads. A menu when several windows have one (`projects()`). When none is open, the pack's own WolvenKit project, made on first use in `Documents\REDnode\EDGEanim` (**unverified** whether REDnode would rather name the place) |
 | **Prompt** | Prompt, length, model, in place, name, as in REDcode; **Generate** with its cost |
 | **Character** | A list to pick from: **V**, and NPCs by their records, each with its rig (`man_base` or `woman_base`), searchable, with a few to start (the Trauma Team paramedic, Probe D's, and a woman's). **Spawn** puts the NPC 3 m in front of V, facing V; **Remove** takes it away. Only NPCs on a rig anim-core knows are offered (**unverified** how a record names its rig: through its entity's skeleton, to be read when built) |
 | **Clips** | The custom animations for the picked character: every made clip in the project on its rig, found by their records (`madeClips`), newest first, with the prompt from the record as its description. Pick one and **Play**, or play it as soon as it is made (**Play when made**, on by default). **Stop** returns the NPC to standing |
@@ -138,8 +140,8 @@ Until both are in, the pack's **V** entry says what it waits on, and the rest wo
 | **AT0** | REDbridge's fallback frames fix released (REDbridge 0.19.0, by the REDnode session, on the owner's go). Not a blocker: the fit empties each clip's fallback frames itself, so made clips are safe on 0.18.0; the fix matters for GLBs imported without the fit | `redcode.minBridgeVersion` raised with a REDcode release, when it comes |
 | **AT1** | `@edgemodders/anim-core` from the probe's scripts, with checks run on the PC against the game and Uthana (a recorded Uthana GLB is never committed) | The probe's own clips made again through the library, byte for byte |
 | **AT2** | REDcode: Generate, Add and Replace in the animation view, the commands, the MCP tools, `uthana` in the Keys view. **Built 2026-11-22**, hand test pending | A hand test: a clip from words in REDcode, then in the game through Pack and Play and Probe D's package |
-| **AT3** | The Animation Tools pack, on NPCs: character, spawn, prompt, the clip list, play. **Built 2026-11-22**, hand test pending | A hand test in the game, with REDcode closed, then with it open |
-| **AT3r** | Its release: the zip, a GitHub release `animation-tools-v<version>` from REDcode's release workflow, and its own Nexus page, which the owner makes (the page, then its images) | After AT3's hand test passes, on the owner's go |
+| **AT3** | The EDGEanim pack, on NPCs: character, spawn, prompt, the clip list, play. **Built 2026-11-22**, hand test pending | A hand test in the game, with REDcode closed, then with it open |
+| **AT3r** | Its release: the zip, a GitHub release `edgeanim-v<version>` from REDcode's release workflow, and its own Nexus page, which the owner makes (the page, then its images) | After AT3's hand test passes, on the owner's go |
 | **AT4** | V: Probe E, then V in the pack once REDnode #47 lands. **REDcode's side built 2026-11-29** (clips for V made, converted, shown and listed); playing on V waits on REDnode's call | A clip made for V plays on V |
 
 Each step has its hand test in [testing](../testing.html) before the next starts.
@@ -193,18 +195,18 @@ Checked offline: typecheck and build; the unit checks (75); anim-core's check (2
 
 ## AT3 as built (2026-11-22)
 
-`packs/animation-tools/` (Animation Tools 0.1.0, unreleased; its `README.md` has the files): one REDnode Node mod, `src/mod.mjs`, built by `build.mjs` into `dist/packs/animation-tools` with anim-core and REDcode's `pack.ts` bundled in (52 KB). Permissions `bridge`, `archives`, `keys:uthana`; REDnode 0.68.0 or later (`ui.select`).
+`packs/edgeanim/` (EDGEanim 0.1.0, unreleased; its `README.md` has the files): one REDnode Node mod, `src/mod.mjs`, built by `build.mjs` into `dist/packs/edgeanim` with anim-core and REDcode's `pack.ts` bundled in (52 KB). Permissions `bridge`, `archives`, `keys:uthana`; REDnode 0.68.0 or later (`ui.select`).
 
 | Part of the window | |
 |---|---|
-| The project line | REDcode's open project, from `%LOCALAPPDATA%\REDcode\project.json`; otherwise the pack's own WolvenKit project, `Documents\REDnode\Animation Tools`, made on first use. The title bar's refresh looks again |
+| The project line | REDcode's open project, from `%LOCALAPPDATA%\REDcode\project.json`; otherwise the pack's own WolvenKit project, `Documents\REDnode\EDGEanim`, made on first use. The title bar's refresh looks again |
 | **Character** | The Trauma Team medic (`Character.trauma_team_paramedic`, man), a corpo plaza man and woman (`Character.LightCrowd_corpoplaza_ma` and `_wa`), or another record with its rig picked; **V** is listed and waits on REDnode #47. **Spawn** puts them 3 m in front of V, facing V (Probe A's yaw); **Remove** |
 | **Make a clip** | The words, the model and length, a name, **In place** and **Play when made**; **Generate, $0.50** with its price. A taken name gets `_2` (the pack never makes a clip again in place, so EDGEfab's edits cannot be lost from the game). The key through `secrets.askShared('uthana')`; each stage on the status line |
 | **Custom animations** | The made clips on the character's rig (`madeClips`), newest first, with their words; **Play** and **Stop** |
 
 **Play:** the project is packed and swapped in only when a file under its `source/archive` changed since the last swap; the rig's workspot `animtools_<rig>` is written again (REDnode's `world.writeWorkspot`, on `man_base.rig` or `woman_base.rig`) only when its clips changed; a new workspot respawns the character carrying it (`world.useWorkspot` with `workspot` and `entry`), otherwise `world.jumpWorkspot`.
 
-Checked outside the game (`packs/animation-tools/check.mjs`): the built `mod.mjs` with a stand-in `rednode` over the real REDbridge and a fake Uthana serving Probe D's motion. The window finds a REDcode project from a stand-in `project.json`; Spawn; Generate runs the whole chain (stand-in upload, job, download in place at 30 fps, fit with the hips lifted 3.1 cm, import into its own set with its record, pack, swap, workspot, play); a second Generate of the same words is `_2` and the workspot then holds both; Play of the first jumps, with no pack or swap; Stop; the woman's list is empty. Found and fixed there: the character faced away from V (a turn too many), and every Play packed and swapped again.
+Checked outside the game (`packs/edgeanim/check.mjs`): the built `mod.mjs` with a stand-in `rednode` over the real REDbridge and a fake Uthana serving Probe D's motion. The window finds a REDcode project from a stand-in `project.json`; Spawn; Generate runs the whole chain (stand-in upload, job, download in place at 30 fps, fit with the hips lifted 3.1 cm, import into its own set with its record, pack, swap, workspot, play); a second Generate of the same words is `_2` and the workspot then holds both; Play of the first jumps, with no pack or swap; Stop; the woman's list is empty. Found and fixed there: the character faced away from V (a turn too many), and every Play packed and swapped again.
 
 **Unverified until the hand test:** the corpo plaza crowd records on their rigs with a written workspot; the woman's stand-in on Uthana (not uploaded yet, so its first Generate uploads it); REDnode's key window for `uthana` (it takes any service id, unnamed).
 

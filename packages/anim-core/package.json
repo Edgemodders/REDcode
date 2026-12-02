@@ -1,7 +1,7 @@
 {
   "name": "@edgemodders/anim-core",
   "version": "0.1.0",
-  "description": "Made animations for Cyberpunk 2077: Uthana's text to motion onto a stand-in with the game's own skeleton, the fit onto a game rig as WolvenKit's import and the game want it, and adding or replacing a clip in a WolvenKit project through REDbridge. For REDcode, its MCP server and the Animation Tools pack.",
+  "description": "Made animations for Cyberpunk 2077: Uthana's text to motion onto a stand-in with the game's own skeleton, the fit onto a game rig as WolvenKit's import and the game want it, and adding or replacing a clip in a WolvenKit project through REDbridge. For REDcode, its MCP server and the EDGEanim pack.",
   "license": "MIT",
   "author": "Edgemodders",
   "homepage": "https://edgemodders.github.io/REDcode/design/animation-tools.html",

@@ -5,7 +5,7 @@
 //
 //   node tools/release-notes.mjs <folder> [version] [--nexus] [--out <file>]
 //     <folder>   extensions/redcode, extensions/rednode-hud-theme, packages/redcode-mcp, or a REDnode app
-//                pack such as packs/animation-tools (its pack.json and changelog.md)
+//                pack such as packs/edgeanim (its pack.json and changelog.md)
 //     version    defaults to the folder's package.json (a pack's pack.json) version
 //     --nexus    the section's short Nexus summary (below), for Nexus's changelog field (the Nexus
 //                tool's release --notes, EDGErepo's tools/nexus/nexus.mjs); stops when there is none

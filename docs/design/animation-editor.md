@@ -4,11 +4,11 @@ title: Animation Editor
 
 # Animation Editor: change a clip after it is made
 
-Draft 0.1. Agreed with the owner on 2026-11-24, with the three recommendations under Decisions; details may change in testing. Nothing here is built. It comes after the Animation Tools pack's hand test (AT3) passes.
+Draft 0.1. Agreed with the owner on 2026-11-24, with the three recommendations under Decisions; details may change in testing. Nothing here is built. It comes after the EDGEanim pack's hand test (AT3) passes.
 
-A clip from Uthana, from a file or from the game is rarely exactly right. The test of the Animation Tools pack (AT3, 2026-11-24) showed it: a foot that slides a few centimetres, a tap that should land elsewhere, a hand that should be a fist. The owner wants one editor for that, shared by REDcode and the Animation Tools pack in the game, each opening it from an **Edit** button where a clip is shown, with MCP tools so an assistant can make the same edits. The idea in the owner's words: a starting body animation, from Uthana, a file or the game, added to or altered by other animations or by keys and tweens.
+A clip from Uthana, from a file or from the game is rarely exactly right. The test of the EDGEanim pack (AT3, 2026-11-24) showed it: a foot that slides a few centimetres, a tap that should land elsewhere, a hand that should be a fist. The owner wants one editor for that, shared by REDcode and the EDGEanim pack in the game, each opening it from an **Edit** button where a clip is shown, with MCP tools so an assistant can make the same edits. The idea in the owner's words: a starting body animation, from Uthana, a file or the game, added to or altered by other animations or by keys and tweens.
 
-The owner, 2026-11-24: EDGEfab's scope is reduced to props and clothes for now; REDcode takes on most animation editing, so modders do not hop between tools. This replaces EDGEfab's planned manual editing (timing, trim, loop, mirror, posing) on the [Animation Tools](animation-tools.html) page.
+The owner, 2026-11-24: EDGEfab's scope is reduced to props and clothes for now; REDcode takes on most animation editing, so modders do not hop between tools. This replaces EDGEfab's planned manual editing (timing, trim, loop, mirror, posing) on the [EDGEanim](animation-tools.html) page.
 
 ## What Uthana can and cannot do
 
@@ -92,7 +92,7 @@ AE1 alone already lets an assistant fix a clip ("pin the left foot from 1.2 s to
 |---|---|---|
 | 1 | The editor in the game | **The full editor page in a REDnode overlay window**, the same page as REDcode's tab (not a smaller window of the pack's own buttons) |
 | 2 | Where hand poses come from | **The game's own clips first** (free, in the game's style), then clips from Uthana |
-| 3 | Who edits animations | **REDcode and the Animation Tools pack.** EDGEfab is reduced to props and clothes for now; it is told on its repo, and the shared record shape lets it read the edits |
+| 3 | Who edits animations | **REDcode and the EDGEanim pack.** EDGEfab is reduced to props and clothes for now; it is told on its repo, and the shared record shape lets it read the edits |
 
 ## Open, for the build
 

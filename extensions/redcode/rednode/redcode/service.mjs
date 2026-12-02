@@ -239,7 +239,7 @@ answerRequests('display-request.json', 'display.json', async (want) => {
   return answer;
 });
 
-// ---- V's place, for REDcode's EDGEworld: Open Sector Here (docs/design/sector-layers.md, L4) ----
+// ---- V's place, for REDcode's REDcode: Open Sector Here (docs/design/sector-layers.md, L4) ----
 
 /**
  * Where V stands in the world: the position in metres and the way V faces, in the game's axes (Z up).

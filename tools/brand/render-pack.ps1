@@ -2,7 +2,7 @@
 # the same images REDnode's packs draw with tools/brand/render.cjs and Electron, which fails
 # to capture on this PC (UnknownVizError, 2026-11-30).
 #
-#   .\tools\brand\render-pack.ps1 packs\animation-tools\nexus\brand
+#   .\tools\brand\render-pack.ps1 packs\edgeanim\nexus\brand
 #
 # Writes banner.png (2560 x 640), social.png and nexus.png (1280 x 640) and icon.png
 # (256 x 256) beside source.html. The fonts come from Google Fonts,

@@ -57,9 +57,9 @@ Everything a modder touches is text an AI assistant can read and write: game fil
 | `extensions/rednode-hud-theme/` | The REDnode HUD color theme, REDcode's default theme and the shared look of the whole ecosystem |
 | `packages/redcode-mcp/` | The MCP server for AI assistants, published to npm as `@edgemodders/redcode-mcp` |
 | `packages/world-view/` | The sector view's drawing package, published to npm as `@edgemodders/world-view` |
-| `packages/anim-core/` | Making and editing animation clips, shared by the animation view, the MCP server and the Animation Tools pack (not published) |
+| `packages/anim-core/` | Making and editing animation clips, shared by the animation view, the MCP server and the EDGEanim pack (not published) |
 | `packages/lipsync-core/` | Reading and making lip sync, shared by the Lip Sync editor and the MCP server (not published) |
-| `packs/animation-tools/` | The Animation Tools pack for REDnode: made clips played in the game (not released) |
+| `packs/edgeanim/` | The EDGEanim pack for REDnode: made clips played in the game (not released) |
 | `nexus/` | The source of REDcode's Nexus Mods page |
 | `docs/` | Documentation site |
 | `tools/` | Release notes, the Nexus zip and BBCode check; `tools/brand/` generates the banner, badges and icon |

@@ -172,11 +172,11 @@ The index is built on the modder's PC, once per game build.
    >
    > **Build** · **Not Now**
 
-   *N* and *M* come from W0. **Not Now** keeps today's way for that window and asks again in a later session. The command **EDGEworld: Build World Index** builds it at any time.
+   *N* and *M* come from W0. **Not Now** keeps today's way for that window and asks again in a later session. The command **REDcode: Build World Index** builds it at any time.
 2. **Progress while it runs.** A VS Code notification with a bar and **Cancel**: "World index: 4,210 of 31,000 sectors". The Overlaps tab shows the same state. Building runs in the background; REDcode stays usable, though REDbridge answers one call at a time, so other bridge calls wait between sectors.
 3. **Cancel or a crash** keeps every sector already read; the next build goes on from there. Each sector's part is written to a temporary file and renamed, so a cut-off build never leaves a broken file.
 4. **Stale.** The index records the game's version and its archives' sizes and dates. When they change (a game update), the index is **Stale**: REDcode says so and asks again. A stale or partial index never answers "nothing here". It says **Partial** or **Stale** with the answer, and Overlaps goes back to reading as it goes.
-5. **Rebuild** (the command **EDGEworld: Rebuild World Index**) starts again from nothing.
+5. **Rebuild** (the command **REDcode: Rebuild World Index**) starts again from nothing.
 
 The index lives in one folder for every tool, `%LOCALAPPDATA%\Edgemodders\world-index\<game build>`, so EDGEbuilder and the MCP server read the same files as REDcode and nothing is read twice.
 

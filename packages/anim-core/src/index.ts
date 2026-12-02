@@ -1,7 +1,7 @@
 // @edgemodders/anim-core (REDcode's docs/design/animation-tools.md): made animations for Cyberpunk 2077. Uthana's
 // text to motion onto a stand-in with the game's own skeleton, the fit onto a game rig, and adding or replacing a
 // clip in a WolvenKit project through REDbridge. Node only; no VS Code and no REDnode imports, so REDcode's
-// extension, its MCP server and the Animation Tools pack all use it.
+// extension, its MCP server and the EDGEanim pack all use it.
 
 export * from "./glb";
 export * from "./clipData";

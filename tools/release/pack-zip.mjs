@@ -1,8 +1,8 @@
-// Builds a REDnode app pack's zip from packs/<pack> (Animation Tools), the way EDGEbuilder's and REDnode's
+// Builds a REDnode app pack's zip from packs/<pack> (EDGEanim), the way EDGEbuilder's and REDnode's
 // tools/release/pack-zip.mjs build theirs: a small REDnode app shipped beside REDcode, with a version, a
 // changelog and a Nexus page of its own.
 //
-//   node tools/release/pack-zip.mjs [pack]            animation-tools by default
+//   node tools/release/pack-zip.mjs [pack]            edgeanim by default
 //   node tools/release/pack-zip.mjs [pack] --draft    without the changelog checks, for a test build
 //
 // It runs the pack's own build.mjs first (the app's mod.mjs bundled with anim-core), then zips the built apps.
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
 const draft = args.includes("--draft");
-const id = args.find((a) => !a.startsWith("--")) ?? "animation-tools";
+const id = args.find((a) => !a.startsWith("--")) ?? "edgeanim";
 const packDir = join(repo, "packs", id);
 if (!existsSync(join(packDir, "pack.json"))) throw new Error(`No pack at packs/${id} (pack.json missing)`);
 const pack = JSON.parse(readFileSync(join(packDir, "pack.json"), "utf8"));

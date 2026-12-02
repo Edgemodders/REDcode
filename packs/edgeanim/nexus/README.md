@@ -1,13 +1,13 @@
-# Animation Tools on Nexus Mods
+# EDGEanim on Nexus Mods
 
-The source of Animation Tools' own Nexus Mods page, beside REDcode's (`nexus/` at the repo root), as EDGEbuilder keeps Remove Doors'. Animation Tools is a REDnode app in this repo (`packs/animation-tools/`, its own version in `pack.json`), released with the release workflow's **Animation Tools** choice: its own GitHub release (tag `animation-tools-v<version>`) and, with **Update Nexus Mods**, its zip, changelog and this description on the page (`npm run release:animation-tools:nexus`).
+The source of EDGEanim's own Nexus Mods page, beside REDcode's (`nexus/` at the repo root), as EDGEbuilder keeps Remove Doors'. EDGEanim is a REDnode app in this repo (`packs/edgeanim/`, its own version in `pack.json`), released with the release workflow's **EDGEanim** choice: its own GitHub release (tag `edgeanim-v<version>`) and, with **Update Nexus Mods**, its zip, changelog and this description on the page (`npm run release:edgeanim:nexus`).
 
-**The page is https://www.nexusmods.com/cyberpunk2077/mods/39316**, made by the owner on 2026-12-02 and pulled the same day (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/animation-tools/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
+**The page is https://www.nexusmods.com/cyberpunk2077/mods/39316**, made by the owner on 2026-12-02 and pulled the same day (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/edgeanim/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
 
 | File | What it is |
 |---|---|
 | `nexus.json` | The page id and how a new version is uploaded (the Nexus tool in EDGErepo writes the rest) |
-| `description.bbcode` | The page's description, in Nexus's BBCode, pushed by the release run. Check it with `node tools/check-bbcode.mjs packs/animation-tools/nexus/description.bbcode`. Pull before changing it, once the page exists |
+| `description.bbcode` | The page's description, in Nexus's BBCode, pushed by the release run. Check it with `node tools/check-bbcode.mjs packs/edgeanim/nexus/description.bbcode`. Pull before changing it, once the page exists |
 | `brand/banner.png` | 2560 x 640, at the top of the description (loaded from GitHub's `main`, so it shows once pushed) |
 | `brand/nexus.png` | 1280 x 640, the page's primary image: the social layout moved down 55 px, with the top left empty for the EDGEmodders header, which the owner adds by hand, as on REDnode's packs and Remove Doors. Drawing it again clears the header: add it again after |
 | `brand/social.png` | 1280 x 640, for links shared on social sites |
@@ -20,7 +20,7 @@ The source of Animation Tools' own Nexus Mods page, beside REDcode's (`nexus/` a
 `brand/source.html` draws all four: the title, the kicker `// REDnode app`, three rows (Your words, Play, Keep) and a figure waving, its arm drawn at each key over a timeline. To draw them again after a change, from the repo root:
 
 ```powershell
-.\tools\brand\render-pack.ps1 packs\animation-tools\nexus\brand
+.\tools\brand\render-pack.ps1 packs\edgeanim\nexus\brand
 ```
 
 It uses headless Chrome, as `tools/brand/render.ps1` does; REDnode's Electron `render.cjs` fails to capture on this PC (UnknownVizError, 2026-11-30). The fonts come from Google Fonts, so drawing needs the internet.
@@ -29,8 +29,8 @@ It uses headless Chrome, as `tools/brand/render.ps1` does; REDnode's Electron `r
 
 | Field | Value |
 |---|---|
-| Mod name | Animation Tools for REDnode |
-| Version | From `packs/animation-tools/pack.json`; the release run sets it |
+| Mod name | EDGEanim (named Animation Tools until 2026-12-02; the owner renames the page on Nexus) |
+| Version | From `packs/edgeanim/pack.json`; the release run sets it |
 | Category | Utilities |
 | Brief overview | Make animations from your own words with Uthana and play them on a character in front of V, straight into the running game. A small REDnode app; the clips go into your REDcode project, ready to pack into a mod. (255 characters at most; this is 205) |
 | Author | Edgemodders |
@@ -46,4 +46,4 @@ After the in-game test passes: the window with a character picked and a clip bei
 
 ## The download
 
-One main file: `AnimationTools-<version>.zip` (`tools/release/pack-zip.mjs`), laid out like the game folder, so Vortex, EDGEdeck and an extract by hand put it in the same place: `red4ext/plugins/REDnode/apps/animation-tools/`. It holds only the app, never REDnode's or REDcode's files.
+One main file: `EDGEanim-<version>.zip` (`tools/release/pack-zip.mjs`), laid out like the game folder, so Vortex, EDGEdeck and an extract by hand put it in the same place: `red4ext/plugins/REDnode/apps/edgeanim/`. It holds only the app, never REDnode's or REDcode's files.

@@ -226,11 +226,11 @@ The goal this part of the timeline works towards, as [The Speaking Scene](speaki
 
 | # | Step | Needs | State |
 |---|---|---|---|
-| 1 | A clip for V, made or from the game, played on V in the game | AT4 ([Clips for V](../testing.html#clips-for-v-at4-redcodes-side)), the Animation Tools pack, REDnode's `world.useWorkspot("player")` | **Works** (the owner, 2026-12-01: `wave_v` and `hands_vw` played on V, the view straight ahead, both arms in REDcode's view) |
+| 1 | A clip for V, made or from the game, played on V in the game | AT4 ([Clips for V](../testing.html#clips-for-v-at4-redcodes-side)), the EDGEanim pack, REDnode's `world.useWorkspot("player")` | **Works** (the owner, 2026-12-01: `wave_v` and `hands_vw` played on V, the view straight ahead, both arms in REDcode's view) |
 | 2 | Relaxed, natural hands: Uthana's fingers come out stiff and crooked | [Copy and paste](#copy-and-paste-proposed-2026-12-02) of a game clip's hand, [hand poses](#hand-poses-ae4-proposed-2026-12-02), choosing bones (above) | Agreed (TL10, 2026-12-02), not built. Today: **Use** and **On** a hand group, by hand ([Choosing bones](#choosing-bones-and-finding-and-using-game-clips-the-owner-2026-11-26)) |
 | 3 | The phone in V's hand from the moment it is taken out | TL8, the prop lane (REDcode #41) | Asked, not agreed |
 | 4 | V's view looking down at the phone | TL9, V's camera lane (REDcode #40), and a first person view in REDcode's animation view | Asked, not agreed |
-| 5 | Arms only, if the game takes a phone clip as V's first person arms over the body (as weapons do) | Arms-only clips ([Animation Tools](animation-tools.html), the owner's note of 2026-12-01) | Noted; whether the phone needs it is open |
+| 5 | Arms only, if the game takes a phone clip as V's first person arms over the body (as weapons do) | Arms-only clips ([EDGEanim](animation-tools.html), the owner's note of 2026-12-01) | Noted; whether the phone needs it is open |
 
 **The functional requirement (the owner, 2026-12-02):** in Chooms, a first person view of V pulling a smartphone into view and looking down at it in their hand.
 
@@ -242,7 +242,7 @@ The goal this part of the timeline works towards, as [The Speaking Scene](speaki
 | The same, man: tested too, at the end, for V's male body | `base\animations\npc\generic_characters\male_average\interactive_scene\generic_male_average__stand__2h_on_sides__01.anims` | `stand__2h_on_sides__01__wait_long__01` (animation 287) | The same length and frames. Read on 2026-12-02 |
 | V looking down at a hand (the camera's source, TL9) | `base\animations\player\interactive_scene\mq061_00_take_shard__player_female.anims` and `__player_male.anims` | `mq061_00__stand__2h_on_sides__01__take_shard__01` | V's own clip: REDnode's V phone test saw the view look down at the hand with it |
 
-**Previewed whole in REDcode Animator (the owner, 2026-12-02):** the goal includes TL9's first person view, so the head, V's camera and the arm play together in REDcode before the game: what V sees as the phone comes up and the view looks down, from the camera's two joints as the game places them. REDcode Animator is the owner's working name for REDcode's animation view with its timeline and editor, not settled (2026-12-02).
+**Previewed whole in REDcode's animation view (the owner, 2026-12-02):** the goal includes TL9's first person view, so the head, V's camera and the arm play together in REDcode before the game: what V sees as the phone comes up and the view looks down, from the camera's two joints as the game places them. The owner's name for REDcode's animation work with the in-game pack is **EDGEanim** (2026-12-02, in place of the working name REDcode Animator; [EDGEanim](animation-tools.html)).
 
 To find out on the way: whether the arm alone holds the phone where V's body and camera need it (the NPC's chest, spine lean and head tilt differ, so the spine and neck may need copying too, or a move on the shoulder); whether Apply works V's arm control bones out again from a pasted arm (unverified for an edited clip); and the camera lane (TL9) to look down at it.
 
@@ -299,7 +299,7 @@ The [Animation Editor's](animation-editor.html) AE4 spike, asked by the owner on
 | **TL2** (built 2026-11-25, hand test pending) | The timeline under the view, showing today's steps as blocks and marks, with live preview; click a block to change it in the bar | A hand test |
 | **TL3** (built 2026-11-25, hand test pending) | Blocks made and edited on the timeline: Add (move, blend, animation), drag, trim, split, keys as diamonds with their transitions, jump ticks, the end marker | A hand test |
 | **TL4** (built 2026-11-25, hand test pending) | Grabbing a bone in the 3D view: handles, a key at the playhead, a new move with its blend when none is under it | A hand test |
-| **TL5** | The same page in the game through the Animation Tools pack (AE3), and the MCP tools for blocks | A hand test in the game |
+| **TL5** | The same page in the game through the EDGEanim pack (AE3), and the MCP tools for blocks | A hand test in the game |
 | **TL6** | [A line on the timeline](#a-line-on-the-timeline-tl6): the Line lane, the head on the body with the face moving to the voice, Open in Lip Sync. Needs TL1 to TL4 and Lip Sync L2 | The check on the head's bones first, then a hand test: Judy walks, gestures and speaks a made line |
 | **TL7** | Any rig (REDcode #37, from EDGEfab's F7a animated props, 2026-11-26): a prop's mesh drawn on its rig from a GLB skin; rigs beyond `man_base` and `woman_base` passed by path through anim-core and the `anim_*` tools; a clip from nothing (the rest pose for a chosen length as the clip as made); `REDcodeApi.openAnimationEditor({ rig, mesh, clip? })`. The `.rig` the game needs comes from REDbridge (#14's rig import from the same GLB), found by its skin GLB at the same path under `source/raw`. Timed before EDGEfab's F7a; a short design section first | A test prop from EDGEfab: a part turning on its bone, applied and played in the game |
 | **TL8** (asked, not agreed) | [A prop lane](#asked-a-prop-lane-and-vs-camera-redcode-40-and-41) (REDcode #41): the clip's `animAnimEvent_WorkspotItem` events as marks, added, moved and removed | anim-core's check on a game clip's events kept through Apply, then the phone in V's hand in the game |

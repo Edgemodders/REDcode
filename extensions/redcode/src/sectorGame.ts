@@ -1,7 +1,7 @@
 // The sector view and the game, both ways (docs/design/sector-layers.md L4, docs/design/sector-tools.md L1):
 // - the game opens a sector in REDcode: the redcode REDnode package's openSector writes open-request.json,
 //   and the window that takes it opens the sector at the entry;
-// - EDGEworld: Open Sector Here: V's place from the package, the sector V stands in, the nearest thing;
+// - REDcode: Open Sector Here: V's place from the package, the sector V stands in, the nearest thing;
 // - Show in Game: EDGEbuilder's focus (and select, as things are picked) through REDnode's MCP server;
 // - EDGEbuilder offered once, when a sector opens and REDnode's game has no EDGEbuilder.
 
@@ -54,7 +54,7 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
   };
   context.subscriptions.push(watchOpenRequests(fromGame, { focused: () => vscode.window.state.focused, hasProject: () => !!host.projectDir() }));
 
-  // ---- EDGEworld: Open Sector Here ----
+  // ---- REDcode: Open Sector Here ----
   context.subscriptions.push(
     vscode.commands.registerCommand("redcode.openSectorHere", async () => {
       const bridge = host.bridge();
@@ -63,7 +63,7 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
         return;
       }
       try {
-        const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "EDGEworld" }, async (progress) => {
+        const found = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode" }, async (progress) => {
           progress.report({ message: "asking the game where V is" });
           const place = await requestPlace();
           if (!place) return undefined;

@@ -1,5 +1,5 @@
 // From words to a clip in a project: the stand-in, Uthana's job, the download, the fit, and the import, each
-// stage reported, as REDcode's Generate panel and the Animation Tools pack show them.
+// stage reported, as REDcode's Generate panel and the EDGEanim pack show them.
 
 import type { FitReport } from "./fit";
 import { addClip, EditedClipError, fitFor, hasEdits, recordOf, replaceClip, slug, standIn, uthanaLicense, type AnimRecord, type Bridge, type ImportResult, type Project, type Rig } from "./game";

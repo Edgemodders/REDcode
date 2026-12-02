@@ -1,6 +1,6 @@
-# Animation Tools changelog
+# EDGEanim changelog
 
-What changed in each release of Animation Tools, a REDnode app shipped beside REDcode, for its Nexus page and its GitHub release. The same rules as REDcode's changelog: a line under **Unreleased** with each change a player would notice, grouped **New**, **Changed**, **Fixed**, **Other**; before a release, rename **Unreleased** to `## <version> (<date>)`, with the version from `pack.json`, and add the short Nexus summary under the heading (`<!-- nexus` ... `-->`).
+What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, for its Nexus page and its GitHub release. The same rules as REDcode's changelog: a line under **Unreleased** with each change a player would notice, grouped **New**, **Changed**, **Fixed**, **Other**; before a release, rename **Unreleased** to `## <version> (<date>)`, with the version from `pack.json`, and add the short Nexus summary under the heading (`<!-- nexus` ... `-->`).
 
 ## Unreleased
 

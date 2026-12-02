@@ -921,7 +921,7 @@ await check("redcode service: every window's project, the last focused first; a 
     assert.equal((await svc.display()).resolution, "1920x1080", "a size the game does not list changes nothing");
     assert.equal(manifest.version, "0.4.1");
 
-    // V's place for EDGEworld: Open Sector Here, through place-request.json (docs/design/sector-layers.md, L4).
+    // V's place for REDcode: Open Sector Here, through place-request.json (docs/design/sector-layers.md, L4).
     assert.deepEqual(await rs.requestPlace(6000).then((p) => [p.position, p.forward]), [[-1350.5, 470.25, 12], [0, 1, 0]]);
     globalThis.__noPlayer = true;
     await assert.rejects(rs.requestPlace(6000), /load a save/);
@@ -981,7 +981,7 @@ await check("redcode service: every window's project, the last focused first; a 
   }
 });
 
-// ---- EDGEworld: Open Sector Here's choice (docs/design/sector-layers.md, L4) ----
+// ---- REDcode: Open Sector Here's choice (docs/design/sector-layers.md, L4) ----
 
 await check("Open Sector Here: the interior V is inside, else the nearest level 0 exterior; the nearest thing with a resource", async () => {
   const sh = require("../dist/sectorHere.js");

@@ -1,6 +1,6 @@
 # @edgemodders/anim-core
 
-Made animations for Cyberpunk 2077, for the EDGE tools. REDcode's animation view, its MCP server and the Animation Tools pack for REDnode use it. The design is at https://edgemodders.github.io/REDcode/design/animation-tools.html.
+Made animations for Cyberpunk 2077, for the EDGE tools. REDcode's animation view, its MCP server and the EDGEanim pack for REDnode use it. The design is at https://edgemodders.github.io/REDcode/design/animation-tools.html.
 
 It turns words into a clip the game plays: Uthana's text to motion onto a stand-in character made from the game's own body and rig, so the motion comes back on the game's bones, then a fit onto the rig as WolvenKit's import and the game want it, then REDbridge's import into a WolvenKit project, as a new clip or in place of a game clip. Node 18 or later, no dependencies. It needs [REDbridge](https://github.com/Edgemodders/REDbridge) 0.15.0 or later (`.anims` import) and an [Uthana](https://uthana.com) API key. Not published to npm yet.
 

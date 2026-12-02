@@ -167,7 +167,7 @@ export interface VPlace {
 }
 
 /**
- * Asks the package in the running game where V stands (EDGEworld: Open Sector Here). Undefined when
+ * Asks the package in the running game where V stands (REDcode: Open Sector Here). Undefined when
  * nothing answers in time: REDnode is not running, or the game has a package older than 0.4.0. Throws
  * what the game said, such as no save loaded.
  */

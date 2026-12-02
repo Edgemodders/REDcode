@@ -6,7 +6,7 @@
 #   REDnode HUD theme    extensions/rednode-hud-theme  .vsix (every platform)                 theme-v<version>
 #   redcode-mcp          packages/redcode-mcp          the npm package (.tgz)                 mcp-v<version>
 #   world-view           packages/world-view           the npm package (.tgz)                 world-view-v<version>
-#   Animation Tools      packs/animation-tools         the REDnode app's zip                  animation-tools-v<version>
+#   EDGEanim             packs/edgeanim                the REDnode app's zip                  edgeanim-v<version>
 #                        (its version in pack.json, its notes in changelog.md, its Nexus page in its nexus/;
 #                        the zip is tools/release/pack-zip.mjs, a draft when not released)
 #
@@ -27,11 +27,11 @@
 #                                               if README.md's status line and badge do not say the
 #                                               version (tools/release/readme-check.mjs; the README's
 #                                               status is REDcode's, so the theme and the npm packages skip it)
-#   npm run release / release:theme / release:mcp / release:world-view / release:animation-tools
+#   npm run release / release:theme / release:mcp / release:world-view / release:edgeanim
 #                                               the same as ticking the box, from a terminal
-#   ... and "Update Nexus Mods" ticked          REDcode (npm run release:nexus) or Animation Tools
-#   (REDcode or Animation Tools)                (npm run release:animation-tools:nexus, its page in
-#                                               packs/animation-tools/nexus): also, after the
+#   ... and "Update Nexus Mods" ticked          REDcode (npm run release:nexus) or EDGEanim
+#   (REDcode or EDGEanim)                       (npm run release:edgeanim:nexus, its page in
+#                                               packs/edgeanim/nexus): also, after the
 #                                               GitHub release, uploads the Nexus zip to the page
 #                                               (nexus/nexus.json, 35421) as the main file's new
 #                                               version (the old one archived, Mod Manager Download
@@ -60,14 +60,14 @@ on:
       what:
         description: What to build
         type: choice
-        options: [REDcode, REDnode HUD theme, redcode-mcp, world-view, Animation Tools]
+        options: [REDcode, REDnode HUD theme, redcode-mcp, world-view, EDGEanim]
         default: REDcode
       release:
         description: Make a release (publishes it and tags this commit). Only after every test has passed
         type: boolean
         default: false
       nexus:
-        description: Update Nexus Mods (REDcode or Animation Tools, with Make a release) - upload the zip, its changelog and the page's description
+        description: Update Nexus Mods (REDcode or EDGEanim, with Make a release) - upload the zip, its changelog and the page's description
         type: boolean
         default: false
 
@@ -108,7 +108,7 @@ jobs:
             "REDnode HUD theme") dir=extensions/rednode-hud-theme; prefix=theme-v; kind=extension; target="" ;;
             redcode-mcp)         dir=packages/redcode-mcp;         prefix=mcp-v;   kind=npm;       target="" ;;
             world-view)          dir=packages/world-view;          prefix=world-view-v; kind=npm;  target="" ;;
-            "Animation Tools")   dir=packs/animation-tools;        prefix=animation-tools-v; kind=pack; target="" ;;
+            EDGEanim)            dir=packs/edgeanim;               prefix=edgeanim-v; kind=pack;   target="" ;;
             *) echo "::error::Unknown package ${WHAT}"; exit 1 ;;
           esac
           manifest=package.json
@@ -121,8 +121,8 @@ jobs:
             echo "VSIX=${GITHUB_WORKSPACE}/dist/${name}-${version}.vsix"
             echo "PACKZIP=${GITHUB_WORKSPACE}/dist/${name// /}-${version}.zip"
           } >> "$GITHUB_ENV"
-          if [ "${{ inputs.nexus }}" = "true" ] && [ "${WHAT}" != "REDcode" ] && [ "${WHAT}" != "Animation Tools" ]; then
-            echo "::error::Only REDcode and Animation Tools have a Nexus page; untick Update Nexus Mods for ${WHAT}"
+          if [ "${{ inputs.nexus }}" = "true" ] && [ "${WHAT}" != "REDcode" ] && [ "${WHAT}" != "EDGEanim" ]; then
+            echo "::error::Only REDcode and EDGEanim have a Nexus page; untick Update Nexus Mods for ${WHAT}"
             exit 1
           fi
           if [ "${{ inputs.release }}" = "true" ]; then
@@ -248,7 +248,7 @@ jobs:
             dist/*.vsix
             dist/*-nexus.zip
             dist/*.tgz
-            dist/AnimationTools-*.zip
+            dist/EDGEanim-*.zip
           if-no-files-found: error
 
       - name: VS Code Marketplace
@@ -295,7 +295,7 @@ jobs:
             REDcode)             files=("${VSIX}" "dist/REDcode-${VERSION}-nexus.zip"); latest="" ;;
             "REDnode HUD theme") files=("${VSIX}"); title="REDnode HUD" ;;
             world-view)          title="@edgemodders/world-view" ;;
-            "Animation Tools")   files=("${PACKZIP}") ;;
+            EDGEanim)            files=("${PACKZIP}") ;;
           esac
           gh release create "${TAG}" "${files[@]}" --target "${GITHUB_SHA}" --title "${title:-${WHAT}} ${VERSION}" --notes-file "${RUNNER_TEMP}/notes.md" ${latest}
 

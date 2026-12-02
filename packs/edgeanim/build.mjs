@@ -1,6 +1,6 @@
-// Builds the Animation Tools pack into dist/packs/animation-tools: each app's mod.mjs bundled with anim-core and
+// Builds the EDGEanim pack into dist/packs/edgeanim: each app's mod.mjs bundled with anim-core and
 // REDcode's pack.ts (rednode stays the host's), and its rednode-app.json beside it.
-//   node packs/animation-tools/build.mjs [--install <game folder>]
+//   node packs/edgeanim/build.mjs [--install <game folder>]
 // --install copies the built apps into the game's red4ext/plugins/REDnode/apps, for a hand test.
 import * as esbuild from "esbuild";
 import * as fs from "node:fs";
@@ -43,5 +43,12 @@ if (at >= 0) {
     fs.rmSync(to, { recursive: true, force: true });
     fs.cpSync(path.join(out, "apps", app), to, { recursive: true });
     console.log(`installed ${to}`);
+  }
+  // The pack was Animation Tools (app id animation-tools) until 2026-12-02, never released: a test copy
+  // under the old id would run beside this one.
+  const old = path.join(apps, "animation-tools");
+  if (fs.existsSync(path.join(old, "rednode-app.json"))) {
+    fs.rmSync(old, { recursive: true, force: true });
+    console.log(`removed the old test copy ${old}`);
   }
 }

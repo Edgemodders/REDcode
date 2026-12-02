@@ -1,10 +1,10 @@
-// The Animation Tools pack's check on the PC (AT3, REDcode's docs/design/animation-tools.md): the built mod.mjs run
+// The EDGEanim pack's check on the PC (AT3, REDcode's docs/design/animation-tools.md): the built mod.mjs run
 // outside the game, with a stand-in rednode module (ui, world, archives, kernel, secrets, pkg) over the real
 // REDbridge, and a fake Uthana over fetch that serves a motion already on the game's skeleton (Probe D's), so
 // Generate runs the whole chain (stand-in, job, download, fit, import, pack, swap, workspot, play) without a paid
 // job. Nothing it writes is kept: a scratch project under the temp folder.
-//   node packs/animation-tools/build.mjs
-//   node packs/animation-tools/check.mjs dist/packs/animation-tools/apps/animation-tools/mod.mjs <REDbridge.exe> <game folder> <a motion .glb on man_base>
+//   node packs/edgeanim/build.mjs
+//   node packs/edgeanim/check.mjs dist/packs/edgeanim/apps/edgeanim/mod.mjs <REDbridge.exe> <game folder> <a motion .glb on man_base>
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -75,7 +75,7 @@ const respawnAs = (id, changes = {}) => {
   for (const h of respawnHandlers) h(id, after);
   return after;
 };
-const writeWorkspotAnswer = (name, o) => (events.push(`writeWorkspot ${name} rig ${o.rig.split("\\").pop()}: ${o.clips.map((c) => `${c.name}@${c.set}`).join(" ")}`), { path: `rednode\\workspots\\animation-tools\\${name}.workspot`, entries: o.clips.map((c, i) => ({ name: c.name, entry: i })) });
+const writeWorkspotAnswer = (name, o) => (events.push(`writeWorkspot ${name} rig ${o.rig.split("\\").pop()}: ${o.clips.map((c) => `${c.name}@${c.set}`).join(" ")}`), { path: `rednode\\workspots\\edgeanim\\${name}.workspot`, entries: o.clips.map((c, i) => ({ name: c.name, entry: i })) });
 const node = (kind, props) => ({ kind, ...props, set(p) { Object.assign(this, p); } });
 globalThis.__rednode = {
   api: {

@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Animation Tools brand</title>
-<!-- The source of Animation Tools' brand images, in the style of REDnode's app packs
+<title>EDGEanim brand</title>
+<!-- The source of EDGEanim's brand images, in the style of REDnode's app packs
      (REDnode/packs/sound-tools/nexus/brand/source.html) and EDGEbuilder's Remove Doors.
      tools/brand/render.cjs draws it at each size: #banner (2560 x 640), #social and #nexus
      (1280 x 640), #icon (256 x 256). -->
@@ -22,7 +22,7 @@
   .corner.tl { left: 32px; top: 32px; border-left-width: 3px; border-top-width: 3px; }
   .corner.br { right: 32px; bottom: 32px; border-right-width: 3px; border-bottom-width: 3px; }
   .kicker { font: 500 28px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--cyan); white-space: nowrap; }
-  .title { font: 700 150px/0.9 var(--display); text-transform: uppercase; letter-spacing: .01em; color: var(--fg); white-space: nowrap; }
+  .title { font: 700 150px/0.9 var(--display); letter-spacing: .01em; color: var(--fg); white-space: nowrap; }
   .title b { color: var(--yellow); font-weight: 700; }
   .tag { font: 500 46px/1.25 var(--body); color: #c9cfdd; }
   .rule { height: 4px; background: var(--line); position: relative; }
@@ -143,7 +143,7 @@
   const text = (kicker) => `
     <div class="text">
       <div class="kicker">${kicker}</div>
-      <div class="title">Animation<b>Tools</b></div>
+      <div class="title">EDGE<b>anim</b></div>
       <div class="tag">Say what a character should do, and watch them do it in Night City.</div>
       <div class="rule"></div>
     </div>`;
@@ -152,7 +152,7 @@
     banner: `${text(kicker)}<div class="panel">${rows}</div>${motion(1.6, true)}`,
     social: `${text(kicker)}<div class="panel">${rows}</div>${motion(1.05, false)}`,
     nexus: `${text(kicker)}<div class="panel">${rows}</div>${motion(1.05, false)}`,
-    icon: `<div class="title">A<b>T</b></div>${motion(0.62, false)}`,
+    icon: `<div class="title">E<b>A</b></div>${motion(0.62, false)}`,
   }[kind];
   document.body.innerHTML = `<div id="${kind}" class="art"><div class="corner tl"></div><div class="corner br"></div>${art}</div>`;
 </script>
