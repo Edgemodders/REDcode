@@ -13,6 +13,7 @@ import { mountAnimations } from "./animViewer";
 import { mountSector } from "./sectorViewer";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
+import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
 
 export interface MeshSource {
   /** The bytes of a .glb. */
@@ -35,14 +36,7 @@ interface Part {
   vertices: number;
 }
 
-/** Baked PBR maps for a material, as base64 PNG, from EDGEmat through the host. */
-export interface RenderedMaps {
-  baseColor?: string;
-  normal?: string;
-  roughness?: string;
-  metalness?: string;
-  fidelity?: "approximate" | "checked";
-}
+export type { RenderedMaps } from "./renderedMaterial";
 
 export interface MountOptions {
   /** A .mesh's appearances: each names one material per submesh (render chunk), by index. */
@@ -182,7 +176,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       rendered.clear();
       let approximate = false;
       for (const [name, r] of Object.entries(maps)) {
-        rendered.set(name, new THREE.MeshStandardMaterial({ map: await texture(r.baseColor, true), normalMap: await texture(r.normal, false), roughnessMap: await texture(r.roughness, false), metalnessMap: await texture(r.metalness, false), roughness: 1, metalness: r.metalness ? 1 : 0, side: THREE.DoubleSide }));
+        rendered.set(name, await renderedMaterial(r, texture));
         if (r.fidelity !== "checked") approximate = true;
       }
       if (note2) note2.textContent = approximate ? "EDGEmat: approximate" : "";

@@ -13,6 +13,12 @@ export interface RenderedMaterial {
   normal?: Uint8Array;
   roughness?: Uint8Array;
   metalness?: Uint8Array;
+  /** 0 to 1, for glass and other see-through materials; baseColor is then the tint (REDcode #42). */
+  opacity?: number;
+  /** PNG, the glow's colour in the mesh's UV space, black where it does not glow (REDcode #42). */
+  emissive?: Uint8Array;
+  /** How bright the glow is: EDGEmat sends 2 ** (EmissiveEV - 1), so 1 at the dimmest glow the game shows. */
+  emissiveIntensity?: number;
   fidelity: "approximate" | "checked";
 }
 
@@ -37,9 +43,19 @@ export async function findEdgemat(): Promise<EDGEmatApi | undefined> {
 }
 
 /** A rendered material for the webview: each map as base64 PNG. */
-export function mapsForWebview(r: RenderedMaterial): Record<string, string | undefined> {
+export function mapsForWebview(r: RenderedMaterial): Record<string, string | number | undefined> {
   const b64 = (u?: Uint8Array) => (u ? Buffer.from(u).toString("base64") : undefined);
-  return { baseColor: b64(r.baseColor), normal: b64(r.normal), roughness: b64(r.roughness), metalness: b64(r.metalness), fidelity: r.fidelity };
+  const num = (n?: number) => (typeof n === "number" && Number.isFinite(n) ? n : undefined);
+  return {
+    baseColor: b64(r.baseColor),
+    normal: b64(r.normal),
+    roughness: b64(r.roughness),
+    metalness: b64(r.metalness),
+    opacity: num(r.opacity),
+    emissive: b64(r.emissive),
+    emissiveIntensity: num(r.emissiveIntensity),
+    fidelity: r.fidelity,
+  };
 }
 
 const OpenMesh = "edgemat.openMesh";

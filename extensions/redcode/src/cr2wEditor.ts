@@ -1382,7 +1382,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const look = appearanceOf(await meshMaterials(bridge, cache, m.mesh, namesFrom).catch(() => []), m.appearance);
             const names = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
             const req = { mesh: desk ?? (loose && fs.existsSync(loose) ? loose : m.mesh), ...(look ? { appearance: look.name } : {}), ...(names.length ? { materials: names } : {}) };
-            let maps: Record<string, Record<string, string | undefined>> | undefined;
+            let maps: Record<string, Record<string, string | number | undefined>> | undefined;
             let mapsError: string | undefined;
             try {
               let r: Record<string, RenderedMaterial>;

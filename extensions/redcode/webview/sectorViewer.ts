@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { createWorldView, type CameraMove, type PageAppearance, type PageMarker, type PagePlacement, type WorldView } from "../../../packages/world-view/src/page";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
+import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
 
 /** The selected list's icons, drawn on a 16 px grid (see iconButton). */
 const Icons = {
@@ -204,14 +205,6 @@ export interface SectorView {
   refreshMaterials(change?: { mesh?: string }): void;
 }
 
-/** Baked PBR maps for a material, as base64 PNG, from EDGEmat through the host. */
-interface RenderedMaps {
-  baseColor?: string;
-  normal?: string;
-  roughness?: string;
-  metalness?: string;
-  fidelity?: "approximate" | "checked";
-}
 
 export interface RenderedThing {
   data: string;
@@ -1403,7 +1396,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       if (!maps) continue;
       let m = made.get(name);
       if (!m) {
-        m = new THREE.MeshStandardMaterial({ map: await texture(maps.baseColor, true), normalMap: await texture(maps.normal, false), roughnessMap: await texture(maps.roughness, false), metalnessMap: await texture(maps.metalness, false), roughness: 1, metalness: maps.metalness ? 1 : 0, side: THREE.DoubleSide });
+        m = await renderedMaterial(maps, texture);
         made.set(name, m);
         realMade.push(m);
       }
