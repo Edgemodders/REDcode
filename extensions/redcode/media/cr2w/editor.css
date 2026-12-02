@@ -306,6 +306,14 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .bonelist::-webkit-scrollbar-button { display: none; height: 0; }
 .bonetools { flex: none; padding: 4px 8px; border-top: 1px solid var(--line); }
 .bonetools button:disabled { opacity: .45; cursor: default; }
+/* Choosing bones (TL10): the chosen rows lit yellow, as their dots in the view */
+.bonerow.chosen .name { color: #fcee0a; font-weight: 600; }
+.bonerow.chosen { background: color-mix(in srgb, #fcee0a 10%, transparent); }
+.bonechoose { flex: none; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 8px; border-top: 1px solid var(--line); }
+.bonechoose button:disabled { opacity: .45; cursor: default; }
+.bonechoose button.on { border-color: var(--accent); color: var(--accent); }
+.bonechoose .bonegroups { font-size: 12px; padding: 1px 2px; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border, var(--line)); border-radius: 2px; }
+.bonechoose .bonecount { margin-left: auto; font-size: 12px; }
 .animtransport { flex-wrap: nowrap; padding-top: 6px; }
 .meshstage:focus { outline: none; }
 .meshstage .animgrab { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; align-items: center; padding: 3px 4px 3px 8px; font-size: 12px; background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); border: 1px solid var(--line); border-radius: 3px; z-index: 2; }
@@ -405,6 +413,7 @@ input[type="checkbox"]:disabled { cursor: default; }
 .animtimeline .tlform { border-top: 0; }
 .animtimeline .tlform input.tlfind { width: 220px; border-color: var(--accent); }
 .animtimeline .tlform input.tlset { width: 260px; }
+.animtimeline .tlform .tlcheck { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; color: var(--accent); }
 .animtimeline .tlfound { max-height: 160px; overflow-y: auto; margin: 0 8px 4px; border: 1px solid var(--line); font-size: 12px; }
 .animtimeline .tlfound::-webkit-scrollbar { width: 6px; }
 .animtimeline .tlfound::-webkit-scrollbar-track { background: transparent; }

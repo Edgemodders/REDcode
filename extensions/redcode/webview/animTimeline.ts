@@ -38,6 +38,8 @@ export interface TimelineHost {
   grabbed(bone: string | null, mode: "move" | "turn"): void;
   /** Says something in the status line: a problem, or with plain true, news that is not one. */
   say(message: string, plain?: boolean): void;
+  /** The bones chosen in the Bones tab (TL10, choosing bones), in the rig's order; empty when none. */
+  chosen?(): string[];
   /** The game clip search (src/clipIndex.ts, searchClips); missing when the clip index was never built. */
   clipSearch?(query: string): Promise<ClipSearch>;
   buildClipIndex?(): Promise<{ files: number; clips: number } | null>;
@@ -86,6 +88,8 @@ export interface TimelinePanel {
   addAnimation(source: LayerSource): void;
   /** Called after each drawing of the timeline: a change of its steps, its selection, or the time. */
   onDraw(cb: () => void): void;
+  /** The Bones tab's chosen bones changed: the block's On list and the Add form offer them. */
+  chosenChanged(): void;
   /** A drag of the grabbed bone starts, goes on (with its new value at the playhead) and ends. */
   grabStart(): void;
   grabMove(value: { place?: number[]; turn?: number[] }): void;
@@ -632,15 +636,24 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const showAnimForm = (kind: "made" | "game") => {
     closeForm();
     form.hidden = false;
+    // TL10: with bones chosen in the Bones tab, the clip goes on them alone (on by default); untick for every bone.
+    const chosen = host.chosen?.() ?? [];
+    const onChosen = el("label", "tlcheck") as HTMLLabelElement;
+    const onChosenBox = el("input") as HTMLInputElement;
+    onChosenBox.type = "checkbox";
+    onChosenBox.checked = chosen.length > 0;
+    onChosen.title = `Play the clip on the bones chosen in the Bones tab only: ${chosen.join(", ")}. Off: on every bone`;
+    onChosen.append(onChosenBox, document.createTextNode(` On ${chosen.length} chosen bone${chosen.length === 1 ? "" : "s"}`));
+    const chosenPart = chosen.length ? [onChosen] : [];
     const add = (src: LayerSource | null) => {
       if (!src) return host.say("Name the clip");
       closeForm();
-      addAnim(src);
+      addAnim(src, chosen.length && onChosenBox.checked ? chosen : undefined);
     };
     const cancel = button("Cancel", "", () => closeForm());
     if (kind === "made") {
       const made = choice(info.others.map((o): [string, string] => [o, o]), info.others[0] ?? "", "The made clip", () => undefined);
-      form.append(label("Made clip"), made, button("Add", "Add it at the playhead on a new track", () => add(made.value ? { made: made.value } : null), true), cancel);
+      form.append(label("Made clip"), made, ...chosenPart, button("Add", "Add it at the playhead on a new track", () => add(made.value ? { made: made.value } : null), true), cancel);
       return;
     }
     const find = el("input", "tlfind") as HTMLInputElement;
@@ -651,7 +664,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     set.placeholder = "the game's .anims set, by game path";
     clip.placeholder = "the clip in it, by name";
     const ok = button("Add", "Add it at the playhead on a new track", () => add(set.value.trim() && clip.value.trim() ? { game: { set: set.value.trim(), clip: clip.value.trim() } } : null), true);
-    form.append(label("Game clip"), ...(host.clipSearch ? [find] : []), set, clip, ok, cancel);
+    form.append(label("Game clip"), ...(host.clipSearch ? [find] : []), set, clip, ...chosenPart, ok, cancel);
     let asked = 0;
     let wait: ReturnType<typeof setTimeout> | undefined;
     const search = async () => {
@@ -831,15 +844,22 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const groups = Object.keys(profile?.groups ?? info.groups);
     const opts: [string, string][] = [["", "every bone"], ...groups.filter((g) => g !== "all").map((g): [string, string] => [g, g])];
     if (s.bones?.length) opts.unshift(["*", `${s.bones.length} bones, as given`]);
-    return choice(opts, s.bones?.length ? "*" : s.group ?? "", "The bones it plays on", (v) =>
+    // TL10: the bones chosen in the Bones tab, offered while some are chosen and they are not these already.
+    const chosen = host.chosen?.() ?? [];
+    const same = !!s.bones && s.bones.length === chosen.length && chosen.every((b) => s.bones!.includes(b));
+    if (chosen.length && !same) opts.push(["chosen", `${chosen.length} chosen bone${chosen.length === 1 ? "" : "s"}`]);
+    const pick = choice(opts, s.bones?.length ? "*" : s.group ?? "", "The bones it plays on: a named group, or the bones chosen in the Bones tab", (v) =>
       change((x) => {
         const a = x as Extract<Block, { step: "anim" }>;
         if (v === "*") return;
         delete a.bones;
-        if (v) a.group = v;
-        else delete a.group;
+        delete a.group;
+        if (v === "chosen") a.bones = [...chosen];
+        else if (v) a.group = v;
       }),
     );
+    if (s.bones?.length) pick.title = `The bones it plays on: ${s.bones.join(", ")}`;
+    return pick;
   };
   const modePick = (s: Extract<Block, { step: "anim" | "move" }>) =>
     choice([["replace", "Replace"], ["add", "Add"]], s.mode ?? "replace", "Replace puts its pose in place of what is below; Add puts its change on top", (v) => change((x) => ((x as Extract<Block, { step: "anim" | "move" }>).mode = v === "add" ? "add" : undefined)));
@@ -868,7 +888,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     addAt(list, { step: "blend", track, start, length, ease: "smooth" });
     commit(list);
   };
-  const addAnim = (clip: "base" | LayerSource) => {
+  const addAnim = (clip: "base" | LayerSource, bones?: string[]) => {
     const list = working();
     const start = r3(host.now());
     const f = clip === "base" ? base : undefined;
@@ -877,7 +897,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     // On a new track above the others, as the button says: another clip's length is not known until it is read.
     const lanes = lanesOf(list).map((l) => l.track);
     const track = lanes.length ? Math.max(...lanes) + 1 : 0;
-    const block: Block = { step: "anim", track, start, clip, ...(clip === "base" ? { length: r3(length) } : {}) };
+    // TL10: laid on the chosen bones when the form says so (a game clip's hand on this clip's hand).
+    const block: Block = { step: "anim", track, start, clip, ...(clip === "base" ? { length: r3(length) } : {}), ...(bones?.length ? { bones: [...bones] } : {}) };
     addAt(list, block);
     commit(list);
   };
@@ -1566,6 +1587,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     onDraw: (cb) => {
       drawListeners.push(cb);
     },
+    // The selected block's On list offers the chosen bones; an open Add form keeps the choice it was opened with.
+    chosenChanged: () => showBar(),
     poseStart: (bones) => {
       if (!bones.length) return;
       const before = clone(display());

@@ -14,6 +14,7 @@ import { editPanel, type EditApi } from "./animEdit";
 import { timelinePanel, type ClipSearch, type TimelinePanel } from "./animTimeline";
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
+import { rigProfile } from "../../../packages/anim-core/src/timeline";
 
 /**
  * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
@@ -377,6 +378,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const dots = new THREE.Points(dotGeometry, dotMaterial);
   dots.frustumCulled = false;
   scene.add(dots);
+  // The bones chosen in the Bones tab (TL10, choosing bones): bold yellow dots over everything.
+  let chosenBones: THREE.Bone[] = [];
+  const chosenPositions = new Float32Array(Math.max(1, bones.length) * 3);
+  const chosenGeometry = new THREE.BufferGeometry();
+  chosenGeometry.setAttribute("position", new THREE.BufferAttribute(chosenPositions, 3));
+  chosenGeometry.setDrawRange(0, 0);
+  const chosenDots = new THREE.Points(chosenGeometry, new THREE.PointsMaterial({ color: 0xfcee0a, size: 9, sizeAttenuation: false, depthTest: false, transparent: true }));
+  chosenDots.frustumCulled = false;
+  chosenDots.renderOrder = 3;
+  scene.add(chosenDots);
   const at = new THREE.Vector3();
   const moveDots = () => {
     bones.forEach((b, i) => {
@@ -384,6 +395,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       at.toArray(dotPositions, i * 3);
     });
     dotGeometry.attributes.position.needsUpdate = true;
+    chosenBones.forEach((b, i) => {
+      b.getWorldPosition(at);
+      at.toArray(chosenPositions, i * 3);
+    });
+    chosenGeometry.setDrawRange(0, chosenBones.length);
+    chosenGeometry.attributes.position.needsUpdate = true;
   };
   moveDots();
 
@@ -547,11 +564,38 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   // follow the same two switches.
   let bonesShown = !bodyRoot;
   let bodyShown = true;
+  // Only (TL10): the chosen bones alone, bold, over a see-through body; the other joints and lines hidden.
+  let onlyChosen = false;
+  const keptLook = new Map<THREE.Material, { transparent: boolean; opacity: number; depthWrite: boolean }>();
+  const applyOnly = () => {
+    const on = onlyChosen && chosenBones.length > 0;
+    lines.visible = !on && bonesShown;
+    dots.visible = !on && bonesShown;
+    bodyRoot?.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (on) {
+          if (!keptLook.has(m)) keptLook.set(m, { transparent: m.transparent, opacity: m.opacity, depthWrite: m.depthWrite });
+          m.transparent = true;
+          m.opacity = 0.18;
+          m.depthWrite = false;
+        } else {
+          const k = keptLook.get(m);
+          if (!k) continue;
+          Object.assign(m, k);
+          keptLook.delete(m);
+        }
+        m.needsUpdate = true;
+      }
+    });
+  };
   const showBones = (on: boolean) => {
     bonesShown = on;
     lines.visible = on;
     dots.visible = on;
     for (const m of playingSet) m.lines.visible = on || m.meshes.length === 0;
+    if (onlyChosen) applyOnly();
   };
   const bonesButton = toggle("Bones", "Show the bones and joints", !bodyRoot, showBones);
   bar.append(fit);
@@ -1101,6 +1145,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
           handles.setSpace(mode === "move" ? "world" : "local");
         },
         say: (message: string, plain?: boolean) => source.say?.(message, plain),
+        // TL10: the Bones tab's chosen bones, for a block's On list and the Add form.
+        chosen: () => chosenBones.map((b) => b.name),
         clipSearch: source.clipSearch,
         buildClipIndex: source.buildClipIndex,
         openGameClip: source.openGameClip,
@@ -1127,7 +1173,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       down = null;
       if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
       const forForm = editor.wantsBone();
-      if (!forForm && (!timeline || timeline.box.hidden)) return;
+      // TL10: Ctrl+click on a joint adds it to the chosen bones, or takes it out, as in the Bones tab.
+      const choosing = e.ctrlKey || e.metaKey;
+      if (!choosing && !forForm && (!timeline || timeline.box.hidden)) return;
       const r = renderer.domElement.getBoundingClientRect();
       const grabbing = !!timeline && !timeline.box.hidden;
       let best: { name: string; d: number } | null = null;
@@ -1142,6 +1190,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       // A hand or a foot among the joints there wins over the helper joints crowded round a wrist or an ankle.
       if (chain) best = chain;
       if (!best) return;
+      if (choosing) return toggleChosen(best.name);
       // Both: the form's bone, and the timeline's handles on it.
       if (forForm) editor.pickBone(best.name, grabbing);
       if (grabbing) timeline!.grab(best.name);
@@ -1200,7 +1249,35 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const boneTools = el("div", "toolbar bonetools");
   const addClipButton = el("button", "", "Add Clip");
   boneTools.append(addClipButton);
-  bonesPane.append(el("div", "label", "Bones"), filterBox, boneList, boneTools);
+  // Choosing bones (TL10, agreed with the owner on 2026-12-02): a group to start from, Grow, Shrink, Children, Only, Clear.
+  const chooseTools = el("div", "toolbar bonechoose");
+  const toolButton = (label: string, title: string, run: () => void) => {
+    const b = el("button", "", label);
+    b.title = title;
+    b.addEventListener("click", run);
+    return b;
+  };
+  const GroupLabels: Record<string, string> = { leftHand: "Left hand", rightHand: "Right hand", leftFingers: "Left fingers", rightFingers: "Right fingers", leftArm: "Left arm", rightArm: "Right arm", head: "Head", upperBody: "Upper body", legs: "Legs", all: "Every bone" };
+  const rigGroups = rigProfile(bones.filter((b) => b.name).map((b) => b.name)).groups;
+  const groupList = el("select", "bonegroups") as HTMLSelectElement;
+  groupList.title = "Choose a named group of bones to start from";
+  for (const [value, label] of [["", "Group…"], ...Object.keys(rigGroups).map((g) => [g, GroupLabels[g] ?? g])]) {
+    const o = el("option", "", label);
+    o.value = value;
+    groupList.appendChild(o);
+  }
+  const growButton = toolButton("Grow", "Grow: add the next ring of connected bones, the parents and children of the chosen ones", () => grow());
+  const shrinkButton = toolButton("Shrink", "Shrink: take away the chosen bones at the edge, those next to a bone not chosen", () => shrink());
+  const childrenButton = toolButton("Children", "Children: add every bone below the chosen ones (the hand and Children is the whole hand)", () => addChildren());
+  const onlyButton = toolButton("Only", "Only: show the chosen bones alone, bold, with the body see-through. Again to see everything", () => {
+    onlyChosen = !onlyChosen;
+    onlyButton.classList.toggle("on", onlyChosen);
+    applyOnly();
+  });
+  const clearButton = toolButton("Clear", "Clear: choose no bones", () => setChosen([]));
+  const chosenCount = el("span", "dim bonecount", "");
+  chooseTools.append(groupList, growButton, shrinkButton, childrenButton, onlyButton, clearButton, chosenCount);
+  bonesPane.append(el("div", "label", "Bones"), filterBox, boneList, chooseTools, boneTools);
   type BoneNode = { bone: THREE.Bone; row: HTMLElement; toggle: HTMLElement; parent: BoneNode | null; children: BoneNode[]; depth: number };
   const boneNodes = new Map<string, BoneNode>();
   /** Bones whose children show: at first every one but the hands, so the fingers wait under them. */
@@ -1237,7 +1314,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const row = el("div", "row bonerow");
       const toggle = el("span", "toggle", "");
       row.append(toggle, el("span", "name", b.name));
-      row.title = `${b.name}${b.parent?.name ? `\nIn ${b.parent.name}` : ""}\nClick to select it in the view`;
+      row.title = `${b.name}${b.parent?.name ? `\nIn ${b.parent.name}` : ""}\nClick to select it in the view and choose it; Ctrl+click adds it to the chosen bones or takes it out, Shift+click chooses a range`;
       const parent = b.parent && boneNodes.get(b.parent.name) ? boneNodes.get(b.parent.name)! : null;
       const node: BoneNode = { bone: b, row, toggle, parent, children: [], depth: parent ? parent.depth + 1 : 0 };
       parent?.children.push(node);
@@ -1250,12 +1327,72 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         else openBones.add(b.name);
         showBoneRows();
       });
-      row.addEventListener("click", () => selectBone(b.name));
+      row.addEventListener("click", (e) => clickBone(b.name, e));
       boneList.append(row);
     }
     showBoneRows();
     markBone(markedBone);
+    for (const n of boneNodes.values()) n.row.classList.toggle("chosen", chosenNames.has(n.bone.name));
   };
+  // ---- choosing bones (TL10): a click chooses one bone and grabs it, Ctrl+click adds or takes one out, Shift+click a
+  // range in the tree's order; Ctrl+click on a joint in the view as Ctrl+click here ----
+  const chosenNames = new Set<string>();
+  let chosenAnchor: string | null = null;
+  const boneByName = (n: string) => bones.find((b) => b.name === n);
+  const setChosen = (names: Iterable<string>) => {
+    chosenNames.clear();
+    for (const n of names) if (boneByName(n)) chosenNames.add(n);
+    // In the rig's order, so a block's bones and the status read as the tree does.
+    chosenBones = bones.filter((b) => b.name && chosenNames.has(b.name));
+    for (const n of boneNodes.values()) n.row.classList.toggle("chosen", chosenNames.has(n.bone.name));
+    chosenCount.textContent = chosenNames.size ? `${chosenNames.size} chosen` : "";
+    for (const b of [growButton, shrinkButton, childrenButton, onlyButton, clearButton]) b.disabled = chosenNames.size === 0;
+    applyOnly();
+    moveDots();
+    timeline?.chosenChanged();
+  };
+  const toggleChosen = (name: string) => {
+    const next = new Set(chosenNames);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    chosenAnchor = name;
+    setChosen(next);
+  };
+  const clickBone = (name: string, e: MouseEvent) => {
+    if (e.ctrlKey || e.metaKey) return toggleChosen(name);
+    if (e.shiftKey && chosenAnchor) {
+      const order = [...boneNodes.values()].filter((n) => !n.row.hidden).map((n) => n.bone.name);
+      let a = order.indexOf(chosenAnchor);
+      let z = order.indexOf(name);
+      if (a >= 0 && z >= 0) {
+        if (a > z) [a, z] = [z, a];
+        return setChosen([...chosenNames, ...order.slice(a, z + 1)]);
+      }
+    }
+    chosenAnchor = name;
+    setChosen([name]);
+    selectBone(name);
+  };
+  /** A bone's parent and children that are bones of the rig. */
+  const neighbours = (n: string): string[] => {
+    const b = boneByName(n);
+    if (!b) return [];
+    const up = b.parent && (b.parent as THREE.Bone).isBone && b.parent.name ? [b.parent.name] : [];
+    return [...up, ...b.children.filter((c) => (c as THREE.Bone).isBone && c.name).map((c) => c.name)];
+  };
+  const grow = () => setChosen([...chosenNames, ...[...chosenNames].flatMap(neighbours)]);
+  const shrink = () => setChosen([...chosenNames].filter((n) => neighbours(n).every((m) => chosenNames.has(m))));
+  const addChildren = () => {
+    const out = new Set(chosenNames);
+    for (const n of chosenNames) boneByName(n)?.traverse((o) => (o as THREE.Bone).isBone && o.name && out.add(o.name));
+    setChosen(out);
+  };
+  groupList.addEventListener("change", () => {
+    const g = rigGroups[groupList.value];
+    groupList.value = "";
+    if (g) setChosen(g);
+  });
+  setChosen([]);
   markBone = (name) => {
     markedBone = name;
     // The bone selected in the view: its parents opened so its row shows, lit and in sight.

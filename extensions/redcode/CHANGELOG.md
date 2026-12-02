@@ -7,6 +7,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 **New**
 
 - **Hand poses from the game:** with a hand grabbed on a made clip's timeline, **Pose** picks one of the game's own hands (Fist, Relaxed, Open or Phone grip, read from your game) and **Amount** turns the hand toward it at the time marker. **Wrist** takes the pose's wrist turn too.
+- **Choosing bones** in the Bones tab: a click chooses a bone, Ctrl+click adds or takes one out (on a joint in the view too), Shift+click chooses a range, and **Group…**, **Grow**, **Shrink**, **Children**, **Only** and **Clear** shape the choice. Chosen bones are lit yellow in the tree and in the view. On the timeline, a clip can go on the chosen bones alone (**On N chosen bones** when adding it, or a block's **On** list), such as a game clip's fist on just the hand.
 
 **Changed**
 

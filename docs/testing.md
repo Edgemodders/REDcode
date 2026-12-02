@@ -40,6 +40,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 not run |
+| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | Not run (CB1 to CB10) |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -831,6 +832,25 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip open in its tab (
 | HP6 | Click a finger's middle joint (`RightHandIndex2`). Drag **Curl** right, then left | Right: that finger closes as in the fist, its knuckle included. Left: it opens flat |
 | HP7 | Click the left wrist. **Pose** Phone grip, Amount to the right | The status line: the game has no phone grip for the left hand; nothing changes |
 | HP8 | **Apply**; optionally, in the game with EDGEanim, play the clip on V | The posed hand plays as in the view |
+
+## Choosing bones (TL10)
+
+Built 2026-12-02 ([design](design/animation-timeline.html#choosing-bones-draft-the-owners-decisions-below)): chosen bones in the Bones tab and the view, and the timeline using them. Type checks, the build and the unit checks (100) pass. **Not run:** in VS Code.
+
+By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hands_vw` or `wave_v`), the timeline shown, the **Bones** tab open.
+
+| Step | Do | Expected |
+|---|---|---|
+| CB1 | Click **RightHand** in the tree | Its row lit yellow, "1 chosen" at the right, a bold yellow dot on the wrist in the view, and the wrist grabbed with its handles, as before |
+| CB2 | **Children** | Every finger bone of the right hand chosen too (the tree opens under the hand on a click of its arrow): "20 chosen", a yellow dot on each joint |
+| CB3 | **Only** | The body see-through, only the hand's dots shown; **Only** again: everything back |
+| CB4 | **Shrink**, then **Grow** twice | Shrink takes the wrist away (19); Grow puts it back and adds the forearm (21) |
+| CB5 | Ctrl+click **RightHandIndex3** in the tree; then Ctrl+click a joint of the left hand in the view | The index tip out of the choice, then the left joint in it. The grabbed bone does not change |
+| CB6 | **Clear**; click **LeftArm**, Shift+click **LeftHandPinky3** further down | Every row between them chosen |
+| CB7 | **Group…** Right hand | The right hand's 20 bones chosen |
+| CB8 | Timeline **Add…** Animation: a game clip…, find `fist` (or type `base\animations\ui\photomode\photomode__male__action.anims`, `action_hook_punch`) | The form has **On 20 chosen bones**, ticked. **Add**: a block on a new track; only the hand closes, the body keeps the clip's motion |
+| CB9 | Click that block; in its bar, open **On** | "20 bones, as given", the groups, and no chosen entry (they are the same). Choose a group, then **Group…** Left hand in the tab: **On** offers "20 chosen bones"; pick it and the block plays on the left hand |
+| CB10 | **Apply** | The clip rebuilds with the hand as shown |
 
 ## Animation Timeline TL2 to TL4
 
