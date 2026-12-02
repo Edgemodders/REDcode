@@ -853,9 +853,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const chain = t.isChain(bone);
     const hand = handOf(bone);
     const curls: HTMLElement[] = [];
-    if (hand && t.profile()?.kind === "person") {
-      if (hand.finger) curls.push(curlSlider("Curl", `Curl: bend the ${hand.finger.toLowerCase()} toward the palm (right) or open it (left), every joint of it together`, hand.side, [hand.finger]));
-      curls.push(curlSlider("Fist", "Fist: bend every finger and the thumb toward the palm (right) or open the hand (left)", hand.side, FingerNames));
+    if (hand && t.profile()?.kind === "person" && source.edit?.handPose) {
+      // TL10: Curl and the hand poses go toward the game's own hands (docs/design/animation-timeline.md, Hand poses).
+      for (const id of ["fist", "open", handPoseId]) void loadHandPose(id, hand.side);
+      if (hand.finger) curls.push(curlSlider("Curl", `Curl: the ${hand.finger.toLowerCase()} toward the game's fist (right) or open (left), every joint of it together`, hand.side, [hand.finger]));
+      curls.push(...handPoseControls(hand.side));
     }
     grabBox.replaceChildren(
       el("span", "animgrabname", bone),
@@ -866,66 +868,80 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     );
   };
 
-  // ---- Curl and Fist (the owner, 2026-11-26): a finger's joints, or the whole hand's, bent toward the palm at once ----
-  const FingerNames = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
-  /**
-   * How far each joint bends at full curl, in degrees, on top of the pose shown: the thumb less than the fingers. Checked
-   * on man_base's rig from its relaxed rest pose (2026-11-26): the index tip comes back to the knuckle, tucked in.
-   */
-  const MaxBend: Record<string, number[]> = { Thumb: [30, 50, 40], other: [70, 90, 60] };
+  // ---- Curl and the hand poses (TL10, docs/design/animation-timeline.md, Hand poses) ----
+  // The game's own hands, read from the modder's game through the host (only references ship): each slider turns
+  // the joints from the pose shown toward the game's pose, the thumb's base (InHandThumb) among them. They replace
+  // the bends by hand of 2026-11-26, which turned the thumb outward and the middle joints too little (the owner's R4).
   /** The hand a bone belongs to, and its finger: LeftHand, RightHandIndex2, RightInHandPinky. */
   const handOf = (bone: string): { side: "Left" | "Right"; finger: string | null } | null => {
     const m = /^(Left|Right)(?:Hand|InHand)(Thumb|Index|Middle|Ring|Pinky)?(?:\d*)$/.exec(bone);
     return m ? { side: m[1] as "Left" | "Right", finger: m[2] ?? null } : null;
   };
-  const jointsOf = (side: string, finger: string) => [1, 2, 3].map((n) => boneNamed(`${side}Hand${finger}${n}`)).filter((x): x is THREE.Bone => !!x);
-  type CurlJoint = { bone: THREE.Bone; base: THREE.Quaternion; axis: THREE.Vector3; max: number };
-  /**
-   * Each joint's bend: the palm faces along the hand's forward (wrist to middle knuckle) crossed with its width
-   * (index to pinky knuckle), the order set by the side; a joint bends about its own direction crossed with that,
-   * so a positive turn takes the fingertip toward the palm. The axis is kept in the joint's own frame, from the
-   * pose at the playhead, so the turn is that pose and the bend.
-   */
-  const curlPlan = (side: "Left" | "Right", fingers: string[]): CurlJoint[] => {
-    const hand = boneNamed(`${side}Hand`);
-    const index1 = boneNamed(`${side}HandIndex1`);
-    const pinky1 = boneNamed(`${side}HandPinky1`);
-    const middle1 = boneNamed(`${side}HandMiddle1`);
-    if (!hand || !index1 || !pinky1 || !middle1) return [];
-    hand.updateWorldMatrix(true, true);
-    const at = (b: THREE.Object3D) => b.getWorldPosition(new THREE.Vector3());
-    const width = at(pinky1).sub(at(index1)).normalize();
-    const forward = at(middle1).sub(at(hand)).normalize();
-    const palm = (side === "Right" ? forward.clone().cross(width) : width.clone().cross(forward)).normalize();
+  const HandPoseList: [string, string][] = [["fist", "Fist"], ["relaxed", "Relaxed"], ["open", "Open"], ["phone", "Phone grip"]];
+  /** The pose the Pose list shows, and whether it takes the wrist's turn too. */
+  let handPoseId = "fist";
+  let withWrist = false;
+  /** Each pose's turns per hand, as the host read them: bone name to local rotation. */
+  const handPoseCache = new Map<string, Promise<Record<string, number[]> | null>>();
+  const loadedHandPose = new Map<string, Record<string, number[]> | null>();
+  const loadHandPose = (id: string, side: "Left" | "Right") => {
+    const key = `${id}:${side}`;
+    let p = handPoseCache.get(key);
+    if (!p) {
+      p = source.edit!.handPose!(id, side).then(
+        (r) => r.bones,
+        () => null,
+      );
+      handPoseCache.set(key, p);
+      void p.then((b) => loadedHandPose.set(key, b));
+    }
+    return p;
+  };
+  /** A finger's bones: its InHand bone and its joints; the thumb's base turns with it as in the game's fist. */
+  const fingerBones = (side: string, finger: string) =>
+    [`${side}InHand${finger}`, ...[1, 2, 3].map((n) => `${side}Hand${finger}${n}`)].map(boneNamed).filter((x): x is THREE.Bone => !!x);
+  const FingerNames = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+  /** Each bone of a slider: where it starts (the pose shown), where it goes at 1 and, for Curl, at -1. */
+  type CurlJoint = { bone: THREE.Bone; base: THREE.Quaternion; to: THREE.Quaternion; back?: THREE.Quaternion };
+  const quat = (q: number[] | undefined) => (q ? new THREE.Quaternion(q[0], q[1], q[2], q[3]) : undefined);
+  /** The plan for a slider, or null while a pose is still being read (or the game has none for this hand). */
+  const curlPlan = (side: "Left" | "Right", key: string): CurlJoint[] | null => {
+    const [kind, arg] = key.split("|");
     const plan: CurlJoint[] = [];
-    for (const finger of fingers) {
-      const joints = jointsOf(side, finger);
-      joints.forEach((j, i) => {
-        const next = joints[i + 1];
-        const dir = next ? at(next).sub(at(j)) : i > 0 ? at(j).sub(at(joints[i - 1])) : forward.clone();
-        const axisWorld = dir.normalize().cross(palm);
-        if (axisWorld.lengthSq() < 1e-8) return;
-        axisWorld.normalize();
-        const axis = axisWorld.applyQuaternion(j.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize();
-        const max = ((MaxBend[finger] ?? MaxBend.other)[i] * Math.PI) / 180;
-        plan.push({ bone: j, base: j.quaternion.clone(), axis, max });
-      });
+    if (kind === "curl") {
+      const fist = loadedHandPose.get(`fist:${side}`);
+      const open = loadedHandPose.get(`open:${side}`);
+      if (!fist) return null;
+      for (const b of fingerBones(side, arg)) {
+        const to = quat(fist[b.name]);
+        if (to) plan.push({ bone: b, base: b.quaternion.clone(), to, back: quat(open?.[b.name]) });
+      }
+      return plan;
+    }
+    const pose = loadedHandPose.get(`${arg}:${side}`);
+    if (!pose) return null;
+    for (const [name, q] of Object.entries(pose)) {
+      if (name === `${side}Hand` && !withWrist) continue;
+      const b = boneNamed(name);
+      if (b) plan.push({ bone: b, base: b.quaternion.clone(), to: quat(q)! });
     }
     return plan;
   };
-  /** A slider's own bend: the pose it started from, kept while the same slider stays at the same moment. */
+  /** The turn of a plan's bone at a slider's value: toward `to` above 0, toward `back` below (where it has one). */
+  const curlAt = (p: CurlJoint, v: number) => (v >= 0 ? p.base.clone().slerp(p.to, v) : p.back ? p.base.clone().slerp(p.back, -v) : p.base.clone());
+  /** A slider's own turn: the pose it started from, kept while the same slider stays at the same moment. */
   let curl: { key: string; time: number; plan: CurlJoint[]; value: number } | null = null;
   let curling = false;
   /**
-   * The kept bend still holds: same slider, same moment, and the joints still in that bend. An Undo or another edit
-   * puts them elsewhere, and the slider starts again at 0 (EDGEweb's R4: Fist showed 0.93 after its Undo).
+   * The kept turn still holds: same slider, same moment, and the joints still where it put them. An Undo or another
+   * edit puts them elsewhere, and the slider starts again at 0 (EDGEweb's R4: Fist showed 0.93 after its Undo).
    */
   const curlHolds = (key: string, time: number) =>
     !!curl &&
     curl.key === key &&
     curl.time === time &&
     // 0.01 rad: the pose comes back sampled at the timeline's frames; an Undo moves the joints tens of degrees.
-    curl.plan.every((p) => p.bone.quaternion.angleTo(p.base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(p.axis, curl!.value * p.max))) < 0.01);
+    curl.plan.every((p) => p.bone.quaternion.angleTo(curlAt(p, curl!.value)) < 0.01);
   refreshCurls = () => {
     if (curling) return;
     const time = Math.round((action?.time ?? 0) * 1000) / 1000;
@@ -933,23 +949,35 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       input.value = curlHolds(input.dataset.curl!, time) ? String(curl!.value) : "0";
     }
   };
-  const curlSlider = (label: string, title: string, side: "Left" | "Right", fingers: string[]) => {
-    const key = `${side}:${fingers.join(",")}`;
+  /** A slider that turns a plan's bones from the pose shown: Curl on one finger (-1 to 1), or Amount toward a pose. */
+  const curlSlider = (label: string, title: string, side: "Left" | "Right", fingers: string[] | null, min = -1) => {
+    const keyNow = () => (fingers ? `curl|${fingers.join(",")}|${side}` : `pose|${handPoseId}|${side}|${withWrist ? "wrist" : ""}`);
     const box = el("label", "animcurl");
     box.title = title;
     const input = el("input");
     input.type = "range";
-    input.dataset.curl = key;
-    input.min = "-0.3";
+    input.dataset.curl = keyNow();
+    input.min = String(min);
     input.max = "1";
     input.step = "0.01";
     const now = () => Math.round((action?.time ?? 0) * 1000) / 1000;
-    input.value = curlHolds(key, now()) ? String(curl!.value) : "0";
+    input.value = curlHolds(keyNow(), now()) ? String(curl!.value) : "0";
     input.addEventListener("input", () => {
       if (!timeline) return;
       if (!curling) {
-        // A new slider or another moment: the bend starts again from the pose now shown.
-        const c = curlHolds(key, now()) ? curl! : (curl = { key, time: now(), plan: curlPlan(side, fingers), value: 0 });
+        const key = keyNow();
+        input.dataset.curl = key;
+        // A new slider or another moment: the turn starts again from the pose now shown.
+        let c = curlHolds(key, now()) ? curl : null;
+        if (!c) {
+          const plan = curlPlan(side, fingers ? `curl|${fingers[0]}` : `pose|${handPoseId}`);
+          if (!plan) {
+            input.value = "0";
+            source.say?.(loadedHandPose.get(fingers ? `fist:${side}` : `${handPoseId}:${side}`) === null ? `The game has no ${fingers ? "fist" : HandPoseList.find((x) => x[0] === handPoseId)?.[1].toLowerCase()} for the ${side.toLowerCase()} hand` : "Reading the hand pose from the game: try again in a moment");
+            return;
+          }
+          c = curl = { key, time: now(), plan, value: 0 };
+        }
         if (!c.plan.length) return;
         setPlaying(false);
         timeline.poseStart(c.plan.map((p) => p.bone.name));
@@ -958,7 +986,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const v = Number(input.value);
       curl!.value = v;
       const turns: Record<string, number[]> = {};
-      for (const p of curl!.plan) turns[p.bone.name] = p.base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(p.axis, v * p.max)).toArray();
+      for (const p of curl!.plan) turns[p.bone.name] = curlAt(p, v).toArray();
       timeline.poseSet(turns);
     });
     input.addEventListener("change", () => {
@@ -968,6 +996,35 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     });
     box.append(document.createTextNode(label), input);
     return box;
+  };
+  /** The Pose list, its Amount and Wrist, for a grabbed hand (TL10). */
+  const handPoseControls = (side: "Left" | "Right"): HTMLElement[] => {
+    const select = el("select", "animposelist");
+    select.title = "Pose: a hand from the game's own clips, read from your game. Amount turns the hand toward it";
+    for (const [id, label] of HandPoseList) {
+      const o = el("option", "", label);
+      o.value = id;
+      select.appendChild(o);
+    }
+    select.value = handPoseId;
+    const amount = curlSlider("Amount", "Amount: from the hand as it is (left) to the pose (right), at the time marker", side, null, 0);
+    select.addEventListener("change", () => {
+      handPoseId = select.value;
+      void loadHandPose(handPoseId, side);
+      const input = amount.querySelector("input")!;
+      input.value = "0";
+    });
+    const wrist = el("label", "animcurl");
+    wrist.title = "Wrist: take the pose's wrist turn too (a phone grip may need it); off, the arm's motion keeps the wrist";
+    const check = el("input");
+    check.type = "checkbox";
+    check.checked = withWrist;
+    check.addEventListener("change", () => {
+      withWrist = check.checked;
+      amount.querySelector("input")!.value = "0";
+    });
+    wrist.append(check, document.createTextNode("Wrist"));
+    return [select, amount, wrist];
   };
   // The grabbed bone's handles (TL4): three.js's TransformControls on a stand-in that sits on the bone.
   let handles: TransformControls | undefined;

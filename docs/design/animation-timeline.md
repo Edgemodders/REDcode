@@ -280,6 +280,21 @@ The [Animation Editor's](animation-editor.html) AE4 spike, asked by the owner on
 - **Not known until the probe:** a clean phone grip and a good relaxed hand on the woman's clips. Any the game lacks are posed once with Curl and saved as poses. Holding the phone itself is TL8: the grip only shapes the hand.
 - **Checked by:** anim-core's check (a held pose matches its game clip's moment within 0.1 degree), then a hand test on `hands_vw`: Relaxed held over the whole clip, then Phone grip, played on V in the game.
 
+#### The probe and the first part, as built (2026-12-02)
+
+The probe (`tools/probes/hand-poses/probe.mjs`) read every clip of the four photo mode sets per body and the crowd's phone clip, both hands, and measured each finger joint's turn from the rest pose:
+
+| Found | |
+|---|---|
+| The photo mode sets hold the game's preset hands | The same turns in the man's and the woman's sets (0.03 degrees apart at most); many clips share one preset |
+| **Fist** | One preset, `action_hook_punch` (frame 0) holds it on both hands: the middle finger 76, 66 and 67 degrees, the thumb 24 and 67, and the thumb's base (`InHandThumb`) 44. Today's Curl never turned `InHandThumb`, which is why its thumb went outward (R4) |
+| **Relaxed** | Right: `idle_posing_02`; left: `action__handgun` (the index 58 to the pinky 91, summed over its joints) |
+| **Open** | Right: `idle_cigarette_03`; left: `idle_stand_01` |
+| **Phone grip** | The crowd's phone clip at 13 s, the right hand (the index more bent than the others, round the phone). None for the left |
+| **Point** | None: the best still bends the index 60 to 100 degrees. Posed with Curl and saved, when Save as hand pose comes |
+
+Built (hand test pending, `docs/testing.md` Hand poses): anim-core's `handPoses.ts` (the references, `handBones`, `handBodyOf`, `readHandPose`, which exports the set once into the game cache and reads the 19 hand bones and the wrist at the moment); the host's `animsHandPose` (`AnimMaker.handPose`, the made clip's body); in the grabbed hand's corner, **Pose** (Fist, Relaxed, Open, Phone grip), **Amount** (0 to 1, from the hand as shown to the pose) and **Wrist**, and **Curl** on a grabbed finger now turns that finger and its `InHand` bone toward the game's fist (right) or the game's open hand (left). They set keys at the playhead through the timeline's grab, as before. anim-core's `npm run check:hands` passes: every pose read for both bodies and hands, the fist's angles as measured, and a fist held by a move on the 19 bones plays the game's moment within 0.023 degree over the move. Not built yet: the held pose over a stretch (paste), Save as hand pose, the MCP `pose` step, choosing bones and copy and paste.
+
 ## Built on what exists
 
 | Part | From |

@@ -52,6 +52,8 @@ export interface EditApi {
   blender?(): Promise<boolean>;
   /** The Animation Timeline (TL2): the clip as made (no source), or an animation block's clip, as a one-clip .glb. */
   clip?(source?: LayerSource): Promise<ArrayBuffer>;
+  /** TL10: a hand pose from the game's own clips (fist, relaxed, open, phone) for this clip's body: each hand bone's local turn. */
+  handPose?(pose: string, side: "Left" | "Right"): Promise<{ clip: string; bones: Record<string, number[]> }>;
 }
 
 export interface EditView {

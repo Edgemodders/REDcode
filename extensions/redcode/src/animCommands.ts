@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, clipOnBody, editClip, editSourceGlb, footContacts, IkBones, madeClips, projectAt, readGlb, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, clipOnBody, editClip, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimMaker } from "./cr2wEditor";
 import { gamePathOfUri } from "./gameFs";
@@ -342,6 +342,13 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       if (!m) throw new Error("This file is not a made clip's own set");
       const bytes = await editSourceGlb(asBridge(host.deps.bridge()), projectAt(host.projectDir()!), m.name, source, { cacheDir: host.deps.cacheDir, set: m.set });
       return bytes.toString("base64");
+    },
+    // TL10: a hand pose from the game's own clips, on this made clip's body (the woman's for woman_base and V's female skeleton).
+    handPose: async (file, pose, side) => {
+      const m = madeOf(file);
+      if (!m) throw new Error("This file is not a made clip's own set");
+      const r = await readHandPose(asBridge(host.deps.bridge()), host.deps.cacheDir, pose as HandPoseId, handBodyOf(m.anim.rig), side);
+      return { clip: r.ref.clip, bones: r.bones };
     },
     draft: (file, steps) => {
       const key = path.resolve(file).toLowerCase();

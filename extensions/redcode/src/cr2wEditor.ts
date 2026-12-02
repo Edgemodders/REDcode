@@ -333,6 +333,9 @@ interface Request {
   text?: string;
   /** animsEditClip: an animation block's clip, or none for the clip as made (docs/design/animation-timeline.md, TL2). */
   source?: import("../../../packages/anim-core/src/index").LayerSource | null;
+  /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
+  pose?: string;
+  side?: string;
   /** animsEdit: a made clip's whole list of edit steps (docs/design/animation-editor.md, AE2). */
   steps?: import("../../../packages/anim-core/src/index").EditStep[];
   /** animsMake: what to make (docs/design/animation-tools.md, AT2); replace is the clip the view shows, by name. */
@@ -365,6 +368,8 @@ export interface AnimMaker {
   redo(file: string): Promise<unknown>;
   /** AE5: the clip as it plays now opens in Blender; each save becomes its new starting point. False when Blender was not found. */
   blender(file: string): Promise<boolean>;
+  /** TL10: a hand pose from the game's own clips for this made clip's body: each hand bone's local turn, the wrist's included. */
+  handPose(file: string, pose: string, side: "Left" | "Right"): Promise<{ clip: string; bones: Record<string, number[]> }>;
 }
 
 /** Where the localization table's column widths are kept, for every file. */
@@ -1148,6 +1153,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "animsEditClip":
             if (!this.animMaker || document.gamePath) throw new Error("Only a project's made clip has a timeline");
             return reply(m.id, await this.animMaker.clipBytes(document.uri.fsPath, m.source ?? undefined));
+          case "animsHandPose":
+            // TL10: a hand pose from the game's own clips, read from the modder's game (only references ship).
+            if (!this.animMaker || document.gamePath) throw new Error("Only a project's made clip has a timeline");
+            return reply(m.id, await this.animMaker.handPose(document.uri.fsPath, String(m.pose ?? ""), m.side === "Left" ? "Left" : "Right"));
           case "animsBlender": {
             if (!this.animMaker) throw new Error("Editing clips is not available");
             if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");

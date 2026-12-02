@@ -39,6 +39,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe A](#animation-probe-a) | By hand, in the game | Research | 2026-11-21 | Pass (owner), run 2, once the clips' fallback frames were cleared |
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
+| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 not run |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -811,6 +812,25 @@ Run 2 (owner, 2026-11-22), after Pack and Play of the refitted sets: **pass** ("
 | 15 | The browser bundle has no Node imports |
 
 Run 2026-11-25: **pass, 34 of 34**, after four fixes the first runs found: a one-frame stall at a move's start, relative keys measured from the move's start (a blend before it moved them), the elbow flipping as the arm straightened, and a jump test that took a fast start for a jump. Also passed the same day: REDcode's unit checks (91) and the type checks of the extension, its webviews and redcode-mcp. AE1's check against the game was not run again (its steps' code moved to `pose.ts` unchanged).
+
+## Hand poses (TL10, first part)
+
+Built 2026-12-02 ([design](design/animation-timeline.html#the-probe-and-the-first-part-as-built-2026-12-02)): the game's own hands, read from your game, in the grabbed hand's corner: **Pose** (Fist, Relaxed, Open, Phone grip), **Amount**, **Wrist**, and **Curl** on a finger toward the game's fist. They replace the bends by hand that R4 found unnatural (the thumb outward, the middle joints stiff).
+
+**Automated:** `npm run check:hands` in `packages/anim-core` (REDbridge and the game, no Uthana): **pass, 23 of 23** (2026-12-02): every pose read for both bodies and both hands it has (the phone grip only on the right); the fist's middle finger 76, 66 and 67 degrees and the thumb's base 44, as the probe measured; the man's and woman's fists 0.033 degrees apart at most; a fist held by a move on the 19 hand bones plays the game's moment within 0.023 degree over the move, the hand before it and the other hand untouched. Also: the extension's type checks, its unit checks (100) and anim-core's timeline check. **Not run:** in VS Code.
+
+By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip open in its tab (`hands_vw` or `wave_v`), the timeline under the view.
+
+| Step | Do | Expected |
+|---|---|---|
+| HP1 | Click the right wrist's joint in the view (or **RightHand** in the Bones tab) | The corner shows **Pose** (Fist), **Amount**, **Wrist** beside Move, Turn and Let Go |
+| HP2 | Drag **Amount** to the right end | The first time, a moment while REDcode reads the pose from your game (try again if it says so); then the hand closes into the game's fist: the thumb tucked across the fingers, the middle joints well bent, as in a punch. The arm is unchanged. A key at the time marker |
+| HP3 | The timeline's **Undo** | The hand as before, and Amount back at 0 |
+| HP4 | **Pose** Relaxed, then Amount to the right; the same with Open, then Phone grip (Undo between) | Relaxed: fingers loosely curled, more toward the little finger. Open: a flat hand. Phone grip: a hand round a phone, the index more bent |
+| HP5 | Tick **Wrist**, Phone grip, Amount to the right | The wrist turns too, as the crowd's phone clip holds it |
+| HP6 | Click a finger's middle joint (`RightHandIndex2`). Drag **Curl** right, then left | Right: that finger closes as in the fist, its knuckle included. Left: it opens flat |
+| HP7 | Click the left wrist. **Pose** Phone grip, Amount to the right | The status line: the game has no phone grip for the left hand; nothing changes |
+| HP8 | **Apply**; optionally, in the game with EDGEanim, play the clip on V | The posed hand plays as in the view |
 
 ## Animation Timeline TL2 to TL4
 
