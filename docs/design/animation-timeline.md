@@ -4,7 +4,7 @@ title: Animation Timeline
 
 # Animation Timeline: blocks on tracks, posed by hand
 
-Draft 0.4, **agreed with the owner on 2026-11-25**: three kinds of block (animation, move, blend), a block starts from **what shows through** before it, a move ends on its last pose with no implied return, **blends** carry one pose into the next, a new move comes with a blend after it, and the clip ends at the last block (the owner's design, with the recommendations under Decisions). Draft 0.3 (2026-11-25) took **EDGEwave's mix** look and lane behaviour in place of EDGEdir's; draft 0.2 (agreed 2026-11-24) had implied entry and exit keys, which 0.4 replaces. Details may change in testing. **TL1 to TL4 are built (2026-11-25)**: [TL1 as built](#tl1-as-built-2026-11-25), [TL2 to TL4 as built](#tl2-to-tl4-as-built-2026-11-25); TL4's hand test is pending, and the rest is not built. It does not hold up the next release. It grows the [Animation Editor](animation-editor.html): AE1 and AE2 are its steps and its first panel. Its goal is [The Speaking Scene](speaking-scene.html) (the owner, 2026-11-25): a character's body, head and lip sync with the voice, together, which TL6 brings into the timeline.
+Draft 0.5, **proposed to the owner on 2026-12-02** (not agreed): [the phone scene](#the-phone-scene-the-owner-2026-12-02) as the goal of the next timeline work, and [copy and paste](#copy-and-paste-proposed-2026-12-02) with [hand poses](#hand-poses-ae4-proposed-2026-12-02), decisions 11 to 14. Draft 0.4, **agreed with the owner on 2026-11-25**: three kinds of block (animation, move, blend), a block starts from **what shows through** before it, a move ends on its last pose with no implied return, **blends** carry one pose into the next, a new move comes with a blend after it, and the clip ends at the last block (the owner's design, with the recommendations under Decisions). Draft 0.3 (2026-11-25) took **EDGEwave's mix** look and lane behaviour in place of EDGEdir's; draft 0.2 (agreed 2026-11-24) had implied entry and exit keys, which 0.4 replaces. Details may change in testing. **TL1 to TL4 are built (2026-11-25)**: [TL1 as built](#tl1-as-built-2026-11-25), [TL2 to TL4 as built](#tl2-to-tl4-as-built-2026-11-25); TL4's hand test is pending, and the rest is not built. It does not hold up the next release. It grows the [Animation Editor](animation-editor.html): AE1 and AE2 are its steps and its first panel. Its goal is [The Speaking Scene](speaking-scene.html) (the owner, 2026-11-25): a character's body, head and lip sync with the voice, together, which TL6 brings into the timeline.
 
 ## What the owner asked for
 
@@ -218,7 +218,47 @@ The owner's aim: work on part of the body (a hand closing into a fist) by pickin
 - Using it: **Lay a clip on these bones** (Add, an animation, played on the selection), and **On: the selected bones** in a block's bar.
 - **Uthana:** it cannot make a motion for one body part (its documentation), so **Make for these bones** generates the whole body and keeps the selected bones. Whether its fingers move in any detail is unverified: one paid generation answers it, asked of the owner first.
 
-Decisions for the owner: (1) selection lives in the Bones tab, and Ctrl+click on joints; (2) the buttons as above; (3) Only as a see-through body with the selected bones bold; (4) Uthana for a hand: generate the whole body and keep the selection, after the one paid probe. *Recommended*, each.
+Decisions for the owner: (1) selection lives in the Bones tab, and Ctrl+click on joints; (2) the buttons as above; (3) Only as a see-through body with the selected bones bold; (4) Uthana for a hand: generate the whole body and keep the selection, after the one paid probe. *Recommended*, each. Not built: the **On** list offers only the named groups (`leftHand`, `rightFingers` and the rest, `packages/anim-core/src/pose.ts`).
+
+## The phone scene (the owner, 2026-12-02)
+
+The goal this part of the timeline works towards, as [The Speaking Scene](speaking-scene.html) is TL6's: **in the owner's EDGEmobile mod Chooms, V takes out a smartphone and looks down at it in their hand**, in first person. It needs V's arms and hands to look right, the phone in the hand and V's view looking down at it. Requests from other tools that serve it should name it.
+
+| # | Step | Needs | State |
+|---|---|---|---|
+| 1 | A clip for V, made or from the game, played on V in the game | AT4 ([Clips for V](../testing.html#clips-for-v-at4-redcodes-side)), the Animation Tools pack, REDnode's `world.useWorkspot("player")` | **Works** (the owner, 2026-12-01: `wave_v` and `hands_vw` played on V, the view straight ahead, both arms in REDcode's view) |
+| 2 | Relaxed, natural hands: Uthana's fingers come out stiff and crooked | [Copy and paste](#copy-and-paste-proposed-2026-12-02) of a game clip's hand, [hand poses](#hand-poses-ae4-proposed-2026-12-02), choosing bones (above) | Proposed. Today: **Use** and **On** a hand group, by hand ([Choosing bones](#choosing-bones-and-finding-and-using-game-clips-the-owner-2026-11-26)) |
+| 3 | The phone in V's hand from the moment it is taken out | TL8, the prop lane (REDcode #41) | Asked, not agreed |
+| 4 | V's view looking down at the phone | TL9, V's camera lane (REDcode #40), and a first person view in REDcode's animation view | Asked, not agreed |
+| 5 | Arms only, if the game takes a phone clip as V's first person arms over the body (as weapons do) | Arms-only clips ([Animation Tools](animation-tools.html), the owner's note of 2026-12-01) | Noted; whether the phone needs it is open |
+
+Proposed order, after the next release: step 2 (choosing bones, copy and paste, the hand pose probe), then step 4 (the first person view and the camera lane, since the look down is the scene), then step 3, then step 5 if the probe of the game's own phone clips says so.
+
+### Copy and paste (proposed 2026-12-02)
+
+The owner's simple flow: open a game clip, select the hand, Ctrl+C, go to the made clip, Ctrl+V, and move it where it is needed on the timeline, the bones matched by name. The owner noted that copying bones and copying a clip are different things. So **what was selected last decides what Ctrl+C copies**, and the status line says what was taken:
+
+| Selected at Ctrl+C | Copied | Ctrl+V puts at the playhead |
+|---|---|---|
+| A block on the timeline | The block: its clip, stretch, bones, mode and weight | The same block on a free track (built: TL3, inside one timeline) |
+| Bones only, in the 3D view or the Bones tab | Their **pose** at the playhead: a still | A **held pose** on those bones: a move with one key held to its end, a blend in and out, its length dragged to cover any stretch |
+| Bones and a range on the ruler | Those bones' **motion** over the range | An **animation block** of the source clip, `from` the range's start, its length, `bones` the selection |
+
+- The status line names it: "Copied: a pose of RightHand and 19 bones below, at 1.20 s, from idle__fists"; "Copied: block wave_v, 2.4 s, on rightHand".
+- When a block and bones are both selected, the place clicked last decides (the track area, or the 3D view and Bones tab).
+- A click on `RightHand` in the Bones tab with **Children** (above) takes the whole hand; Ctrl+click adds or takes out one bone.
+- The copy is kept by the host, not one page: copy in a game clip's own tab (no timeline there), paste on a made clip's timeline in another.
+- Paste matches bones by name. Bones the target's rig lacks are left out and named ("3 bones not on this rig"). From an NPC's clip to a clip for V is the case to watch: V's rigs share man_base's 71 body bones by name (Probe E), unverified for every finger.
+- A pose in the record is a move with one key on each bone (`{ step: "move", on: { bones }, keys: [{ at: 0, bones: {...} }] }`); the motion is today's animation block with `bones`. Nothing new in the record.
+- MCP: `anim_edit`'s steps already take both; no new tool.
+
+### Hand poses (AE4, proposed 2026-12-02)
+
+The [Animation Editor's](animation-editor.html) AE4 spike, asked by the owner on 2026-12-01: find the game clips with good hands, and offer them as poses in one click.
+
+- **Probe:** search the clip index for hand poses on man_base, woman_base and V's two rigs: relaxed, fist, open, pointing, and **holding a phone** (the crowd's phone clips, and V's own phone clips if any). Already found: the photo mode sets' one-frame `idle__fists` and `idle___fist_in_hand`. Measure each pose's finger turns, so a list can be checked against REDcode's view, and play the best on V in the game.
+- **Then:** a **Hand pose** list in the Bones tab (Relaxed, Fist, Phone grip, …) that pastes a held pose on the chosen hand at the playhead, as the copy and paste above does, named after the game clip it comes from.
+- **Checked by:** a hand test on `hands_vw`: the relaxed right hand held over the whole clip, then the phone grip, played on V in the game.
 
 ## Built on what exists
 
@@ -243,7 +283,8 @@ Decisions for the owner: (1) selection lives in the Bones tab, and Ctrl+click on
 | **TL6** | [A line on the timeline](#a-line-on-the-timeline-tl6): the Line lane, the head on the body with the face moving to the voice, Open in Lip Sync. Needs TL1 to TL4 and Lip Sync L2 | The check on the head's bones first, then a hand test: Judy walks, gestures and speaks a made line |
 | **TL7** | Any rig (REDcode #37, from EDGEfab's F7a animated props, 2026-11-26): a prop's mesh drawn on its rig from a GLB skin; rigs beyond `man_base` and `woman_base` passed by path through anim-core and the `anim_*` tools; a clip from nothing (the rest pose for a chosen length as the clip as made); `REDcodeApi.openAnimationEditor({ rig, mesh, clip? })`. The `.rig` the game needs comes from REDbridge (#14's rig import from the same GLB), found by its skin GLB at the same path under `source/raw`. Timed before EDGEfab's F7a; a short design section first | A test prop from EDGEfab: a part turning on its bone, applied and played in the game |
 | **TL8** (asked, not agreed) | [A prop lane](#asked-a-prop-lane-and-vs-camera-redcode-40-and-41) (REDcode #41): the clip's `animAnimEvent_WorkspotItem` events as marks, added, moved and removed | anim-core's check on a game clip's events kept through Apply, then the phone in V's hand in the game |
-| **TL9** (asked, not agreed) | [V's camera lane](#asked-a-prop-lane-and-vs-camera-redcode-40-and-41) (REDcode #40): where V looks, keyed or copied from a game clip, drawn in the 3D view | The view looking down at the hand in the game |
+| **TL9** (asked, not agreed) | [V's camera lane](#asked-a-prop-lane-and-vs-camera-redcode-40-and-41) (REDcode #40): where V looks, keyed or copied from a game clip, drawn in the 3D view, with a first person view in REDcode (the owner, 2026-12-01) | The view looking down at the hand in the game |
+| **TL10** (proposed 2026-12-02) | Hands for [the phone scene](#the-phone-scene-the-owner-2026-12-02): choosing bones, [copy and paste](#copy-and-paste-proposed-2026-12-02) across clips, the [hand pose](#hand-poses-ae4-proposed-2026-12-02) probe and list (the editor's AE4) | anim-core's check (a pasted pose holds within 0.1 degree; a pasted motion is the source's frames on those bones only), then a hand test on `hands_vw` played on V in the game |
 
 ## Asked: a prop lane and V's camera (REDcode #40 and #41)
 
@@ -293,3 +334,7 @@ The camera lane is TL9's. The head is a body bone, so its lane could be moves on
 | 8 | The base animation (2026-11-25) | **A block like any other** on the bottom track: cut, moved or left out; a timeline can start empty |
 | 9 | A blend after a new move (2026-11-25) | **Yes, automatically**: 0.5 s Smooth, an ordinary block |
 | 10 | The clip's length (2026-11-25) | **The end of the last block**, with an end marker that can be dragged |
+| 11 | What Ctrl+C copies (proposed 2026-12-02) | *Recommended:* **what was selected last**: a block copies the block; bones copy a pose; bones with a range copy their motion. The status line says which |
+| 12 | A pasted pose (proposed 2026-12-02) | *Recommended:* **held** from the playhead, with a blend in and out, its length dragged like any block |
+| 13 | Where a copy can be pasted (proposed 2026-12-02) | *Recommended:* **any clip in REDcode**, the copy kept by the host, matched by bone name, missing bones named |
+| 14 | The order after the release (proposed 2026-12-02) | *Recommended:* **TL10** (hands), then **TL9** (the first person view and camera lane), then **TL8** (the phone in the hand), then arms-only clips if the phone needs them |
