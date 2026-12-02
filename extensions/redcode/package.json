@@ -456,7 +456,7 @@
       },
       {
         "command": "redcode.anims.generate",
-        "title": "Generate an Animation with Uthana",
+        "title": "Generate an Animation from Words",
         "category": "REDcode",
         "icon": "$(sparkle)"
       },

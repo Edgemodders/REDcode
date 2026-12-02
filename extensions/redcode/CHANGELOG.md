@@ -10,6 +10,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- The command **Generate an Animation with Uthana** is now **Generate an Animation from Words**.
 - **Curl** on a grabbed finger now closes it as the game's own fist does, its knuckle included, and opens it as the game's open hand. The hand-made bends it replaces turned the thumb outward and left the middle joints stiff.
 
 ## 0.10.18 (2026-12-02)
