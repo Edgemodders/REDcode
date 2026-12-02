@@ -61,7 +61,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | 2026-12-02 | **Passes** (the owner, REDnode 0.83.0): H1 to H9 (H5 after the package 0.4.1 fix); R1 passes (the owner, 2026-12-02) |
-| [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-12-02 | **Partly run** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-9 as expected (O2-9 on 2026-12-02, with the per-sector counts); O2-5 and its retest O2-R1 (dark red) pass (the owner, 2026-12-02); the tint is now the modder's choice, a swatch in the tab, retest O2-R2 not run |
+| [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-12-02 | **Passed** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-9 as expected (O2-9 on 2026-12-02, with the per-sector counts); O2-5 and its retest O2-R1 (dark red) pass (the owner, 2026-12-02); the tint is now the modder's choice, a swatch in the tab, and its retest O2-R2 passes (the owner, 2026-12-02) |
 | [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Partly run** (EDGEweb by script): R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked (2,282 in the footprint both nights, no count from before); the search fix it raised, retest RC14-S1 as expected (2026-11-30: "1 thing selected", #502) |
 | [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports); Coarser levels to the end not run |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
@@ -1894,6 +1894,8 @@ Result, EDGEweb's session by script on 2026-11-29 (the same build as the modder'
 | O2-R2.2 | Click the swatch and move the colour around in the picker | The ghosted layer follows the colour as it moves |
 | O2-R2.3 | Pick a colour and close the picker. Close the sector and open another (or the same) one, ghost a layer | The new colour, and **Default Tint** beside the swatch |
 | O2-R2.4 | **Default Tint** | Back to dark red, the button gone; a new sector tab opens with dark red |
+
+**O2-R2 passes** (the owner, 2026-12-02: "works great"). Only the tint changed, so the rest of O2 was not run again. With it, **every step of O2 has passed**.
 
 ## A modder's report: copies, metres, proxies
 
