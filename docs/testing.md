@@ -842,9 +842,9 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hand
 | Step | Do | Expected |
 |---|---|---|
 | CB1 | Click **RightHand** in the tree | Its row lit yellow, "1 chosen" at the right, a bold yellow dot on the wrist in the view, and the wrist grabbed with its handles, as before |
-| CB2 | **Children** | Every finger bone of the right hand chosen too (the tree opens under the hand on a click of its arrow): "20 chosen", a yellow dot on each joint |
+| CB2 | **Children** | Every finger bone of the right hand chosen too (the tree opens under the hand on a click of its arrow): "20 chosen" on a man's or woman's body (more on V's skeleton, whose control bones under the hand count too), a yellow dot on each joint |
 | CB3 | **Only** | The body see-through, only the hand's dots shown; **Only** again: everything back |
-| CB4 | **Shrink**, then **Grow** twice | Shrink takes the wrist away (19); Grow puts it back and adds the forearm (21) |
+| CB4 | **Shrink**, then **Grow** twice | Shrink takes the wrist away (one fewer); Grow puts it back and adds the forearm (one more than at CB2) |
 | CB5 | Ctrl+click **RightHandIndex3** in the tree; then Ctrl+click a joint of the left hand in the view | The index tip out of the choice, then the left joint in it. The grabbed bone does not change |
 | CB6 | **Clear**; click **LeftArm**, Shift+click **LeftHandPinky3** further down | Every row between them chosen |
 | CB7 | **Group…** Right hand | The right hand's 20 bones chosen |
