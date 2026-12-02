@@ -1,5 +1,5 @@
 {
-  "page": null,
+  "page": 39316,
   "upload": {
     "name": "Animation Tools",
     "category": "main",
@@ -7,5 +7,11 @@
     "modManager": true,
     "archivePrevious": true,
     "description": "Animation Tools {version}: make animations from your words with Uthana and play them on a character in front of V. Needs REDnode 0.68.0 or later, Codeware and REDbridge, on game 2.5."
+  },
+  "mod": "14315126036884",
+  "pulled": {
+    "sha256": "fd4cfd17665a9171d18725286c9182a29b713cc48ea07aaea2f2246b415a3eeb",
+    "at": "2026-12-02T14:27:01.112Z",
+    "version": "1.0"
   }
 }
