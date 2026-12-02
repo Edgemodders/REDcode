@@ -1,18 +1,17 @@
 {
-  "page": 39316,
+  "page": 40375,
   "upload": {
     "name": "EDGEanim",
     "category": "main",
     "primary": true,
     "modManager": true,
     "archivePrevious": true,
-    "description": "EDGEanim {version}: make animations from your words with Uthana and play them on a character in front of V. Needs REDnode 0.68.0 or later, Codeware and REDbridge (REDcode installs it), on game 2.5."
+    "description": "EDGEanim {version}: make animations from your words and play them on a character in front of V, or on V. Needs REDnode 0.68.0 or later, Codeware and REDbridge (REDcode installs it), on game 2.5."
   },
-  "mod": "14315126036884",
+  "mod": "14315126037943",
   "pulled": {
-    "sha256": "f025a82a1c929a30e23b8f21bbb4fac39f56a5e9490bbae35875ff514a4b5a7a",
-    "at": "2026-12-02T19:32:30.343Z",
-    "version": "0.1.0"
-  },
-  "file": 8508777
+    "sha256": "e88e9f9149515b2c8b8b2d5c00bc829cf0233541f0d737c25f86055af384ab8a",
+    "at": "2026-12-02T21:13:07.688Z",
+    "version": "1.0"
+  }
 }

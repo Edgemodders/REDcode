@@ -2,7 +2,9 @@
 
 The source of EDGEanim's own Nexus Mods page, beside REDcode's (`nexus/` at the repo root), as EDGEbuilder keeps Remove Doors'. EDGEanim is a REDnode app in this repo (`packs/edgeanim/`, its own version in `pack.json`), released with the release workflow's **EDGEanim** choice: its own GitHub release (tag `edgeanim-v<version>`) and, with **Update Nexus Mods**, its zip, changelog and this description on the page (`npm run release:edgeanim:nexus`).
 
-**The page is https://www.nexusmods.com/cyberpunk2077/mods/39316**, made by the owner on 2026-12-02 and pulled the same day (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/edgeanim/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
+**The page is https://www.nexusmods.com/cyberpunk2077/mods/40375**, made by the owner on 2026-12-02 (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/edgeanim/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
+
+**No AI service by name on Nexus (2026-12-02):** Nexus Mods took the first page, 39316, down the day EDGEanim 0.1.0 was released there, because the description named Uthana and linked it, which Nexus counts as an advertisement. On the page, its form fields, the file's description, the Nexus changelog and the images, say "an AI text-to-motion service" and link the wiki's EDGEanim page, which names it. The app itself and the GitHub docs still name it.
 
 | File | What it is |
 |---|---|
@@ -32,11 +34,11 @@ It uses headless Chrome, as `tools/brand/render.ps1` does; REDnode's Electron `r
 | Mod name | Animation Tools for REDcode (the owner, 2026-12-02: the page's title may keep saying what it is, for searches; the banner, the description and the app carry the name EDGEanim) |
 | Version | From `packs/edgeanim/pack.json`; the release run sets it |
 | Category | Utilities |
-| Brief overview | Make animations from your own words with Uthana and play them on a character in front of V, straight into the running game. A small REDnode app; the clips go into your REDcode project, ready to pack into a mod. (255 characters at most; this is 205) |
+| Brief overview | Make animations from your own words and play them on a character in front of V, or on V, straight into the running game. A small REDnode app; the clips go into your REDcode project, ready to pack into a mod. (255 characters at most; this is 207) |
 | Author | Edgemodders |
 | Language | English |
 | Primary image | `brand/nexus.png`, with the EDGEmodders header added. The banner is already at the top of the description |
-| Requirements | REDnode (note: "0.68.0 or later; 0.78.0 or later for clips on V"), Codeware, REDbridge (REDcode installs it), an Uthana account and key (https://uthana.com) |
+| Requirements | REDnode (note: "0.68.0 or later; 0.78.0 or later for clips on V"), Codeware, REDbridge (REDcode installs it), and, in the notes, "a key for the AI text-to-motion service; see the EDGEanim guide" with the wiki's link. No service name or link |
 | Permissions | MIT, as REDcode |
 | Tags | Utility, Animations |
 

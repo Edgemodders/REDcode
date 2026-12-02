@@ -10,11 +10,14 @@ The first release: make animations from your words with Uthana and play them in 
 
 <!-- nexus
 New: Pick a character, spawn them in front of V, type what they should do and press Generate
-New: Uthana makes the motion on the game's own skeleton; it is swapped into the running game and plays at once
+New: The motion is made from your words on the game's own skeleton, swapped into the running game and played at once
 New: Clips for V on V's own skeleton, played on V in first person (REDnode 0.78.0 or later)
 New: Custom animations lists the clips made for that body, ready to play again or to pack into a mod
-Needs: REDnode 0.68.0 or later, Codeware, REDbridge (REDcode installs it) and an Uthana key, on game 2.5
+Needs: REDnode 0.68.0 or later, Codeware, REDbridge (REDcode installs it) and a motion service key, on game 2.5
 -->
+<!-- The Nexus summary above names no AI service: Nexus Mods took the first page (39316) down on 2026-12-02 for
+     naming one, which it counts as an advertisement. Keep service names off the Nexus page, its files and this
+     summary; the wiki names them. -->
 
 **New**
 
