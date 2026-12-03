@@ -39,8 +39,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe A](#animation-probe-a) | By hand, in the game | Research | 2026-11-21 | Pass (owner), run 2, once the clips' fallback frames were cleared |
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
-| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 not run |
-| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | Not run (CB1 to CB10) |
+| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 run by script (EDGEweb, 2026-12-03), HP4's fix to retest (HP-R1), the looks and HP8's game part are the owner's |
+| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 by script (EDGEweb, 2026-12-03), CB2's helper joints fixed, retests CB-R1 and CB-R2 |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | Not run (RS1 to RS3) |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
@@ -835,6 +835,23 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip open in its tab (
 | HP7 | Click the left wrist. **Pose** Phone grip, Amount to the right | The status line: the game has no phone grip for the left hand; nothing changes |
 | HP8 | **Apply**; optionally, in the game with EDGEanim, play the clip on V | The posed hand plays as in the view |
 
+**Run by script, 2026-12-03** (EDGEweb's session: a scratch build of main at 8166452, the development host, REDbridge 0.21.0, a fresh copy of AnimProbeE, the made clip `man_stands_relaxed_crosses` on the man's rig; no game, no key). Nothing was marked passed: the looks are the owner's.
+- **HP1 to HP3, HP5 to HP7, and HP8's editor part ran as expected.** Undo left the view the same to the pixel. Wrist made the move 20 bones.
+- **HP4:** Relaxed and Open as expected. Phone grip's first drag did nothing, because the pose was still being read; a second drag worked. **Fixed:** Amount is now greyed, "Reading the pose from your game…", until the pose is read. Retest HP-R1 below.
+- **HP8's game part:** not run.
+- **For the owner's eye (described, no verdict):**
+  - Fist, from the back of the hand: three or four thin pointed tips at the lower edge. From behind, it reads as closed.
+  - Open: fingers slightly curled and close together, not clearly flat.
+  - Phone grip: one finger sticks out sideways, the others bent.
+- **Seen on the way:**
+  - A pose keyed at 4.07 s made the 4.97 s clip 5.57 s long with "1 jump": the blend after a new move ran past the end. Undo put it back.
+  - The figure shifts a little when a preview starts (the preview leaves the Steps lane out).
+  - A click on the timeline's Apply or Undo shorter than about 80 ms did nothing while a block's number box had focus.
+
+| Retest | Do | Expected |
+|---|---|---|
+| HP-R1 | On a fresh profile (the pose not read yet), grab the right hand, **Pose** Phone grip | **Amount** greyed for a few seconds, its tooltip "Reading the pose from your game…"; then it works on the first drag |
+
 ## Choosing bones (TL10)
 
 Built 2026-12-02 ([design](design/animation-timeline.html#choosing-bones-draft-the-owners-decisions-below)): chosen bones in the Bones tab and the view, and the timeline using them. Type checks, the build and the unit checks (100) pass. **Not run:** in VS Code.
@@ -853,6 +870,19 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hand
 | CB8 | Timeline **Add…** Animation: a game clip…, find `fist` (or type `base\animations\ui\photomode\photomode__male__action.anims`, `action_hook_punch`) | The form has **On 20 chosen bones**, ticked. **Add**: a block on a new track; only the hand closes, the body keeps the clip's motion |
 | CB9 | Click that block; in its bar, open **On** | "20 bones, as given", the groups, and no chosen entry (they are the same). Choose a group, then **Group…** Left hand in the tab: **On** offers "20 chosen bones"; pick it and the block plays on the left hand |
 | CB10 | **Apply** | The clip rebuilds with the hand as shown |
+
+**Run by script, 2026-12-03** (EDGEweb's session, the same set-up as the hand poses above). Nothing was marked passed: the looks are the owner's.
+- **CB1, CB3, CB6 to CB10 ran as expected.**
+  - CB6: LeftHand's arrow had to be opened first; the rows under it are hidden until then.
+  - CB8: switching the new track off and on changed only the right hand's pixels.
+  - CB10: the rebuilt clip's step 6 reads "Animation action_hook_punch on track 2, 0.41 s".
+- **CB2 differed:** Children gave 37, the hand's 20 bones plus 17 muscle helper joints of the body under it (`r_*_mscl_JNT`). CB4 and CB5 followed those counts. In CB5, Ctrl+click on the left hand in the view took a helper joint, `l_pinky_knuckle_bot_mscl_JNT`.
+- **Fixed:** choosing now takes only the rig's own bones, which a clip moves (Children, Grow, Shift+click, Group, and Ctrl+click in the view, which takes the nearest rig bone). Retests CB-R1 and CB-R2 below.
+
+| Retest | Do | Expected |
+|---|---|---|
+| CB-R1 | CB1, CB2 and CB4 again on a body | "20 chosen" after Children; Shrink 19, Grow 20 then 21 |
+| CB-R2 | Ctrl+click near the left hand's fingers in the view | A finger bone of the rig joins the choice (`LeftHand…`), never a `_mscl_JNT` helper |
 
 ## Animation Timeline TL2 to TL4
 

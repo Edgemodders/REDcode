@@ -366,6 +366,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   animated.traverse((o) => {
     if ((o as THREE.Bone).isBone) bones.push(o as THREE.Bone);
   });
+  /** The rig's own bones, which the clip moves; on a body, its helper joints are not among them. */
+  const rigBoneNames = new Set<string>();
+  root.traverse((o) => {
+    if ((o as THREE.Bone).isBone && o.name) rigBoneNames.add(o.name);
+  });
+  const clipBone = (n: string) => !bodyRoot || rigBoneNames.has(n);
   const lines = new THREE.SkeletonHelper(animated);
   const accent = cssColour("--vscode-textLink-foreground", "#19f3ff");
   (lines.material as THREE.LineBasicMaterial).vertexColors = false;
@@ -1051,12 +1057,29 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       select.appendChild(o);
     }
     select.value = handPoseId;
-    const amount = curlSlider("Amount", "Amount: from the hand as it is (left) to the pose (right), at the time marker", side, null, 0);
+    const amountTitle = "Amount: from the hand as it is (left) to the pose (right), at the time marker";
+    const amount = curlSlider("Amount", amountTitle, side, null, 0);
+    // Amount waits while the pose is read from the game (the phone grip's crowd clip takes a few seconds the first time),
+    // so a drag then is not lost (EDGEweb's HP4, 2026-12-03).
+    const ready = (id: string) => {
+      const input = amount.querySelector("input")!;
+      if (loadedHandPose.has(`${id}:${side}`)) {
+        input.disabled = false;
+        amount.title = amountTitle;
+        return;
+      }
+      input.disabled = true;
+      amount.title = "Reading the pose from your game…";
+      void loadHandPose(id, side).then(() => {
+        if (handPoseId === id) ready(id);
+      });
+    };
+    ready(handPoseId);
     select.addEventListener("change", () => {
       handPoseId = select.value;
-      void loadHandPose(handPoseId, side);
       const input = amount.querySelector("input")!;
       input.value = "0";
+      ready(handPoseId);
     });
     const wrist = el("label", "animcurl");
     wrist.title = "Wrist: take the pose's wrist turn too (a phone grip may need it); off, the arm's motion keeps the wrist";
@@ -1181,6 +1204,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       let best: { name: string; d: number } | null = null;
       let chain: { name: string; d: number } | null = null;
       for (const b of framed.length ? framed : bones) {
+        // Choosing takes the rig's bones only: the nearest of those, not a helper joint over it.
+        if (choosing && !clipBone(b.name)) continue;
         const p = b.getWorldPosition(new THREE.Vector3()).project(camera);
         if (p.z > 1) continue;
         const d = Math.hypot(((p.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - p.y) / 2) * r.height - (e.clientY - r.top));
@@ -1341,7 +1366,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const boneByName = (n: string) => bones.find((b) => b.name === n);
   const setChosen = (names: Iterable<string>) => {
     chosenNames.clear();
-    for (const n of names) if (boneByName(n)) chosenNames.add(n);
+    // Only the rig's own bones, which a clip moves: the body's muscle and twist helpers under them are left out
+    // (Children on the right hand gave 37, 17 of them r_*_mscl_JNT; EDGEweb's CB2, 2026-12-03).
+    for (const n of names) if (boneByName(n) && clipBone(n)) chosenNames.add(n);
     // In the rig's order, so a block's bones and the status read as the tree does.
     chosenBones = bones.filter((b) => b.name && chosenNames.has(b.name));
     for (const n of boneNodes.values()) n.row.classList.toggle("chosen", chosenNames.has(n.bone.name));
