@@ -1404,8 +1404,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const neighbours = (n: string): string[] => {
     const b = boneByName(n);
     if (!b) return [];
-    const up = b.parent && (b.parent as THREE.Bone).isBone && b.parent.name ? [b.parent.name] : [];
-    return [...up, ...b.children.filter((c) => (c as THREE.Bone).isBone && c.name).map((c) => c.name)];
+    // The rig's own bones only: a helper joint, which cannot be chosen, would make every bone it hangs from an edge
+    // for Shrink (EDGEweb's CB-R1: Shrink took 12 bones of the hand, not the wrist alone).
+    const up = b.parent && (b.parent as THREE.Bone).isBone && b.parent.name && clipBone(b.parent.name) ? [b.parent.name] : [];
+    return [...up, ...b.children.filter((c) => (c as THREE.Bone).isBone && c.name && clipBone(c.name)).map((c) => c.name)];
   };
   const grow = () => setChosen([...chosenNames, ...[...chosenNames].flatMap(neighbours)]);
   const shrink = () => setChosen([...chosenNames].filter((n) => neighbours(n).every((m) => chosenNames.has(m))));

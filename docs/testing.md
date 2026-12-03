@@ -40,7 +40,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 run by script (EDGEweb, 2026-12-03), HP4's fix to retest (HP-R1), the looks and HP8's game part are the owner's |
-| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 by script (EDGEweb, 2026-12-03), CB2's helper joints fixed, retests CB-R1 and CB-R2 |
+| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and retests by script (EDGEweb, 2026-12-03); CB-R2 as expected; Shrink's count fixed again, retest CB-R3 |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
@@ -883,6 +883,21 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hand
 |---|---|---|
 | CB-R1 | CB1, CB2 and CB4 again on a body | "20 chosen" after Children; Shrink 19, Grow 20 then 21 |
 | CB-R2 | Ctrl+click near the left hand's fingers in the view | A finger bone of the rig joins the choice (`LeftHand…`), never a `_mscl_JNT` helper |
+
+**Retests by script, 2026-12-03** (EDGEweb's session, main at 905592f, AnimProbeG, `man_stands_relaxed_crosses`). Nothing was marked passed.
+- **CB-R2:** as expected. Six Ctrl+clicks near the left hand took only rig bones.
+- **HP-R1:** as expected. Amount was greyed for 3.9 s with its tooltip, then the first drag made a "Move 19 bones" block.
+- **CB-R1 differed, twice the same:** 1, 21, 9, 17, 22.
+  - **Children: 21.** The helpers were gone. The extra bone is `WeaponRight`, a rig bone under the hand: the weapon and prop slot. That is right for Children, so CB2's count on the man's rig is 21; Group… Right hand stays 20.
+  - **Shrink: 9.** It still counted the helper joints, which can't be chosen, as neighbours left out, so every bone with a helper under it counted as an edge.
+- **Fixed the same day:** Grow and Shrink look only at the rig's bones.
+
+**Seen, then fixed:** a pose keyed at 4.07 s made a 4.97 s clip 5.57 s long. A new move spans 1 s either side of its key, with a 0.5 s blend after it (decision 9), and that ran past the end. A new move and its blend now stay inside the clip: here, the move ends at 4.47 s and the blend at 4.97 s. At or past the clip's end, the clip grows as before.
+
+| Retest | Do | Expected |
+|---|---|---|
+| CB-R3 | CB1, **Children**, **Shrink**, **Grow** twice, on the man's rig | 1, 21, 20, 21, 22: Shrink takes the wrist alone, the first Grow puts it back, the second adds `RightForeArm` |
+| TL-R1 | On a 4.97 s made clip, the time marker at 4.07 s, grab the right hand, Phone grip, Amount to the right | The clip stays 4.97 s, with no new jump; the move ends at 4.47 s and its blend at 4.97 s. Undo, then the same at 1.0 s: the move runs 0.0 s to 2.0 s with the blend to 2.5 s, as before |
 
 ## Animation Timeline TL2 to TL4
 

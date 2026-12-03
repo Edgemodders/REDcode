@@ -909,24 +909,40 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     commit(list);
     return at;
   };
-  /** A new move around t (1 s either side) on a free track, with a 0.5 s Smooth blend after it (decision 9). */
-  const newMove = (list: EditStep[], bone: string, t: number) => {
+  /**
+   * Where a new move around t goes: 1 s either side with a 0.5 s Smooth blend after it (decision 9), kept inside the
+   * clip as it ends now. Near the end, the move and its blend are cut to fit, the blend first: a pose keyed at 4.07 s
+   * of a 4.97 s clip made it 5.57 s long (EDGEweb, 2026-12-03). At or past the end, the clip grows as before.
+   */
+  const moveSpan = (list: EditStep[], t: number) => {
     const start = r3(Math.max(0, snapFrame(t - 1)));
-    const length = r3(Math.max(2 / Fps, snapFrame(t + 1) - start));
-    const track = freeTrack(list, start, start + length + 0.5);
+    let end = snapFrame(t + 1);
+    let blend = 0.5;
+    const clip = clipEnd(list);
+    if (clip > t + 2 / Fps) {
+      end = Math.min(end, Math.max(snapFrame(t + 1 / Fps), clip - blend));
+      blend = Math.max(0, r3(clip - end));
+      if (blend > 0.5) blend = 0.5;
+    }
+    const length = r3(Math.max(2 / Fps, end - start));
+    return { start, length, blend: blend >= 1 / Fps ? blend : 0 };
+  };
+  /** A new move around t on a free track, with its blend after it (moveSpan). */
+  const newMove = (list: EditStep[], bone: string, t: number) => {
+    const { start, length, blend } = moveSpan(list, t);
+    const track = freeTrack(list, start, start + length + blend);
     const on = profile?.chains[bone] ? { ik: bone } : { bones: [bone] };
     const move: Block = { step: "move", track, start, length, on, keys: [] };
-    list.push({ step: "blend", track, start: r3(start + length), length: 0.5, ease: "smooth" });
+    if (blend) list.push({ step: "blend", track, start: r3(start + length), length: blend, ease: "smooth" });
     addAt(list, move);
     return list.length - 1;
   };
-  /** A move on several bones (Curl's fingers), shaped as newMove's: a frame each side of t, a blend after it. */
+  /** A move on several bones (Curl's fingers, a hand pose), shaped as newMove's. */
   const newBonesMove = (list: EditStep[], bones: string[], t: number) => {
-    const start = r3(Math.max(0, snapFrame(t - 1)));
-    const length = r3(Math.max(2 / Fps, snapFrame(t + 1) - start));
-    const track = freeTrack(list, start, start + length + 0.5);
+    const { start, length, blend } = moveSpan(list, t);
+    const track = freeTrack(list, start, start + length + blend);
     const move: Block = { step: "move", track, start, length, on: { bones: [...bones] }, keys: [] };
-    list.push({ step: "blend", track, start: r3(start + length), length: 0.5, ease: "smooth" });
+    if (blend) list.push({ step: "blend", track, start: r3(start + length), length: blend, ease: "smooth" });
     addAt(list, move);
     return list.length - 1;
   };
