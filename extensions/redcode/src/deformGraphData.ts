@@ -92,7 +92,15 @@ export async function deformGraphFor(bridge: BridgeClient, cacheDir: string, def
     // Not read yet.
   }
   const graphPath = deformationsRig.replace(/\.rig$/i, ".animgraph");
+  // A marker while it is read: the graph's JSON is about 100 MB and deep, and REDbridge 0.21.0 died of a stack
+  // overflow on the woman's (EDGEweb, 2026-12-03). A marker left from a read that never finished means it took
+  // REDbridge down: the body is drawn without the graph rather than crashing REDbridge again.
+  const marker = `${file}.reading`;
+  if (fs.existsSync(marker)) throw new Error(`skipped: reading ${path.basename(graphPath)} stopped REDbridge before (delete ${marker} to try again)`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(marker, new Date().toISOString());
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-deform-"));
+  let crashed = false;
   try {
     const g = path.join(tmp, "graph.json");
     const r = path.join(tmp, "rig.json");
@@ -104,7 +112,12 @@ export async function deformGraphFor(bridge: BridgeClient, cacheDir: string, def
     fs.writeFileSync(part, JSON.stringify(data));
     fs.renameSync(part, file);
     return data;
+  } catch (e) {
+    // The connection going away is REDbridge stopping during the read: keep the marker.
+    crashed = /disposed|closed|not running/i.test(e instanceof Error ? e.message : String(e));
+    throw e;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+    if (!crashed) fs.rmSync(marker, { force: true });
   }
 }

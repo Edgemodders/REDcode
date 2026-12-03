@@ -108,6 +108,8 @@ let lastInfo: BridgeInfo | undefined;
 let updating = false;
 /** Prompts shown once per session. */
 let offeredInstall = false;
+/** When REDbridge was last started again by itself after it stopped: once a minute at most, then it asks. */
+let lastAutoRestart = 0;
 let offeredUpdate = false;
 let offeredDotnet = false;
 /** Set in deactivate, so work that started at activation does not prompt in a closing window. */
@@ -1935,6 +1937,16 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
           void vscode.window.showInformationMessage(text);
         });
       });
+      return;
+    }
+    if (code !== 0 && Date.now() - lastAutoRestart > 60_000) {
+      // It stopped by itself (a crash): start it again once, so searches and views work on. Open views reload what they need.
+      lastAutoRestart = Date.now();
+      log.appendLine("REDbridge stopped by itself: starting it again.");
+      void vscode.window.showWarningMessage(`REDcode: REDbridge stopped (exit code ${code}) and was started again. What it was doing did not finish.`, "Show log").then((pick) => {
+        if (pick === "Show log") log.show(true);
+      });
+      restartBridge(context);
       return;
     }
     updateStatus("$(debug-disconnect) REDcode: bridge stopped", `Exit code ${code}. Run "REDcode: Restart REDbridge".`);

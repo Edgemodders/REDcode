@@ -18,6 +18,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 **Fixed**
 
 - The Overlaps tab's **Why** lines wrap in a narrow column instead of being cut off at its right edge.
+- When REDbridge crashes, REDcode now notices, says so and starts it again, instead of leaving views and searches waiting. Opening a clip on the female base body could crash REDbridge 0.21.0 while it read the body's deformation graph; REDcode now skips a graph that did that (https://github.com/Edgemodders/REDbridge/issues/28).
 
 ## 0.10.18 (2026-12-02)
 

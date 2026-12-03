@@ -41,6 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 not run |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | Not run (CB1 to CB10) |
+| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | Not run (RS1 to RS3) |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
@@ -2105,6 +2106,23 @@ Steps (F5, a clip on `man_base.rig`, such as AnimProbeD's `man_stands_relaxed_cr
 **Result (owner, 2026-11-26, F5 on main a3d5111):** steps 1 to 5 pass: "It looks a lot better", everything fine.
 
 **Result:** probe, not a hand test.
+
+## When REDbridge stops (RS1 to RS3)
+
+Built 2026-12-03, from EDGEweb's script run of the night. Opening the made clip `woman_shadow_boxes_in.anims` on a fresh profile killed REDbridge 0.21.0 with a stack overflow: it was reading the woman's deformation graph, about 100 MB of JSON (https://github.com/Edgemodders/REDbridge/issues/28). The view then stayed on "Exporting the animations…" and searches went unanswered, with nothing said.
+
+Now:
+- REDcode ends a REDbridge that prints `Stack overflow.`, `Fatal error.` or `Process terminated.`.
+- It starts REDbridge again by itself, once a minute at most, with a warning.
+- A deformation graph whose read stopped REDbridge leaves a marker beside its cache entry and is skipped afterwards, so the body is drawn without it.
+
+Type check and build only.
+
+| Step | Do | Expected |
+|---|---|---|
+| RS1 | With REDbridge 0.21.0 or 0.22.0, a fresh profile (or the `mesh\deform` cache cleared), open a made clip on `woman_base.rig` | If REDbridge overflows: within a few seconds a warning "REDbridge stopped (exit code …) and was started again", the view says its export failed, and Search game files answers again |
+| RS2 | Open the same clip again | The body draws (without its muscle helpers' graph). The output says "no deformation graph … skipped: reading … stopped REDbridge before" |
+| RS3 | On REDbridge 0.19.0, or one with #28 fixed, clear the marker and open it | The graph is read and cached, and nothing stops |
 
 ## Never run
 

@@ -68,7 +68,16 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
     const child = spawn(this.options.exe, args, { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.process = child;
 
-    readline.createInterface({ input: child.stderr! }).on("line", (line) => this.emit("log", line));
+    readline.createInterface({ input: child.stderr! }).on("line", (line) => {
+      this.emit("log", line);
+      // .NET's last words before it dies. The process can then sit in Windows Error Reporting for minutes,
+      // answering nothing and not exiting: end it, so its exit is reported and REDbridge can start again.
+      if (/^(Stack overflow\.|Fatal error\.|Process terminated\.)/.test(line.trim())) {
+        setTimeout(() => {
+          if (this.process === child && child.exitCode === null) child.kill("SIGKILL");
+        }, 1500);
+      }
+    });
     child.on("error", (error) => {
       this.connection?.dispose();
       this.connection = undefined;
