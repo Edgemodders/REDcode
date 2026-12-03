@@ -8,6 +8,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 - **Hand poses from the game:** with a hand grabbed on a made clip's timeline, **Pose** picks one of the game's own hands (Fist, Relaxed, Open or Phone grip, read from your game) and **Amount** turns the hand toward it at the time marker. **Wrist** takes the pose's wrist turn too.
 - **Choosing bones** in the Bones tab: a click chooses a bone, Ctrl+click adds or takes one out (on a joint in the view too), Shift+click chooses a range, and **Group…**, **Grow**, **Shrink**, **Children**, **Only** and **Clear** shape the choice. Chosen bones are lit yellow in the tree and in the view. On the timeline, a clip can go on the chosen bones alone (**On N chosen bones** when adding it, or a block's **On** list), such as a game clip's fist on just the hand.
+- **EDGEmat's live materials** in the mesh view and the sector view: when EDGEmat sends its layered material as a shader, REDcode draws it per pixel, so fine grain and microblends stay sharp up close and a slider drag in EDGEmat's setup editor redraws as it moves. A shader that fails falls back to EDGEmat's baked maps and says why in the REDcode output. Needs an EDGEmat that sends it (https://github.com/Edgemodders/REDcode/issues/43).
 
 **Changed**
 

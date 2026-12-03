@@ -1041,7 +1041,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const edgemat = await findEdgemat();
             if (edgemat && !materialWatch) {
               materialWatch = edgemat.onDidChangeMaterials((e) => {
-                if (!e.mesh || e.mesh.toLowerCase() === meshRef().toLowerCase()) post({ type: "materialsChanged", materials: e.materials });
+                if (!e.mesh || e.mesh.toLowerCase() === meshRef().toLowerCase()) post({ type: "materialsChanged", materials: e.materials, ...(e.uniforms ? { uniforms: e.uniforms } : {}) });
               });
             }
             return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey) });
@@ -1399,7 +1399,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const look = appearanceOf(await meshMaterials(bridge, cache, m.mesh, namesFrom).catch(() => []), m.appearance);
             const names = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
             const req = { mesh: desk ?? (loose && fs.existsSync(loose) ? loose : m.mesh), ...(look ? { appearance: look.name } : {}), ...(names.length ? { materials: names } : {}) };
-            let maps: Record<string, Record<string, string | number | undefined>> | undefined;
+            let maps: Record<string, Record<string, unknown>> | undefined;
             let mapsError: string | undefined;
             try {
               let r: Record<string, RenderedMaterial>;
@@ -1407,7 +1407,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 if (!materialWatch)
                   materialWatch = edgemat.onDidChangeMaterials((e) => {
                     noteDeskCopy(e.mesh);
-                    post({ type: "materialsChanged", mesh: e.mesh, materials: e.materials });
+                    post({ type: "materialsChanged", mesh: e.mesh, materials: e.materials, ...(e.uniforms ? { uniforms: e.uniforms } : {}) });
                   });
                 r = await edgemat.renderMaterials(req);
               } else {

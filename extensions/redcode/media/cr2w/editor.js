@@ -403,6 +403,7 @@
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,
         onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }),
+        log: (line) => vscode.postMessage({ type: "log", label: line }),
         materials: payload.materialProvider ? (appearance, materials) => request("renderMaterials", { appearance, materials }) : undefined,
         actions: [
           ...(payload.findItems ? [{ label: "Find Items", title: "The TweakDB item records whose look shows this mesh, the appearance shown first", run: (appearance) => request("findItems", { appearance }) }] : []),
@@ -494,6 +495,7 @@
         // The Overlaps tab's ghost tint, the modder's own.
         ghostTint: payload.ghostTint,
         onGhostTint: (hex) => vscode.postMessage({ type: "ghostTint", hex }),
+        log: (line) => vscode.postMessage({ type: "log", label: line }),
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,

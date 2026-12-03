@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { createWorldView, type CameraMove, type PageAppearance, type PageMarker, type PagePlacement, type WorldView } from "../../../packages/world-view/src/page";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
-import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
+import { disposeLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 
 /** The selected list's icons, drawn on a 16 px grid (see iconButton). */
 const Icons = {
@@ -131,6 +131,8 @@ export interface SectorSource {
   ghostTint?: string;
   /** A tint chosen in the Overlaps tab, to keep; null when it went back to the default. */
   onGhostTint?: (hex: string | null) => void;
+  /** A line for REDcode's output channel, such as a live material's shader error (REDcode #43). */
+  log?: (line: string) => void;
   say?(message: string): void;
   /** The Scripts button: the host's menu, given the selected node data entries of this sector, and the whole selection by id (layers' things too). */
   scripts?(entries: number[], ids?: string[]): Promise<unknown>;
@@ -206,7 +208,7 @@ export interface SectorView {
   refreshProps?(): void;
   dispose(): void;
   /** EDGEmat changed a material: the picked thing is drawn again when it shows that mesh (or when no mesh is named). */
-  refreshMaterials(change?: { mesh?: string }): void;
+  refreshMaterials(change?: { mesh?: string; uniforms?: Record<string, Record<string, number | number[]>> }): void;
 }
 
 
@@ -270,6 +272,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     culling: "none",
     light: source.light,
   });
+  watchShaderErrors(view.renderer, source.log ?? ((line) => console.warn(line)));
 
   // ---- the toolbar ----
   const button = (label: string, title: string, on?: boolean) => {
@@ -1387,12 +1390,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   /** The placement drawn with its materials now, and what was made for it. */
   let shownReal: string | null = null;
   let realMade: { dispose(): void }[] = [];
+  /** The picked thing's rendered materials by name, for a live material's numbers set in place (REDcode #43). */
+  const realByName = new Map<string, THREE.Material>();
   let renderToken = 0;
   const putBack = () => {
     if (shownReal) view.restoreMesh(shownReal);
     shownReal = null;
     for (const x of realMade) x.dispose();
     realMade = [];
+    realByName.clear();
   };
   const texture = async (b64png: string | undefined, colour: boolean) => {
     if (!b64png) return null;
@@ -1425,9 +1431,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       if (!maps) continue;
       let m = made.get(name);
       if (!m) {
-        m = await renderedMaterial(maps, texture);
-        made.set(name, m);
-        realMade.push(m);
+        const rm = await renderedMaterial(maps, texture);
+        m = rm;
+        made.set(name, rm);
+        realByName.set(name, rm);
+        realMade.push({ dispose: () => disposeLive(rm) }, rm);
       }
       mesh.material = m;
     }
@@ -1807,7 +1815,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       if (!what || !realButton.classList.contains("on")) return;
       const changed = change?.mesh?.toLowerCase();
       const mesh = what.mesh.toLowerCase();
-      if (!changed || changed === mesh || changed.endsWith(`\\${mesh}`)) void showMaterials();
+      if (!(!changed || changed === mesh || changed.endsWith(`\\${mesh}`))) return;
+      // Only a live material's numbers changed: set them, no new render (REDcode #43).
+      const live = change?.uniforms ? Object.entries(change.uniforms) : [];
+      if (live.length && live.every(([name]) => realByName.has(name)) && live.every(([name, values]) => setLiveUniforms(realByName.get(name)!, values))) return;
+      void showMaterials();
     },
   };
 }

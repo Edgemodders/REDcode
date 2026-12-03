@@ -41,6 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 not run |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | Not run (CB1 to CB10) |
+| [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -1868,6 +1869,22 @@ F5 with **Run REDcode with Opens Test and EDGEmat** (the EDGEmat clone at `../ED
 | E5 | Disable EDGEmat (or run **Run REDcode with Opens Test (no other extensions)**), open the mesh again | No EDGEmat in the shading list; Own textures or Flat colours |
 
 Result, EDGEweb's session by script on 2026-11-25 (EDGEkit 1.143.1 trial on a scratch profile, REDcode at 30796ef, EDGEmat 0.3.4 at its main 0d32b58, both as dev paths, REDbridge 0.19.0, `q306__metal_pin_badge.mesh` in the scratch project; EDGEkit's built-in EDGEfab, EDGEhack, EDGEwave and REDsave ran beside them): **E1 to E5 pass**, the pictures looked at by this session. E1: "Flat colours, EDGEmat" with EDGEmat chosen, "EDGEmat: approximate", the badge in its orange-yellow metal. E2: a pale colour per material, then the look back. E3: the game's copy the same. E4: Open in EDGEmat opened the project's `.mlsetup` (multilayered) and put the mesh on the Desk; layer 0 recoloured to a light greyish blue and saved: REDcode's tab, never closed, drew the body grey-blue (the lit pixels' mean from (168,150,116) to (161,162,165)). E5: with REDcode alone the bar has no shading list (one choice only), and Open in EDGEmat stays, offering to install it. Found: with Flat colours chosen the note still said "EDGEmat: approximate"; it now shows only while EDGEmat's look is chosen (not run again).
+
+## EDGEmat's live material shader (#43)
+
+Built 2026-12-03 (REDcode #43, from EDGEmat's M5): a rendered material may carry `live`, EDGEmat's GLSL with its array textures, textures and numbers; REDcode runs it inside three's standard material (its own light kept), sets changed numbers in place when `onDidChangeMaterials` carries `uniforms`, and falls back to the baked maps, writing the GLSL error to the REDcode output channel, when the shader does not compile. In `webview/renderedMaterial.ts`, for the mesh view and the sector view's picked thing.
+
+**Script check, passed 2026-12-03** (this session, a scratch page in Chrome over the real `renderedMaterial`, three 0.170): a baked-only material draws its map (0,0,250); a live one draws its array texture's second layer (0,250,0); a uniform set in place changes the pixel at once (0,184,0) and an unknown uniform is refused; a shader that does not compile draws black for one frame, then the baked map (0,0,250), with the GLSL errors logged; a `live` of version 2 is ignored. Type checks and the build pass.
+
+**By hand, waits on EDGEmat sending `live`** (EDGEmat's M5 step 2):
+
+| Step | Do | Expected |
+|---|---|---|
+| L1 | With an EDGEmat that sends `live`, open the Arasaka jacket (t2_078) in REDcode's mesh view, EDGEmat chosen | The jacket drawn by EDGEmat's shader: close up, the fine grain stays sharp where the baked 1024 map blurred |
+| L2 | Open it in EDGEmat's setup editor and drag a layer's tile and colour | The jacket in REDcode's view changes as the slider moves, with no "EDGEmat:" wait |
+| L3 | The same mesh picked in a sector view with Materials on | As L1 and L2 |
+| L4 | Have EDGEmat send a shader with a mistake | The baked maps are drawn; the REDcode output channel shows "EDGEmat's live material did not compile" with the GLSL error |
+| L5 | An EDGEmat that sends no `live` | As before: the baked maps |
 
 ## A mesh on a given look (#38)
 

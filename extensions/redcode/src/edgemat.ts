@@ -20,6 +20,29 @@ export interface RenderedMaterial {
   /** How bright the glow is: EDGEmat sends 2 ** (EmissiveEV - 1), so 1 at the dimmest glow the game shows. */
   emissiveIntensity?: number;
   fidelity: "approximate" | "checked";
+  /** EDGEmat's per-pixel material as a shader (REDcode #43); the baked maps above stay as the fallback. */
+  live?: LiveMaterial;
+}
+
+/** EDGEmat's layered material as GLSL plus its images and numbers (REDcode #43, contract version 1). */
+export interface LiveMaterial {
+  /** The contract's version; REDcode ignores a `live` it does not know and draws the baked maps. */
+  version: number;
+  /** GLSL ES 3.0 declarations (its uniforms included) and `void edgematSurface(vec2 uv, inout vec4 color, inout float roughness, inout float metalness, inout vec3 normal)`. */
+  glsl: string;
+  /** sampler2DArray uniforms by name: PNGs of one size each. */
+  arrays: Record<string, { layers: Uint8Array[]; colour: boolean; repeat: boolean }>;
+  /** sampler2D uniforms by name. */
+  textures?: Record<string, { png: Uint8Array; colour: boolean; repeat: boolean }>;
+  /** float, vec2 to vec4 and float array uniforms by name. */
+  uniforms: Record<string, number | number[]>;
+}
+
+/** EDGEmat's change event: `uniforms`, by material, when only a live material's numbers changed (REDcode #43). */
+export interface MaterialsChange {
+  mesh?: string;
+  materials: string[];
+  uniforms?: Record<string, Record<string, number | number[]>>;
 }
 
 export interface EDGEmatApi {
@@ -27,7 +50,7 @@ export interface EDGEmatApi {
   /** Renderable materials for a mesh as one appearance shows it, keyed by material name. */
   renderMaterials(req: { mesh: string; appearance?: string; materials?: string[] }): Promise<Record<string, RenderedMaterial>>;
   /** Fires when a material the viewer shows changed, such as while a setup is being edited. */
-  onDidChangeMaterials: vscode.Event<{ mesh?: string; materials: string[] }>;
+  onDidChangeMaterials: vscode.Event<MaterialsChange>;
 }
 
 /** EDGEmat's API, activating EDGEmat when it is installed but not yet running; undefined without it or with another apiVersion. Call it on a user's action, such as opening a mesh, not at startup. */
@@ -43,10 +66,20 @@ export async function findEdgemat(): Promise<EDGEmatApi | undefined> {
 }
 
 /** A rendered material for the webview: each map as base64 PNG. */
-export function mapsForWebview(r: RenderedMaterial): Record<string, string | number | undefined> {
+export function mapsForWebview(r: RenderedMaterial): Record<string, unknown> {
   const b64 = (u?: Uint8Array) => (u ? Buffer.from(u).toString("base64") : undefined);
   const num = (n?: number) => (typeof n === "number" && Number.isFinite(n) ? n : undefined);
+  const live = r.live && typeof r.live === "object" && typeof r.live.glsl === "string" ? r.live : undefined;
   return {
+    live: live
+      ? {
+          version: live.version,
+          glsl: live.glsl,
+          arrays: Object.fromEntries(Object.entries(live.arrays ?? {}).map(([k, a]) => [k, { layers: (a.layers ?? []).map((l) => b64(l)), colour: !!a.colour, repeat: a.repeat !== false }])),
+          textures: Object.fromEntries(Object.entries(live.textures ?? {}).map(([k, t]) => [k, { png: b64(t.png), colour: !!t.colour, repeat: t.repeat !== false }])),
+          uniforms: live.uniforms ?? {},
+        }
+      : undefined,
     baseColor: b64(r.baseColor),
     normal: b64(r.normal),
     roughness: b64(r.roughness),

@@ -13,7 +13,7 @@ import { mountAnimations } from "./animViewer";
 import { mountSector } from "./sectorViewer";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
-import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
+import { disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 
 export interface MeshSource {
   /** The bytes of a .glb. */
@@ -53,12 +53,21 @@ export interface MountOptions {
   /** The side list's width in pixels, kept for the window; undefined is the default width. */
   sideWidth?: number;
   onSideWidth?: (width: number | undefined) => void;
+  /** A line for REDcode's output channel, such as a live material's shader error (REDcode #43). */
+  log?: (line: string) => void;
+}
+
+/** EDGEmat's change: with `uniforms`, only those numbers of live materials changed (REDcode #43). */
+export interface MaterialsChange {
+  mesh?: string;
+  materials?: string[];
+  uniforms?: Record<string, Record<string, number | number[]>>;
 }
 
 export interface MeshView {
   dispose(): void;
-  /** Asks for the rendered materials again, such as after EDGEmat changed one. */
-  refreshMaterials(): void;
+  /** Asks for the rendered materials again, such as after EDGEmat changed one; a live material's numbers are set in place. */
+  refreshMaterials(change?: MaterialsChange): void;
   /** Shows the mesh's appearance of this name (matched without case); false when the mesh has none such (#38). */
   showAppearance(name: string): boolean;
 }
@@ -88,6 +97,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(window.devicePixelRatio);
+  watchShaderErrors(renderer, options.log ?? ((line) => console.warn(line)));
   const scene = new THREE.Scene();
   scene.background = cssColour("--vscode-editor-background", "#0d1017");
   const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 10000);
@@ -172,7 +182,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     const names = [...new Set(parts.map(nameFor))];
     try {
       const maps = await options.materials(appearance, names);
-      for (const m of rendered.values()) m.dispose();
+      for (const m of rendered.values()) {
+        disposeLive(m);
+        m.dispose();
+      }
       rendered.clear();
       let approximate = false;
       for (const [name, r] of Object.entries(maps)) {
@@ -376,11 +389,17 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       controls.dispose();
       lighting.dispose();
       renderer.dispose();
+      for (const m of rendered.values()) disposeLive(m);
       for (const m of [...flat.values(), ...rendered.values()]) m.dispose();
       for (const t of textures) t.dispose();
     },
-    refreshMaterials: () => {
+    refreshMaterials: (change?: MaterialsChange) => {
       if (shading !== "edgemat") return;
+      // Only a live material's numbers changed: set them, no new render (a slider drag redraws as it moves).
+      const live = change?.uniforms ? Object.entries(change.uniforms) : [];
+      if (live.length && live.every(([name]) => rendered.has(name) && isLive(rendered.get(name)!))) {
+        if (live.every(([name, values]) => setLiveUniforms(rendered.get(name)!, values))) return;
+      }
       void loadRendered().then(() => {
         paint();
         setWireframe();
