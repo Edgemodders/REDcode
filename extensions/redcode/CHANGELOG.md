@@ -15,6 +15,10 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - The command **Generate an Animation with Uthana** is now **Generate an Animation from Words**.
 - **Curl** on a grabbed finger now closes it as the game's own fist does, its knuckle included, and opens it as the game's open hand. The hand-made bends it replaces turned the thumb outward and left the middle joints stiff.
 
+**Fixed**
+
+- The Overlaps tab's **Why** lines wrap in a narrow column instead of being cut off at its right edge.
+
 ## 0.10.18 (2026-12-02)
 
 EDGEmat's edits in the sector view, animations for V, the Animation Timeline, Overlaps matched thing to thing, and the sector view opened from the game. Needs REDbridge 0.18.0, as 0.10.17 did; hide distances need 0.21.0. The in-game half of REDcode's animations, the EDGEanim pack for REDnode, is released beside it on its own Nexus page.
