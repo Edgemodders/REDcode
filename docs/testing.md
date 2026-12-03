@@ -39,8 +39,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe A](#animation-probe-a) | By hand, in the game | Research | 2026-11-21 | Pass (owner), run 2, once the clips' fallback frames were cleared |
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
-| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 run by script (EDGEweb, 2026-12-03), HP4's fix to retest (HP-R1), the looks and HP8's game part are the owner's |
-| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and retests by script (EDGEweb, 2026-12-03); CB-R2 as expected; Shrink's count fixed again, retest CB-R3 |
+| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
+| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
@@ -898,6 +898,15 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hand
 |---|---|---|
 | CB-R3 | CB1, **Children**, **Shrink**, **Grow** twice, on the man's rig | 1, 21, 20, 21, 22: Shrink takes the wrist alone, the first Grow puts it back, the second adds `RightForeArm` |
 | TL-R1 | On a 4.97 s made clip, the time marker at 4.07 s, grab the right hand, Phone grip, Amount to the right | The clip stays 4.97 s, with no new jump; the move ends at 4.47 s and its blend at 4.97 s. Undo, then the same at 1.0 s: the move runs 0.0 s to 2.0 s with the blend to 2.5 s, as before |
+
+**CB-R3 and TL-R1 by script, 2026-12-03** (EDGEweb's session, main at 46105a5, `man_stands_relaxed_crosses`, REDbridge 0.21.0). Nothing was marked passed.
+- **CB-R3: as expected.** 1, 21 (the 19 finger bones plus WeaponRight), 20, 21, 22, with no helper joint at any step.
+- **TL-R1: as expected.**
+  - At 4.07 s: the move ran 3.07 s to 4.47 s and the blend 4.47 s to 4.97 s. The clip stayed 4.97 s with no jump.
+  - Undo: "As applied."
+  - At 1.00 s: the move ran 0.00 s to 2.00 s and the blend to 2.50 s.
+  - Phone grip was read anew: Amount greyed about 5.9 s, then the first drag worked.
+- **What is left of TL10's tests is the owner's:** the hands' looks, and HP8 in the game.
 
 ## Animation Timeline TL2 to TL4
 
