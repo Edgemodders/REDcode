@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 run by script (EDGEweb, 2026-12-03), HP4's fix to retest (HP-R1), the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 by script (EDGEweb, 2026-12-03), CB2's helper joints fixed, retests CB-R1 and CB-R2 |
-| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | Not run (RS1 to RS3) |
+| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
@@ -2153,6 +2153,16 @@ Type check and build only.
 | RS1 | With REDbridge 0.21.0 or 0.22.0, a fresh profile (or the `mesh\deform` cache cleared), open a made clip on `woman_base.rig` | If REDbridge overflows: within a few seconds a warning "REDbridge stopped (exit code …) and was started again", the view says its export failed, and Search game files answers again |
 | RS2 | Open the same clip again | The body draws (without its muscle helpers' graph). The output says "no deformation graph … skipped: reading … stopped REDbridge before" |
 | RS3 | On REDbridge 0.19.0, or one with #28 fixed, clear the marker and open it | The graph is read and cached, and nothing stops |
+
+**Run by script, 2026-12-03** (EDGEweb's session: a scratch build at 9e7b593, REDbridge 0.21.0, a fresh copy of AnimProbeF). Nothing was marked passed.
+- **The overflow did not happen in three tries:**
+  - with only `mesh\deform` cleared;
+  - with the whole mesh cache cleared and the editor restarted;
+  - with the man's clip opened before the woman's, as the night before.
+- **The result:** both graphs were read and cached every time, and no marker was left. So RS1's crash and RS2 could not be observed. The overflow is intermittent: the night it happened, REDbridge had been up about five minutes and had already exported a 13-clip synced set with root motion.
+- **The restart half was seen** when REDbridge was ended by hand (not the overflow path):
+  - "REDbridge stopped by itself: starting it again", and the warning with Show log;
+  - REDbridge answered again 4.4 s later, and Search game files worked.
 
 ## Never run
 
