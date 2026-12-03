@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+**Changed**
+
+- `game_start` and `game_stop` now make Claude Code ask the player before every call, in every permission mode, auto included (the `anthropic/requiresUserInteraction` flag, https://github.com/Edgemodders/REDcode/issues/44). Before, only their descriptions asked the assistant to.
+
 ## 0.8.0 (2026-12-02)
 
 Game tests by an assistant, and clips for V. Works with REDbridge 0.18.0, as 0.7.0.

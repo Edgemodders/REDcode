@@ -108,6 +108,12 @@ async function getBridge(): Promise<BridgeClient> {
 
 const server = new McpServer({ name: "redcode", version: Version });
 
+/**
+ * Tools that change the player's game, not only files: Claude Code asks the player before every call, in every
+ * permission mode, as REDnode's and edgedeck-mcp's do (REDcode #44). A description alone is advice.
+ */
+const AskFirst = new Set(["game_start", "game_stop"]);
+
 /** Registers a tool whose handler returns JSON; errors come back as isError results with the bridge's message. */
 function tool<T extends ZodRawShape>(name: string, description: string, shape: T, run: (args: z.infer<z.ZodObject<T>>, b: BridgeClient) => Promise<unknown>): void {
   const callback = async (args: z.infer<z.ZodObject<T>>): Promise<CallToolResult> => {
@@ -123,7 +129,8 @@ function tool<T extends ZodRawShape>(name: string, description: string, shape: T
   };
   // The SDK types the callback through a conditional on the shape, which stays unresolved for a
   // generic T; the runtime contract is the same, so the cast only settles the types.
-  server.registerTool(name, { description, inputSchema: shape }, callback as unknown as ToolCallback<T>);
+  const config = { description, inputSchema: shape, ...(AskFirst.has(name) ? { _meta: { "anthropic/requiresUserInteraction": true } } : {}) };
+  server.registerTool(name, config, callback as unknown as ToolCallback<T>);
 }
 
 const PathRules = `Paths are dotted from the root chunk and match WolvenKit's JSON: property names, array indices, "Data" under a handle or a buffer, "Chunks" under a package (for example components.3.name, compiledData.Data.Chunks.1.radius, root.Data.entries.41023.femaleVariant).`;
