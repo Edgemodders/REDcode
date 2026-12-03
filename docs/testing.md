@@ -2178,6 +2178,7 @@ Type check and build only.
 - **The restart half was seen** when REDbridge was ended by hand (not the overflow path):
   - "REDbridge stopped by itself: starting it again", and the warning with Show log;
   - REDbridge answered again 4.4 s later, and Search game files worked.
+- **A fourth try in the night's exact order** (905592f, REDbridge started fresh, caches cleared): the synced q001 set, its root-motion export, the man's clip, then the woman's. No overflow, and both graphs cached. That makes four tries without it, so it stops here: the fix is REDbridge #28's.
 
 ## Never run
 
