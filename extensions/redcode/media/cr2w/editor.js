@@ -113,8 +113,10 @@
       else if (m.type === "sectorScript") pendingScriptLine = m;
     } else if (m.type === "showSectorEntry") {
       // REDcodeApi.openSector's select: the node data entry, picked and framed; before the view is up, it waits.
-      if (sidebar) return;
+      // show: the tree in its own tab asked for its 3D link, so the editor goes to its 3D view if it shows the tree.
+      if (sidebar || treeOnly) return;
       if (mode === "sector" && meshView?.selectEntry) meshView.selectEntry(m.entry);
+      else if (m.show && home === "sector") void showIn3d(m.entry);
       else pendingSectorEntry = m.entry;
     } else if (m.type === "showAppearance") {
       // REDcodeApi.openMesh's appearance (REDcode issue #38): the open 3D view switches; before it is up, it waits.
@@ -464,6 +466,7 @@
         picked: (path) => { followedEntries = ""; if (path) vscode.postMessage({ type: "selected", path }); },
         showInTree: (path, copy) => {
           pendingCopy = Number.isInteger(copy) ? { path, copy } : null;
+          remember(selected, path);
           selected = path;
           mode = "tree";
           void render(true).then(() => revealInTree(path));
@@ -634,6 +637,13 @@
         e.stopPropagation();
         treeMenu(e, [{ label: "Select Placements in 3D", run: () => selectPlacements(path) }]);
       });
+    } else if (has3d() && /^nodeData\.Data\.\d+$/.test(path)) {
+      // A node data entry: the thing it places, picked in the 3D view (all its copies when it has some: the grid's link).
+      row.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        treeMenu(e, [{ label: "Show in 3D", run: () => showIn3d(Number(child.name)) }]);
+      });
     }
     toggle.addEventListener("click", async (e) => {
       e.stopPropagation();
@@ -711,14 +721,39 @@
     try {
       const entries = await request("sectorPlacements", { path });
       if (!entries || !entries.length) { status("Nothing in this sector places it", "error"); return; }
-      pendingSectorEntry = entries;
-      mode = "sector";
-      await render(true);
+      await showIn3d(entries);
       status(`${entries.length} placement${entries.length === 1 ? "" : "s"} selected`);
     } catch (err) {
       status(err.message, "error");
     }
   }
+
+  /**
+   * Things selected and framed in the sector's 3D view: entries, or an instanced entry's copies as "entry.copy".
+   * The tree in its own tab asks the editor, which goes to its 3D view (the owner's RC14 run, 2026-12-04: no way
+   * from a copy in the tree to the copy in 3D).
+   */
+  async function showIn3d(entry) {
+    if (treeOnly) {
+      await request("sectorShow3d", { target: entry }).catch((e) => status(e.message, "error"));
+      return;
+    }
+    if (home !== "sector") return;
+    pendingSectorEntry = entry;
+    mode = "sector";
+    await render(true);
+  }
+
+  /** A link that selects things in the sector's 3D view, for the tree's grid. */
+  function link3d(label, entry, tip) {
+    const b = el("button", "link", label);
+    b.title = tip;
+    b.addEventListener("click", () => void showIn3d(entry));
+    return b;
+  }
+
+  /** Whether the tree's grid can offer 3D links: the editor's own page on a sector, or the tree in a tab of its own. */
+  const has3d = () => info?.type === "worldStreamingSector" && !sidebar && (home === "sector" || treeOnly);
 
   async function revealInTree(path) {
     const parts = path.split(".");
@@ -740,11 +775,60 @@
     document.querySelector(`#treeRoot li[data-path="${CSS.escape(path)}"] > .row`)?.scrollIntoView({ block: "center" });
   }
 
+  // ---- back and forward through what the tree selected ---------------------------------------
+  // The owner's RC14 run (2026-12-04): after opening a copy or a reference, no way back to where you were.
+  // Every change of the selection is a step, as in a browser; Back and Forward walk them (Alt+Left, Alt+Right).
+  const backSteps = [];
+  const forwardSteps = [];
+  let travelling = false;
+  function remember(from, to) {
+    if (travelling || sidebar || from === to) return;
+    if (backSteps[backSteps.length - 1] !== from) backSteps.push(from);
+    if (backSteps.length > 200) backSteps.shift();
+    forwardSteps.length = 0;
+    showSteps();
+  }
+  function showSteps() {
+    const b = $("navBack");
+    const f = $("navForward");
+    if (!b || !f) return;
+    b.disabled = !backSteps.length;
+    f.disabled = !forwardSteps.length;
+    b.title = backSteps.length ? `Back to ${backSteps[backSteps.length - 1] || "(root)"} (Alt+Left)` : "Back (Alt+Left)";
+    f.title = forwardSteps.length ? `Forward to ${forwardSteps[forwardSteps.length - 1] || "(root)"} (Alt+Right)` : "Forward (Alt+Right)";
+  }
+  async function travel(from, to) {
+    if (!from.length || mode !== "tree") return;
+    const path = from.pop();
+    to.push(selected);
+    showSteps();
+    travelling = true;
+    try { void select(path); } finally { travelling = false; }
+    await revealInTree(path);
+  }
+  const goBack = () => travel(backSteps, forwardSteps);
+  const goForward = () => travel(forwardSteps, backSteps);
+  $("navBack")?.addEventListener("click", () => void goBack());
+  $("navForward")?.addEventListener("click", () => void goForward());
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || mode !== "tree") return;
+    if (e.key === "ArrowLeft") { e.preventDefault(); void goBack(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); void goForward(); }
+  });
+  // The mouse's own back and forward buttons.
+  document.addEventListener("mouseup", (e) => {
+    if (mode !== "tree" || (e.button !== 3 && e.button !== 4)) return;
+    e.preventDefault();
+    void (e.button === 3 ? goBack() : goForward());
+  });
+  showSteps();
+
   // ---- selection and the property grid -------------------------------------------------------
   /** Selects a path and shows it in the grid. silent: the selection came from another page, so do not echo it back. */
   async function select(path, force = false, silent = false) {
     if (path === selected && !force) return;
     if (pendingCopy && pendingCopy.path !== path) pendingCopy = null;
+    remember(selected, path);
     selected = path;
     for (const r of document.querySelectorAll("#tree .row.selected")) r.classList.remove("selected");
     const li = document.querySelector(`li[data-path="${CSS.escape(path)}"]`);
@@ -820,6 +904,15 @@
         go.addEventListener("click", () => refs.copies.section.scrollIntoView({ block: "start" }));
         banner.appendChild(go);
         rows.unshift(banner);
+      }
+      // The way to the thing in the 3D view: the entry, or all of its copies.
+      if (has3d()) {
+        const k = Number(selected.slice(selected.lastIndexOf(".") + 1));
+        const count = refs.copies?.count ?? 0;
+        const what = count ? Array.from({ length: count }, (_, c) => `${k}.${c}`) : k;
+        const bar = el("div", "links3d");
+        bar.appendChild(link3d("Show in 3D", what, count ? `Select this entry's ${count.toLocaleString()} ${count === 1 ? "copy" : "copies"} in the 3D view and frame them (#${k}.0 to #${k}.${count - 1}); a copy's own 3D link picks it alone` : `Select #${k} in the 3D view and frame it`));
+        rows.unshift(bar);
       }
       rows.push(...refs);
     }
@@ -1004,10 +1097,12 @@
         open.title = `${item}\nThis copy's transform in the tree`;
         open.addEventListener("click", async () => { await revealInTree(item); void select(item); });
         const cell = el("span", "pvalue");
+        const id = `${selected.slice(selected.lastIndexOf(".") + 1)}.${k - from}`;
         cell.append(el("span", "copytext", text), open);
+        if (has3d() && /^nodeData\.Data\.\d+$/.test(selected)) cell.append(link3d("3D", id, `Select copy ${k - from} (#${id}) in the 3D view and frame it; the entry's other copies show paler`));
         const row = el("div", "prow" + (picked === k - from ? " current" : ""));
         const name = el("span", "pname", `copy ${k - from}`);
-        name.title = `#${selected.slice(selected.lastIndexOf(".") + 1)}.${k - from} in the 3D view`;
+        name.title = `#${id} in the 3D view`;
         row.append(name, el("span", "ptype", `[${k}]`), cell);
         rows.push(row);
       } catch (e) {

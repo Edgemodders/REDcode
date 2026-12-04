@@ -299,6 +299,8 @@ interface Request {
   sector?: string;
   entry?: number;
   copy?: number;
+  /** sectorShow3d: the things to select in the editor's 3D view: entries, or an instanced entry's copies as "entry.copy". */
+  target?: number | string | Array<number | string>;
   how?: "focus" | "select";
   /** light: the 3D views' light settings to keep for the window. */
   settings?: unknown;
@@ -1027,6 +1029,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "animsPaste":
             return reply(m.id, this.animCopy);
+          case "sectorShow3d":
+            // The tree's 3D links in a tab of its own (To Tab): the editor's page goes to its 3D view on the things.
+            for (const w of this.pages.get(document) ?? []) if (w !== webview) void w.postMessage({ type: "showSectorEntry", entry: m.target, show: true });
+            return reply(m.id, null);
           case "clipSearch": {
             // The timeline's game clip search: words against every game clip's name and set path.
             const index = await this.loadedClipIndex();
@@ -2008,7 +2014,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   <button id="json" title="Open this file as WolvenKit JSON in a text editor">JSON</button>
 </header>
 <div id="body">
-  <aside id="tree"><div class="label">Tree</div><ul id="treeRoot" class="tree"></ul></aside>
+  <aside id="tree"><div class="label treelabel"><span>Tree</span><span class="spacer"></span><button id="navBack" class="nav" disabled title="Back (Alt+Left)">&#x2190;</button><button id="navForward" class="nav" disabled title="Forward (Alt+Right)">&#x2192;</button></div><ul id="treeRoot" class="tree"></ul></aside>
   <aside id="parts" hidden><div class="label">Parts</div><div id="partsBar"></div><div id="partsList"></div></aside>
   <div id="splitter" title="Drag to resize the tree"></div>
   <main id="props"><div class="label" id="propsLabel">Properties</div><div id="grid"></div><div id="view3d" hidden></div></main>
