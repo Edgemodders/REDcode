@@ -43,6 +43,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
+| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Not run**: G1 to G6 written for EDGEweb's script run |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -1940,6 +1941,25 @@ Built 2026-12-03 (REDcode #43, from EDGEmat's M5): a rendered material may carry
 | L3 | The same mesh picked in a sector view with Materials on | As L1 and L2 |
 | L4 | Have EDGEmat send a shader with a mistake | The baked maps are drawn; the REDcode output channel shows "EDGEmat's live material did not compile" with the GLSL error |
 | L5 | An EDGEmat that sends no `live` | As before: the baked maps |
+
+## Glass and glow in REDcode's own views (#42)
+
+Added 2026-12-03 for EDGEmat's side of #42 (EDGEmat 2f59e9a, the viewer's glow capped since e651ebc). REDcode's side shipped in 0.10.18 (`webview/renderedMaterial.ts`: `opacity` below 1 draws see-through without writing depth, `emissive` is a glow map at `emissiveIntensity`). EDGEmat's own "Glass and glow in the 3D view" ran it through View in 3D on its PropParts project. These steps cover REDcode's own ways in: a game mesh opened in REDcode's mesh view, the sector view's picked thing with **Materials**, and the fallback without EDGEmat.
+
+The mesh is one game sign with both kinds on it: `base\environment\decoration\advertising\signage\neon_japanese_text\neon_24_open_arrow_a.mesh`. Its local materials: 0 `multilayered.mt` (the frame), 1 `glass_deferred.mt` (glass), 2 to 6 `device_diode.mt` glows (2 cyan 0, 249, 255 at EmissiveEV 6; 3 the same cyan at EV 3, `emissive_dim`; 4 orange 255, 114, 24 at EV 7; 5 yellow 255, 200, 0 at EV 5.4; 6 blue 75, 120, 255 at EV 6), each with `engine\textures\editor\white.xbm` as its Emissive mask. **Unverified:** whether EDGEmat counts `glass_deferred.mt` as glass and `device_diode.mt` (its colour in `EmissiveColor1`) as a glow; EDGEmat's run used `glass.mt`-family and `metal_base`-style glows. If a part shows flat, say which part and material: that is EDGEmat's to answer, not a REDcode fault, unless EDGEmat's `renderMaterials` answer for it carries `opacity` or `emissive` (then it is REDcode's).
+
+Set-up: REDcode main and EDGEmat main (e651ebc or later), launch config **Run REDcode with Opens Test and EDGEmat**, REDbridge 0.21.0. No project changes are made.
+
+| # | Do | Expected |
+|---|---|---|
+| G1 | **Game Assets**, filter `neon_24_open_arrow_a`, click the `.mesh`: it opens on **3D**. Shading on **EDGEmat**. Turn the sign to face it | The tubes glow: cyan, orange, yellow and blue, each its own colour (not clipped to white, since EDGEmat caps a glow at 1), far brighter than the lit frame. The dim cyan (material 3, EV 3) less bright than the cyan at EV 6, unless both reach the cap |
+| G2 | **Light** to 0.5× | The frame halves; the tubes dim about a fifth (Light is the exposure: EDGEmat's run measured 19% on a capped glow) and stay by far the brightest |
+| G3 | **Light** back to 1×. In the submesh list, untick the part on material 1 (`glass_deferred`) and tick it again | With it: a pale see-through pane, the tubes or frame behind it showing through, slightly tinted. Without it: the same view minus the tint. Not a solid swatch |
+| G4 | Open `base\worlds\03_night_city\_compiled\default\exterior_-6_4_0_2.streamingsector` (Game Assets): it opens on 3D. **Selections** › search `neon_24_open_arrow_a` (or open it with `select` entry 3589). Pick entry 3589, then **Materials** on | The picked sign drawn as in G1 and G3: tubes glowing in their colours, the glass see-through. Its twin, entry 3591, stays in its By material colours until picked |
+| G5 | In the same sector, pick entry 2035 (`int_common_a_floor_glass_l600_w600_c.mesh`, a glass floor at 111.5 m: material 5 is `glass_onesided.mt`) with **Materials** on | Its `glass_onesided` part see-through with what is below showing; the other parts solid |
+| G6 | Close the window. Start **Run REDcode with Opens Test (no other extensions)** (no EDGEmat). Open the sign's mesh as in G1, then the sector and entry 3589 with **Materials** on as in G4 | Mesh view: flat colours per material name, as before #42. Sector view: drawn by REDcode's bundled renderer (edgemat-core 0.3.2), with no glow and no see-through glass: the tubes lit like any other surface. Nothing breaks |
+
+Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glass, G6's sign. The owner judges the look.
 
 ## A mesh on a given look (#38)
 
