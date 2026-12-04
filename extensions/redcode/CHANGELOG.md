@@ -9,6 +9,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Hand poses from the game:** with a hand grabbed on a made clip's timeline, **Pose** picks one of the game's own hands (Fist, Relaxed, Open or Phone grip, read from your game) and **Amount** turns the hand toward it at the time marker. **Wrist** takes the pose's wrist turn too.
 - **Choosing bones** in the Bones tab: a click chooses a bone, Ctrl+click adds or takes one out (on a joint in the view too), Shift+click chooses a range, and **Group…**, **Grow**, **Shrink**, **Children**, **Only** and **Clear** shape the choice. Chosen bones are lit yellow in the tree and in the view. On the timeline, a clip can go on the chosen bones alone (**On N chosen bones** when adding it, or a block's **On** list), such as a game clip's fist on just the hand.
 - **EDGEmat's live materials** in the mesh view and the sector view: when EDGEmat sends its layered material as a shader, REDcode draws it per pixel, so fine grain and microblends stay sharp up close and a slider drag in EDGEmat's setup editor redraws as it moves. A shader that fails falls back to EDGEmat's baked maps and says why in the REDcode output. Needs an EDGEmat that sends it (https://github.com/Edgemodders/REDcode/issues/43).
+- **Copy and paste across clips:** Ctrl+C in any animation tab copies what you selected last. A block on the timeline copies the block. Chosen bones copy their pose at the time marker, or their motion over a range (**I** and **O** set it, or Shift+drag on the timeline's ruler). Ctrl+V on a made clip's timeline puts it at the time marker: a pose held for a second with a blend in and out, a motion as a block of that clip on those bones. Bones are matched by name; any the clip's rig lacks are left out and named. So a game clip's hand can go onto your own clip.
 
 **Changed**
 
@@ -19,6 +20,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 - On the Animation Timeline, grabbing a bone near the clip's end no longer makes the clip longer: the new move and its blend are fitted inside it.
 - The Overlaps tab's **Why** lines wrap in a narrow column instead of being cut off at its right edge.
+- In the sector view with **Materials** on, parts whose material could not be rendered (a neon sign's tubes without EDGEmat, for one) are drawn plain grey instead of black.
 - When REDbridge crashes, REDcode now notices, says so and starts it again, instead of leaving views and searches waiting. Opening a clip on the female base body could crash REDbridge 0.21.0 while it read the body's deformation graph; REDcode now skips a graph that did that (https://github.com/Edgemodders/REDbridge/issues/28).
 
 ## 0.10.18 (2026-12-02)

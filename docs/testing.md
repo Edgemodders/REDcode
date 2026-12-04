@@ -42,8 +42,9 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
-| [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 wait on EDGEmat sending `live` |
-| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Not run**: G1 to G6 written for EDGEweb's script run |
+| [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 not run |
+| [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
+| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; retest G-R1 |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -908,6 +909,31 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hand
   - At 1.00 s: the move ran 0.00 s to 2.00 s and the blend to 2.50 s.
   - Phone grip was read anew: Amount greyed about 5.9 s, then the first drag worked.
 - **What is left of TL10's tests is the owner's:** the hands' looks, and HP8 in the game.
+
+## Copy and paste across clips (TL10)
+
+Built 2026-12-04 ([design](design/animation-timeline.html#copy-and-paste-proposed-2026-12-02), decisions 11 to 13): Ctrl+C in any animation tab copies what was selected last; the host keeps the copy for every tab; Ctrl+V on a made clip's timeline puts it at the time marker. A pose is a move with one key, held 1 s, with a 0.25 s blend in and out, kept inside the clip; a motion is an animation block of the source (`{ game: { set, clip } }` from a game clip, `{ made }` from a made clip) from the range's start, on the bones only. The range: **I** and **O** at the time marker (the view, the transport or the Bones tab with the keyboard), Shift+drag on the timeline's ruler, shown cyan on the ruler and as a chip in the transport (a click clears it).
+
+**Checks, passed 2026-12-04:**
+- anim-core's `npm run check:timeline`, 41 of 41, with two new: a pasted pose holds on its bones within 0.0000° from its start to its end (the frame at its end is the blend out's), the other bones play the base, no jump in or out; a pasted motion plays the source's frames on its bone (0.0000° off) and nothing on the bones not copied, though the source moves them.
+- In Chrome, the animation page over two harness tabs sharing the copy, as VS Code's tabs share the host (a game clip `stand__2h_fists__01` and a made clip, man_base): in the game tab, RightHand and Children gave 21; Ctrl+C took "a pose of RightHand and 20 more"; I at 1.2 s and O at 2.4 s showed "1.20 to 2.40 s ×"; Ctrl+C then took the motion, named by the set; Ctrl+V there said paste goes on a made clip's timeline. In the made tab: Ctrl+V at 0.5 s put an animation block of the game clip on a new track (from 1.2, 1.2 s long, 21 bones) and the timeline read that clip; a pose of the left hand copied at 2 s and pasted at 3 s made a move 3 to 4 s with blends 2.75 to 3 and 4 to 4.25; pasted at 6.2 s on the 6.533 s clip, the move and its blend were cut to end at 6.533; a click on a block after choosing bones made Ctrl+C copy the block, and Ctrl+V pasted it at the time marker. No page error.
+- Type checks and the build.
+
+**By hand** (no game needed): F5 with **Run REDcode**, AnimProbeD open, a made clip on a man's or woman's body in its tab (`hands_vw` or `wave_v`) with its timeline. A game clip in another tab: `base\animations\ui\photomode\photomode__male__action.anims`, `action_hook_punch` (Game Assets, or the timeline's game clip search and its open button).
+
+| Step | Do | Expected |
+|---|---|---|
+| CP1 | In the game clip's tab: **Bones** tab, click **RightHand**, **Children**, then Ctrl+C | The status line: "Copied: a pose of RightHand and 20 more, at … s, from action_hook_punch" |
+| CP2 | In the made clip's tab: put the time marker at 1 s, click the 3D view, Ctrl+V | A move on a new track from 1 s to 2 s with a short blend on either side; the right hand closes into the fist there and opens again after. The status line names the pose and no missing bones (on V's skeleton: none either, by name) |
+| CP3 | Drag the move's right edge to 3 s | The fist holds to 3 s |
+| CP4 | Back in the game clip's tab: put the time marker near the start, press **I**; near the end, **O** | A cyan chip in the transport, "a to b s ×", and the status line says what the range does |
+| CP5 | With the hand still chosen, Ctrl+C | "Copied: the motion of RightHand and 20 more, a to b s, from action_hook_punch" |
+| CP6 | In the made clip's tab, the time marker at 3.5 s, Ctrl+V | An animation block of `action_hook_punch` on a new track at 3.5 s, as long as the range, on the hand only; the hand moves as in the game clip there, the rest of the body as before |
+| CP7 | In the made clip's tab: click the pasted move (CP2) on the timeline, Ctrl+C; move the time marker, Ctrl+V | "Copied: the move …"; the same move again at the time marker, on a free track (a block is taken because it was clicked last, though bones are chosen) |
+| CP8 | Shift+drag along the made clip's ruler | A cyan band on the ruler and the chip in the transport; a click on the chip clears both |
+| CP9 | **Apply** | The clip rebuilds with the pasted blocks; Ctrl+Z on the timeline undoes a paste before Apply |
+
+**Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part).
 
 ## Animation Timeline TL2 to TL4
 
@@ -1937,10 +1963,22 @@ Built 2026-12-03 (REDcode #43, from EDGEmat's M5): a rendered material may carry
 | Step | Do | Expected |
 |---|---|---|
 | L1 | With an EDGEmat that sends `live`, open the Arasaka jacket (t2_078) in REDcode's mesh view, EDGEmat chosen | The jacket drawn by EDGEmat's shader: close up, the fine grain stays sharp where the baked 1024 map blurred |
-| L2 | Open it in EDGEmat's setup editor and drag a layer's tile and colour | The jacket in REDcode's view changes as the slider moves, with no "EDGEmat:" wait |
-| L3 | The same mesh picked in a sector view with Materials on | As L1 and L2 |
-| L4 | Have EDGEmat send a shader with a mistake | The baked maps are drawn; the REDcode output channel shows "EDGEmat's live material did not compile" with the GLSL error |
-| L5 | An EDGEmat that sends no `live` | As before: the baked maps |
+| L2 | Open the jacket's `.mlsetup` from **Game Assets** (right-click › **Open in EDGEmat**; not from a mesh on the Desk, whose edits show only on the Desk's copy, EDGEmat #17) and change a layer's tile and colour | The jacket in REDcode's view changes as the slider moves, with no "EDGEmat:" wait |
+| L3 | A mesh with a layered material picked in a sector view with Materials on, its `.mlsetup` opened from Game Assets as in L2 | As L1 and L2 |
+| L4 | Have EDGEmat send a shader with a mistake (`EDGEMAT_LIVE=broken`) | The baked maps are drawn; the REDcode output channel shows "EDGEmat's live material did not compile" with the GLSL error |
+| L5 | An EDGEmat that sends no `live` (`EDGEMAT_LIVE=off`) | As before: the baked maps |
+
+**Scripted run, 2026-12-03** (the EDGEweb session, REDcode cdfd22e as the development host, REDbridge 0.21.0, EDGEmat 9f2a17c and then 634e09b): every step as expected in the end; the look is the owner's.
+
+| # | Result |
+|---|---|
+| L1 | As expected: the jacket's two layered materials arrive with `live` (version 1, 3,044 characters of GLSL, five array textures, eight numbers); sharper up close than the bake (neighbour difference 5.5 against 3.2); no compile error |
+| L2 | First run differed: with the setup opened from a Desk mesh, REDcode's view of the game file got no change (EDGEmat moves only views of the Desk's copy then, by design); with it opened from Game Assets on EDGEmat 64bf5dd, plain events and the game's unedited material. On EDGEmat 634e09b as expected: five Tiling presses and a colour, the view changed 0.37 to 0.48 s after each by numbers alone, the first press included, no new render; pixel-identical at the start again after Don't Save. The row now says where to open the setup |
+| L3 | As expected on EDGEmat 634e09b, on the sign #3589 in `exterior_-6_4_0_2` (its layered frame): its live material drew without error; Tiling 3 to 3.5 and a swatch changed the view 245 to 317 ms after each, one numbers-only event each |
+| L4 | As expected: with `EDGEMAT_LIVE=broken` the baked maps; the output said the live material did not compile, with `ERROR: 0:521: 'this' : Illegal use of reserved word` |
+| L5 | As expected: no material carries `live`; the baked maps |
+
+Found: EDGEmat sends numbers-only events only to a REDcode later than 0.10.18, so main's version was raised to 0.10.19 (2026-12-04) for a VSIX built from it.
 
 ## Glass and glow in REDcode's own views (#42)
 
@@ -1960,6 +1998,21 @@ Set-up: REDcode main and EDGEmat main (e651ebc or later), launch config **Run RE
 | G6 | Close the window. Start **Run REDcode with Opens Test (no other extensions)** (no EDGEmat). Open the sign's mesh as in G1, then the sector and entry 3589 with **Materials** on as in G4 | Mesh view: flat colours per material name, as before #42. Sector view: drawn by REDcode's bundled renderer (edgemat-core 0.3.2), with no glow and no see-through glass: the tubes lit like any other surface. Nothing breaks |
 
 Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glass, G6's sign. The owner judges the look.
+
+**Scripted run, 2026-12-03** (the EDGEweb session, REDcode cdfd22e as the development host, REDbridge 0.21.0; files opened with Search Game Files; the replies the page received captured). First with EDGEmat e651ebc, then G1, G2 and G4 again with EDGEmat 13d9f07 and later:
+
+| # | Result |
+|---|---|
+| G1 | First run differed: the tubes drew neutral white in every look, as EDGEmat read `EmissiveColor` and not `device_diode.mt`'s `EmissiveColor1` (EDGEmat's, fixed in its 13d9f07). Rerun as expected: each look glows its own colour (the cyan sent as 0, 249, 255 shows 127, 213, 213; orange 226, 128, 58; yellow 218, 193, 77; blue 80, 118, 214), the frame about 66. The dim look is as bright as the default one: EDGEmat caps a glow at 1, meant. The sign has 3 submeshes and 5 looks, so one glow colour shows at a time (the step's "cyan, orange, yellow and blue" together was wrong) |
+| G2 | First run: a third dimmer, which was white through the tone curve. Rerun as expected: at 0.5× the cyan 41, 178, 180 and the orange 185, 78, 29, about a fifth on the strong channels, still the brightest |
+| G3 | As expected. `glass_deferred.mt` is `plexy_glass`, the small clips along the tubes, not a pane: pale and see-through, the tubes showing through (opacity 0.3 sent) |
+| G4 | As expected after EDGEmat's fix: #3589's cyan tubes and textured frame, "Materials by EDGEmat, approximate" |
+| G5 | As expected: the floor's `z_glass` see-through at 0.3, the frame bars solid |
+| G6 | Mesh view as expected (flat colours, nothing broke; it still offers Open in EDGEmat without EDGEmat). **Sector view differed:** "2 not rendered", and the tubes and clips drew **black**, not lit. REDcode's: the bundled renderer answers only the layered frame, and the parts without maps kept the plain export's own material. Fixed the same day: such parts are drawn plain lit grey. Retest G-R1 |
+
+| # | Do | Expected |
+|---|---|---|
+| G-R1 | As G6's sector half, on a build with the fix: no EDGEmat, the sector, entry 3589, **Materials** on | The frame drawn with its rendered colours; the tubes and the clips plain grey and lit (they shade as the view turns), not black. The note still says "2 not rendered" |
 
 ## A mesh on a given look (#38)
 

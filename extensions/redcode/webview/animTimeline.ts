@@ -40,6 +40,19 @@ export interface TimelineHost {
   say(message: string, plain?: boolean): void;
   /** The bones chosen in the Bones tab (TL10, choosing bones), in the rig's order; empty when none. */
   chosen?(): string[];
+  /**
+   * Copy and paste across clips (TL10): Ctrl+C and Ctrl+V go to the view, which decides what is copied (a block, a
+   * pose, a motion) and keeps it with the host. Without them, a block is copied within this timeline.
+   */
+  copy?(): void;
+  paste?(): void;
+  /** A block was clicked: the block is what was selected last (Ctrl+C copies it, not the chosen bones). */
+  picked?(): void;
+  /** The range on the ruler (I and O, or Shift+drag): what a motion copy takes. */
+  range?(): { from: number; to: number } | null;
+  setRange?(r: { from: number; to: number } | null): void;
+  /** I or O: the range's start or end at the time marker. */
+  markRange?(end: "in" | "out"): void;
   /** The game clip search (src/clipIndex.ts, searchClips); missing when the clip index was never built. */
   clipSearch?(query: string): Promise<ClipSearch>;
   buildClipIndex?(): Promise<{ files: number; clips: number } | null>;
@@ -96,10 +109,21 @@ export interface TimelinePanel {
   grabEnd(): void;
   /** The keys of the timeline, while the 3D view or the timeline has the keyboard: true when taken. */
   key(e: KeyboardEvent): boolean;
+  /** The selected block, as in the list, or null (copy). */
+  selectedBlock(): Block | null;
+  /** Paste (TL10): a block at the time marker on a free track. */
+  pasteBlock(b: Block): void;
+  /**
+   * Paste a pose (decision 12): a move on these bones with one key, held from the time marker for a second, with a
+   * blend in and out, kept inside the clip.
+   */
+  pastePose(turns: Record<string, number[]>): void;
+  /** Paste a motion: an animation block of the source from `from`, `length` long, on these bones, at the time marker. */
+  pasteMotion(source: LayerSource, from: number, length: number, bones: string[]): void;
   dispose(): void;
 }
 
-type Block = Extract<TimelineStep, { step: "anim" | "move" | "blend" }>;
+export type Block = Extract<TimelineStep, { step: "anim" | "move" | "blend" }>;
 type Lane = { track: number; name: string; off: boolean };
 
 const Fps = 30;
@@ -400,6 +424,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     g.translate(0, ry);
     g.fillStyle = k.bg;
     g.fillRect(0, 0, w, Ruler);
+    // The range a motion copy takes (TL10: I and O, or Shift+drag on the ruler), cyan on the ruler.
+    const range = host.range?.();
+    if (range && range.to > range.from) {
+      g.fillStyle = k.cyan;
+      g.globalAlpha = 0.3;
+      g.fillRect(x(range.from), 0, (range.to - range.from) / spp, Ruler);
+      g.globalAlpha = 1;
+      g.fillRect(x(range.from), 0, 1, Ruler);
+      g.fillRect(x(range.to), 0, 1, Ruler);
+    }
     // Seconds, with finer ticks as it zooms in.
     const step = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30].find((s) => s / spp >= 60) ?? 60;
     g.fillStyle = k.dim;
@@ -1030,17 +1064,64 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     sel = { index: sel.index + 1 };
     commit(list);
   };
-  const copy = () => {
+  const selectedBlock = (): Block | null => {
     const s = sel ? display()[sel.index] : undefined;
-    if (s && isBlock(s)) clipboard = clone(s);
+    return s && isBlock(s) ? clone(s) : null;
+  };
+  // Without a host to keep the copy, a block is copied within this timeline (TL3).
+  const copy = () => {
+    if (host.copy) return host.copy();
+    clipboard = selectedBlock();
   };
   const paste = () => {
-    if (!clipboard) return;
+    if (host.paste) return host.paste();
+    if (clipboard) pasteBlock(clipboard);
+  };
+  const pasteBlock = (b: Block) => {
     const list = working();
-    const len = lengthOf(clipboard);
+    if (b.step === "anim" && b.clip && b.clip !== "base") readSource(b.clip);
+    const len = lengthOf(b);
     const start = r3(host.now());
-    const track = freeTrack(list, start, start + len, selLane ?? clipboard.track);
-    addAt(list, { ...clone(clipboard), start, track });
+    const track = freeTrack(list, start, start + len, selLane ?? b.track);
+    addAt(list, { ...clone(b), start, track });
+    commit(list);
+  };
+  /**
+   * A pasted pose (decision 12): held a second from the time marker, with a quarter second blend in and out. Inside
+   * the clip it stays inside, as a new move does (moveSpan): near the end the hold and the blend out are cut to fit.
+   */
+  const PoseHold = 1;
+  const PoseBlend = 0.25;
+  const pastePose = (turns: Record<string, number[]>) => {
+    const bones = Object.keys(turns);
+    if (!bones.length) return;
+    const list = working();
+    const t = r3(Math.max(0, snapFrame(host.now())));
+    const blendIn = t >= 1 / Fps ? r3(Math.min(PoseBlend, t)) : 0;
+    let length = PoseHold;
+    let blendOut = PoseBlend;
+    const room = clipEnd(list) - t;
+    if (room > 2 / Fps && room < PoseHold + PoseBlend) {
+      blendOut = room >= 4 / Fps ? snapFrame(room * (PoseBlend / (PoseHold + PoseBlend))) : 0;
+      length = Math.max(2 / Fps, snapFrame(room - blendOut));
+    }
+    if (blendOut < 1 / Fps) blendOut = 0;
+    const track = freeTrack(list, t - blendIn, t + length + blendOut);
+    const [first, ...rest] = bones;
+    const key: MoveKey = { at: 0, turn: r4(turns[first]) };
+    if (rest.length) key.bones = Object.fromEntries(rest.map((b) => [b, { turn: r4(turns[b]) }]));
+    if (blendIn) list.push({ step: "blend", track, start: r3(t - blendIn), length: blendIn, ease: "smooth" });
+    if (blendOut) list.push({ step: "blend", track, start: r3(t + length), length: r3(blendOut), ease: "smooth" });
+    addAt(list, { step: "move", track, start: t, length: r3(length), on: { bones: [...bones] }, keys: [key] });
+    commit(list);
+  };
+  /** A pasted motion: the source's frames from `from`, on these bones only, on a new track above the others. */
+  const pasteMotion = (src: LayerSource, from: number, length: number, bones: string[]) => {
+    const list = working();
+    readSource(src);
+    const lanes = lanesOf(list).map((l) => l.track);
+    const track = lanes.length ? Math.max(...lanes) + 1 : 0;
+    addAt(list, { step: "anim", track, start: r3(Math.max(0, snapFrame(host.now()))), clip: src, from: r3(from), length: r3(length), bones: [...bones] });
     commit(list);
   };
   const undoStep = () => {
@@ -1258,6 +1339,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "key"; index: number; key: number; x0: number; orig: Block; list: EditStep[]; before: EditStep[] }
     /** Empty track space: a click moves the playhead; a drag up or down takes the track to another place in the order. */
     | { kind: "lane"; track: number; x0: number; y0: number; moved: boolean; at: number; before: EditStep[] }
+    /** Shift+drag on the ruler: the range a motion copy takes (TL10). */
+    | { kind: "range"; t0: number }
     | null = null;
 
   canvas.addEventListener("contextmenu", (e) => {
@@ -1284,6 +1367,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     canvas.setPointerCapture(e.pointerId);
     switch (hit.kind) {
       case "ruler":
+        if (e.shiftKey && host.setRange) {
+          const t0 = Math.max(0, snap(tAt(px), e.altKey));
+          drag = { kind: "range", t0 };
+          host.setRange(null);
+          break;
+        }
         drag = { kind: "scrub" };
         canvas.style.cursor = "grabbing";
         host.seek(Math.max(0, snap(tAt(px), e.altKey)));
@@ -1310,6 +1399,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         const list = working();
         sel = { index: hit.index };
         selLane = hit.track;
+        host.picked?.();
         const s = list[hit.index] as Block;
         // A move's bone is selected in the view too, with its handles (the owner, 2026-11-26).
         if (s.step === "move") {
@@ -1334,6 +1424,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         const list = working();
         sel = { index: hit.index, key: hit.key };
         selLane = hit.track;
+        host.picked?.();
         const s = list[hit.index] as Extract<Block, { step: "move" }>;
         s.keys.sort((p, q) => p.at - q.at);
         host.seek(s.start + s.keys[hit.key].at);
@@ -1373,6 +1464,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       return;
     }
     if (drag.kind === "scrub") return host.seek(Math.max(0, snap(tAt(px), e.altKey)));
+    if (drag.kind === "range") {
+      const t = Math.max(0, snap(tAt(px), e.altKey));
+      host.setRange?.(Math.abs(t - drag.t0) < 1 / Fps ? null : { from: r3(Math.min(t, drag.t0)), to: r3(Math.max(t, drag.t0)) });
+      return draw();
+    }
     if (drag.kind === "end") {
       const list = display().filter((s) => s.step !== "end");
       const at = Math.max(1 / Fps, snap(tAt(px), e.altKey));
@@ -1459,7 +1555,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (drag?.kind === "lane" && !drag.moved && e) host.seek(Math.max(0, snap(tAt(drag.x0), e.altKey)));
     if (drag?.kind === "lane" || drag?.kind === "scrub") canvas.style.cursor = "grab";
     // One Undo for the whole drag: the list from before it.
-    if (drag && drag.kind !== "scrub" && JSON.stringify(drag.before) !== JSON.stringify(display())) {
+    if (drag && drag.kind !== "scrub" && drag.kind !== "range" && JSON.stringify(drag.before) !== JSON.stringify(display())) {
       history.push(drag.before);
       if (history.length > 100) history.shift();
       future.length = 0;
@@ -1545,6 +1641,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     // Delete: the selected key, else the selected block, else the selected track (a click on an empty part of its lane).
     if (e.key === "Delete" || e.key === "Backspace") return run(() => (sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
     if (e.key.toLowerCase() === "s") return run(split);
+    if ((e.key.toLowerCase() === "i" || e.key.toLowerCase() === "o") && host.markRange) return run(() => host.markRange!(e.key.toLowerCase() === "i" ? "in" : "out"));
     if (e.key.toLowerCase() === "w" && grabbedBone) return run(() => setGrabMode("move"));
     if (e.key.toLowerCase() === "e" && grabbedBone) return run(() => setGrabMode("turn"));
     if (e.key === "Escape" && grabbedBone) return run(() => panel.grab(null));
@@ -1600,6 +1697,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       showStatus();
     },
     addAnimation: (src) => addAnim(src),
+    selectedBlock,
+    pasteBlock,
+    pastePose,
+    pasteMotion,
     onDraw: (cb) => {
       drawListeners.push(cb);
     },

@@ -10,11 +10,11 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
-import { editPanel, type EditApi } from "./animEdit";
-import { timelinePanel, type ClipSearch, type TimelinePanel } from "./animTimeline";
+import { editPanel, sourceName, type EditApi } from "./animEdit";
+import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
-import { rigProfile } from "../../../packages/anim-core/src/timeline";
+import { rigProfile, type LayerSource } from "../../../packages/anim-core/src/timeline";
 
 /**
  * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
@@ -122,7 +122,19 @@ export interface AnimsSource {
   restore?: AnimsViewState;
   /** A lip sync set (docs/design/lipsync.md): opens the Lip Sync editor at the shown clip's line. */
   lipSync?: (clip: string | undefined) => void;
+  /** Copy and paste across clips (TL10): the copy kept by the host, so a paste in another tab finds it. */
+  clipboard?: { put(copy: AnimCopy): Promise<unknown>; get(): Promise<AnimCopy | null> };
 }
+
+/**
+ * What Ctrl+C took (docs/design/animation-timeline.md, Copy and paste; decision 11): a block of a made clip's
+ * timeline, the chosen bones' pose at the time marker, or their motion over the range. `label` is the status line's.
+ */
+export type AnimCopy =
+  | { kind: "block"; block: Block; made: string; label: string }
+  | { kind: "pose"; turns: Record<string, number[]>; label: string }
+  /** `source` is the made clip when copied from one; else the host fills in the game clip by its set. */
+  | { kind: "motion"; clip: string; from: number; length: number; bones: string[]; label: string; source?: LayerSource };
 
 /** What the Make panel asks of the host. */
 export interface MakeApi {
@@ -549,7 +561,26 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   }
   const buttons = el("span", "animtbuttons");
   buttons.append(toStart, back, playBack, stop, play, forward, toEnd);
-  transport.append(buttons, scrub, time, loopButton, speedPick);
+  // The range a motion copy takes (TL10): I and O at the time marker, or Shift+drag on the timeline's ruler.
+  const rangeChip = el("button", "animrange", "");
+  rangeChip.hidden = true;
+  rangeChip.title = "The range: Ctrl+C with bones chosen copies their motion over it, not their pose. I and O set its start and end at the time marker; Shift+drag on the timeline's ruler draws it. Click to clear it";
+  transport.append(buttons, scrub, time, rangeChip, loopButton, speedPick);
+  let range: { from: number; to: number } | null = null;
+  const setRange = (r: { from: number; to: number } | null) => {
+    range = r && r.to > r.from ? r : null;
+    rangeChip.hidden = !range;
+    if (range) rangeChip.textContent = `${range.from.toFixed(2)} to ${range.to.toFixed(2)} s ×`;
+    timeline?.tick();
+  };
+  const markRange = (end: "in" | "out") => {
+    const t = Math.round((action?.time ?? 0) * 1000) / 1000;
+    const length = info()?.duration ?? t;
+    if (end === "in") setRange({ from: t, to: range && range.to > t ? range.to : length });
+    else setRange({ from: range && range.from < t ? range.from : 0, to: t });
+    if (range) source.say?.(`Range ${range.from.toFixed(2)} to ${range.to.toFixed(2)} s: Ctrl+C with bones chosen copies their motion over it`, true);
+  };
+  rangeChip.addEventListener("click", () => setRange(null));
 
   const fit = el("button", "", "Frame");
   fit.title = "Fit the view to the rig";
@@ -756,6 +787,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const t = e.target as HTMLElement;
     // The timeline's keys first (Delete, S, Ctrl+Z, W and E for the grabbed bone, Esc), while the view has the keyboard.
     if (timeline?.key(e)) return;
+    // Without a timeline (a game clip's tab), Ctrl+C copies the chosen bones' pose or motion; Ctrl+V says where it goes.
+    if (copyKeys(e)) return;
     if (e.ctrlKey || e.altKey || e.metaKey || t.closest("input, textarea, select")) return;
     // Space on a button presses that button.
     if (e.code === "Space" && t.closest("button")) return;
@@ -765,6 +798,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       ArrowRight: () => step(1),
       Home: () => toStart.click(),
       End: () => toEnd.click(),
+      KeyI: () => markRange("in"),
+      KeyO: () => markRange("out"),
     };
     const run = keys[e.code];
     if (!run) return;
@@ -1170,6 +1205,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         say: (message: string, plain?: boolean) => source.say?.(message, plain),
         // TL10: the Bones tab's chosen bones, for a block's On list and the Add form.
         chosen: () => chosenBones.map((b) => b.name),
+        // TL10: copy and paste across clips, through the host; the range a motion copy takes.
+        copy: () => copyNow(),
+        paste: () => void pasteNow(),
+        picked: () => (lastPick = "block"),
+        range: () => range,
+        setRange,
+        markRange,
         clipSearch: source.clipSearch,
         buildClipIndex: source.buildClipIndex,
         openGameClip: source.openGameClip,
@@ -1363,6 +1405,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   // range in the tree's order; Ctrl+click on a joint in the view as Ctrl+click here ----
   const chosenNames = new Set<string>();
   let chosenAnchor: string | null = null;
+  /** What was selected last (TL10, decision 11): a block on the timeline, or bones; Ctrl+C copies that. */
+  let lastPick: "block" | "bones" | null = null;
   const boneByName = (n: string) => bones.find((b) => b.name === n);
   const setChosen = (names: Iterable<string>) => {
     chosenNames.clear();
@@ -1373,6 +1417,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     chosenBones = bones.filter((b) => b.name && chosenNames.has(b.name));
     for (const n of boneNodes.values()) n.row.classList.toggle("chosen", chosenNames.has(n.bone.name));
     chosenCount.textContent = chosenNames.size ? `${chosenNames.size} chosen` : "";
+    if (chosenNames.size) lastPick = "bones";
     for (const b of [growButton, shrinkButton, childrenButton, onlyButton, clearButton]) b.disabled = chosenNames.size === 0;
     applyOnly();
     moveDots();
@@ -1422,6 +1467,106 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (g) setChosen(g);
   });
   setChosen([]);
+
+  // ---- copy and paste across clips (TL10; docs/design/animation-timeline.md, Copy and paste, decisions 11 to 13) ----
+  // What was selected last decides what Ctrl+C takes: a block on the timeline, else the chosen bones' pose at the time
+  // marker, or their motion over the range. The host keeps the copy, so it can be pasted on another clip's timeline.
+  let localCopy: AnimCopy | null = null;
+  const madeName = () => (editInfo && info()?.name === editInfo.clip ? editInfo.clip : undefined);
+  const bonesText = (names: string[]) => (names.length === 1 ? names[0] : `${names[0]} and ${names.length - 1} more`);
+  const copyNow = () => {
+    const block = timeline?.selectedBlock() ?? null;
+    const names = chosenBones.map((b) => b.name);
+    const clip = info()?.name ?? "this clip";
+    let c: AnimCopy;
+    if (block && (lastPick === "block" || !names.length)) {
+      const what = block.step === "anim" ? `animation block${block.clip && block.clip !== "base" ? ` of ${sourceName(block.clip)}` : ""}` : block.step;
+      c = { kind: "block", block, made: editInfo?.clip ?? clip, label: `Copied: the ${what}, ${(block.length ?? 0).toFixed(2)} s, from ${clip}` };
+      if (block.step === "anim" && block.length === undefined) c.label = `Copied: the ${what}, from ${clip}`;
+    } else if (names.length && range) {
+      const made = madeName();
+      c = {
+        kind: "motion",
+        clip,
+        from: range.from,
+        length: Math.round((range.to - range.from) * 1000) / 1000,
+        bones: names,
+        label: `Copied: the motion of ${bonesText(names)}, ${range.from.toFixed(2)} to ${range.to.toFixed(2)} s, from ${clip}`,
+        ...(made ? { source: { made } } : {}),
+      };
+    } else if (names.length) {
+      const turns: Record<string, number[]> = {};
+      for (const b of chosenBones) turns[b.name] = b.quaternion.toArray().map((v) => Math.round(v * 1e6) / 1e6);
+      c = { kind: "pose", turns, label: `Copied: a pose of ${bonesText(names)}, at ${(action?.time ?? 0).toFixed(2)} s, from ${clip}` };
+    } else return source.say?.("Nothing to copy: select a block on the timeline, or choose bones in the Bones tab (with I and O for a range, their motion)");
+    localCopy = c;
+    source.say?.(c.label, true);
+    source.clipboard?.put(c).catch((e) => source.say?.(`The copy stays in this tab: ${e instanceof Error ? e.message : String(e)}`));
+  };
+  const pasteNow = async () => {
+    if (!timeline) return source.say?.("Paste goes on a made clip's timeline: open a made clip, then Ctrl+V there");
+    const c = (source.clipboard ? await source.clipboard.get().catch(() => null) : null) ?? localCopy;
+    if (!c) return source.say?.("Nothing copied yet: select a block or choose bones, then Ctrl+C");
+    // Bones are matched by name; those this rig lacks are left out and named (decision 13).
+    const here = (n: string) => !!boneByName(n) && clipBone(n);
+    const missingText = (gone: string[]) => (gone.length ? ` ${gone.length} bone${gone.length === 1 ? "" : "s"} not on this rig, left out: ${gone.slice(0, 4).join(", ")}${gone.length > 4 ? ", …" : ""}.` : "");
+    if (c.kind === "pose") {
+      const turns = Object.fromEntries(Object.entries(c.turns).filter(([n]) => here(n)));
+      const gone = Object.keys(c.turns).filter((n) => !here(n));
+      if (!Object.keys(turns).length) return source.say?.(`None of the copied bones is on this rig.${missingText(gone)}`);
+      timeline.pastePose(turns);
+      return source.say?.(`Pasted a pose of ${bonesText(Object.keys(turns))}, held a second from the time marker with a blend in and out: drag its ends to cover any stretch.${missingText(gone)}`, !gone.length);
+    }
+    if (c.kind === "motion") {
+      if (!c.source) return source.say?.("This copy names no clip to play: copy it again");
+      const bones = c.bones.filter(here);
+      const gone = c.bones.filter((n) => !here(n));
+      if (!bones.length) return source.say?.(`None of the copied bones is on this rig.${missingText(gone)}`);
+      timeline.pasteMotion(c.source, c.from, c.length, bones);
+      return source.say?.(`Pasted the motion of ${bonesText(bones)} from ${c.clip}, ${c.length.toFixed(2)} s, on a new track at the time marker.${missingText(gone)}`, !gone.length);
+    }
+    // A block: from another made clip, its "base" is that clip, as applied.
+    const b = JSON.parse(JSON.stringify(c.block)) as Block;
+    const self = editInfo?.clip === c.made;
+    if (!self && b.step === "anim" && (!b.clip || b.clip === "base")) b.clip = { made: c.made };
+    let gone: string[] = [];
+    if (!self && b.step === "anim" && b.bones) {
+      gone = b.bones.filter((n) => !here(n));
+      b.bones = b.bones.filter(here);
+      if (!b.bones.length) return source.say?.(`None of the block's bones is on this rig.${missingText(gone)}`);
+    }
+    if (!self && b.step === "move") {
+      const on = "ik" in b.on ? [b.on.ik] : "bones" in b.on ? b.on.bones : [];
+      gone = on.filter((n) => !here(n));
+      if (gone.length) return source.say?.(`This move turns bones this rig lacks, so it was not pasted.${missingText(gone)} Copy those bones' pose or motion instead`);
+    }
+    timeline.pasteBlock(b);
+    source.say?.(`Pasted the ${b.step === "anim" ? "animation block" : b.step} at the time marker.${missingText(gone)}`, !gone.length);
+  };
+  /** Ctrl+C and Ctrl+V where the timeline does not take them (a game clip's tab, the Bones tab): true when taken. */
+  const copyKeys = (e: KeyboardEvent): boolean => {
+    const t = e.target as HTMLElement | null;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || t?.closest("input, textarea, select")) return false;
+    const k = e.key.toLowerCase();
+    if (k !== "c" && k !== "v") return false;
+    e.preventDefault();
+    if (k === "c") copyNow();
+    else void pasteNow();
+    return true;
+  };
+  // The Bones tab takes the keyboard on a click in its list, so Ctrl+C there copies the bones just chosen.
+  bonesPane.tabIndex = -1;
+  boneList.addEventListener("click", () => bonesPane.focus({ preventScroll: true }));
+  bonesPane.addEventListener("keydown", (e) => {
+    if (copyKeys(e)) return;
+    const t = e.target as HTMLElement | null;
+    if (e.ctrlKey || e.metaKey || e.altKey || t?.closest("input, textarea, select")) return;
+    if (e.code === "KeyI" || e.code === "KeyO") {
+      e.preventDefault();
+      markRange(e.code === "KeyI" ? "in" : "out");
+    }
+  });
+
   markBone = (name) => {
     markedBone = name;
     // The bone selected in the view: its parents opened so its row shows, lit and in sight.

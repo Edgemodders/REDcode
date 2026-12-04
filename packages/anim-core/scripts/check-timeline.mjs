@@ -223,6 +223,44 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(out.report.steps[0].step === "timeline" && out.frames.count === 91, `applyEdits: ${out.report.steps.map((s) => `${s.step}: ${s.did}`).join("; ")}`);
 }
 
+// 16. A pasted pose (TL10, decision 12), as the page pastes it: a move on the bones with one key at 0 s, held a
+// second, a quarter second blend in and out on its track. The bones hold the pose within 0.1°; the rest is the base.
+{
+  const pose = { RightArm: qz(-40), RightForeArm: qy(15), RightHand: qz(10) };
+  const [first, ...rest] = Object.keys(pose);
+  const steps = [
+    baseBlock,
+    { step: "blend", track: 1, start: 0.75, length: 0.25, ease: "smooth" },
+    { step: "blend", track: 1, start: 2, length: 0.25, ease: "smooth" },
+    { step: "move", track: 1, start: 1, length: 1, on: { bones: Object.keys(pose) }, keys: [{ at: 0, turn: pose[first], bones: Object.fromEntries(rest.map((b) => [b, { turn: pose[b] }])) }] },
+  ];
+  const r = run(steps);
+  // A block covers its start up to its end; the frame at its end is the next block's (here the blend out's first).
+  let held = 0;
+  for (let i = 30; i < 60; i++) for (const [b, q] of Object.entries(pose)) held = Math.max(held, core.angleBetween(r.frames.rot.get(b)[i], q));
+  check(held < 0.1, `a pasted pose holds on its bones from 1 s to 2 s (${held.toFixed(4)}° off at most)`);
+  let others = 0;
+  for (let i = 0; i < r.frames.count; i++) others = Math.max(others, core.angleBetween(r.frames.rot.get("Spine")[i], base.rot.get("Spine")[i]));
+  check(others < 1e-4, `the bones not pasted play the base (${others.toExponential(1)}°)`);
+  check(!r.jumps.length, `no jump into or out of it, the blends take them (${r.jumps.join(", ") || "none"})`);
+  let after = 0;
+  for (let i = 68; i < r.frames.count; i++) for (const b of Object.keys(pose)) after = Math.max(after, core.angleBetween(r.frames.rot.get(b)[i], base.rot.get(b)[i]));
+  check(after < 1e-4, `after the blend out the base again (${after.toExponential(1)}°)`);
+}
+
+// 17. A pasted motion: an animation block of another clip, from the range's start, on the copied bones only.
+{
+  const clipD = clip(person, 4, (t) => ({ RightArm: { r: qz(-20 * t) }, LeftArm: { r: qz(20 * t) } }));
+  const D = { game: { set: "d.anims", clip: "d" } };
+  const r = core.evaluateTimeline(base, [baseBlock, { step: "anim", track: 1, start: 0.5, clip: D, from: 1, length: 1.5, bones: ["RightArm"] }], { sources: (c) => (c.game?.clip === "d" ? clipD : undefined) });
+  let src = 0;
+  for (let i = 15; i < 60; i++) src = Math.max(src, core.angleBetween(r.frames.rot.get("RightArm")[i], clipD.rot.get("RightArm")[i + 15]));
+  check(src < 0.01, `a pasted motion plays the source's frames on its bone, 1 s on (${src.toFixed(4)}° off at most)`);
+  let left = 0;
+  for (let i = 0; i < r.frames.count; i++) for (const b of ["LeftArm", "Spine"]) left = Math.max(left, core.angleBetween(r.frames.rot.get(b)[i], base.rot.get(b)[i]));
+  check(left < 1e-4, `and nothing on the bones not copied: LeftArm, which the source moves, stays the base's (${left.toExponential(1)}°)`);
+}
+
 // 15. The timeline runs in a page: its bundle for the browser needs nothing from Node.
 {
   const here = path.dirname(fileURLToPath(import.meta.url));

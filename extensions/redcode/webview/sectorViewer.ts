@@ -1415,20 +1415,32 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       URL.revokeObjectURL(url);
     }
   };
-  /** EDGEmat's maps on each part, by the material the appearance names for its submesh; the rest keep WolvenKit's. */
+  /**
+   * EDGEmat's maps on each part, by the material the appearance names for its submesh. A part with none (a material
+   * the renderer cannot draw, such as a glow or glass without EDGEmat) is drawn plain lit grey: the plain export's own
+   * material drew those parts black (EDGEweb's G6, 2026-12-03, the neon sign's tubes and clips).
+   */
   const applyMaps = async (scene: THREE.Object3D, r: RenderedThing) => {
     const meshes: THREE.Mesh[] = [];
     scene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
     const made = new Map<string, THREE.Material>();
+    let plain: THREE.Material | undefined;
     for (const mesh of meshes) {
       const sub = /submesh_(\d+)/i.exec(mesh.name || mesh.parent?.name || "");
       const own = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
       const extras = (mesh.userData ?? {}) as { materialNames?: string[] };
       const name = (sub && r.chunkMaterials[Number(sub[1])]) || extras.materialNames?.[0] || own?.name || "";
       const maps = r.maps?.[name];
-      if (!maps) continue;
+      if (!maps) {
+        if (!plain) {
+          plain = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0, roughness: 0.8 });
+          realMade.push(plain);
+        }
+        mesh.material = plain;
+        continue;
+      }
       let m = made.get(name);
       if (!m) {
         const rm = await renderedMaterial(maps, texture);

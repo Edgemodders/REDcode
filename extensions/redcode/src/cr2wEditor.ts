@@ -333,6 +333,8 @@ interface Request {
   text?: string;
   /** animsEditClip: an animation block's clip, or none for the clip as made (docs/design/animation-timeline.md, TL2). */
   source?: import("../../../packages/anim-core/src/index").LayerSource | null;
+  /** animsCopy: what Ctrl+C took in an animation tab (webview/animViewer.ts AnimCopy). */
+  animCopy?: unknown;
   /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
   pose?: string;
   side?: string;
@@ -402,6 +404,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * tab goes to the timeline last worked on.
    */
   private readonly timelinePages = new Map<vscode.Webview, Cr2wDocument>();
+  /** TL10: the last Ctrl+C in any animation tab (a block, a pose, a motion), for Ctrl+V in another. For this window only. */
+  private animCopy: { kind: string; clip?: string; source?: unknown } | null = null;
   private readonly panelOf = new Map<vscode.Webview, vscode.WebviewPanel>();
   private recentPages: vscode.Webview[] = [];
   /** The clip index (src/clipIndex.ts), with the game stamp it was read for; one build at a time for every page. */
@@ -1009,6 +1013,20 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             panel?.reveal(panel.viewColumn, false);
             return reply(m.id, { to: this.timelinePages.get(target)?.name });
           }
+          case "animsCopy": {
+            // TL10: a copy from any animation tab. A motion copied from a game clip is named by this file's set.
+            const c = m.animCopy as { kind: string; clip?: string; source?: unknown } | undefined;
+            if (!c || typeof c.kind !== "string") throw new Error("Nothing to copy");
+            if (c.kind === "motion" && !c.source) {
+              const set = document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
+              if (!set || !c.clip) throw new Error("This file has no game path to name the clip by");
+              c.source = { game: { set, clip: c.clip } };
+            }
+            this.animCopy = c;
+            return reply(m.id, {});
+          }
+          case "animsPaste":
+            return reply(m.id, this.animCopy);
           case "clipSearch": {
             // The timeline's game clip search: words against every game clip's name and set path.
             const index = await this.loadedClipIndex();
