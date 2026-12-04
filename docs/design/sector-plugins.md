@@ -4,7 +4,7 @@ title: Other tools in the sector view
 
 # Other tools in the sector view
 
-Draft 0.1, 2026-11-30, for the owner. Nothing here is agreed or built. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
+Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below); not built. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
 
 ## What the tools asked for
 
@@ -95,9 +95,11 @@ Each stage ships with a test extension under `tools/test-extensions`, as the ope
 - A tool changing the sector's file: that stays the tree, scripts and EDGEbuilder's bake.
 - An actor's body in its pose at the playhead (EDGEdirector's "later").
 
-## Decisions for the owner
+## Decisions
 
-| # | Question | Recommended |
+The owner took all five recommendations on 2026-12-04.
+
+| # | Question | Agreed |
 |---|---|---|
 | 1 | Depth | **Described only**, as every tool asked |
 | 2 | Undo | **One each** |
