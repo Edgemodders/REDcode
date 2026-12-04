@@ -685,6 +685,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     return vscode.Disposable.from(
       vscode.window.registerCustomEditorProvider(Cr2wViewType, this, options),
       vscode.window.registerCustomEditorProvider(Cr2wOptionViewType, this, options),
+      // To Tab's tree comes back after a window reload, on its file.
+      vscode.window.registerWebviewPanelSerializer(Cr2wTreeTabType, { deserializeWebviewPanel: (panel, state) => this.restoreTreeTab(panel, state) }),
     );
   }
 
@@ -771,6 +773,47 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       localResourceRoots: this.resourceRoots,
       retainContextWhenHidden: true,
     });
+    this.adoptTreeTab(document, panel);
+  }
+
+  /**
+   * A tree tab after a window reload (the owner, 2026-12-04: it came back empty): back on its file once the
+   * editor has it open. The page keeps its file's URI in its state. VS Code opens a file whose tab is not shown
+   * only when it is shown, so after a moment the file is opened in its own tab's group, keeping the focus here.
+   */
+  async restoreTreeTab(panel: vscode.WebviewPanel, state: unknown): Promise<void> {
+    const key = state && typeof state === "object" && typeof (state as { uri?: unknown }).uri === "string" ? (state as { uri: string }).uri : undefined;
+    if (!key) return panel.dispose();
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    // After a reload the tab can come back before REDbridge has started: give it half a minute.
+    for (let i = 0; i < 60 && !this.getBridge()?.running; i++) await sleep(500);
+    let document = this.documents.get(key);
+    for (let i = 0; !document && i < 12; i++) {
+      await sleep(250);
+      document = this.documents.get(key);
+    }
+    if (!document) {
+      const uri = vscode.Uri.parse(key);
+      const tab = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.toString() === key);
+      const viewType = tab?.input instanceof vscode.TabInputCustom ? tab.input.viewType : cr2wViewTypeFor(uri.path);
+      try {
+        await vscode.commands.executeCommand("vscode.openWith", uri, viewType, { viewColumn: tab?.group.viewColumn, preserveFocus: true, preview: false });
+      } catch (e) {
+        this.log.appendLine(`cr2w editor: the tree tab of ${key} did not come back: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      for (let i = 0; !document && i < 300; i++) {
+        await sleep(100);
+        document = this.documents.get(key);
+      }
+    }
+    if (!document || this.treeTabs.has(document)) return panel.dispose();
+    panel.webview.options = { enableScripts: true, localResourceRoots: this.resourceRoots };
+    this.adoptTreeTab(document, panel);
+  }
+
+  /** A tree tab's page on its document: one more page, closed with the file. */
+  private adoptTreeTab(document: Cr2wDocument, panel: vscode.WebviewPanel): void {
+    panel.title = `${document.name} · Tree`;
     panel.iconPath = vscode.Uri.joinPath(this.context.extensionUri, "images", "activity.svg");
     panel.webview.html = this.html(panel.webview, "tree");
     this.treeTabs.set(document, panel);
@@ -936,7 +979,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "ready": {
             const info = await document.ensureOpen(this.requireBridge());
-            post({ type: "document", info, file: document.name, game: document.gamePath !== undefined, dirty: document.log.length > 0, selected: this.selection.get(document) ?? "", columns: this.context.globalState.get(TableColumnsKey, {}) });
+            post({ type: "document", info, file: document.name, uri: document.uri.toString(), game: document.gamePath !== undefined, dirty: document.log.length > 0, selected: this.selection.get(document) ?? "", columns: this.context.globalState.get(TableColumnsKey, {}) });
             // The Properties view also says ready, often first; what waits is for the editor page.
             if (m.sidebar) return;
             const key = document.uri.toString();

@@ -21,6 +21,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A tree opened with **To Tab** comes back on its file after a window reload, instead of an empty tab.
 - On the Animation Timeline, grabbing a bone near the clip's end no longer makes the clip longer: the new move and its blend are fitted inside it.
 - The Overlaps tab's **Why** lines wrap in a narrow column instead of being cut off at its right edge.
 - In the sector view with **Materials** on, parts whose material could not be rendered (a neon sign's tubes without EDGEmat, for one) are drawn plain grey instead of black.

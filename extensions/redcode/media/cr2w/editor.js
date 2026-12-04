@@ -217,6 +217,8 @@
     }
     if (treeOnly) {
       // The tree, at whatever the editor has selected; the file's own view stays in the editor.
+      // Its file kept in the page's state, so the tab comes back on it after a window reload.
+      if (m.uri) vscode.setState({ ...(vscode.getState() ?? {}), uri: m.uri });
       mode = "tree";
       home = null;
       table = null;

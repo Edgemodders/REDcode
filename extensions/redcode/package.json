@@ -46,7 +46,8 @@
   "activationEvents": [
     "onStartupFinished",
     "workspaceContains:**/*.cpmodproj",
-    "onWebviewPanel:redcode.lipsync"
+    "onWebviewPanel:redcode.lipsync",
+    "onWebviewPanel:redcode.cr2wTree"
   ],
   "contributes": {
     "languages": [
