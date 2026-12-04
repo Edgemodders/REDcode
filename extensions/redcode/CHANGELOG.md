@@ -12,6 +12,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Copy and paste across clips:** Ctrl+C in any animation tab copies what you selected last. A block on the timeline copies the block. Chosen bones copy their pose at the time marker, or their motion over a range (**I** and **O** set it, or Shift+drag on the timeline's ruler). Ctrl+V on a made clip's timeline puts it at the time marker: a pose held for a second with a blend in and out, a motion as a block of that clip on those bones. Bones are matched by name; any the clip's rig lacks are left out and named. So a game clip's hand can go onto your own clip.
 - **From a sector's tree to its 3D view:** a node data entry's grid has **Show in 3D** (all of its copies, for an instanced mesh), each copy's line has **3D** (that copy alone, its other copies paler), and an entry's right-click menu in the tree has **Show in 3D**.
 - **Back and Forward in the tree** (the arrows in its heading, Alt+Left and Alt+Right, or the mouse's side buttons): after opening a copy, a reference or a search hit, the way back to where you were.
+- **Copy a path:** the copy button at the right of the Properties heading copies the selected node's path, to paste into another tree's search box.
 
 **Changed**
 

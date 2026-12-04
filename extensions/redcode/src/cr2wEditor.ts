@@ -1029,6 +1029,11 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "animsPaste":
             return reply(m.id, this.animCopy);
+          case "copyText":
+            // The Properties heading's copy button: the selected path, for another tree's search box.
+            await vscode.env.clipboard.writeText(m.text ?? "");
+            void vscode.window.setStatusBarMessage(`REDcode: copied ${m.text ?? ""}`, 3000);
+            return reply(m.id, null);
           case "sectorShow3d":
             // The tree's 3D links in a tab of its own (To Tab): the editor's page goes to its 3D view on the things.
             for (const w of this.pages.get(document) ?? []) if (w !== webview) void w.postMessage({ type: "showSectorEntry", entry: m.target, show: true });
@@ -2017,7 +2022,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   <aside id="tree"><div class="label treelabel"><span>Tree</span><span class="spacer"></span><button id="navBack" class="nav" disabled title="Back (Alt+Left)">&#x2190;</button><button id="navForward" class="nav" disabled title="Forward (Alt+Right)">&#x2192;</button></div><ul id="treeRoot" class="tree"></ul></aside>
   <aside id="parts" hidden><div class="label">Parts</div><div id="partsBar"></div><div id="partsList"></div></aside>
   <div id="splitter" title="Drag to resize the tree"></div>
-  <main id="props"><div class="label" id="propsLabel">Properties</div><div id="grid"></div><div id="view3d" hidden></div></main>
+  <main id="props"><div class="label proplabel"><span id="propsLabel">Properties</span><button id="copyPath" class="nav" hidden title="Copy this path, to paste into another tree's search box"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M3 10.5V3.5a1 1 0 0 1 1-1h6.5"/></svg></button></div><div id="grid"></div><div id="view3d" hidden></div></main>
 </div>
 <footer id="footer">
   <input id="search" type="search" placeholder="search, or a path" title="Finds values and property names anywhere in the file, or goes to a path such as nodes.179.Data.buffer.Data or nodes[179].Data. Enter to search or go, Esc to clear.">

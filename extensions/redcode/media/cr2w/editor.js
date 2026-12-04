@@ -823,6 +823,16 @@
   });
   showSteps();
 
+  // ---- the Properties heading's copy button (the owner, 2026-12-04): the selected path, for another tree's search ----
+  const copyPath = $("copyPath");
+  /** The path the heading shows, when it shows the selection (not a 3D view's, a search's or a table's heading). */
+  const headingPath = () => (selected && $("propsLabel").textContent.startsWith(`${selected}  ·  `) ? selected : null);
+  new MutationObserver(() => { copyPath.hidden = headingPath() === null; }).observe($("propsLabel"), { childList: true, characterData: true, subtree: true });
+  copyPath.addEventListener("click", () => {
+    const p = headingPath();
+    if (p) request("copyText", { text: p }).then(() => status(`Copied ${p}`), (e) => status(e.message, "error"));
+  });
+
   // ---- selection and the property grid -------------------------------------------------------
   /** Selects a path and shows it in the grid. silent: the selection came from another page, so do not echo it back. */
   async function select(path, force = false, silent = false) {
