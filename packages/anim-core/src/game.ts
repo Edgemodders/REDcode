@@ -263,7 +263,7 @@ export function slug(text: string, fallback = "clip"): string {
 }
 
 /**
- * A made clip's own set: <mod>\anims\<name>\<name>.anims, one clip per set, as EDGEfab and EDGEdir agreed for a
+ * A made clip's own set: <mod>\anims\<name>\<name>.anims, one clip per set, as EDGEfab and EDGEdirector agreed for a
  * made animation in a project (EDGEfab #7, 2026-11-16; the owner chose it for REDcode on 2026-11-22).
  */
 export function addedSet(project: Project, clip: string): string {
@@ -271,12 +271,12 @@ export function addedSet(project: Project, clip: string): string {
 }
 
 /**
- * The facts of a made animation, as EDGEfab #7 agreed them and EDGEdir reads them from the record
+ * The facts of a made animation, as EDGEfab #7 agreed them and EDGEdirector reads them from the record
  * source\raw\<mod>\anims\<name>\<name>.edgefab.json, beside the clip <name>.glb.
  */
 export interface AnimRecord {
   kind: "anim";
-  /** Made once, kept for good: EDGEdir's clips name the animation by it. */
+  /** Made once, kept for good: EDGEdirector's clips name the animation by it. */
   id: string;
   name: string;
   anim: { rig: string; seconds: number; fps: number; rootMotion: boolean; loop: boolean; name: string };
@@ -432,7 +432,7 @@ export async function addClip(
   if (hasEdits(old) && !facts.overwriteEdited) throw new EditedClipError(clip, old!);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
   const recordFile = path.join(dir, `${clip}.edgefab.json`);
-  // Made again, a clip keeps its id: EDGEdir's clips name it by that. No import over the old set: its own clip is
+  // Made again, a clip keeps its id: EDGEdirector's clips name it by that. No import over the old set: its own clip is
   // the only one, so the new set starts from the rig.
   const id = old?.id || crypto.randomUUID();
   if (old) fs.rmSync(path.join(project.archiveDir, ...set.split(BS)), { force: true });
@@ -570,7 +570,7 @@ export async function rebaseClip(
   const { glb } = await fitFor(bridge, options.cacheDir, rig, readGlb(motion), clip, { face: false, ground: false });
   fs.writeFileSync(baseFile, glb);
   const r = await editClip(bridge, project, clip, [], { cacheDir: options.cacheDir, set });
-  // What made the new start, beside where the clip came from (EDGEdir and EDGEfab skip fields they do not know).
+  // What made the new start, beside where the clip came from (EDGEdirector and EDGEfab skip fields they do not know).
   const record: AnimRecord & { reshaped?: { by: string; at: string } } = { ...r.record, reshaped: { by: options.by ?? "Blender", at: new Date().toISOString() } };
   fs.writeFileSync(path.join(dir, `${clip}.edgefab.json`), JSON.stringify(record, null, 2));
   return { ...r, record, before };

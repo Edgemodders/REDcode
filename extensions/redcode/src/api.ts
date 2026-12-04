@@ -170,7 +170,7 @@ export interface REDcodeApi {
   openMesh(path: string, options?: { appearance?: string }): Promise<void>;
   /**
    * Makes an animation from words with Uthana onto the base man's or woman's rig, as a new clip in the open project
-   * (its own set, with the record EDGEdir reads, as EDGEfab #7 agreed) or in place of a game clip, and opens it in
+   * (its own set, with the record EDGEdirector reads, as EDGEfab #7 agreed) or in place of a game clip, and opens it in
    * REDcode's animation view unless options.open is false. It spends the modder's Uthana credit with their key:
    * caller names your tool, and the modder is asked once whether it may use the key, as keys.get asks.
    * Unreleased (docs/design/animation-tools.md, AT2): check that the member is there before calling it.
@@ -194,7 +194,7 @@ export interface MadeAnimation {
   replaced: boolean;
   /** US dollars. */
   cost?: number;
-  /** The made clip's id, as EDGEdir names it (a new clip only). */
+  /** The made clip's id, as EDGEdirector names it (a new clip only). */
   id?: string;
   notes: string[];
 }

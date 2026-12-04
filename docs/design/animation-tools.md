@@ -76,8 +76,8 @@ The button says the cost (**Generate, $0.50**). Uthana charges only a finished j
 
 | Kind | Path |
 |---|---|
-| Added clips | `<mod>\anims\<name>\<name>.anims` (`mymod\anims\wave_hello\wave_hello.anims`), one set per clip, lowercase: the place EDGEfab and EDGEdir agreed for a made animation ([EDGEfab #7](https://github.com/Edgemodders/EDGEfab/issues/7)) |
-| Each added clip's record | `source/raw/<mod>/anims/<name>/<name>.edgefab.json` (`kind: "anim"`, an `id` made once and kept, `name`, and `anim`: `rig`, `seconds`, `fps`, `rootMotion`, `loop`, `name`), beside the clip `<name>.glb` on the game's rig and the motion as it came, `<name>.source.glb`. EDGEdir's index finds made animations by this record |
+| Added clips | `<mod>\anims\<name>\<name>.anims` (`mymod\anims\wave_hello\wave_hello.anims`), one set per clip, lowercase: the place EDGEfab and EDGEdirector agreed for a made animation ([EDGEfab #7](https://github.com/Edgemodders/EDGEfab/issues/7)) |
+| Each added clip's record | `source/raw/<mod>/anims/<name>/<name>.edgefab.json` (`kind: "anim"`, an `id` made once and kept, `name`, and `anim`: `rig`, `seconds`, `fps`, `rootMotion`, `loop`, `name`), beside the clip `<name>.glb` on the game's rig and the motion as it came, `<name>.source.glb`. EDGEdirector's index finds made animations by this record |
 | Replaced clips | The game's set at the game's path, a copy in the project with every other clip kept |
 | A replacement's sources | `source/raw/<game set>.sources/<clip>.glb` and `<clip>.json`: no record, since the clip is the game's |
 
@@ -85,7 +85,7 @@ A replacement swaps the whole file, so two mods that replace clips in the same s
 
 ### Commands and MCP
 
-`redcode.anims.generate`, `redcode.anims.addClip`, `redcode.anims.replaceClip`, and MCP tools `anim_generate`, `anim_add_clip`, `anim_replace_clip` (redcode-mcp), so an assistant can make a clip from words. `REDcodeApi.generateAnimation(...)` for other tools, such as EDGEdir.
+`redcode.anims.generate`, `redcode.anims.addClip`, `redcode.anims.replaceClip`, and MCP tools `anim_generate`, `anim_add_clip`, `anim_replace_clip` (redcode-mcp), so an assistant can make a clip from words. `REDcodeApi.generateAnimation(...)` for other tools, such as EDGEdirector.
 
 ### Keys
 
@@ -126,12 +126,12 @@ Prompting and playing on V, as the owner asked, needs two things the NPCs do not
 
 | Need | State |
 |---|---|
-| **A package that plays a clip on V**: a workspot on the player, or a stand-in copy of V | REDnode #47 (V as an actor), open, filed by EDGEdir. The pack's need is on it (2026-11-22, https://github.com/Edgemodders/REDnode/issues/47#issuecomment-7080037970). REDnode's V actor spike (REDnode 0.70.0, built, not yet run in the game) tries both ways; its 0.2.0 adds REDcode's test (steps 13 to 17): two written workspots, one on V's skeleton and one on the NPC rig, each with V's own clip and two NPC clips, played on V with jumps, and the NPC-rig one on the copy |
+| **A package that plays a clip on V**: a workspot on the player, or a stand-in copy of V | REDnode #47 (V as an actor), open, filed by EDGEdirector. The pack's need is on it (2026-11-22, https://github.com/Edgemodders/REDnode/issues/47#issuecomment-7080037970). REDnode's V actor spike (REDnode 0.70.0, built, not yet run in the game) tries both ways; its 0.2.0 adds REDcode's test (steps 13 to 17): two written workspots, one on V's skeleton and one on the NPC rig, each with V's own clip and two NPC clips, played on V with jumps, and the NPC-rig one on the copy |
 | **V's own rig**: V's skeleton has about 152 joints where the NPCs' have 71, and FPP and TPP differ | REDnode's answer (2026-11-22, from the game's files): V's own clips and the player workspots are on `player_man_skeleton.rig` or `player_woman_skeleton.rig`; the photo mode copy of V animates on `man_base`, so way B may take NPC clips as a spawned NPC does (**unverified** until the spike runs). Then **Probe E**, if V needs clips on V's own rig: whether that rig has a body REDbridge exports skinned, and whether Uthana keeps it as it kept `man_base` |
 
 Until both are in, the pack's **V** entry says what it waits on, and the rest works on NPCs.
 
-**Answered since (2026-11-23 and 2026-11-29):** REDnode's spike ran in the game on 2026-11-23. Way A works for the game's own player workspots, but NPC clips do not play on V, so clips for V must be on V's skeleton; the photo mode copy crashed the game. Probe E (2026-11-29, below) found that a clip made on the NPC rig converts to V's skeleton by bone name, so no second Uthana character is needed. What is left is REDnode's call to play a written workspot on V, with a third-person view to watch it (asked on #47, 2026-11-29, https://github.com/Edgemodders/REDnode/issues/47#issuecomment-7255294903; one build for REDcode and EDGEdir, its place in REDnode's order the owner's). See [AT4 as built](#at4-as-built-2026-11-29).
+**Answered since (2026-11-23 and 2026-11-29):** REDnode's spike ran in the game on 2026-11-23. Way A works for the game's own player workspots, but NPC clips do not play on V, so clips for V must be on V's skeleton; the photo mode copy crashed the game. Probe E (2026-11-29, below) found that a clip made on the NPC rig converts to V's skeleton by bone name, so no second Uthana character is needed. What is left is REDnode's call to play a written workspot on V, with a third-person view to watch it (asked on #47, 2026-11-29, https://github.com/Edgemodders/REDnode/issues/47#issuecomment-7255294903; one build for REDcode and EDGEdirector, its place in REDnode's order the owner's). See [AT4 as built](#at4-as-built-2026-11-29).
 
 ## Order
 
@@ -153,9 +153,9 @@ Each step has its hand test in [testing](../testing.html) before the next starts
 | 1 | Where clips made from the game go | **Agreed 2026-11-22:** REDcode's open project; the pack's own project when none is open |
 | 2 | Does the pack work without VS Code | **Agreed 2026-11-22:** yes, through REDnode's REDbridge |
 | 3 | The library's name | **Agreed 2026-11-22:** `@edgemodders/anim-core`, like `edgemat-core` |
-| 4 | Where added clips go | **Agreed 2026-11-22**, then changed the same day by the owner: one set per clip with its record, as agreed on [EDGEfab #7](https://github.com/Edgemodders/EDGEfab/issues/7), so EDGEdir finds REDcode's clips with no change (one set per rig was the first answer) |
+| 4 | Where added clips go | **Agreed 2026-11-22**, then changed the same day by the owner: one set per clip with its record, as agreed on [EDGEfab #7](https://github.com/Edgemodders/EDGEfab/issues/7), so EDGEdirector finds REDcode's clips with no change (one set per rig was the first answer) |
 | 5 | In place by default | **Agreed 2026-11-22**, until Probe B shows how a moving clip plays |
-| 6 | MCP tools in AT2, not later | **Agreed 2026-11-22**: an assistant making clips from words is the AI-first path, and EDGEdir will want it |
+| 6 | MCP tools in AT2, not later | **Agreed 2026-11-22**: an assistant making clips from words is the AI-first path, and EDGEdirector will want it |
 
 ## AT1 as built (2026-11-22)
 
@@ -174,7 +174,7 @@ Each step has its hand test in [testing](../testing.html) before the next starts
 - Uthana, with no paid job: the key works, the stand-in uploads to Probe D's character (`cz6QP1PNTjpH`), a second ask is answered from the record, the record holds no key, and the download of Probe D's motion is the probe's file.
 - The woman's rig: her reference clip animates the same 71 bones, and her stand-in (187 joints) has all of them. Her stand-in is not uploaded yet.
 
-Then the layout of [EDGEfab #7](https://github.com/Edgemodders/EDGEfab/issues/7) (decision 4, changed): `addClip` writes each clip in its own set with its record, and `madeClips(project)` lists them by their records. Two more checks pass (20 of 20): a clip gets its own set, `.glb` and record, and made again keeps its id. **EDGEdir's own reader** (`projectAnims` in EDGEdir's `src/core/made.ts`, bundled and run on the check's project) finds both clips with their rig, length, frame rate and `.glb`.
+Then the layout of [EDGEfab #7](https://github.com/Edgemodders/EDGEfab/issues/7) (decision 4, changed): `addClip` writes each clip in its own set with its record, and `madeClips(project)` lists them by their records. Two more checks pass (20 of 20): a clip gets its own set, `.glb` and record, and made again keeps its id. **EDGEdirector's own reader** (`projectAnims` in EDGEdirector's `src/core/made.ts`, bundled and run on the check's project) finds both clips with their rig, length, frame rate and `.glb`.
 
 Not yet run: `generate` end to end, which starts a paid job. Its first run is AT2's hand test.
 
@@ -263,7 +263,7 @@ Asked in AT2's hand test: a made clip's tab should show the words that made it, 
 - **Every take is kept** beside the clip (its motion, as `.source.glb` is now), and listed in the panel with its words and date.
 - **A take previews on the body for free**, fitted from its kept motion.
 - **Use This Take** fits it into the clip, keeping the clip's name and id. Switching costs nothing.
-- **The record** gets a `takes` list beside `source`, with the take in use marked. EDGEfab and EDGEdir read the record; they skip fields they do not know, and will be told.
+- **The record** gets a `takes` list beside `source`, with the take in use marked. EDGEfab and EDGEdirector read the record; they skip fields they do not know, and will be told.
 - **Later, perhaps:** Loop and Join over Uthana's stitch and loop, once it leaves preview.
 
 ## Not in this design

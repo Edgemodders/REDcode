@@ -1,6 +1,6 @@
 // EDGEanim (REDcode's docs/design/animation-tools.md, AT3): a REDnode pack that makes animations from words
 // with Uthana and plays them on a character spawned in front of V. Clips go into REDcode's open project (the
-// pack's own project when none is open), each in its own set with the record EDGEdir and EDGEfab read, through
+// pack's own project when none is open), each in its own set with the record EDGEdirector and EDGEfab read, through
 // @edgemodders/anim-core; the project is packed (REDcode's pack.ts) and swapped into the running game; a workspot
 // per rig, written by REDnode, holds every made clip of that rig, and the character plays the one picked.
 // Works without VS Code: REDbridge comes through REDnode (the bridge permission), the key through REDnode's own

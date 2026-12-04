@@ -88,8 +88,8 @@ So L2 is this loop, not only writing a made line: its own design page, agreed be
 
 Two more things L2 must do, for [The Speaking Scene](speaking-scene.html) (the owner, 2026-11-25):
 
-- **A saved line the timeline can read.** A made line (its words with their times, the voice take, the lip sync) is saved as one thing with a name and a place, so the Animation Timeline's Line lane (TL6) and later EDGEdir can put it on a track and play it with its head. The format is L2's to choose, with TL6's needs in it: the voice file, the words' times, the lip sync clip, the character or head it was made for.
-- **The in-game probe P-line** ([The Speaking Scene](speaking-scene.html#the-probe-that-decides-step-8-p-line)): a made line with its lip sync on an NPC, in a game `.scene` from EDGEquest and from a REDnode package. It decides how the line reaches the game for EDGEdir and EDGEquest.
+- **A saved line the timeline can read.** A made line (its words with their times, the voice take, the lip sync) is saved as one thing with a name and a place, so the Animation Timeline's Line lane (TL6) and later EDGEdirector can put it on a track and play it with its head. The format is L2's to choose, with TL6's needs in it: the voice file, the words' times, the lip sync clip, the character or head it was made for.
+- **The in-game probe P-line** ([The Speaking Scene](speaking-scene.html#the-probe-that-decides-step-8-p-line)): a made line with its lip sync on an NPC, in a game `.scene` from EDGEquest and from a REDnode package. It decides how the line reaches the game for EDGEdirector and EDGEquest.
 
 ## Phases
 

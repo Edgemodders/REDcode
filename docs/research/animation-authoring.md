@@ -4,7 +4,7 @@ title: Animation authoring (research)
 
 # Animation authoring: new and changed animations for V and NPCs
 
-Research for the owner, 2026-11-20. Not a design and nothing agreed. Read from the REDcode, REDbridge, REDnode, EDGEfab and EDGEdir repos, WolvenKit's source (the copy in REDbridge's `external/WolvenKit`), ArchiveXL's source, the game's files (read through REDbridge on game 2.5) and the web. Anything not checked is marked **unverified**.
+Research for the owner, 2026-11-20. Not a design and nothing agreed. Read from the REDcode, REDbridge, REDnode, EDGEfab and EDGEdirector repos, WolvenKit's source (the copy in REDbridge's `external/WolvenKit`), ArchiveXL's source, the game's files (read through REDbridge on game 2.5) and the web. Anything not checked is marked **unverified**.
 
 ## 1. Summary
 
@@ -16,7 +16,7 @@ Research for the owner, 2026-11-20. Not a design and nothing agreed. Read from t
 
 1. **Probe A (no code):** export a Trauma Team medic's idle, raise one arm in Blender, import it with REDbridge, pack, swap it in with REDnode, and play it on a spawned medic with the workspot REDnode already writes. This answers the biggest unknown cheaply.
 2. **REDcode: Edit in Blender for an animation**, with **Try in Game** through REDnode, from the animation view. This is REDcode's basic edit, by the house rule.
-3. **EDGEfab: the animation tab**: timing, mirror, root motion, then retargeting and AI motion (Uthana first), as EDGEfab's plan and the EDGEdir split already say. REDcode gets an **Open in EDGEfab** button.
+3. **EDGEfab: the animation tab**: timing, mirror, root motion, then retargeting and AI motion (Uthana first), as EDGEfab's plan and the EDGEdirector split already say. REDcode gets an **Open in EDGEfab** button.
 4. **V's own animations**: replacement clips first (a new run), then a workspot on V for still behaviours with a prop (the phone), through REDnode #47.
 
 **AI motion in short.** Uthana is the best fit found: an API, text to motion and video to motion, FBX/GLB/BVH out, retargeting onto an uploaded skeleton that keeps its own bone names, and clear commercial terms for paying users. Going through an AI video first adds cost and errors; real phone footage of a person, or text to motion directly, is the better first try. Open models (HY-Motion) exist but carry territory or SMPL licence limits.
@@ -43,7 +43,7 @@ Research for the owner, 2026-11-20. Not a design and nothing agreed. Read from t
 
 ### Clips, sets and rigs
 
-- An `.anims` file names one rig and holds its clips. The game has 14,028 `.anims` files and about 146,800 clips (REDbridge `anims.info` over the whole game, 2.5; EDGEdir's index).
+- An `.anims` file names one rig and holds its clips. The game has 14,028 `.anims` files and about 146,800 clips (REDbridge `anims.info` over the whole game, 2.5; EDGEdirector's index).
 - **NPC rigs.** Average men and women play on `man_base.rig` and `woman_base.rig`. Their clips drive 71 bones (`Root`, `Hips`, `Spine` to `Spine3`, `Neck`, `Head`, arms, legs and more). The body mesh is skinned to a larger **deformations rig** (`man_base_deformations.rig`, 187 joints on the base body): the extra bones are muscle and twist bones, which the deformations graph moves from the 71 (A2, checked 2026-11-15). Other body kinds have their own rigs (`man_big.rig` for Jackie, child, fat, massive).
 - **V's rig.** In normal play V is `player_ma_fpp.ent` (or `player_wa_fpp.ent`). Its animated component `root` uses `player_man_skeleton.rig`, the graph `player_base.animgraph`, and 118 animation sets: `player_locomotion.anims`, `player_exploration.anims`, weapons, cyberware, consumables and more (read on 2.5). V's clips carry about 152 joints (REDbridge #20). The body uses `player_man_fpp_deformations.rig` and its own deformations graph. `player_ma_tpp.ent` is a separate entity for photo mode and the paperdoll, with UI and vehicle sets only.
 - **FPP and TPP.** V has one full body in first person too: the camera sits at the head and the head mesh is hidden. First-person clips are made to look right from that camera (arms in view, camera bob from `head_bobbing.anims`). A clip that looks good from outside can look wrong from the eyes, and the other way round. Third-person mods play V's body from outside and expose clips that were never meant to be seen (**unverified** in detail).
@@ -112,7 +112,7 @@ So a clip with a new name plays only if something asks for that name: a graph, a
 | **Offset root motion** | Move or scale how far the character travels (EDGEfab's Trauma Team drop) | Edit the `Root` curves | Easy once the root's keys are separate (REDbridge exports them on `Root`) |
 | **Layer one bone** | Turn the head, lift an arm over the whole clip | An NLA layer or extra keys | Easy: add a rotation to one track |
 | **Arms only** | Take the arms of clip A over the legs of clip B | Copy the arm bones' curves | Medium: copy tracks by a bone list; the spine joint between them needs care |
-| **Blend two clips** | Cross-fade from one to the other | NLA strips | Medium; in EDGEdir's split this is a transition, EDGEdir's |
+| **Blend two clips** | Cross-fade from one to the other | NLA strips | Medium; in EDGEdirector's split this is a transition, EDGEdirector's |
 | **New pose by hand** | Keyframes bone by bone | The normal way | Not practical |
 
 Points that matter:
@@ -197,7 +197,7 @@ Video-to-motion on AI-made footage is **unverified**: no published test was foun
 | **Whole-file replacements conflict** | Two mods changing `player_locomotion.anims` cannot both win | Probe ArchiveXL's priority override; if it works, ship override sets instead |
 | **No base-game call plays a clip by name** | Every played clip needs a workspot, a graph or a scene | REDnode's written workspots for NPCs; REDnode #47 for V |
 | **V cannot act yet from a package** | V's behaviours cannot be tried live | REDnode #47 (V as an actor) is on the critical path for V |
-| **No V body in REDcode's viewer** | V's rig has no base body; her entity does not export (EDGEdir D3) | Show V's clips on `man_base`'s body as a stand-in (most bone names shared, **unverified**), or ask REDbridge for the player body |
+| **No V body in REDcode's viewer** | V's rig has no base body; her entity does not export (EDGEdirector D3) | Show V's clips on `man_base`'s body as a stand-in (most bone names shared, **unverified**), or ask REDbridge for the player body |
 | **FPP and TPP differ** | A clip good from outside can look wrong from V's eyes, and the camera rides the head | Test V's clips in both views; FPP-only clips for arms in view |
 | **Facial animation** | A new body clip does not move the face; a smile or speech is separate | Out of the body path; EDGEfab's lip sync work covers faces |
 | **Cloth, hair, physics** | Driven by their own dangle graphs; they react, not animated by clips | Nothing to do, but fast clips may make cloth misbehave (**unverified**) |
@@ -217,8 +217,8 @@ Video-to-motion on AI-made footage is **unverified**: no published test was foun
 |---|---|
 | **REDcode** | Views every animation on its body (A1 to A3, built). Basic editing by itself, by the house rule: **Edit in Blender** for a clip, **Replace Clip from GLB** (a clip already on the game rig, imported over a clip by name), **Export Clip**, **Try in Game** through REDnode, and showing a clip's facts (type, root motion, events). **Open in EDGEfab** on the animation view when EDGEfab is installed |
 | **REDbridge** | Reads and writes: export with `options.animations` and `rootMotion`; import over a set, a template or a rig. Probably small requests later: write default extras for a clip that has none; report a clip's events and float tracks |
-| **EDGEfab** | The deeper fabricator, as its plan already says (F7b-1, F7b-2, the EDGEdir split of 2026-11-16): trim, loop, speed, mirror, root offsets, one-bone layers, retargeting from other skeletons, text and video to motion through Uthana (key from the shared key store), the `anim` Library item. Yes, EDGEfab is the right home |
-| **EDGEdir** | The animation index and putting clips together into scenes; it needs made clips to reach the game, which is Probe A plus EDGEfab's anim item |
+| **EDGEfab** | The deeper fabricator, as its plan already says (F7b-1, F7b-2, the EDGEdirector split of 2026-11-16): trim, loop, speed, mirror, root offsets, one-bone layers, retargeting from other skeletons, text and video to motion through Uthana (key from the shared key store), the `anim` Library item. Yes, EDGEfab is the right home |
+| **EDGEdirector** | The animation index and putting clips together into scenes; it needs made clips to reach the game, which is Probe A plus EDGEfab's anim item |
 | **REDnode** | Trying live: `archives_reload` swaps the new `.anims` in, `world.writeWorkspot` and `world_animate` play it on a spawned NPC. V needs #47 |
 | **Blender** | Hand edits and retargeting, driven by REDcode's and EDGEfab's scripts, with the Cyberpunk add-on when installed |
 
@@ -269,8 +269,8 @@ Repos on this machine (read 2026-11-20):
 - REDcode: `CLAUDE.md`, `docs/design/animation.md`, `docs/design/view.md`, `docs/api.md`, `docs/testing.md`, `extensions/redcode/src/blender.ts`, `animsGlb.ts`, `animsSet.ts`.
 - REDbridge: `CLAUDE.md`, `CHANGELOG.md`, `src/REDbridge/BridgeApi.Anims.cs`, `BridgeApi.AnimsImport.cs`, `BridgeApi.Modkit.cs`; WolvenKit's `WolvenKit.Modkit/RED4/Tools/AnimationTools.cs` and `Animation/Shared.cs` in `external/WolvenKit`.
 - REDnode: `docs/world.md` ("Animations on a spawned character (#39)", "A written workspot (#46)").
-- EDGEfab: `CLAUDE.md`, `docs/plan.md` ("Animation: a key focus", "Rigs and animation", "Animations: the split with EDGEdir").
-- EDGEdir: `CLAUDE.md`, `docs/design.md`.
+- EDGEfab: `CLAUDE.md`, `docs/plan.md` ("Animation: a key focus", "Rigs and animation", "Animations: the split with EDGEdirector").
+- EDGEdirector: `CLAUDE.md`, `docs/design.md`.
 - The game's files (2.5, through REDbridge): `base\characters\entities\player\player_ma_fpp.ent`, `player_ma_tpp.ent`, the `base\animations\player\` folder, phone workspots.
 
 Web:

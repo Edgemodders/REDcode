@@ -20,7 +20,7 @@ const made = await generate({
   length: 5,                                  // seconds; text-to-motion-3.0 costs $0.10 a second
   onStage: (stage, detail) => console.log(stage, detail),
 });
-// made.set: "mymod\\anims\\man_stands_relaxed_raises\\man_stands_relaxed_raises.anims", made.record: EDGEdir's facts
+// made.set: "mymod\\anims\\man_stands_relaxed_raises\\man_stands_relaxed_raises.anims", made.record: EDGEdirector's facts
 ```
 
 | Part | |
@@ -29,7 +29,7 @@ const made = await generate({
 | `Rigs`, `rigFor(path)` | `man_base` and `woman_base`: the base body, the deformations rig, and a standing idle as the fit's reference |
 | `standIn(bridge, client, key, rig, cacheDir)` | The rig's Uthana character, uploaded once per account with auto-rig off; ids kept in `%LOCALAPPDATA%\Edgemodders\anim\characters.json` by a fingerprint of the key |
 | `fitClip(motion, reference, name)` | A motion on the game's skeleton onto the reference clip's rig: every channel the game's clips have, the hips grounded to the game's foot height, WolvenKit's extras without fallback frames. Answers the `.glb` and a report |
-| `addClip`, `madeClips` | A made clip in its own set (`<mod>\anims\<name>\<name>.anims`) with its record `<name>.edgefab.json` (`kind: "anim"`, as EDGEfab and EDGEdir agreed in EDGEfab #7), and the project's made clips by their records |
+| `addClip`, `madeClips` | A made clip in its own set (`<mod>\anims\<name>\<name>.anims`) with its record `<name>.edgefab.json` (`kind: "anim"`, as EDGEfab and EDGEdirector agreed in EDGEfab #7), and the project's made clips by their records |
 | `replaceClip` | Over a game clip, in a copy of its set at the game's path |
 | `generate(options)` | The whole chain, each stage reported |
 | `clipsIn(bridge, file)` | The clips of a set |

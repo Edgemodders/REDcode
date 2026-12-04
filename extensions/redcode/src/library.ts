@@ -501,7 +501,7 @@ export async function writeAnimAsset(clip: MadeClip, project: { name: string; di
   if (had && opts.ifExists === "another") item = freeFolder(item);
   const replacing = had && (own || opts.ifExists === "replace") ? readAssetJson(item) : undefined;
   // A second item of the same clip is a second animation: it gets an id of its own, a UUID as made clips' ids are,
-  // and its folder's name (wave_2), so the two read apart in the Library view and EDGEdir (EDGEweb's L4).
+  // and its folder's name (wave_2), so the two read apart in the Library view and EDGEdirector (EDGEweb's L4).
   const second = opts.ifExists === "another" && !!itemById(root, "anim", clip.record.id);
   const id = second ? randomUUID() : clip.record.id;
   const stem = path.basename(item).replace(/\.anim\.asset$/i, "");

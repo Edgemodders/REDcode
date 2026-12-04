@@ -134,7 +134,7 @@ async function closeEditorsUnder(folder: string): Promise<boolean> {
 export const libraryChanged = new vscode.EventEmitter<void>();
 
 /**
- * Add to Library on a made clip (REDcode issue #39): one anim item, as EDGEfab #7 agreed, so EDGEdir lists it with
+ * Add to Library on a made clip (REDcode issue #39): one anim item, as EDGEfab #7 agreed, so EDGEdirector lists it with
  * no project open. The same clip again updates its own item, wherever it is in the Library.
  */
 export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project: { name: string; dir: string }, context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {
@@ -150,7 +150,7 @@ export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project:
     const rel = path.relative(root, own.dir).split(path.sep).join("/");
     const answer = await vscode.window.showWarningMessage(
       `${clip.name} is in the Library already, as ${rel}.`,
-      { modal: true, detail: "Update It puts this copy of the clip in its item and raises the item's version, keeping its id, so EDGEdir's clips that use it get the new one.\n\nAdd Another makes a second item, a separate animation with an id of its own." },
+      { modal: true, detail: "Update It puts this copy of the clip in its item and raises the item's version, keeping its id, so EDGEdirector's clips that use it get the new one.\n\nAdd Another makes a second item, a separate animation with an id of its own." },
       update,
       another,
     );

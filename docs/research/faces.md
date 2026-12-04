@@ -6,7 +6,7 @@ title: NPC faces
 
 **Moved from EDGEfab to REDcode on 2026-11-22**, with the Lip Sync editor ([Lip Sync](../design/lipsync.html)). The page stands as EDGEfab wrote it.
 
-**Status: research.** Asked for by the owner on 2026-11-17, for EDGEfab's animation work and for the tools that use faces: EDGEquest (playing conversations) and EDGEdir (directing NPCs on a timeline). Read from the game's files (2.5 with Phantom Liberty; `Cyberpunk2077.exe` product version 2.5, file version 3.0.5813403; 57 archives, 592,071 files) through the `redcode` server (REDbridge 0.12.1, WolvenKit 10.0.0) on 2026-11-17. The running game was not used (the `rednode` server was not connected), so nothing here was watched in the game. Facts read from files are stated plainly; what is inferred from them is marked **inferred**, and what was not checked is marked **unverified**.
+**Status: research.** Asked for by the owner on 2026-11-17, for EDGEfab's animation work and for the tools that use faces: EDGEquest (playing conversations) and EDGEdirector (directing NPCs on a timeline). Read from the game's files (2.5 with Phantom Liberty; `Cyberpunk2077.exe` product version 2.5, file version 3.0.5813403; 57 archives, 592,071 files) through the `redcode` server (REDbridge 0.12.1, WolvenKit 10.0.0) on 2026-11-17. The running game was not used (the `rednode` server was not connected), so nothing here was watched in the game. Facts read from files are stated plainly; what is inferred from them is marked **inferred**, and what was not checked is marked **unverified**.
 
 ## The short answer
 
@@ -143,7 +143,7 @@ Clips are additive, so they ride on top of the mood: a sad face keeps its brows 
 - A preview needs facial clips evaluated through the head's `.facialsetup`. Playing them as bones alone shows almost nothing (31 animated joint keys in a 2.4 s line). **REDcode #21 (`openAnimation`) should cover facial clips with the facial setup**, or the preview runs in the game through REDnode #39.
 - **New voice lines in a mod** need four things: the `.wem`, a voice map entry, a lip sync clip, and a lip sync map entry. A mod brings its own `.lipmap` per language and lists it in an ArchiveXL file under `localization: lipmaps:`, so mods don't change the game's map (WolvenKit's lip sync generator writes these; RED modding wiki, read 2026-11-17; see [Made lip sync](lipsync.html)). Without lip sync, the mouth would not move (**unverified**).
 
-### EDGEdir: directing on a timeline
+### EDGEdirector: directing on a timeline
 
 An actor's face is three lanes, all in milliseconds like the rest of a scene:
 

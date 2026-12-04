@@ -136,12 +136,12 @@ try {
     const y = fs.readFileSync(path.join(project.archiveDir, ...set.split("\\")));
     check(x.equals(y), `${path.basename(set)}: the library's set is byte for byte the probe's (${x.length.toLocaleString()} bytes)`);
   }
-  // A made animation in its own set, with its record as EDGEdir reads it (EDGEfab #7); made again, its id stays.
+  // A made animation in its own set, with its record as EDGEdirector reads it (EDGEfab #7); made again, its id stays.
   const own = await core.addClip(bridge, project, rig, "wave_hello", fitted.glb, { seconds: r.duration }, { motion: fs.readFileSync(motionFile), record: { service: "uthana" } });
   const again = await core.addClip(bridge, project, rig, "wave_hello", fitted.glb, { seconds: r.duration });
   const madeOne = core.madeClips(project).find((m) => m.name === "wave_hello");
   check(own.set === "animprobed\\anims\\wave_hello\\wave_hello.anims" && madeOne?.set === own.set && fs.existsSync(madeOne.glb) && fs.existsSync(path.join(project.archiveDir, ...own.set.split("\\"))), `a made clip gets its own set (${own.set}), its .glb and its record`);
-  check(again.record.id === own.record.id && madeOne?.kind === "anim" && madeOne.anim.rig === rig.rig && madeOne.anim.seconds > 4.9 && madeOne.anim.fps === 30 && madeOne.anim.name === "wave_hello" && !madeOne.anim.rootMotion, `the record has EDGEdir's facts, and the id stays (${own.record.id})`);
+  check(again.record.id === own.record.id && madeOne?.kind === "anim" && madeOne.anim.rig === rig.rig && madeOne.anim.seconds > 4.9 && madeOne.anim.fps === 30 && madeOne.anim.name === "wave_hello" && !madeOne.anim.rootMotion, `the record has EDGEdirector's facts, and the id stays (${own.record.id})`);
   // EDGEfab #7's asks: a license like its prop records', and a clip with EDGEfab's edits not made again silently.
   const licensed = await core.addClip(bridge, project, rig, "wave_hello", fitted.glb, { seconds: r.duration, license: core.uthanaLicense() });
   const editedFile = licensed.files.find((f) => f.endsWith(".edgefab.json"));

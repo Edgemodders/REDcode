@@ -40,7 +40,7 @@ A **Bodies** tab beside Edit, Animations and Bones:
 - **The clip's own build first, picked:** today's body.
 - **A pick swaps the body** in the view, on its own rig, the clip retargeted as above when the rig is another build's. The camera, the time and the timeline stay.
 - Kept per clip while REDcode runs, as an entity passed through `openAnimation` is today.
-- `REDcodeApi.openAnimation(path, name, { body })` names one, for EDGEfab and EDGEdir.
+- `REDcodeApi.openAnimation(path, name, { body })` names one, for EDGEfab and EDGEdirector.
 
 ## B2: the deformation graph
 

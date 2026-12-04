@@ -8,9 +8,9 @@ Draft 0.1, 2026-11-30, for the owner. Nothing here is agreed or built. It answer
 
 ## What the tools asked for
 
-The owner wanted input from EDGEquest, EDGEmat and EDGEdir before a contract is fixed. All three answered on 2026-11-30, as wishes. With EDGEbuilder's own list from the issue:
+The owner wanted input from EDGEquest, EDGEmat and EDGEdirector before a contract is fixed. All three answered on 2026-11-30, as wishes. With EDGEbuilder's own list from the issue:
 
-| | EDGEbuilder | EDGEdir | EDGEquest | EDGEmat |
+| | EDGEbuilder | EDGEdirector | EDGEquest | EDGEmat |
 |---|---|---|---|---|
 | **Draws** | Its scenes: thousands of placed meshes per scene, and lights, decal boxes, colliders, quest places | A scene's place, each actor's mark, pins, a set's props as boxes, later camera shots | Trigger areas as volumes with their names, map markers as pins, the places a story file uses | Nothing of its own: it changes how the sector's meshes look |
 | **On the game's nodes** | Ghost or hide a node (a removed door) | Never | Highlight the ones a story uses | A Desk variation on every copy of a mesh; highlight what wears a material |
@@ -47,7 +47,7 @@ So the drawing is mostly there. What is missing is the door: a webview runs only
 
 | Kind | Fields | For |
 |---|---|---|
-| `mesh` | id, mesh (a game path or a file), appearance, place, tint | EDGEbuilder's scene objects, EDGEdir's props |
+| `mesh` | id, mesh (a game path or a file), appearance, place, tint | EDGEbuilder's scene objects, EDGEdirector's props |
 | `point` | id, position, yaw, label, colour, shape (pin, ring) | Marks, pins, map markers |
 | `box` | id, place, size, label, colour | Decal boxes, colliders, a set's props |
 | `volume` | id, outline, height, label, colour | Trigger areas |
@@ -55,7 +55,7 @@ So the drawing is mostly there. What is missing is the door: a webview runs only
 
 Items are added, changed and removed in batches. Meshes are drawn instanced, as the sector's are, so a 5,000 object scene costs what a sector does.
 
-**3. Coordinates are the game's.** Positions in the game's world axes in metres and yaw in degrees, as REDnode's pins, EDGEdir's marks and EDGEbuilder's scenes hold them. REDcode converts to the view's axes.
+**3. Coordinates are the game's.** Positions in the game's world axes in metres and yaw in degrees, as REDnode's pins, EDGEdirector's marks and EDGEbuilder's scenes hold them. REDcode converts to the view's axes.
 
 **4. The game's own nodes, by entry.** A tool can ghost, hide or highlight the sector's nodes by `nodeData` entry, and put another look on a mesh by its game path. These are looks only: they never write the sector, and removing them shows the game's again.
 
@@ -81,9 +81,9 @@ Items are added, changed and removed in batches. Meshes are drawn instanced, as 
 
 | Stage | What | Serves first |
 |---|---|---|
-| **P1** | Register, overlays of points, boxes, volumes and frustums, show and hide, picks back, camera to and from | EDGEquest's places, EDGEdir's marks |
+| **P1** | Register, overlays of points, boxes, volumes and frustums, show and hide, picks back, camera to and from | EDGEquest's places, EDGEdirector's marks |
 | **P2** | Mesh items (instanced), ghost, hide and highlight on the game's nodes, selection across a tool's things, several sectors | EDGEbuilder's scenes |
-| **P3** | The ground pick and handles | EDGEdir placing marks, EDGEbuilder moving objects |
+| **P3** | The ground pick and handles | EDGEdirector placing marks, EDGEbuilder moving objects |
 | **P4** | Actions, panel rows, a mesh's look on every copy, the pick's part and material | EDGEmat, EDGEbuilder's buttons |
 | **P5** | The MCP tools | Assistants |
 
@@ -93,7 +93,7 @@ Each stage ships with a test extension under `tools/test-extensions`, as the ope
 
 - A tool's code in the view's page.
 - A tool changing the sector's file: that stays the tree, scripts and EDGEbuilder's bake.
-- An actor's body in its pose at the playhead (EDGEdir's "later").
+- An actor's body in its pose at the playhead (EDGEdirector's "later").
 
 ## Decisions for the owner
 

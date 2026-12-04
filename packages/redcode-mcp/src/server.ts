@@ -245,7 +245,7 @@ tool("project_import", "Import a raw file under a project's source/raw back into
 }, (a, b) => b.importFile(a.file, a.rawDir, a.archiveDir, a.keep ?? true, a.template, a.texture));
 
 tool("library_add", "Add a game file or a project's file to the EDGE Library, the modder's store shared by every EDGE tool, as one asset item: <name>.<kind>.asset with asset.json and source/archive holding the file and the files it needs (a mesh's materials and textures; an entity's appearances and meshes), at their game paths. Game-wide files (base materials, templates, surfaces, effects, rigs) stay in the game and are referred to. Returns the item's folder, id, version, the files copied, those that stay, and those it names that are not in the game (the game's own files name some such). Writes outside the game, in the modder's Library only. With no Library yet, it answers where one would go: ask the modder, then call again with root. With no folder, it answers the modder's folders: ask which, or pass the folder, since the folders are theirs and tools never pick one on their own.", {
-  path: z.string().describe("A game path (base\\...\\comfy_rocker.mesh), or the full path of a file under a WolvenKit project's source/archive, whose project copies then win over the game's. A made animation clip's record, .glb or .anims (under source/raw or source/archive at <mod>/anims/<name>/) makes one <name>.anim.asset item instead, with the record's id and anim facts, as EDGEdir reads it; the same clip again is found by its id and updated where it is when ifExists is replace."),
+  path: z.string().describe("A game path (base\\...\\comfy_rocker.mesh), or the full path of a file under a WolvenKit project's source/archive, whose project copies then win over the game's. A made animation clip's record, .glb or .anims (under source/raw or source/archive at <mod>/anims/<name>/) makes one <name>.anim.asset item instead, with the record's id and anim facts, as EDGEdirector reads it; the same clip again is found by its id and updated where it is when ifExists is replace."),
   folder: z.string().optional().describe("A folder under the Library's root, with /, for example Production/Meshes; made if missing. An empty string is the root itself."),
   gamePathFolders: z.boolean().optional().describe("Puts the item in its game path's folders under the folder, each made if missing: <folder>/base/.../comfy_rocker.mesh.asset, so the Library browses like the game's files. The modder's choice."),
   root: z.string().optional().describe("Only when there is no Library yet: where to make it, written to %APPDATA%\\EDGE\\library.json for every EDGE tool. Ask the modder first."),
@@ -328,7 +328,7 @@ async function uthanaKey(b: BridgeClient): Promise<string> {
 function animName(project: anim.Project, name: string, again: boolean | "edited" | undefined): { name: string } {
   const old = anim.recordOf(project, name);
   if (!old) return { name };
-  if (!again) throw new Error(`The project already has a made clip named ${name}. Ask the modder: pass again: true to make it again (it keeps its id, so EDGEdir's scenes using it get the new take), or another name.`);
+  if (!again) throw new Error(`The project already has a made clip named ${name}. Ask the modder: pass again: true to make it again (it keeps its id, so EDGEdirector's scenes using it get the new take), or another name.`);
   if (anim.hasEdits(old) && again !== "edited") throw new Error(`${name} has edits made in EDGEfab, which making it again would lose. Ask the modder; pass again: "edited" to make it again anyway.`);
   return { name };
 }
@@ -344,7 +344,7 @@ const madeOut = (r: anim.ImportResult & { record?: anim.AnimRecord }, project: a
   next: "Pack the project (project_pack) and swap it into the running game (rednode's archives_reload), then play it on a spawned NPC with a written workspot (rednode's world tools).",
 });
 
-tool("anim_generate", "Make an animation from words with Uthana's text to motion, onto the game's own skeleton (the base man's or woman's rig), as a new clip in a WolvenKit project: its own set at <mod>\\anims\\<name>\\<name>.anims with the record EDGEdir and EDGEfab read (<name>.edgefab.json). It costs the modder money on their Uthana account: $0.10 a second with text-to-motion-3.0 or its Lite, $0.075 with Mini, charged only when the job finishes. Tell the modder the cost and get their yes before calling. Takes a minute or two. The key comes from UTHANA_API_KEY or the shared key store.", {
+tool("anim_generate", "Make an animation from words with Uthana's text to motion, onto the game's own skeleton (the base man's or woman's rig), as a new clip in a WolvenKit project: its own set at <mod>\\anims\\<name>\\<name>.anims with the record EDGEdirector and EDGEfab read (<name>.edgefab.json). It costs the modder money on their Uthana account: $0.10 a second with text-to-motion-3.0 or its Lite, $0.075 with Mini, charged only when the job finishes. Tell the modder the cost and get their yes before calling. Takes a minute or two. The key comes from UTHANA_API_KEY or the shared key store.", {
   project: ProjectSchema,
   prompt: z.string().describe("What the animation shows, such as 'a man stands relaxed, raises his right hand and waves hello, then lowers it'. One person, whole body."),
   rig: RigSchema,
@@ -370,7 +370,7 @@ tool("anim_generate", "Make an animation from words with Uthana's text to motion
   return madeOut(r, project, { cost: r.cost, motionId: r.motionId, fit: r.report });
 });
 
-tool("anim_add_clip", "Add a clip from a .glb already on the game's rig (bone names as the game's: Hips, Spine, LeftArm…; from Blender, say) to a WolvenKit project as a made animation, through the same fit as anim_generate (every channel the game needs, the feet grounded, WolvenKit's clip data): its own set at <mod>\\anims\\<name>\\<name>.anims with the record EDGEdir and EDGEfab read. Free. A .glb on another skeleton needs retargeting first (EDGEfab's).", {
+tool("anim_add_clip", "Add a clip from a .glb already on the game's rig (bone names as the game's: Hips, Spine, LeftArm…; from Blender, say) to a WolvenKit project as a made animation, through the same fit as anim_generate (every channel the game needs, the feet grounded, WolvenKit's clip data): its own set at <mod>\\anims\\<name>\\<name>.anims with the record EDGEdirector and EDGEfab read. Free. A .glb on another skeleton needs retargeting first (EDGEfab's).", {
   project: ProjectSchema,
   file: z.string().describe("The .glb on disk; its first animation is taken."),
   rig: RigSchema,
