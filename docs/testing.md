@@ -63,6 +63,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
 | [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 pass (2026-11-29); the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
 | [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; retests R3, R4 and R6 pass (R5 failed, fixed for R6) |
+| [The game tools ask first (#44)](#the-game-tools-ask-first-44) | By hand, with a Claude session | Game tests | 2026-12-04 | Not run (checked by an MCP client only) |
 | [Sector scripts](#sector-scripts) | By hand | Sector scripts | 2026-11-23 | **Passed** (owner, 2026-11-24), steps 1 to 15 with 3b and 3c, with the fixes and changes run 1 raised |
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
@@ -1937,6 +1938,19 @@ Retest result (the owner, 2026-11-29): **R6 passes.**
 | 6 | **Play** and **Undock** in the tab's status line, the strip at the tab's bottom that the game leaves free | Play gives the game the focus. Undock closes the tab; the game stays open as an ordinary window with its title bar |
 | 7 | Quit the game. Open the game's Video settings on the next normal start, or read `UserSettings.json` | Your own window mode and resolution are back (the REDcode log says so a few seconds after the game ends) |
 | 8 | With the game already running full screen, **Run Game in Tab** | It docks the game as it is and says to set Windowed and a size; nothing in the settings file changes |
+
+### The game tools ask first (#44)
+
+Built 2026-12-03 (dcc0312, redcode-mcp Unreleased): `game_start` and `game_stop` carry `_meta: { "anthropic/requiresUserInteraction": true }`, so Claude Code asks the player before each call in every permission mode, auto included; `game_status` does not. Checked by an MCP client against the built server (65 tools, those two with the flag). **Not run:** in Claude Code.
+
+Before: in a terminal in the REDcode checkout, `npm run mcp:build`. Then a Claude Code session started in the REDcode folder (the edge plugin's redcode server then runs this build, since the versions match), in **auto** mode (Shift+Tab until the footer says auto). The game closed.
+
+| # | Do | Expected |
+|---|---|---|
+| Q1 | Ask the session to start the game | Claude Code shows a permission question for `game_start` before anything starts, although the mode is auto |
+| Q2 | Answer **No** | The game does not start; the session says it was not allowed |
+| Q3 | Ask again and answer **Yes** | The game starts windowed (`started: true`) |
+| Q4 | Ask whether the game is ready; then ask it to stop the game | `game_status` runs with no question. `game_stop` asks first; on **Yes** the game closes and your own window mode and size are put back |
 
 ## The mesh viewer's EDGEmat materials (#6)
 
