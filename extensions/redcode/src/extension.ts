@@ -1917,10 +1917,12 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
     log.appendLine(`Could not start the bridge: ${error.message}`);
     void explainStartFailure(dotnetRoot);
   });
-  client.on("exit", (code) => {
+  client.on("exit", (code, signal, lastWords) => {
     if (client !== bridge) return;
     setGameLoaded(false);
-    log.appendLine(`Bridge exited with code ${code}.`);
+    // A crash REDcode ended after .NET's last words has no exit code (EDGEweb's RS1 run said "exit code null"): name the words.
+    const how = lastWords ? `crashed ("${lastWords}")` : code !== null ? `stopped (exit code ${code})` : `stopped (ended by ${signal ?? "the system"})`;
+    log.appendLine(`Bridge exited with code ${code}${signal ? `, signal ${signal}` : ""}${lastWords ? `, after "${lastWords}"` : ""}.`);
     if (updateInProgress(exe)) {
       // Another window stopped this bridge to rebuild the checkout: wait for it, then restart on the new build.
       updateStatus("$(sync~spin) REDcode: bridge updating in another window", exe);
@@ -1943,18 +1945,18 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
       // It stopped by itself (a crash): start it again once, so searches and views work on. Open views reload what they need.
       lastAutoRestart = Date.now();
       log.appendLine("REDbridge stopped by itself: starting it again.");
-      void vscode.window.showWarningMessage(`REDcode: REDbridge stopped (exit code ${code}) and was started again. What it was doing did not finish.`, "Show log").then((pick) => {
+      void vscode.window.showWarningMessage(`REDcode: REDbridge ${how} and was started again. What it was doing did not finish.`, "Show log").then((pick) => {
         if (pick === "Show log") log.show(true);
       });
       restartBridge(context);
       return;
     }
-    updateStatus("$(debug-disconnect) REDcode: bridge stopped", `Exit code ${code}. Run "REDcode: Restart REDbridge".`);
-    void vscode.window.showWarningMessage(`REDcode: the bridge stopped (exit code ${code}).`, "Restart REDbridge", "Show log").then((pick) => {
+    updateStatus("$(debug-disconnect) REDcode: bridge stopped", `It ${how}. Run "REDcode: Restart REDbridge".`);
+    void vscode.window.showWarningMessage(`REDcode: the bridge ${how}.`, "Restart REDbridge", "Show log").then((pick) => {
       if (pick === "Restart REDbridge") restartBridge(context);
       else if (pick === "Show log") log.show(true);
     });
-    if (code !== 0) void explainStartFailure(dotnetRoot);
+    if (code !== 0) void explainStartFailure(dotnetRoot, code);
   });
   setGameLoaded(false);
   updateStatus("$(sync~spin) REDcode: starting bridge", exe);
@@ -2133,8 +2135,18 @@ async function checkForNewerRelease(exe: string, current: string): Promise<void>
 }
 
 /** After the bridge fails to start: when no .NET 10 runtime is installed, say so and offer the install. */
-async function explainStartFailure(dotnetRoot: string | undefined): Promise<void> {
+async function explainStartFailure(dotnetRoot: string | undefined, code?: number | null): Promise<void> {
   if (offeredDotnet) {
+    return;
+  }
+  // 0xE0434352 is .NET's own unhandled exception: the runtime ran, so it is there. A missing or broken file in
+  // REDbridge's folder ends it so (EDGEweb's RS run: a scratch build folder that had lost files was blamed on .NET).
+  if (code === 0xe0434352) {
+    offeredDotnet = true;
+    log.appendLine("REDbridge failed with a .NET error (0xE0434352): .NET is installed; REDbridge's own files may be missing or broken.");
+    const pick = await vscode.window.showErrorMessage("REDcode: REDbridge failed with a .NET error. Its files may be missing or broken: install it again.", "Install REDbridge", "Show log");
+    if (pick === "Install REDbridge") void vscode.commands.executeCommand("redcode.installBridge");
+    else if (pick === "Show log") log.show(true);
     return;
   }
   const check = await checkDotnetRuntime(dotnetRoot);

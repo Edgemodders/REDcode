@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
-| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
+| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Partly run**: RS1 to RS3 pass by script (EDGEweb, night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; retests RS-R1 and RS-R2 |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 as expected by script (EDGEweb, 2026-12-04) with four findings, fixed; retests CP-R1 to CP-R4 |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
 | [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; G-R1 as expected by script (EDGEweb, 2026-12-04), the looks the owner's |
@@ -535,6 +535,17 @@ Result 2026-10-26, reported by the owner: steps 1 and 4 pass. Step 1 was first t
 
 Steps 2 and 3 ready 2026-12-04: EDGEquest #2 is on EDGEquest's main (aada07b; its smoke test resolves all 469 steps of `sq030.questphase` and every node of a scene to the right node), and the Opens Test has the mesh command. On the dashboard as EDGEquest's EQ14.
 
+**Steps 2 and 3 by script, night of 2026-12-04** (EDGEweb's session, REDcode c403e56, EDGEquest main 1d87a3e, **Run REDcode with Opens Test and EDGEquest**, no game): **both pass.**
+- Step 2: `sq030.questphase` was opened through Find Quest (the index took 71 s to build), with 469 raw links.
+  - A step's raw (`graph.Data.nodes.4`) opened the CR2W editor with "4 questPhaseNodeDefinition" selected.
+  - Another step's (`nodes.5`) focused the same tab with node 5 selected.
+  - A step in an inline phase (`graph.Data.nodes.13.Data.phaseGraph.Data.nodes.26`) selected node 26.
+  - On `sq030_05_lake_test.scene`, a node's raw (`sceneGraph.Data.graph.36`) opened the scene with "36 scnStartNode" selected.
+- The page's own **Raw**, with the file already open, focused its tab, which stayed on node 26. That is as designed: `openFile` with no node shows an open file as it is, and opens a closed one at its root. Not tried: Raw with the file closed, and the separate Properties view.
+- Step 3: the Opens Test command opened the sneakers' `.mesh` as the tree, with `appearances` (16 items) and entry 0 expanded, and the header offering 3D.
+
+With steps 1 and 4 (the owner, 2026-10-26), **every step of this test has passed.**
+
 ## Issue #11: Pack and Try through REDnode
 
 Built 2026-10-25, given to the owner the same day. REDcode main, F5 with **Run REDcode**. Needs a game with REDnode 0.26.8 or later and Red Hot Tools, a loaded save, and two projects: one plain (a mesh or texture change) and one with a sound override (`.opuspak` and `sfx_container.opusinfo` under Archive, from Import of a `<hash>.wav` or from EDGEwave).
@@ -980,6 +991,14 @@ Fixed the same day: type check, build and anim-core's `check:timeline` (41 of 41
 | CP-R2 | CP4 to CP6 on `stand__2h_fists__01`: I at 1.2 s, O at 2.4 s, Ctrl+C; in the made clip's tab, the time marker at 1 s, Ctrl+V | The chip "1.20 to 2.40 s ×" in cyan with a cyan border; "Copied: the motion of RightHand and 20 more, 1.20 to 2.40 s, …"; a 1.20 s block on the hand at 1 s, the hand moving as in the game clip there |
 | CP-R3 | CP7 again: copy the 2 s pasted move, paste it at 3.90 s on the 4.97 s clip | The move ends at 4.97 s; the clip stays 4.97 s with no new jump; the status ends "Cut to 1.07 s to end with the clip: drag the end marker (▼) later, then the block's edge, for the rest." |
 | CP-R4 | The motion of CP-R2 pasted at 4.5 s | Cut to 0.47 s, the clip still 4.97 s, the status says it was cut |
+
+**CP-R1 to CP-R4 by script, night of 2026-12-04** (EDGEweb's session, c403e56, a fresh copy of AnimProbeD, no game, no key): **all four pass.**
+- CP-R1: Ctrl+C straight after the Bones tab copied "a pose of RightHand and 20 more, at 4.42 s, from stand__2h_fists__01", with no click in the view.
+- CP-R2: the chip "1.20 to 2.40 s ×" is cyan: text and 1 px border rgb(25, 243, 255), background at 0.12. The motion was copied and pasted at 1 s as a block 1.00 to 2.20 s, from 1.20 s, on the 21 bones.
+- CP-R3: the clip's own 2 s move pasted at 3.90 s ran 3.90 to 4.97 s, and the status ended "Cut to 1.07 s to end with the clip: …". The clip stayed 4.97 s, and the jumps stayed at 2.
+- CP-R4: the motion pasted at 4.5 s was cut to 0.47 s (4.50 to 4.97 s), and the clip stayed 4.97 s. The block made one more jump (3), which is a block's own start: as meant.
+
+CP4 to CP6 ran as CP-R2 on the longer clip. **Every step as expected by script.** Left for the owner: whether the hand moves as in the game clip (CP2, CP6, CP-R2), which a script reads only as the block's fields.
 
 **Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part).
 
@@ -2321,7 +2340,7 @@ Type check and build only.
 
 | Step | Do | Expected |
 |---|---|---|
-| RS1 | With REDbridge 0.21.0 or 0.22.0, a fresh profile (or the `mesh\deform` cache cleared), open a made clip on `woman_base.rig` | If REDbridge overflows: within a few seconds a warning "REDbridge stopped (exit code …) and was started again", the view says its export failed, and Search game files answers again |
+| RS1 | With REDbridge 0.21.0 or 0.22.0, a fresh profile (or the `mesh\deform` cache cleared), open a made clip on `woman_base.rig` | If REDbridge overflows: within a few seconds a warning "REDbridge crashed ("Stack overflow.") and was started again", the view says its export failed if an export was running, and Search game files answers again |
 | RS2 | Open the same clip again | The body draws (without its muscle helpers' graph). The output says "no deformation graph … skipped: reading … stopped REDbridge before" |
 | RS3 | On REDbridge 0.19.0, or one with #28 fixed, clear the marker and open it | The graph is read and cached, and nothing stops |
 
@@ -2335,6 +2354,22 @@ Type check and build only.
   - "REDbridge stopped by itself: starting it again", and the warning with Show log;
   - REDbridge answered again 4.4 s later, and Search game files worked.
 - **A fourth try in the night's exact order** (905592f, REDbridge started fresh, caches cleared): the synced q001 set, its root-motion export, the man's clip, then the woman's. No overflow, and both graphs cached. That makes four tries without it, so it stops here: the fix is REDbridge #28's.
+
+**Run by script, night of 2026-12-04** (EDGEweb's session, c403e56, a fresh copy of AnimProbeD, no game). Nothing was marked passed.
+- **RS3 on the fixed REDbridge** (a fresh build of REDbridge main 39b2d4b, which still reports 0.22.0): **passes.** With the woman's cache entry moved aside before each open, `woman_shadow_boxes_in.anims` drew and the graph was cached again (178,639 bytes) in about 3 s, nine times in a row. One REDbridge process throughout: no stop, no warning, no marker.
+- **RS3 as written**, with the marker: "no deformation graph … skipped: reading woman_base_deformations.animgraph stopped REDbridge before (delete … .reading to try again)". With the marker cleared, the graph was read and cached, and nothing stopped. **Passes.**
+- **RS1 on 0.21.0:** the overflow happened on the third read after a fresh start. The output had "Stack overflow." and "REDbridge stopped by itself: starting it again". About 4 s later the warning came, the marker was left, and Search game files answered again (`woman_base.rig` found). It **passes, with two differences:**
+  - The view did not say its export failed. The clip had already been exported, so the body drew without its graph. The step's wording assumed an export still running; it now says "if an export was running".
+  - The warning said "exit code null". REDcode ends a REDbridge that prints its last words, so there is no exit code. Fixed: REDcode keeps those words and the warning names them: "REDbridge crashed ("Stack overflow.") and was started again".
+- **RS2:** reopened, the tab drew, and the output had the "skipped … stopped REDbridge before" line. **Passes.** With the marker cleared, 0.21.0 read the graph fine on the next try: the overflow is still intermittent.
+- **Seen:** a REDbridge folder that had lost files (a scratch build) brought "the bridge needs the .NET 10 runtime, which is not installed". REDbridge's exit code was 3762504530, which is 0xE0434352, .NET's own unhandled exception: the runtime had run. Fixed: for that exit code, REDcode says REDbridge's files may be missing or broken and offers **Install REDbridge**.
+
+The fixes passed the type check, build, unit checks (100) and the MCP build. Retest, editor only:
+
+| Step | Do | Expected |
+|---|---|---|
+| RS-R1 | As RS1 on 0.21.0, until the overflow happens | The warning: "REDcode: REDbridge crashed ("Stack overflow.") and was started again. What it was doing did not finish." The log line ends `after "Stack overflow."` |
+| RS-R2 | Optional: `redcode.bridgePath` set to a copy of REDbridge's folder with `StreamJsonRpc.dll` deleted, then **Restart REDbridge** | "REDcode: REDbridge failed with a .NET error. Its files may be missing or broken: install it again.", with **Install REDbridge** and **Show log**; no word of .NET 10 missing. Set `redcode.bridgePath` back after |
 
 ## Never run
 

@@ -32,7 +32,7 @@ export const KeyAccess: unique symbol = Symbol("REDcode key store");
 export interface BridgeEvents {
   log: [line: string];
   /** The process ended on its own. Not emitted after stop(). */
-  exit: [code: number | null, signal: NodeJS.Signals | null];
+  exit: [code: number | null, signal: NodeJS.Signals | null, lastWords?: string];
   /** The process could not be started, for example because the path is wrong. */
   error: [error: Error];
 }
@@ -45,6 +45,8 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
   private process: ChildProcess | undefined;
   private connection: MessageConnection | undefined;
   private stopping = false;
+  /** .NET's last words before the process died ("Stack overflow."), which the exit then names. */
+  private lastWords: string | undefined;
 
   constructor(readonly options: BridgeOptions) {
     super();
@@ -65,6 +67,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       env.DOTNET_ROOT = this.options.dotnetRoot;
     }
     this.stopping = false;
+    this.lastWords = undefined;
     const child = spawn(this.options.exe, args, { env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     this.process = child;
 
@@ -73,6 +76,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       // .NET's last words before it dies. The process can then sit in Windows Error Reporting for minutes,
       // answering nothing and not exiting: end it, so its exit is reported and REDbridge can start again.
       if (/^(Stack overflow\.|Fatal error\.|Process terminated\.)/.test(line.trim())) {
+        this.lastWords ??= line.trim();
         setTimeout(() => {
           if (this.process === child && child.exitCode === null) child.kill("SIGKILL");
         }, 1500);
@@ -87,7 +91,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       this.connection?.dispose();
       this.connection = undefined;
       if (!this.stopping) {
-        this.emit("exit", code, signal);
+        this.emit("exit", code, signal, this.lastWords);
       }
     });
 
