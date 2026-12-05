@@ -80,6 +80,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
 | [Made clips in the Library (#39)](#made-clips-in-the-library-39) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, L1 to L6, with L4 again after its id and name change and L6's same-id half on 2026-11-29) |
 | [Library view (#23)](#library-view-23) | By hand | Requests | 2026-11-15 | Pass, two fixes |
+| [EDGEwave's sounds in the Library view (#45)](#edgewaves-sounds-in-the-library-view-45) | By hand, with EDGEwave main | Requests | 2026-12-04 | Not run (type check, build and unit checks pass) |
 | [Run Game without ELECTRON_RUN_AS_NODE (#24)](#run-game-without-electron_run_as_node-24) | By hand, in the game | Requests | 2026-11-20 | Pass |
 | [New File](#new-file) | By hand | Requests | 2026-11-20 | Pass, steps 1 to 13, four fixes |
 | [New File hover button](#new-file-hover-button) | By hand | Requests | 2026-11-20 | Pass |
@@ -705,6 +706,21 @@ Run 1 (2026-11-15, scripted by the EDGEweb session: an EDGEkit trial editor on a
 Run 1, the rest: steps 4 to 8, 10 and 11 pass; step 12 not run yet. A made-up `"by": "edgefab"` entry in the note was kept through steps 6, 7 and 9. Step 7 asked about the one file, Cancel changed nothing, Replace replaced it. Step 9 failed while the item's mesh was still open from step 4: **Replace It** in Add to Library waited about 13 s and said something had a file open, "such as an antivirus" (EPERM), twice; the item stayed whole at version 1. With the editors closed it worked at once, and Refresh Project from Library offered "version 1 → 2" and refreshed 3 files. Fixed: Replace It first closes REDcode's editors on files inside the item (one with unsaved changes asks), and the message names an editor among the causes. Steps 3 and 9 wait for a rerun. Seen, as designed: quickhack items show with Reveal only; `.scene.json` files in the Library are not listed (EDGEbuilder's, as EDGEfab's view does not list them either).
 
 Reruns on 032a635 (2026-11-15, the same setup): steps 3, 9 and 12 pass. Step 3: the new item showed a second later, with the message still up, no Refresh pressed (also on 6709eb5). Step 9 as written, with the step 4 tab open: Replace It took under a second, the tab closed by itself, the item went from version 2 to 3, and Refresh Project from Library offered "version 2 → 3" and refreshed 3 files. The question for a tab with unsaved changes was not tried. Step 12 (on 6709eb5, EDGEfab 0.1.0 loaded, two REDcode entries in the note): EDGEfab's Refresh Project from Library said the project has no props from the Library and left `source/library.json` byte for byte the same; EDGEfab refreshing its own item beside REDcode's was not tried, as the project had none. **The Library view passes.**
+
+## EDGEwave's sounds in the Library view (#45)
+
+Built 2026-12-04 for EDGEwave (REDcode #45, its contract on EDGEwave main since 514c758): with EDGEwave installed, a Library item of kind `sound` has **Add to Project** (inline and on right-click) and **Edit on the Desk** (right-click). They call `edgewave.library.addToProject` and `edgewave.library.editOnDesk` with the item's folder; EDGEwave does the rest. The view refreshes when an extension is installed or removed. Checked before: type check, build, `npm test` (100). **Not run:** anything in VS Code.
+
+F5 with **Run REDcode and EDGEwave (no other extensions)**, EDGEwave's clone at `../EDGEwave` on main at 514c758 or later and built (`npm run build` there). A sound in the Library: in EDGEwave, a sound on its Desk, then **Add to Library**. No game, no key.
+
+| # | Do | Expected |
+|---|---|---|
+| W1 | REDcode's Library view: hover the sound item | It says `sound · EDGEwave`; the tooltip ends "Add to Project and Edit on the Desk go through EDGEwave." The row has an inline Add to Project button (the project icon) |
+| W2 | Right-click it | **Add to Project**, **Edit on the Desk**, **Reveal in File Explorer** |
+| W3 | With no folder open, the inline **Add to Project** | EDGEwave says to open a project first |
+| W4 | Open a test project, then **Add to Project** | EDGEwave copies the sound into `source\raw\edgewave\sounds\<name>\` and offers **Open the Mix**; `source\library.json` has an entry with `"by": "edgewave"` |
+| W5 | **Edit on the Desk**; then again | EDGEwave's Desk opens with the sound; the second time it asks **Open It** or **Replace It** |
+| W6 | Run **Run REDcode with Opens Test (no other extensions)** (no EDGEwave) and hover the same item | No buttons but Reveal; the tooltip says "EDGEwave adds it to a project." |
 
 ## Made clips in the Library (#39)
 

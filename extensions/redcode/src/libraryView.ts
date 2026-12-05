@@ -38,6 +38,10 @@ const KindWords: Record<string, string> = {
   bake: "a Library bake",
 };
 
+/** EDGEwave, whose Library commands take a sound item's folder (#45, EDGEwave 514c758). */
+const EdgewaveId = "edgemodders.edgewave";
+const edgewaveInstalled = () => !!vscode.extensions.getExtension(EdgewaveId);
+
 export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private readonly changed = new vscode.EventEmitter<LibraryNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
@@ -84,13 +88,16 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
         const other = i.tool && i.tool !== "REDcode" && i.tool !== "redcode-mcp" ? i.tool : undefined;
         t.description = [i.kind || "item", other].filter(Boolean).join(" · ");
         t.iconPath = new vscode.ThemeIcon(i.kind === "bake" ? "layers" : i.kind === "prop" ? "package" : i.addable ? "file-symlink-file" : "archive");
-        t.contextValue = i.addable ? "libitem.add" : "libitem";
+        // A sound is EDGEwave's: with EDGEwave installed, its own commands add it to a project or put it on its Desk (#45).
+        const sound = !i.addable && i.kind === "sound" && edgewaveInstalled();
+        t.contextValue = i.addable ? "libitem.add" : sound ? "libitem.sound" : "libitem";
         const tip = new vscode.MarkdownString();
         tip.appendMarkdown(`**${i.name}**\n\n`);
         tip.appendText(`${i.kind || "item"}${i.version !== undefined ? `, version ${i.version}` : ""}${i.tool ? `, by ${i.tool}` : ""}\n`);
         if (i.main) tip.appendText(`${i.main}\n`);
         tip.appendText(path.dirname(i.dir));
-        if (!i.addable) tip.appendMarkdown(`\n\n_${i.kind === "bake" ? "EDGEbuilder" : other ?? "Its own tool"} adds it to a project._`);
+        if (sound) tip.appendMarkdown("\n\n_Add to Project and Edit on the Desk go through EDGEwave._");
+        else if (!i.addable) tip.appendMarkdown(`\n\n_${i.kind === "bake" ? "EDGEbuilder" : i.kind === "sound" ? "EDGEwave" : other ?? "Its own tool"} adds it to a project._`);
         t.tooltip = tip;
         if (i.addable && i.main) t.command = { command: "redcode.library.open", title: "Open", arguments: [node] };
         return t;
@@ -240,6 +247,25 @@ export function registerLibraryView(context: vscode.ExtensionContext, host: Libr
         await host.openFile(f);
       }),
     ),
+    // EDGEwave's sound items (#45): its own commands, given the item's folder. A folder that is not a sound item, or
+    // is outside the Library, does nothing there.
+    ...(
+      [
+        ["redcode.library.soundToProject", "edgewave.library.addToProject"],
+        ["redcode.library.soundOnDesk", "edgewave.library.editOnDesk"],
+      ] as const
+    ).map(([ours, theirs]) =>
+      vscode.commands.registerCommand(
+        ours,
+        wrap(async (node) => {
+          if (node?.kind !== "item") return;
+          if (!edgewaveInstalled()) throw new Error("EDGEwave is not installed: it adds sounds to a project and edits them on its Desk");
+          await vscode.commands.executeCommand(theirs, node.item.dir);
+        }),
+      ),
+    ),
+    // EDGEwave installed or removed: the sound items' buttons follow.
+    vscode.extensions.onDidChange(() => tree.refresh()),
     vscode.commands.registerCommand(
       "redcode.library.reveal",
       wrap(async (node) => {

@@ -621,6 +621,18 @@
         "category": "REDcode Library"
       },
       {
+        "command": "redcode.library.soundToProject",
+        "title": "Add to Project",
+        "category": "REDcode Library",
+        "icon": "$(project)"
+      },
+      {
+        "command": "redcode.library.soundOnDesk",
+        "title": "Edit on the Desk",
+        "category": "REDcode Library",
+        "icon": "$(edit)"
+      },
+      {
         "command": "redcode.addToLibrary",
         "title": "Add to Library...",
         "category": "REDcode",
@@ -1006,6 +1018,21 @@
           "group": "1_library@2"
         },
         {
+          "command": "redcode.library.soundToProject",
+          "when": "view == redcode.library && viewItem == libitem.sound",
+          "group": "inline@1"
+        },
+        {
+          "command": "redcode.library.soundToProject",
+          "when": "view == redcode.library && viewItem == libitem.sound",
+          "group": "1_library@1"
+        },
+        {
+          "command": "redcode.library.soundOnDesk",
+          "when": "view == redcode.library && viewItem == libitem.sound",
+          "group": "1_library@2"
+        },
+        {
           "command": "redcode.library.reveal",
           "when": "view == redcode.library && viewItem =~ /^lib(folder|item|model)/",
           "group": "2_reveal@1"
@@ -1250,6 +1277,14 @@
         },
         {
           "command": "redcode.library.reveal",
+          "when": "false"
+        },
+        {
+          "command": "redcode.library.soundToProject",
+          "when": "false"
+        },
+        {
+          "command": "redcode.library.soundOnDesk",
           "when": "false"
         },
         {

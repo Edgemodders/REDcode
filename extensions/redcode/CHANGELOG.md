@@ -13,6 +13,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **From a sector's tree to its 3D view:** a node data entry's grid has **Show in 3D** (all of its copies, for an instanced mesh), each copy's line has **3D** (that copy alone, its other copies paler), and an entry's right-click menu in the tree has **Show in 3D**.
 - **Back and Forward in the tree** (the arrows in its heading, Alt+Left and Alt+Right, or the mouse's side buttons): after opening a copy, a reference or a search hit, the way back to where you were.
 - **Copy a path:** the copy button at the right of the Properties heading copies the selected node's path, to paste into another tree's search box.
+- **EDGEwave's sounds in the Library view:** with EDGEwave installed, a sound item has **Add to Project** (inline and on right-click) and **Edit on the Desk** (right-click), which EDGEwave carries out. It needs an EDGEwave release after 0.3.0 (https://github.com/Edgemodders/REDcode/issues/45).
 
 **Changed**
 
