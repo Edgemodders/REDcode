@@ -111,15 +111,15 @@ export interface TimelinePanel {
   key(e: KeyboardEvent): boolean;
   /** The selected block, as in the list, or null (copy). */
   selectedBlock(): Block | null;
-  /** Paste (TL10): a block at the time marker on a free track. */
-  pasteBlock(b: Block): void;
+  /** Paste (TL10): a block at the time marker on a free track, kept inside the clip: the length it was cut to, if cut. */
+  pasteBlock(b: Block): number | undefined;
   /**
    * Paste a pose (decision 12): a move on these bones with one key, held from the time marker for a second, with a
    * blend in and out, kept inside the clip.
    */
   pastePose(turns: Record<string, number[]>): void;
-  /** Paste a motion: an animation block of the source from `from`, `length` long, on these bones, at the time marker. */
-  pasteMotion(source: LayerSource, from: number, length: number, bones: string[]): void;
+  /** Paste a motion: an animation block of the source from `from`, `length` long, on these bones, at the time marker, kept inside the clip: the length it was cut to, if cut. */
+  pasteMotion(source: LayerSource, from: number, length: number, bones: string[]): number | undefined;
   dispose(): void;
 }
 
@@ -1077,14 +1077,33 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (host.paste) return host.paste();
     if (clipboard) pasteBlock(clipboard);
   };
-  const pasteBlock = (b: Block) => {
+  /**
+   * A pasted block stays inside the clip, as a pasted pose and a new move do (EDGEweb's CP7 run, 2026-12-04: a 2 s
+   * move pasted at 3.9 s grew a 4.97 s clip to 5.9 s with three jumps). Past the end it is cut to fit, and a move's
+   * keys past its new end are left out (its last key kept, at the end, when none would be left). Returns the length
+   * it was cut to, or undefined when it fitted. The end marker (▼) and the block's edge make room for more.
+   */
+  const fitInClip = (list: EditStep[], b: Block): number | undefined => {
+    const room = r3(clipEnd(list) - b.start);
+    if (room <= 0 || lengthOf(b) <= room + 0.5 / Fps) return undefined;
+    const length = Math.max(r3(2 / Fps), room);
+    b.length = length;
+    if (b.step === "move" && b.keys?.length) {
+      const kept = b.keys.filter((k) => k.at <= length + 1e-6);
+      b.keys = kept.length ? kept : [{ ...b.keys[b.keys.length - 1], at: length }];
+    }
+    return length;
+  };
+  const pasteBlock = (b: Block): number | undefined => {
     const list = working();
     if (b.step === "anim" && b.clip && b.clip !== "base") readSource(b.clip);
-    const len = lengthOf(b);
     const start = r3(host.now());
-    const track = freeTrack(list, start, start + len, selLane ?? b.track);
-    addAt(list, { ...clone(b), start, track });
+    const pasted = { ...clone(b), start } as Block;
+    const cut = fitInClip(list, pasted);
+    const track = freeTrack(list, start, start + lengthOf(pasted), selLane ?? b.track);
+    addAt(list, { ...pasted, track });
     commit(list);
+    return cut;
   };
   /**
    * A pasted pose (decision 12): held a second from the time marker, with a quarter second blend in and out. Inside
@@ -1116,13 +1135,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     commit(list);
   };
   /** A pasted motion: the source's frames from `from`, on these bones only, on a new track above the others. */
-  const pasteMotion = (src: LayerSource, from: number, length: number, bones: string[]) => {
+  const pasteMotion = (src: LayerSource, from: number, length: number, bones: string[]): number | undefined => {
     const list = working();
     readSource(src);
     const lanes = lanesOf(list).map((l) => l.track);
     const track = lanes.length ? Math.max(...lanes) + 1 : 0;
-    addAt(list, { step: "anim", track, start: r3(Math.max(0, snapFrame(host.now()))), clip: src, from: r3(from), length: r3(length), bones: [...bones] });
+    const block: Block = { step: "anim", track, start: r3(Math.max(0, snapFrame(host.now()))), clip: src, from: r3(from), length: r3(length), bones: [...bones] };
+    const cut = fitInClip(list, block);
+    addAt(list, block);
     commit(list);
+    return cut;
   };
   const undoStep = () => {
     const prev = history.pop();

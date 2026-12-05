@@ -42,9 +42,9 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-03 | **Partly run**: the overflow did not recur in three tries (EDGEweb); the restart seen on an ended REDbridge; RS1 to RS3 not observable yet |
-| [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 not run |
+| [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 as expected by script (EDGEweb, 2026-12-04) with four findings, fixed; retests CP-R1 to CP-R4 |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
-| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; retest G-R1 |
+| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; G-R1 as expected by script (EDGEweb, 2026-12-04), the looks the owner's |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -935,6 +935,25 @@ Built 2026-12-04 ([design](design/animation-timeline.html#copy-and-paste-propose
 | CP7 | In the made clip's tab: click the pasted move (CP2) on the timeline, Ctrl+C; move the time marker, Ctrl+V | "Copied: the move …"; the same move again at the time marker, on a free track (a block is taken because it was clicked last, though bones are chosen) |
 | CP8 | Shift+drag along the made clip's ruler | A cyan band on the ruler and the chip in the transport; a click on the chip clears both |
 | CP9 | **Apply** | The clip rebuilds with the pasted blocks; Ctrl+Z on the timeline undoes a paste before Apply |
+
+**CP1 to CP9 by script, 2026-12-04** (EDGEweb's session, eb80c2a, REDbridge 0.21.0, no key, no game, a fresh copy of AnimProbeD with the made clip `man_stands_relaxed_crosses`, 4.97 s, since it has no `hands_vw` or `wave_v`; the game clip `action_hook_punch`). Nothing marked passed. **All nine as expected**, with four findings:
+- CP1 to CP3: "21 chosen"; the pose copied at 0.00 s and pasted at 1.00 s as a move 1.00 to 2.00 s with blends 0.75 to 1.00 and 2.00 to 2.25; the right fingers curled with the track on, open with it off; the right edge dragged to 3 s held the hand to 3 s.
+- CP4 to CP6: the range chip said "0.00 to 0.03 s ×", the motion copied and pasted as a 0.03 s block at 3.5 s on the hand only.
+- CP7: the move copied with LeftHand chosen (the click on the block was last), pasted at 3.90 s on a free track.
+- CP8: Shift+drag drew the band 0.53 to 1.53 s and the chip; a click on the chip cleared both. CP9: Ctrl+Z and Ctrl+Y on the last paste; Apply rebuilt the clip, 10 steps, no error.
+- **Finding 1:** Ctrl+C straight after a click on the **Bones** tab did nothing (a click in the 3D view first made it work). Fixed: a click on a side tab gives its pane the keyboard.
+- **Finding 2:** a pasted block could lengthen the clip: the 2 s move pasted at 3.90 s ran to 5.90 s, the clip grew from 4.97 s with three jumps. A pasted pose stayed inside; a block did not. Fixed: a pasted block or motion stays inside the clip too, cut to end with it (a move's keys past the cut left out), and the status says so: drag the end marker (▼) later, then the block's edge, for the rest.
+- **Finding 3:** every clip in `photomode__male__action.anims` is one frame (0.03 s), so the range could not be tested. CP4 to CP6 now use a longer clip (below).
+- **Finding 4:** the range chip was near white on a dark border, only the ruler's band cyan. Fixed: the chip is cyan, as the band.
+
+Fixed the same day: type check, build and anim-core's `check:timeline` (41 of 41) pass. Retests, on the same set-up, with the game clip `base\animations\npc\generic_characters\male_average\interactive_scene\generic_male_average__stand__2h_fists__01.anims`, `stand__2h_fists__01` (6.53 s, `man_base.rig`):
+
+| # | Retest | Expected |
+|---|---|---|
+| CP-R1 | In the game clip's tab: click the **Bones** side tab, **RightHand**, **Children**; click the **Bones** tab again, then Ctrl+C at once | "Copied: a pose of RightHand and 20 more, …" with no click in the view first |
+| CP-R2 | CP4 to CP6 on `stand__2h_fists__01`: I at 1.2 s, O at 2.4 s, Ctrl+C; in the made clip's tab, the time marker at 1 s, Ctrl+V | The chip "1.20 to 2.40 s ×" in cyan with a cyan border; "Copied: the motion of RightHand and 20 more, 1.20 to 2.40 s, …"; a 1.20 s block on the hand at 1 s, the hand moving as in the game clip there |
+| CP-R3 | CP7 again: copy the 2 s pasted move, paste it at 3.90 s on the 4.97 s clip | The move ends at 4.97 s; the clip stays 4.97 s with no new jump; the status ends "Cut to 1.07 s to end with the clip: drag the end marker (▼) later, then the block's edge, for the rest." |
+| CP-R4 | The motion of CP-R2 pasted at 4.5 s | Cut to 0.47 s, the clip still 4.97 s, the status says it was cut |
 
 **Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part).
 
@@ -2029,6 +2048,8 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 | # | Do | Expected |
 |---|---|---|
 | G-R1 | As G6's sector half, on a build with the fix: no EDGEmat, the sector, entry 3589, **Materials** on | The frame drawn with its rendered colours; the tubes and the clips plain grey and lit (they shade as the view turns), not black. The note still says "2 not rendered" |
+
+**G-R1 by script, 2026-12-04** (EDGEweb's session, eb80c2a, REDbridge 0.21.0, no EDGEmat): **as expected.** On `exterior_-6_4_0_2` #3589 with Materials on, the tubes and clips are plain grey, lighter and darker along their sides as the view turns, not black. The note: "Materials by REDcode (EDGEmat's renderer), approximate; 2 not rendered". The frame is a flat mid-grey panel, as in G6. That is the bundled edgemat-core 0.3.2's drawing of a world multilayered material (flat grey, known since M1), so it counts as its rendered colours. Nothing marked passed: the look is the owner's.
 
 ## A mesh on a given look (#38)
 

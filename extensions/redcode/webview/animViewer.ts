@@ -1287,6 +1287,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     button.addEventListener("click", () => {
       showTab(t);
       t.shown?.();
+      // The pane takes the keyboard, so its keys work at once: Ctrl+C on the Bones tab copies the bones chosen
+      // (EDGEweb's CP5 run, 2026-12-04: Ctrl+C straight after a click on the tab did nothing).
+      if (pane.hasAttribute("tabindex")) pane.focus({ preventScroll: true });
     });
     sideTabs.push(t);
     tabRow.append(button);
@@ -1509,6 +1512,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (!c) return source.say?.("Nothing copied yet: select a block or choose bones, then Ctrl+C");
     // Bones are matched by name; those this rig lacks are left out and named (decision 13).
     const here = (n: string) => !!boneByName(n) && clipBone(n);
+    // A pasted block stays inside the clip; when it was cut to fit, say so and how to make room.
+    const cutText = (cut: number | undefined) => (cut === undefined ? "" : ` Cut to ${cut.toFixed(2)} s to end with the clip: drag the end marker (▼) later, then the block's edge, for the rest.`);
     const missingText = (gone: string[]) => (gone.length ? ` ${gone.length} bone${gone.length === 1 ? "" : "s"} not on this rig, left out: ${gone.slice(0, 4).join(", ")}${gone.length > 4 ? ", …" : ""}.` : "");
     if (c.kind === "pose") {
       const turns = Object.fromEntries(Object.entries(c.turns).filter(([n]) => here(n)));
@@ -1522,8 +1527,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const bones = c.bones.filter(here);
       const gone = c.bones.filter((n) => !here(n));
       if (!bones.length) return source.say?.(`None of the copied bones is on this rig.${missingText(gone)}`);
-      timeline.pasteMotion(c.source, c.from, c.length, bones);
-      return source.say?.(`Pasted the motion of ${bonesText(bones)} from ${c.clip}, ${c.length.toFixed(2)} s, on a new track at the time marker.${missingText(gone)}`, !gone.length);
+      const cut = timeline.pasteMotion(c.source, c.from, c.length, bones);
+      return source.say?.(`Pasted the motion of ${bonesText(bones)} from ${c.clip}, ${c.length.toFixed(2)} s, on a new track at the time marker.${cutText(cut)}${missingText(gone)}`, !gone.length && cut === undefined);
     }
     // A block: from another made clip, its "base" is that clip, as applied.
     const b = JSON.parse(JSON.stringify(c.block)) as Block;
@@ -1540,8 +1545,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       gone = on.filter((n) => !here(n));
       if (gone.length) return source.say?.(`This move turns bones this rig lacks, so it was not pasted.${missingText(gone)} Copy those bones' pose or motion instead`);
     }
-    timeline.pasteBlock(b);
-    source.say?.(`Pasted the ${b.step === "anim" ? "animation block" : b.step} at the time marker.${missingText(gone)}`, !gone.length);
+    const cut = timeline.pasteBlock(b);
+    source.say?.(`Pasted the ${b.step === "anim" ? "animation block" : b.step} at the time marker.${cutText(cut)}${missingText(gone)}`, !gone.length && cut === undefined);
   };
   /** Ctrl+C and Ctrl+V where the timeline does not take them (a game clip's tab, the Bones tab): true when taken. */
   const copyKeys = (e: KeyboardEvent): boolean => {

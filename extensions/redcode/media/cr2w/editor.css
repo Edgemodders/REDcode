@@ -342,6 +342,10 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .animtransport button.animtbtn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; }
 .animtransport button.animtbtn svg { display: block; }
 .animscrub { flex: 1; min-width: 80px; accent-color: var(--accent); }
+/* The range chip (TL10): cyan as the range on the timeline's ruler. */
+.animtransport button.animrange { flex: none; white-space: nowrap; padding: 1px 8px; color: var(--cyan); background: rgba(25, 243, 255, .12); border: 1px solid var(--cyan); border-radius: 10px; }
+.animtransport button.animrange:hover { background: rgba(25, 243, 255, .22); }
+.animtransport button.animrange[hidden] { display: none; }
 .animtime { white-space: nowrap; min-width: 11em; text-align: right; }
 .animrig { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* animation tools AT2: the Make panel above the list */
