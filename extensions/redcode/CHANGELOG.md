@@ -24,6 +24,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 - A tree opened with **To Tab** comes back on its file after a window reload, instead of an empty tab.
 - On the Animation Timeline, grabbing a bone near the clip's end no longer makes the clip longer: the new move and its blend are fitted inside it.
+- When REDbridge cannot start because its own files are missing or broken, REDcode now says so and offers to install it again, instead of saying the .NET 10 runtime is missing.
 - The Overlaps tab's **Why** lines wrap in a narrow column instead of being cut off at its right edge.
 - In the sector view with **Materials** on, parts whose material could not be rendered (a neon sign's tubes without EDGEmat, for one) are drawn plain grey instead of black.
 - When REDbridge crashes, REDcode now notices, says so and starts it again, instead of leaving views and searches waiting. Opening a clip on the female base body could crash REDbridge 0.21.0 while it read the body's deformation graph; REDcode now skips a graph that did that (https://github.com/Edgemodders/REDbridge/issues/28).
