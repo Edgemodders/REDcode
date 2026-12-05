@@ -525,11 +525,13 @@ Given to the owner 2026-10-22. REDcode main, F5 with **Run REDcode**. Steps 2 an
 | # | Do | Expected |
 |---|---|---|
 | 1 | Game Assets: the funnel button (**Filter Game Assets**, not the magnifier), `cooked_journal`, then click `base\journal\cooked_journal.journal` in the tree | The CR2W editor, read-only, `gameJournalResource` with `entry` |
-| 2 | From EDGEquest, open a quest node's raw nodes (it calls `openFile(gamePath, nodePath)`) | The file opens, or its tab is focused, with the tree expanded to the node and the node selected; the Properties view shows it |
-| 3 | Optional, from any extension: `openFile` on a `.mesh` game path with `appearances.0` | The tree, not the 3D view, at that node; the header button offers **3D** |
+| 2 | F5 with **Run REDcode with Opens Test and EDGEquest (no other extensions)** (EDGEquest's clone at `../EDGEquest`, built at aada07b or later). EDGEquest's **Game Quests** view (or Find Quest): open `sq030`, then a phase page. On a step, press its small **raw** link; then another step's; then a step inside an inline phase; then, on a scene page, a node's **raw** | Each time the file opens, or its tab is focused, with the tree expanded to that step's node (`graph.Data.nodes.<i>`, or `...phaseGraph.Data.nodes.<j>` inside an inline phase, `sceneGraph.Data.graph.<i>` on a scene) and the node selected; the Properties view shows it. The page's own **Raw** still opens the whole file at its root |
+| 3 | Same window: **Opens Test: Open a Mesh File at appearances.0** (`openFile` on the sneakers' `.mesh` with `appearances.0`) | The tree, not the 3D view, at that node; the header button offers **3D** |
 | 4 | A test project open: File, Open Folder on the folder that holds its `.cpmodproj` (a parent folder does not count; the Project view shows the project). The entry is written into its onscreens file. REDcode sidebar: open the **Properties** view, then the **LocKeys** view, magnifier, search a word such as `jacket`. Hover a game entry and press its **+** (or right-click, **Add to Project Onscreens**) | The project's onscreens file opens in the table view, scrolled to the new last row with the entry's key and texts; the Properties view does not take it. The first time, the file is created under `source\archive` and named in the project's `.xl`; the Output channel REDcode says so |
 
 Result 2026-10-26, reported by the owner: steps 1 and 4 pass. Step 1 was first tried through the magnifier (Search game files), whose pick list ends in a toast for every file; the step now names the filter. Step 4 needs the project folder itself open, which the step now says. Steps 2 and 3 wait for EDGEquest to call `openFile` ([EDGEquest #2](https://github.com/Edgemodders/EDGEquest/issues/2)); they do not hold up the release.
+
+Steps 2 and 3 ready 2026-12-04: EDGEquest #2 is on EDGEquest's main (aada07b; its smoke test resolves all 469 steps of `sq030.questphase` and every node of a scene to the right node), and the Opens Test has the mesh command. On the dashboard as EDGEquest's EQ14.
 
 ## Issue #11: Pack and Try through REDnode
 

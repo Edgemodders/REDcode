@@ -49,6 +49,20 @@
       "preLaunchTask": "build redcode"
     },
     {
+      "name": "Run REDcode with Opens Test and EDGEquest (no other extensions)",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/redcode",
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/rednode-hud-theme",
+        "--extensionDevelopmentPath=${workspaceFolder}/tools/test-extensions/opens-test",
+        "--extensionDevelopmentPath=${workspaceFolder}/../EDGEquest/extensions/edgequest",
+        "--disable-extensions"
+      ],
+      "outFiles": ["${workspaceFolder}/extensions/redcode/dist/**/*.js", "${workspaceFolder}/../EDGEquest/extensions/edgequest/dist/**/*.js"],
+      "preLaunchTask": "build redcode"
+    },
+    {
       "name": "Run REDcode and EDGEdeck (no other extensions)",
       "type": "extensionHost",
       "request": "launch",

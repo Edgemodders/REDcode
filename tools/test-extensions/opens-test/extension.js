@@ -77,6 +77,15 @@ exports.activate = (context) => {
         void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
       }
     }),
+    vscode.commands.registerCommand("openstest.openFileAtNode", async () => {
+      // REDcode issue #12, step 3: openFile on a mesh at a node opens its tree there, not its 3D view.
+      const api = await redcode();
+      try {
+        await api.openFile("base\\characters\\garment\\player_equipment\\feet\\s1_055_shoe__converse\\s1_055_pwa_shoe__converse.mesh", "appearances.0");
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
     vscode.commands.registerCommand("openstest.openMesh", async () => {
       // REDcode issue #38 (EDGEmat's View in 3D): a mesh's 3D view on a given look; a second pick switches the open tab.
       const api = await redcode();
