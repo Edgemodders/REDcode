@@ -250,6 +250,8 @@ To find out on the way: whether the arm alone holds the phone where V's body and
 
 The order, agreed 2026-12-02 (decision 14), after the next release: step 2 (choosing bones, copy and paste, the hand pose probe), then step 4 (the first person view and the camera lane, since the look down is the scene), then step 3, then step 5 if the probe of the game's own phone clips says so.
 
+**The phone probe (2026-12-05, before TL9 and TL8 are designed; [testing](../testing.html#phone-probe-the-phone-scene)):** two shortcuts tried in the game side by side. P1: V's own shard clip with a phone as its item (one field). P2: the crowd's phone clip retargeted onto V by anim-core (the owner's question: does a retarget reach the goal without making an animation?), with its two events added by hand. Found before the game: P2's view **does not look down**. V's camera joints are among the control bones anim-core holds still, as V's own clips hold them, so the view stays 4° down while the head drops; a retarget carries the arm, the hand and (with its events) the phone, not the look. So TL9's first form may be small: **the camera following the head** for a clip from an NPC (worked out from the head's turn, with an offset), and **copied from a game clip** (P1's) for a view set on purpose.
+
 ### Copy and paste (proposed 2026-12-02)
 
 The owner's simple flow: open a game clip, select the hand, Ctrl+C, go to the made clip, Ctrl+V, and move it where it is needed on the timeline, the bones matched by name. The owner noted that copying bones and copying a clip are different things. So **what was selected last decides what Ctrl+C copies**, and the status line says what was taken:

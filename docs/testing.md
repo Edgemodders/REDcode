@@ -1000,7 +1000,28 @@ Fixed the same day: type check, build and anim-core's `check:timeline` (41 of 41
 
 CP4 to CP6 ran as CP-R2 on the longer clip. **Every step as expected by script.** Left for the owner: whether the hand moves as in the game clip (CP2, CP6, CP-R2), which a script reads only as the block's fields.
 
-**Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part).
+**Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part). On hold (2026-12-05, REDcode's recommendation, the owner going to the phone probe): the phone scene does not need them.
+
+## Phone probe (the phone scene)
+
+Made 2026-12-05 for the [phone scene](design/animation-timeline.html#the-phone-scene-the-owner-2026-12-02): two ways to a first person V looking at a phone in her hand, tried side by side in the game, before TL9 and TL8 are designed. The project is `e:\Modding\Cyberpunk 2077\Projects\PhoneProbe` (not in this repo), packed as `PhoneProbe.archive` with two files, for a feminine V only.
+
+| | Phone in the shard clip (P1) | The crowd's phone clip on V (P2) |
+|---|---|---|
+| What | V's own `mq061_00__stand__2h_on_sides__01__take_shard__01` (5.07 s, V's skeleton), its one event's item changed from `Items.crowd_shard_a` to `Items.crowd_cellphone` (`phone_on`, frame 37, `AttachmentSlots.WeaponRight`) | The crowd's `stand__2h_on_sides__01__wait_long__01` (woman, 32.17 s) fitted onto `player_woman_skeleton.rig` by anim-core's `fitFor`, as the made clip `phone_v`, with the crowd clip's two events added after the import (`phone_on` at frame 124, about 4.1 s, `phone_off` at 660, 22 s) |
+| Where | `base\animations\player\interactive_scene\mq061_00_take_shard__player_female.anims`, **replacing the game's** (mq061 shows a phone too while it is in) | `phoneprobe\anims\phone_v\phone_v.anims`, a made clip with its record |
+| Asks | Does an item event fire through `world.useWorkspot("player")`; does a phone sit in a grip shaped for a shard; is the shard clip's look down a start for TL9 | Does a retargeted NPC clip give the phone scene without making an animation |
+
+**Found before the game:** in `phone_v`, V's first person camera **does not look down**: its two joints (`Torso_fppCamera_Aim_JNT`, `Torso_fppCamera_Target_JNT`) are among the 32 control bones anim-core holds (V's own clips keep them still), so they look 4.1° down from start to end while the head moves and drops 4 cm. REDnode's test of the same clip on the NPC rig never looked down either. Also found: a patch cannot add a handle to an array of handles (`cr2w.patch` with `{ Data: … }` or `{ HandleId, Data }` into `events.Data.events` fails in WolvenKit's JSON reader), so the events went in through the file's JSON and `cr2w.fromJson`. **`phone_v`'s events are lost if it is edited and applied in REDcode**: made clips write no events (TL8).
+
+**By hand** (the owner, with the game, REDnode and the EDGEanim pack; a feminine V):
+
+| Step | Do | Expected |
+|---|---|---|
+| PP1 | Open the folder `PhoneProbe` in REDcode, so the EDGEanim pack makes and plays clips there | The pack's window says "Clips go into REDcode's project PhoneProbe." |
+| PP2 | In the game, EDGEanim: Character **V (woman's body)**, clip **phone_v**, **Play** | The pack packs and swaps PhoneProbe in. V stands, then her right arm brings a phone up at about 4 s; the phone goes at about 22 s. To see: does the phone show, does it sit in the hand, what does the view show (expected: it stays ahead, so the phone is low or out of view) |
+| PP3 | **Stop**, then REDnode's **V phone test** app: the feminine body, "V's own: take a shard and look at it (mq061, V's skeleton)", **Play on V** | The view looks down at the hand as before, and at about 1.2 s a **phone** shows in it in place of the shard. If the shard still shows, the swap did not reach a set the game had already loaded: say so, and try again after Pack and Install and a restart |
+| PP4 | After the test: close the game, or Uninstall if PhoneProbe was installed | mq061's shard is back |
 
 ## Animation Timeline TL2 to TL4
 
