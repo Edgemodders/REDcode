@@ -1909,6 +1909,8 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
   // --keys: the shared key store's methods (REDbridge 0.18.0; an older one ignores it). REDcode is their keeper.
   const client = new BridgeClient({ exe, gamePath, dotnetRoot, keys: true });
   bridge = client;
+  /** bridge.info answered: REDbridge started, so a later exit is a crash, not a broken install. */
+  let answered = false;
   client.on("log", (line) => log.appendLine(line));
   client.on("error", (error) => {
     if (client !== bridge) return;
@@ -1941,6 +1943,13 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
       });
       return;
     }
+    // .NET's own exception before REDbridge ever answered: its files are missing or broken, and starting it again
+    // would fail the same way. One message, not three (EDGEweb's RS-R2 run: the restart's warning, the stop's and this).
+    if (!answered && code === 0xe0434352) {
+      updateStatus("$(error) REDcode: bridge failed to start", "REDbridge failed with a .NET error: its files may be missing or broken. Install it again, or rebuild it.");
+      void explainStartFailure(dotnetRoot, code);
+      return;
+    }
     if (code !== 0 && Date.now() - lastAutoRestart > 60_000) {
       // It stopped by itself (a crash): start it again once, so searches and views work on. Open views reload what they need.
       lastAutoRestart = Date.now();
@@ -1966,6 +1975,7 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
   client
     .info()
     .then((info) => {
+      answered = true;
       if (client !== bridge) return;
       if (compareVersions(info.version, MinBridgeVersion) < 0) {
         setGameLoaded(false);
@@ -2136,17 +2146,17 @@ async function checkForNewerRelease(exe: string, current: string): Promise<void>
 
 /** After the bridge fails to start: when no .NET 10 runtime is installed, say so and offer the install. */
 async function explainStartFailure(dotnetRoot: string | undefined, code?: number | null): Promise<void> {
-  if (offeredDotnet) {
-    return;
-  }
   // 0xE0434352 is .NET's own unhandled exception: the runtime ran, so it is there. A missing or broken file in
   // REDbridge's folder ends it so (EDGEweb's RS run: a scratch build folder that had lost files was blamed on .NET).
+  // Said once per start, Restart REDbridge included, since REDcode no longer starts it again by itself.
   if (code === 0xe0434352) {
-    offeredDotnet = true;
     log.appendLine("REDbridge failed with a .NET error (0xE0434352): .NET is installed; REDbridge's own files may be missing or broken.");
     const pick = await vscode.window.showErrorMessage("REDcode: REDbridge failed with a .NET error. Its files may be missing or broken: install it again.", "Install REDbridge", "Show log");
     if (pick === "Install REDbridge") void vscode.commands.executeCommand("redcode.installBridge");
     else if (pick === "Show log") log.show(true);
+    return;
+  }
+  if (offeredDotnet) {
     return;
   }
   const check = await checkDotnetRuntime(dotnetRoot);

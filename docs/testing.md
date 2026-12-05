@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
-| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Partly run**: RS1 to RS3 pass by script (EDGEweb, night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; retests RS-R1 and RS-R2 |
+| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Partly run**: RS1 to RS3 pass by script (EDGEweb, night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2 pass (EDGEweb by script); one more fix, retest RS-R3 |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 and the retests CP-R1 to CP-R4 as expected by script (EDGEweb, 2026-12-04), the four findings fixed; the hand's look the owner's |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
 | [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; G-R1 as expected by script (EDGEweb, 2026-12-04), the looks the owner's |
@@ -2370,6 +2370,16 @@ The fixes passed the type check, build, unit checks (100) and the MCP build. Ret
 |---|---|---|
 | RS-R1 | As RS1 on 0.21.0, until the overflow happens | The warning: "REDcode: REDbridge crashed ("Stack overflow.") and was started again. What it was doing did not finish." The log line ends `after "Stack overflow."` |
 | RS-R2 | Optional: `redcode.bridgePath` set to a copy of REDbridge's folder with `StreamJsonRpc.dll` deleted, then **Restart REDbridge** | "REDcode: REDbridge failed with a .NET error. Its files may be missing or broken: install it again.", with **Install REDbridge** and **Show log**; no word of .NET 10 missing. Set `redcode.bridgePath` back after |
+
+**RS-R1 and RS-R2 by script, night of 2026-12-04** (EDGEweb's session, ed742be): **both pass.**
+- RS-R1 on 0.21.0: the overflow came on the third read after a fresh start. The warning read exactly "REDcode: REDbridge crashed ("Stack overflow.") and was started again. What it was doing did not finish.", with Show log. The log said `Bridge exited with code null, signal SIGKILL, after "Stack overflow.".` and then REDbridge started again.
+- RS-R2: the error read as written, with Install REDbridge and Show log, and no word of .NET 10 anywhere. The log had REDcode's line and the FileNotFoundException for StreamJsonRpc. The same happened at start and after Restart REDbridge.
+- **Found:** beside it came "the bridge stopped (exit code 3762504530)" and, at the first start only, "REDbridge stopped … and was started again". A broken install raised two or three messages. Fixed (not run again): when REDbridge fails with that .NET error before it ever answered, REDcode does not start it again by itself and shows only the one message, at each start and each Restart REDbridge. A crash after REDbridge has answered is restarted as before.
+- By a slip, the first try ran on the fixed build (39b2d4b): 12 more clean reads, so 21 in all that night with no stop.
+
+| Step | Retest | Expected |
+|---|---|---|
+| RS-R3 | RS-R2 again | Only the one error message, at start and again after **Restart REDbridge**; no "stopped (exit code …)" warning beside it. The status bar says the bridge failed to start |
 
 ## Never run
 
