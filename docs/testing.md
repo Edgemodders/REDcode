@@ -80,7 +80,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
 | [Made clips in the Library (#39)](#made-clips-in-the-library-39) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, L1 to L6, with L4 again after its id and name change and L6's same-id half on 2026-11-29) |
 | [Library view (#23)](#library-view-23) | By hand | Requests | 2026-11-15 | Pass, two fixes |
-| [EDGEwave's sounds in the Library view (#45)](#edgewaves-sounds-in-the-library-view-45) | By hand, with EDGEwave main | Requests | 2026-12-04 | Not run (type check, build and unit checks pass) |
+| [EDGEwave's sounds in the Library view (#45)](#edgewaves-sounds-in-the-library-view-45) | By hand, with EDGEwave main | Requests | 2026-12-05 | Pass, W1 to W6 (EDGEweb by script, night of 2026-12-04) |
 | [Run Game without ELECTRON_RUN_AS_NODE (#24)](#run-game-without-electron_run_as_node-24) | By hand, in the game | Requests | 2026-11-20 | Pass |
 | [New File](#new-file) | By hand | Requests | 2026-11-20 | Pass, steps 1 to 13, four fixes |
 | [New File hover button](#new-file-hover-button) | By hand | Requests | 2026-11-20 | Pass |
@@ -721,6 +721,16 @@ F5 with **Run REDcode and EDGEwave (no other extensions)**, EDGEwave's clone at 
 | W4 | Open a test project, then **Add to Project** | EDGEwave copies the sound into `source\raw\edgewave\sounds\<name>\` and offers **Open the Mix**; `source\library.json` has an entry with `"by": "edgewave"` |
 | W5 | **Edit on the Desk**; then again | EDGEwave's Desk opens with the sound; the second time it asks **Open It** or **Replace It** |
 | W6 | Run **Run REDcode with Opens Test (no other extensions)** (no EDGEwave) and hover the same item | No buttons but Reveal; the tooltip says "EDGEwave adds it to a project." |
+
+**Result, EDGEweb's session by script, night of 2026-12-04** (REDcode main c403e56, EDGEwave 516037e as dev paths, REDbridge 0.21.0, a scratch Library and project; the sound `night_beep` made on a scratch Desk, then Add to Library): **W1 to W6 pass.**
+- W1: the row says "sound · EDGEwave", the tooltip's last line is as written, and there is one inline button.
+- W2: the menu is Add to Project, Edit on the Desk, then Reveal in File Explorer.
+- W3: with no folder open, "EDGEwave: open a REDcode project first; Add to Project copies the sound into it."
+- W4: the sound went into `source\raw\edgewave\sounds\night_beep`, with Open the Mix; `source\library.json` has its entry with `"by": "edgewave"`.
+- W5: the first time, the mix opened as a tab (EDGEwave's Desk view was not brought forward, which is EDGEwave's choice). The second time, the question with Open It, Replace It and Cancel.
+- W6: without EDGEwave, only Reveal, and "EDGEwave adds it to a project."
+
+Set-up finding: REDcode read the Library's root only from `%APPDATA%\EDGE\library.json`, while EDGEwave also honours `EDGE_LIBRARY_CONFIG`, its own test hook. That is not a fault, since the shared rule names the APPDATA file, but REDcode now honours the variable too (`libraryConfigFile` in `src/library.ts`), so one variable points both tools at a scratch Library.
 
 ## Made clips in the Library (#39)
 

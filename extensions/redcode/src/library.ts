@@ -19,8 +19,12 @@ export interface LibraryBridge {
 
 // ---- the Library's root --------------------------------------------------------------------------
 
-/** Where the EDGE tools keep the Library's root: `%APPDATA%\EDGE\library.json`, `{ "root": ... }`. */
+/**
+ * Where the EDGE tools keep the Library's root: `%APPDATA%\EDGE\library.json`, `{ "root": ... }`. `EDGE_LIBRARY_CONFIG`
+ * names another file, for tests, as EDGEwave reads it, so one variable points both at a scratch Library.
+ */
 export function libraryConfigFile(): string {
+  if (process.env.EDGE_LIBRARY_CONFIG) return process.env.EDGE_LIBRARY_CONFIG;
   return path.join(process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"), "EDGE", "library.json");
 }
 
