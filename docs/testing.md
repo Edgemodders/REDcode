@@ -1296,6 +1296,8 @@ By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
 |---|---|---|
 | F-R1 | Reload REDcode, **Apply** `phone_ws_v` again (the fix is written on Apply), then in the game play it on V | The phone stays in V's hand through the freeze, for as long as it plays. The same for a looping clip with a phone |
 
+**F-R1 passes (the owner, 2026-12-06):** the phone stays in her hand. **Found in REDcode with Freeze set:** after playback reached the frozen end, Stop and Play no longer played from the start, and the view stopped answering. The cause: the timeline's Freeze stopped playback with a seek, which already pauses, and then a togglePlay that started it again. At the end it paused and restarted every frame. Also, Stop then Play was taken for the view looping round, which threw the marker back to the end. Fixed the same day and checked in Chrome on the owner's applied `phone_ws_v` (frozen from 2.53 to 3.67 s): played from 0, held at 3.63 s and stayed there; Stop and Play played from 0; Play pressed while parked on the end started from 0. Retest F-R2: in REDcode, play into the freeze, then Stop and Play, and Play again from the end.
+
 ## The Camera track
 
 Built 2026-12-06 at the owner's ask ([design](design/animation-timeline.html), The Camera track as built): a track whose blocks move V's first person camera only, with Look blocks (keys of a look and a place), Follow Head blocks (an amount and smoothing) and blends. It replaces the V's view lane and **Head**. In Orbit, V's eye camera is drawn.

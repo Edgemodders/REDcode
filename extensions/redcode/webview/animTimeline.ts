@@ -609,10 +609,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (!lp) return;
     // A frozen clip holds its last pose: playback that reaches its end stops there, as the game holds it.
     if ((display()[lp.index] as Extract<Block, { step: "anim" }>).freeze) {
-      if (host.playing() && (t >= lp.e - 1.5 / Fps || (was >= lp.e - 3 / Fps && t < was - 0.5))) {
-        host.seek(lp.e - 1 / Fps);
-        host.togglePlay();
-      }
+      const atEnd = t >= lp.e - 1.5 / Fps;
+      // Play pressed while parked on the frozen end: from the start again.
+      if (host.playing() && !wasPlaying && atEnd) host.seek(0, true);
+      // Only playback running forward into the end stops there (a Stop or a jump back is not a wrap: the owner's run,
+      // 2026-12-06, where Stop and Play went straight back to the end).
+      // seek without keep pauses by itself: a togglePlay after it started playback again at once, every frame, and the
+      // view hung at the end (the owner's run, 2026-12-06).
+      else if (host.playing() && wasPlaying && atEnd && t >= was) host.seek(lp.e - 1 / Fps);
       return;
     }
     if (!host.playing()) {
