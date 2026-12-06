@@ -275,7 +275,7 @@ export interface AnimsViewState {
   camera: number[];
   target: number[];
   /** PS2: the view the modder was in (Orbit when left out), and the Eyes view's field of view. */
-  view?: "orbit" | "eyes";
+  view?: "orbit" | "eyes" | "shot";
   fov?: number;
 }
 
@@ -720,7 +720,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const eyeAim = objectNamed("Torso_fppCamera_Aim_JNT");
   const eyeTarget = objectNamed("Torso_fppCamera_Target_JNT");
   const headBone = objectNamed("Head");
-  let view: "orbit" | "eyes" = "orbit";
+  let view: "orbit" | "eyes" | "shot" = "orbit";
   /** The field of view in Eyes, in degrees: three.js's, which is vertical. The game's default and its axis: unverified. */
   let eyeFov = 80;
   /** The orbit camera while in Eyes, put back on the way out. */
@@ -749,13 +749,47 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     camera.up.set(0, 1, 0);
     camera.lookAt(eyeTo);
   };
+  /**
+   * Each frame in Shot: the camera between the Shot lane's keys at the playhead (eased in and out between two), held
+   * at the first before it and the last after it. With no keys it stays where Orbit left it.
+   */
+  const shotFrom = new THREE.Vector3();
+  const shotTo = new THREE.Vector3();
+  const shotB = new THREE.Vector3();
+  const placeShot = () => {
+    const keys = timeline?.shotKeys() ?? [];
+    if (!keys.length) return;
+    const t = action?.time ?? 0;
+    let i = keys.findIndex((k) => k.at > t);
+    if (i < 0) i = keys.length;
+    const a = keys[Math.max(0, i - 1)];
+    const b = keys[Math.min(keys.length - 1, i)];
+    const span = b.at - a.at;
+    const u0 = span > 1e-6 ? Math.min(1, Math.max(0, (t - a.at) / span)) : 0;
+    const u = u0 * u0 * (3 - 2 * u0);
+    shotFrom.fromArray(a.position).lerp(shotB.fromArray(b.position), u);
+    shotTo.fromArray(a.target).lerp(shotB.fromArray(b.target), u);
+    const fov = (a.fov ?? orbitKept?.fov ?? 45) + ((b.fov ?? orbitKept?.fov ?? 45) - (a.fov ?? orbitKept?.fov ?? 45)) * u;
+    const near = orbitKept?.near ?? camera.near;
+    if (Math.abs(camera.fov - fov) > 1e-4 || camera.near !== near) {
+      camera.fov = fov;
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(shotFrom);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(shotTo);
+  };
   const viewPick = el("select", "animview") as HTMLSelectElement;
-  viewPick.title = "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body";
-  for (const [value, label] of [["orbit", "Orbit"], ["eyes", "Eyes"]] as const) {
+  viewPick.title =
+    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Shot: a camera of your own, keyed on the timeline's Shot lane (Key Shot in Orbit), for watching only";
+  const addViewOption = (value: string, label: string) => {
     const o = el("option", "", label) as HTMLOptionElement;
     o.value = value;
     viewPick.append(o);
-  }
+  };
+  addViewOption("orbit", "Orbit");
+  if (eyeAim && eyeTarget) addViewOption("eyes", "Eyes");
   const fovBox = el("input", "animfov") as HTMLInputElement;
   fovBox.type = "number";
   fovBox.min = "30";
@@ -769,15 +803,17 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (Number.isFinite(v)) eyeFov = Math.min(120, Math.max(30, v));
     fovBox.value = String(eyeFov);
   });
-  const setView = (to: "orbit" | "eyes") => {
-    if (to === view || (to === "eyes" && (!eyeAim || !eyeTarget))) return;
-    if (to === "eyes") {
+  const setView = (to: "orbit" | "eyes" | "shot") => {
+    if (to === view || (to === "eyes" && (!eyeAim || !eyeTarget)) || (to === "shot" && !timeline)) return;
+    // The head comes back whatever the view goes to; Eyes shrinks it again.
+    if (view === "eyes" && headBone) headBone.scale.copy(headKeep);
+    if (view === "orbit") {
       orbitKept = { position: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, near: camera.near };
-      if (headBone) headKeep.copy(headBone.scale);
       controls.enabled = false;
       fit.disabled = true;
-    } else {
-      if (headBone) headBone.scale.copy(headKeep);
+    }
+    if (to === "eyes" && headBone) headKeep.copy(headBone.scale);
+    if (to === "orbit") {
       if (orbitKept) {
         camera.position.copy(orbitKept.position);
         controls.target.copy(orbitKept.target);
@@ -793,8 +829,19 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     view = to;
     viewPick.value = to;
     fovBox.hidden = to !== "eyes";
+    keyShotButton.hidden = !timeline || to !== "orbit";
+    timeline?.showShotLane(to === "shot");
+    if (to === "shot" && !timeline?.shotKeys().length) source.say?.("No Shot keys yet: in Orbit, place the view, then Key Shot at each moment", true);
   };
-  viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes"));
+  viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes" | "shot"));
+  /** Key Shot (in Orbit, on a clip with a timeline): the camera as it is now, a key on the Shot lane at the playhead. */
+  const keyShotButton = el("button", "", "Key Shot") as HTMLButtonElement;
+  keyShotButton.title = "A key of the Shot camera at the playhead, from the view as it is now (the Shot view moves between the keys; for watching only, never in the clip)";
+  keyShotButton.hidden = true;
+  keyShotButton.addEventListener("click", () => {
+    const r = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 10000) / 10000) as [number, number, number];
+    timeline?.keyShot({ position: r(camera.position), target: r(controls.target), fov: Math.round(camera.fov * 10) / 10 });
+  });
   if (eyeAim && eyeTarget) bar.append(viewPick, fovBox);
   const ws = source.workspot;
   if (ws) {
@@ -1406,6 +1453,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     timeline = timelinePanel(timelineHost);
     source.timelineHere?.();
     container.insertBefore(timeline.box, transport);
+    // PS2's Shot: a view of its own, keyed on the timeline's Shot lane by Key Shot in Orbit.
+    addViewOption("shot", "Shot");
+    keyShotButton.hidden = view !== "orbit";
+    if (!viewPick.isConnected) bar.append(viewPick, fovBox);
+    bar.append(keyShotButton);
     const timelineButton = el("button", "on", "Timeline");
     timelineButton.title = "Show the timeline under the view: the clip's blocks on tracks, its keys and blends";
     timelineButton.addEventListener("click", () => {
@@ -2194,6 +2246,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (deformer && deformOn) deformer.update();
     placeHandles();
     if (view === "eyes") placeEyes();
+    else if (view === "shot") placeShot();
     else controls.update();
     lighting.update(camera);
     renderer.render(scene, camera);
@@ -2217,7 +2270,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       eyeFov = kept.fov;
       fovBox.value = String(eyeFov);
     }
-    if (kept.view === "eyes") setView("eyes");
+    if (kept.view && kept.view !== "orbit") setView(kept.view);
   } else if (source.initial && source.animations.some((a) => a.name.toLowerCase() === source.initial!.toLowerCase())) showAnimation(source.initial);
   else if (!source.initial && editInfo && source.animations.some((a) => a.name === editInfo.clip)) {
     // A made clip's set can hold its loop too (<name>_loop, first): it opens on the clip itself, which its timeline edits.

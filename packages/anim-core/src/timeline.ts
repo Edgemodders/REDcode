@@ -90,9 +90,22 @@ export type TimelineStep =
   /** A spoken line, for watching and timing only (TL6): it changes nothing in the clip. */
   | { step: "line"; start: number; line: unknown }
   /** The clip's end, when the end marker was dragged; else the end of the last block. */
-  | { step: "end"; at: number };
+  | { step: "end"; at: number }
+  /**
+   * PS2's Shot: a camera of REDcode's own, keyed on its own lane, to watch the clip from outside. Kept in the record,
+   * never written into the clip: it changes no frame.
+   */
+  | { step: "shot"; keys: ShotKey[] };
 
-export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end"] as const;
+/** One key of the Shot camera: where it stands and what it looks at (the view's axes, metres), and its field of view. */
+export interface ShotKey {
+  at: number;
+  position: [number, number, number];
+  target: [number, number, number];
+  fov?: number;
+}
+
+export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end", "shot"] as const;
 export const isTimelineStep = (s: { step: string }): s is TimelineStep => (TimelineSteps as readonly string[]).includes(s.step);
 
 /** Where an animation block's (or a Layer's) motion comes from: a made clip in the project, a game clip, or a .glb on the same rig. */

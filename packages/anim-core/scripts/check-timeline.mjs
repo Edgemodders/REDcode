@@ -247,6 +247,12 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(/overlap/.test(said), "two blocks overlapping on a lane are refused");
   const end = run([baseBlock, moveA(), { step: "end", at: 3 }]);
   check(end.frames.count === 91, `the end marker sets the length (${end.frames.count} frames)`);
+  // PS2's Shot camera is for watching: its step changes no frame.
+  const shot = run([baseBlock, moveA(), { step: "end", at: 3 }, { step: "shot", keys: [{ at: 0, position: [0, 1.6, 3], target: [0, 1, 0] }, { at: 2, position: [3, 1.6, 0], target: [0, 1, 0], fov: 50 }] }]);
+  let moved = 0;
+  for (const [bone, list] of end.frames.rot) for (let i = 0; i < list.length; i++) moved = Math.max(moved, core.angleBetween(list[i], shot.frames.rot.get(bone)[i]));
+  check(shot.frames.count === end.frames.count && moved < 1e-4, `a Shot step changes no frame (${shot.frames.count} frames, ${moved.toExponential(1)}° apart)`);
+  check(core.isTimelineStep({ step: "shot" }), "a Shot step is one of the timeline's, so applyEdits does not refuse it");
   // A step in the motion below, at a block's edge, is the motion's (found in the harness on 2026-11-25: a game
   // clip's pinky starting at once where a move without keys began).
   const stepped = clip(person, 4, (t) => ({ LeftHand: { r: qz(t >= 1.4 ? 20 : 0) } }));

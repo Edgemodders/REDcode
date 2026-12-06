@@ -382,7 +382,14 @@ Decisions 15 to 18 below were agreed with this plan.
   - The camera stood at 1.60 m, at the head, looking ahead and 4° down. That matches the joints in the clip, whose view stays level until PS4.
   - At 80° nothing of the body shows, since the hands hold the phone 53° below the view.
   - At 120°, the hands and the phone show at the bottom, with the floor grid.
-- **Shot** is still to build.
+
+
+**PS2's Shot as built (2026-12-06):**
+- **The step:** anim-core's timeline step `{ step: "shot", keys: [{ at, position, target, fov? }] }`. It is kept in the record like the other steps, changes no frame (checked), and is listed in the Edit tab as "Shot camera, n keys (for watching only)".
+- **Key Shot:** shown in Orbit on a clip with a timeline. It keys the orbit camera (position, target, field of view) at the time marker, in place of a key within a frame of it.
+- **The lane:** **Shot camera**, under the tracks and above the Steps lane. It shows when there are keys, or while the view is Shot. Keys are diamonds: a click picks one and puts the marker on it, a drag moves it in time, and Delete or the lane's right-click menu takes it out. The menu also has Remove the Shot Camera. Each change is one Undo.
+- **The view:** **Shot** in the picker. The camera eases (smoothstep) from one key to the next at the playhead, holding the first key before it and the last after it. With no keys it stays where Orbit left it and says how to add one.
+- **Checked:** in Chrome on `phone_ws_v`, two keys (0 s and 10.10 s, the camera orbited between them) drew on the lane, and Shot moved the view from the first to the second as the marker went 0, 5 and 11 s. anim-core's `check:timeline` passes 53 of 53, two of them new.
 
 **PS1 as built (2026-12-05; [testing](../testing.html#make-for-v-ps1)), the owner's option 1 (one clip joined in REDcode, not several clips joined by the game's workspot jumps):** anim-core's `makeFromGame(bridge, project, rig, name, pieces)` fits the first piece onto V's skeleton as the clip as made (no turn, no lift), then gives the clip a timeline: each piece an animation block of its game clip (`{ game: { set, clip } }`, with `from` and `length` for a stretch) on track 0 ("Game clips"), back to back, and a 0.4 s blend from each join on track 1 ("Joins"); applied at once, so V's control bones follow the body. The record keeps `source: "game"`, the pieces and the workspot; `license.source` is `"game"`. **Make for V** in the animation view: on a workspot shown on V (or on V's NPC rig), the walk with each idle cut to 2 s, or the clip shown; on a game clip on man_base, woman_base or V's skeleton, that clip. Item events are not carried (PS3). The timeline's blend rule changed for it: a blend's starting offset is measured against the motion's first frame after a cut when a lower track changes blocks at the blend's start (before, against the frame before, which made a blend over a cut do nothing); over continuous motion it is unchanged. Unverified: a turning entry (turn90 and the like) copies the NPC clip's Root turn onto V, whose camera hangs from the Root.
 

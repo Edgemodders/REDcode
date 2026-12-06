@@ -10,7 +10,7 @@
 
 import { framesOfData, parseGlb } from "../../../packages/anim-core/src/clipData";
 import type { Frames } from "../../../packages/anim-core/src/pose";
-import { evaluateTimeline, rigProfile, type LayerSource, type MoveKey, type RigProfile, type TimelineStep, type Transition } from "../../../packages/anim-core/src/timeline";
+import { evaluateTimeline, rigProfile, type LayerSource, type MoveKey, type RigProfile, type ShotKey, type TimelineStep, type Transition } from "../../../packages/anim-core/src/timeline";
 import { skeletonOf } from "../../../packages/anim-core/src/pose";
 import { moveOnText, sourceName, type EditInfo, type EditStep } from "./animEdit";
 import { el } from "./viewerKit";
@@ -125,6 +125,12 @@ export interface TimelinePanel {
   pastePose(turns: Record<string, number[]>): void;
   /** Paste a motion: an animation block of the source from `from`, `length` long, on these bones, at the time marker, kept inside the clip: the length it was cut to, if cut. */
   pasteMotion(source: LayerSource, from: number, length: number, bones: string[]): number | undefined;
+  /** PS2's Shot camera: its keys, by time (none: no Shot step). */
+  shotKeys(): ShotKey[];
+  /** A Shot key at the time marker with this camera, in place of one within a frame of it (one Undo). */
+  keyShot(camera: Omit<ShotKey, "at">): void;
+  /** The Shot lane shown even with no keys (the view is in Shot), or only when there are keys. */
+  showShotLane(on: boolean): void;
   dispose(): void;
 }
 
@@ -140,7 +146,7 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r4 = (v: number[]) => v.map((x) => Math.round(x * 10000) / 10000);
 const s2 = (t: number) => `${t.toFixed(2)} s`;
 const isBlock = (s: EditStep): s is Block => s.step === "anim" || s.step === "move" || s.step === "blend";
-const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end"].includes(s.step);
+const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end", "shot"].includes(s.step);
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 function css(name: string, fallback: string): string {
@@ -276,6 +282,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const legacy = (list: EditStep[]) => list.map((s, index) => ({ s, index })).filter((x) => !isTimeline(x.s));
   const endStep = (list: EditStep[]) => list.find((s): s is Extract<TimelineStep, { step: "end" }> => s.step === "end");
+  // ---- PS2's Shot camera: a lane of its own under the tracks, keys only, for watching (never in the clip) ----
+  const shotStep = (list: EditStep[]) => list.find((s): s is Extract<TimelineStep, { step: "shot" }> => s.step === "shot");
+  /** The view is in Shot: the lane shows even before its first key. */
+  let shotLaneWanted = false;
+  const hasShotLane = (list: EditStep[]) => shotLaneWanted || !!shotStep(list)?.keys.length;
+  /** The Shot lane's key the modder picked (its index by time), or -1. */
+  let selShot = -1;
+  const shotSorted = (list: EditStep[]) => [...(shotStep(list)?.keys ?? [])].sort((a, b) => a.at - b.at);
   const clipEnd = (list: EditStep[]) => endStep(list)?.at ?? Math.max(0, ...blocksOf(list).map((b) => endOf(b.s)));
 
   /** A change: the whole display list becomes the steps (the clip as made made real the first time), with an Undo. */
@@ -557,7 +571,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const list = display();
     const lanes = lanesOf(list);
     const steps = legacy(list);
-    const rows = lanes.length + (steps.length ? 1 : 0);
+    const shotRow = hasShotLane(list) ? 1 : 0;
+    const rows = lanes.length + shotRow + (steps.length ? 1 : 0);
     const h = Ruler + LaneH * Math.max(1, rows) + 1;
     canvas.style.height = `${h}px`;
     const w = width();
@@ -614,9 +629,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillStyle = "rgba(0,0,0,.45)";
       g.fillRect(Math.max(0, x(lp.e)), Ruler, w, LaneH * lanes.length);
     }
+    // The Shot lane: the camera's keys as diamonds, the picked one lit.
+    if (shotRow) {
+      const top = Ruler + LaneH * lanes.length;
+      g.fillStyle = k.line;
+      g.fillRect(0, top + LaneH - 1, w, 1);
+      g.fillStyle = selShot >= 0 ? k.accent : k.dim;
+      const keys = shotSorted(list);
+      g.fillText(keys.length ? "Shot camera (for watching only)" : "Shot camera: in Orbit, place the view and press Key Shot", 4, top + 10);
+      keys.forEach((key, i) => {
+        g.strokeStyle = g.fillStyle = i === selShot ? k.accent : k.dim;
+        diamond(g, x(key.at), top + LaneH / 2 + 4, 5, true);
+      });
+      if (keys.length > 1) {
+        g.fillStyle = k.dim;
+        g.fillRect(x(keys[0].at), top + LaneH / 2 + 4, x(keys[keys.length - 1].at) - x(keys[0].at), 1);
+      }
+    }
     // The clip's other steps, run after the timeline: drawn as marks, changed in the Edit tab.
     if (steps.length) {
-      const top = Ruler + LaneH * lanes.length;
+      const top = Ruler + LaneH * (lanes.length + shotRow);
       g.fillStyle = k.dim;
       g.fillText("Steps (after the timeline)", 4, top + 10);
       for (const { s, index } of steps) {
@@ -1610,18 +1642,31 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     menu?.remove();
     menu = null;
   };
-  const openMenu = (ev: MouseEvent, track: number, block?: number) => {
+  /** Back to the timeline, so its keys work at once (EDGEweb's T-R2), unless what ran put the focus in a field. */
+  const backToCanvas = () => {
+    const at = document.activeElement;
+    if (!at || at === document.body || !at.isConnected || at.closest(".tlmenu")) canvas.focus({ preventScroll: true });
+  };
+  /** A new menu: its items close it, run, and give the keys back to the timeline (EDGEweb's retest night, 2026-12-05). */
+  const newMenu = () => {
     closeMenu();
-    menu = el("div", "tlmenu");
-    const item = (text: string, run: () => void, off = false) => {
+    const m = el("div", "tlmenu");
+    // The page's own menu (VS Code's Cut, Copy, Paste) not over it.
+    m.addEventListener("contextmenu", (e) => e.preventDefault());
+    menu = m;
+    return (text: string, run: () => void, off = false) => {
       const b = el("button", "", text) as HTMLButtonElement;
       b.disabled = off;
       b.addEventListener("click", () => {
         closeMenu();
         run();
+        backToCanvas();
       });
-      menu!.append(b);
+      m.append(b);
     };
+  };
+  const openMenu = (ev: MouseEvent, track: number, block?: number) => {
+    const item = newMenu();
     const lanes = lanesOf(display());
     const i = lanes.findIndex((l) => l.track === track);
     // A clip's own: to the track above or below, a new one made when that one has no room.
@@ -1630,7 +1675,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       if (b && isBlock(b) && b.step === "anim") item(b.loop ? "Stop Looping This Clip" : "Loop This Clip", () => toggleLoop(block));
       item("Move Clip Up", () => moveClip(block, "up"));
       item("Move Clip Down", () => moveClip(block, "down"));
-      menu.append(el("div", "tlmenusep"));
+      menu!.append(el("div", "tlmenusep"));
     }
     // Trim at the time marker (the owner, 2026-12-05): this track, or every track; a block under the marker is cut there.
     const at = s2(snapFrame(host.now()));
@@ -1638,7 +1683,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item(`Trim Right (after ${at})`, () => trim([track], "right"));
     item("Trim Left, All Tracks", () => trim("all", "left"));
     item("Trim Right, All Tracks", () => trim("all", "right"));
-    menu.append(el("div", "tlmenusep"));
+    menu!.append(el("div", "tlmenusep"));
     item("Duplicate Track", () => duplicateTrack(track));
     item("New Track Above", () => newTrack(track, "above"));
     item("New Track Below", () => newTrack(track, "below"));
@@ -1657,6 +1702,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item("Rename…", () => renameTrack(track));
     item("Add Blend Here", () => addBlend(host.now(), 0.5, track));
     item("Remove Track", () => deleteTrack(track));
+    placeMenu(ev);
+  };
+  /** The open menu at the pointer, kept inside the window. */
+  const placeMenu = (ev: MouseEvent) => {
+    if (!menu) return;
     menu.style.left = `${ev.clientX}px`;
     menu.style.top = `${ev.clientY}px`;
     document.body.append(menu);
@@ -1670,6 +1720,28 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     menu.style.top = `${Math.max(4, Math.min(ev.clientY, window.innerHeight - Math.min(r.height, room) - 4))}px`;
     menu.style.left = `${Math.max(4, Math.min(ev.clientX, window.innerWidth - r.width - 4))}px`;
+  };
+  /** The Shot lane's menu: its key's, and the whole camera's. */
+  const openShotMenu = (ev: MouseEvent, key: number) => {
+    const item = newMenu();
+    item("Delete Shot Key", () => deleteShotKey(key), key < 0);
+    item("Remove the Shot Camera", () => {
+      const list = working().filter((s) => s.step !== "shot");
+      selShot = -1;
+      commit(list);
+      host.say("The Shot camera's keys are gone (Undo puts them back)", true);
+    }, !shotStep(display()));
+    placeMenu(ev);
+  };
+  /** A Shot key out, by its place in time; the step goes with its last key. */
+  const deleteShotKey = (sorted: number) => {
+    const list = working();
+    const shot = shotStep(list);
+    const k = shot ? shotSorted(list)[sorted] : undefined;
+    if (!shot || !k) return;
+    shot.keys = shot.keys.filter((x) => x.at !== k.at);
+    selShot = -1;
+    commit(shot.keys.length ? list : list.filter((s) => s.step !== "shot"));
   };
   const renameTrack = (track: number) => {
     const input = el("input") as HTMLInputElement;
@@ -1752,6 +1824,18 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   document.addEventListener("pointerdown", (e) => {
     if (menu && !menu.contains(e.target as Node)) closeMenu();
   });
+  // Escape closes an open menu (EDGEweb's retest night, 2026-12-05), and the keys go back to the timeline.
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || !menu) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+      canvas.focus({ preventScroll: true });
+    },
+    true,
+  );
 
   // ---- the mouse ----
   type Hit =
@@ -1761,7 +1845,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "lane"; track: number }
     | { kind: "block"; index: number; part: "body" | "left" | "right"; track: number }
     | { kind: "key"; index: number; key: number; track: number }
-    | { kind: "step"; index: number };
+    | { kind: "step"; index: number }
+    | { kind: "shot"; key: number };
   const hitAt = (px: number, py: number): Hit | null => {
     const list = display();
     const lanes = lanesOf(list);
@@ -1774,6 +1859,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       return { kind: "ruler" };
     }
     const li = laneAt(py);
+    if (li === lanes.length && hasShotLane(list)) return { kind: "shot", key: shotSorted(list).findIndex((k) => Math.abs(px - x(k.at)) < 7) };
     if (li >= lanes.length) {
       const t = tAt(px);
       const steps = legacy(list);
@@ -1816,12 +1902,18 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "lane"; track: number; x0: number; y0: number; moved: boolean; at: number; before: EditStep[] }
     /** Shift+drag on the ruler: the range a motion copy takes (TL10). */
     | { kind: "range"; t0: number }
+    /** A Shot key dragged in time (its index in the Shot step's own keys). */
+    | { kind: "shot"; key: number; x0: number; at0: number; list: EditStep[]; before: EditStep[] }
     | null = null;
 
   canvas.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     const r = canvas.getBoundingClientRect();
     const hit = hitAt(e.clientX - r.left, e.clientY - r.top);
+    if (hit?.kind === "shot") {
+      openShotMenu(e, hit.key);
+      return;
+    }
     if (!hit || !("track" in hit)) return;
     // On a clip: it is selected, and the menu has its own Move Clip Up and Down.
     if (hit.kind === "block" || hit.kind === "key") {
@@ -1839,6 +1931,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const py = e.clientY - r.top;
     const hit = hitAt(px, py);
     if (!hit) return;
+    if (hit.kind !== "shot") selShot = -1;
     canvas.setPointerCapture(e.pointerId);
     switch (hit.kind) {
       case "ruler":
@@ -1870,6 +1963,24 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         sel = { index: hit.index };
         redraw();
         break;
+      case "shot": {
+        // A key: picked, the time marker on it, and dragged in time; the lane elsewhere: the time marker there.
+        sel = null;
+        selShot = hit.key;
+        if (hit.key < 0) {
+          host.seek(Math.max(0, snap(tAt(px), e.altKey)));
+          redraw();
+          break;
+        }
+        const list = working();
+        const keys = shotStep(list)!.keys;
+        const at0 = shotSorted(list)[hit.key].at;
+        const own = keys.findIndex((k) => k.at === at0);
+        host.seek(at0);
+        drag = { kind: "shot", key: own, x0: px, at0, list, before: clone(list) };
+        redraw();
+        break;
+      }
       case "block": {
         const list = working();
         sel = { index: hit.index };
@@ -1956,6 +2067,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       host.setSteps([...list, { step: "end", at }]);
       draw();
       schedule();
+      return;
+    }
+    if (drag.kind === "shot") {
+      const keys = shotStep(drag.list)!.keys;
+      const at = r3(Math.max(0, snap(drag.at0 + (px - drag.x0) * spp, e.altKey)));
+      keys[drag.key].at = at;
+      selShot = [...keys].sort((a, b) => a.at - b.at).indexOf(keys[drag.key]);
+      host.setSteps(clone(drag.list));
+      host.seek(at);
+      draw();
       return;
     }
     if (drag.kind === "key") {
@@ -2140,7 +2261,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (ctrl && e.key.toLowerCase() === "v") return run(paste);
     if (ctrl || e.altKey) return false;
     // Delete: the selected key, else the selected block, else the selected track (a click on an empty part of its lane).
-    if (e.key === "Delete" || e.key === "Backspace") return run(() => (sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
+    if (e.key === "Delete" || e.key === "Backspace") return run(() => (selShot >= 0 && !sel ? deleteShotKey(selShot) : sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
     if (e.key.toLowerCase() === "s") return run(split);
     if (e.key === "[" || e.key === "]") return run(() => toBoundary(e.key === "]" ? 1 : -1));
     if (e.key.toLowerCase() === "b") return run(playBlock);
@@ -2338,6 +2459,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       showStatus();
     },
     key,
+    shotKeys: () => shotSorted(display()),
+    keyShot: (camera) => {
+      const list = working();
+      const at = r3(snapFrame(host.now()));
+      let shot = shotStep(list);
+      if (!shot) {
+        shot = { step: "shot", keys: [] };
+        list.push(shot);
+      }
+      // One key a frame: a key within a frame of the marker is replaced.
+      shot.keys = [...shot.keys.filter((k) => Math.abs(k.at - at) >= 1 / Fps - 1e-6), { at, ...camera }].sort((a, b) => a.at - b.at);
+      selShot = shot.keys.findIndex((k) => k.at === at);
+      commit(list);
+      host.say(`Shot key at ${s2(at)} (${shot.keys.length} in all): the Shot view moves between them`, true);
+    },
+    showShotLane: (on) => {
+      if (shotLaneWanted === on) return;
+      shotLaneWanted = on;
+      redraw();
+    },
     dispose: () => {
       observer.disconnect();
       closeMenu();

@@ -1172,6 +1172,17 @@ Fixed 2026-12-06. Checked in Chrome on `phone_ws_v` with a 1409×808 window: the
 | V-R6 | Make a new 17-clip walk (V1), and play it in its tab | The timeline fits the whole clip when it opens. After Ctrl+wheel it stays as zoomed until **Fit** |
 | L6 | Repeat 3 on a block near the end | The view grows to show the whole clip |
 
+**T-R6, T-R7, V-R6, L6 and W4 again, by script on the night of 2026-12-05** (EDGEweb's session, ed716a8, a fresh copy of PhoneProbe, 1920×1032): **all as expected.**
+- **T-R6:** Move to Start by a real click left the focus on the timeline. Ctrl+Z, then Ctrl+Z again, gave 5.63 to 7.10 s and then "As applied", with no click between.
+- **T-R7:** the menu sat from 484 to 905 px, 17 items, and Remove Track was clickable by a real click.
+- **V-R6:** the new 56.17 s walk opened at 0 to 60 s. After Ctrl+wheel it stayed zoomed, and Fit gave 0 to 60 s.
+- **L6:** Repeat 3 on the last block took the ruler from 13 s to 20 s.
+- **W4:** "Plays … alone", and the rows read "1 clip".
+
+**Seen on the way, fixed 2026-12-06** (retests T-R8 and T-R9 under Eyes (PS2)):
+- After a track menu item, the focus was on the page, so Ctrl+Z did nothing until the timeline was clicked.
+- Escape did not close the menu, and a right-click on the menu showed VS Code's Cut, Copy and Paste.
+
 ## Eyes (PS2)
 
 Built 2026-12-06 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS2's first view). **Eyes** in the animation view's bar shows a clip for V from V's first person camera (the camera joints `Torso_fppCamera_Aim_JNT` towards `Torso_fppCamera_Target_JNT`), with the head hidden and the body below. A field of view box sits beside it (80° to start).
@@ -1180,7 +1191,9 @@ Built 2026-12-06 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 - In Chrome on `phone_ws_v` (the harness over the real REDbridge 0.23.0), the camera stood at 1.60 m, at the head, looking ahead and 4° down. At 80° the view showed nothing of the body: the hands hold the phone about 53° below. At 120° the hands and phone showed at the bottom, with the floor. Orbit came back to where it was.
 - The webview type check, the build and the unit checks (101) pass.
 
-Not run in VS Code. Shot, the keyed camera, is still to build.
+Not run in VS Code.
+
+**Shot** was built the same day: a camera of the modder's own, keyed on the timeline's **Shot camera** lane by **Key Shot** in Orbit, for watching only. Checked in Chrome on `phone_ws_v`: two keys, at 0 s and 10.10 s with the camera orbited between them, showed on the lane, and the Edit tab listed "Shot camera, 2 keys". The Shot view moved from the first key's camera to the second as the marker went 0, 5 and 11 s, and Key Shot hid in Shot. anim-core's `check:timeline` passes 53 of 53, with two new: a Shot step changes no frame, and it counts as a timeline step.
 
 By hand (F5 with **Run REDcode**, a project with a clip for V, such as a copy of PhoneProbe):
 
@@ -1191,6 +1204,15 @@ By hand (F5 with **Run REDcode**, a project with a clip for V, such as a copy of
 | E3 | Field of view 120 | The hands and the phone come into the bottom of the view, with the floor |
 | E4 | **Orbit** | The orbit camera is back where it was, and dragging orbits again |
 | E5 | In Eyes, change something on the timeline and **Apply** | The view comes back in Eyes, at the same field of view |
+| S1 | Orbit, the time marker at 0, **Key Shot**. Orbit round to another side, the marker near the end, **Key Shot** | A **Shot camera** lane under the tracks with two diamonds. The Edit tab lists "Shot camera, 2 keys (for watching only)" |
+| S2 | The picker: **Shot**, play | The view moves from the first key's camera to the second as the clip plays, easing at both ends. Key Shot is hidden |
+| S3 | Drag a diamond in time; click one and press Delete; Ctrl+Z | The view follows the moved key. The key goes, then comes back |
+| S4 | **Apply**, then reopen the clip's tab | The clip is unchanged by the keys, and the keys are still on the lane |
+| S5 | Right-click the lane, **Remove the Shot Camera** | The lane and its step go; Undo brings them back |
+
+Retests from EDGEweb's retest night (2026-12-05), built 2026-12-06 and checked in Chrome: Escape closed the menu with the focus on the timeline, and after Duplicate Track the focus was on the timeline.
+- **T-R8:** right-click a track, **Duplicate Track**, then Ctrl+Z with no click between. Expected: the copy goes.
+- **T-R9:** right-click a track, then Escape. Expected: the menu closes. A right-click on an open menu shows no Cut, Copy and Paste menu over it.
 
 ## Animation Timeline TL2 to TL4
 
