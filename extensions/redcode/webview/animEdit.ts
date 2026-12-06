@@ -138,7 +138,8 @@ export function sourceName(src: LayerSource): string {
 }
 
 /** What a move drives, in words. */
-export function moveOnText(on: { ik: string } | { bones: string[] } | { group: string }): string {
+export function moveOnText(on: { ik: string } | { bones: string[] } | { group: string } | { camera: true }): string {
+  if ("camera" in on) return "V's camera";
   if ("ik" in on) return `${on.ik} (by IK)`;
   if ("group" in on) return (BoneGroupLabels[on.group] ?? on.group).toLowerCase();
   return on.bones.length === 1 ? on.bones[0] : `${on.bones.length} bones`;

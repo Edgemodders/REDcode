@@ -1288,6 +1288,36 @@ By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
 | F3 | **Apply** | The report says "…_loop: the pose at … s held still" |
 | F4 | In the game, EDGEanim, V (woman's body), `phone_ws_v`, Play | The pull-out once, then V holds the phone completely still, with the view still too, for as long as it plays |
 
+## The Camera track
+
+Built 2026-12-06 at the owner's ask ([design](design/animation-timeline.html), The Camera track as built): a track whose blocks move V's first person camera only, with Look blocks (keys of a look and a place), Follow Head blocks (an amount and smoothing) and blends. It replaces the V's view lane and **Head**. In Orbit, V's eye camera is drawn.
+
+**Checks (2026-12-06):**
+- anim-core's `check:view` passes 17 of 17 against REDbridge 0.23.0 on `phone_ws_v`:
+  - Follow Head at 100% is the camera on the head (1e-6°), and at 40% it lies between.
+  - Smoothing over 0.6 s cuts the turning from 267° to 215° in all.
+  - A Look key gives 40.00° down, and 0.2 m forward moves the eye 0.200 m along the new look.
+  - A blend eases 40°, 20°, 0°.
+  - A camera step changes no body bone.
+- In Chrome on the owner's draft of `phone_ws_v`:
+  - New Camera Track, then Add Follow Head Here, made "Follow head 40%" with **Follow head %** and **Smooth** in its bar.
+  - In Eyes, a drag and three wheel notches read "28° down, 0.03 m closer" on the line, and Key View keyed "Camera key at 1.53 s: 28° down, 0.03 m closer".
+  - The eye frustum followed in Orbit.
+- The type checks, the build and the unit checks (101) pass. Not run in VS Code.
+
+By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
+
+| Step | Do | Expected |
+|---|---|---|
+| C1 | Right-click any track, **New Camera Track** | A **Camera** lane on top. Its right-click menu has **Add Look Here** and **Add Follow Head Here** |
+| C2 | **Look:** Orbit, play | V's eye camera is drawn at her head (a frustum and a line along the look) and follows the clip. Question: "The drawn camera sits at V's eyes and points where she would look. Right?" |
+| C3 | Marker where V looks at the phone; **Add Follow Head Here**; play in Eyes | A "Follow head 40%" block; its bar has **Follow head %** and **Smooth**. The view now takes part of the head's look down |
+| C4 | Set Follow head % to 100, then 0, then back to 40 | At 100 the view swings with the head; at 0 it holds as made |
+| C5 | In Eyes, drag down, then wheel a few notches toward you; **Key View** | The line says "… ° down, … m closer" as you go; Key View keys it into the block ("Camera key at …") and a diamond appears |
+| C6 | A second camera block later; **Add Blend Here** between them | The view eases from one into the other over the blend |
+| C7 | **Apply**; close and reopen the tab; Eyes | The same view as before Apply. Follow Head now includes its smoothing, so it is steadier than before Apply |
+| C8 | **Look:** in the game, EDGEanim, play `phone_ws_v` on V | The view does what Eyes showed: the look down, closer to the phone, steady. Question: "The game's view matches Eyes: closer to the phone, steady. Right?" |
+
 ## V's view (PS4)
 
 Built 2026-12-06 ([design](design/animation-timeline.html), PS4's view as built). **Head** puts V's first person view on the head, so a move on the head and neck turns it. In Eyes, a drag looks around and **Key View** keys that look on a **V's view** lane. Apply writes both into the clip as keys on V's camera group.

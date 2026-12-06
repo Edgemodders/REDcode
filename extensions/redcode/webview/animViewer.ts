@@ -16,6 +16,7 @@ import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
+import { cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose } from "../../../packages/anim-core/src/camera";
 import type { HeadView } from "../../../packages/anim-core/src/controls";
 
 /**
@@ -740,7 +741,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   // group Torso_fppCamera_Control_GRP on the head at the learnt offset, a look turned about the eye. lookLive is a
   // drag in Eyes not keyed yet.
   const camGroup = objectNamed("Torso_fppCamera_Control_GRP");
-  const lookLive = { yaw: 0, pitch: 0 };
+  const lookLive = { yaw: 0, pitch: 0, right: 0, up: 0, forward: 0 };
+  const liveMoved = () => !!(lookLive.yaw || lookLive.pitch || lookLive.right || lookLive.up || lookLive.forward);
+  const clearLive = () => Object.assign(lookLive, { yaw: 0, pitch: 0, right: 0, up: 0, forward: 0 });
+  const pq = new THREE.Quaternion();
+  const pv = new THREE.Vector3();
   const gq = new THREE.Quaternion();
   const hq = new THREE.Quaternion();
   const tq = new THREE.Quaternion();
@@ -766,6 +771,36 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     eyeAim.getWorldPosition(eyeFrom);
     eyeTarget.getWorldPosition(eyeTo);
     const hv = editInfo?.headView;
+    // The Camera track, worked out as Apply does (camera.ts): from the camera as made (held) and the camera on the
+    // head now, then a drag not keyed yet on top. When the track is as applied and nothing is dragged, the clip's own
+    // joints are exact (smoothing included).
+    const camSteps = timeline?.cameraSteps() ?? null;
+    if (hv && camGroup?.parent && headBone && camSteps) {
+      const plan = cameraPlan(camSteps);
+      const applied = cameraPlan(editInfo?.steps ?? []);
+      if (plan && (liveMoved() || JSON.stringify(plan) !== JSON.stringify(applied))) {
+        const t = action?.time ?? 0;
+        camGroup.parent.getWorldQuaternion(pq);
+        camGroup.parent.getWorldPosition(pv);
+        headBone.getWorldQuaternion(hq);
+        headBone.getWorldPosition(hp);
+        // On the head, in the group's parent's frame (no smoothing before Apply: it needs the head at other times).
+        const onHeadR = hq.clone().multiply(tmpQ.fromArray(hv.rule.r!));
+        const onHeadP = axisV.fromArray(hv.rule.p!).applyQuaternion(hq).add(hp).sub(pv).applyQuaternion(pq.clone().invert());
+        const follow = { r: pq.clone().invert().multiply(onHeadR).toArray() as number[], p: onHeadP.toArray() as number[] };
+        const made = { r: [...hv.rule.heldRot], p: [...hv.rule.heldPos] };
+        let pose = cameraPoseAt(plan, hv, t, () => made, () => follow);
+        if (liveMoved()) pose = lookOnPose(hv, pose, { yaw: lookLive.yaw, pitch: lookLive.pitch, roll: 0, right: lookLive.right, up: lookLive.up, forward: lookLive.forward });
+        gq.copy(pq).multiply(tmpQ.fromArray(pose.r));
+        const gp = vf.fromArray(pose.p).applyQuaternion(pq).add(pv);
+        eyeFrom.copy(axisV.fromArray(hv.aim).applyQuaternion(gq).add(gp));
+        eyeTo.copy(eyeFrom).add(axisV.fromArray(hv.forward).applyQuaternion(gq));
+        vu.fromArray(hv.up).applyQuaternion(gq);
+        // The view's own up: right at any pitch, and a roll when a key has one.
+        return true;
+      }
+      if (plan) return false;
+    }
     const vs = timeline?.viewStep();
     const t = action?.time ?? 0;
     let rolled = false;
@@ -1652,50 +1687,76 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     keyShotButton.hidden = view !== "orbit";
     if (!viewPick.isConnected) bar.append(viewPick, fovBox);
     bar.append(keyShotButton);
-    // PS4: V's view on the head (Head) and look keys (Key View, in Eyes, after a drag to look), on V's skeletons.
+    // The Camera track (the owner, 2026-12-06): in Eyes a drag aims, the wheel moves the eye closer or further, a
+    // right-drag slides it; Key View keys that on the camera block at the time marker (a Look block when there is none).
+    // An older View step (Head and View keys) becomes a block on the Camera track when the clip opens.
     if (eyeAim && eyeTarget) {
-      const followButton = el("button", "", "Head") as HTMLButtonElement;
-      // Head needs the rule learnt from V's clips; the looks work without it (the camera turned directly).
-      followButton.hidden = !editInfo?.headView;
-      followButton.title = "V's first person view follows the head: a move on the head and neck turns the view (Apply writes it into the clip)";
-      followButton.addEventListener("click", () => timeline!.setViewFollow(!timeline!.viewStep()?.follow));
-      const keyViewButton = el("button", "", "Key View") as HTMLButtonElement;
-      keyViewButton.title = "In Eyes, drag in the view to look, then key that look at the time marker on the View lane (double-click the view to look ahead again)";
-      keyViewButton.addEventListener("click", () => {
-        const now = viewLookAt(timeline!.viewStep()?.keys, action?.time ?? 0);
-        timeline!.keyView({ yaw: now.yaw + lookLive.yaw, pitch: now.pitch + lookLive.pitch, roll: now.roll });
-        lookLive.yaw = 0;
-        lookLive.pitch = 0;
-      });
-      const showViewButtons = () => {
-        followButton.classList.toggle("on", !!timeline?.viewStep()?.follow);
-        keyViewButton.hidden = view !== "eyes";
+      if (editInfo?.headView) timeline.upgradeView();
+      /** The camera block's look at the time marker (zero outside one), which a key adds the drag to. */
+      const blockLook = () => {
+        const plan = cameraPlan(timeline?.cameraSteps() ?? []);
+        const t = action?.time ?? 0;
+        const b = plan?.blocks.find((x) => t >= x.start - 1e-6 && t < x.start + x.length - 1e-6);
+        return b ? cameraLookAt(b, t - b.start) : { yaw: 0, pitch: 0, roll: 0, right: 0, up: 0, forward: 0 };
       };
+      const keyViewButton = el("button", "", "Key View") as HTMLButtonElement;
+      keyViewButton.title = "In Eyes, drag to aim, the wheel moves closer or further, a right-drag slides; Key View keys it at the time marker on the Camera track (double-click the view to drop the drag)";
+      keyViewButton.addEventListener("click", () => {
+        const b = blockLook();
+        timeline!.keyCamera({ yaw: b.yaw + lookLive.yaw, pitch: b.pitch + lookLive.pitch, roll: b.roll, right: b.right + lookLive.right, up: b.up + lookLive.up, forward: b.forward + lookLive.forward });
+        clearLive();
+      });
+      const showViewButtons = () => (keyViewButton.hidden = view !== "eyes");
       timeline.onDraw(showViewButtons);
       viewPick.addEventListener("change", showViewButtons);
       showViewButtons();
-      bar.append(followButton, keyViewButton);
-      // A drag in Eyes looks around (not keyed until Key View); a double-click looks ahead again.
-      let lookFrom: { x: number; y: number } | null = null;
+      bar.append(keyViewButton);
+      /** The look and place as a drag leaves them, said on the line under the view. */
+      const sayLook = () => {
+        const b = blockLook();
+        const p = b.pitch + lookLive.pitch;
+        const y = b.yaw + lookLive.yaw;
+        const f = b.forward + lookLive.forward;
+        source.say?.(`Look: ${Math.abs(p).toFixed(0)}° ${p < 0 ? "down" : "up"}, ${Math.abs(y).toFixed(0)}° ${y > 0 ? "left" : "right"}${Math.abs(f) >= 0.005 ? `, ${Math.abs(f).toFixed(2)} m ${f > 0 ? "closer" : "back"}` : ""}. Key View keeps it at the time marker`, true);
+      };
+      // A left drag aims, a right drag slides the eye (right and up); not keyed until Key View.
+      let lookFrom: { x: number; y: number; slide: boolean } | null = null;
       renderer.domElement.addEventListener("pointerdown", (e) => {
-        if (view === "eyes" && e.button === 0) lookFrom = { x: e.clientX, y: e.clientY };
+        if (view === "eyes" && (e.button === 0 || e.button === 2)) lookFrom = { x: e.clientX, y: e.clientY, slide: e.button === 2 };
+      });
+      renderer.domElement.addEventListener("contextmenu", (e) => {
+        if (view === "eyes") e.preventDefault();
       });
       window.addEventListener("pointermove", (e) => {
         if (!lookFrom || view !== "eyes") return;
-        lookLive.yaw -= (e.clientX - lookFrom.x) * 0.15;
-        lookLive.pitch = Math.max(-89, Math.min(89, lookLive.pitch - (e.clientY - lookFrom.y) * 0.15));
-        lookFrom = { x: e.clientX, y: e.clientY };
-        // Said as it changes, so a drag that reaches the view shows (the owner's VS Code run, 2026-12-06: nothing moved).
-        const total = viewLookAt(timeline?.viewStep()?.keys, action?.time ?? 0);
-        const p = total.pitch + lookLive.pitch;
-        const y = total.yaw + lookLive.yaw;
-        source.say?.(`Look: ${Math.abs(p).toFixed(0)}° ${p < 0 ? "down" : "up"}, ${Math.abs(y).toFixed(0)}° ${y > 0 ? "left" : "right"}. Key View keeps it at the time marker`, true);
+        const dx = e.clientX - lookFrom.x;
+        const dy = e.clientY - lookFrom.y;
+        if (lookFrom.slide) {
+          lookLive.right += dx * 0.001;
+          lookLive.up -= dy * 0.001;
+        } else {
+          lookLive.yaw -= dx * 0.15;
+          lookLive.pitch = Math.max(-89, Math.min(89, lookLive.pitch - dy * 0.15));
+        }
+        lookFrom = { ...lookFrom, x: e.clientX, y: e.clientY };
+        sayLook();
       });
       window.addEventListener("pointerup", () => (lookFrom = null));
+      // The wheel moves the eye along the look: closer (forward) or further, a centimetre a notch.
+      renderer.domElement.addEventListener(
+        "wheel",
+        (e) => {
+          if (view !== "eyes") return;
+          e.preventDefault();
+          lookLive.forward = Math.max(-1, Math.min(1, lookLive.forward - Math.sign(e.deltaY) * 0.01));
+          sayLook();
+        },
+        { passive: false },
+      );
       renderer.domElement.addEventListener("dblclick", () => {
         if (view !== "eyes") return;
-        lookLive.yaw = 0;
-        lookLive.pitch = 0;
+        clearLive();
+        sayLook();
       });
     }
     const timelineButton = el("button", "on", "Timeline");

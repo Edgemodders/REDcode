@@ -407,6 +407,31 @@ Decisions 15 to 18 below were agreed with this plan.
   - In Chrome on `phone_ws_v`: Equip an Item at the Marker… made the lane and its mark. The phone was in V's hands at chest height from the mark on, and at the bottom of the view in Eyes at 120°.
 - **Not built yet:** **Paste** carrying a game clip's events in the copied range (the NPC clip's `phone_on` with its arm); its materials (EDGEmat's renderer, as the sector view's); an offset the player's slot may add (unverified, none seen); weapons made of parts.
 
+**The Camera track as built (2026-12-06, the owner's ask after trying PS4: "a dedicated track for the head camera so it can have its own clips, blends etc."; agreed with the three recommendations: it replaces the View lane and Head, Follow Head starts at 40% with smoothing, Look keys carry a place):**
+- **The track:** a track step marked `camera: true` ("Camera", made on top by **New Camera Track** on any track's menu). Its blocks are moves on `{ camera: true }`, so they move, resize, key, delete and undo like the other blocks. They move V's first person camera only: `evaluateTimeline` leaves the Camera track out of the body.
+- **Blocks:**
+  - **Look:** keys of `turn` (yaw, pitch, roll in degrees: + yaw to the left, + pitch up) and `place` (right, up, forward in metres along the view's own axes, forward along the new look). Each key is a change from the camera as made, eased key to key. A look turns the camera group about the eye.
+  - **Follow Head:** a move with `follow: { amount, smooth }`. The camera takes `amount` of the head's turn and place, averaged over `smooth` seconds about each frame, with its own keys on top. Its bar has **Follow head %** and **Smooth**.
+  - **Blends** on the track ease from the camera at the blend's start into the camera after it.
+  - With no block, the camera is as made: held on the chest.
+- **In anim-core:** `camera.ts` (`cameraPlan`, `cameraPoseAt`, `cameraLookAt`, `lookOnPose`; no Node imports). `applyControlRig` keeps, per frame, the camera as made and the camera on the head, then works the track out in a second pass. The group's Aim and Target joints are held under it, so nothing else changes. `editClip` passes the plan.
+- **In the view:**
+  - In Eyes, a drag aims, the wheel moves the eye a centimetre a notch closer or further, a right-drag slides it, and a double-click drops the drag. The line under the view says the look as it changes. **Key View** keys it on the camera block at the time marker, or a new Look block when there is none.
+  - Eyes works the track out live as Apply does, but before Apply it shows Follow Head without its smoothing, which needs the head at other times. When the track is as applied and nothing is dragged, it shows the clip's own joints, so smoothing is included.
+  - **Head** is gone. An older View step becomes a block on the Camera track when the clip opens.
+  - In Orbit and Shot, V's eye camera is drawn: a frustum at Eyes' field of view and a line along the look.
+- **Checked:**
+  - anim-core's `check:view` passes 17 of 17 against REDbridge on `phone_ws_v`:
+    - Follow Head at 100% is the camera on the head, and at 40% it lies between.
+    - Smoothing 0.6 s cuts the turning by a fifth.
+    - A Look key of 40° down gives 40.00°, and 0.2 m forward moves the eye 0.200 m along the new look.
+    - A 1 s blend goes 40°, 20°, 0°.
+    - A camera step changes no body bone.
+  - In Chrome on the owner's draft:
+    - New Camera Track put "Camera" on top, and Add Follow Head Here made "Follow head 40%" with its bar.
+    - In Eyes, a drag and three wheel notches said "28° down, 0.03 m closer", and Key View keyed it into the block.
+- **Not built yet:** Game camera blocks (a stretch of a game clip's camera), and smoothing in the live preview.
+
 **PS4's view as built (2026-12-06; [testing](../testing.html#vs-view-ps4)):**
 - **The step:** one per clip, `{ step: "view", follow, keys: [{ at, yaw, pitch, roll }] }`, listed in the Edit tab as "V's view on the head, n look keys". It changes no body bone. `editClip` hands it to `withControls`, which works V's control bones out with it.
 - **On the head (follow):** the control rig learns one more rule from V's reference clip (`HeadView` in `controls.ts`). `Torso_fppCamera_Control_GRP`, the parent of the camera's Aim and Target joints (both held under it), follows `Head` at the offset it has there. A rig cached before this is learnt again once.

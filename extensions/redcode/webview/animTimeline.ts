@@ -146,6 +146,15 @@ export interface TimelinePanel {
   setViewFollow(on: boolean): void;
   /** PS4: a View key at the time marker with this look, in place of one within a frame of it (one Undo). */
   keyView(look: { yaw: number; pitch: number; roll?: number }): void;
+  /**
+   * The Camera track: a key at the time marker on the camera block there (a Look block made when there is none), with
+   * this look and place, in place of one within a frame of it (one Undo).
+   */
+  keyCamera(look: { yaw: number; pitch: number; roll?: number; right?: number; up?: number; forward?: number }): void;
+  /** The Camera track's steps as the timeline has them now, for Eyes; null when the clip has no camera block. */
+  cameraSteps(): EditStep[] | null;
+  /** An older View step (Head and View keys) turned into the Camera track: a block over the clip; whether it was. */
+  upgradeView(): boolean;
   dispose(): void;
 }
 
@@ -164,6 +173,11 @@ const isBlock = (s: EditStep): s is Block => s.step === "anim" || s.step === "mo
 const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end", "shot", "prop", "view"].includes(s.step);
 const lookText = (k: { yaw?: number; pitch?: number; roll?: number }) =>
   [k.pitch ? `${Math.abs(k.pitch).toFixed(0)}° ${k.pitch < 0 ? "down" : "up"}` : "", k.yaw ? `${Math.abs(k.yaw).toFixed(0)}° ${k.yaw > 0 ? "left" : "right"}` : "", k.roll ? `${k.roll.toFixed(0)}° tilt` : ""].filter(Boolean).join(", ") || "ahead";
+/** A block on the Camera track (a move on V's camera). */
+const isCam = (s: EditStep): boolean => s.step === "move" && "camera" in (s as Extract<TimelineStep, { step: "move" }>).on;
+/** A camera block's name: Look, or Follow head with its amount (and its looks on top). */
+const camLabel = (s: Extract<TimelineStep, { step: "move" }>) =>
+  (s.follow?.amount ?? 0) > 0 ? `Follow head ${Math.round(s.follow!.amount * 100)}%${s.keys.length ? `, ${s.keys.length} look ${s.keys.length === 1 ? "key" : "keys"}` : ""}` : `Look${s.keys.length ? `, ${s.keys.length} ${s.keys.length === 1 ? "key" : "keys"}` : ""}`;
 const shortItem = (item: string) => item.replace(/^Items\./, "");
 const shortSlot = (slot: string) => slot.replace(/^AttachmentSlots\./, "");
 /** A mark's slot: Equip's slot (the right hand when not given), or the slot Unequip empties. */
@@ -637,6 +651,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       ].filter(Boolean).join("\n");
     }
     if (s.step === "blend") return [`Blend (${s.ease ?? "smooth"})`, where, "From what shows before it into what shows after it"].join("\n");
+    if (isCam(s)) return [`Camera: ${camLabel(s)}`, where, "V's first person camera only. In Eyes, drag to aim, the wheel moves closer or further, then Key View keys it here"].join("\n");
     return [`Move: ${moveOnText(s.on)}`, where, `${s.keys.length} key${s.keys.length === 1 ? "" : "s"}${hit.kind === "key" ? `; key ${hit.key + 1}` : ""}`].join("\n");
   };
   const fit = () => {
@@ -974,7 +989,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // A move: its stretches (the chosen one lit), its keys as diamonds.
       const keys = [...b.keys].sort((p, q) => p.at - q.at);
       g.fillStyle = k.fg;
-      const on = moveOnText(b.on);
+      const on = isCam(b) ? camLabel(b) : moveOnText(b.on);
       clipText(() => g.fillText(on, Math.max(x0 + 4, 4), y0 + 8));
       if (sel?.index === index && sel.stretch !== undefined) {
         const a = sel.stretch === 0 ? 0 : keys[sel.stretch - 1]?.at ?? 0;
@@ -1035,7 +1050,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     return t;
   };
   /** A track's own step goes when it says nothing, unless the track is empty: then it is what keeps the lane (New Track). */
-  const tidyTrack = (list: EditStep[]) => list.filter((s) => s.step !== "track" || s.off || s.name || !blocksOf(list).some((b) => b.s.track === s.track));
+  const tidyTrack = (list: EditStep[]) => list.filter((s) => s.step !== "track" || s.off || s.name || s.camera || !blocksOf(list).some((b) => b.s.track === s.track));
   /** Tracks from this number up go one higher, so the number is free for a new track there. */
   const makeRoom = (list: EditStep[], from: number) => {
     for (const s of list) if (isTimeline(s) && "track" in s && s.track >= from) s.track += 1;
@@ -1339,7 +1354,28 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         choice(Transitions.map((t): [string, string] => [t, t]), s.ease ?? "smooth", "How it runs", (v) => change((x) => ((x as Extract<Block, { step: "blend" }>).ease = v as Transition))));
     } else {
       const keys = [...s.keys].sort((p, q) => p.at - q.at);
-      bar.append(el("span", "trackname", `Move ${moveOnText(s.on)}`), ...common(), modePick(s), label("Weight"), weightBox(s));
+      if (isCam(s)) {
+        // A camera block: how much it follows the head and how smoothly; its looks are keyed in Eyes (Key View).
+        const pct = num(Math.round((s.follow?.amount ?? 0) * 100), "How much of the head's turn and place the camera takes (0: none, a Look; 100: all of it)", (v) =>
+          change((x) => {
+            const m = x as Extract<Block, { step: "move" }>;
+            const a = Math.max(0, Math.min(100, Math.round(v))) / 100;
+            if (a > 0) m.follow = { amount: a, ...(m.follow?.smooth ? { smooth: m.follow.smooth } : {}) };
+            else delete m.follow;
+          }),
+        );
+        const smooth = num(s.follow?.smooth ?? 0, "Seconds the head's moves are averaged over, so its small sway drops out (written on Apply; Eyes shows it after an Apply)", (v) =>
+          change((x) => {
+            const m = x as Extract<Block, { step: "move" }>;
+            const sm = Math.max(0, Math.min(3, r3(v)));
+            if (!m.follow) m.follow = { amount: 0.4 };
+            if (sm > 0) m.follow.smooth = sm;
+            else delete m.follow.smooth;
+          }),
+        );
+        smooth.disabled = !s.follow;
+        bar.append(el("span", "trackname", `Camera: ${camLabel(s)}`), ...common(), label("Follow head %"), pct, label("Smooth"), smooth);
+      } else bar.append(el("span", "trackname", `Move ${moveOnText(s.on)}`), ...common(), modePick(s), label("Weight"), weightBox(s));
       const k = sel!.stretch ?? (sel!.key !== undefined ? sel!.key : undefined);
       if (k !== undefined && keys.length && k >= keys.length) {
         // After the last key (the owner, 2026-11-26: a click there seemed to do nothing): it holds, with no ease to set.
@@ -1838,6 +1874,19 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item("Trim Left, All Tracks", () => trim("all", "left"));
     item("Trim Right, All Tracks", () => trim("all", "right"));
     menu!.append(el("div", "tlmenusep"));
+    // The Camera track: its own blocks; the other tracks offer to make it.
+    if (cameraTrackOf(display()) === track) {
+      item("Add Look Here", () => addCameraBlock("look"));
+      item("Add Follow Head Here", () => addCameraBlock("follow"));
+      menu!.append(el("div", "tlmenusep"));
+    } else if (cameraTrackOf(display()) === undefined) {
+      item("New Camera Track", () => {
+        const list = working();
+        selLane = ensureCameraTrack(list);
+        commit(list);
+        host.say("The Camera track moves V's first person camera only: right-click it for Add Look Here or Add Follow Head Here", true);
+      });
+    }
     item("Duplicate Track", () => duplicateTrack(track));
     item("New Track Above", () => newTrack(track, "above"));
     item("New Track Below", () => newTrack(track, "below"));
@@ -2003,6 +2052,33 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     input.focus();
   };
   /** A new, empty track just above or below one (the owner, 2026-11-26); the tracks over it move up a number. */
+  // ---- the Camera track (the owner, 2026-12-06): one per clip, its blocks move V's first person camera only ----
+  const cameraTrackOf = (list: EditStep[]) => list.find((s): s is Extract<TimelineStep, { step: "track" }> => s.step === "track" && !!s.camera)?.track;
+  /** The Camera track's number, made on top of the others when the clip has none. */
+  const ensureCameraTrack = (list: EditStep[]) => {
+    const have = cameraTrackOf(list);
+    if (have !== undefined) return have;
+    const top = Math.max(-1, ...list.filter((s) => isTimeline(s) && "track" in s).map((s) => (s as { track: number }).track)) + 1;
+    list.push({ step: "track", track: top, name: "Camera", camera: true });
+    return top;
+  };
+  /** A camera block's room from t: up to the next camera block or the clip's end, 3 s at most, half a second at least. */
+  const cameraRoom = (list: EditStep[], track: number, t: number) => {
+    const next = Math.min(clipEnd(list), ...blocksOf(list).filter((b) => b.s.track === track && b.s.start > t + 1e-6).map((b) => b.s.start));
+    return r3(Math.max(0.5, Math.min(3, next - t)));
+  };
+  /** Add Look Here or Add Follow Head Here: a camera block at the time marker. */
+  const addCameraBlock = (kind: "look" | "follow", t = host.now()) => {
+    const list = working();
+    const track = ensureCameraTrack(list);
+    const at = r3(Math.max(0, snapFrame(t)));
+    if (blocksOf(list).some((b) => b.s.track === track && b.s.start <= at + 1e-6 && endOf(b.s) > at + 1e-6)) return host.say("A camera block is already at the time marker: move the marker past it, or select it to change it");
+    list.push({ step: "move", track, start: at, length: cameraRoom(list, track, at), on: { camera: true }, keys: [], ...(kind === "follow" ? { follow: { amount: 0.4, smooth: 0.3 } } : {}) });
+    sel = { index: list.length - 1 };
+    selLane = track;
+    commit(list);
+    host.say(kind === "follow" ? "Follow head 40%: the camera takes 40% of the head's turn, its sway averaged over 0.3 s (set both in the bar)" : "A Look block: in Eyes, drag to aim and use the wheel to move closer, then Key View keys it here", true);
+  };
   const newTrack = (track: number, where: "above" | "below") => {
     const list = working();
     const at = where === "above" ? track + 1 : track;
@@ -2626,7 +2702,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   /** The move a drag keys: the selected one, else one under the playhead that drives the bone, else a new one. */
   let grabTarget: { index: number; list: EditStep[]; before: EditStep[] } | null = null;
   const drives = (s: Block, bone: string) =>
-    s.step === "move" && ("ik" in s.on ? s.on.ik === bone : "bones" in s.on ? s.on.bones.includes(bone) : (profile?.groups[s.on.group] ?? []).includes(bone));
+    s.step === "move" && !("camera" in s.on) && ("ik" in s.on ? s.on.ik === bone : "bones" in s.on ? s.on.bones.includes(bone) : (profile?.groups[s.on.group] ?? []).includes(bone));
   const covers = (s: Block, t: number) => t >= s.start - 1e-6 && t <= endOf(s) + 1e-6;
   const findMove = (list: EditStep[], bone: string, t: number): number => {
     const chosen = sel ? list[sel.index] : undefined;
@@ -2804,6 +2880,47 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     key,
     props: () => propMarks(display()).map((m) => m.s),
     viewStep: () => viewStepOf(display()),
+    keyCamera: (look) => {
+      const list = working();
+      const track = ensureCameraTrack(list);
+      const now = r3(Math.max(0, snapFrame(host.now())));
+      let index = blocksOf(list).find((b) => b.s.track === track && b.s.start <= now + 1e-6 && endOf(b.s) > now + 1e-6)?.index;
+      if (index === undefined) {
+        list.push({ step: "move", track, start: now, length: cameraRoom(list, track, now), on: { camera: true }, keys: [] });
+        index = list.length - 1;
+      }
+      const m = list[index] as Extract<Block, { step: "move" }>;
+      const at = r3(now - m.start);
+      const r1 = (x?: number) => Math.round((x ?? 0) * 10) / 10;
+      const r2 = (x?: number) => Math.round((x ?? 0) * 100) / 100;
+      const turn = { yaw: r1(look.yaw), pitch: r1(look.pitch), ...(look.roll ? { roll: r1(look.roll) } : {}) };
+      const place = { right: r2(look.right), up: r2(look.up), forward: r2(look.forward) };
+      const key = { at, turn, ...(place.right || place.up || place.forward ? { place } : {}) };
+      m.keys = [...m.keys.filter((k) => Math.abs(k.at - at) >= 1 / Fps - 1e-6), key].sort((a, b) => a.at - b.at);
+      sel = { index, key: m.keys.indexOf(key) };
+      selLane = track;
+      commit(list);
+      const moved = place.forward ? `, ${Math.abs(place.forward).toFixed(2)} m ${place.forward > 0 ? "closer" : "back"}` : "";
+      host.say(`Camera key at ${s2(now)}: ${lookText(turn)}${moved} (${m.keys.length} in this block)`, true);
+    },
+    cameraSteps: () => {
+      const list = display();
+      const track = cameraTrackOf(list);
+      if (track === undefined) return null;
+      const steps = list.filter((s) => (s.step === "track" && s.track === track) || (isBlock(s) && s.track === track));
+      return steps.some((s) => s.step === "move") ? steps : null;
+    },
+    upgradeView: () => {
+      const list = working();
+      const v = viewStepOf(list);
+      if (!v || cameraTrackOf(list) !== undefined) return false;
+      const track = ensureCameraTrack(list);
+      const keys = (v.keys ?? []).map((k) => ({ at: k.at, turn: { yaw: k.yaw ?? 0, pitch: k.pitch ?? 0, ...(k.roll ? { roll: k.roll } : {}) } }));
+      list.push({ step: "move", track, start: 0, length: r3(clipEnd(list)), on: { camera: true }, keys, ...(v.follow ? { follow: { amount: 1 } } : {}) });
+      commit(list.filter((s) => s.step !== "view"));
+      host.say("V's view keys are now a block on the Camera track", true);
+      return true;
+    },
     setViewFollow,
     keyView: (look) => {
       const list = working();
