@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 
 /** What the host half needs of REDbridge: REDcode's BridgeClient and REDnode's kernel.bridge() both fit. */
@@ -263,52 +264,59 @@ async function exportMesh(bridge: Bridge, cacheDir: string, mesh: string, from?:
   const out = meshGlbPath(cacheDir, mesh);
   if (fs.existsSync(out)) return out;
   const file = path.join(cacheDir, "archive", ...rel);
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    await extractMesh(bridge, mesh, file, from);
-  }
-  await exportAlone(bridge, cacheDir, file, rel, path.join(cacheDir, "raw"), { meshBinary: true, meshMaterials: false, meshLodFilter: true });
+  await exportAlone(bridge, file, rel, path.join(cacheDir, "raw"), { meshBinary: true, meshMaterials: false, meshLodFilter: true }, (to) => extractMesh(bridge, mesh, to, from));
   if (!fs.existsSync(out)) throw new Error(`WolvenKit wrote no .glb for ${mesh}`);
   return out;
 }
 
 /**
- * Exports one extracted game file from a folder holding only it into a folder of its own, then moves what it
- * wrote into rawDir. WolvenKit reads its whole archive and raw folders again whenever they have changed, and
- * the cache's grow by a file each export, so each export got slower as a load went on (EDGEweb's O1 run of
- * Coarser levels, 2026-12-05; tools/probes/sector-view/archive-dir-cost.mjs: 3.7 s from an archive folder
- * of 7,289 meshes and 0.6 s into a raw folder of 5,600 exports, against 9 ms with both alone).
+ * Exports one game file in a short folder of its own under the system's temp folder, then copies what it wrote into
+ * rawDir. Two reasons:
+ * - WolvenKit reads its whole archive and raw folders again whenever they have changed, and the cache's grow by a file
+ *   each export, so each export got slower as a load went on (EDGEweb's O1 run of Coarser levels, 2026-12-05;
+ *   tools/probes/sector-view/archive-dir-cost.mjs: 3.7 s from an archive folder of 7,289 meshes and 0.6 s into a raw
+ *   folder of 5,600 exports, against 9 ms with both alone).
+ * - WolvenKit writes no .glb when the paths come near Windows' old 260-character limit, and a cache in VS Code's
+ *   global storage is deep (108 characters on the dev PC): ten meshes with long game paths never drew (EDGEweb's
+ *   O1-R4 and a probe of 2026-12-06: with the cache's root at 84 characters the stage folders failed them, at 100 or
+ *   more the old way did too). Node has no such limit, so the cache keeps the full paths.
+ * file is the extracted game file kept in the cache (for the materials' reading); when it is missing, extract writes
+ * the file into the stage, from where it is copied to file.
  */
-async function exportAlone(bridge: Bridge, cacheDir: string, file: string, rel: string[], rawDir: string, options: Record<string, unknown>): Promise<void> {
-  fs.mkdirSync(cacheDir, { recursive: true });
-  // A folder of its own per export: two editors can export into the same cache at once.
-  const stage = fs.mkdtempSync(path.join(cacheDir, "stage-"));
+async function exportAlone(bridge: Bridge, file: string, rel: string[], rawDir: string, options: Record<string, unknown>, extract?: (to: string) => Promise<void>): Promise<void> {
+  // A folder of its own per export: two editors can export at once.
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), "rcw-"));
   try {
-    const archiveDir = path.join(stage, "archive");
+    const archiveDir = path.join(stage, "a");
     const staged = path.join(archiveDir, ...rel);
     fs.mkdirSync(path.dirname(staged), { recursive: true });
-    fs.copyFileSync(file, staged);
-    const out = path.join(stage, "raw");
+    if (fs.existsSync(file)) fs.copyFileSync(file, staged);
+    else {
+      if (!extract) throw new Error(`${file} is missing`);
+      await extract(staged);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.copyFileSync(staged, file);
+    }
+    const out = path.join(stage, "r");
     await bridge.request("project.export", { file: staged, archiveDir, rawDir: out, options });
-    moveTree(out, rawDir);
+    copyTree(out, rawDir);
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
   }
 }
 
-/** Every file under from into the same place under to, over what is there. */
-function moveTree(from: string, to: string): void {
+/** Every file under from into the same place under to, over what is there (copied: the two may be on other drives). */
+function copyTree(from: string, to: string): void {
   if (!fs.existsSync(from)) return;
   for (const e of fs.readdirSync(from, { withFileTypes: true })) {
     const a = path.join(from, e.name);
     const b = path.join(to, e.name);
     if (e.isDirectory()) {
-      moveTree(a, b);
+      copyTree(a, b);
       continue;
     }
     fs.mkdirSync(to, { recursive: true });
-    fs.rmSync(b, { force: true });
-    fs.renameSync(a, b);
+    fs.copyFileSync(a, b);
   }
 }
 
@@ -937,11 +945,7 @@ export async function texturedGlb(bridge: Bridge, mesh: string, cacheDir: string
   if (fs.existsSync(out)) return out;
   const rel = mesh.split(/[\\/]/);
   const file = path.join(dir, "archive", ...rel);
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    await extractMesh(bridge, mesh, file, from);
-  }
-  await exportAlone(bridge, dir, file, rel, path.join(dir, "raw"), options);
+  await exportAlone(bridge, file, rel, path.join(dir, "raw"), options, (to) => extractMesh(bridge, mesh, to, from));
   if (!fs.existsSync(out)) throw new Error(`WolvenKit wrote no .glb for ${mesh}`);
   return out;
 }
@@ -987,15 +991,24 @@ export async function meshMaterials(bridge: Bridge, cacheDir: string, mesh: stri
       // Read again below.
     }
   }
-  let file = loose;
-  if (!file) {
-    file = path.join(cacheDir, "archive", ...mesh.split(/[\\/]/));
-    if (!fs.existsSync(file)) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      await extractMesh(bridge, mesh, file, from);
+  // A game mesh is opened from the game's archives by its path; one only in a mod's archive from a short copy in the
+  // temp folder. REDbridge fails on paths near Windows' 260-character limit, which the cache's own copies can reach.
+  let doc: string;
+  if (loose) doc = (await bridge.request<{ doc: string }>("cr2w.open", { file: loose })).doc;
+  else {
+    const opened = await bridge.request<{ doc: string }>("cr2w.open", { path: mesh }).catch(() => undefined);
+    if (opened) doc = opened.doc;
+    else {
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rcm-"));
+      try {
+        const file = path.join(tmp, mesh.split(/[\\/]/).pop()!);
+        await extractMesh(bridge, mesh, file, from);
+        doc = (await bridge.request<{ doc: string }>("cr2w.open", { file })).doc;
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
     }
   }
-  const { doc } = await bridge.request<{ doc: string }>("cr2w.open", { file });
   const out: MeshAppearance[] = [];
   try {
     const list = await bridge.request<NodeDto>("cr2w.getNode", { doc, path: "appearances", offset: 0, limit: 1000 });

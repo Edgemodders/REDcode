@@ -1093,9 +1093,10 @@ await check("world view: a mesh's material names are read once, kept beside its 
   };
   const list = await wv.meshMaterials(bridge, cache, "m\\wall.mesh");
   assert.deepEqual(list, [{ name: "default", chunkMaterials: ["concrete", "glass"] }, { name: "Rusty", chunkMaterials: ["rust", "glass"] }]);
-  assert.deepEqual(calls, ["archive.extract", "cr2w.open", "cr2w.getNode", "cr2w.getNodes", "cr2w.close"]);
+  // A game mesh opens from the game's archives by its path: no copy at a long cache path (EDGEweb's O1-R4, 2026-12-06).
+  assert.deepEqual(calls, ["cr2w.open", "cr2w.getNode", "cr2w.getNodes", "cr2w.close"]);
   assert.deepEqual(await wv.meshMaterials(bridge, cache, "m\\wall.mesh"), list, "the second read comes from the cache");
-  assert.equal(calls.length, 5, "and asks the bridge nothing");
+  assert.equal(calls.length, 4, "and asks the bridge nothing");
   assert.equal(wv.appearanceOf(list, "rusty").name, "Rusty", "by name, ignoring case");
   assert.equal(wv.appearanceOf(list, "missing").name, "default", "else the first");
   assert.equal(wv.appearanceOf(list, undefined).name, "default");

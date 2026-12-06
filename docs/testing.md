@@ -2617,6 +2617,28 @@ Left to run: step 8's handles, step 10's layer that stays on, step 12's other co
 |---|---|---|
 | O1-R5 | With the cache warm, **Coarser levels** on `exterior_-11_11_0_1` | After "Reading sectors", the bar reads "Drawing meshes from the cache: n of 13,2xx" and counts up as the meshes appear, then goes. With an empty cache, "Exporting meshes: n of 13,2xx" |
 
+**The 10 meshes fewer, found (2026-12-06):**
+- EDGEweb's diff of the old and the new cache: ten world meshes only in the old one. They are two spaceport proxies under `base\prefabs\…\proxy_for_base\spaceport` and eight under `sectors\_external\proxy\<n>\`, 4 to 250 KB each.
+- My empty-cache runs outside VS Code exported all ten, the same size as EDGEweb's old files.
+- A probe (scratch `long-paths.mjs`) exported five of them under cache roots of several lengths:
+
+  | Cache root | Old way | Stage folders inside the cache |
+  |---|---|---|
+  | 60 characters | 5 of 5 | 5 of 5 |
+  | 84 characters | 5 of 5 | 0 of 5 |
+  | 100 or 108 characters | 0 of 5 | 0 of 5 |
+
+- **The cause:** WolvenKit writes no `.glb` when a path comes near Windows' old 260-character limit. The stage folders added 13 characters to every path, which pushed EDGEweb's over. On this PC, whose VS Code cache root is 108 characters, these meshes never drew even before.
+- **Fixed (not run in VS Code):**
+  - The export now runs in a short folder under the system's temp folder, with the mesh extracted there.
+  - What it writes is copied into the cache (Node has no such limit, and a copy works across drives).
+  - A mesh's material names are read by opening it from the game's archives by its game path, not from the cache's copy.
+- **Measured with the fix,** outside VS Code, with the cache at the same depth as VS Code's (`…\globalStorage\edgemodders.redcode-cyberpunk\mesh\world\…`):
+  - A cold load took 509 s, and all ten were exported.
+  - A warm one took 14 s and handed over 13,208 different meshes and 135,066 copies. Only the eight meshes that give no `.glb` were skipped.
+  - No stage folder was left behind.
+- **O1-R6:** with an empty cache, Coarser levels to the end. Expected: the end state shows the ten again, about 13,204 meshes and 135,052 copies as on 2026-12-05.
+
 ## Sector search
 
 Released in 0.10.17 (the CHANGELOG's "Search a sector to select what it finds"), built after the sector tests, and on no test until now (found 2026-11-26 from the wiki's list of what is not yet tested). F5, `exterior_-22_7_0_0.streamingsector` from Game Assets on 3D.
