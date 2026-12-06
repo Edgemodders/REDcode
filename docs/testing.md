@@ -1268,6 +1268,26 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 
 **Not built yet:** Paste carrying a game clip's item events in the copied range; the item's materials (it is drawn plain grey); weapons made of parts.
 
+## Freeze
+
+Asked by the owner on 2026-12-06, from their own edit of `phone_ws_v`: "the looping clip at the end creates a swaying effect", while the phone and its UI must stay still as the player works its apps. Built the same day. **Freeze** on an animation block, beside Loop, or **Freeze at This Clip's End** on its right-click menu: the clip plays up to that block's end, then holds the block's last pose still, and nothing after it plays. Apply writes the held pose as `<name>_loop`, one second of the same frame, which a workspot repeats as it does a loop. One block loops or freezes at most.
+
+**Checks (2026-12-06):**
+- anim-core's `check:events` passes 21 of 21 against REDbridge 0.23.0, with a real Apply of a frozen block on a copy of PhoneProbe:
+  - The record names the hold, and the report says "the pose at 12.17 s held still".
+  - The set has the clip and `phone_ws_v_loop`. The hold is one pose (31 frames, within 0.04° after the game's own compression of the keys) and it is the clip's last pose (0.03°).
+  - The hold has no item events, so the phone stays in the hand, and the clip itself still puts it there.
+- The type checks, the build, the unit checks (101) and `check:timeline` pass. Not run in VS Code.
+
+By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
+
+| Step | Do | Expected |
+|---|---|---|
+| F1 | On `phone_ws_v`, select its last animation block (the one that loops now) and press **Freeze** | **Loop** goes off and **❚❚ Frozen** lights; the block's name starts with ❚❚; the ruler shows ❚❚ at its end; the line under the view says it freezes |
+| F2 | Play from the start | The clip plays to the frozen block's end and stops there, holding the pose |
+| F3 | **Apply** | The report says "…_loop: the pose at … s held still" |
+| F4 | In the game, EDGEanim, V (woman's body), `phone_ws_v`, Play | The pull-out once, then V holds the phone completely still, with the view still too, for as long as it plays |
+
 ## V's view (PS4)
 
 Built 2026-12-06 ([design](design/animation-timeline.html), PS4's view as built). **Head** puts V's first person view on the head, so a move on the head and neck turns it. In Eyes, a drag looks around and **Key View** keys that look on a **V's view** lane. Apply writes both into the clip as keys on V's camera group.

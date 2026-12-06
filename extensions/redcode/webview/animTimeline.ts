@@ -514,8 +514,33 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   /** The looping clip (the owner, 2026-12-05): the animation block marked loop, its start and end; none when no block is. */
   const loopOf = (list: EditStep[]): { index: number; s: number; e: number } | null => {
-    const b = blocksOf(list).find((x) => x.s.step === "anim" && x.s.loop);
+    const b = blocksOf(list).find((x) => x.s.step === "anim" && (x.s.loop || x.s.freeze));
     return b ? { index: b.index, s: b.s.start, e: endOf(b.s) } : null;
+  };
+  /**
+   * Freeze on or off (the owner, 2026-12-06: the phone held still while the player works its apps): the clip plays up to
+   * this block's end and holds its last pose; one block loops or freezes at most, so it takes any other's mark off.
+   */
+  const toggleFreeze = (index: number) => {
+    const list = working();
+    const s = list[index];
+    if (!s || !isBlock(s) || s.step !== "anim") return;
+    const on = !s.freeze;
+    for (const { s: b } of blocksOf(list)) {
+      if (b.step !== "anim") continue;
+      delete b.freeze;
+      if (on) {
+        delete b.loop;
+        delete b.loopBlend;
+      }
+    }
+    if (on) {
+      s.freeze = true;
+      delete s.repeat;
+    }
+    sel = { index };
+    commit(list);
+    host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The clip as made"} freezes: the animation plays up to its end, then holds its last pose still; nothing after it plays` : "No clip freezes", true);
   };
   /** Loop This Clip on or off: one block loops at most, so marking one takes the mark off any other. */
   const toggleLoop = (index: number) => {
@@ -523,7 +548,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const s = list[index];
     if (!s || !isBlock(s) || s.step !== "anim") return;
     const on = !s.loop;
-    for (const { s: b } of blocksOf(list)) if (b.step === "anim") delete b.loop;
+    for (const { s: b } of blocksOf(list)) {
+      if (b.step !== "anim") continue;
+      delete b.loop;
+      if (on) delete b.freeze;
+    }
     // A looping clip repeats anyway: one pass of it is what loops.
     // Its blend back starts at 0.4 s, so it goes round with no jump; 0 in the bar takes it away.
     if (on) {
@@ -564,6 +593,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     lastNow = t;
     lastPlaying = host.playing();
     if (!lp) return;
+    // A frozen clip holds its last pose: playback that reaches its end stops there, as the game holds it.
+    if ((display()[lp.index] as Extract<Block, { step: "anim" }>).freeze) {
+      if (host.playing() && (t >= lp.e - 1.5 / Fps || (was >= lp.e - 3 / Fps && t < was - 0.5))) {
+        host.seek(lp.e - 1 / Fps);
+        host.togglePlay();
+      }
+      return;
+    }
     if (!host.playing()) {
       // Only playback that ran into the end goes round: a paused scrub to there stays paused.
       if (wasPlaying && t >= lp.e - 1 / Fps && t <= lp.e + 2 / Fps) {
@@ -594,7 +631,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         src ? sourceName(src) : "The clip as made",
         src && "game" in src ? src.game.set : src && "made" in src ? `The made clip ${src.made}` : src && "file" in src ? src.file : "",
         where,
-        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} ${s.bones.length === 1 ? "bone" : "bones"}` : s.group ? `, on ${s.group}` : ""}`,
+        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.freeze ? ", then holds its last pose still: nothing after it plays" : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} ${s.bones.length === 1 ? "bone" : "bones"}` : s.group ? `, on ${s.group}` : ""}`,
         twins > 1 ? `${twins} blocks play this clip: with one selected, the others are outlined` : "",
         "Click to select it; Play Block plays it alone; [ and ] go to the block edges",
       ].filter(Boolean).join("\n");
@@ -819,7 +856,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.globalAlpha = 0.5;
       g.fillRect(x(lp.s), Ruler - 3, x(lp.e) - x(lp.s), 3);
       g.globalAlpha = 1;
-      g.fillText("↻", x(lp.e) + 3, Ruler - 5);
+      g.fillText((list[lp.index] as Extract<Block, { step: "anim" }>).freeze ? "❚❚" : "↻", x(lp.e) + 3, Ruler - 5);
     }
     // The end marker, the jumps, the playhead's top.
     g.beginPath();
@@ -893,7 +930,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const tx = Math.max(x0 + 4, 4);
       // The looping clip says so first: ↻; a repeated one, ×N, its passes marked by thin lines.
       const times = timesOf(b);
-      const lp = b.loop ? "↻ " : times > 1 ? `×${times} ` : "";
+      const lp = b.loop ? "↻ " : b.freeze ? "❚❚ " : times > 1 ? `×${times} ` : "";
       // The blend back, hatched inside the looping clip's end as a blend is.
       if (b.loop && (b.loopBlend ?? 0) > 0) {
         const bx = Math.max(x0, x(endOf(b) - b.loopBlend!));
@@ -1278,10 +1315,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         1,
       );
       repeat.min = "1";
-      repeat.disabled = !!s.loop;
-      const loopIt = button(s.loop ? "↻ Looping" : "Loop", s.loop ? "This clip loops: the animation plays up to its end, then it repeats; nothing after it plays. Click to stop it looping" : "Loop this clip: the animation plays up to its end, then it repeats, in REDcode and in the game; nothing after it plays (one clip loops at most)", () => toggleLoop(sel!.index));
+      repeat.disabled = !!s.loop || !!s.freeze;
+      const loopIt = button(s.loop ? "↻ Looping" : "Loop", s.loop ? "This clip loops: the animation plays up to its end, then it repeats; nothing after it plays. Click to stop it looping" : "Loop this clip: the animation plays up to its end, then it repeats, in REDcode and in the game; nothing after it plays (one clip loops or freezes at most)", () => toggleLoop(sel!.index));
       if (s.loop) loopIt.classList.add("on");
-      bar.append(label("Repeat"), repeat, loopIt);
+      const freezeIt = button(s.freeze ? "❚❚ Frozen" : "Freeze", s.freeze ? "This clip freezes: the animation plays up to its end, then holds its last pose still; nothing after it plays. Click to stop it freezing" : "Freeze at this clip's end: the animation plays up to its end, then holds its last pose still, in REDcode and in the game (for a device held while the player uses it); nothing after it plays", () => toggleFreeze(sel!.index));
+      if (s.freeze) freezeIt.classList.add("on");
+      bar.append(label("Repeat"), repeat, loopIt, freezeIt);
       // The looping clip's blend back: its last seconds ease into its own first frame (0: none).
       if (s.loop)
         bar.append(
@@ -1787,6 +1826,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (block !== undefined) {
       const b = display()[block];
       if (b && isBlock(b) && b.step === "anim") item(b.loop ? "Stop Looping This Clip" : "Loop This Clip", () => toggleLoop(block));
+      if (b && isBlock(b) && b.step === "anim") item(b.freeze ? "Stop Freezing at This Clip's End" : "Freeze at This Clip's End", () => toggleFreeze(block));
       item("Move Clip Up", () => moveClip(block, "up"));
       item("Move Clip Down", () => moveClip(block, "down"));
       menu!.append(el("div", "tlmenusep"));

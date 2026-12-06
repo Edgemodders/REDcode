@@ -512,6 +512,15 @@ export async function editSourceGlb(bridge: Bridge, project: Project, clip: stri
   throw new Error(`${clip}: its .glb is missing (${clipFile})`);
 }
 
+/** A clip's last frame held still for `seconds` (a frozen clip's hold, `<name>_loop`): every frame the same pose. */
+export function stillPose(glb: Buffer, seconds: number, name: string): Buffer {
+  const f = framesOf(readGlb(glb));
+  const last = f.count - 1;
+  const count = Math.max(2, Math.round(seconds * f.fps) + 1);
+  const hold = (m: Map<string, number[][]>) => new Map([...m].map(([k, v]) => [k, Array.from({ length: count }, () => [...v[Math.min(last, v.length - 1)]])]));
+  return writeFrames({ ...f, count, rot: hold(f.rot), pos: hold(f.pos) }, name);
+}
+
 /**
  * Edits a made clip (REDcode's Animation Editor, docs/design/animation-editor.md): the steps run in order on the
  * clip as made, kept as <name>.base.glb from the first edit on, and the result imported over the clip's set, its
@@ -547,7 +556,8 @@ export async function editClip(
   // The loop (a block marked loop): the clip ends with that block, and the block is a clip of its own in the same set,
   // which a workspot repeats after this one. Nothing after it plays.
   const round = (s: number) => Math.round(s * 1000) / 1000;
-  const marked = steps.find((x): x is Extract<EditStep, { step: "anim" }> => x.step === "anim" && !!x.loop);
+  const marked = steps.find((x): x is Extract<EditStep, { step: "anim" }> => x.step === "anim" && (!!x.loop || !!x.freeze));
+  const frozen = !!marked?.freeze;
   let loopAt: number | undefined;
   let loopTo: number | undefined;
   if (marked) {
@@ -568,18 +578,23 @@ export async function editClip(
   fs.rmSync(path.join(project.archiveDir, ...set.split(BS)), { force: true });
   const r = await importClip(bridge, project, set, clip, glb, { rig: rig.rig });
   if (loopAt !== undefined && loopTo !== undefined && loopClip) {
-    const tail = await applyEdits(readGlb(whole), [{ step: "trim", from: loopAt, to: loopTo }], { name: loopClip });
-    await importClip(bridge, project, set, loopClip, tail.glb, { rig: rig.rig });
+    // Frozen: the clip's last pose, one second of the same frame, so the workspot's repeat holds it still.
+    const tail = frozen ? stillPose(glb, 1, loopClip) : (await applyEdits(readGlb(whole), [{ step: "trim", from: loopAt, to: loopTo }], { name: loopClip })).glb;
+    await importClip(bridge, project, set, loopClip, tail, { rig: rig.rig });
     // The set's raw .glb is the clip itself again, as without a loop (the import wrote the loop's there).
     fs.writeFileSync(path.join(project.rawDir, ...`${set}.glb`.split(BS)), glb);
-    report.steps.push({ step: "loop", did: `${loopClip}: ${(loopTo - loopAt).toFixed(2)} s from ${loopAt.toFixed(2)} s, repeated after ${clip} in a workspot` });
+    report.steps.push({
+      step: "loop",
+      did: frozen ? `${loopClip}: the pose at ${loopTo.toFixed(2)} s held still, repeated after ${clip} in a workspot` : `${loopClip}: ${(loopTo - loopAt).toFixed(2)} s from ${loopAt.toFixed(2)} s, repeated after ${clip} in a workspot`,
+    });
   }
   // PS3: the Props lane's marks as the game's item events, in the clip up to its end and in its loop (a mark in the
   // looping stretch then fires on each round).
   if (steps.some((x) => x.step === "prop")) {
     const fps = old.anim.fps || 30;
     const byClip: Record<string, ClipEvent[]> = { [clip]: propEvents(steps, 0, report.seconds + 0.5 / fps) };
-    if (loopClip && loopAt !== undefined && loopTo !== undefined) byClip[loopClip] = propEvents(steps, loopAt, loopTo);
+    // A frozen hold has no marks of its own: what the clip put in a hand stays there.
+    if (loopClip && loopAt !== undefined && loopTo !== undefined) byClip[loopClip] = frozen ? [] : propEvents(steps, loopAt, loopTo);
     await writeClipEvents(bridge, path.join(project.archiveDir, ...set.split(BS)), byClip, fps);
     const n = Object.values(byClip).reduce((a, b) => a + b.length, 0);
     report.steps.push({ step: "prop", did: `${n} item ${n === 1 ? "event" : "events"} written into the clip` });

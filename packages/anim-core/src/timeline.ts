@@ -76,6 +76,13 @@ export type TimelineStep =
        */
       loopBlend?: number;
       /**
+       * Freeze (the owner, 2026-12-06: the phone held still while the player works its apps): the clip plays up to this
+       * block's end, then holds the block's last pose, still; nothing after it plays. Apply writes the held pose as
+       * `<name>_loop` (one second of the same frame), which a workspot repeats as it does a loop. One block loops or
+       * freezes at most.
+       */
+      freeze?: boolean;
+      /**
        * Played this many times in a row (the owner, 2026-12-05: an idle three times before walking on). `length` is one
        * pass; the block spans length × repeat. Written into the clip, so the game needs nothing more. Default 1.
        */

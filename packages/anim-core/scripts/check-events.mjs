@@ -51,7 +51,9 @@ try {
   // 3. Written into a copy of a clip with no events, read back.
   const copy = path.join(scratch, "phone_ws_v.anims");
   fs.copyFileSync(anims("phone_ws_v"), copy);
-  check((await core.readClipEvents(bridge, copy, "phone_ws_v")).length === 0, "phone_ws_v starts with no item events");
+  // The project's clip may carry events by now (PS3 applied there): the copy starts from none.
+  await core.writeClipEvents(bridge, copy, { phone_ws_v: [] });
+  check((await core.readClipEvents(bridge, copy, "phone_ws_v")).length === 0, "the copy starts with no item events");
   await core.writeClipEvents(bridge, copy, { phone_ws_v: ev });
   const back = await core.readClipEvents(bridge, copy, "phone_ws_v");
   check(back.length === 3, `3 events read back (${back.length})`);
@@ -87,6 +89,37 @@ try {
   check(applied.length === 2 && applied[0].equip?.item === "Items.crowd_cellphone" && Math.round(applied[0].at * 30) === 96 && applied[1].unequip === "AttachmentSlots.WeaponRight" && Math.round(applied[1].at * 30) === 270, `Apply wrote both into the clip, at frames 96 and 270 (${JSON.stringify(applied)}; ${Math.round((Date.now() - t0) / 1000)} s)`);
   check(r.report.steps.some((s) => s.step === "prop" && /2 item events/.test(s.did)), `the report says so (${r.report.steps.find((s) => s.step === "prop")?.did})`);
   check(core.recordOf(project, "phone_ws_v", made.set)?.edits?.filter((s) => s.step === "prop").length === 2, "the record keeps the two marks");
+
+  // 7. Freeze (the owner, 2026-12-06): the last animation block frozen; the clip ends with it, and <name>_loop is its
+  // last pose held still, with no item events of its own (the phone stays in the hand).
+  const blocks = own.filter((s) => s.step === "anim");
+  const last = blocks.reduce((a, s) => (s.start > a.start ? s : a), blocks[0]);
+  const frozenSteps = [...own.map((s) => (s === last ? { ...s, freeze: true } : s)), { step: "prop", at: 1, equip: "Items.crowd_cellphone", slot: "AttachmentSlots.WeaponRight" }];
+  const fr = await core.editClip(bridge, project, "phone_ws_v", frozenSteps, { cacheDir: path.join(os.tmpdir(), "anim-core-check-v"), set: made.set });
+  const setFile = path.join(project.archiveDir, ...made.set.split("\\"));
+  const rec = core.recordOf(project, "phone_ws_v", made.set);
+  check(rec?.anim?.loopClip === "phone_ws_v_loop", `the record names the hold (${rec?.anim?.loopClip})`);
+  check(fr.report.steps.some((s) => s.step === "loop" && /held still/.test(s.did)), `the report says the pose is held (${fr.report.steps.filter((s) => s.step === "loop").map((s) => s.did).join("; ")})`);
+  // The set as the game has it, exported back to a .glb.
+  const rawOut = path.join(scratch, "frozen-raw");
+  await bridge.request("project.export", { file: setFile, archiveDir: project.archiveDir, rawDir: rawOut, options: {} });
+  const tmpGlb = path.join(rawOut, ...made.set.split("\\")).replace(/\.anims$/i, ".anims.glb");
+  const clipNames = fs.existsSync(tmpGlb) ? (core.readGlb(fs.readFileSync(tmpGlb)).json.animations ?? []).map((a) => a.name) : [];
+  check(clipNames.includes("phone_ws_v") && clipNames.includes("phone_ws_v_loop"), `the set has the clip and its hold (${clipNames.join(", ") || "no export"})`);
+  const hold = core.framesOf(core.clipOf(tmpGlb, "phone_ws_v_loop"));
+  const main = core.framesOf(core.clipOf(tmpGlb, "phone_ws_v"));
+  let still = 0;
+  let joined = 0;
+  for (const [bone, list] of hold.rot) {
+    for (const q of list) still = Math.max(still, core.angleBetween(q, list[0]));
+    const m = main.rot.get(bone);
+    if (m) joined = Math.max(joined, core.angleBetween(m[m.length - 1], list[0]));
+  }
+  // The game's own compression of the keys leaves a few hundredths of a degree.
+  check(hold.count >= 2 && still < 0.1, `the hold is one pose, still (${hold.count} frames, ${still.toExponential(1)}° apart at most)`);
+  check(joined < 0.5, `and it is the clip's last pose (${joined.toFixed(3)}° apart at most)`);
+  check((await core.readClipEvents(bridge, setFile, "phone_ws_v_loop")).length === 0, "the hold has no item events: the phone stays in the hand");
+  check((await core.readClipEvents(bridge, setFile, "phone_ws_v")).some((e) => e.equip), "the clip itself still puts the phone in the hand");
 } finally {
   await b.stop?.();
   fs.rmSync(scratch, { recursive: true, force: true });
