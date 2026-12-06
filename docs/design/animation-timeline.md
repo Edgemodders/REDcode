@@ -230,8 +230,8 @@ The goal this part of the timeline works towards, as [The Speaking Scene](speaki
 |---|---|---|---|
 | 1 | A clip for V, made or from the game, played on V in the game | AT4 ([Clips for V](../testing.html#clips-for-v-at4-redcodes-side)), the EDGEanim pack, REDnode's `world.useWorkspot("player")` | **Works** (the owner, 2026-12-01: `wave_v` and `hands_vw` played on V, the view straight ahead, both arms in REDcode's view) |
 | 2 | Relaxed, natural hands: Uthana's fingers come out stiff and crooked | [Copy and paste](#copy-and-paste-proposed-2026-12-02) of a game clip's hand, [hand poses](#hand-poses-ae4-proposed-2026-12-02), choosing bones (above) | Agreed (TL10, 2026-12-02), not built. Today: **Use** and **On** a hand group, by hand ([Choosing bones](#choosing-bones-and-finding-and-using-game-clips-the-owner-2026-11-26)) |
-| 3 | The phone in V's hand from the moment it is taken out | TL8, the prop lane (REDcode #41) | Asked, not agreed |
-| 4 | V's view looking down at the phone | TL9, V's camera lane (REDcode #40), and a first person view in REDcode's animation view | Asked, not agreed |
+| 3 | The phone in V's hand from the moment it is taken out | TL8, the prop lane (REDcode #41) | Agreed 2026-12-05 as PS3 ([the plan](#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe)), not built |
+| 4 | V's view looking down at the phone | TL9, V's camera lane (REDcode #40), and a first person view in REDcode's animation view | Agreed 2026-12-05 as PS2 and PS4, not built |
 | 5 | Arms only, if the game takes a phone clip as V's first person arms over the body (as weapons do) | Arms-only clips ([EDGEanim](animation-tools.html), the owner's note of 2026-12-01) | Noted; whether the phone needs it is open |
 
 **The functional requirement (the owner, 2026-12-02):** in Chooms, a first person view of V pulling a smartphone into view and looking down at it in their hand.
@@ -355,28 +355,25 @@ Asked by REDnode on 2026-11-30, at the owner's ask, for a phone clip in EDGEmobi
 
 The camera lane is TL9's. The head is a body bone, so its lane could be moves on the head and neck shown as a lane of their own; to settle in the design.
 
-### Proposed for the phone scene (2026-12-05, after the phone probe)
+### The phone scene's plan (agreed 2026-12-05, after the phone probe)
 
-The phone probe passed (both clips played as described) but neither clip is usable as it is. The owner's way: **a clip for V from V's own standing clip, the NPC phone clip's arm and hand pasted over a stretch of it, the head and view posed to look down, and the phone spawned in the right hand**, all seen in REDcode before the game. Four stages, in this order:
+The phone probe passed (both clips played as described) but neither clip is usable as it is. The owner's way: **a clip for V from V's own standing clip, the NPC phone clip's arm and hand pasted over a stretch of it, the head and view posed to look down, and the phone spawned in the right hand**, all seen in REDcode before the game. The owner then widened it (2026-12-05): EDGEanim should **find workspots, play them on V, show them in third and first person, and animate the camera**, which can also show V's body. Agreed the same day with every recommendation below. Five stages, in this order:
 
 | Stage | What | Built on |
 |---|---|---|
-| **PS1** Make for V from a game clip | On any game clip in the animation view, **Make for V** (V's man or woman body): the clip fitted onto V's skeleton by `fitFor`, as a made clip with its timeline, no service, no key. The probe did this by script (`phone_v`). Starting point: V's own standing clip | `fitFor`, `addClip` |
-| **PS2** V's eyes (TL9a) | A **View: Eyes** switch in the animation view for a clip on V's skeleton: the camera at `Torso_fppCamera_Aim_JNT`, looking at `Torso_fppCamera_Target_JNT`, with a field of view setting (default the game's 80°, horizontal), and the head hidden (its bones scaled to nothing, as the game shows V without a head in first person). Plays with the clip, so the pasted arm can be judged from where V sees it | Three.js camera on two joints |
+| **PS0** Workspots | **Find Workspots** by words (their names and the clip names they play). A `.workspot` opens on a **workspot view**: its entry tree as a readable list (sequences, random picks, a clip with its transition in and its idle after), a body picker (the bodies its `finalAnimsets` has, such as `man_base`, `man_big`, `woman_base`, and **V**), and **Play**, which runs the entries in order as the game would, with their blend times. On V each NPC clip is fitted to V's skeleton live, in memory, nothing written | The workspot's `workspotTree.rootEntry` and `finalAnimsets` (per rig: its `.anims` files); `fitFor` |
+| **PS1** Make for V | On a game clip, or a workspot entry or a stretch of its sequence, **Make for V** (V's man or woman body): the clips fitted onto V's skeleton by `fitFor` as blocks on a new made clip's timeline, with their item events kept, no service, no key. The probe did this by script (`phone_v`) | `fitFor`, `addClip`, the timeline's blocks |
+| **PS2** Views (TL9a) | Three views in the animation view: **Orbit** (third person, as today), **Eyes** for a clip on V's skeleton (the camera at `Torso_fppCamera_Aim_JNT`, looking at `Torso_fppCamera_Target_JNT`, a field of view setting, default 80° (unverified: the game's default and whether it is horizontal), the head hidden as the game hides it in first person), and **Shot**: a camera of REDcode's own, keyed on a lane of its own, to watch V's body from outside. Shot keys stay in the record and are never written into the clip | A three.js camera on two joints; the Shot lane as the timeline's lanes |
 | **PS3** The phone (TL8) | A **Props** lane: an **Equip** mark (an item from a TweakDB search, a slot from a list, `AttachmentSlots.WeaponRight` first) and an **Unequip** mark. Kept as steps in the record, written on Apply as the game's `animAnimEvent_WorkspotItem` events (PP1 and PP2: these fire on V through `world.useWorkspot("player")`). In the 3D view and in V's eyes, the item's mesh hangs on the slot's bone between the marks. **Paste** of a range from a game clip offers its events in that range too, so the NPC clip's `phone_on` comes with its arm | The item's mesh found from its record through the factory (for `Items.crowd_cellphone`: entity name `crowd_cellphone`; the mesh `int_accessories_001__cellphone.mesh` is likely, unverified); events written through the file's JSON (a patch cannot add a handle to an array: found in the probe) |
 | **PS4** Where V looks (TL9b) | The camera's two joints follow the **head** (a switch, on for a made clip): the view is worked out from the head's turn each frame, with the offset the reference clip has, so a move on the head and neck turns the view with it. A **View** lane adds a look offset on top, keyed (up, down, left, right, tilt), for a look the head does not give. Written as keys on the two joints on Apply | `controls.ts` holds the joints today; the head's own moves are TL2 to TL4's |
 
 **Why the head leads:** the owner poses the head to look down; with the view following, one move does both, and the body in third person looks right too. The lane is for the cases where the eyes look further than the head turns.
 
-**Decisions for the owner:**
+Decisions 15 to 18 below were agreed with this plan.
 
-| # | Question | Recommended |
-|---|---|---|
-| 15 | How V's view is posed | **It follows the head**, with a View lane of keyed offsets on top (PS4); not a separate camera keyed alone |
-| 16 | How the phone gets into the game | **The game's own item events**, written into the clip (PP1, PP2 proved them on V); not REDnode spawning it alongside |
-| 17 | The order | **PS1, PS2, PS3, PS4**: V's eyes before the phone, since every later step is judged from them |
+**A source found:** `base\workspots\common\ground\generic__stand_ground_cellphone__check_phone__01.workspot`, entry 13, `stand__2h_on_sides__01__to__stand__2h_phone__03__turn0__01`, then the idle `stand__2h_phone__03`: an NPC going from standing to holding a phone in both hands, the "pull the phone into view" moment, with sets for `man_base`, `man_big` and `woman_base`. Also `generic__stand_ground_cellphone__record__01.workspot`.
 
-**Also seen:** the game has standing phone workspots that may be better sources than the wait clip, among them `base\workspots\common\ground\generic__stand_ground_cellphone__check_phone__01.workspot` and `generic__stand_ground_cellphone__record__01.workspot`; their clips are worth a look in REDcode before the paste.
+**The camera probe (2026-12-05, decision 18; [testing](../testing.html#camera-probe-v-seen-from-behind)):** whether the game draws V's body when V's first person camera is keyed away from the head, which would give a third person view of V in the game from the clip alone (REDnode has none in a workspot yet, #47). The made clip `cam_back_v` in the PhoneProbe project: V's own `stand__2h_on_sides__01__show_chip_pass_badge_thin_item__01` (4.83 s), with `Torso_fppCamera_Control_GRP` (the parent of both camera joints) moved 2 m behind and 0.3 m up, so the view sits 1.8 m behind the head and looks the way V faces. In first person the game uses a body without a head, so what shows is the probe's question.
 
 **To find out first:**
 
@@ -402,3 +399,7 @@ The phone probe passed (both clips played as described) but neither clip is usab
 | 12 | A pasted pose (2026-12-02) | **Held** from the playhead, with a blend in and out, its length dragged like any block |
 | 13 | Where a copy can be pasted (2026-12-02) | **Any clip in REDcode**, the copy kept by the host, matched by bone name, missing bones named |
 | 14 | The order after the release (2026-12-02) | **TL10** (hands), then **TL9** (the first person view and camera lane), then **TL8** (the phone in the hand), then arms-only clips if the phone needs them |
+| 15 | How V's view is posed (2026-12-05) | **It follows the head**, with a View lane of keyed offsets on top (PS4); not a separate camera keyed alone |
+| 16 | How the phone gets into the game (2026-12-05) | **The game's own item events**, written into the clip (PP1, PP2 proved them on V); not REDnode spawning it alongside |
+| 17 | The order (2026-12-05) | **PS0, PS1, PS2, PS3, PS4** ([the phone scene's plan](#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe)); TL10's Save as hand pose and MCP `pose` step on hold |
+| 18 | "A camera that can show V's body" (2026-12-05) | **Both:** a Shot camera in REDcode (PS2), and a probe of V's first person camera keyed behind V in the game (`cam_back_v`) |

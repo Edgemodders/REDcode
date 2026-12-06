@@ -1000,7 +1000,7 @@ Fixed the same day: type check, build and anim-core's `check:timeline` (41 of 41
 
 CP4 to CP6 ran as CP-R2 on the longer clip. **Every step as expected by script.** Left for the owner: whether the hand moves as in the game clip (CP2, CP6, CP-R2), which a script reads only as the block's fields.
 
-**Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part). On hold (2026-12-05, REDcode's recommendation, the owner going to the phone probe): the phone scene does not need them.
+**Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part). On hold (the owner agreed, 2026-12-05, decision 17): the phone scene does not need them.
 
 ## Phone probe (the phone scene)
 
@@ -1024,6 +1024,18 @@ Made 2026-12-05 for the [phone scene](design/animation-timeline.html#the-phone-s
 | PP4 | After the test: close the game, or Uninstall if PhoneProbe was installed | mq061's shard is back |
 
 **PP1 to PP4 pass (the owner, 2026-12-05): each as described.** So an item event fires through `world.useWorkspot("player")`, and a retargeted NPC clip plays on V with its phone. Neither clip is usable for EDGEmobile as it is. The owner's way forward: build the scene in EDGEanim, with the NPC clip's arm and hand pasted over a stretch of V's standing clip, the head and camera posed to look down, and the phone spawned in the right hand. That needs V's first person view and the phone in REDcode's animation view (TL9 and TL8).
+
+## Camera probe (V seen from behind)
+
+Made 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), decision 18): does the game draw V's body when V's first person camera is keyed away from the head? If it does, a clip alone can give a third person view of V in the game. The made clip `cam_back_v` in the PhoneProbe project (`e:\Modding\Cyberpunk 2077\Projects\PhoneProbe`, feminine V): V's own `stand__2h_on_sides__01__show_chip_pass_badge_thin_item__01` (4.83 s, a hand shows a chip), fitted onto V's skeleton, with `Torso_fppCamera_Control_GRP`, the parent of both camera joints, moved 2 m behind and 0.3 m up. Read back before the game: the view sits 1.8 m behind the head and 0.3 m above it, looking the way V faces.
+
+**By hand** (the owner, with the game, REDnode and the EDGEanim pack; a feminine V; PhoneProbe open in REDcode as for PP1):
+
+| Step | Do | Expected (unknown: this is the question) |
+|---|---|---|
+| CB1 | EDGEanim: Character **V (woman's body)**, clip **cam_back_v**, **Play** | The view jumps back behind V. Say what shows: V's whole body, a body without a head, only arms, or nothing, and whether the view stays put while the hand moves |
+| CB2 | Turn the mouse while it plays | Whether the player's look still turns the view, and around which point |
+| CB3 | **Stop** | The view goes back to first person as before |
 
 ## Animation Timeline TL2 to TL4
 
