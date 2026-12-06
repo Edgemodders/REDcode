@@ -1311,9 +1311,9 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 |---|---|---|
 | C1 | Right-click any track, **New Camera Track** | A **Camera** lane on top. Its right-click menu has **Add Look Here** and **Add Follow Head Here** |
 | C2 | **Look:** Orbit, play | V's eye camera is drawn at her head (a frustum and a line along the look) and follows the clip. Question: "The drawn camera sits at V's eyes and points where she would look. Right?" |
-| C3 | Marker where V looks at the phone; **Add Follow Head Here**; play in Eyes | A "Follow head 40%" block; its bar has **Follow head %** and **Smooth**. The view now takes part of the head's look down |
-| C4 | Set Follow head % to 100, then 0, then back to 40 | At 100 the view swings with the head; at 0 it holds as made |
-| C5 | In Eyes, drag down, then wheel a few notches toward you; **Key View** | The line says "… ° down, … m closer" as you go; Key View keys it into the block ("Camera key at …") and a diamond appears |
+| C3 | Aiming at the phone with a **Look** block. Marker where the camera should start moving; right-click the Camera lane, **Add Look Here**; drag its right edge to the clip's end. In **Eyes**, press **Key View** without dragging (the start: straight ahead). Marker where the phone is up by the face; drag down onto the phone, wheel toward you to come closer, **Key View** | Two diamonds on the block; the line says each key ("… ° down, … m closer"). Played in Eyes, the view eases from ahead down and in onto the phone |
+| C4 | Optional, **Follow Head** (the camera copies part of the head's own movement in the animation; it aims at nothing by itself): **Add Follow Head Here** on a stretch with no Look block; set **Follow head %** to 100, then 0, then 40 | At 100 the view turns with the head as the animation moves it; at 0 it holds as made; 40 is in between, steadier with **Smooth** after Apply |
+| C5 | Click a diamond, drag or wheel in the view, **Key View** | The key at that moment is replaced by the new look ("Camera key at …") |
 | C6 | A second camera block later; **Add Blend Here** between them | The view eases from one into the other over the blend |
 | C7 | **Apply**; close and reopen the tab; Eyes | The same view as before Apply. Follow Head now includes its smoothing, so it is steadier than before Apply |
 | C8 | **Look:** in the game, EDGEanim, play `phone_ws_v` on V | The view does what Eyes showed: the look down, closer to the phone, steady. Question: "The game's view matches Eyes: closer to the phone, steady. Right?" |
