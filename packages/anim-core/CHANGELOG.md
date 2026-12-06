@@ -9,6 +9,7 @@ What changed in each release of `@edgemodders/anim-core`. Changes are grouped as
 - **Clips made from game clips:** `makeFromGame(bridge, project, rig, name, pieces)` makes a clip from game clips played one after another (`GamePiece`: a set, a clip, and optionally `from` and `length`), with no motion service. The first piece fitted onto the rig is the clip as made, and its timeline holds each piece as an animation block of its game clip, back to back, with a blend from each join. It is applied at once, so on V the control bones follow the body. It is REDcode's Make for V (the phone scene's PS1).
 - **Loop and Repeat on an animation block:**
   - **`loop: true`** on one block: `editClip` cuts the clip at that block's end and writes the block as a clip of its own, `<name>_loop`, in the same set. The record says so (`anim.loopFrom`, `anim.loopClip`).
+  - **`loopBlend`** on the looping block: its last seconds ease into the pose at its own start, so `<name>_loop` goes round with no jump and the clip hands over to it with none.
   - **`repeat: n`**: the block plays its stretch n times in a row, spanning `length × n`, its frames starting again each pass.
   - Marks alone, with no block on the timeline, no longer turn the clip to the rest pose.
 - **A blend over a cut:** a blend that starts where a lower track changes blocks now starts from the pose before the cut and eases into the new motion. Before, the cut showed through it. Over continuous motion a blend is unchanged. `scripts/check-timeline.mjs` checks it.

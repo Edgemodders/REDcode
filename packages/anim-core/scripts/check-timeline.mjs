@@ -149,6 +149,21 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(after < 1e-4, `after 3 passes the base plays again (${after.toExponential(1)}°)`);
 }
 
+// 5d. A looping clip's blend back (the owner, 2026-12-05): its last frames ease into its own first frame, so it goes round
+// with no jump; before that stretch it plays as it is.
+{
+  const r = run([baseBlock, { step: "anim", track: 1, start: 1, length: 1, clip: C, loop: true, loopBlend: 0.4 }]);
+  const arm = (i) => r.frames.rot.get("RightArm")[i];
+  const lastF = Math.round(2 * fps) - 1;
+  const firstF = Math.round(1 * fps);
+  const round = core.angleBetween(arm(lastF), arm(firstF));
+  check(round < 0.01, `its last frame is its first frame's pose (${round.toFixed(4)}°)`);
+  const before = core.angleBetween(arm(Math.round(1.5 * fps)), clipC.rot.get("RightArm")[Math.round(0.5 * fps)]);
+  check(before < 0.01, `before the blend back it plays the clip as it is (${before.toFixed(4)}°)`);
+  const plain = run([baseBlock, { step: "anim", track: 1, start: 1, length: 1, clip: C, loop: true }]);
+  check(core.angleBetween(plain.frames.rot.get("RightArm")[lastF], plain.frames.rot.get("RightArm")[firstF]) > 5, "without a blend back its end stays its own");
+}
+
 // 6. A blend before a move that starts with its own key, on its lane or on a lower track.
 {
   const b = moveB(2.5, 1, [{ at: 0, place: { up: 0.5 } }, { at: 1, place: { up: 0.4 } }]);

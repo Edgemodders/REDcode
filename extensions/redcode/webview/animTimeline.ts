@@ -452,10 +452,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const on = !s.loop;
     for (const { s: b } of blocksOf(list)) if (b.step === "anim") delete b.loop;
     // A looping clip repeats anyway: one pass of it is what loops.
+    // Its blend back starts at 0.4 s, so it goes round with no jump; 0 in the bar takes it away.
     if (on) {
       s.loop = true;
       delete s.repeat;
-    }
+      s.loopBlend ??= Math.min(0.4, r3(passOf(s) / 2));
+    } else delete s.loopBlend;
     sel = { index };
     commit(list);
     host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The clip as made"} loops: the animation plays up to its end, then it repeats; nothing after it plays` : "No clip loops", true);
@@ -519,7 +521,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         src ? sourceName(src) : "The clip as made",
         src && "game" in src ? src.game.set : src && "made" in src ? `The made clip ${src.made}` : src && "file" in src ? src.file : "",
         where,
-        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? ", then loops: nothing after it plays" : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} bones` : s.group ? `, on ${s.group}` : ""}`,
+        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} bones` : s.group ? `, on ${s.group}` : ""}`,
         twins > 1 ? `${twins} blocks play this clip: with one selected, the others are outlined` : "",
         "Click to select it; Play Block plays it alone; [ and ] go to the block edges",
       ].filter(Boolean).join("\n");
@@ -740,6 +742,23 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // The looping clip says so first: ↻; a repeated one, ×N, its passes marked by thin lines.
       const times = timesOf(b);
       const lp = b.loop ? "↻ " : times > 1 ? `×${times} ` : "";
+      // The blend back, hatched inside the looping clip's end as a blend is.
+      if (b.loop && (b.loopBlend ?? 0) > 0) {
+        const bx = Math.max(x0, x(endOf(b) - b.loopBlend!));
+        g.save();
+        g.beginPath();
+        g.rect(bx, y0, x1 - bx, hgt);
+        g.clip();
+        g.strokeStyle = k.dim;
+        for (let px = bx - hgt; px < x1; px += 5) {
+          g.beginPath();
+          g.moveTo(px, y0 + hgt);
+          g.lineTo(px + hgt, y0);
+          g.stroke();
+        }
+        g.restore();
+        g.fillStyle = chosen ? k.accent : k.fg;
+      }
       if (times > 1) {
         g.fillStyle = k.cyan;
         for (let n = 1; n < times; n++) g.fillRect(Math.round(x(b.start + n * passOf(b))), y0 + 2, 1, hgt - 4);
@@ -1104,6 +1123,19 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const loopIt = button(s.loop ? "↻ Looping" : "Loop", s.loop ? "This clip loops: the animation plays up to its end, then it repeats; nothing after it plays. Click to stop it looping" : "Loop this clip: the animation plays up to its end, then it repeats, in REDcode and in the game; nothing after it plays (one clip loops at most)", () => toggleLoop(sel!.index));
       if (s.loop) loopIt.classList.add("on");
       bar.append(label("Repeat"), repeat, loopIt);
+      // The looping clip's blend back: its last seconds ease into its own first frame (0: none).
+      if (s.loop)
+        bar.append(
+          label("Blend back"),
+          num(s.loopBlend ?? 0, "Its last this many seconds ease into its own first frame, so the loop goes round with no jump, in REDcode and in the game (0: none)", (v) =>
+            change((x) => {
+              const b = x as Extract<Block, { step: "anim" }>;
+              const n = Math.max(0, Math.min(r3(v), r3(passOf(b) - 2 / Fps)));
+              if (n > 0) b.loopBlend = n;
+              else delete b.loopBlend;
+            }),
+          ),
+        );
     } else if (s.step === "blend") {
       bar.append(el("span", "trackname", "Blend"), ...common(), label("Ease"),
         choice(Transitions.map((t): [string, string] => [t, t]), s.ease ?? "smooth", "How it runs", (v) => change((x) => ((x as Extract<Block, { step: "blend" }>).ease = v as Transition))));

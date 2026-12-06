@@ -71,6 +71,11 @@ export type TimelineStep =
        */
       loop?: boolean;
       /**
+       * With loop: its last this many seconds ease into the pose at its own start, so it goes round with no jump
+       * (the owner, 2026-12-05). 0 or none: no blend back.
+       */
+      loopBlend?: number;
+      /**
        * Played this many times in a row (the owner, 2026-12-05: an idle three times before walking on). `length` is one
        * pass; the block spans length × repeat. Written into the clip, so the game needs nothing more. Default 1.
        */
@@ -553,6 +558,25 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
   for (const n of names) {
     out.rot.set(n, Array.from({ length: count }, (_, i) => [...top(st, i).r.get(n)!]));
     out.pos.set(n, Array.from({ length: count }, (_, i) => [...top(st, i).p.get(n)!]));
+  }
+  // The looping clip's blend back (the owner, 2026-12-05): its last loopBlend seconds ease into the pose at its own
+  // start, so it goes round with no jump, and the clip before its loop hands over to it with none.
+  const looping = blocks.find((b): b is Extract<Block, { step: "anim" }> => b.step === "anim" && !!b.loop && (b.loopBlend ?? 0) > 0);
+  if (looping) {
+    const first = looping.s;
+    const lastFrame = Math.min(looping.e - 1, last);
+    const n = Math.min(Math.round(looping.loopBlend! * fps), lastFrame - first - 1);
+    if (n >= 1) {
+      for (let i = lastFrame - n + 1; i <= lastFrame; i++) {
+        const u = easeCurve("smooth", (i - (lastFrame - n)) / n);
+        for (const name of names) {
+          const r = out.rot.get(name)!;
+          const p = out.pos.get(name)!;
+          r[i] = slerp(r[i], r[first], u);
+          p[i] = lerp(p[i], p[first], u);
+        }
+      }
+    }
   }
   const keyed = new Set(base.keyed);
   for (const b of blocks) {
