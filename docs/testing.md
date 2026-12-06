@@ -70,7 +70,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | 2026-12-02 | **Passes** (the owner, REDnode 0.83.0): H1 to H9 (H5 after the package 0.4.1 fix); R1 passes (the owner, 2026-12-02) |
 | [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-12-02 | **Passed** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-9 as expected (O2-9 on 2026-12-02, with the per-sector counts); O2-5 and its retest O2-R1 (dark red) pass (the owner, 2026-12-02); the tint is now the modder's choice, a swatch in the tab, and its retest O2-R2 passes (the owner, 2026-12-02) |
 | [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Passed**: the owner on 2026-12-04, R1 to R15 (R4 after its 3D link was built the same day; R10 to R14 are Show in 3D, Back and Forward and the path's copy button; R15 the To Tab tree after a window reload). EDGEweb by script: R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked (2,282 in the footprint both nights, no count from before); the search fix it raised, retest RC14-S1 as expected (2026-11-30: "1 thing selected", #502) |
-| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports). O1-R2 and O1-R3, for the origin rule dropped and the REDbridge 0.23.0 minimum, as expected (EDGEweb by script, 2026-12-05). Coarser levels to the end is running |
+| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports). O1-R2 and O1-R3, for the origin rule dropped and the REDbridge 0.23.0 minimum, as expected (EDGEweb by script, 2026-12-05). Coarser levels to the end as expected on a warm cache (2026-12-06), but slow; its causes (each export read a growing folder, six failing meshes tried per sector) fixed the same day, retest O1-R4 |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
 | [The tree in its own tab](#the-tree-in-its-own-tab) | By hand | Sector view | 2026-11-26 | **Passed** (owner: "looks good"; the panel tab renamed Sector after it) |
@@ -1136,7 +1136,7 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 | L2 | Play from the start | The pull-out once, then the idle again and again |
 | L3 | **Apply** | The clip rebuilds; its Animations tab lists the clip and `<name>_loop` |
 | L4 | Another clip: **Repeat** 3 on a block, then drag its right edge | ×3 on it, two pass lines; what came after it 2 passes later; the drag changes the count by whole passes |
-| L5 | (Raised by the owner's L1, 2026-12-05: a blend added after the looping clip blended into the rest pose, since nothing comes after it.) On the looping clip: **Blend back** (0.4 s when Loop is turned on; type a value on a clip looped before this change) | Its last 0.4 s hatched inside its end; played, it goes round with no jump. A blend after it stays in the dimmed part and does nothing |
+| L5 | **Look:** a short recording over two turns of the loop: "It goes round with no jump or snap where the end meets the start. Right?" (Raised by the owner's L1, 2026-12-05: a blend added after the looping clip blended into the rest pose, since nothing comes after it.) On the looping clip: **Blend back** (0.4 s when Loop is turned on; type a value on a clip looped before this change) | Its last 0.4 s hatched inside its end; played, it goes round with no jump. A blend after it stays in the dimmed part and does nothing |
 | G2 | In the game, EDGEanim (rebuilt and installed): play the looping clip on V | The pull-out once, then the idle on and on (REDnode's writer plays a clip that does not loop once, then the next: unverified in the game). If it stops or loops the whole clip instead, say so: the pack then jumps to the loop when the clip ends |
 
 **V3 to V6, V-R1 to V-R5, T-R1 to T-R5 and L2 to L5 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0, a copy of PhoneProbe that left the original untouched). **All as expected but T-R2 and T-R4,** with two notes. Nothing was marked passed: the looks, such as whether a loop jumps, are the owner's.
@@ -1231,6 +1231,15 @@ Seen on the way:
 - The line under the view kept the last Key Shot's words after a key was moved, deleted or clicked. **Fixed 2026-12-06:** a click names the key ("Shot key 2 of 2, at 9.00 s: …"), a drag says where it went, and Delete says how many are left. Retest S6 (optional): click a key, drag it, delete it, and read the line each time.
 - A reopened tab starts in Orbit at 80°. **Kept:** only a rebuild in the same tab (Apply) keeps the view.
 - The picker offers Shot before any key exists. **Kept:** choosing it shows the empty lane and says how to add a key.
+
+**Looks, for the owner's dossier** (asked of EDGEweb on 2026-12-06: a screenshot or a few frames for each, with its question, gathered on one page per run; the owner answers yes or no):
+
+| Look | Picture | Question |
+|---|---|---|
+| L-E2 | Eyes at 80°, playing, two frames | V's own view: level, nothing of the head or hair in front, nothing odd at the edges. Right? |
+| L-E3 | Eyes at 120°, the frame where the phone is held | The hands and phone at the bottom with the floor, the way V would see them looking ahead. Right? |
+| L-E3b | Eyes at 120°, a frame where V looks down, if the clip has one | The phone fills the middle of the view and the head never shows. Right? |
+| L-S2 | Shot, three frames: at the first key, midway, at the second | The camera moves smoothly from one key's view to the other, slow at both ends, with no jump. Right? |
 
 ## Animation Timeline TL2 to TL4
 
@@ -1781,6 +1790,13 @@ Needs EDGEmat 0.3.4 or later: F5 with **Run REDcode with Opens Test and EDGEmat*
 | M2-8 | F5 with **Run REDcode** (no EDGEmat): Materials on, pick the same thing | As before M2: "Materials by REDcode (EDGEmat's renderer)", no error |
 
 Each note also ends ", approximate" while EDGEmat's renderer has not checked a material against the game, as in M1; the steps leave it out.
+
+**Looks, for the owner's dossier:**
+
+| Look | Picture | Question |
+|---|---|---|
+| L-M2-1 | The picked thing with Materials on, close enough to see its surfaces, beside the same view with Materials off | Its materials look like the game's (colours, wear, patterns in the right places). Right? |
+| L-M2-3 | The picked thing before and after the colour change in EDGEmat, with another copy of the mesh in view | Only the picked copy took the new colour, and it looks like the colour chosen. Right? |
 
 Result, EDGEweb's session by script on 2026-11-30 (a scratch build of main 8be7500, REDbridge 0.21.0, EDGEmat main 683705e as a development extension with a scratch Desk, on `exterior_-22_7_0_0`): **M2-1 to M2-8 as expected by the notes and the picked thing's drawing; two looks not checked by eye** (M2-3's other copies keeping their flat colour, M2-4's first copy going back to flat).
 
@@ -2492,6 +2508,41 @@ Left to run: step 8's handles, step 10's layer that stays on, step 12's other co
 - **O1-R3,** on REDbridge 0.21.0: "REDcode: REDbridge 0.21.0 is older than this extension needs (0.23.0)." with Update REDbridge and Show log (not pressed). The status bar read "REDcode: bridge is out of date".
 
 - O1-R1, EDGEweb by script on 2026-11-29 (main da96b9c): **as expected.** While it exported (1,881 of 14,058, about 49 min left) a click stopped it: the copies fell from 29,612 to 7,582 and the progress went back to the layer's own. **Different:** the button kept the label "Coarser levels" while loading. The likely cause, not confirmed: an older load, ended by the newer one, said it was done and the page took that for the newer. Changed 2026-11-30 (not run): only the newest load says so. Coarser levels to the end: still not run.
+
+**Coarser levels to the end, EDGEweb by script, night of 2026-12-05** (6cfae3e, REDbridge 0.23.0, `exterior_-11_11_0_1`): **did not reach the end;** stopped after 141 minutes at 19,763 of 21,021. What could be checked on the way was as expected. Most of the earlier nights' cache was gone (about 3,260 meshes from it), and two other editors ran beside it for the first hour.
+- Open: "370 meshes, 3,154 of 3,154 copies shown, 201 markers".
+- Load: the button read "Loading coarser levels…" and stayed clickable. The bar went "Reading sectors: 10 of 162", then "Exporting meshes: n of 21,021, about X min left". The view answered throughout (a frame in 17 ms at first, about 300 ms at the end) and picks took 5 to 8 s.
+  - Progress: 8,614 at 14 min, 11,977 at 32, 14,904 at 56, 17,202 at 90, 19,763 at 141, about 40 a minute by then.
+  - **The estimate was wrong:** "about 54 min left" at 26 min, "about 16 min left" at 141.
+- Mid-load at 141 min: 132,686 copies (12,045 meshes), and the markers stayed the opened sector's 201. Picks away from the centre read "(a coarser sector's)". The counts' hover listed 141 sectors, the opened one first.
+- A click stopped it within 3 s and the view went back to the opened sector's counts, with a pick reading no note.
+- A second load drew the cached part fast (19,647 after 37 s, 132,139 copies), then went on at the slow rate (19,950 after 8 min) and was stopped.
+
+**Rerun, EDGEweb by script, early 2026-12-06** (the same build, on the warm cache, nothing else running): **reached the end, all five steps as expected, one thing found.**
+- The export went on from 19,789 at about 35 meshes a minute and ended 37.7 min after the click, with no toast.
+- End: the bar went by itself. The button read "Coarser levels", lit, with "13,204 meshes, 135,052 of 135,052 copies shown, 201 markers". Far picks read "exterior_-1_0_0_6.streamingsector#47 (a coarser sector's)", and the hover listed 155 sectors.
+- A click took it back within 2 s.
+- A second load drew everything in 43 s, then counted "20,812 of 21,021" through the last 209 for six more minutes, with nothing new drawn.
+
+**Looked into (2026-12-06, `tools/probes/sector-view/coarser-rate.mjs` and `archive-dir-cost.mjs`):**
+- The queue is 13,216 different meshes. The bar's 21,021 counts a mesh once per sector that draws it, but each mesh exports only once.
+- On a fresh REDbridge outside VS Code, a sample of 40 spread over the queue exported in 15 to 110 ms each, the last tenth included. So the late meshes are not heavy.
+- The whole queue in order on one fresh REDbridge outside VS Code slowed the same way: 1,709 a minute over the first 500, 824 by 1,000, 240 by 3,000, 78 by 7,000. So neither the page nor VS Code is the cause.
+- **The cause:** each mesh was extracted into the cache's archive folder and exported with that folder as WolvenKit's archive folder. WolvenKit reads that folder in full whenever it has changed, and it gained a file before every export. From a folder of 7,289 meshes a first export took 3.7 s; the same mesh alone in a folder took 8 ms. With that fixed, a load still slowed after about 7,500 (to about 250 a minute): the raw folder the `.glb` files go to does the same, 0.6 s an export into one of 5,600 against 9 ms into an empty one.
+- **The 209:** only 8 meshes give no .glb: seven editor occluder planes and boxes under `engine\meshes\editor` and `base\weapons\weapon_placeholder.mesh`. They are in nearly every sector, and a failed export was tried again for each sector, every load, each paying the folder read.
+- **Fixed (not run in VS Code):**
+  - Each mesh is exported from a folder holding only it into a folder of its own, and the `.glb` is then moved into the cache. `texturedGlb` does the same.
+  - A mesh that fails is tried once a load.
+  - The estimate takes the pace of the last 50 exports and counts only the meshes still to export.
+- **Measured with the fix,** outside VS Code (`coarser-rate.mjs exterior_-11_11_0_1 loader`, the package's own loader, REDbridge 0.23.0, an empty cache):
+  - The whole load took 274 s, against more than 141 minutes.
+  - A second load on the same cache took 13 s, against 7.1 minutes.
+  - Eight meshes gave no `.glb` (the editor's occluder planes and `weapon_placeholder`), each tried once, and no stage folder was left behind.
+- **Not changed:** REDcode's own single-file exports (`src/exportCache.ts`: the mesh, animation and audio views). They use the same growing folders but export one file per view, so a modder who has opened thousands of files may wait a second or more per view. To measure before changing, since an animation export may need other files from that folder.
+
+| Retest | Do | Expected |
+|---|---|---|
+| O1-R4 | With an empty sector cache (or a new one), `exterior_-11_11_0_1` on 3D, **Coarser levels** to the end; then off and on again | The first load takes a few minutes (about 5 outside VS Code; the view's own drawing may add some). The time left falls steadily and never rises for long. The second load takes under a minute, the bar ends at its total, and there is no stretch of counting with nothing drawn. The end state as before: about 13,200 meshes, 201 markers |
 
 ## Sector search
 

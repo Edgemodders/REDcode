@@ -8,6 +8,12 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 - `findOverlaps` no longer leaves out an instanced node placed at 0, 0, 0 with no copies read (the origin rule). REDbridge 0.21.0 and later read an instanced occluder's copies and give a box over them (https://github.com/Edgemodders/REDbridge/issues/25), and REDcode now needs REDbridge 0.23.0. A host on an older REDbridge would test such a node's box at the origin again.
 
+**Fixed**
+
+- The loader no longer slows down over a long load. Each mesh is now exported from a folder holding only that mesh into a folder of its own, and the result is moved into the cache. Before, it went from the cache's archive folder into its raw folder, both of which grew by a file each export and were read again in full each time. `texturedGlb` exports the same way.
+- A mesh that gives no .glb is tried once per `set()`, not once per sector that draws it.
+- `etaMs` counts the meshes still to export (a mesh drawn by two sectors exports once), at the pace of the last 50 exports. `Progress.done` and `total` are documented as they are: a mesh counted once per sector.
+
 ## 0.2.0 (2026-12-02)
 
 What draws the sector view of REDcode 0.10.18: overlaps matched thing to thing, layers drawn by their matches, hide distances.

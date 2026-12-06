@@ -80,13 +80,13 @@ export interface Marker {
 export interface Progress {
   /**
    * "reading": done of total sectors read (sector.nodes), before any mesh; "exporting" (or none): done of
-   * total unique meshes exported or found in the cache.
+   * total meshes handed over, exported or found in the cache.
    */
   phase?: "reading" | "exporting";
-  /** Unique meshes exported or found in the cache, of total; or sectors read, while reading. */
+  /** Meshes handed over, of total, a mesh counted once per sector that draws it (it exports once); or sectors read, while reading. */
   done: number;
   total: number;
-  /** About how long the rest takes, from the exports so far. */
+  /** About how long the rest takes: the meshes still to export at the pace of the last 50 exports. */
   etaMs?: number;
   /** The mesh being exported now. */
   current?: string;
@@ -260,15 +260,54 @@ async function exportMesh(bridge: Bridge, cacheDir: string, mesh: string, from?:
   }
   const out = meshGlbPath(cacheDir, mesh);
   if (fs.existsSync(out)) return out;
-  const archiveDir = path.join(cacheDir, "archive");
-  const file = path.join(archiveDir, ...rel);
+  const file = path.join(cacheDir, "archive", ...rel);
   if (!fs.existsSync(file)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await extractMesh(bridge, mesh, file, from);
   }
-  await bridge.request("project.export", { file, archiveDir, rawDir: path.join(cacheDir, "raw"), options: { meshBinary: true, meshMaterials: false, meshLodFilter: true } });
+  await exportAlone(bridge, cacheDir, file, rel, path.join(cacheDir, "raw"), { meshBinary: true, meshMaterials: false, meshLodFilter: true });
   if (!fs.existsSync(out)) throw new Error(`WolvenKit wrote no .glb for ${mesh}`);
   return out;
+}
+
+/**
+ * Exports one extracted game file from a folder holding only it into a folder of its own, then moves what it
+ * wrote into rawDir. WolvenKit reads its whole archive and raw folders again whenever they have changed, and
+ * the cache's grow by a file each export, so each export got slower as a load went on (EDGEweb's O1 run of
+ * Coarser levels, 2026-12-05; tools/probes/sector-view/archive-dir-cost.mjs: 3.7 s from an archive folder
+ * of 7,289 meshes and 0.6 s into a raw folder of 5,600 exports, against 9 ms with both alone).
+ */
+async function exportAlone(bridge: Bridge, cacheDir: string, file: string, rel: string[], rawDir: string, options: Record<string, unknown>): Promise<void> {
+  fs.mkdirSync(cacheDir, { recursive: true });
+  // A folder of its own per export: two editors can export into the same cache at once.
+  const stage = fs.mkdtempSync(path.join(cacheDir, "stage-"));
+  try {
+    const archiveDir = path.join(stage, "archive");
+    const staged = path.join(archiveDir, ...rel);
+    fs.mkdirSync(path.dirname(staged), { recursive: true });
+    fs.copyFileSync(file, staged);
+    const out = path.join(stage, "raw");
+    await bridge.request("project.export", { file: staged, archiveDir, rawDir: out, options });
+    moveTree(out, rawDir);
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
+}
+
+/** Every file under from into the same place under to, over what is there. */
+function moveTree(from: string, to: string): void {
+  if (!fs.existsSync(from)) return;
+  for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, e.name);
+    const b = path.join(to, e.name);
+    if (e.isDirectory()) {
+      moveTree(a, b);
+      continue;
+    }
+    fs.mkdirSync(to, { recursive: true });
+    fs.rmSync(b, { force: true });
+    fs.renameSync(a, b);
+  }
 }
 
 export function createSectorLoader(bridge: Bridge, options: LoaderOptions): SectorLoader {
@@ -344,27 +383,41 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
       queue.sort((a, b) => Number(fs.existsSync(meshGlbPath(options.cacheDir, b.mesh))) - Number(fs.existsSync(meshGlbPath(options.cacheDir, a.mesh))));
       const total = queue.length;
       let done = 0;
-      let exportMs = 0;
-      let exported = 0;
+      // The time left: the meshes still to export (a mesh drawn by two sectors exports once) at the pace of
+      // the last exports, since the pace changes over a long load (EDGEweb's O1 run, 2026-12-05).
+      const toExport = new Set(queue.filter((q) => !fs.existsSync(meshGlbPath(options.cacheDir, q.mesh))).map((q) => q.mesh.toLowerCase()));
+      const recent: number[] = [];
+      // A mesh that gave no .glb is tried once a load, not once per sector that draws it: the editor's occluder
+      // planes are in nearly every sector (EDGEweb's O1 run: about 209 tries a load).
+      const failed = new Map<string, string>();
       for (const q of queue) {
         if (mine !== generation || disposed) return { skipped };
         if (!loaded.has(q.sector.path.toLowerCase())) continue;
+        const why = failed.get(q.mesh.toLowerCase());
+        if (why !== undefined) {
+          for (const p of q.placements) skipped.push({ id: p.id, why });
+          done++;
+          continue;
+        }
         const cached = fs.existsSync(meshGlbPath(options.cacheDir, q.mesh));
         if (!cached) {
-          const left = total - done;
-          options.onProgress?.({ phase: "exporting", done, total, current: q.mesh, ...(exported ? { etaMs: Math.round((exportMs / exported) * left) } : {}) });
+          const pace = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
+          options.onProgress?.({ phase: "exporting", done, total, current: q.mesh, ...(pace ? { etaMs: Math.round(pace * toExport.size) } : {}) });
         }
         const t0 = Date.now();
         try {
           const glb = await exportOnce(q.mesh, q.sector);
           if (!cached) {
-            exportMs += Date.now() - t0;
-            exported++;
+            recent.push(Date.now() - t0);
+            if (recent.length > 50) recent.shift();
+            toExport.delete(q.mesh.toLowerCase());
           }
           if (mine !== generation || disposed || !loaded.has(q.sector.path.toLowerCase())) continue;
           options.onMesh({ sector: q.sector.path, mesh: q.mesh, glb, placements: q.placements });
         } catch (e) {
+          toExport.delete(q.mesh.toLowerCase());
           const why = e instanceof Error ? e.message : String(e);
+          failed.set(q.mesh.toLowerCase(), why);
           for (const p of q.placements) skipped.push({ id: p.id, why });
         }
         done++;
@@ -873,13 +926,13 @@ export async function texturedGlb(bridge: Bridge, mesh: string, cacheDir: string
   const dir = path.join(cacheDir, "textured");
   const out = meshGlbPath(dir, mesh);
   if (fs.existsSync(out)) return out;
-  const archiveDir = path.join(dir, "archive");
-  const file = path.join(archiveDir, ...mesh.split(/[\\/]/));
+  const rel = mesh.split(/[\\/]/);
+  const file = path.join(dir, "archive", ...rel);
   if (!fs.existsSync(file)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await extractMesh(bridge, mesh, file, from);
   }
-  await bridge.request("project.export", { file, archiveDir, rawDir: path.join(dir, "raw"), options });
+  await exportAlone(bridge, dir, file, rel, path.join(dir, "raw"), options);
   if (!fs.existsSync(out)) throw new Error(`WolvenKit wrote no .glb for ${mesh}`);
   return out;
 }
