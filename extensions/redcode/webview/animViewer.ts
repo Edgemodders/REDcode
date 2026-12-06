@@ -778,7 +778,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (hv && camGroup?.parent && headBone && camSteps) {
       const plan = cameraPlan(camSteps);
       const applied = cameraPlan(editInfo?.steps ?? []);
-      if (plan && (liveMoved() || JSON.stringify(plan) !== JSON.stringify(applied))) {
+      // The joints have the track only in the applied clip: the timeline's preview (any unapplied change, such as a
+      // hand grabbed) plays the body without it (the owner, 2026-12-06: the eye camera jumped on a click on the hand).
+      if (plan && (liveMoved() || previewClip || JSON.stringify(plan) !== JSON.stringify(applied))) {
         const t = action?.time ?? 0;
         camGroup.parent.getWorldQuaternion(pq);
         camGroup.parent.getWorldPosition(pv);

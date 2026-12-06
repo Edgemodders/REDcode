@@ -1326,6 +1326,7 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 | C5 | Click a diamond, drag or wheel in the view, **Key View** | The key at that moment is replaced by the new look ("Camera key at …") |
 | C6 | A second camera block later; **Add Blend Here** between them | The view eases from one into the other over the blend |
 | C7 | **Apply**; close and reopen the tab; Eyes | The same view as before Apply. Follow Head now includes its smoothing, so it is steadier than before Apply |
+| C7b | (Found by the owner, 2026-12-06, fixed the same day.) Orbit, a Camera track applied; grab V's hand and drag it | The drawn eye camera stays where the Camera track puts it. Before the fix it jumped: the timeline's preview plays the body without the Camera track, and the marker read the camera's joints from it. Checked in Chrome on the owner's `phone_ws_v` at 3.03 s: the hand dragged, the camera stayed looking down at the phone |
 | C8 | **Look:** in the game, EDGEanim, play `phone_ws_v` on V | The view does what Eyes showed: the look down, closer to the phone, steady. Question: "The game's view matches Eyes: closer to the phone, steady. Right?" |
 
 ## V's view (PS4)
