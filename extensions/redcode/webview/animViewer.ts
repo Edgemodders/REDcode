@@ -757,10 +757,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     return out.multiply(tmpQ.setFromAxisAngle(axisV.fromArray(hv.forward), l.roll * D2R));
   };
   const appliedView = () => editInfo?.steps.find((s): s is Extract<EditStep, { step: "view" }> => s.step === "view");
-  const placeEyes = () => {
-    if (!eyeAim || !eyeTarget) return;
-    if (headBone) headBone.scale.copy(headKeep);
-    animated.updateMatrixWorld(true);
+  /**
+   * V's eye this frame, as Eyes shows it and Apply writes it: eyeFrom, eyeTo (a metre along the look) and, when a key
+   * rolls it, vu as its up (the answer: whether it is rolled). The skeleton's matrices must be current.
+   */
+  const eyePose = (): boolean => {
+    if (!eyeAim || !eyeTarget) return false;
     eyeAim.getWorldPosition(eyeFrom);
     eyeTarget.getWorldPosition(eyeTo);
     const hv = editInfo?.headView;
@@ -798,6 +800,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       vf.applyAxisAngle(right, (now.pitch + lookLive.pitch) * D2R);
       eyeTo.copy(eyeFrom).add(vf);
     }
+    return rolled;
+  };
+  const placeEyes = () => {
+    if (!eyeAim || !eyeTarget) return;
+    if (headBone) headBone.scale.copy(headKeep);
+    animated.updateMatrixWorld(true);
+    const rolled = eyePose();
     if (headBone) {
       headKeep.copy(headBone.scale);
       headBone.scale.setScalar(1e-4);
@@ -811,6 +820,41 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (rolled) camera.up.copy(vu);
     else camera.up.set(0, 1, 0);
     camera.lookAt(eyeTo);
+  };
+  // In Orbit and Shot: V's eye camera drawn where it is and where it looks, as the clip plays (the owner, 2026-12-06):
+  // its frustum at Eyes' field of view, and a line two metres along the look.
+  const eyeCam = new THREE.PerspectiveCamera(eyeFov, 16 / 9, 0.03, 0.3);
+  const eyeHelper = new THREE.CameraHelper(eyeCam);
+  const eyeRayGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
+  const eyeRay = new THREE.Line(eyeRayGeometry, new THREE.LineBasicMaterial({ color: 0xfcee0a, depthTest: false, transparent: true, opacity: 0.85 }));
+  eyeHelper.visible = eyeRay.visible = false;
+  eyeRay.renderOrder = 10;
+  scene.add(eyeHelper, eyeRay);
+  const placeEyeMarker = () => {
+    const show = !!eyeAim && !!eyeTarget && view !== "eyes";
+    eyeHelper.visible = eyeRay.visible = show;
+    if (!show) return;
+    animated.updateMatrixWorld(true);
+    const rolled = eyePose();
+    const view3d = renderer.domElement;
+    const aspect = view3d.clientHeight ? view3d.clientWidth / view3d.clientHeight : 16 / 9;
+    if (eyeCam.fov !== eyeFov || Math.abs(eyeCam.aspect - aspect) > 1e-3) {
+      eyeCam.fov = eyeFov;
+      eyeCam.aspect = aspect;
+      eyeCam.updateProjectionMatrix();
+    }
+    eyeCam.position.copy(eyeFrom);
+    if (rolled) eyeCam.up.copy(vu);
+    else eyeCam.up.set(0, 1, 0);
+    eyeCam.lookAt(eyeTo);
+    eyeCam.updateMatrixWorld(true);
+    eyeHelper.update();
+    const p = eyeRayGeometry.attributes.position as THREE.BufferAttribute;
+    vf.subVectors(eyeTo, eyeFrom).normalize().multiplyScalar(2).add(eyeFrom);
+    p.setXYZ(0, eyeFrom.x, eyeFrom.y, eyeFrom.z);
+    p.setXYZ(1, vf.x, vf.y, vf.z);
+    p.needsUpdate = true;
+    eyeRayGeometry.computeBoundingSphere();
   };
   /**
    * Each frame in Shot: the camera between the Shot lane's keys at the playhead (eased in and out between two), held
@@ -2441,6 +2485,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
     if (deformer && deformOn) deformer.update();
     placeItems();
+    placeEyeMarker();
     placeHandles();
     if (view === "eyes") placeEyes();
     else if (view === "shot") placeShot();
