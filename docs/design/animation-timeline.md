@@ -379,7 +379,7 @@ Decisions 15 to 18 below were agreed with this plan.
 
 | Clip | The view | Asks |
 |---|---|---|
-| `cam_down_v` (the owner's meaning) | Ahead (4° down), turning to 69° down by 1.5 s, held, back up over the last second | Does the game draw V's chest, legs and feet during a workspot, as it does while the player controls V? |
+| `cam_down_v` (the owner's meaning) | Ahead (4° down), turning to 69° down by 1.5 s, held, back up over the last second | Does the game draw V's chest, legs and feet during a workspot, as it does while the player controls V? **Yes** (the owner, 2026-12-05: V looks down and sees her body) |
 | `cam_back_v` (optional) | 1.8 m behind the head, 0.3 m above, looking the way V faces | Does the game draw V's whole body from outside: a third person view of V in the game from the clip alone (REDnode has none in a workspot yet, #47) |
 
 **To find out first:**
