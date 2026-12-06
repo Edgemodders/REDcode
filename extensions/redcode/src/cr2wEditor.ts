@@ -367,7 +367,7 @@ export interface AnimMaker {
   /** How that made clip was made, from its record's source (the words, model and length for Uthana; the file for a .glb). */
   madeFromOf(file: string): Record<string, unknown> | undefined;
   /** AE2: a made clip's edits, or undefined when this file is not a made clip's own set. */
-  editInfo(file: string): import("./animCommands").EditInfo | undefined;
+  editInfo(file: string): Promise<import("./animCommands").EditInfo | undefined>;
   /** The Animation Timeline (TL2): the clip as made (no source) or an animation block's clip, as a one-clip .glb in base64. */
   clipBytes(file: string, source?: import("../../../packages/anim-core/src/index").LayerSource): Promise<string>;
   /** Unapplied steps kept in the clip's record as they change (null: none, the applied ones stand). */
@@ -1349,7 +1349,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "animsEditInfo":
             // The Edit panel (AE2): only a project's made clip, in its own set.
             if (!this.animMaker || document.gamePath) return reply(m.id, null);
-            return reply(m.id, this.animMaker.editInfo(document.uri.fsPath) ?? null);
+            return reply(m.id, (await this.animMaker.editInfo(document.uri.fsPath)) ?? null);
           case "animsEditDraft":
             // The Edit tab's and the timeline's unapplied steps, kept in the clip's record so a closed tab loses nothing.
             if (this.animMaker && !document.gamePath) this.animMaker.draft(document.uri.fsPath, m.steps ?? null);

@@ -12,7 +12,7 @@
 // (aim constraints, not rigid links). Whether the game reads those on a V playing a workspot is unverified.
 // No Node imports, so a page can use it.
 
-import { add, qconj, qmul, qnorm, qrot, sub, len, skeletonOf, worldAt, type Frames, type Skeleton, type V } from "./pose";
+import { add, qaxis, qconj, qmul, qnorm, qrot, sub, len, skeletonOf, worldAt, type Frames, type Skeleton, type V } from "./pose";
 
 export interface ControlRule {
   bone: string;
@@ -30,6 +30,63 @@ export interface ControlRule {
 /** Rules for every control bone, in skeleton order (a parent before its children). */
 export interface ControlRig {
   rules: ControlRule[];
+  /** PS4: the first person camera on the head, learnt from the reference clip; missing in a rig learnt before it. */
+  headView?: HeadView;
+}
+
+/** The camera group's bones (V's skeletons): the group, and the eye and the point it looks at, held under it. */
+export const CameraGroup = "Torso_fppCamera_Control_GRP";
+export const CameraAim = "Torso_fppCamera_Aim_JNT";
+export const CameraTarget = "Torso_fppCamera_Target_JNT";
+
+/**
+ * The camera group following Head (its rule, at the reference's offset), and in the group's own frame the eye's
+ * place and the look's axes (forward from the eye to the target, up as the world's up at the reference, right).
+ */
+export interface HeadView {
+  rule: ControlRule;
+  aim: V;
+  forward: V;
+  up: V;
+  right: V;
+}
+
+/** PS4: how the camera is worked out (from a "view" step): on the head or not, and the look at each frame in degrees. */
+export interface ViewOptions {
+  follow?: boolean;
+  look?: (frame: number) => { yaw: number; pitch: number; roll: number };
+}
+
+const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (a: V): V => {
+  const l = len(a) || 1;
+  return a.map((x) => x / l);
+};
+const scale = (a: V, s: number): V => a.map((x) => x * s);
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/** The camera on the head, from the reference clip's first frame (worlds rw), or undefined on a rig without it. */
+function learnHeadView(reference: Frames, rw: { r: Map<string, V>; p: Map<string, V> }): HeadView | undefined {
+  const g = rw.r.get(CameraGroup);
+  const h = rw.r.get("Head");
+  const aim = reference.pos.get(CameraAim)?.[0];
+  const target = reference.pos.get(CameraTarget)?.[0];
+  if (!g || !h || !aim || !target) return undefined;
+  const rule: ControlRule = {
+    bone: CameraGroup,
+    pos: "Head",
+    p: qrot(qconj(h), sub(rw.p.get(CameraGroup)!, rw.p.get("Head")!)),
+    rot: "Head",
+    r: qmul(qconj(h), g),
+    heldPos: [...reference.pos.get(CameraGroup)![0]],
+    heldRot: [...reference.rot.get(CameraGroup)![0]],
+  };
+  // The view's axes in the group's frame: forward from the eye to the target; up the world's (glTF: +Y), made square to it.
+  const forward = unit(sub(target, aim));
+  const worldUp = qrot(qconj(g), [0, 1, 0]);
+  const up = unit(sub(worldUp, scale(forward, dot(worldUp, forward))));
+  const right = cross(forward, up);
+  return { rule, aim: [...aim], forward, up, right };
 }
 
 export interface LearnOptions {
@@ -84,12 +141,29 @@ export function learnControlRig(clips: Frames[], body: Set<string>, reference: F
     }
     rules.push(rule);
   }
-  return { rules };
+  const headView = learnHeadView(reference, rw);
+  return headView ? { rules, headView } : { rules };
 }
 
-/** A clip on V's skeleton with its control bones worked out from its body, frame by frame (a new Frames). */
-export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skeletonOf(f.json.nodes)): Frames {
+/**
+ * The camera group's local rotation and place with a look on top, turned about the eye (so the eye stays where it
+ * is and only the view turns): yaw about the view's up (+ to the left), pitch about its right (+ up), roll about its forward.
+ */
+export function lookTurn(view: HeadView, lr: V, lp: V, look: { yaw: number; pitch: number; roll: number }): { lr: V; lp: V } {
+  if (!look.yaw && !look.pitch && !look.roll) return { lr, lp };
+  const turn = qnorm(qmul(qaxis(view.up, look.yaw), qmul(qaxis(view.right, look.pitch), qaxis(view.forward, look.roll))));
+  const nr = qnorm(qmul(lr, turn));
+  return { lr: nr, lp: add(lp, sub(qrot(lr, view.aim), qrot(nr, view.aim))) };
+}
+
+/**
+ * A clip on V's skeleton with its control bones worked out from its body, frame by frame (a new Frames). view (PS4):
+ * the camera on the head and a look on top of it.
+ */
+export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skeletonOf(f.json.nodes), view: ViewOptions = {}): Frames {
   const rules = new Map(rig.rules.map((r) => [r.bone, r]));
+  const hv = rig.headView;
+  if (view.follow && hv) rules.set(CameraGroup, hv.rule);
   const rot = new Map([...f.rot].map(([k, v]) => [k, v.map((x) => [...x])]));
   const pos = new Map([...f.pos].map(([k, v]) => [k, v.map((x) => [...x])]));
   for (let i = 0; i < f.count; i++) {
@@ -105,6 +179,7 @@ export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skele
       if (rule) {
         lr = rule.rot ? qnorm(qmul(qconj(pr), qnorm(qmul(wr.get(rule.rot)!, rule.r!)))) : [...rule.heldRot];
         lp = rule.pos ? qrot(qconj(pr), sub(add(wp.get(rule.pos)!, qrot(wr.get(rule.pos)!, rule.p!)), pp)) : [...rule.heldPos];
+        if (n === CameraGroup && hv && view.look) ({ lr, lp } = lookTurn(hv, lr, lp, view.look(i)));
         if (!rot.has(n)) rot.set(n, Array.from({ length: f.count }, () => [0, 0, 0, 1]));
         if (!pos.has(n)) pos.set(n, Array.from({ length: f.count }, () => [0, 0, 0]));
         rot.get(n)![i] = lr;

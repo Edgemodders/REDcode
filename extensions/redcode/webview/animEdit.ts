@@ -6,6 +6,7 @@
 // The steps' shape, as anim-core's EditStep (packages/anim-core/src/edit.ts) has it: written out here, since edit.ts
 // carries Node types. The timeline's steps come from timeline.ts, which has none (docs/design/animation-timeline.md).
 import type { LayerSource, TimelineStep } from "../../../packages/anim-core/src/timeline";
+import type { HeadView } from "../../../packages/anim-core/src/controls";
 export type { LayerSource, TimelineStep };
 export type Ease = "linear" | "in" | "out" | "smooth" | "overshoot";
 export type BoneGroup = "leftHand" | "rightHand" | "leftFingers" | "rightFingers" | "leftArm" | "rightArm" | "head" | "upperBody" | "legs" | "all";
@@ -35,6 +36,8 @@ export interface EditInfo {
   ikBones: string[];
   feet: { contacts: { bone: string; from: number; to: number; slide: number }[]; suggestedPins: EditStep[] };
   others: string[];
+  /** PS4: on V's skeletons, the camera on the head as anim-core works it out on Apply. */
+  headView?: HeadView;
 }
 
 export interface EditApi {
@@ -82,7 +85,7 @@ const BoneGroupLabels: Record<string, string> = {
   all: "Whole body",
 };
 const Eases = ["smooth", "linear", "in", "out", "overshoot"];
-const TimelineKinds = new Set(["anim", "move", "blend", "track", "line", "end", "shot", "prop"]);
+const TimelineKinds = new Set(["anim", "move", "blend", "track", "line", "end", "shot", "prop", "view"]);
 const isTimeline = (s: EditStep): s is TimelineStep => TimelineKinds.has(s.step);
 const s2 = (t: number | undefined) => (typeof t === "number" ? `${t.toFixed(2)} s` : "?");
 
@@ -124,6 +127,8 @@ export function stepText(s: EditStep): string {
       return s.equip
         ? `Equip ${s.equip.replace(/^Items\./, "")} on ${(s.slot || "AttachmentSlots.WeaponRight").replace(/^AttachmentSlots\./, "")} at ${s2(s.at)}`
         : `Unequip ${(s.unequip || s.slot || "AttachmentSlots.WeaponRight").replace(/^AttachmentSlots\./, "")} at ${s2(s.at)}`;
+    case "view":
+      return `V's view${s.follow ? " on the head" : ""}${s.keys?.length ? `, ${s.keys.length} look key${s.keys.length === 1 ? "" : "s"}` : ""}`;
   }
 }
 

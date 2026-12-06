@@ -66,6 +66,8 @@ export interface TimelineHost {
 
 /** PS3's Props lane: a mark that puts an item in a slot (equip) or takes one out (unequip). */
 export type PropMark = Extract<TimelineStep, { step: "prop" }>;
+/** PS4's view: V's camera on the head, and its look keys. */
+export type ViewStep = Extract<TimelineStep, { step: "view" }>;
 
 /** searchClips' answer as it crosses to the page (src/clipIndex.ts ClipHit). */
 export interface ClipSearch {
@@ -138,6 +140,12 @@ export interface TimelinePanel {
   showShotLane(on: boolean): void;
   /** PS3: the Props lane's marks, by time: the view hangs each Equip's item on its slot's bone until the slot's next mark. */
   props(): PropMark[];
+  /** PS4: the View step as the timeline has it now (applied or not), or undefined. */
+  viewStep(): ViewStep | undefined;
+  /** PS4: the camera on the head (Head in the bar), one Undo. */
+  setViewFollow(on: boolean): void;
+  /** PS4: a View key at the time marker with this look, in place of one within a frame of it (one Undo). */
+  keyView(look: { yaw: number; pitch: number; roll?: number }): void;
   dispose(): void;
 }
 
@@ -153,7 +161,9 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r4 = (v: number[]) => v.map((x) => Math.round(x * 10000) / 10000);
 const s2 = (t: number) => `${t.toFixed(2)} s`;
 const isBlock = (s: EditStep): s is Block => s.step === "anim" || s.step === "move" || s.step === "blend";
-const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end", "shot", "prop"].includes(s.step);
+const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end", "shot", "prop", "view"].includes(s.step);
+const lookText = (k: { yaw?: number; pitch?: number; roll?: number }) =>
+  [k.pitch ? `${Math.abs(k.pitch).toFixed(0)}° ${k.pitch < 0 ? "down" : "up"}` : "", k.yaw ? `${Math.abs(k.yaw).toFixed(0)}° ${k.yaw > 0 ? "left" : "right"}` : "", k.roll ? `${k.roll.toFixed(0)}° tilt` : ""].filter(Boolean).join(", ") || "ahead";
 const shortItem = (item: string) => item.replace(/^Items\./, "");
 const shortSlot = (slot: string) => slot.replace(/^AttachmentSlots\./, "");
 /** A mark's slot: Equip's slot (the right hand when not given), or the slot Unequip empties. */
@@ -314,6 +324,15 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const hasPropLane = (list: EditStep[]) => list.some((s) => s.step === "prop");
   /** The mark the modder picked (its place in the step list), or -1. */
   let selProp = -1;
+  // ---- PS4's View lane: V's camera on the head (the step's follow) and look keys, worked out with V's control bones on Apply ----
+  const viewStepOf = (list: EditStep[]) => list.find((s): s is ViewStep => s.step === "view");
+  const hasViewLane = (list: EditStep[]) => {
+    const v = viewStepOf(list);
+    return !!v && (!!v.follow || !!v.keys?.length);
+  };
+  const viewSorted = (list: EditStep[]) => [...(viewStepOf(list)?.keys ?? [])].sort((a, b) => a.at - b.at);
+  /** The View lane's key the modder picked (its index by time), or -1. */
+  let selView = -1;
   /** What each slot holds just after t, from the marks: slot to item. */
   const heldAt = (list: EditStep[], t: number) => {
     const held = new Map<string, string>();
@@ -607,7 +626,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const steps = legacy(list);
     const shotRow = hasShotLane(list) ? 1 : 0;
     const propRow = hasPropLane(list) ? 1 : 0;
-    const rows = lanes.length + shotRow + propRow + (steps.length ? 1 : 0);
+    const viewRow = hasViewLane(list) ? 1 : 0;
+    const rows = lanes.length + shotRow + propRow + viewRow + (steps.length ? 1 : 0);
     const h = Ruler + LaneH * Math.max(1, rows) + 1;
     canvas.style.height = `${h}px`;
     const w = width();
@@ -723,9 +743,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         }
       });
     }
+    // The View lane: the look keys as diamonds, the picked one lit; its name says whether the camera is on the head.
+    if (viewRow) {
+      const top = Ruler + LaneH * (lanes.length + shotRow + propRow);
+      g.fillStyle = k.line;
+      g.fillRect(0, top + LaneH - 1, w, 1);
+      g.fillStyle = selView >= 0 ? k.accent : k.dim;
+      const keys = viewSorted(list);
+      g.fillText(`V's view${viewStepOf(list)?.follow ? ": on the head" : ""}${keys.length ? "" : " (in Eyes, drag to look and press Key View)"}`, 4, top + 10);
+      keys.forEach((key, i) => {
+        g.strokeStyle = g.fillStyle = i === selView ? k.accent : k.dim;
+        diamond(g, x(key.at), top + LaneH / 2 + 4, 5, true);
+      });
+      if (keys.length > 1) {
+        g.fillStyle = k.dim;
+        g.fillRect(x(keys[0].at), top + LaneH / 2 + 4, x(keys[keys.length - 1].at) - x(keys[0].at), 1);
+      }
+    }
     // The clip's other steps, run after the timeline: drawn as marks, changed in the Edit tab.
     if (steps.length) {
-      const top = Ruler + LaneH * (lanes.length + shotRow + propRow);
+      const top = Ruler + LaneH * (lanes.length + shotRow + propRow + viewRow);
       g.fillStyle = k.dim;
       g.fillText("Steps (after the timeline)", 4, top + 10);
       for (const { s, index } of steps) {
@@ -1858,6 +1895,44 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     commit(list.filter((_, i) => i !== index));
     host.say(`${markText(m)} at ${s2(m.at)} deleted (Undo puts it back)`, true);
   };
+  /** A View key out, by its place in time; the step goes when it has no keys left and is not on the head. */
+  const deleteViewKey = (sorted: number) => {
+    const list = working();
+    const v = viewStepOf(list);
+    const k = v ? viewSorted(list)[sorted] : undefined;
+    if (!v || !k) return;
+    v.keys = (v.keys ?? []).filter((x) => x.at !== k.at);
+    if (!v.keys.length) delete v.keys;
+    selView = -1;
+    commit(v.keys || v.follow ? list : list.filter((s) => s.step !== "view"));
+    host.say(`View key at ${s2(k.at)} deleted (${v.keys?.length ?? 0} left)`, true);
+  };
+  const setViewFollow = (on: boolean) => {
+    const list = working();
+    let v = viewStepOf(list);
+    if (!v) {
+      if (!on) return;
+      v = { step: "view" };
+      list.push(v);
+    }
+    if (on) v.follow = true;
+    else delete v.follow;
+    commit(v.follow || v.keys?.length ? list : list.filter((s) => s.step !== "view"));
+    host.say(on ? "V's view follows the head: a move on the head and neck turns it (Apply writes it into the clip)" : "V's view no longer follows the head", true);
+  };
+  /** The View lane's menu: its key's, the head switch, and the whole lane. */
+  const openViewMenu = (ev: MouseEvent, key: number) => {
+    const item = newMenu();
+    const v = viewStepOf(display());
+    item("Delete View Key", () => deleteViewKey(key), key < 0);
+    item(v?.follow ? "View Not on the Head" : "View on the Head", () => setViewFollow(!v?.follow));
+    item("Remove V's View Steps", () => {
+      selView = -1;
+      commit(working().filter((s) => s.step !== "view"));
+      host.say("V's view is back as the clip had it (Undo puts the steps back)", true);
+    }, !v);
+    placeMenu(ev);
+  };
   /** The Props lane's menu: at the time clicked, and the mark's own. */
   const openPropMenu = (ev: MouseEvent, index: number, t: number) => {
     const item = newMenu();
@@ -1976,7 +2051,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "step"; index: number }
     | { kind: "shot"; key: number }
     /** The Props lane: a mark (its place in the step list) or -1, and the time under the pointer. */
-    | { kind: "prop"; index: number; t: number };
+    | { kind: "prop"; index: number; t: number }
+    /** The View lane: a key (by time) or -1. */
+    | { kind: "view"; key: number };
   const hitAt = (px: number, py: number): Hit | null => {
     const list = display();
     const lanes = lanesOf(list);
@@ -2001,6 +2078,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       }
       return { kind: "prop", index: best, t: tAt(px) };
     }
+    const propRow = hasPropLane(list) ? 1 : 0;
+    if (li === lanes.length + shotRow + propRow && hasViewLane(list)) return { kind: "view", key: viewSorted(list).findIndex((k) => Math.abs(px - x(k.at)) < 7) };
     if (li >= lanes.length) {
       const t = tAt(px);
       const steps = legacy(list);
@@ -2047,6 +2126,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "shot"; key: number; x0: number; at0: number; list: EditStep[]; before: EditStep[] }
     /** A Props mark dragged in time (its place in the step list). */
     | { kind: "prop"; index: number; x0: number; at0: number; list: EditStep[]; before: EditStep[] }
+    /** A View key dragged in time (its index in the View step's own keys). */
+    | { kind: "view"; key: number; x0: number; at0: number; list: EditStep[]; before: EditStep[] }
     | null = null;
 
   canvas.addEventListener("contextmenu", (e) => {
@@ -2061,6 +2142,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       selProp = hit.index;
       redraw();
       openPropMenu(e, hit.index, hit.t);
+      return;
+    }
+    if (hit?.kind === "view") {
+      openViewMenu(e, hit.key);
       return;
     }
     if (!hit || !("track" in hit)) return;
@@ -2082,8 +2167,27 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (!hit) return;
     if (hit.kind !== "shot") selShot = -1;
     if (hit.kind !== "prop") selProp = -1;
+    if (hit.kind !== "view") selView = -1;
     canvas.setPointerCapture(e.pointerId);
     switch (hit.kind) {
+      case "view": {
+        // A key: picked, the time marker on it, and dragged in time; the lane elsewhere: the time marker there.
+        sel = null;
+        selView = hit.key;
+        if (hit.key < 0) {
+          host.seek(Math.max(0, snap(tAt(px), e.altKey)));
+          redraw();
+          break;
+        }
+        const list = working();
+        const keys = viewStepOf(list)!.keys!;
+        const k = viewSorted(list)[hit.key];
+        host.seek(k.at);
+        host.say(`View key ${hit.key + 1} of ${keys.length}, at ${s2(k.at)}: ${lookText(k)}. Drag it in time, Delete takes it out`, true);
+        drag = { kind: "view", key: keys.indexOf(keys.find((x) => x.at === k.at)!), x0: px, at0: k.at, list, before: clone(list) };
+        redraw();
+        break;
+      }
       case "prop": {
         // A mark: picked, the time marker on it, and dragged in time; the lane elsewhere: the time marker there.
         sel = null;
@@ -2238,6 +2342,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       schedule();
       return;
     }
+    if (drag.kind === "view") {
+      const keys = viewStepOf(drag.list)!.keys!;
+      const at = r3(Math.max(0, snap(drag.at0 + (px - drag.x0) * spp, e.altKey)));
+      keys[drag.key].at = at;
+      selView = [...keys].sort((a, b) => a.at - b.at).indexOf(keys[drag.key]);
+      host.setSteps(clone(drag.list));
+      host.seek(at);
+      draw();
+      return;
+    }
     if (drag.kind === "prop") {
       const m = drag.list[drag.index] as PropMark;
       m.at = r3(Math.max(0, snap(drag.at0 + (px - drag.x0) * spp, e.altKey)));
@@ -2353,6 +2467,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const at = shotStep(drag.list)?.keys[drag.key]?.at;
       if (at !== undefined && Math.abs(at - drag.at0) > 1e-6) host.say(`Shot key moved to ${s2(at)}`, true);
     }
+    if (drag?.kind === "view") {
+      const at = viewStepOf(drag.list)?.keys?.[drag.key]?.at;
+      if (at !== undefined && Math.abs(at - drag.at0) > 1e-6) host.say(`View key moved to ${s2(at)}`, true);
+    }
     if (drag?.kind === "prop") {
       const m = drag.list[drag.index] as PropMark | undefined;
       if (m && Math.abs(m.at - drag.at0) > 1e-6) host.say(`${markText(m)} moved to ${s2(m.at)}`, true);
@@ -2446,7 +2564,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (ctrl && e.key.toLowerCase() === "v") return run(paste);
     if (ctrl || e.altKey) return false;
     // Delete: the selected key, else the selected block, else the selected track (a click on an empty part of its lane).
-    if (e.key === "Delete" || e.key === "Backspace") return run(() => (selProp >= 0 && !sel ? deletePropMark(selProp) : selShot >= 0 && !sel ? deleteShotKey(selShot) : sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
+    if (e.key === "Delete" || e.key === "Backspace") return run(() => (selView >= 0 && !sel ? deleteViewKey(selView) : selProp >= 0 && !sel ? deletePropMark(selProp) : selShot >= 0 && !sel ? deleteShotKey(selShot) : sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
     if (e.key.toLowerCase() === "s") return run(split);
     if (e.key === "[" || e.key === "]") return run(() => toBoundary(e.key === "]" ? 1 : -1));
     if (e.key.toLowerCase() === "b") return run(playBlock);
@@ -2645,6 +2763,23 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     },
     key,
     props: () => propMarks(display()).map((m) => m.s),
+    viewStep: () => viewStepOf(display()),
+    setViewFollow,
+    keyView: (look) => {
+      const list = working();
+      const at = r3(Math.max(0, host.now()));
+      let v = viewStepOf(list);
+      if (!v) {
+        v = { step: "view" };
+        list.push(v);
+      }
+      const r1 = (x: number) => Math.round(x * 10) / 10;
+      const key = { at, yaw: r1(look.yaw), pitch: r1(look.pitch), ...(look.roll ? { roll: r1(look.roll) } : {}) };
+      v.keys = [...(v.keys ?? []).filter((k) => Math.abs(k.at - at) >= 1 / Fps - 1e-6), key].sort((a, b) => a.at - b.at);
+      selView = v.keys.findIndex((k) => k.at === at);
+      commit(list);
+      host.say(`View key at ${s2(at)}: ${lookText(key)} (${v.keys.length} in all). Eyes eases between them`, true);
+    },
     shotKeys: () => shotSorted(display()),
     keyShot: (camera) => {
       const list = working();

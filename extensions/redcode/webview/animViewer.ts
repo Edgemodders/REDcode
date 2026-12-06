@@ -11,11 +11,12 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
-import { editPanel, sourceName, type EditApi } from "./animEdit";
+import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
-import { rigProfile, type LayerSource } from "../../../packages/anim-core/src/timeline";
+import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
+import type { HeadView } from "../../../packages/anim-core/src/controls";
 
 /**
  * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
@@ -735,12 +736,60 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const eyeFrom = new THREE.Vector3();
   const eyeTo = new THREE.Vector3();
   /** Each frame in Eyes: the camera on the aim joint looking at the target joint, then the head shrunk out of the way. */
+  // PS4: the camera on the head and the View lane's look, as anim-core works them out on Apply (controls.ts): the
+  // group Torso_fppCamera_Control_GRP on the head at the learnt offset, a look turned about the eye. lookLive is a
+  // drag in Eyes not keyed yet.
+  const camGroup = objectNamed("Torso_fppCamera_Control_GRP");
+  const lookLive = { yaw: 0, pitch: 0 };
+  const gq = new THREE.Quaternion();
+  const hq = new THREE.Quaternion();
+  const tq = new THREE.Quaternion();
+  const tmpQ = new THREE.Quaternion();
+  const hp = new THREE.Vector3();
+  const axisV = new THREE.Vector3();
+  const vf = new THREE.Vector3();
+  const vu = new THREE.Vector3();
+  const D2R = Math.PI / 180;
+  /** The look's turn in the group's frame: yaw about its up, pitch about its right, roll about its forward. */
+  const lookQ = (hv: HeadView, l: { yaw: number; pitch: number; roll: number }, out: THREE.Quaternion) => {
+    out.setFromAxisAngle(axisV.fromArray(hv.up), l.yaw * D2R);
+    out.multiply(tmpQ.setFromAxisAngle(axisV.fromArray(hv.right), l.pitch * D2R));
+    return out.multiply(tmpQ.setFromAxisAngle(axisV.fromArray(hv.forward), l.roll * D2R));
+  };
+  const appliedView = () => editInfo?.steps.find((s): s is Extract<EditStep, { step: "view" }> => s.step === "view");
   const placeEyes = () => {
     if (!eyeAim || !eyeTarget) return;
     if (headBone) headBone.scale.copy(headKeep);
     animated.updateMatrixWorld(true);
     eyeAim.getWorldPosition(eyeFrom);
     eyeTarget.getWorldPosition(eyeTo);
+    const hv = editInfo?.headView;
+    const vs = timeline?.viewStep();
+    const t = action?.time ?? 0;
+    let rolled = false;
+    if (hv && camGroup && headBone && (vs || appliedView() || lookLive.yaw || lookLive.pitch)) {
+      // The group's world turn before the look: on the head (follow), else the group as the clip plays it with the
+      // applied look taken back out, so a look already in the clip is not turned twice.
+      if (vs?.follow) {
+        headBone.getWorldQuaternion(hq);
+        headBone.getWorldPosition(hp);
+        gq.copy(hq).multiply(tmpQ.fromArray(hv.rule.r!));
+        eyeFrom.copy(axisV.fromArray(hv.rule.p!).applyQuaternion(hq).add(hp)).add(vf.fromArray(hv.aim).applyQuaternion(gq));
+      } else {
+        camGroup.getWorldQuaternion(gq);
+        const was = appliedView();
+        if (was?.keys?.length) gq.multiply(lookQ(hv, viewLookAt(was.keys, t), tq).invert());
+      }
+      const now = viewLookAt(vs?.keys, t);
+      const look = { yaw: now.yaw + lookLive.yaw, pitch: now.pitch + lookLive.pitch, roll: now.roll };
+      gq.multiply(lookQ(hv, look, tq));
+      vf.fromArray(hv.forward).applyQuaternion(gq);
+      eyeTo.copy(eyeFrom).add(vf);
+      if (look.roll) {
+        rolled = true;
+        vu.fromArray(hv.up).applyQuaternion(gq);
+      }
+    }
     if (headBone) {
       headKeep.copy(headBone.scale);
       headBone.scale.setScalar(1e-4);
@@ -751,7 +800,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       camera.updateProjectionMatrix();
     }
     camera.position.copy(eyeFrom);
-    camera.up.set(0, 1, 0);
+    if (rolled) camera.up.copy(vu);
+    else camera.up.set(0, 1, 0);
     camera.lookAt(eyeTo);
   };
   /**
@@ -1550,6 +1600,45 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     keyShotButton.hidden = view !== "orbit";
     if (!viewPick.isConnected) bar.append(viewPick, fovBox);
     bar.append(keyShotButton);
+    // PS4: V's view on the head (Head) and look keys (Key View, in Eyes, after a drag to look), on V's skeletons.
+    if (editInfo?.headView && eyeAim && eyeTarget) {
+      const followButton = el("button", "", "Head") as HTMLButtonElement;
+      followButton.title = "V's first person view follows the head: a move on the head and neck turns the view (Apply writes it into the clip)";
+      followButton.addEventListener("click", () => timeline!.setViewFollow(!timeline!.viewStep()?.follow));
+      const keyViewButton = el("button", "", "Key View") as HTMLButtonElement;
+      keyViewButton.title = "In Eyes, drag in the view to look, then key that look at the time marker on the View lane (double-click the view to look ahead again)";
+      keyViewButton.addEventListener("click", () => {
+        const now = viewLookAt(timeline!.viewStep()?.keys, action?.time ?? 0);
+        timeline!.keyView({ yaw: now.yaw + lookLive.yaw, pitch: now.pitch + lookLive.pitch, roll: now.roll });
+        lookLive.yaw = 0;
+        lookLive.pitch = 0;
+      });
+      const showViewButtons = () => {
+        followButton.classList.toggle("on", !!timeline?.viewStep()?.follow);
+        keyViewButton.hidden = view !== "eyes";
+      };
+      timeline.onDraw(showViewButtons);
+      viewPick.addEventListener("change", showViewButtons);
+      showViewButtons();
+      bar.append(followButton, keyViewButton);
+      // A drag in Eyes looks around (not keyed until Key View); a double-click looks ahead again.
+      let lookFrom: { x: number; y: number } | null = null;
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        if (view === "eyes" && e.button === 0) lookFrom = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!lookFrom || view !== "eyes") return;
+        lookLive.yaw -= (e.clientX - lookFrom.x) * 0.15;
+        lookLive.pitch = Math.max(-89, Math.min(89, lookLive.pitch - (e.clientY - lookFrom.y) * 0.15));
+        lookFrom = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener("pointerup", () => (lookFrom = null));
+      renderer.domElement.addEventListener("dblclick", () => {
+        if (view !== "eyes") return;
+        lookLive.yaw = 0;
+        lookLive.pitch = 0;
+      });
+    }
     const timelineButton = el("button", "on", "Timeline");
     timelineButton.title = "Show the timeline under the view: the clip's blocks on tracks, its keys and blends";
     timelineButton.addEventListener("click", () => {

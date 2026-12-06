@@ -1268,6 +1268,32 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 
 **Not built yet:** Paste carrying a game clip's item events in the copied range; the item's materials (it is drawn plain grey); weapons made of parts.
 
+## V's view (PS4)
+
+Built 2026-12-06 ([design](design/animation-timeline.html), PS4's view as built). **Head** puts V's first person view on the head, so a move on the head and neck turns it. In Eyes, a drag looks around and **Key View** keys that look on a **V's view** lane. Apply writes both into the clip as keys on V's camera group.
+
+**Checks (2026-12-06):**
+- anim-core's `check:view` (`node scripts/check-view.mjs <REDbridge.exe> <game> <PhoneProbe>`) passes 10 of 10 against REDbridge 0.23.0 on `phone_ws_v`:
+  - On the head, the camera keeps its turn from the head on every frame, up to 41° against the chest.
+  - Without the step, the camera is as before.
+  - A pitch key of -60 turns the view 60.00° down about the eye, and is half way at the halfway time.
+- In Chrome on `phone_ws_v` (the harness over the real REDbridge):
+  - At 5 s Eyes looked level with nothing in view. With **Head** on it looked down at the hands on the phone.
+  - A drag up and **Key View** made "View key at 5.10 s: 15° up", a diamond on the lane, "V's view on the head, 1 look key" in the Edit tab, and a higher view.
+- The type checks, the build and the unit checks (101) pass. Not run in VS Code.
+
+By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; V1 to V6 need no game):
+
+| Step | Do | Expected |
+|---|---|---|
+| V1 | Eyes (80°), the time marker at about 5 s | The view is level: the hands and phone are below it, out of view. **Head** and **Key View** are in the bar |
+| V2 | **Look:** **Head** | Head lights; a **V's view: on the head** lane appears; the view now looks down at the hands. Question: "With Head on, V looks where her head looks: down at the phone at 5 s. Right?" (a picture before and after) |
+| V3 | **Look:** play from the start with Head on | The view moves with the head as she pulls the phone up and looks at it. Question: "The view follows the head smoothly, with no jumps or shaking. Right?" (a short recording, or three pictures at 2, 4 and 8 s) |
+| V4 | Drag up in the view a little, **Key View**; move the marker to 8 s, drag down, **Key View** | Two diamonds on the lane; the line under the view says each key's look ("15° up", "20° down"); played, the view eases from one look to the other on top of the head's move. A double-click in the view looks ahead again before a key |
+| V5 | Click a diamond, drag it, Delete, Ctrl+Z; right-click the lane, **View Not on the Head** | The line names the key, then where it went, then how many are left; Ctrl+Z brings it back. The lane's name loses "on the head" and the view goes back to the clip's own camera, with the looks on top |
+| V6 | **Head** on again, **Apply**, close and reopen the tab, Eyes | Apply rebuilds the clip; after the reopen, Eyes shows the same view as before Apply (the look is not doubled) |
+| V7 | In the game (the owner; the EDGEanim pack rebuilt and installed): play `phone_ws_v` on V | V's view looks down at the phone as her head does, and the keyed looks on top |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

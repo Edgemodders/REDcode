@@ -5,7 +5,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { applyEdits, framesOf, writeFrames, type EditReport, type EditStep } from "./edit";
-import type { LayerSource } from "./timeline";
+import { viewLookAt, type LayerSource, type TimelineStep } from "./timeline";
 import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
@@ -162,7 +162,11 @@ export async function controlRigFor(bridge: Bridge, cacheDir: string, rig: Rig):
   if (!rig.madeOn) return undefined;
   const file = await exportGame(bridge, cacheDir, rig.referenceSet, ".anims.glb", {}, "anims");
   const kept = `${file}.${rig.id}.controls.json`;
-  if (mtime(kept) > mtime(file)) return controlRigOf(fs.readFileSync(kept, "utf8"));
+  if (mtime(kept) > mtime(file)) {
+    const cached = controlRigOf(fs.readFileSync(kept, "utf8"));
+    // A rig learnt before PS4 has no camera-on-the-head rule: learnt again once.
+    if (cached.headView) return cached;
+  }
   const all = readGlb(fs.readFileSync(file));
   const names = (all.json.animations ?? []).map((a) => a.name ?? "").filter(Boolean);
   const clips = names.map((n) => framesOf(clipOf(file, n))).filter((f) => f.count > 1);
@@ -172,11 +176,19 @@ export async function controlRigFor(bridge: Bridge, cacheDir: string, rig: Rig):
   return controls;
 }
 
-/** A clip on a V rig with its control bones worked out from its body (a clip on an NPC rig as it is). */
-export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string): Promise<Buffer> {
+/**
+ * A clip on a V rig with its control bones worked out from its body (a clip on an NPC rig as it is). view: the
+ * steps' "view" step (PS4), the first person camera on the head and its looks.
+ */
+export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string, view?: ViewStep): Promise<Buffer> {
   const controls = await controlRigFor(bridge, cacheDir, rig);
-  return controls ? writeFrames(applyControlRig(framesOf(readGlb(glb)), controls), name) : glb;
+  if (!controls) return glb;
+  const f = framesOf(readGlb(glb));
+  const options = view ? { follow: !!view.follow, ...(view.keys?.length ? { look: (i: number) => viewLookAt(view.keys, i / f.fps) } : {}) } : {};
+  return writeFrames(applyControlRig(f, controls, undefined, options), name);
 }
+
+type ViewStep = Extract<TimelineStep, { step: "view" }>;
 
 /**
  * A motion fitted onto a rig (fit.ts) against the rig's reference clip; for V, with the control bones worked out,
@@ -530,7 +542,8 @@ export async function editClip(
   const edited0 = await applyEdits(readGlb(fs.readFileSync(baseFile)), steps, { layer, name: clip });
   const { report } = edited0;
   // On V, the steps moved the body: the control bones follow it again.
-  const whole = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip) : edited0.glb;
+  const view = steps.find((x): x is ViewStep => x.step === "view");
+  const whole = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip, view) : edited0.glb;
   // The loop (a block marked loop): the clip ends with that block, and the block is a clip of its own in the same set,
   // which a workspot repeats after this one. Nothing after it plays.
   const round = (s: number) => Math.round(s * 1000) / 1000;

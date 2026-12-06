@@ -101,7 +101,37 @@ export type TimelineStep =
    * slot), at a time. It changes no frame; written into the clip as the game's animAnimEvent_WorkspotItem events
    * (`clipEvents`, `writeClipEvents`), which a workspot plays, on V too.
    */
-  | { step: "prop"; at: number; equip?: string; slot?: string; unequip?: string; name?: string };
+  | { step: "prop"; at: number; equip?: string; slot?: string; unequip?: string; name?: string }
+  /**
+   * PS4's view for a clip on V: `follow` puts V's first person camera on the head (Torso_fppCamera_Control_GRP
+   * following Head, at the offset V's reference clip has), so a move on the head and neck turns the view; `keys` look
+   * further, in degrees from where the camera points (yaw: + to the left, pitch: + up, roll), easing between keys.
+   * Worked out with V's control bones (controls.ts) after the timeline; it changes no body bone.
+   */
+  | { step: "view"; follow?: boolean; keys?: ViewKey[] };
+
+/** One key of the View lane: a look in degrees from where the camera points, at a time. */
+export interface ViewKey {
+  at: number;
+  yaw?: number;
+  pitch?: number;
+  roll?: number;
+}
+
+/** The View lane's look at time t: smoothstep between keys, the first held before it and the last after it. */
+export function viewLookAt(keys: ViewKey[] | undefined, t: number): { yaw: number; pitch: number; roll: number } {
+  const ks = [...(keys ?? [])].sort((a, b) => a.at - b.at);
+  if (!ks.length) return { yaw: 0, pitch: 0, roll: 0 };
+  let i = ks.findIndex((k) => k.at > t);
+  if (i < 0) i = ks.length;
+  const a = ks[Math.max(0, i - 1)];
+  const b = ks[Math.min(ks.length - 1, i)];
+  const span = b.at - a.at;
+  const u0 = span > 1e-6 ? Math.min(1, Math.max(0, (t - a.at) / span)) : 0;
+  const u = u0 * u0 * (3 - 2 * u0);
+  const mix = (p?: number, q?: number) => (p ?? 0) + ((q ?? 0) - (p ?? 0)) * u;
+  return { yaw: mix(a.yaw, b.yaw), pitch: mix(a.pitch, b.pitch), roll: mix(a.roll, b.roll) };
+}
 
 /** One key of the Shot camera: where it stands and what it looks at (the view's axes, metres), and its field of view. */
 export interface ShotKey {
@@ -111,7 +141,7 @@ export interface ShotKey {
   fov?: number;
 }
 
-export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end", "shot", "prop"] as const;
+export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end", "shot", "prop", "view"] as const;
 export const isTimelineStep = (s: { step: string }): s is TimelineStep => (TimelineSteps as readonly string[]).includes(s.step);
 
 /** Where an animation block's (or a Layer's) motion comes from: a made clip in the project, a game clip, or a .glb on the same rig. */
