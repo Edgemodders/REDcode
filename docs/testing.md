@@ -1296,6 +1296,19 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; V1 to V6 n
 
 The EDGEanim pack was rebuilt from 0ba1e98 and installed in the game's REDnode apps folder on 2026-12-06, with the game closed. So G2, P8 and V7 can run in the game after their editor steps have been applied in REDcode.
 
+**P8 and V7 in the game (the owner, 2026-12-06).** This session prepared `phone_ws_v` in the owner's PhoneProbe project by script (scratch `prep-ps34.mjs`, as Apply does). It placed an Equip of `Items.crowd_cellphone` at 0.83 s and an Unequip at 9.47 s, at the same moments as the game clips inside it, and turned Head on.
+- **P8 passes:** the phone appears in V's hand.
+- **V7, the view on the head:** works, but not as wanted. "The head camera is moving around too much because it's attached to the head", which moves too much for a first person view in an NPC's clip. And it "doesn't look down, so it can't see the phone or V's arms".
+- **Then Head off,** with looks keyed: ahead at 0 s, 50° down from 1.5 s to 9 s, ahead again by 10.3 s. "It works much better now": the keyed look proves the concept.
+- **Learnt:**
+  - On an NPC's clip, a view fixed to the head sways too much. A follow amount with smoothing would take the head's big turns without its small moves (not built).
+  - The keyed look, on a view held to the chest, is the way for now.
+
+The owner's next steps for the phone scene, from this run:
+- Only the right hand brings the phone up close to the face.
+- The view closes in on the phone, so its UI is large and clear.
+- EDGEphone's content, without the window border, is drawn on the phone's screen.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
