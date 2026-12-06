@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
-| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Partly run**: RS1 to RS3 pass by script (EDGEweb, night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2 pass (EDGEweb by script). RS-R3 was as expected (EDGEweb by script, 2026-12-05) but for the status bar's words, which are fixed; retest RS-R4 |
+| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Passed by script** (EDGEweb): RS1 to RS3 (night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2; RS-R3 as expected but for the status bar's words, fixed; RS-R4 passes (2026-12-05) |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 and the retests CP-R1 to CP-R4 as expected by script (EDGEweb, 2026-12-04), the four findings fixed; the hand's look the owner's |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
 | [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; G-R1 as expected by script (EDGEweb, 2026-12-04), the looks the owner's |
@@ -2528,6 +2528,13 @@ The fixes passed the type check, build, unit checks (100) and the MCP build. Ret
 - After Restart REDbridge, the same single message. There was no "stopped (exit code …)" and no "started again".
 - **Different:** the status bar read "REDcode: bridge error", with the tooltip "Error: Pending response rejected since connection got disposed". The failed `bridge.info` call overwrote the exit handler's "failed to start".
 - Fixed 2026-12-06 (type check, build and unit checks only): once REDbridge has exited, that rejection only goes to the log. Retest RS-R4: as RS-R3; the status bar says "REDcode: bridge failed to start", with the .NET error in its tooltip.
+
+**RS-R4 by script, night of 2026-12-05** (EDGEweb's session, d015367, the same broken copy of 0.23.0): **passes.** At start, and again after Restart REDbridge:
+- one error with Install REDbridge and Show log;
+- the status bar "REDcode: bridge failed to start", its tooltip naming the .NET error and "Install it again, or rebuild it";
+- no "stopped (exit code …)" and no "started again".
+
+That completes RS1 to RS3 and their retests.
 
 ## Never run
 
