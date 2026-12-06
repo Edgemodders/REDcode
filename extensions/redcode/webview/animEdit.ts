@@ -82,7 +82,7 @@ const BoneGroupLabels: Record<string, string> = {
   all: "Whole body",
 };
 const Eases = ["smooth", "linear", "in", "out", "overshoot"];
-const TimelineKinds = new Set(["anim", "move", "blend", "track", "line", "end", "shot"]);
+const TimelineKinds = new Set(["anim", "move", "blend", "track", "line", "end", "shot", "prop"]);
 const isTimeline = (s: EditStep): s is TimelineStep => TimelineKinds.has(s.step);
 const s2 = (t: number | undefined) => (typeof t === "number" ? `${t.toFixed(2)} s` : "?");
 
@@ -120,6 +120,10 @@ export function stepText(s: EditStep): string {
       return `End at ${s2(s.at)}`;
     case "shot":
       return `Shot camera, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"} (for watching only)`;
+    case "prop":
+      return s.equip
+        ? `Equip ${s.equip.replace(/^Items\./, "")} on ${(s.slot || "AttachmentSlots.WeaponRight").replace(/^AttachmentSlots\./, "")} at ${s2(s.at)}`
+        : `Unequip ${(s.unequip || s.slot || "AttachmentSlots.WeaponRight").replace(/^AttachmentSlots\./, "")} at ${s2(s.at)}`;
   }
 }
 

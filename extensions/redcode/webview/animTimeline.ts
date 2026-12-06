@@ -60,7 +60,12 @@ export interface TimelineHost {
   clipSearch?(query: string): Promise<ClipSearch>;
   buildClipIndex?(): Promise<{ files: number; clips: number } | null>;
   openGameClip?(set: string, clip: string): Promise<unknown>;
+  /** PS3: an item and a slot for an Equip mark (null: closed). */
+  pickItem?(item?: string): Promise<{ item: string; slot: string } | null>;
 }
+
+/** PS3's Props lane: a mark that puts an item in a slot (equip) or takes one out (unequip). */
+export type PropMark = Extract<TimelineStep, { step: "prop" }>;
 
 /** searchClips' answer as it crosses to the page (src/clipIndex.ts ClipHit). */
 export interface ClipSearch {
@@ -131,6 +136,8 @@ export interface TimelinePanel {
   keyShot(camera: Omit<ShotKey, "at">): void;
   /** The Shot lane shown even with no keys (the view is in Shot), or only when there are keys. */
   showShotLane(on: boolean): void;
+  /** PS3: the Props lane's marks, by time: the view hangs each Equip's item on its slot's bone until the slot's next mark. */
+  props(): PropMark[];
   dispose(): void;
 }
 
@@ -146,7 +153,12 @@ const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r4 = (v: number[]) => v.map((x) => Math.round(x * 10000) / 10000);
 const s2 = (t: number) => `${t.toFixed(2)} s`;
 const isBlock = (s: EditStep): s is Block => s.step === "anim" || s.step === "move" || s.step === "blend";
-const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end", "shot"].includes(s.step);
+const isTimeline = (s: EditStep): s is TimelineStep => ["anim", "move", "blend", "track", "line", "end", "shot", "prop"].includes(s.step);
+const shortItem = (item: string) => item.replace(/^Items\./, "");
+const shortSlot = (slot: string) => slot.replace(/^AttachmentSlots\./, "");
+/** A mark's slot: Equip's slot (the right hand when not given), or the slot Unequip empties. */
+const markSlot = (m: PropMark) => (m.equip ? m.slot || "AttachmentSlots.WeaponRight" : m.unequip || m.slot || "AttachmentSlots.WeaponRight");
+const markText = (m: PropMark) => (m.equip ? `Equip ${shortItem(m.equip)} on ${shortSlot(markSlot(m))}` : `Unequip ${shortSlot(markSlot(m))}`);
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 function css(name: string, fallback: string): string {
@@ -290,6 +302,28 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   /** The Shot lane's key the modder picked (its index by time), or -1. */
   let selShot = -1;
   const shotSorted = (list: EditStep[]) => [...(shotStep(list)?.keys ?? [])].sort((a, b) => a.at - b.at);
+
+  // ---- PS3's Props lane: Equip and Unequip marks, under the Shot lane, written into the clip as the game's item
+  // events on Apply ----
+  /** The marks with their place in the step list, by time. */
+  const propMarks = (list: EditStep[]) =>
+    list
+      .map((s, index) => ({ s, index }))
+      .filter((x): x is { s: PropMark; index: number } => x.s.step === "prop")
+      .sort((a, b) => a.s.at - b.s.at);
+  const hasPropLane = (list: EditStep[]) => list.some((s) => s.step === "prop");
+  /** The mark the modder picked (its place in the step list), or -1. */
+  let selProp = -1;
+  /** What each slot holds just after t, from the marks: slot to item. */
+  const heldAt = (list: EditStep[], t: number) => {
+    const held = new Map<string, string>();
+    for (const { s } of propMarks(list)) {
+      if (s.at > t + 1e-6) break;
+      if (s.equip) held.set(markSlot(s), s.equip);
+      else held.delete(markSlot(s));
+    }
+    return held;
+  };
   const clipEnd = (list: EditStep[]) => endStep(list)?.at ?? Math.max(0, ...blocksOf(list).map((b) => endOf(b.s)));
 
   /** A change: the whole display list becomes the steps (the clip as made made real the first time), with an Undo. */
@@ -572,7 +606,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const lanes = lanesOf(list);
     const steps = legacy(list);
     const shotRow = hasShotLane(list) ? 1 : 0;
-    const rows = lanes.length + shotRow + (steps.length ? 1 : 0);
+    const propRow = hasPropLane(list) ? 1 : 0;
+    const rows = lanes.length + shotRow + propRow + (steps.length ? 1 : 0);
     const h = Ruler + LaneH * Math.max(1, rows) + 1;
     canvas.style.height = `${h}px`;
     const w = width();
@@ -646,9 +681,51 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         g.fillRect(x(keys[0].at), top + LaneH / 2 + 4, x(keys[keys.length - 1].at) - x(keys[0].at), 1);
       }
     }
+    // The Props lane: an Equip mark as a filled flag with the item's name, a bar while the slot holds it, an Unequip
+    // mark as a hollow flag.
+    if (propRow) {
+      const top = Ruler + LaneH * (lanes.length + shotRow);
+      g.fillStyle = k.line;
+      g.fillRect(0, top + LaneH - 1, w, 1);
+      g.fillStyle = selProp >= 0 ? k.accent : k.dim;
+      g.fillText("Props (the game's item events)", 4, top + 10);
+      const marks = propMarks(list);
+      const end = clipEnd(list);
+      marks.forEach(({ s, index }, i) => {
+        const chosen = index === selProp;
+        const x0 = x(s.at);
+        const mid = top + LaneH / 2 + 4;
+        g.strokeStyle = g.fillStyle = chosen ? k.accent : k.dim;
+        if (s.equip) {
+          // Held until the slot's next mark, else to the clip's end.
+          const next = marks.slice(i + 1).find((m) => markSlot(m.s) === markSlot(s));
+          const x1 = x(next ? next.s.at : end);
+          g.globalAlpha = chosen ? 0.5 : 0.25;
+          g.fillRect(x0, mid - 1, Math.max(0, x1 - x0), 3);
+          g.globalAlpha = 1;
+          g.beginPath();
+          g.moveTo(x0, mid - 7);
+          g.lineTo(x0 + 8, mid - 3);
+          g.lineTo(x0, mid + 1);
+          g.closePath();
+          g.fill();
+          g.fillRect(x0, mid - 7, 1.5, 13);
+          const name = `${shortItem(s.equip)} › ${shortSlot(markSlot(s))}`;
+          const room = Math.max(0, x1 - x0 - 14);
+          if (room > 30) g.fillText(fitText(g, room, [name, shortItem(s.equip)]), x0 + 11, mid + 3);
+        } else {
+          g.beginPath();
+          g.moveTo(x0 + 0.5, mid - 7);
+          g.lineTo(x0 + 8, mid - 3);
+          g.lineTo(x0 + 0.5, mid + 1);
+          g.stroke();
+          g.fillRect(x0, mid - 7, 1.5, 13);
+        }
+      });
+    }
     // The clip's other steps, run after the timeline: drawn as marks, changed in the Edit tab.
     if (steps.length) {
-      const top = Ruler + LaneH * (lanes.length + shotRow);
+      const top = Ruler + LaneH * (lanes.length + shotRow + propRow);
       g.fillStyle = k.dim;
       g.fillText("Steps (after the timeline)", 4, top + 10);
       for (const { s, index } of steps) {
@@ -1701,6 +1778,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item("Move Down", () => swapTracks(track, lanes[i + 1].track), i >= lanes.length - 1);
     item("Rename…", () => renameTrack(track));
     item("Add Blend Here", () => addBlend(host.now(), 0.5, track));
+    // PS3: the first mark opens the Props lane under the tracks.
+    if (host.pickItem) item("Equip an Item at the Marker…", () => void equipAt(host.now()));
     item("Remove Track", () => deleteTrack(track));
     placeMenu(ev);
   };
@@ -1743,6 +1822,54 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     selShot = -1;
     commit(shot.keys.length ? list : list.filter((s) => s.step !== "shot"));
     host.say(`Shot key at ${s2(k.at)} deleted (${shot.keys.length} left)`, true);
+  };
+  /** PS3: an Equip mark at t, its item and slot picked in VS Code (change: that mark's item and slot instead). */
+  const equipAt = async (t: number, change?: number) => {
+    if (!host.pickItem) return host.say("Items are picked through REDcode's host, which this page has not got");
+    const old = change !== undefined ? (display()[change] as PropMark | undefined) : undefined;
+    const picked = await host.pickItem(old?.equip);
+    if (!picked) return;
+    const list = working();
+    const at = r3(Math.max(0, t));
+    if (old && change !== undefined) {
+      const m = list[change] as PropMark;
+      m.equip = picked.item;
+      m.slot = picked.slot;
+      selProp = change;
+    } else {
+      list.push({ step: "prop", at, equip: picked.item, slot: picked.slot });
+      selProp = list.length - 1;
+    }
+    commit(list);
+    host.say(`Equip ${shortItem(picked.item)} on ${shortSlot(picked.slot)} at ${s2(old?.at ?? at)}: written into the clip as the game's item event on Apply`, true);
+  };
+  const unequipAt = (t: number, slot: string) => {
+    const list = working();
+    list.push({ step: "prop", at: r3(Math.max(0, t)), unequip: slot });
+    selProp = list.length - 1;
+    commit(list);
+    host.say(`Unequip ${shortSlot(slot)} at ${s2(t)}`, true);
+  };
+  const deletePropMark = (index: number) => {
+    const list = working();
+    const m = list[index] as PropMark | undefined;
+    if (!m || m.step !== "prop") return;
+    selProp = -1;
+    commit(list.filter((_, i) => i !== index));
+    host.say(`${markText(m)} at ${s2(m.at)} deleted (Undo puts it back)`, true);
+  };
+  /** The Props lane's menu: at the time clicked, and the mark's own. */
+  const openPropMenu = (ev: MouseEvent, index: number, t: number) => {
+    const item = newMenu();
+    const at = Math.max(0, snap(t, false));
+    item("Equip an Item Here…", () => void equipAt(at));
+    const held = heldAt(display(), at);
+    for (const [slot, what] of held) item(`Unequip ${shortSlot(slot)} Here (${shortItem(what)})`, () => unequipAt(at, slot));
+    if (!held.size) item("Unequip Here", () => undefined, true);
+    const m = index >= 0 ? (display()[index] as PropMark) : undefined;
+    item("Change the Item…", () => void equipAt(m!.at, index), !m?.equip);
+    item("Delete Mark", () => deletePropMark(index), !m);
+    placeMenu(ev);
   };
   const renameTrack = (track: number) => {
     const input = el("input") as HTMLInputElement;
@@ -1847,7 +1974,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "block"; index: number; part: "body" | "left" | "right"; track: number }
     | { kind: "key"; index: number; key: number; track: number }
     | { kind: "step"; index: number }
-    | { kind: "shot"; key: number };
+    | { kind: "shot"; key: number }
+    /** The Props lane: a mark (its place in the step list) or -1, and the time under the pointer. */
+    | { kind: "prop"; index: number; t: number };
   const hitAt = (px: number, py: number): Hit | null => {
     const list = display();
     const lanes = lanesOf(list);
@@ -1861,6 +1990,17 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     const li = laneAt(py);
     if (li === lanes.length && hasShotLane(list)) return { kind: "shot", key: shotSorted(list).findIndex((k) => Math.abs(px - x(k.at)) < 7) };
+    const shotRow = hasShotLane(list) ? 1 : 0;
+    if (li === lanes.length + shotRow && hasPropLane(list)) {
+      // The nearest mark within reach of its flag (which points right of its time).
+      let best = -1;
+      let bestD = 9;
+      for (const { s, index } of propMarks(list)) {
+        const d = Math.abs(px - (x(s.at) + 3));
+        if (d < bestD) [best, bestD] = [index, d];
+      }
+      return { kind: "prop", index: best, t: tAt(px) };
+    }
     if (li >= lanes.length) {
       const t = tAt(px);
       const steps = legacy(list);
@@ -1905,6 +2045,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "range"; t0: number }
     /** A Shot key dragged in time (its index in the Shot step's own keys). */
     | { kind: "shot"; key: number; x0: number; at0: number; list: EditStep[]; before: EditStep[] }
+    /** A Props mark dragged in time (its place in the step list). */
+    | { kind: "prop"; index: number; x0: number; at0: number; list: EditStep[]; before: EditStep[] }
     | null = null;
 
   canvas.addEventListener("contextmenu", (e) => {
@@ -1913,6 +2055,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const hit = hitAt(e.clientX - r.left, e.clientY - r.top);
     if (hit?.kind === "shot") {
       openShotMenu(e, hit.key);
+      return;
+    }
+    if (hit?.kind === "prop") {
+      selProp = hit.index;
+      redraw();
+      openPropMenu(e, hit.index, hit.t);
       return;
     }
     if (!hit || !("track" in hit)) return;
@@ -1933,8 +2081,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const hit = hitAt(px, py);
     if (!hit) return;
     if (hit.kind !== "shot") selShot = -1;
+    if (hit.kind !== "prop") selProp = -1;
     canvas.setPointerCapture(e.pointerId);
     switch (hit.kind) {
+      case "prop": {
+        // A mark: picked, the time marker on it, and dragged in time; the lane elsewhere: the time marker there.
+        sel = null;
+        selProp = hit.index;
+        if (hit.index < 0) {
+          host.seek(Math.max(0, snap(tAt(px), e.altKey)));
+          redraw();
+          break;
+        }
+        const list = working();
+        const m = list[hit.index] as PropMark;
+        host.seek(m.at);
+        host.say(`${markText(m)} at ${s2(m.at)}: drag it in time, Delete takes it out, right-click for more`, true);
+        drag = { kind: "prop", index: hit.index, x0: px, at0: m.at, list, before: clone(list) };
+        redraw();
+        break;
+      }
       case "ruler":
         if (e.shiftKey && host.setRange) {
           const t0 = Math.max(0, snap(tAt(px), e.altKey));
@@ -2072,6 +2238,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       schedule();
       return;
     }
+    if (drag.kind === "prop") {
+      const m = drag.list[drag.index] as PropMark;
+      m.at = r3(Math.max(0, snap(drag.at0 + (px - drag.x0) * spp, e.altKey)));
+      host.setSteps(clone(drag.list));
+      host.seek(m.at);
+      draw();
+      return;
+    }
     if (drag.kind === "shot") {
       const keys = shotStep(drag.list)!.keys;
       const at = r3(Math.max(0, snap(drag.at0 + (px - drag.x0) * spp, e.altKey)));
@@ -2179,6 +2353,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const at = shotStep(drag.list)?.keys[drag.key]?.at;
       if (at !== undefined && Math.abs(at - drag.at0) > 1e-6) host.say(`Shot key moved to ${s2(at)}`, true);
     }
+    if (drag?.kind === "prop") {
+      const m = drag.list[drag.index] as PropMark | undefined;
+      if (m && Math.abs(m.at - drag.at0) > 1e-6) host.say(`${markText(m)} moved to ${s2(m.at)}`, true);
+    }
     // One Undo for the whole drag: the list from before it.
     if (drag && drag.kind !== "scrub" && drag.kind !== "range" && JSON.stringify(drag.before) !== JSON.stringify(display())) {
       history.push(drag.before);
@@ -2268,7 +2446,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (ctrl && e.key.toLowerCase() === "v") return run(paste);
     if (ctrl || e.altKey) return false;
     // Delete: the selected key, else the selected block, else the selected track (a click on an empty part of its lane).
-    if (e.key === "Delete" || e.key === "Backspace") return run(() => (selShot >= 0 && !sel ? deleteShotKey(selShot) : sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
+    if (e.key === "Delete" || e.key === "Backspace") return run(() => (selProp >= 0 && !sel ? deletePropMark(selProp) : selShot >= 0 && !sel ? deleteShotKey(selShot) : sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
     if (e.key.toLowerCase() === "s") return run(split);
     if (e.key === "[" || e.key === "]") return run(() => toBoundary(e.key === "]" ? 1 : -1));
     if (e.key.toLowerCase() === "b") return run(playBlock);
@@ -2466,6 +2644,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       showStatus();
     },
     key,
+    props: () => propMarks(display()).map((m) => m.s),
     shotKeys: () => shotSorted(display()),
     keyShot: (camera) => {
       const list = working();

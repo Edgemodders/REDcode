@@ -21,7 +21,9 @@ import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, par
 import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
 import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, sectorsOver, texturedGlb, type SectorLoader, type SectorRef } from "../../../packages/world-view/src/host";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
-import { gameCacheReady, stampFolder } from "./exportCache";
+import { cachedExport, gameCacheReady, stampFolder } from "./exportCache";
+import { itemMesh } from "./itemMesh";
+import { pickItem } from "./itemPick";
 import { buildClipIndex, loadClipIndex, searchClips, type ClipIndex } from "./clipIndex";
 import { deskCopyGamePath, findEdgemat, mapsForWebview, openInEdgemat, type RenderedMaterial } from "./edgemat";
 import type { LipSync } from "./lipsync";
@@ -268,6 +270,8 @@ interface Request {
   id?: number;
   /** workspotBody: the body a workspot plays on next, by its id from the payload's bodies. */
   body?: string;
+  /** animsItemMesh: a TweakDB item (Items.crowd_cellphone); animsItemPick: the one the search starts from. */
+  item?: string;
   /** clipSearch: the rig of the page's own file, which ranks the clips that fit it first. */
   rig?: string;
   /** openGameClip: the game .anims set of a found clip (its name is clip). */
@@ -1186,6 +1190,21 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const index = await this.loadedClipIndex();
             if (!index) return reply(m.id, { missing: true, building: !!this.clipIndexBuild });
             return reply(m.id, searchClips(index, String(m.query ?? ""), typeof m.rig === "string" ? m.rig : undefined));
+          }
+          case "animsItemMesh": {
+            // PS3: the mesh an item shows in a slot (TweakDB, the factories, its .ent), exported plain for the view to
+            // hang on the slot's bone.
+            const bridge = this.requireBridge();
+            const found = await itemMesh(bridge, String(m.item ?? ""));
+            if ("why" in found) return reply(m.id, found);
+            const cache = path.join(this.textures.root.fsPath, "mesh");
+            const r = await cachedExport(bridge, cache, { gamePath: found.mesh }, ".glb", { meshMaterials: false }, "glTF");
+            return reply(m.id, { ...found, data: fs.readFileSync(r.file).toString("base64") });
+          }
+          case "animsItemPick": {
+            // PS3: Equip's item (a TweakDB item, searched as it is typed) and its slot (the item's own first).
+            const picked = await pickItem(this.requireBridge(), typeof m.item === "string" ? m.item : undefined);
+            return reply(m.id, picked ?? null);
           }
           case "clipIndexBuild": {
             const index = await this.buildClipIndex();

@@ -253,6 +253,12 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   for (const [bone, list] of end.frames.rot) for (let i = 0; i < list.length; i++) moved = Math.max(moved, core.angleBetween(list[i], shot.frames.rot.get(bone)[i]));
   check(shot.frames.count === end.frames.count && moved < 1e-4, `a Shot step changes no frame (${shot.frames.count} frames, ${moved.toExponential(1)}° apart)`);
   check(core.isTimelineStep({ step: "shot" }), "a Shot step is one of the timeline's, so applyEdits does not refuse it");
+  // PS3's Props marks: item events written after the import, nothing in the motion.
+  const props = run([baseBlock, moveA(), { step: "end", at: 3 }, { step: "prop", at: 0.5, equip: "Items.crowd_cellphone", slot: "AttachmentSlots.WeaponRight" }, { step: "prop", at: 2, unequip: "AttachmentSlots.WeaponRight" }]);
+  let movedP = 0;
+  for (const [bone, list] of end.frames.rot) for (let i = 0; i < list.length; i++) movedP = Math.max(movedP, core.angleBetween(list[i], props.frames.rot.get(bone)[i]));
+  check(props.frames.count === end.frames.count && movedP < 1e-4, `Props marks change no frame (${props.frames.count} frames, ${movedP.toExponential(1)}° apart)`);
+  check(core.isTimelineStep({ step: "prop" }), "a Props mark is one of the timeline's steps");
   // A step in the motion below, at a block's edge, is the motion's (found in the harness on 2026-11-25: a game
   // clip's pinky starting at once where a move without keys began).
   const stepped = clip(person, 4, (t) => ({ LeftHand: { r: qz(t >= 1.4 ? 20 : 0) } }));

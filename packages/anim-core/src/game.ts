@@ -9,6 +9,7 @@ import type { LayerSource } from "./timeline";
 import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
+import { propEvents, writeClipEvents, type ClipEvent } from "./events";
 import type { Uthana } from "./uthana";
 
 /** What anim-core needs of REDbridge: REDcode's BridgeClient has request; REDnode's kernel.bridge() has call. */
@@ -559,6 +560,16 @@ export async function editClip(
     // The set's raw .glb is the clip itself again, as without a loop (the import wrote the loop's there).
     fs.writeFileSync(path.join(project.rawDir, ...`${set}.glb`.split(BS)), glb);
     report.steps.push({ step: "loop", did: `${loopClip}: ${(loopTo - loopAt).toFixed(2)} s from ${loopAt.toFixed(2)} s, repeated after ${clip} in a workspot` });
+  }
+  // PS3: the Props lane's marks as the game's item events, in the clip up to its end and in its loop (a mark in the
+  // looping stretch then fires on each round).
+  if (steps.some((x) => x.step === "prop")) {
+    const fps = old.anim.fps || 30;
+    const byClip: Record<string, ClipEvent[]> = { [clip]: propEvents(steps, 0, report.seconds + 0.5 / fps) };
+    if (loopClip && loopAt !== undefined && loopTo !== undefined) byClip[loopClip] = propEvents(steps, loopAt, loopTo);
+    await writeClipEvents(bridge, path.join(project.archiveDir, ...set.split(BS)), byClip, fps);
+    const n = Object.values(byClip).reduce((a, b) => a + b.length, 0);
+    report.steps.push({ step: "prop", did: `${n} item ${n === 1 ? "event" : "events"} written into the clip` });
   }
   const edited = steps.length > 0;
   const anim: AnimRecord["anim"] = { ...old.anim, seconds: Math.round(report.seconds * 1000) / 1000, loop: steps.some((x) => x.step === "loop") };

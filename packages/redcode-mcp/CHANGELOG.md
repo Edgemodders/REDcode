@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+**New**
+
+- `anim_edit` takes a `prop` step: an item put in a slot (`equip`, `slot`) or a slot emptied (`unequip`) at a time, written into the clip as the game's item events, so a workspot that plays the clip puts the item in V's hand.
+
 **Changed**
 
 - `game_start` and `game_stop` now make Claude Code ask the player before every call, in every permission mode, auto included (the `anthropic/requiresUserInteraction` flag, https://github.com/Edgemodders/REDcode/issues/44). Before, only their descriptions asked the assistant to.

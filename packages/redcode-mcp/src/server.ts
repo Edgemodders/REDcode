@@ -457,6 +457,14 @@ const EditStepSchema = z.discriminatedUnion("step", [
     blendOut: z.number().optional(),
     weight: z.number().min(0).max(1).optional(),
   }),
+  z.object({
+    step: z.literal("prop"),
+    at: z.number().describe("Seconds: when the game puts the item in the slot, or takes it out."),
+    equip: z.string().optional().describe("A TweakDB item to put in the slot (Items.crowd_cellphone); leave out with unequip."),
+    slot: z.string().optional().describe("The slot for equip (AttachmentSlots.WeaponRight, the default; WeaponLeft for the other hand)."),
+    unequip: z.string().optional().describe("A slot to empty (AttachmentSlots.WeaponRight); leave out with equip."),
+    name: z.string().optional().describe("The event's name in the clip (item_on and item_off by default; the game's own are such as phone_on)."),
+  }),
 ]);
 
 /** A made clip's feet, for the assistant to see what to pin. */
@@ -491,7 +499,7 @@ tool("anim_edit_info", "A made clip's edits (REDcode's Animation Editor): its le
 });
 
 tool("anim_edit", "Edit a made clip (REDcode's Animation Editor) and import it again: set the whole list of steps, add one, or remove one by its index. The steps always run on the clip as it was made, in order (trim, loop, key, pin, layer), so any can be changed or removed later, and an empty list puts the clip as made back. " +
-  "key turns a bone (yaw, pitch, roll in degrees about the character) or moves a foot or hand (metres right, up, forward) at a time, keys on one bone easing between them; pin holds a foot or hand where it is over a time range (the leg or arm bends); layer lays another clip's motion on chosen bones or a group (a fist from another clip on the right hand, say); trim cuts the ends; loop makes the end flow into the start. " +
+  "key turns a bone (yaw, pitch, roll in degrees about the character) or moves a foot or hand (metres right, up, forward) at a time, keys on one bone easing between them; pin holds a foot or hand where it is over a time range (the leg or arm bends); layer lays another clip's motion on chosen bones or a group (a fist from another clip on the right hand, say); trim cuts the ends; loop makes the end flow into the start; prop puts an item in a slot (a phone in the right hand) or empties one at a time, written into the clip as the game's item events, which fire when a workspot plays the clip, on V too. " +
   "Free, changes the project's files (the clip's set, .glb and record; the clip as made is kept as <name>.base.glb). Answers what each step did, the new length, and the feet after.", {
   project: ProjectSchema,
   clip: z.string().describe("The made clip, by name."),

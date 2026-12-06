@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi } from "./animEdit";
@@ -94,6 +95,10 @@ export interface AnimsSource {
   buildClipIndex?(): Promise<{ files: number; clips: number } | null>;
   /** A game clip in its own tab, on its own rig's body. */
   openGameClip?(set: string, clip: string): Promise<unknown>;
+  /** PS3: an item and a slot for an Equip mark, picked in VS Code (null: closed). */
+  pickItem?(item?: string): Promise<{ item: string; slot: string } | null>;
+  /** PS3: the mesh an item shows (a .glb in base64, its place on the item's entity in the game's axes), or why none. */
+  itemMesh?(item: string): Promise<{ data: string; mesh: string; position: number[]; orientation: number[] } | { why: string }>;
   /** Why there is no body, or not the one asked for. */
   bodyNote?: string;
   /** Plays the root motion at first: the whole rig moves through the scene. */
@@ -780,6 +785,92 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     camera.up.set(0, 1, 0);
     camera.lookAt(shotTo);
   };
+
+  // ---- PS3: the Props lane's items, each hung on its slot's bone (AttachmentSlots.WeaponRight on the bone
+  // WeaponRight) from its Equip mark to the next mark on that slot. The mesh is the one the item's entity shows,
+  // exported plain; the game puts it at the slot with the component's own place on the entity. ----
+  /** Each item's mesh, loaded once: its scene, or why there is none. */
+  const itemScenes = new Map<string, Promise<THREE.Object3D | string>>();
+  /** What hangs on each slot's bone now: the item and its copy of the scene. */
+  const hung = new Map<string, { item: string; object: THREE.Object3D }>();
+  const itemsSaid = new Set<string>();
+  /** Loaded scenes (or why not), for the frames after; and the items asked for. */
+  const itemScenesReady = new Map<string, THREE.Object3D | string>();
+  const itemScenesAsked = new Set<string>();
+  const itemScene =(item: string): Promise<THREE.Object3D | string> => {
+    let p = itemScenes.get(item);
+    if (!p) {
+      p = (async () => {
+        if (!source.itemMesh) return "no item meshes here";
+        const r = await source.itemMesh(item);
+        if ("why" in r) return r.why;
+        const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
+        const scene = (await loader.parseAsync(bytes.buffer, "")).scene;
+        // The component's place on the item's entity, from the game's axes (Z up) to glTF's (Y up), as the mesh was.
+        const [x, y, z] = r.position;
+        const [qi, qj, qk, qr] = r.orientation;
+        scene.position.set(x, z, -y);
+        scene.quaternion.set(qi, qk, -qj, qr);
+        scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          mesh.material = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.55, metalness: 0.2 });
+        });
+        scene.name = `item:${item}`;
+        return scene;
+      })().catch((e: Error) => e.message);
+      itemScenes.set(item, p);
+    }
+    return p;
+  };
+  const placeItems = () => {
+    const marks = timeline?.props() ?? [];
+    const t = (action?.time ?? 0) + 1e-6;
+    // Per slot, the last mark at or before the time: an Equip hangs its item, an Unequip leaves the slot empty.
+    const want = new Map<string, string>();
+    for (const m of marks) {
+      if (m.at > t) break;
+      const slot = m.equip ? m.slot || "AttachmentSlots.WeaponRight" : m.unequip || m.slot;
+      if (!slot) continue;
+      if (m.equip) want.set(slot, m.equip);
+      else want.delete(slot);
+    }
+    for (const [slot, h] of hung) {
+      if (want.get(slot) === h.item) continue;
+      h.object.removeFromParent();
+      hung.delete(slot);
+    }
+    for (const [slot, item] of want) {
+      if (hung.has(slot)) continue;
+      const bone = objectNamed(slot.replace(/^AttachmentSlots\./, ""));
+      if (!bone) {
+        if (!itemsSaid.has(slot)) source.say?.(`This rig has no bone ${slot.replace(/^AttachmentSlots\./, "")}: ${item} is not shown`);
+        itemsSaid.add(slot);
+        continue;
+      }
+      const ready = itemScenesReady.get(item);
+      if (ready === undefined) {
+        // Loaded in the background; hung on a later frame.
+        if (!itemScenesAsked.has(item)) {
+          itemScenesAsked.add(item);
+          void itemScene(item).then((s) => {
+            itemScenesReady.set(item, s);
+            if (typeof s === "string" && !itemsSaid.has(item)) {
+              itemsSaid.add(item);
+              source.say?.(`${item} is not shown: ${s}`);
+            }
+          });
+        }
+        continue;
+      }
+      if (typeof ready === "string") continue;
+      // An item's mesh may be skinned to bones of its own: a plain clone would stay bound to the loaded scene's bones,
+      // which are not in the view, and draw at the origin (seen with the crowd's phone, 2026-12-06).
+      const object = cloneSkinned(ready);
+      bone.add(object);
+      hung.set(slot, { item, object });
+    }
+  };
   const viewPick = el("select", "animview") as HTMLSelectElement;
   viewPick.title =
     "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Shot: a camera of your own, keyed on the timeline's Shot lane (Key Shot in Orbit), for watching only";
@@ -1447,6 +1538,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         clipSearch: source.clipSearch,
         buildClipIndex: source.buildClipIndex,
         openGameClip: source.openGameClip,
+        pickItem: source.pickItem,
       }
     : undefined;
   if (timelineHost) {
@@ -2244,6 +2336,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       showTime();
     }
     if (deformer && deformOn) deformer.update();
+    placeItems();
     placeHandles();
     if (view === "eyes") placeEyes();
     else if (view === "shot") placeShot();

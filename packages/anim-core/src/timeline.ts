@@ -95,7 +95,13 @@ export type TimelineStep =
    * PS2's Shot: a camera of REDcode's own, keyed on its own lane, to watch the clip from outside. Kept in the record,
    * never written into the clip: it changes no frame.
    */
-  | { step: "shot"; keys: ShotKey[] };
+  | { step: "shot"; keys: ShotKey[] }
+  /**
+   * PS3's Props lane: an item put in a slot (equip, a TweakDB item, with slot) or taken out of one (unequip, the
+   * slot), at a time. It changes no frame; written into the clip as the game's animAnimEvent_WorkspotItem events
+   * (`clipEvents`, `writeClipEvents`), which a workspot plays, on V too.
+   */
+  | { step: "prop"; at: number; equip?: string; slot?: string; unequip?: string; name?: string };
 
 /** One key of the Shot camera: where it stands and what it looks at (the view's axes, metres), and its field of view. */
 export interface ShotKey {
@@ -105,7 +111,7 @@ export interface ShotKey {
   fov?: number;
 }
 
-export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end", "shot"] as const;
+export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end", "shot", "prop"] as const;
 export const isTimelineStep = (s: { step: string }): s is TimelineStep => (TimelineSteps as readonly string[]).includes(s.step);
 
 /** Where an animation block's (or a Layer's) motion comes from: a made clip in the project, a game clip, or a .glb on the same rig. */

@@ -563,6 +563,9 @@
         clipSearch: (query) => request("clipSearch", { query, rig: payload.rig }),
         buildClipIndex: () => request("clipIndexBuild", {}, false),
         openGameClip: (set, clip) => request("openGameClip", { set, clip }),
+        // PS3: an item for the Props lane (TweakDB and a slot, in VS Code's own list), and the mesh it shows.
+        pickItem: (item) => request("animsItemPick", { item }, false),
+        itemMesh: (item) => request("animsItemMesh", { item }, false),
         bodyNote: payload.bodyNote,
         rootMotion: !!payload.rootMotion,
         light: payload.light,

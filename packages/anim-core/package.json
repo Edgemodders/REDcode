@@ -42,6 +42,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "check:timeline": "node scripts/check-timeline.mjs",
     "check:draft": "node scripts/check-draft.mjs",
-    "check:hands": "node scripts/check-hand-poses.mjs"
+    "check:hands": "node scripts/check-hand-poses.mjs",
+    "check:events": "node scripts/check-events.mjs"
   }
 }

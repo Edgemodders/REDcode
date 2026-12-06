@@ -1241,6 +1241,31 @@ Seen on the way:
 | L-E3b | Eyes at 120°, a frame where V looks down, if the clip has one | The phone fills the middle of the view and the head never shows. Right? |
 | L-S2 | Shot, three frames: at the first key, midway, at the second | The camera moves smoothly from one key's view to the other, slow at both ends, with no jump. Right? |
 
+## Props (PS3)
+
+Built 2026-12-06 ([design](design/animation-timeline.html), PS3's Props lane as built). The timeline gets a **Props** lane of Equip and Unequip marks. They are written into the clip on Apply as the game's item events, and the 3D view hangs the item on its slot's bone between the marks.
+
+**Checks (2026-12-06):**
+- anim-core's `check:events` (`node scripts/check-events.mjs <REDbridge.exe> <game> <PhoneProbe>`) passes 14 of 14 against REDbridge 0.23.0. It reads `phone_v`'s two events, writes, rewrites and clears events on a copy of a set with its motion unchanged, and runs a real Apply (`editClip`) on a copy of the project: an Equip at frame 96, an Unequip at 270, and both marks kept in the record.
+- `check:timeline` passes 55 of 55: a mark changes no frame.
+- In Chrome on `phone_ws_v` (the harness over the real REDbridge; its item picker answered with the crowd's phone): Equip an Item at the Marker… made the lane and the mark, and the Edit tab listed it. The phone hung in V's hands at chest height after the mark, and showed at the bottom of the view in Eyes at 120°. A first try drew it at V's feet (a skinned copy bound to bones outside the view), fixed the same day.
+- The type checks, the build and the unit checks (101) pass. Not run in VS Code: the item picker is VS Code's own list.
+
+By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 to P7 need no game):
+
+| Step | Do | Expected |
+|---|---|---|
+| P1 | Put the time marker at about 3 s. Right-click a track, **Equip an Item at the Marker…**; type `cellphone`, pick `crowd_cellphone`; then the slot | The list fills as you type. The slot list has WeaponRight first ("the item's own"). A **Props** lane appears under the tracks with a flag at the marker, "crowd_cellphone › WeaponRight", and a bar to the end. The Edit tab lists "Equip crowd_cellphone on WeaponRight at …" |
+| P2 | **Look:** play from the start | No phone before the mark; from the mark on the phone is in V's right hand and moves with it. Question: "The phone sits in the hand the way a held phone would (not floating, not through the fingers). Right?" (a picture at the mark and one a second later) |
+| P3 | **Look:** Eyes at 120°, at a moment V holds the phone | The phone at the bottom of V's view. Question: "The phone shows where V's hands are, from V's own eyes. Right?" |
+| P4 | Right-click the Props lane near 9 s, **Unequip WeaponRight Here (crowd_cellphone)** | A hollow flag there; the bar ends at it, and the phone is gone after it in the view |
+| P5 | Click a flag, drag it in time, then Delete, then Ctrl+Z | The line under the view names the mark ("Equip crowd_cellphone on WeaponRight at 3.23 s: …"), then where it went, then that it was deleted; Ctrl+Z puts it back |
+| P6 | Right-click the Equip flag, **Change the Item…**, pick `crowd_shard_a` | The flag's name changes and the view shows a shard in the hand in place of the phone |
+| P7 | Change it back, **Apply**, then close and reopen the tab | Apply's report says "2 item events written into the clip". The marks are on the lane again after the reopen. In the CR2W editor's Tree of `phone_ws_v.anims`, `animations.0.events` holds two `animAnimEvent_WorkspotItem` events, the first with `workEquipItemToSlotAction` (`Items.crowd_cellphone`, `AttachmentSlots.WeaponRight`) |
+| P8 | In the game (the owner; the EDGEanim pack rebuilt and installed with the game closed): play `phone_ws_v` on V | The phone appears in V's hand at the Equip mark and goes at the Unequip mark |
+
+**Not built yet:** Paste carrying a game clip's item events in the copied range; the item's materials (it is drawn plain grey); weapons made of parts.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
