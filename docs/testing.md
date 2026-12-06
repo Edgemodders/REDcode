@@ -1294,6 +1294,8 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; V1 to V6 n
 | V6 | **Head** on again, **Apply**, close and reopen the tab, Eyes | Apply rebuilds the clip; after the reopen, Eyes shows the same view as before Apply (the look is not doubled) |
 | V7 | In the game (the owner; the EDGEanim pack rebuilt and installed): play `phone_ws_v` on V | V's view looks down at the phone as her head does, and the keyed looks on top |
 
+The EDGEanim pack was rebuilt from 0ba1e98 and installed in the game's REDnode apps folder on 2026-12-06, with the game closed. So G2, P8 and V7 can run in the game after their editor steps have been applied in REDcode.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
