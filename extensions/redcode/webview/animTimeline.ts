@@ -187,6 +187,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   let resultSeconds = info.seconds;
   /** The selected block (its place in the display list), and a key or a stretch of a move. */
   let sel: { index: number; key?: number; stretch?: number } | null = null;
+  /** A question in the bar waiting for an answer (Trim Left's Move to Start), shown in place of the bar until then. */
+  let question: (() => HTMLElement[]) | null = null;
   /** Play Block: the selected block's stretch, played round and round until stopped (the owner, 2026-12-05). */
   let loopBlock: { s: number; e: number } | null = null;
   let selLane: number | null = null;
@@ -234,6 +236,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
 
   /** A change: the whole display list becomes the steps (the clip as made made real the first time), with an Undo. */
   const commit = (next: EditStep[], keepHistory = true) => {
+    // Another change answers an open question (Trim Left's Move to Start) with no.
+    question = null;
     if (keepHistory) {
       history.push(clone(display()));
       if (history.length > 100) history.shift();
@@ -934,6 +938,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     (host.clipSearch ? find : set).focus();
   };
   const showBar = () => {
+    if (question) {
+      bar.replaceChildren(...question());
+      return;
+    }
     bar.replaceChildren();
     const list = display();
     const apply = button("Apply", "Rebuild the clip from the timeline and the steps; the clip as made is kept", () => host.apply(), host.dirty());
@@ -1191,12 +1199,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     redraw();
   };
   /** S: the selected block cut in two at the playhead; an animation block's second piece keeps its frames. */
-  const split = () => {
-    if (!sel) return;
-    const list = working();
-    const s = list[sel.index];
-    const t = snapFrame(host.now());
-    if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the playhead inside the selected block to split it");
+  /**
+   * A block cut in two at t, in place: it keeps the part before t and the part after is returned. An animation
+   * block's second part keeps its frames (from moves on); a move's keys go to the side they are on.
+   */
+  const cutBlock = (s: Block, t: number): Block => {
     const len = lengthOf(s);
     const a = r3(t - s.start);
     let second: Block;
@@ -1209,9 +1216,111 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       delete (second as Extract<Block, { step: "move" }>).ease;
     }
     s.length = a;
-    list.splice(sel.index + 1, 0, second);
+    return second;
+  };
+  const split = () => {
+    if (!sel) return;
+    const list = working();
+    const s = list[sel.index];
+    const t = snapFrame(host.now());
+    if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the playhead inside the selected block to split it");
+    list.splice(sel.index + 1, 0, cutBlock(s, t));
     sel = { index: sel.index + 1 };
     commit(list);
+  };
+
+  /**
+   * Trim Left and Trim Right (the owner, 2026-12-05): everything on these tracks before (or after) the time marker
+   * goes, a block the marker is inside cut there. On every track, Trim Right also brings the clip's end marker to it.
+   * After Trim Left, the bar asks whether what is left moves to the start.
+   */
+  const trim = (tracks: number[] | "all", side: "left" | "right") => {
+    const t = snapFrame(host.now());
+    const list = working();
+    const end = clipEnd(list);
+    if (side === "left" && t <= 1e-6) return host.say("Put the time marker after the clip's start to trim to its left");
+    if (side === "right" && t >= end - 1e-6) return host.say("Put the time marker before the clip's end to trim to its right");
+    const on = (track: number) => tracks === "all" || tracks.includes(track);
+    let changed = 0;
+    const out: EditStep[] = [];
+    for (const s of list) {
+      if (!isBlock(s) || !on(s.track)) {
+        out.push(s);
+        continue;
+      }
+      const a = s.start;
+      const z = endOf(s);
+      if (side === "left") {
+        if (z <= t + 1e-6) changed++;
+        else if (a >= t - 1e-6) out.push(s);
+        else {
+          out.push(cutBlock(s, t));
+          changed++;
+        }
+      } else if (a >= t - 1e-6) changed++;
+      else if (z <= t + 1e-6) out.push(s);
+      else {
+        cutBlock(s, t);
+        out.push(s);
+        changed++;
+      }
+    }
+    // Every track trimmed on the right: the clip ends at the marker.
+    if (side === "right" && tracks === "all") {
+      const e = endStep(out);
+      if (e) e.at = r3(t);
+    }
+    const where = tracks === "all" ? "every track" : tracks.length === 1 ? (lanesOf(list).find((l) => l.track === tracks[0])?.name || `track ${tracks[0]}`) : `${tracks.length} tracks`;
+    if (!changed && !(side === "right" && tracks === "all")) return host.say(`Nothing on ${where} is ${side === "left" ? "before" : "after"} the time marker`, true);
+    // A track left empty keeps its lane.
+    for (const l of lanesOf(list)) if (on(l.track)) keepTrack(out, l.track);
+    sel = null;
+    commit(tidyTrack(out));
+    host.say(`Trimmed ${where} ${side === "left" ? "before" : "after"} ${s2(t)}`, true);
+    if (side === "left") askToStart(tracks, t, where);
+  };
+  /** After Trim Left: the bar asks whether what is left on those tracks moves to the start, by the time trimmed. */
+  const askToStart = (tracks: number[] | "all", t: number, where: string) => {
+    const on = (track: number) => tracks === "all" || tracks.includes(track);
+    const move = () => {
+      const list = working();
+      for (const s of list) if (isBlock(s) && on(s.track)) s.start = r3(Math.max(0, s.start - t));
+      if (tracks === "all") {
+        const e = endStep(list);
+        if (e) e.at = r3(Math.max(0, e.at - t));
+      }
+      commit(list);
+      host.seek(0);
+      host.say(`Moved what is left on ${where} to the start`, true);
+    };
+    // Kept in the bar until answered or the next change: a redraw (the Edit tab's own, after the trim) shows it again.
+    question = () => [
+      label(`Move what is left on ${where} to the start, ${s2(t)} earlier?`),
+      button("Move to Start", "Everything left on the trimmed tracks moves earlier by the time trimmed, so it starts at 0 s (Undo puts it back)", () => {
+        question = null;
+        move();
+      }, true),
+      button("Leave It", "Keep it where it is", () => {
+        question = null;
+        showBar();
+      }),
+    ];
+    showBar();
+  };
+  /**
+   * Duplicate Track (the owner, 2026-12-05): a copy of a track and everything on it, just above it, turned off, so its
+   * blocks are kept aside while the original is cut, and can be turned on or copied back later.
+   */
+  const duplicateTrack = (track: number) => {
+    const list = working();
+    const lane = lanesOf(list).find((l) => l.track === track);
+    makeRoom(list, track + 1);
+    const copies = list.filter((s): s is Block => isBlock(s) && s.track === track).map((s) => ({ ...clone(s), track: track + 1 }) as Block);
+    list.push(...copies, { step: "track", track: track + 1, off: true, name: `${lane?.name || `Track ${track}`} (copy)` });
+    sel = null;
+    selLane = track + 1;
+    commit(list);
+    host.say(`Copied ${lane?.name || `track ${track}`} above it, turned off: tick its box to use it`, true);
   };
   const selectedBlock = (): Block | null => {
     const s = sel ? display()[sel.index] : undefined;
@@ -1346,6 +1455,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       item("Move Clip Down", () => moveClip(block, "down"));
       menu.append(el("div", "tlmenusep"));
     }
+    // Trim at the time marker (the owner, 2026-12-05): this track, or every track; a block under the marker is cut there.
+    const at = s2(snapFrame(host.now()));
+    item(`Trim Left (before ${at})`, () => trim([track], "left"));
+    item(`Trim Right (after ${at})`, () => trim([track], "right"));
+    item("Trim Left, All Tracks", () => trim("all", "left"));
+    item("Trim Right, All Tracks", () => trim("all", "right"));
+    menu.append(el("div", "tlmenusep"));
+    item("Duplicate Track", () => duplicateTrack(track));
     item("New Track Above", () => newTrack(track, "above"));
     item("New Track Below", () => newTrack(track, "below"));
     item("Only This Track", () => {

@@ -1103,6 +1103,16 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 | V-R4 | `]` and `[` with the timeline in focus | The time marker from block edge to block edge |
 | V-R5 | Hover a block | Its clip, set, track, times and stretch |
 
+**Trim and Duplicate Track** (the owner asked, 2026-12-05; built the same day): a track's right-click menu has **Trim Left** and **Trim Right** at the time marker (that track; a block under the marker is cut there, an animation block's second part keeping its frames), **Trim Left, All Tracks** and **Trim Right, All Tracks** (Trim Right on every track also brings the end marker to the time marker), and **Duplicate Track** (a copy of the track and its blocks just above it, turned off, named "… (copy)"). After a Trim Left the bar asks **Move to Start** or **Leave It**; Move to Start moves what is left on the trimmed tracks earlier by the time trimmed (a second Undo step). Found and fixed in the check: the question was wiped by the Edit tab's redraw straight after the trim; it now stays in the bar until answered or the next change. Checked in Chrome on `phone_ws_v` (the page only, nothing applied): Trim Left on Game clips at 5.50 s cut the tap to 5.50 s and left Joins as it was; Trim Left, All Tracks at 5.50 s, then Move to Start, put the tap at 0.00 to 1.60 s and everything after it 5.50 s earlier; Trim Right on Game clips at 3.00 s cut the idle at 3.00 s and took the exit out, Joins untouched; Duplicate Track put "Game clips (copy)" above it, off, with the same two blocks.
+
+| Retest | Do | Expected |
+|---|---|---|
+| T-R1 | The time marker inside a block, right-click its track, **Trim Left (before …)** | Everything on that track before the marker goes, the block cut at the marker; other tracks as they were; the bar asks Move to Start |
+| T-R2 | **Move to Start** | What is left on the track starts at 0 s; Ctrl+Z puts it back where it was, a second Ctrl+Z undoes the trim |
+| T-R3 | **Trim Right, All Tracks** | Everything after the marker goes on every track, and the clip ends at the marker |
+| T-R4 | **Duplicate Track**, cut the original, then tick the copy's box | The copy above it, off, keeps the uncut blocks; ticked, it plays over the original |
+| T-R5 | **Apply** | The clip rebuilds as the timeline shows it |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
