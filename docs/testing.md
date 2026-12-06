@@ -1113,6 +1113,21 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 | T-R4 | **Duplicate Track**, cut the original, then tick the copy's box | The copy above it, off, keeps the uncut blocks; ticked, it plays over the original |
 | T-R5 | **Apply** | The clip rebuilds as the timeline shows it |
 
+**Loop and Repeat on a clip** (the owner asked, 2026-12-05: a phone pulled out, then looked at while it lasts; an idle three times before walking on; built the same day). **Loop** on one animation block: REDcode plays up to its end, then it again and again, and what comes after it is dimmed. Apply cuts the clip at its end and writes the block as `<name>_loop` in the same `.anims`. The record keeps `anim.loopFrom` and `anim.loopClip`, and the EDGEanim pack's workspot writes the clip not looping, then its loop. **Repeat** n: the block spans n passes, written into the clip, and what starts at or after its end on every track moves along. Dragging a repeated block's right edge sets n; its left edge stays. Split and Trim cut only the pass under the marker. A looping clip takes no Repeat. A made clip's tab opens on the clip itself, not on its `_loop` (which comes first in the set).
+
+**Checks, passed 2026-12-05:**
+- anim-core's `check:timeline`, 48 of 48, with three new: each of three passes plays the same stretch (0.0000°); the last frame is the last pass's last frame (0.0000°); after the passes the base plays again.
+- Against REDbridge, into PhoneProbe as `phone_loop_v` (the pull-out, the idle marked loop, then the walk-off): 10.9 s without the loop. With it, the clip is cut at 7.33 s (the walk-off left out), and the set holds `phone_loop_v` (7.33 s) and `phone_loop_v_loop` (4.80 s, the idle).
+- In Chrome on `phone_loop_v` (the page only): played from 6.90 s, it reached 7.1 s and jumped back to 2.53 s, then went on round. Repeat 2 on the pull-out made it 0 to 5.07 s with a pass line, and moved the idle, its blend and the walk-off 2.53 s later, with no overlap.
+
+| Step | Do | Expected |
+|---|---|---|
+| L1 | On a made clip for V with the pull-out and the phone idle: select the idle, **Loop** (or right-click it, **Loop This Clip**) | ↻ on the idle, its stretch marked on the ruler, anything after it dimmed |
+| L2 | Play from the start | The pull-out once, then the idle again and again |
+| L3 | **Apply** | The clip rebuilds; its Animations tab lists the clip and `<name>_loop` |
+| L4 | Another clip: **Repeat** 3 on a block, then drag its right edge | ×3 on it, two pass lines; what came after it 2 passes later; the drag changes the count by whole passes |
+| G2 | In the game, EDGEanim (rebuilt and installed): play the looping clip on V | The pull-out once, then the idle on and on (REDnode's writer plays a clip that does not loop once, then the next: unverified in the game). If it stops or loops the whole clip instead, say so: the pack then jumps to the loop when the clip ends |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

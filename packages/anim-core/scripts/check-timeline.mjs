@@ -138,6 +138,17 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(landed < 0.01, `after the blend Clip C plays as it is (${landed.toFixed(4)}°)`);
 }
 
+// 5c. Repeat (the owner, 2026-12-05: an idle three times): one second of Clip C played three times spans 3 s, each pass
+// from the stretch's start again, the block's last frame on the last pass's end.
+{
+  const r = run([baseBlock, { step: "anim", track: 1, start: 0.5, length: 1, clip: C, repeat: 3 }]);
+  const at = (t, srcT) => core.angleBetween(r.frames.rot.get("RightArm")[Math.round(t * fps)], clipC.rot.get("RightArm")[Math.round(srcT * fps)]);
+  check(at(1.0, 0.5) < 0.01 && at(2.0, 0.5) < 0.01 && at(3.0, 0.5) < 0.01, `each pass plays the same stretch (${at(1.0, 0.5).toFixed(4)}°, ${at(2.0, 0.5).toFixed(4)}°, ${at(3.0, 0.5).toFixed(4)}°)`);
+  check(at(3.5 - 1 / fps, 1.0 - 1 / fps) < 0.01, `its last frame is the last pass's last frame (${at(3.5 - 1 / fps, 1.0 - 1 / fps).toFixed(4)}°)`);
+  const after = core.angleBetween(r.frames.rot.get("RightArm")[Math.round(3.6 * fps)], base.rot.get("RightArm")[Math.round(3.6 * fps)]);
+  check(after < 1e-4, `after 3 passes the base plays again (${after.toExponential(1)}°)`);
+}
+
 // 6. A blend before a move that starts with its own key, on its lane or on a lower track.
 {
   const b = moveB(2.5, 1, [{ at: 0, place: { up: 0.5 } }, { at: 1, place: { up: 0.4 } }]);

@@ -52,7 +52,30 @@ export type TimelineStep =
    * another clip on the same rig; `from` is where in that clip the block starts (a cut piece keeps its frames);
    * `bones` or `group` limit it. Its length is the clip's from `from` when left out.
    */
-  | { step: "anim"; track: number; start: number; length?: number; clip?: "base" | LayerSource; from?: number; bones?: string[]; group?: string; mode?: "replace" | "add"; weight?: number }
+  | {
+      step: "anim";
+      track: number;
+      start: number;
+      length?: number;
+      clip?: "base" | LayerSource;
+      from?: number;
+      bones?: string[];
+      group?: string;
+      mode?: "replace" | "add";
+      weight?: number;
+      /**
+       * The loop (the owner, 2026-12-05: a phone pulled out, then looked at for as long as it lasts): the clip plays up to
+       * this block's end, then this block repeats; nothing after it plays. One block at most. Apply cuts the clip at its
+       * end and writes the block as a clip of its own, `<name>_loop`, which a workspot repeats after the clip (editClip;
+       * the EDGEanim pack's workspot).
+       */
+      loop?: boolean;
+      /**
+       * Played this many times in a row (the owner, 2026-12-05: an idle three times before walking on). `length` is one
+       * pass; the block spans length × repeat. Written into the clip, so the game needs nothing more. Default 1.
+       */
+      repeat?: number;
+    }
   /** A move: keys posed by hand, each stretch between them with its transition (`ease`, one per key, or one for all). */
   | { step: "move"; track: number; start: number; length: number; on: MoveOn; keys: MoveKey[]; ease?: Transition | Transition[]; mode?: "replace" | "add"; weight?: number }
   /** A blend: from what shows through before it into what shows through after it. */
@@ -150,7 +173,8 @@ export interface TimelineResult {
   jumps: number[];
 }
 
-type Block = Extract<TimelineStep, { step: "anim" | "move" | "blend" }> & { id: number; s: number; e: number };
+/** A block as worked out: its frames s to e, and for an animation block one pass's length in seconds (repeat). */
+type Block = Extract<TimelineStep, { step: "anim" | "move" | "blend" }> & { id: number; s: number; e: number; pass?: number };
 
 /** What a move works out once, at its first frame. */
 interface MoveStart {
@@ -201,7 +225,9 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       length = (src.count - 1) / src.fps - (s.from ?? 0);
     }
     if (!(length! > 0)) throw new Error(`${s.step} on track ${s.track} at ${s.start} s: its length must be above 0`);
-    blocks.push({ ...s, length: length!, id, s: frameOf(s.start), e: frameOf(s.start + length!) } as Block);
+    // A repeated animation block spans its pass that many times; its frames go round each pass (animOn).
+    const times = s.step === "anim" ? Math.max(1, Math.round(s.repeat ?? 1)) : 1;
+    blocks.push({ ...s, length: length! * times, pass: length!, id, s: frameOf(s.start), e: frameOf(s.start + length! * times) } as Block);
   });
   const end = tl.find((s): s is Extract<TimelineStep, { step: "end" }> => s.step === "end");
   const seconds = end ? end.at : blocks.length ? Math.max(...blocks.map((b) => b.start + b.length!)) : (base.count - 1) / fps;
@@ -249,7 +275,12 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
   const animOn = (b: Extract<Block, { step: "anim" }>, i: number, below: Pose): Pose => {
     const src = sourceOf(b.clip);
     const from = Math.round((b.from ?? 0) * src.fps);
-    const j = from + Math.round(((i - b.s) / fps) * src.fps);
+    // Repeated: each pass starts the stretch again.
+    // Only into a next pass: the block's last frame stays on its last pass's end, as an unrepeated block's does.
+    const passFrames = Math.max(1, Math.round((b.pass ?? b.length ?? 0) * fps));
+    const passes = Math.max(1, Math.round((b.length ?? 0) / (b.pass ?? b.length ?? 1)));
+    const k = i - b.s;
+    const j = from + Math.round(((k - Math.min(Math.floor(k / passFrames), passes - 1) * passFrames) / fps) * src.fps);
     const { rot: keyedRot, pos: keyedPos } = keyedSets(src);
     const bones = bonesFor(b, [...keyedRot, ...keyedPos].filter((n, x, a) => a.indexOf(n) === x));
     const at = poseAt(src, j);

@@ -107,7 +107,7 @@ export function stepText(s: EditStep): string {
     }
     // The timeline's steps (docs/design/animation-timeline.md): shown here as lines, changed on the timeline.
     case "anim":
-      return `Animation ${s.clip && s.clip !== "base" ? sourceName(s.clip) : "as made"} on track ${s.track}, ${s2(s.start)}${s.length !== undefined ? `–${s2(s.start + s.length)}` : ""}${s.from ? ` (from ${s2(s.from)})` : ""}`;
+      return `Animation ${s.clip && s.clip !== "base" ? sourceName(s.clip) : "as made"} on track ${s.track}, ${s2(s.start)}${s.length !== undefined ? `–${s2(s.start + s.length * Math.max(1, s.repeat ?? 1))}` : ""}${s.from ? ` (from ${s2(s.from)})` : ""}${(s.repeat ?? 1) > 1 ? `, ×${s.repeat}` : ""}${s.loop ? ", loops" : ""}`;
     case "move":
       return `Move ${moveOnText(s.on)} on track ${s.track}, ${s2(s.start)}–${s2(s.start + s.length)}, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"}`;
     case "blend":

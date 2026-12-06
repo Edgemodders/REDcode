@@ -209,7 +209,9 @@ export async function applyEdits(clip: Glb, steps: EditStep[], options: EditOpti
   // pins last so a pin holds a foot whatever a block does.
   const timeline = steps.filter(isTimelineStep);
   let rest = steps.filter((s) => !isTimelineStep(s));
-  if (timeline.length) {
+  // Marks alone (a loop mark, a track's name) change no frame: the timeline is worked out only with a block on it,
+  // where with none it would show the rest pose.
+  if (timeline.some((s) => s.step === "anim" || s.step === "move" || s.step === "blend")) {
     const read = new Map<string, Frames>();
     for (const s of timeline) {
       if (s.step !== "anim" || s.clip === undefined || s.clip === "base") continue;

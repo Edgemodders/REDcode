@@ -279,7 +279,18 @@ export interface AnimRecord {
   /** Made once, kept for good: EDGEdirector's clips name the animation by it. */
   id: string;
   name: string;
-  anim: { rig: string; seconds: number; fps: number; rootMotion: boolean; loop: boolean; name: string };
+  anim: {
+    rig: string;
+    seconds: number;
+    fps: number;
+    rootMotion: boolean;
+    loop: boolean;
+    name: string;
+    /** Loop from here (the timeline's loopFrom): the clip plays once, then loopClip, the clip from loopFrom on, repeats. */
+    loopFrom?: number;
+    /** The clip of the same set that repeats after this one, `<name>_loop`. */
+    loopClip?: string;
+  };
   /** Which tool made it, and from what (REDcode's own fields; readers skip what they do not know). */
   madeBy?: string;
   made?: string;
@@ -518,11 +529,43 @@ export async function editClip(
   const edited0 = await applyEdits(readGlb(fs.readFileSync(baseFile)), steps, { layer, name: clip });
   const { report } = edited0;
   // On V, the steps moved the body: the control bones follow it again.
-  const glb = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip) : edited0.glb;
+  const whole = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip) : edited0.glb;
+  // The loop (a block marked loop): the clip ends with that block, and the block is a clip of its own in the same set,
+  // which a workspot repeats after this one. Nothing after it plays.
+  const round = (s: number) => Math.round(s * 1000) / 1000;
+  const marked = steps.find((x): x is Extract<EditStep, { step: "anim" }> => x.step === "anim" && !!x.loop);
+  let loopAt: number | undefined;
+  let loopTo: number | undefined;
+  if (marked) {
+    const a = Math.max(0, marked.start);
+    // One pass: a looping clip repeats on its own, so a repeat count on it does not matter.
+    const z = Math.min(report.seconds, marked.length !== undefined ? marked.start + marked.length : report.seconds);
+    if (z - a >= 2 / 30) [loopAt, loopTo] = [round(a), round(z)];
+  }
+  const loopClip = loopAt !== undefined ? `${clip}_loop` : undefined;
+  let glb = whole;
+  if (loopTo !== undefined && loopTo < report.seconds - 0.5 / 30) {
+    const cut = await applyEdits(readGlb(whole), [{ step: "trim", to: loopTo }], { name: clip });
+    glb = cut.glb;
+    report.steps.push({ step: "loop", did: `the clip ends with its loop at ${loopTo.toFixed(2)} s; what came after it is left out` });
+    report.seconds = cut.report.seconds;
+    report.frames = cut.report.frames;
+  }
   fs.rmSync(path.join(project.archiveDir, ...set.split(BS)), { force: true });
   const r = await importClip(bridge, project, set, clip, glb, { rig: rig.rig });
+  if (loopAt !== undefined && loopTo !== undefined && loopClip) {
+    const tail = await applyEdits(readGlb(whole), [{ step: "trim", from: loopAt, to: loopTo }], { name: loopClip });
+    await importClip(bridge, project, set, loopClip, tail.glb, { rig: rig.rig });
+    // The set's raw .glb is the clip itself again, as without a loop (the import wrote the loop's there).
+    fs.writeFileSync(path.join(project.rawDir, ...`${set}.glb`.split(BS)), glb);
+    report.steps.push({ step: "loop", did: `${loopClip}: ${(loopTo - loopAt).toFixed(2)} s from ${loopAt.toFixed(2)} s, repeated after ${clip} in a workspot` });
+  }
   const edited = steps.length > 0;
-  const record: AnimRecord = { ...old, anim: { ...old.anim, seconds: Math.round(report.seconds * 1000) / 1000, loop: steps.some((x) => x.step === "loop") } };
+  const anim: AnimRecord["anim"] = { ...old.anim, seconds: Math.round(report.seconds * 1000) / 1000, loop: steps.some((x) => x.step === "loop") };
+  delete anim.loopFrom;
+  delete anim.loopClip;
+  if (loopAt !== undefined && loopClip) Object.assign(anim, { loopFrom: loopAt, loopClip });
+  const record: AnimRecord = { ...old, anim };
   // Applied: the steps waiting for Apply are the clip's now (or were put aside by an Undo or Redo).
   delete record.draft;
   if (edited) {

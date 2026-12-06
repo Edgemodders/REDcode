@@ -4,6 +4,10 @@ What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, 
 
 ## Unreleased
 
+**New**
+
+- A clip with a looping part (REDcode's timeline, **Loop** on one of its clips) plays as it does in REDcode: the clip once, then that part over and over.
+
 **Fixed**
 
 - Closing REDcode's window no longer empties **Custom animations**: with no REDcode project open, the pack keeps using the last REDcode project it made clips in, and its line says so.

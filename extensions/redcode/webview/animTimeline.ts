@@ -189,6 +189,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   let sel: { index: number; key?: number; stretch?: number } | null = null;
   /** A question in the bar waiting for an answer (Trim Left's Move to Start), shown in place of the bar until then. */
   let question: (() => HTMLElement[]) | null = null;
+  /** The note that a repeated clip keeps its start, said once. */
+  let repeatNoted = false;
   /** Play Block: the selected block's stretch, played round and round until stopped (the owner, 2026-12-05). */
   let loopBlock: { s: number; e: number } | null = null;
   let selLane: number | null = null;
@@ -214,10 +216,46 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     return [{ step: "anim", track, start: 0, length: r3(baseSeconds), clip: "base" }, ...steps];
   };
   const blocksOf = (list: EditStep[]) => list.map((s, index) => ({ s, index })).filter((x): x is { s: Block; index: number } => isBlock(x.s));
-  const lengthOf = (b: Block): number => {
+  /** One pass of a block: its length, or for an animation block with none, the rest of its clip. */
+  const passOf = (b: Block): number => {
     if (b.step !== "anim" || b.length !== undefined) return b.length ?? 0;
     const f = b.clip && b.clip !== "base" ? sources.get(JSON.stringify(b.clip)) : base;
     return f ? (f.count - 1) / f.fps - (b.from ?? 0) : 1;
+  };
+  /** How many times an animation block plays in a row (Repeat, the owner, 2026-12-05); 1 for anything else. */
+  const timesOf = (b: Block): number => (b.step === "anim" ? Math.max(1, Math.round(b.repeat ?? 1)) : 1);
+  /** The time a block spans: one pass, times its repeat. */
+  const lengthOf = (b: Block): number => passOf(b) * timesOf(b);
+  /**
+   * Repeat set on an animation block (the owner, 2026-12-05: an idle three times, then walking on): what starts at or
+   * after its old end, on every track (its joins, the next clips, the end marker), moves by the time it gained or lost.
+   */
+  const setRepeat = (list: EditStep[], index: number, n: number) => {
+    const s = list[index];
+    if (!s || !isBlock(s) || s.step !== "anim") return;
+    const oldEnd = endOf(s);
+    if (n > 1) s.repeat = n;
+    else delete s.repeat;
+    const by = r3(endOf(s) - oldEnd);
+    if (Math.abs(by) < 1e-6) return;
+    list.forEach((x, i) => {
+      if (i !== index && isBlock(x) && x.start >= oldEnd - 1e-3) x.start = r3(Math.max(0, x.start + by));
+    });
+    const e = endStep(list);
+    if (e && e.at >= oldEnd - 1e-3) e.at = r3(Math.max(0, e.at + by));
+  };
+  /** A repeated block as one block per pass, back to back (before a cut inside it). */
+  const unroll = (b: Block): Block[] => {
+    const n = timesOf(b);
+    if (n <= 1) return [b];
+    const pass = passOf(b);
+    return Array.from({ length: n }, (_, i) => {
+      const c = clone(b) as Extract<Block, { step: "anim" }>;
+      delete c.repeat;
+      c.start = r3(b.start + i * pass);
+      c.length = r3(pass);
+      return c;
+    });
   };
   const endOf = (b: Block) => b.start + lengthOf(b);
   const lanesOf = (list: EditStep[]): Lane[] => {
@@ -401,9 +439,33 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     loopBlock = r;
     host.seek(r.s, true);
   };
+  /** The looping clip (the owner, 2026-12-05): the animation block marked loop, its start and end; none when no block is. */
+  const loopOf = (list: EditStep[]): { index: number; s: number; e: number } | null => {
+    const b = blocksOf(list).find((x) => x.s.step === "anim" && x.s.loop);
+    return b ? { index: b.index, s: b.s.start, e: endOf(b.s) } : null;
+  };
+  /** Loop This Clip on or off: one block loops at most, so marking one takes the mark off any other. */
+  const toggleLoop = (index: number) => {
+    const list = working();
+    const s = list[index];
+    if (!s || !isBlock(s) || s.step !== "anim") return;
+    const on = !s.loop;
+    for (const { s: b } of blocksOf(list)) if (b.step === "anim") delete b.loop;
+    // A looping clip repeats anyway: one pass of it is what loops.
+    if (on) {
+      s.loop = true;
+      delete s.repeat;
+    }
+    sel = { index };
+    commit(list);
+    host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The clip as made"} loops: the animation plays up to its end, then it repeats; nothing after it plays` : "No clip loops", true);
+  };
+  /** The time at the last frame: a jump from near the end back to near the start is the view looping round. */
+  let lastNow = 0;
+  let lastPlaying = false;
   /** Each frame while Play Block runs: past the block's end (or before its start, the clip having looped), back to its start. */
   const keepLoop = () => {
-    if (!loopBlock) return;
+    if (!loopBlock) return keepClipLoop();
     const t = host.now();
     if (!host.playing()) {
       // The view stopped at the clip's end (its Loop off), the last block playing: round again. Paused elsewhere, it stays.
@@ -414,6 +476,29 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       return;
     }
     if (t >= loopBlock.e - 0.5 / Fps || t < loopBlock.s - 1e-3) host.seek(loopBlock.s, true);
+  };
+  /**
+   * The looping clip while the whole animation plays: past its end, back to its start, as the game plays the clip and
+   * then its loop. The view's own Loop wrapping to 0 from there, or stopping at the end, goes back to it too.
+   */
+  const keepClipLoop = () => {
+    const lp = loopOf(display());
+    const t = host.now();
+    const was = lastNow;
+    const wasPlaying = lastPlaying;
+    lastNow = t;
+    lastPlaying = host.playing();
+    if (!lp) return;
+    if (!host.playing()) {
+      // Only playback that ran into the end goes round: a paused scrub to there stays paused.
+      if (wasPlaying && t >= lp.e - 1 / Fps && t <= lp.e + 2 / Fps) {
+        host.seek(lp.s, true);
+        host.togglePlay();
+      }
+      return;
+    }
+    const wrapped = was >= lp.e - 3 / Fps && t < was - 0.5;
+    if ((t >= lp.e - 1.5 / Fps && t < lp.e + 1) || wrapped) host.seek(lp.s, true);
   };
   /** The tooltip for what is under the pointer. */
   const tipFor = (hit: ReturnType<typeof hitAt>): string => {
@@ -434,7 +519,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         src ? sourceName(src) : "The clip as made",
         src && "game" in src ? src.game.set : src && "made" in src ? `The made clip ${src.made}` : src && "file" in src ? src.file : "",
         where,
-        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + lengthOf(s))}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} bones` : s.group ? `, on ${s.group}` : ""}`,
+        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? ", then loops: nothing after it plays" : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} bones` : s.group ? `, on ${s.group}` : ""}`,
         twins > 1 ? `${twins} blocks play this clip: with one selected, the others are outlined` : "",
         "Click to select it; Play Block plays it alone; [ and ] go to the block edges",
       ].filter(Boolean).join("\n");
@@ -499,6 +584,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillRect(x(loopBlock.s), 0, x(loopBlock.e) - x(loopBlock.s), h);
       g.globalAlpha = 1;
     }
+    const lp = loopOf(list);
     lanes.forEach((lane, i) => {
       const top = Ruler + LaneH * i;
       if (lane.track === selLane) {
@@ -515,6 +601,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillStyle = lane.track === selLane ? k.accent : k.dim;
       g.fillText(lane.name || `Track ${lane.track}`, 4, top + 10);
     });
+    // After the looping clip nothing plays: dimmed on every lane.
+    if (lp && x(lp.e) < w) {
+      g.fillStyle = "rgba(0,0,0,.45)";
+      g.fillRect(Math.max(0, x(lp.e)), Ruler, w, LaneH * lanes.length);
+    }
     // The clip's other steps, run after the timeline: drawn as marks, changed in the Edit tab.
     if (steps.length) {
       const top = Ruler + LaneH * lanes.length;
@@ -568,6 +659,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (1 / Fps / spp > 6) for (let f = Math.ceil(left * Fps); x(f / Fps) < w; f++) g.fillRect(Math.round(x(f / Fps)), Ruler - 2, 1, 2);
     g.fillStyle = k.line;
     g.fillRect(0, Ruler - 1, w, 1);
+    // The looping clip's stretch, cyan along the ruler's foot, with ↻ at its end.
+    if (lp) {
+      g.fillStyle = k.cyan;
+      g.globalAlpha = 0.5;
+      g.fillRect(x(lp.s), Ruler - 3, x(lp.e) - x(lp.s), 3);
+      g.globalAlpha = 1;
+      g.fillText("↻", x(lp.e) + 3, Ruler - 5);
+    }
     // The end marker, the jumps, the playhead's top.
     g.beginPath();
     g.moveTo(x(end) - 5, 0);
@@ -635,10 +734,18 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.globalAlpha /= 0.22;
       g.fillStyle = chosen ? k.accent : k.fg;
       const name = b.clip && b.clip !== "base" ? sourceName(b.clip) : "as made";
-      const stretch = `${s2(b.from ?? 0)}–${s2((b.from ?? 0) + lengthOf(b))}`;
+      const stretch = `${s2(b.from ?? 0)}–${s2((b.from ?? 0) + passOf(b))}`;
       const extra = `${b.mode === "add" ? " · add" : ""}${b.weight !== undefined && b.weight !== 1 ? ` · ${b.weight}` : ""}`;
       const tx = Math.max(x0 + 4, 4);
-      const text = fitText(g, x1 - tx - 3, [`${name} ${stretch}${extra}`, `${name}${extra}`, name, ...shortNames(name)]);
+      // The looping clip says so first: ↻; a repeated one, ×N, its passes marked by thin lines.
+      const times = timesOf(b);
+      const lp = b.loop ? "↻ " : times > 1 ? `×${times} ` : "";
+      if (times > 1) {
+        g.fillStyle = k.cyan;
+        for (let n = 1; n < times; n++) g.fillRect(Math.round(x(b.start + n * passOf(b))), y0 + 2, 1, hgt - 4);
+        g.fillStyle = chosen ? k.accent : k.fg;
+      }
+      const text = fitText(g, x1 - tx - 3, [`${lp}${name} ${stretch}${extra}`, `${lp}${name}${extra}`, `${lp}${name}`, ...shortNames(name).map((n) => `${lp}${n}`), lp.trim()]);
       clipText(() => g.fillText(text, tx, y0 + hgt - 5));
     } else if (b.step === "blend") {
       g.save();
@@ -977,13 +1084,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const common = () => [
       label("Start"),
       num(s.start, "Where it starts, in seconds", (v) => change((x) => ((x as Block).start = Math.max(0, r3(v))))),
-      label("Length"),
-      num(lengthOf(s), "How long it is, in seconds", (v) => change((x) => ((x as Block).length = Math.max(1 / Fps, r3(v))))),
+      label(timesOf(s) > 1 ? "Pass" : "Length"),
+      num(passOf(s), timesOf(s) > 1 ? "How long one pass is, in seconds: the block spans it times Repeat" : "How long it is, in seconds", (v) => change((x) => ((x as Block).length = Math.max(1 / Fps, r3(v))))),
     ];
     if (s.step === "anim") {
       bar.append(el("span", "trackname", s.clip && s.clip !== "base" ? sourceName(s.clip) : "Clip as made"), ...common(),
         label("From"), num(s.from ?? 0, "Where in the clip it starts, in seconds: a cut piece keeps its frames", (v) => change((x) => ((x as Extract<Block, { step: "anim" }>).from = Math.max(0, r3(v)) || undefined))),
         label("On"), groupPick(s), modePick(s), label("Weight"), weightBox(s));
+      // Repeat: this many times in a row, written into the clip (the owner, 2026-12-05). A looping clip repeats anyway.
+      const repeat = num(timesOf(s), "How many times it plays in a row: written into the clip, so the game plays it the same; what comes after it moves along. Dragging its right edge sets it too", (v) => {
+          const list = working();
+          setRepeat(list, sel!.index, Math.max(1, Math.min(99, Math.round(v))));
+          commit(list);
+        },
+        1,
+      );
+      repeat.min = "1";
+      repeat.disabled = !!s.loop;
+      const loopIt = button(s.loop ? "↻ Looping" : "Loop", s.loop ? "This clip loops: the animation plays up to its end, then it repeats; nothing after it plays. Click to stop it looping" : "Loop this clip: the animation plays up to its end, then it repeats, in REDcode and in the game; nothing after it plays (one clip loops at most)", () => toggleLoop(sel!.index));
+      if (s.loop) loopIt.classList.add("on");
+      bar.append(label("Repeat"), repeat, loopIt);
     } else if (s.step === "blend") {
       bar.append(el("span", "trackname", "Blend"), ...common(), label("Ease"),
         choice(Transitions.map((t): [string, string] => [t, t]), s.ease ?? "smooth", "How it runs", (v) => change((x) => ((x as Extract<Block, { step: "blend" }>).ease = v as Transition))));
@@ -1224,8 +1344,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const s = list[sel.index];
     const t = snapFrame(host.now());
     if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the playhead inside the selected block to split it");
-    list.splice(sel.index + 1, 0, cutBlock(s, t));
-    sel = { index: sel.index + 1 };
+    // A repeated block is one block per pass first, and the pass under the marker is cut.
+    const pieces = unroll(s);
+    list.splice(sel.index, 1, ...pieces);
+    const at = sel.index + pieces.findIndex((p) => t > p.start + 1e-6 && t < endOf(p) - 1e-6);
+    if (at < sel.index) {
+      sel = { index: sel.index };
+      return commit(list);
+    }
+    list.splice(at + 1, 0, cutBlock(list[at] as Block, t));
+    sel = { index: at + 1 };
     commit(list);
   };
 
@@ -1243,7 +1371,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const on = (track: number) => tracks === "all" || tracks.includes(track);
     let changed = 0;
     const out: EditStep[] = [];
-    for (const s of list) {
+    // A repeated block the marker is inside: one block per pass first, so only the pass under it is cut.
+    const flat = list.flatMap((s) => (isBlock(s) && on(s.track) && timesOf(s) > 1 && t > s.start + 1e-6 && t < endOf(s) - 1e-6 ? unroll(s) : [s]));
+    for (const s of flat) {
       if (!isBlock(s) || !on(s.track)) {
         out.push(s);
         continue;
@@ -1451,6 +1581,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const i = lanes.findIndex((l) => l.track === track);
     // A clip's own: to the track above or below, a new one made when that one has no room.
     if (block !== undefined) {
+      const b = display()[block];
+      if (b && isBlock(b) && b.step === "anim") item(b.loop ? "Stop Looping This Clip" : "Loop This Clip", () => toggleLoop(block));
       item("Move Clip Up", () => moveClip(block, "up"));
       item("Move Clip Down", () => moveClip(block, "down"));
       menu.append(el("div", "tlmenusep"));
@@ -1813,8 +1945,24 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     const dt = (px - drag.x0) * spp;
     const len = lengthOf(o);
+    const times = timesOf(o);
     if (drag.part === "body") s.start = snap(o.start + dt, e.altKey, drag.index);
-    else if (drag.part === "left") {
+    else if (times > 1 && drag.part === "left") {
+      // A repeated block's start stays: its passes would no longer be the same stretch.
+      if (!repeatNoted) host.say("A repeated clip keeps its start: set Repeat to 1 to change where it starts", true);
+      repeatNoted = true;
+      return;
+    } else if (times > 1) {
+      // Its right edge sets how many times it plays, in whole passes; what comes after it moves along.
+      const pass = passOf(o);
+      const n = Math.max(1, Math.min(99, Math.round((o.start + len + dt - o.start) / pass)));
+      const list = clone(drag.before);
+      setRepeat(list, drag.index, n);
+      host.setSteps(list);
+      draw();
+      schedule();
+      return;
+    } else if (drag.part === "left") {
       const start = Math.min(o.start + len - 1 / Fps, snap(o.start + dt, e.altKey, drag.index));
       const by = start - o.start;
       s.start = r3(start);

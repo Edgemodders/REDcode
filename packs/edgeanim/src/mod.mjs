@@ -430,11 +430,19 @@ async function swapProject() {
 async function workspotFor(rig) {
   const clips = clipsForRig();
   if (!clips.length) throw new Error('No made clips on this rig yet: Generate one first');
-  const key = clips.map((c) => `${c.set}|${c.name}`).sort().join(';');
+  const key = clips.map((c) => `${c.set}|${c.name}|${c.anim.loopClip ?? ''}`).sort().join(';');
   const known = workspots.get(rig.id);
   if (known?.key === key) return known.path;
   const was = actor ? hashOf(actor.id) : '';
-  const written = await world.writeWorkspot(`animtools_${rig.id}`, { clips: clips.map((c) => ({ set: c.set, anim: c.name, name: c.name })), rig: rig.rig });
+  // A clip with a looping clip in it (REDcode's timeline, Loop): the clip once, then its <name>_loop round and round,
+  // as REDcode plays it. Written as the clip not looping and its loop right after it: REDnode's writer plays a clip
+  // that does not loop once, then the next one in the list (unverified in the game). Any other clip loops whole.
+  const entries = clips.flatMap((c) =>
+    c.anim.loopClip
+      ? [{ set: c.set, anim: c.name, name: c.name, loop: false }, { set: c.set, anim: c.anim.loopClip, name: c.anim.loopClip }]
+      : [{ set: c.set, anim: c.name, name: c.name }],
+  );
+  const written = await world.writeWorkspot(`animtools_${rig.id}`, { clips: entries, rig: rig.rig });
   workspots.set(rig.id, { key, path: written.path });
   say(`workspot ${written.path}: ${written.entries.length} clip(s)`);
   // The character carrying this workspot is spawned again by its swap, with the new clips.

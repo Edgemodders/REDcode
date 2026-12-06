@@ -2116,7 +2116,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     controls.update();
     void pick(backIndex, kept.time);
   } else if (source.initial && source.animations.some((a) => a.name.toLowerCase() === source.initial!.toLowerCase())) showAnimation(source.initial);
-  else {
+  else if (!source.initial && editInfo && source.animations.some((a) => a.name === editInfo.clip)) {
+    // A made clip's set can hold its loop too (<name>_loop, first): it opens on the clip itself, which its timeline edits.
+    showAnimation(editInfo.clip);
+  } else {
     if (source.initial) source.say?.(`This file has no animation named ${source.initial}`);
     // A workspot opens on its walk's first clip: its entry, not a reaction's idle.
     if (source.animations.length > 0) void pick(source.workspot?.through[0] ?? 0);
