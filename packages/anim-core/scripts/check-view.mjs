@@ -59,10 +59,11 @@ try {
   check(chestSpreadFollow > 1, `and so it turns against the chest as the head moves (${chestSpreadFollow.toFixed(1)}° at most)`);
   // The view's direction with no view step is today's held camera: unchanged by PS4.
   const viewDir = (w) => core.sub(w.p.get(T), w.p.get(A));
-  const before = core.framesOf(core.readGlb(fs.readFileSync(glbFile)));
+  // Without a view step the camera group is held under the chest, as V's own clips hold it (the rig's held value).
+  const heldRule = controls.rules.find((r) => r.bone === G);
   let heldDiff = 0;
-  for (let i = 0; i < off.count; i += 5) heldDiff = Math.max(heldDiff, dirAngle(viewDir(at(off, i)), viewDir(at(before, i))));
-  check(heldDiff < 0.01, `without a view step the camera is as the clip had it (${heldDiff.toExponential(1)}°)`);
+  for (let i = 0; i < off.count; i += 5) heldDiff = Math.max(heldDiff, core.angleBetween(off.rot.get(G)[i], heldRule.heldRot));
+  check(heldDiff < 0.01, `without a view step the camera is held as V's own clips hold it (${heldDiff.toExponential(1)}°)`);
   // The look: at 4 s the view is 60° lower than following alone, and the eye has not moved.
   const i4 = Math.round(4 * look.fps);
   const wf = at(follow, i4);
@@ -79,6 +80,59 @@ try {
   const half = dirAngle(viewDir(at(follow, i2)), viewDir(at(look, i2)));
   check(Math.abs(half - 30) < 1, `half way there at 2 s (${half.toFixed(2)}°)`);
   check(core.isTimelineStep({ step: "view" }), "a View step is one of the timeline's steps");
+
+  // The Camera track (the owner, 2026-12-06): blocks on { camera: true } on a track marked camera.
+  const camRun = async (steps) => core.framesOf(core.readGlb(await core.withControls(bridge, cacheDir, rig, fs.readFileSync(glbFile), "phone_ws_v", undefined, core.cameraPlan(steps))));
+  const track = { step: "track", track: 9, camera: true, name: "Camera" };
+  const cam = (start, length, extra) => ({ step: "move", track: 9, start, length, on: { camera: true }, keys: [], ...extra });
+  const full = await camRun([track, cam(0, 12.2, { follow: { amount: 1 } })]);
+  let fullSpread = 0;
+  for (let i = 0; i < full.count; i += 5) {
+    const a = at(full, i);
+    const b = at(follow, i);
+    fullSpread = Math.max(fullSpread, dirAngle(viewDir(a), viewDir(b)));
+  }
+  check(fullSpread < 0.05, `Follow Head at 100% is the camera on the head (${fullSpread.toExponential(1)}° apart at most)`);
+  const part = await camRun([track, cam(0, 12.2, { follow: { amount: 0.4 } })]);
+  let partOk = true;
+  let partMax = 0;
+  for (let i = 0; i < part.count; i += 5) {
+    const toHead = dirAngle(viewDir(at(part, i)), viewDir(at(follow, i)));
+    const toMade = dirAngle(viewDir(at(part, i)), viewDir(at(off, i)));
+    const whole = dirAngle(viewDir(at(follow, i)), viewDir(at(off, i)));
+    if (whole > 2 && !(toMade < whole * 0.55 && toHead < whole * 0.75)) partOk = false;
+    partMax = Math.max(partMax, toMade);
+  }
+  check(partOk, `Follow Head at 40% lies between the camera as made and on the head (up to ${partMax.toFixed(1)}° from as made)`);
+  const smooth = await camRun([track, cam(0, 12.2, { follow: { amount: 1, smooth: 0.6 } })]);
+  const jitter = (f) => {
+    let sum = 0;
+    for (let i = 1; i < f.count; i++) sum += dirAngle(viewDir(at(f, i)), viewDir(at(f, i - 1)));
+    return sum;
+  };
+  check(jitter(smooth) < jitter(full) * 0.95, `smoothing 0.6 s takes the sway down (${jitter(full).toFixed(1)}° of turning in all to ${jitter(smooth).toFixed(1)}°)`);
+  const looked = await camRun([track, cam(0, 12.2, { keys: [{ at: 4, turn: { pitch: -40 }, place: { forward: 0.2 } }] })]);
+  const wm = at(off, i4);
+  const wk = at(looked, i4);
+  check(Math.abs(dirAngle(viewDir(wm), viewDir(wk)) - 40) < 0.5, `a Look key of 40° down turns the view 40° (${dirAngle(viewDir(wm), viewDir(wk)).toFixed(2)}°)`);
+  const moved = core.sub(wk.p.get(A), wm.p.get(A));
+  const along = core.dot(moved, core.norm(viewDir(wk)));
+  check(Math.abs(core.len(moved) - 0.2) < 0.005 && along > 0.195, `and 0.2 m forward moves the eye 0.2 m along the new look (${core.len(moved).toFixed(3)} m, ${along.toFixed(3)} along it)`);
+  // Two blocks with a blend between: the blend starts at the first's look and ends at the second's.
+  const blended = await camRun([track, cam(0, 4, { keys: [{ at: 0, turn: { pitch: -40 } }] }), cam(4, 8.2, { keys: [{ at: 0, turn: { pitch: 0 } }] }), { step: "blend", track: 9, start: 4, length: 1 }]);
+  const ang = (i) => dirAngle(viewDir(at(blended, i)), viewDir(at(off, i)));
+  const f4 = Math.round(4 * blended.fps);
+  const f45 = Math.round(4.5 * blended.fps);
+  const f5 = Math.round(5.1 * blended.fps);
+  check(Math.abs(ang(f4) - 40) < 2 && ang(f45) > 5 && ang(f45) < 35 && ang(f5) < 1, `a 1 s blend eases from 40° down to ahead (${ang(f4).toFixed(1)}°, ${ang(f45).toFixed(1)}°, ${ang(f5).toFixed(1)}°)`);
+  // The body is the timeline's: a camera step changes no body bone.
+  const bodyFrames = core.framesOf(core.readGlb(fs.readFileSync(glbFile)));
+  const plain = core.evaluateTimeline(bodyFrames, [{ step: "anim", track: 0, start: 0 }]);
+  const withCam = core.evaluateTimeline(bodyFrames, [{ step: "anim", track: 0, start: 0 }, track, cam(0, 3, { keys: [{ at: 1, turn: { pitch: -40 } }] })]);
+  let bodyMoved = 0;
+  // Normalized: some of the game's keys are not quite unit length, and such a key against itself reads 0.06°.
+  for (const [bone, list] of withCam.frames.rot) for (let i = 0; i < list.length; i += 7) bodyMoved = Math.max(bodyMoved, core.angleBetween(core.qnorm(list[i]), core.qnorm(plain.frames.rot.get(bone)[i])));
+  check(bodyMoved < 0.01, `a camera step changes no body bone in the timeline (${bodyMoved.toExponential(1)}°)`);
   const vl = core.viewLookAt([{ at: 1, yaw: 10 }, { at: 3, yaw: 30, pitch: -20 }], 2);
   check(Math.abs(vl.yaw - 20) < 1e-9 && Math.abs(vl.pitch + 10) < 1e-9 && core.viewLookAt([{ at: 1, yaw: 10 }], 0).yaw === 10, `viewLookAt eases between keys and holds the ends (${JSON.stringify(vl)})`);
 } finally {

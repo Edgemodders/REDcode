@@ -17,6 +17,7 @@ import {
   add, bonesOf, BoneGroups, Chains, copyFrames, ease as easeCurve, lerp, qaxis, qconj, qmul, qnorm, qrot, scale, setWorldRot, skeletonOf, slerp,
   solveTwoBone, sub, worldAt, axesOf, type BoneGroup, type Frames, type Skeleton, type V,
 } from "./pose";
+import { cameraTracks, isCameraStep } from "./camera";
 
 /** How a stretch or a blend runs. `hold` stays on the earlier pose until the key. */
 export type Transition = "smooth" | "linear" | "in" | "out" | "overshoot" | "hold";
@@ -44,7 +45,8 @@ export interface MoveKey {
   bones?: Record<string, { place?: Place; turn?: Turn }>;
 }
 
-export type MoveOn = { ik: string } | { bones: string[] } | { group: string };
+/** What a move works on: an arm or leg by IK, bones, a group, or (on the Camera track) V's first person camera. */
+export type MoveOn = { ik: string } | { bones: string[] } | { group: string } | { camera: true };
 
 export type TimelineStep =
   /**
@@ -89,11 +91,23 @@ export type TimelineStep =
       repeat?: number;
     }
   /** A move: keys posed by hand, each stretch between them with its transition (`ease`, one per key, or one for all). */
-  | { step: "move"; track: number; start: number; length: number; on: MoveOn; keys: MoveKey[]; ease?: Transition | Transition[]; mode?: "replace" | "add"; weight?: number }
+  | {
+      step: "move";
+      track: number;
+      start: number;
+      length: number;
+      on: MoveOn;
+      keys: MoveKey[];
+      ease?: Transition | Transition[];
+      mode?: "replace" | "add";
+      weight?: number;
+      /** A camera move (on `{ camera: true }`): it follows the head by this amount (0 to 1), averaged over smooth seconds (camera.ts). */
+      follow?: { amount: number; smooth?: number };
+    }
   /** A blend: from what shows through before it into what shows through after it. */
   | { step: "blend"; track: number; start: number; length: number; ease?: Transition }
   /** A lane's settings: off (left out of the clip, the lane's checkbox) and its name. */
-  | { step: "track"; track: number; off?: boolean; name?: string }
+  | { step: "track"; track: number; off?: boolean; name?: string; /** The Camera track: its blocks move V's first person camera only (camera.ts). */ camera?: boolean }
   /** A spoken line, for watching and timing only (TL6): it changes nothing in the clip. */
   | { step: "line"; start: number; line: unknown }
   /** The clip's end, when the end marker was dragged; else the end of the last block. */
@@ -267,7 +281,9 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
   const profile = options.profile ?? rigProfile(names, sk);
   const axes = axesOf(base, sk);
   const frameOf = (sec: number) => Math.round(sec * fps);
-  const tl = steps.filter(isTimelineStep);
+  // The Camera track's blocks and blends move V's camera after the timeline, with V's control bones (camera.ts): not here.
+  const camTracks = cameraTracks(steps);
+  const tl = steps.filter(isTimelineStep).filter((s) => !isCameraStep(s, camTracks) && !(s.step === "track" && camTracks.has(s.track)));
   const off = new Set(tl.filter((s): s is Extract<TimelineStep, { step: "track" }> => s.step === "track" && !!s.off).map((s) => s.track));
 
   const sourceOf = (clip: "base" | LayerSource | undefined): Frames => {

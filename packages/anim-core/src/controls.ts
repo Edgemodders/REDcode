@@ -13,6 +13,7 @@
 // No Node imports, so a page can use it.
 
 import { add, qaxis, qconj, qmul, qnorm, qrot, sub, len, skeletonOf, worldAt, type Frames, type Skeleton, type V } from "./pose";
+import { cameraPoseAt, type CameraPlan, type CamPose } from "./camera";
 
 export interface ControlRule {
   bone: string;
@@ -51,10 +52,14 @@ export interface HeadView {
   right: V;
 }
 
-/** PS4: how the camera is worked out (from a "view" step): on the head or not, and the look at each frame in degrees. */
+/**
+ * PS4: how the camera is worked out: from a "view" step (on the head or not, and the look at each frame in degrees),
+ * or from the Camera track's plan (camera.ts), which takes the place of a view step.
+ */
 export interface ViewOptions {
   follow?: boolean;
   look?: (frame: number) => { yaw: number; pitch: number; roll: number };
+  camera?: CameraPlan;
 }
 
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -163,7 +168,12 @@ export function lookTurn(view: HeadView, lr: V, lp: V, look: { yaw: number; pitc
 export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skeletonOf(f.json.nodes), view: ViewOptions = {}): Frames {
   const rules = new Map(rig.rules.map((r) => [r.bone, r]));
   const hv = rig.headView;
-  if (view.follow && hv) rules.set(CameraGroup, hv.rule);
+  // The Camera track takes the place of a view step: the camera as made and the camera on the head are kept per frame,
+  // then the track is worked out over them (the group's own joints are held under it, so nothing else changes).
+  const camera = view.camera && hv ? view.camera : undefined;
+  if (view.follow && hv && !camera) rules.set(CameraGroup, hv.rule);
+  const made: CamPose[] = [];
+  const onHead: CamPose[] = [];
   const rot = new Map([...f.rot].map(([k, v]) => [k, v.map((x) => [...x])]));
   const pos = new Map([...f.pos].map(([k, v]) => [k, v.map((x) => [...x])]));
   for (let i = 0; i < f.count; i++) {
@@ -179,7 +189,16 @@ export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skele
       if (rule) {
         lr = rule.rot ? qnorm(qmul(qconj(pr), qnorm(qmul(wr.get(rule.rot)!, rule.r!)))) : [...rule.heldRot];
         lp = rule.pos ? qrot(qconj(pr), sub(add(wp.get(rule.pos)!, qrot(wr.get(rule.pos)!, rule.p!)), pp)) : [...rule.heldPos];
-        if (n === CameraGroup && hv && view.look) ({ lr, lp } = lookTurn(hv, lr, lp, view.look(i)));
+        if (n === CameraGroup && camera && hv) {
+          made[i] = { r: lr, p: lp };
+          const hr = wr.get("Head");
+          const hp = wp.get("Head");
+          if (hr && hp) {
+            const gr = qnorm(qmul(hr, hv.rule.r!));
+            const gp = add(hp, qrot(hr, hv.rule.p!));
+            onHead[i] = { r: qnorm(qmul(qconj(pr), gr)), p: qrot(qconj(pr), sub(gp, pp)) };
+          }
+        } else if (n === CameraGroup && hv && view.look) ({ lr, lp } = lookTurn(hv, lr, lp, view.look(i)));
         if (!rot.has(n)) rot.set(n, Array.from({ length: f.count }, () => [0, 0, 0, 1]));
         if (!pos.has(n)) pos.set(n, Array.from({ length: f.count }, () => [0, 0, 0]));
         rot.get(n)![i] = lr;
@@ -187,6 +206,35 @@ export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skele
       }
       wr.set(n, par ? qnorm(qmul(pr, lr)) : qnorm(lr));
       wp.set(n, par ? add(pp, qrot(pr, lp)) : [...lp]);
+    }
+  }
+  if (camera && hv && made.length === f.count) {
+    const at = (t: number) => Math.max(0, Math.min(f.count - 1, Math.round(t * f.fps)));
+    // On the head, averaged over the block's smooth seconds about the frame (no lag either way).
+    const smoothed = (i: number, smooth: number): CamPose | undefined => {
+      const c = onHead[i];
+      if (!c) return undefined;
+      const w = Math.round((smooth * f.fps) / 2);
+      if (w < 1) return c;
+      let q = [0, 0, 0, 0];
+      let p = [0, 0, 0];
+      let n = 0;
+      for (let j = Math.max(0, i - w); j <= Math.min(f.count - 1, i + w); j++) {
+        const s = onHead[j];
+        if (!s) continue;
+        const sign = s.r[0] * c.r[0] + s.r[1] * c.r[1] + s.r[2] * c.r[2] + s.r[3] * c.r[3] < 0 ? -1 : 1;
+        q = q.map((x, k) => x + s.r[k] * sign);
+        p = add(p, s.p);
+        n++;
+      }
+      return { r: qnorm(q), p: p.map((x) => x / n) };
+    };
+    const rg = rot.get(CameraGroup)!;
+    const pg = pos.get(CameraGroup)!;
+    for (let i = 0; i < f.count; i++) {
+      const pose = cameraPoseAt(camera, hv, i / f.fps, (t) => made[at(t)], (t, block) => smoothed(at(t), block.follow?.smooth ?? 0));
+      rg[i] = pose.r;
+      pg[i] = pose.p;
     }
   }
   const keyed = [...f.keyed];

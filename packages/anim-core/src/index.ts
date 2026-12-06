@@ -14,4 +14,5 @@ export * from "./edit";
 export * from "./timeline";
 export * from "./controls";
 export * from "./events";
+export * from "./camera";
 export * from "./handPoses";

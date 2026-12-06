@@ -10,6 +10,7 @@ import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
 import { propEvents, writeClipEvents, type ClipEvent } from "./events";
+import { cameraPlan, type CameraPlan } from "./camera";
 import type { Uthana } from "./uthana";
 
 /** What anim-core needs of REDbridge: REDcode's BridgeClient has request; REDnode's kernel.bridge() has call. */
@@ -180,11 +181,12 @@ export async function controlRigFor(bridge: Bridge, cacheDir: string, rig: Rig):
  * A clip on a V rig with its control bones worked out from its body (a clip on an NPC rig as it is). view: the
  * steps' "view" step (PS4), the first person camera on the head and its looks.
  */
-export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string, view?: ViewStep): Promise<Buffer> {
+export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string, view?: ViewStep, camera?: CameraPlan): Promise<Buffer> {
   const controls = await controlRigFor(bridge, cacheDir, rig);
   if (!controls) return glb;
   const f = framesOf(readGlb(glb));
-  const options = view ? { follow: !!view.follow, ...(view.keys?.length ? { look: (i: number) => viewLookAt(view.keys, i / f.fps) } : {}) } : {};
+  // The Camera track takes the place of an older view step.
+  const options = camera ? { camera } : view ? { follow: !!view.follow, ...(view.keys?.length ? { look: (i: number) => viewLookAt(view.keys, i / f.fps) } : {}) } : {};
   return writeFrames(applyControlRig(f, controls, undefined, options), name);
 }
 
@@ -552,7 +554,7 @@ export async function editClip(
   const { report } = edited0;
   // On V, the steps moved the body: the control bones follow it again.
   const view = steps.find((x): x is ViewStep => x.step === "view");
-  const whole = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip, view) : edited0.glb;
+  const whole = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip, view, cameraPlan(steps)) : edited0.glb;
   // The loop (a block marked loop): the clip ends with that block, and the block is a clip of its own in the same set,
   // which a workspot repeats after this one. Nothing after it plays.
   const round = (s: number) => Math.round(s * 1000) / 1000;
