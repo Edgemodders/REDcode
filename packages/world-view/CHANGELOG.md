@@ -4,6 +4,10 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 ## Unreleased
 
+**Changed**
+
+- `findOverlaps` no longer leaves out an instanced node placed at 0, 0, 0 with no copies read (the origin rule). REDbridge 0.21.0 and later read an instanced occluder's copies and give a box over them (https://github.com/Edgemodders/REDbridge/issues/25), and REDcode now needs REDbridge 0.23.0. A host on an older REDbridge would test such a node's box at the origin again.
+
 ## 0.2.0 (2026-12-02)
 
 What draws the sector view of REDcode 0.10.18: overlaps matched thing to thing, layers drawn by their matches, hide distances.

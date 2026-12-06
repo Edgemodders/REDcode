@@ -216,7 +216,7 @@ O1 and O2 come first, since they fix a released feature (Sector layers, 0.10.17)
 
 ## Requests to others
 
-- **REDbridge:** read the copies of every node kind that keeps its places in a buffer, starting with `worldInstancedOccluderNode`, so no box is worked out at the origin; a box per instanced copy; and a field saying where each box came from (the mesh, the group, none). Filed as [REDbridge #25](https://github.com/Edgemodders/REDbridge/issues/25) on 2026-11-26. REDcode does not wait on it.
+- **REDbridge:** read the copies of every node kind that keeps its places in a buffer, starting with `worldInstancedOccluderNode`, so no box is worked out at the origin; a box per instanced copy; and a field saying where each box came from (the mesh, the group, none). Filed as [REDbridge #25](https://github.com/Edgemodders/REDbridge/issues/25) on 2026-11-26. REDcode does not wait on it. In REDbridge 0.21.0 (2026-11-29). **REDcode's origin rule was dropped on 2026-12-05**, when `redcode.minBridgeVersion` went to 0.23.0. Checked by `o1-check.mjs` on REDbridge 0.23.0: `exterior_-11_11_0_1` has 0 things left out and does not list `exterior_-6_6_0_1`, with Helpers off (30 sectors) or on (39). The 27 and 34 of 2026-11-26 were on REDbridge 0.19.0, before hide distances changed which things are proxies.
 - **EDGEbuilder** (on [#11](https://github.com/Edgemodders/EDGEbuilder/issues/11)): its world map over this index (W2's calls and the shared folder), and assemblies from REDcode's selection, which keep each thing's id and transform.
 
 ## Tests

@@ -665,8 +665,8 @@ function thingsOf(t: ThingTable): Thing[] {
     if (raw.some((v) => typeof v !== "number")) thing.leftOut = "its box is not a number";
     else if (box.min.some((v, k) => v > box.max[k])) thing.leftOut = "its box is inside out";
     else if (box.max.some((v, k) => v - box.min[k] > MaxBoxSide)) thing.leftOut = `its box is over ${MaxBoxSide / 1000} km`;
-    // A node that keeps its places in a buffer REDbridge does not read (an occluder's copies): placed at the origin, its box is worked out there.
-    else if (f & ThingFlag.origin && !(f & ThingFlag.copies) && /instanced/i.test(cls)) thing.leftOut = "placed at 0, 0, 0: its copies are in a buffer REDbridge does not read";
+    // No origin rule since REDbridge 0.21.0 is the minimum: it reads an instanced occluder's copies and gives a
+    // box over them (REDbridge #25), where an older one placed the node at 0, 0, 0.
     out.push(thing);
   }
   return out;

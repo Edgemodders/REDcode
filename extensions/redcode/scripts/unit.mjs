@@ -1828,11 +1828,12 @@ await check("sector overlaps O1: thing to thing, by role, wrong boxes left out, 
   const world = box([-2000, -2000, -2000], [2000, 2000, 2000]);
   const sectors = ["own", "gap", "above", "helper", "bridge", "far", "proxy", "near"].map((p) => ({ path: `${p}.streamingsector`, kind: "exterior", level: 0, box: world }));
   const items = {
-    // Two groups 1 km apart, and an occluder at the origin whose box is worked out there (probe O0's case).
+    // Two groups 1 km apart, and an occluder whose node sits at the origin with its box over its copies, as REDbridge
+    // 0.21.0 and later give it (probe O0's case, REDbridge #25).
     "own.streamingsector": [
       thing("worldMeshNode", [0, 0, 0.5], [10, 10, 10]),
       thing("worldMeshNode", [1000, 0, 0], [1010, 10, 10]),
-      thing("worldInstancedOccluderNode", [0, 0, 0], [0, 1, 1]),
+      thing("worldInstancedOccluderNode", [600, 600, 0], [601, 601, 1], { position: [0, 0, 0], instances: [{}, {}] }),
       thing("worldCookedCollisionNode", [500, 0, 0], [510, 10, 10]),
     ],
     // In the gap between the groups: inside the box around them, touching neither.
@@ -1855,7 +1856,7 @@ await check("sector overlaps O1: thing to thing, by role, wrong boxes left out, 
   const strict = await wv.findOverlaps(bridge, "own.streamingsector", { cacheDir, onQuery: (q) => (query = q) });
   assert.deepEqual(paths(strict).sort(), ["bridge", "far"], "the gap, the thing above, the helper, the near one and the proxy are not listed");
   assert.equal(query.footprint, 2, "the two meshes make the footprint; the occluder and the collision do not");
-  assert.deepEqual(query.leftOut.map((t) => [t.class, /0, 0, 0/.test(t.why)]), [["worldInstancedOccluderNode", true]]);
+  assert.deepEqual(query.leftOut, [], "the occluder at 0, 0, 0 is placed by its copies' box, not left out");
   const bridgeLayer = strict.find((l) => l.path === "bridge.streamingsector");
   assert.equal(bridgeLayer.matches[0].meets.class, "worldMeshNode", "Why names the opened sector's thing it meets");
   assert.deepEqual(bridgeLayer.matches[0].meets.box, box([1000, 0, 0], [1010, 10, 10]));
