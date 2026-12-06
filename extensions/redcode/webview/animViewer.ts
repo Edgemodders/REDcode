@@ -789,6 +789,14 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         rolled = true;
         vu.fromArray(hv.up).applyQuaternion(gq);
       }
+    } else if (lookLive.yaw || lookLive.pitch || timeline?.viewStep()?.keys?.length) {
+      // Without the learnt rule: the view's direction turned directly (yaw about the world's up, pitch about its right).
+      const now = viewLookAt(timeline?.viewStep()?.keys, t);
+      vf.subVectors(eyeTo, eyeFrom).normalize();
+      vf.applyAxisAngle(axisV.set(0, 1, 0), (now.yaw + lookLive.yaw) * D2R);
+      const right = vu.crossVectors(vf, axisV.set(0, 1, 0)).normalize();
+      vf.applyAxisAngle(right, (now.pitch + lookLive.pitch) * D2R);
+      eyeTo.copy(eyeFrom).add(vf);
     }
     if (headBone) {
       headKeep.copy(headBone.scale);
@@ -1601,8 +1609,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (!viewPick.isConnected) bar.append(viewPick, fovBox);
     bar.append(keyShotButton);
     // PS4: V's view on the head (Head) and look keys (Key View, in Eyes, after a drag to look), on V's skeletons.
-    if (editInfo?.headView && eyeAim && eyeTarget) {
+    if (eyeAim && eyeTarget) {
       const followButton = el("button", "", "Head") as HTMLButtonElement;
+      // Head needs the rule learnt from V's clips; the looks work without it (the camera turned directly).
+      followButton.hidden = !editInfo?.headView;
       followButton.title = "V's first person view follows the head: a move on the head and neck turns the view (Apply writes it into the clip)";
       followButton.addEventListener("click", () => timeline!.setViewFollow(!timeline!.viewStep()?.follow));
       const keyViewButton = el("button", "", "Key View") as HTMLButtonElement;
@@ -1631,6 +1641,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         lookLive.yaw -= (e.clientX - lookFrom.x) * 0.15;
         lookLive.pitch = Math.max(-89, Math.min(89, lookLive.pitch - (e.clientY - lookFrom.y) * 0.15));
         lookFrom = { x: e.clientX, y: e.clientY };
+        // Said as it changes, so a drag that reaches the view shows (the owner's VS Code run, 2026-12-06: nothing moved).
+        const total = viewLookAt(timeline?.viewStep()?.keys, action?.time ?? 0);
+        const p = total.pitch + lookLive.pitch;
+        const y = total.yaw + lookLive.yaw;
+        source.say?.(`Look: ${Math.abs(p).toFixed(0)}° ${p < 0 ? "down" : "up"}, ${Math.abs(y).toFixed(0)}° ${y > 0 ? "left" : "right"}. Key View keeps it at the time marker`, true);
       });
       window.addEventListener("pointerup", () => (lookFrom = null));
       renderer.domElement.addEventListener("dblclick", () => {
