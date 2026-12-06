@@ -2009,6 +2009,56 @@ await check("the clip index: words in a clip's name or set path, ranked by fit t
   assert.equal(ci.loadClipIndex(path.join(tmp, "cache2")), undefined);
 });
 
+await check("workspots: the entry tree, the sets per rig, the walk, the bodies and the search (the phone scene's PS0)", async () => {
+  const ws = require("../dist/workspot.js");
+  // A made-up workspot in WolvenKit's JSON shape: entries by approach, a sequence with a random list, exits, a reaction.
+  const cn = (v) => ({ $type: "CName", $storage: "string", $value: v });
+  const h = (Data) => ({ HandleId: "1", Data });
+  const anim = (type, id, name, extra = {}) => h({ $type: type, id: { $type: "workWorkEntryId", id }, animName: cn(name), ...extra });
+  const json = { Data: { RootChunk: { $type: "workWorkspotResource", workspotTree: { HandleId: "0", Data: {
+    $type: "workWorkspotTree",
+    rootEntry: h({ $type: "workSequence", id: { id: 1 }, idleAnim: cn("None"), list: [
+      h({ $type: "workReactionSequence", id: { id: 2 }, idleAnim: cn("<no_auto_transition>"), list: [h({ $type: "workSequence", id: { id: 3 }, idleAnim: cn("rest"), list: [anim("workAnimClip", 4, "rest_bumped")] })] }),
+      anim("workEntryAnim", 5, "walk__to__rest__turn90", { idleAnim: cn("rest"), movementType: "Walk" }),
+      anim("workEntryAnim", 6, "rest__to__hold__turn0", { idleAnim: cn("hold"), movementType: "Stand" }),
+      h({ $type: "workSequence", id: { id: 7 }, idleAnim: cn("hold"), list: [
+        h({ $type: "workLookAtDrivenTurn", id: { id: 8 }, turnAngle: 120, turnAnimName: cn("hold__turn240") }),
+        h({ $type: "workRandomList", id: { id: 9 }, minClips: 2, maxClips: 3, list: [anim("workAnimClip", 10, "hold__tap"), anim("workAnimClip", 11, "hold__scroll")] }),
+      ] }),
+      anim("workExitAnim", 12, "rest__to__walk__turn0", { idleAnim: cn("rest"), movementType: "Walk" }),
+      anim("workExitAnim", 13, "hold__to__rest__turn0", { idleAnim: cn("hold"), movementType: "Stand" }),
+    ] }),
+    finalAnimsets: [
+      { rig: { DepotPath: cn("base\\characters\\base_entities\\woman_base\\woman_base.rig") }, animations: { cinematics: [{ animSet: { DepotPath: cn("x\\w_hold.anims") } }, { animSet: { DepotPath: cn("x\\w_trans.anims") } }], gameplay: [] }, loadingHandles: [{ DepotPath: cn("x\\w_trans.anims") }] },
+      { rig: { DepotPath: cn("base\\characters\\base_entities\\man_big\\man_big.rig") }, animations: { cinematics: [{ animSet: { DepotPath: cn("x\\mb.anims") } }] } },
+    ],
+  } } } } };
+  const info = ws.parseWorkspot(json);
+  assert.deepEqual(info.rows.map((r) => `${"-".repeat(r.depth)}${r.kind}:${r.anim ?? ""}`), [
+    "Sequence:", "-Reaction:", "--Sequence:rest", "---Clip:rest_bumped", "-Entry:walk__to__rest__turn90", "-Entry:rest__to__hold__turn0",
+    "-Sequence:hold", "--Turn:hold__turn240", "--Random:", "---Clip:hold__tap", "---Clip:hold__scroll", "-Exit:rest__to__walk__turn0", "-Exit:hold__to__rest__turn0",
+  ], "every entry in the file's order, a sequence showing its idle, placeholders and None read as nothing");
+  assert.equal(info.rows.find((r) => r.kind === "Random").detail, "picks 2 to 3");
+  assert.equal(info.rows.find((r) => r.kind === "Turn").detail, "120°");
+  assert.deepEqual(info.rigs.map((r) => r.sets), [["x\\w_hold.anims", "x\\w_trans.anims"], ["x\\mb.anims"]], "each rig's sets once, the loading handles folded in");
+  assert.deepEqual(ws.playThrough(info), ["rest__to__hold__turn0", "hold", "hold__tap", "hold", "hold__scroll", "hold", "hold__to__rest__turn0"], "the standing entry, its idle, each clip back to the idle, the exit from that idle; the reaction and the turn left out");
+  assert.deepEqual(ws.workspotBodies(info).map((b) => b.id), ["player_woman", "base\\characters\\base_entities\\woman_base\\woman_base.rig", "base\\characters\\base_entities\\man_big\\man_big.rig"], "V's woman's body first when it has a woman's set; no man's V without a man_base set");
+  assert.equal(ws.workspotClips(info).length, 10, "each clip once: the idles, the entries, the clips, the turn and the exits");
+  const index = { version: 1, built: "", items: [["base\\workspots\\ground\\generic__stand_cellphone__check__01.workspot", ["stand__2h_phone__tap", "idle"]], ["base\\workspots\\bar\\sit_drink.workspot", ["sit__drink", "sit__phone_check"]], ["base\\workspots\\x\\smoke.workspot", []]] };
+  assert.deepEqual(ws.searchWorkspots(index, "phone").hits.map((h) => [h.path.split("\\").pop(), h.clips]), [["sit_drink.workspot", ["sit__phone_check"]], ["generic__stand_cellphone__check__01.workspot", []]].reverse(), "a word in the path first, then one only in a clip's name, which is named");
+  assert.equal(ws.searchWorkspots(index, "phone drink").hits.length, 1, "every word, from the path or the clips");
+  assert.equal(ws.searchWorkspots(index.items.map((i) => i[0]), "phone").total, 1, "without the index, the paths alone");
+  const dir = path.join(tmp, "wscache");
+  const fake = {
+    request: async (method) => (method === "archive.list" ? { total: 2, items: [{ name: "w\\b.workspot" }, { name: "w\\a.workspot" }] } : {}),
+    toJson: async (p) => (p === "w\\a.workspot" ? { json: JSON.stringify(json) } : Promise.reject(new Error("bad"))),
+  };
+  const built = await ws.buildWorkspotIndex(fake, dir);
+  assert.deepEqual(built.items.map((i) => [i[0], i[1].length]), [["w\\a.workspot", 10], ["w\\b.workspot", 0]], "sorted; a workspot that cannot be read keeps its path");
+  assert.deepEqual(ws.loadWorkspotIndex(dir).items, built.items, "kept in the game cache");
+  assert.equal(await ws.buildWorkspotIndex(fake, path.join(tmp, "wscache2"), undefined, () => true), undefined, "cancelled: nothing written");
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);

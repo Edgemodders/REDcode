@@ -245,8 +245,9 @@
       // A streaming sector opens in 3D, read-only; the tree, which edits it, is one click away.
       mode = home = "sector";
       $("view").hidden = false;
-    } else if (info.type === "animAnimSet" && window.REDcodeMesh) {
-      // An .anims opens on its animations, played on the rig; the tree is one click away.
+    } else if ((info.type === "animAnimSet" || info.type === "workWorkspotResource") && window.REDcodeMesh) {
+      // An .anims opens on its animations, played on the rig; a workspot on its entries, played on a body or on V
+      // (the phone scene's PS0). The tree is one click away.
       mode = home = "anims";
       $("view").hidden = false;
     } else if (info.type === "CBitmapTexture") {
@@ -536,7 +537,9 @@
     const grid = $("view3d");
     disposeMesh();
     $("propsLabel").textContent = view3dLabel = `${info.type}  ·  Animations`;
-    grid.replaceChildren(el("div", "note", "Exporting the animations, which can take a minute for a large file…"));
+    grid.replaceChildren(
+      el("div", "note", info.type === "workWorkspotResource" ? "Finding the workspot's clips in its sets and exporting them, which can take half a minute the first time…" : "Exporting the animations, which can take a minute for a large file…"),
+    );
     try {
       const payload = await request("animsPayload");
       const initial = pendingAnimation ?? undefined;
@@ -593,6 +596,17 @@
           },
         },
         playSet,
+        // PS0: a workspot's entry tree, the bodies it can play on (V's fitted), and its walk as the game plays it.
+        workspot: payload.workspot
+          ? {
+              ...payload.workspot,
+              setBody: async (body) => {
+                await request("workspotBody", { body });
+                disposeMesh();
+                void render(true);
+              },
+            }
+          : undefined,
       });
       meshShown = true;
       status(payload.cached ? "" : `Exported to ${payload.path}`);

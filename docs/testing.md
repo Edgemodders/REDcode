@@ -1044,6 +1044,28 @@ Made 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-a
 
 **CD1 passes (the owner, 2026-12-05):** with `cam_down_v` playing, V looks down and sees her body during the workspot. So a clip's camera keys alone give the first person look down at V's body: PS2 and PS4 rest on it. Not reported yet: CD2 (the mouse while it plays); CB1 and CB2 are optional.
 
+## Workspots in the animation view (PS0)
+
+Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS0): `src/workspot.ts` (the entry tree and the sets per rig from the workspot's JSON, the walk as the game plays it, the bodies, `loadWorkspot` with V's clips fitted by anim-core's `fitFor` as they load, the workspot index and its search), `workspotPayload` and `findWorkspots` in `src/cr2wEditor.ts`, the workspot part of `webview/animViewer.ts` (the tree in place of the list, the body picker, **Play Through**), **REDcode: Find Workspots...**.
+
+**Checks, passed 2026-12-05:**
+- `npm test`, 101 of 101, with a new one: a made-up workspot read into its tree (13 rows, placeholders and None read as nothing, a sequence shown by its idle), its sets per rig, the walk (the standing entry, its idle, each clip back to the idle, the exit from that idle; reactions and turns left out), the bodies (V's woman's body first), the search (a word in the path before one only in a clip's name; without the index, paths alone), and the index built, kept and cancelled.
+- Against REDbridge (scratch scripts): `generic__stand_ground_cellphone__check_phone__01.workspot` read into 46 rows, 35 clips, 3 rigs; on V's woman's body all 35 found, none missing, loaded in 23 s the first time; the first clip fitted to V in 6.6 s, later ones in 0.1 to 0.2 s. Reading 50 workspots took 44 ms each: all 3,927 about 3 minutes.
+- In Chrome, the built viewer mounted on that workspot with a real REDbridge behind it: the body picker (V's woman's body, V's man's body, man_base, man_big, woman_base), the 46-row tree, V's female body playing the NPC's two-handed phone clips; **Play Through** went 1, 2, 3 of 17 (the entry to the phone, its idle, the tap) with Loop off; woman_base loaded on the base female body (about 40 s the first time, exporting its sets). No page error.
+- Type checks and the build. Not run in VS Code.
+
+**By hand** (no game needed: F5 with **Run REDcode**):
+
+| Step | Do | Expected |
+|---|---|---|
+| W1 | Command palette: **REDcode: Find Workspots...**, type `cellphone` | Workspots with cellphone in their path, the first line **Read Clip Names** |
+| W2 | Pick `generic__stand_ground_cellphone__check_phone__01` | It opens on the animation view (half a minute the first time) on **V (woman's body)**, its entries as a tree on the right, playing the entry into the phone |
+| W3 | **Play Through** | The status line counts 1 of 17, 2 of 17 and on: V brings a phone up in both hands, plays with it, scratches her nose, and puts it away |
+| W4 | Click a row (a **Clip** under **Random**) | That clip plays alone and Play Through stops |
+| W5 | The picker: **woman_base** | The view is built again on the base female body, the same tree |
+| W6 | Find Workspots again, **Read Clip Names** | A notification counts the workspots (about 3 minutes); then the search finds by clip names too, naming the clip under each result (try `scratch nose`) |
+| W7 | With a made clip for V open in another tab: in the workspot, click a clip, chosen bones, I and O, Ctrl+C; paste into the made clip | The motion pastes as a block of that clip's own `.anims`, as from a game clip |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

@@ -645,6 +645,12 @@
         "icon": "$(comment-discussion)"
       },
       {
+        "command": "redcode.findWorkspots",
+        "title": "Find Workspots...",
+        "category": "REDcode",
+        "icon": "$(person)"
+      },
+      {
         "command": "redcode.openSectorHere",
         "title": "Open Sector Here",
         "category": "REDcode",

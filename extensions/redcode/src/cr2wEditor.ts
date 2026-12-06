@@ -16,6 +16,7 @@ import { meshGlbFor, meshPayload } from "./meshExport";
 import { animsClip, animsGlbFor, animsList, animsSkeleton, baseBodyFor, baseBodyGlb, bodyPayload, entityBodyGlb, readAnimsGlb, type AnimsGlb, type BodyGlb } from "./animsGlb";
 import { deformGraphFor, type DeformGraphData } from "./deformGraphData";
 import { listSet, memberGlb, newSetSession, placeSet, toMatrix, type SetMember } from "./animsSet";
+import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, parseWorkspot, playThrough, searchWorkspots, workspotBodies, type WorkspotIndex, type WorkspotPlay } from "./workspot";
 import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
 import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, sectorsOver, texturedGlb, type SectorLoader, type SectorRef } from "../../../packages/world-view/src/host";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
@@ -264,6 +265,8 @@ export class Cr2wDocument implements vscode.CustomDocument {
 interface Request {
   type: string;
   id?: number;
+  /** workspotBody: the body a workspot plays on next, by its id from the payload's bodies. */
+  body?: string;
   /** clipSearch: the rig of the page's own file, which ranks the clips that fit it first. */
   rig?: string;
   /** openGameClip: the game .anims set of a found clip (its name is clip). */
@@ -442,6 +445,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   private readonly saved = new vscode.EventEmitter<Cr2wDocument>();
   /** Generate, Add and Replace Clip in the animation view, when extension.ts gives them. */
   animMaker?: AnimMaker;
+  /** anim-core's export cache (fitFor's reference clips and V's control rigs), set by extension.ts. */
+  animCacheDir?: string;
+  /** The body each open workspot plays on (PS0), by document: a rig's game path, or player_woman or player_man for V. */
+  private readonly workspotBody = new Map<string, string>();
   /** The sector view and the game (src/sectorGame.ts), set by extension.ts. */
   sectorGame?: import("./sectorGame").SectorGame;
   /** The Lip Sync editor (docs/design/lipsync.md): a lip sync set's animation view gets Open in Lip Sync. */
@@ -475,6 +482,92 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       return;
     }
     for (const w of pages) void w.postMessage({ type: "reveal", path: nodePath });
+  }
+
+  private workspotIndex: { stamp: string; index: WorkspotIndex } | undefined;
+  private workspotIndexBuild: Promise<WorkspotIndex | undefined> | undefined;
+  private workspotPaths: { stamp: string; paths: string[] } | undefined;
+
+  /**
+   * Find Workspots (the phone scene's PS0): a quick pick that searches the game's workspots by the words in their
+   * paths, and in the clips they play once their names are read (Read Clip Names, about 3 minutes once per game
+   * build). A pick opens the workspot on the animation view.
+   */
+  async findWorkspots(initial = ""): Promise<void> {
+    const bridge = this.requireBridge();
+    const cache = path.join(this.textures.root.fsPath, "mesh");
+    const stamp = await gameCacheReady(bridge, cache);
+    if (!stamp) throw new Error("No game is loaded: Set Game Folder first");
+    if (this.workspotIndex?.stamp !== stamp) {
+      const index = loadWorkspotIndex(cache);
+      this.workspotIndex = index ? { stamp, index } : undefined;
+    }
+    const index = this.workspotIndex?.index;
+    if (!index && this.workspotPaths?.stamp !== stamp) this.workspotPaths = { stamp, paths: await listWorkspots(bridge) };
+    const source = index ?? this.workspotPaths!.paths;
+    type Item = vscode.QuickPickItem & { path?: string; build?: boolean };
+    const qp = vscode.window.createQuickPick<Item>();
+    qp.placeholder = index ? "Words in a workspot's path or in the clips it plays: cellphone, smoke, lean" : "Words in a workspot's path: cellphone, smoke, lean";
+    qp.value = initial;
+    const readItem: Item = { label: "$(database) Read Clip Names", description: "search the clips each workspot plays too: about 3 minutes, once per game build", build: true, alwaysShow: true };
+    const update = () => {
+      const r = searchWorkspots(source, qp.value);
+      qp.title = `Find Workspots: ${r.total.toLocaleString()} of ${(Array.isArray(source) ? source.length : source.items.length).toLocaleString()}`;
+      const items: Item[] = r.hits.map((h) => {
+        const cut = h.path.lastIndexOf("\\");
+        return {
+          label: h.path.slice(cut + 1).replace(/\.workspot$/i, ""),
+          description: h.path.slice(0, cut),
+          detail: h.clips.length ? `plays ${h.clips.join(", ")}` : h.count ? `${h.count} clips` : undefined,
+          path: h.path,
+          alwaysShow: true,
+        };
+      });
+      qp.items = index ? items : [readItem, ...items];
+    };
+    qp.onDidChangeValue(update);
+    qp.onDidAccept(() => {
+      const item = qp.selectedItems[0];
+      const value = qp.value;
+      qp.hide();
+      if (item?.build) {
+        void this.buildWorkspotIndex().then((built) => (built ? this.findWorkspots(value) : undefined), (e) => void vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`));
+      } else if (item?.path) {
+        void vscode.commands.executeCommand("vscode.openWith", gameUri(item.path), cr2wViewTypeFor(item.path));
+      }
+    });
+    qp.onDidHide(() => qp.dispose());
+    update();
+    qp.show();
+  }
+
+  /** Reads every workspot's clip names into the index, once per game build, with a cancellable notification. */
+  private buildWorkspotIndex(): Promise<WorkspotIndex | undefined> {
+    this.workspotIndexBuild ??= (async () => {
+      const bridge = this.requireBridge();
+      const cache = path.join(this.textures.root.fsPath, "mesh");
+      const stamp = await gameCacheReady(bridge, cache);
+      if (!stamp) throw new Error("No game is loaded: Set Game Folder first");
+      const t0 = Date.now();
+      const index = await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: "Reading the game's workspots", cancellable: true },
+        async (progress, token) => {
+          let last = 0;
+          const build = buildWorkspotIndex(bridge, cache, (done, total) => {
+            progress.report({ message: `${done} of ${total}`, increment: ((done - last) / total) * 100 });
+            last = done;
+          }, () => token.isCancellationRequested);
+          const cancelled = new Promise<undefined>((resolve) => token.onCancellationRequested(() => resolve(undefined)));
+          return Promise.race([build, cancelled]);
+        },
+      );
+      if (index) {
+        this.workspotIndex = { stamp, index };
+        this.log.appendLine(`workspot index: ${index.items.length} workspots read in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+      }
+      return index;
+    })().finally(() => (this.workspotIndexBuild = undefined));
+    return this.workspotIndexBuild;
   }
 
   /** The clip index for the loaded game, from memory or the game cache; undefined when it was never built for this game. */
@@ -860,6 +953,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     /** The same with root motion on, exported when the page first asks for it. */
     let animsMoving: AnimsGlb | undefined;
     const animsSource = () => (document.gamePath ? { gamePath: document.gamePath } : { file: document.uri.fsPath });
+    /** A workspot (PS0) plays in the animation view: its clips from its sets on the body picked, on V fitted. */
+    const isWorkspot = /\.workspot$/i.test(document.gamePath ?? document.uri.fsPath);
+    let workspotPlay: WorkspotPlay | undefined;
     /** The mesh's game path, which the game's appearance files name: a game file's own, or a project file's under source/archive. */
     const meshGamePath = () => document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
     /** A synced set (animations A3): its members as last listed, and each file's export and sync tracks. */
@@ -1048,8 +1144,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             this.timelinePages.set(webview, document);
             return;
           case "animsUseInTimeline": {
-            // A clip of this file onto the timeline last worked on, in its own tab, at its time marker.
-            const set = document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
+            // A clip of this file onto the timeline last worked on, in its own tab, at its time marker; a workspot's by its own set.
+            const set = (workspotPlay && m.clip ? workspotPlay.setOf(m.clip) : undefined) ?? document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
             if (!set || !m.clip) throw new Error("This file has no game path to name the clip by");
             const target = this.recentPages.find((w) => w !== webview && this.timelinePages.has(w));
             if (!target) throw new Error("Open a made clip in the animation view first: its timeline takes the clip");
@@ -1063,7 +1159,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const c = m.animCopy as { kind: string; clip?: string; source?: unknown } | undefined;
             if (!c || typeof c.kind !== "string") throw new Error("Nothing to copy");
             if (c.kind === "motion" && !c.source) {
-              const set = document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
+              // A workspot's clip is named by its own .anims, which the workspot's sets hold.
+              const set = (workspotPlay && c.clip ? workspotPlay.setOf(c.clip) : undefined) ?? document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
               if (!set || !c.clip) throw new Error("This file has no game path to name the clip by");
               c.source = { game: { set, clip: c.clip } };
             }
@@ -1119,6 +1216,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey) });
           }
           case "animsPayload": {
+            // A workspot (PS0): its clips from its sets, on the body picked for it.
+            if (isWorkspot) return reply(m.id, await this.workspotPayload(document, (p) => (workspotPlay = p)));
             // The open .anims, exported to a cached .glb (the saved file: unsaved edits show after a save).
             // The page gets the skeleton and the list; each animation's keys come by animClip when picked.
             const cache = path.join(this.textures.root.fsPath, "mesh");
@@ -1166,6 +1265,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             });
           }
           case "animClip": {
+            // A workspot's clips are in place: workspots in the game apply no root motion.
+            if (workspotPlay) return reply(m.id, (await workspotPlay.clip(m.index ?? -1)).toString("base64"));
             if (!anims) throw new Error("The animations are not loaded");
             const moving = !!m.rootMotion;
             if (moving !== this.context.globalState.get(RootMotionKey, false)) await this.context.globalState.update(RootMotionKey, moving);
@@ -1684,10 +1785,17 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "animsSet": {
             // The opened clip's synced set: its members across the .anims files of its game folder.
             const gamePath = meshGamePath();
+            if (isWorkspot) return reply(m.id, { members: [] });
             if (!gamePath) return reply(m.id, { members: [], why: "A set is found by the file's game folder: open the game's file, or a copy under the project's Archive folder" });
             setList = await listSet(this.requireBridge(), gamePath, m.clip ?? "");
             return reply(m.id, { members: setList.map((x) => ({ role: x.role, file: x.file, name: x.file.split("\\").pop(), clip: x.clip, rig: x.rig, duration: x.duration, alternatives: x.alternatives, active: x.active, self: x.self, buffer: x.buffer })) });
           }
+          case "workspotBody":
+            // Another body for the workspot: kept for the document; the page builds its view again.
+            if (typeof m.body !== "string") throw new Error("No body named");
+            this.workspotBody.set(document.uri.toString(), m.body);
+            workspotPlay = undefined;
+            return reply(m.id, {});
           case "animsSetPlace": {
             const cache = path.join(this.textures.root.fsPath, "mesh");
             const placed = await placeSet(this.requireBridge(), cache, setSession, setList, m.include ?? [], setSource);
@@ -1890,6 +1998,51 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * What an .anims plays on (docs/design/animation.md, A2): the entity REDcodeApi.openAnimation gave, or
    * the base body of a man's or woman's base rig, or nothing (the bones alone). bodyNote says why not.
    */
+  /**
+   * A workspot's animation view (PS0): the saved file read as JSON, its clips loaded on the body picked for it
+   * (V's woman's body first when the workspot has a woman's set), its entry tree with each row's clip by index,
+   * and the walk through it as the game plays it.
+   */
+  private async workspotPayload(document: Cr2wDocument, keep: (play: WorkspotPlay) => void): Promise<Record<string, unknown>> {
+    const bridge = this.requireBridge();
+    const r = document.gamePath ? await bridge.toJson(document.gamePath) : await bridge.fileToJson(document.uri.fsPath);
+    if (!r.json) throw new Error("REDbridge gave no JSON for the workspot");
+    const info = parseWorkspot(JSON.parse(r.json));
+    const bodies = workspotBodies(info);
+    if (bodies.length === 0) throw new Error("The workspot names no rig to play on");
+    const body = bodies.find((b) => b.id === this.workspotBody.get(document.uri.toString())) ?? bodies[0];
+    const cache = path.join(this.textures.root.fsPath, "mesh");
+    const t0 = Date.now();
+    const play = await loadWorkspot(bridge, cache, this.animCacheDir ?? path.join(cache, "anim"), info, body, (line) => this.log.appendLine(`cr2w editor: ${line}`));
+    this.log.appendLine(`cr2w editor: ${document.name} on ${body.label}: ${play.animations.length} clips in ${Date.now() - t0} ms${play.missing.length ? `, ${play.missing.length} not in its sets` : ""}`);
+    keep(play);
+    const index = new Map(play.animations.map((a, i) => [a.name.toLowerCase(), i]));
+    const rows = info.rows.map((row) => {
+      const at = row.anim ? index.get(row.anim.toLowerCase()) : undefined;
+      const detail = [row.detail, row.move ? `from ${row.move.toLowerCase()}` : "", row.idle ? `then ${row.idle}` : "", row.anim && at === undefined ? "not in its sets" : ""].filter(Boolean).join(", ");
+      return { kind: row.kind, depth: row.depth, label: row.anim ?? "", ...(at !== undefined ? { index: at } : {}), ...(detail ? { detail } : {}) };
+    });
+    const through = playThrough(info)
+      .map((name) => index.get(name.toLowerCase()))
+      .filter((i): i is number => i !== undefined);
+    const { body: glb, deform, bodyNote } = await this.bodyFor(undefined, play.rig);
+    return {
+      skeleton: play.skeleton.toString("base64"),
+      animations: play.animations,
+      rig: play.rig,
+      path: document.gamePath ?? document.uri.fsPath,
+      cached: true,
+      dirty: document.log.length > 0,
+      rootMotion: false,
+      light: this.context.workspaceState.get(LightKey),
+      sideWidth: this.context.workspaceState.get(SideWidthKey),
+      ...(glb ? { body: bodyPayload(glb) } : {}),
+      ...(deform ? { deform } : {}),
+      ...(bodyNote ? { bodyNote } : {}),
+      workspot: { rows, bodies: bodies.map(({ id, label }) => ({ id, label })), body: body.id, through, missing: play.missing },
+    };
+  }
+
   private animsBody(document: Cr2wDocument, rig: string): Promise<{ body?: BodyGlb; deform?: DeformGraphData; bodyNote?: string }> {
     return this.bodyFor(this.animationBodies.get(document.uri.toString()), rig);
   }

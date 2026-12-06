@@ -124,6 +124,23 @@ export interface AnimsSource {
   lipSync?: (clip: string | undefined) => void;
   /** Copy and paste across clips (TL10): the copy kept by the host, so a paste in another tab finds it. */
   clipboard?: { put(copy: AnimCopy): Promise<unknown>; get(): Promise<AnimCopy | null> };
+  /** A workspot (the phone scene's PS0): its entry tree in place of the plain list, the bodies it plays on, its walk. */
+  workspot?: WorkspotSource;
+}
+
+/** A workspot as the animation view shows it (docs/design/animation-timeline.md, the phone scene's plan, PS0). */
+export interface WorkspotSource {
+  /** The entry tree in the file's order; index is the row's clip in animations, when its sets have it. */
+  rows: { kind: string; depth: number; label: string; index?: number; detail?: string }[];
+  /** Who it can play on: V's bodies (its clips fitted to V) and the workspot's own rigs. */
+  bodies: { id: string; label: string }[];
+  body: string;
+  /** The walk through it as the game plays it, as indexes into animations. */
+  through: number[];
+  /** Clips its rows name that its sets for this body lack. */
+  missing: string[];
+  /** Plays it on another body: the host loads it there and the view is built again. */
+  setBody(id: string): void | Promise<void>;
 }
 
 /**
@@ -515,6 +532,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** Parsed clips, the newest last; a few are kept so going back and forth does not ask again. */
   const clips = new Map<number, THREE.AnimationClip>();
   let asking = 0;
+  /** A workspot's Play Through: where in its walk it is, or -1 when a clip plays on its own. */
+  let throughAt = -1;
 
   /** Which way it plays: 1 forward, -1 backward. */
   let direction = 1;
@@ -678,6 +697,32 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const rootMotionButton = toggle("Root motion", "Move the whole rig as the animation moves it through the scene; off, it plays in place", rootMotion, (on) => void applyRootMotion(on));
   bar.append(rootMotionButton, ...lightControls(lighting, source.onLight), rigName);
+  const ws = source.workspot;
+  if (ws) {
+    // A workspot plays in place, as the game plays it; who it plays on, and its walk.
+    rootMotionButton.hidden = true;
+    const who = el("select", "animwho");
+    who.title = "Who plays the workspot: V (its clips fitted to V's skeleton, in memory) or one of the bodies it has clips for";
+    for (const b of ws.bodies) {
+      const o = el("option", "", b.label);
+      o.value = b.id;
+      o.selected = b.id === ws.body;
+      who.append(o);
+    }
+    who.addEventListener("change", () => void ws.setBody(who.value));
+    const through = el("button", "", "Play Through");
+    through.title = "Play the workspot as the game does for someone who walks up standing: the entry, its idle, each clip of its sequences back to the idle, then the exit. A click on a row stops it";
+    through.disabled = ws.through.length === 0;
+    through.addEventListener("click", () => {
+      throughAt = 0;
+      loop = false;
+      loopButton.classList.toggle("on", false);
+      source.say?.(`Play Through: 1 of ${ws.through.length}, ${source.animations[ws.through[0]]?.name ?? ""}`, true);
+      void pick(ws.through[0]);
+    });
+    bar.prepend(who, through);
+    if (ws.missing.length) source.say?.(`${ws.missing.length} of the workspot's clips are not in its sets for this body: ${ws.missing.slice(0, 3).join(", ")}${ws.missing.length > 3 ? ", …" : ""}`);
+  }
   if (bodyRoot && source.body) {
     const bodyName = el("span", "dim animrig", `On ${source.body.label}`);
     bodyName.title = [source.body.label, ...source.body.notes].join("\n");
@@ -821,6 +866,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     speed = Number(speedPick.value);
   });
   mixer.addEventListener("finished", () => {
+    // A workspot's Play Through goes on to the next clip of its walk.
+    const walk = source.workspot?.through;
+    if (throughAt >= 0 && walk && throughAt + 1 < walk.length) {
+      throughAt++;
+      source.say?.(`Play Through: ${throughAt + 1} of ${walk.length}, ${source.animations[walk[throughAt]]?.name ?? ""}`, true);
+      void pick(walk[throughAt]);
+      return;
+    }
+    if (throughAt >= 0) source.say?.("Play Through: the end", true);
+    throughAt = -1;
     ended = true;
     setPlaying(false);
     showTime();
@@ -1627,12 +1682,38 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   // A clip just rebuilt from the Edit panel opens on Edit, where the modder left it, and an edited clip too, since its
   // steps are what it is about; a made clip's own tab opens on Clip, its words and how it was made.
   showTab(editTab && (editInfo?.open || editInfo?.edited || editInfo?.draft) ? editTab : clipTab && source.make?.from && !source.make.why ? clipTab : animsTab);
-  const rows: HTMLElement[] = source.animations.map((a, i) => {
+  /** Each row's clip by index (a workspot's sequence or random list has none), and the words its filter matches. */
+  const rowClip: (number | undefined)[] = [];
+  const rowWords: string[] = [];
+  /** A workspot's rows: kind, clip, indented by depth; a row without a clip only shows the tree. */
+  const workspotRow = (w: WorkspotSource["rows"][number]) => {
+    const row = el("div", "part animrow");
+    row.style.paddingLeft = `${6 + w.depth * 12}px`;
+    const kind = el("span", "dim", w.kind);
+    kind.style.marginRight = "6px";
+    const a = w.index !== undefined ? source.animations[w.index] : undefined;
+    row.append(kind, el("span", "name", w.label || (w.detail ?? "")));
+    if (a) row.append(el("span", "size", seconds(a.duration)));
+    row.title = [`${w.kind}${w.label ? `: ${w.label}` : ""}`, w.detail ?? "", a ? seconds(a.duration) : ""].filter(Boolean).join("\n");
+    if (w.index !== undefined) {
+      const i = w.index;
+      row.addEventListener("click", () => {
+        throughAt = -1;
+        void pick(i);
+      });
+    } else row.style.cursor = "default";
+    rowClip.push(w.index);
+    rowWords.push(`${w.kind} ${w.label} ${w.detail ?? ""}`.toLowerCase());
+    return row;
+  };
+  const rows: HTMLElement[] = source.workspot ? source.workspot.rows.map(workspotRow) : source.animations.map((a, i) => {
     const row = el("div", "part animrow");
     const fps = fpsOf(a);
     row.append(el("span", "name", a.name), el("span", "size", seconds(a.duration)));
     row.title = `${a.name}\n${seconds(a.duration)}, ${a.frames.toLocaleString()} frames${fps ? `, ${fps} fps` : ""}`;
     row.addEventListener("click", () => void pick(i));
+    rowClip.push(i);
+    rowWords.push(a.name.toLowerCase());
     // Use in Timeline: this clip onto the made clip being edited in another tab (docs/design/animation-timeline.md).
     if (source.useInTimeline) {
       const use = el("button", "animuse", "Use");
@@ -1651,10 +1732,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   list.append(...rows);
   filter.addEventListener("input", () => {
     const words = filter.value.toLowerCase().split(/\s+/).filter(Boolean);
-    source.animations.forEach((a, i) => {
-      const name = a.name.toLowerCase();
-      rows[i].hidden = !words.every((w) => name.includes(w));
-    });
+    rows.forEach((r, k) => (r.hidden = !words.every((w) => rowWords[k].includes(w))));
   });
 
   /**
@@ -1669,8 +1747,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       stopSet();
       void refreshSet(a.name);
     }
-    rows.forEach((r, i) => r.classList.toggle("selected", i === index));
-    rows[index].scrollIntoView({ block: "nearest" });
+    rows.forEach((r, k) => r.classList.toggle("selected", rowClip[k] === index));
+    rows.find((r, k) => rowClip[k] === index && !r.hidden)?.scrollIntoView({ block: "nearest" });
     current = index;
     make?.refresh();
     time.textContent = "Loading…";
@@ -2004,7 +2082,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   } else if (source.initial && source.animations.some((a) => a.name.toLowerCase() === source.initial!.toLowerCase())) showAnimation(source.initial);
   else {
     if (source.initial) source.say?.(`This file has no animation named ${source.initial}`);
-    if (source.animations.length > 0) void pick(0);
+    // A workspot opens on its walk's first clip: its entry, not a reaction's idle.
+    if (source.animations.length > 0) void pick(source.workspot?.through[0] ?? 0);
   }
 
   return {

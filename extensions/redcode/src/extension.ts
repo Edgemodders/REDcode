@@ -230,6 +230,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.openTexture", (node: AssetNode) => withBridge((b) => openTexture(b, node))),
     vscode.commands.registerCommand("redcode.openGameFileAsJson", () => withBridge(openGameFileAsJson)),
     vscode.commands.registerCommand("redcode.searchGameFiles", () => withBridge(searchGameFiles)),
+    // The phone scene's PS0: the game's workspots by words, each opened on the animation view.
+    vscode.commands.registerCommand("redcode.findWorkspots", (words?: unknown) => withBridge(() => cr2w.findWorkspots(typeof words === "string" ? words : ""))),
     vscode.commands.registerCommand("redcode.openAssetAsJson", (node: AssetNode) => withBridge((b) => openAssetAsJson(b, node))),
     vscode.commands.registerCommand("redcode.addToProject", (node: AssetNode, options?: { replace?: boolean; files?: GameFileInfo[] }) => withBridge((b) => addToProject(b, node, Array.isArray(options) ? {} : options))),
     vscode.commands.registerCommand("redcode.extractTo", (node: AssetNode) => withBridge((b) => extractTo(b, node))),
@@ -328,6 +330,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     reload: (file) => cr2w.reloadFromDisk(vscode.Uri.file(file)),
   });
   cr2w.animMaker = anims.maker;
+  cr2w.animCacheDir = path.join(storage.fsPath, "cache", "anim");
   // The Lip Sync editor (docs/design/lipsync.md, L1): the command, the tab, and the ways in from other views.
   lipSync = registerLipSync(context, {
     bridge: () => {
