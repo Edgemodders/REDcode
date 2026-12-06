@@ -9,7 +9,7 @@ import { viewLookAt, type LayerSource, type TimelineStep } from "./timeline";
 import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
-import { propEvents, writeClipEvents, type ClipEvent } from "./events";
+import { heldEvents, propEvents, writeClipEvents, type ClipEvent } from "./events";
 import { cameraPlan, type CameraPlan } from "./camera";
 import type { Uthana } from "./uthana";
 
@@ -595,8 +595,12 @@ export async function editClip(
   if (steps.some((x) => x.step === "prop")) {
     const fps = old.anim.fps || 30;
     const byClip: Record<string, ClipEvent[]> = { [clip]: propEvents(steps, 0, report.seconds + 0.5 / fps) };
-    // A frozen hold has no marks of its own: what the clip put in a hand stays there.
-    if (loopClip && loopAt !== undefined && loopTo !== undefined) byClip[loopClip] = frozen ? [] : propEvents(steps, loopAt, loopTo);
+    // The loop or the frozen hold starts by putting back what the hands hold there: the game takes the items away when
+    // the workspot hands over to it. A loop also has the marks inside its stretch (after its start, so not twice).
+    if (loopClip && loopAt !== undefined && loopTo !== undefined) {
+      const back = heldEvents(steps, frozen ? loopTo : loopAt);
+      byClip[loopClip] = frozen ? back : [...back, ...propEvents(steps, loopAt, loopTo).filter((e) => e.at > 1 / fps)];
+    }
     await writeClipEvents(bridge, path.join(project.archiveDir, ...set.split(BS)), byClip, fps);
     const n = Object.values(byClip).reduce((a, b) => a + b.length, 0);
     report.steps.push({ step: "prop", did: `${n} item ${n === 1 ? "event" : "events"} written into the clip` });

@@ -40,6 +40,21 @@ export function propEvents(steps: { step: string }[], from = 0, to = Infinity): 
   return out.sort((a, b) => a.at - b.at);
 }
 
+/**
+ * What each slot holds at time t from the Props marks (the last mark at or before t), as Equip events at 0: put at the
+ * start of a clip a workspot plays next (a loop, a frozen hold), since the game takes a workspot's items away when one
+ * animation hands over to the next. The game's own idles do the same: the crowd's stand__2h_phone__03 equips its phone
+ * at its first frame (the owner, 2026-12-06: the phone went at the end of the first round of a frozen clip).
+ */
+export function heldEvents(steps: { step: string }[], t: number): ClipEvent[] {
+  const held = new Map<string, ClipEvent>();
+  for (const e of propEvents(steps, 0, t + 1e-6)) {
+    if (e.equip) held.set(e.equip.slot, { at: 0, name: e.name, equip: e.equip });
+    else if (e.unequip) held.delete(e.unequip);
+  }
+  return [...held.values()];
+}
+
 const cname = (v: string) => ({ $type: "CName", $storage: "string", $value: v });
 const tdbid = (v: string) => ({ $type: "TweakDBID", $storage: "string", $value: v });
 const text = (v: unknown) => (v && typeof v === "object" && "$value" in v ? String((v as { $value: unknown }).$value ?? "") : String(v ?? ""));

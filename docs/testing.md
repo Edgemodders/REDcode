@@ -1288,6 +1288,14 @@ By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
 | F3 | **Apply** | The report says "…_loop: the pose at … s held still" |
 | F4 | In the game, EDGEanim, V (woman's body), `phone_ws_v`, Play | The pull-out once, then V holds the phone completely still, with the view still too, for as long as it plays |
 
+**F4 in the game, the owner's own run (2026-12-06):** the freeze works, but the phone disappears at the end of the first round, when the workspot hands over to the hold.
+- **Likely cause (unverified in the game):** the game takes a workspot's items away when one animation hands over to the next, and each animation that shows an item puts it back at its own start. The crowd's own idle `stand__2h_phone__03` equips its phone at its first frame. The hold `phone_ws_v_loop` had no item events.
+- **Fixed the same day:** a loop or a frozen hold starts with an Equip for each item the hands hold at that moment (`heldEvents` in anim-core's `events.ts`). A loop keeps its own marks after that. `check:events` passes 22 of 22; the hold now has one Equip at frame 0.
+
+| Retest | Do | Expected |
+|---|---|---|
+| F-R1 | Reload REDcode, **Apply** `phone_ws_v` again (the fix is written on Apply), then in the game play it on V | The phone stays in V's hand through the freeze, for as long as it plays. The same for a looping clip with a phone |
+
 ## The Camera track
 
 Built 2026-12-06 at the owner's ask ([design](design/animation-timeline.html), The Camera track as built): a track whose blocks move V's first person camera only, with Look blocks (keys of a look and a place), Follow Head blocks (an amount and smoothing) and blends. It replaces the V's view lane and **Head**. In Orbit, V's eye camera is drawn.
