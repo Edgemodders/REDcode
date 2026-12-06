@@ -1742,6 +1742,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     shot.keys = shot.keys.filter((x) => x.at !== k.at);
     selShot = -1;
     commit(shot.keys.length ? list : list.filter((s) => s.step !== "shot"));
+    host.say(`Shot key at ${s2(k.at)} deleted (${shot.keys.length} left)`, true);
   };
   const renameTrack = (track: number) => {
     const input = el("input") as HTMLInputElement;
@@ -1977,6 +1978,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         const at0 = shotSorted(list)[hit.key].at;
         const own = keys.findIndex((k) => k.at === at0);
         host.seek(at0);
+        // The line under the view names the key picked (EDGEweb's S1 to S5 run: it kept the last Key Shot's words).
+        host.say(`Shot key ${hit.key + 1} of ${keys.length}, at ${s2(at0)}: drag it in time, Delete takes it out`, true);
         drag = { kind: "shot", key: own, x0: px, at0, list, before: clone(list) };
         redraw();
         break;
@@ -2172,6 +2175,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     // A click on empty track space, not dragged: the playhead goes there.
     if (drag?.kind === "lane" && !drag.moved && e) host.seek(Math.max(0, snap(tAt(drag.x0), e.altKey)));
     if (drag?.kind === "lane" || drag?.kind === "scrub") canvas.style.cursor = "grab";
+    if (drag?.kind === "shot") {
+      const at = shotStep(drag.list)?.keys[drag.key]?.at;
+      if (at !== undefined && Math.abs(at - drag.at0) > 1e-6) host.say(`Shot key moved to ${s2(at)}`, true);
+    }
     // One Undo for the whole drag: the list from before it.
     if (drag && drag.kind !== "scrub" && drag.kind !== "range" && JSON.stringify(drag.before) !== JSON.stringify(display())) {
       history.push(drag.before);

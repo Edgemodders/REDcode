@@ -1214,6 +1214,24 @@ Retests from EDGEweb's retest night (2026-12-05), built 2026-12-06 and checked i
 - **T-R8:** right-click a track, **Duplicate Track**, then Ctrl+Z with no click between. Expected: the copy goes.
 - **T-R9:** right-click a track, then Escape. Expected: the menu closes. A right-click on an open menu shows no Cut, Copy and Paste menu over it.
 
+**T-R8, T-R9, E1 to E5 and S1 to S5 by script, night of 2026-12-05** (EDGEweb's session, f7edbda, REDbridge 0.23.0, a fresh copy of PhoneProbe, `phone_ws_v`, 1920×1032): **all as expected in what can be measured.** Nothing was marked passed, and the looks are the owner's.
+- **T-R8:** Ctrl+Z after Duplicate Track undid it, with no click between. **T-R9:** Escape closed the menu, and a right-click on it showed no page menu.
+- **E1:** the picker has Orbit, Eyes and Shot. On a woman_base clip there is no picker and no Key Shot.
+- **E2:** at 80° the whole view is the background while playing, so no head or hair shows. Frame is off, and a drag changes nothing.
+- **E3:** at 120° the bottom quarter changes (2.2 to 2.5% of pixels).
+- **E4:** back in Orbit the picture matches the one before Eyes.
+- **E5:** after Apply it is back in Eyes at 120°.
+- **S1:** two keys, at 0 s and 11.50 s.
+- **S2:** the view matches each key's picture at its time, and lies between them at 5.75 s.
+- **S3:** the view followed a key dragged to 9.00 s, and Delete and Ctrl+Z worked.
+- **S4:** Apply rewrote the `.anims` with the same size and SHA-256, and both keys were back after the tab was reopened.
+- **S5:** Remove the Shot Camera and its Undo worked.
+
+Seen on the way:
+- The line under the view kept the last Key Shot's words after a key was moved, deleted or clicked. **Fixed 2026-12-06:** a click names the key ("Shot key 2 of 2, at 9.00 s: …"), a drag says where it went, and Delete says how many are left. Retest S6 (optional): click a key, drag it, delete it, and read the line each time.
+- A reopened tab starts in Orbit at 80°. **Kept:** only a rebuild in the same tab (Apply) keeps the view.
+- The picker offers Shot before any key exists. **Kept:** choosing it shows the empty lane and says how to add a key.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
