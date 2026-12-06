@@ -126,6 +126,11 @@ export interface AnimsSource {
   clipboard?: { put(copy: AnimCopy): Promise<unknown>; get(): Promise<AnimCopy | null> };
   /** A workspot (the phone scene's PS0): its entry tree in place of the plain list, the bodies it plays on, its walk. */
   workspot?: WorkspotSource;
+  /**
+   * Make for V (the phone scene's PS1): the clip shown (or, in a workspot, its walk; the host asks which) as a new clip
+   * for V in the project, each game clip a block on its timeline. Without it, no button.
+   */
+  makeForV?: (clip: string | undefined) => Promise<unknown>;
 }
 
 /** A workspot as the animation view shows it (docs/design/animation-timeline.md, the phone scene's plan, PS0). */
@@ -721,6 +726,32 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       void pick(ws.through[0]);
     });
     bar.prepend(who, through);
+  }
+  if (source.makeForV) {
+    const forV = el("button", "", "Make for V");
+    forV.title = ws
+      ? "A new clip for V in the project: the workspot's walk, or the clip shown, each game clip a block on its timeline, joined by blends. Then paste, pose and trim it there"
+      : "A new clip for V in the project from the clip shown, on its own timeline. Then paste, pose and trim it there";
+    forV.addEventListener("click", () => {
+      forV.disabled = true;
+      source.makeForV!(source.animations[current]?.name).then(
+        (r) => {
+          forV.disabled = false;
+          const made = (r as { clip?: string } | null)?.clip;
+          if (made) source.say?.(`Made ${made} for V: it opens in its own tab`, true);
+        },
+        (e) => {
+          forV.disabled = false;
+          source.say?.(e instanceof Error ? e.message : String(e));
+        },
+      );
+    });
+    // After the workspot's body and Play Through, or first in the bar.
+    const after = ws ? bar.children[1] : undefined;
+    if (after) after.after(forV);
+    else bar.prepend(forV);
+  }
+  if (ws) {
     if (ws.missing.length) source.say?.(`${ws.missing.length} of the workspot's clips are not in its sets for this body: ${ws.missing.slice(0, 3).join(", ")}${ws.missing.length > 3 ? ", …" : ""}`);
   }
   if (bodyRoot && source.body) {

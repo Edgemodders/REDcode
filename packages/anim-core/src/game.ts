@@ -615,6 +615,70 @@ export function replaceClip(bridge: Bridge, project: Project, gameSet: string, c
   return importClip(bridge, project, gameSet.toLowerCase(), clip, glb, { template: gameSet }, source);
 }
 
+/** A stretch of a game clip to make a clip from: its set and name, and optionally where it starts and how long it runs (seconds). */
+export interface GamePiece {
+  set: string;
+  clip: string;
+  from?: number;
+  length?: number;
+}
+
+/**
+ * A made clip from game clips, played one after another (REDcode's docs/design/animation-timeline.md, the phone scene's
+ * PS1, Make for V): the first piece fitted onto the rig is the clip as made, and its timeline holds each piece as an
+ * animation block of its game clip on track 0, back to back, with a blend across each join on track 1, so the clip
+ * plays as one with no jump where the pieces meet. Applied at once; on V the control bones follow the body again.
+ * Each piece keeps the game clip's own bones by name (the game's people share man_base's 71 body bones).
+ */
+export async function makeFromGame(
+  bridge: Bridge,
+  project: Project,
+  rig: Rig,
+  name: string,
+  pieces: GamePiece[],
+  options: { cacheDir: string; blend?: number; overwriteEdited?: boolean; source?: Record<string, unknown> },
+): Promise<ImportResult & { record: AnimRecord; report: EditReport; steps: EditStep[] }> {
+  if (pieces.length === 0) throw new Error("No game clip to make it from");
+  const fps = 30;
+  const blend = options.blend ?? 0.4;
+  const round = (s: number) => Math.round(s * 1000) / 1000;
+  const motions: Glb[] = [];
+  for (const p of pieces) motions.push(clipOf(await exportGame(bridge, options.cacheDir, p.set, ".anims.glb", {}, "anims"), p.clip));
+  const { glb, report } = await fitClip0(bridge, options.cacheDir, rig, motions[0], name);
+  const steps: EditStep[] = [];
+  let t = 0;
+  pieces.forEach((p, i) => {
+    const f = framesOf(motions[i]);
+    const whole = Math.max(1 / fps, (f.count - 1) / f.fps);
+    const from = Math.min(Math.max(0, p.from ?? 0), whole - 1 / fps);
+    const length = Math.max(1 / fps, Math.min(p.length ?? whole - from, whole - from));
+    steps.push({ step: "anim", track: 0, start: round(t), length: round(length), clip: { game: { set: p.set, clip: p.clip } }, ...(from > 0 ? { from: round(from) } : {}) });
+    // The join: a blend from the join on, from where the piece before ended into this one's own motion. (A blend
+    // offsets the motion below it, so one across the join would carry the cut through.)
+    if (i > 0) steps.push({ step: "blend", track: 1, start: round(t), length: round(Math.min(blend, length)) });
+    t += length;
+  });
+  steps.push({ step: "track", track: 0, name: "Game clips" });
+  if (pieces.length > 1) steps.push({ step: "track", track: 1, name: "Joins" });
+  const made = new Date().toISOString();
+  await addClip(
+    bridge,
+    project,
+    rig,
+    name,
+    glb,
+    { seconds: report.duration, fps, overwriteEdited: options.overwriteEdited, license: { source: "game", note: `From the game's own clips (${pieces.map((p) => p.clip).join(", ")}): for mods of the game, as any game file` } },
+    { record: { source: "game", pieces, made, ...(options.source ?? {}) } },
+  );
+  const r = await editClip(bridge, project, name, steps, { cacheDir: options.cacheDir });
+  return { ...r, steps };
+}
+
+/** A game clip onto the rig as it is: no turn, no lift (the game placed it); on V with the control bones worked out. */
+function fitClip0(bridge: Bridge, cacheDir: string, rig: Rig, motion: Glb, name: string): Promise<{ glb: Buffer; report: FitReport }> {
+  return fitFor(bridge, cacheDir, rig, motion, name, { face: false, ground: false });
+}
+
 /** The clips of a set in a project (names only), read through REDbridge. */
 export async function clipsIn(bridge: Bridge, file: string): Promise<string[]> {
   const doc = (await bridge.request<{ doc: number }>("cr2w.open", { file })).doc;

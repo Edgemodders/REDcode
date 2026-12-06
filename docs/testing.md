@@ -1066,6 +1066,27 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 | W6 | Find Workspots again, **Read Clip Names** | A notification counts the workspots (about 3 minutes); then the search finds by clip names too, naming the clip under each result (try `scratch nose`) |
 | W7 | With a made clip for V open in another tab: in the workspot, click a clip, chosen bones, I and O, Ctrl+C; paste into the made clip | The motion pastes as a block of that clip's own `.anims`, as from a game clip |
 
+## Make for V (PS1)
+
+Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS1, the owner's option 1: one clip joined in REDcode): anim-core's `makeFromGame` (the first piece fitted onto V's skeleton is the clip as made; each piece an animation block of its game clip on track 0, back to back, a 0.4 s blend from each join on track 1, applied at once), the make's `game` action in `src/animMake.ts`, `animsMakeForV` in `src/cr2wEditor.ts`, the **Make for V** button in the animation view (a workspot: the walk, each idle cut to 2 s, or the clip shown; a game clip on man_base, woman_base or V's skeleton: that clip). Found and fixed on the way: a blend over a cut between two blocks did nothing (its starting offset was measured against the frame before the cut, so it was zero); measured against the first frame after a cut when a lower track changes blocks there, unchanged over continuous motion.
+
+**Checks, passed 2026-12-05:**
+- anim-core's `npm run check:timeline`, 45 of 45, with four new: two blocks back to back jump at the join; a blend from the join on takes the jump away; its first frame stays near the pose before the join (0.79°); after it the second clip plays as it is (0.0000°). The 41 before pass unchanged.
+- Against REDbridge, into the PhoneProbe project as `phone_ws_v` for V's woman's body: the check-phone workspot's entry into the phone, its idle cut to 1.5 s, the tap, the idle, the exit: 12.17 s, nine blocks, made in 11 s (2 s once cached). Before the fix the timeline reported the pose jumping at 4.03 s and 8.60 s (the idle's cut ends); after it, none.
+- `npm test` 101 of 101, type checks and the build. Not run in VS Code; the button's pickers are VS Code's.
+
+**By hand** (F5 with **Run REDcode**, a project open, such as PhoneProbe; for G1 the game, REDnode and the EDGEanim pack):
+
+| Step | Do | Expected |
+|---|---|---|
+| V1 | Find Workspots, open `generic__stand_ground_cellphone__check_phone__01` on V's woman's body, **Make for V**, **The walk**, name `phone_walk_v` | A notification while it is made (seconds, longer the first time), then `phone_walk_v` opens in its own tab with its timeline: the game clips as blocks on Game clips, a blend at each join on Joins |
+| V2 | Play it | V brings the phone up in both hands, taps, scratches her nose and so on, and puts it away, with no jump where the clips meet |
+| V3 | Trim: drag the end marker or remove blocks you do not want, **Apply** | The clip rebuilds shorter |
+| V4 | In the workspot, click one clip, **Make for V**, **This clip** | A clip of that one game clip for V |
+| V5 | Open V's own `base\animations\player\interactive_scene\player_female__stand__2h_on_sides.anims` (Game Assets or Search Game Files), **Make for V** on a clip | A clip for V from V's own clip, ready to paste an NPC's arm onto (CP4 to CP6's range and paste) |
+| V6 | On a vehicle's or a prop's `.anims` | No **Make for V** button |
+| G1 | In the game, EDGEanim: **V (woman's body)**, the clip made in V1, **Play** | V plays the walk in first person: the arms bring the phone up into view (the view itself stays level until PS4) |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

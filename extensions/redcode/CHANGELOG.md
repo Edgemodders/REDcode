@@ -7,6 +7,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 **New**
 
 - **Workspots in the animation view:** **REDcode: Find Workspots...** searches the game's workspots by the words in their paths, and, once **Read Clip Names** has read them (about 3 minutes, once per game build), by the clips they play. A workspot opens on its animations: its entries as a tree (entries, sequences, random picks, turns, exits), a picker for who plays it (V's woman's or man's body, its clips fitted to V's skeleton as they load, or one of the bodies it has clips for), and **Play Through**, which plays it as the game does for someone who walks up standing: the entry, its idle, each clip back to the idle, then the exit. Copy and Use in Timeline name each clip by its own animation file.
+- **Make for V:** in the animation view, a game clip on a man's or woman's body, or on V's own skeleton, becomes a new clip for V in your project, with no AI service. In a workspot it can be the whole walk Play Through plays (each idle cut to 2 s) or the clip shown. Each game clip is a block on the new clip's timeline, joined by blends, ready to paste onto, pose and trim.
 - **Hand poses from the game:** with a hand grabbed on a made clip's timeline, **Pose** picks one of the game's own hands (Fist, Relaxed, Open or Phone grip, read from your game) and **Amount** turns the hand toward it at the time marker. **Wrist** takes the pose's wrist turn too.
 - **Choosing bones** in the Bones tab: a click chooses a bone, Ctrl+click adds or takes one out (on a joint in the view too), Shift+click chooses a range, and **Group…**, **Grow**, **Shrink**, **Children**, **Only** and **Clear** shape the choice. Chosen bones are lit yellow in the tree and in the view. On the timeline, a clip can go on the chosen bones alone (**On N chosen bones** when adding it, or a block's **On** list), such as a game clip's fist on just the hand.
 - **EDGEmat's live materials** in the mesh view and the sector view: when EDGEmat sends its layered material as a shader, REDcode draws it per pixel, so fine grain and microblends stay sharp up close and a slider drag in EDGEmat's setup editor redraws as it moves. A shader that fails falls back to EDGEmat's baked maps and says why in the REDcode output. Needs an EDGEmat that sends it (https://github.com/Edgemodders/REDcode/issues/43).
@@ -23,6 +24,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A blend placed where two animation blocks meet on the timeline now smooths the join. Before, the cut showed through it.
 - A tree opened with **To Tab** comes back on its file after a window reload, instead of an empty tab.
 - On the Animation Timeline, grabbing a bone near the clip's end no longer makes the clip longer: the new move and its blend are fitted inside it.
 - When REDbridge cannot start because its own files are missing or broken, REDcode now says so and offers to install it again, instead of saying the .NET 10 runtime is missing.

@@ -596,6 +596,8 @@
           },
         },
         playSet,
+        // PS1: Make for V, the clip shown (or a workspot's walk; the host asks which) as a new clip for V.
+        makeForV: payload.makeForV ? (clip) => request("animsMakeForV", { clip: clip ?? null }, false) : undefined,
         // PS0: a workspot's entry tree, the bodies it can play on (V's fitted), and its walk as the game plays it.
         workspot: payload.workspot
           ? {

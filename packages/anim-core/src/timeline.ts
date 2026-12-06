@@ -504,7 +504,12 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       blends: new Map([...st.blends].filter(([id]) => blocks.find((x) => x.id === id)!.s < b.s)),
     };
     run(fork, b.s, e, new Set([...transparent, b.id]));
-    return { from: offset(start, b.s > 0 ? below(st, k, b.s - 1) : start), to: offset(top(fork, e), below(fork, k, e)) };
+    // The earlier pose against the motion below just before the blend, so a blend over continuous motion starts with
+    // nothing added. Where a lower track changes blocks at the blend's first frame (two animation blocks back to back,
+    // the phone scene's PS1), the motion below is cut there: against its first frame after the cut, so the blend
+    // starts from the pose before the cut and eases into the new motion, where the cut would otherwise show through.
+    const cut = b.s > 0 && Array.from({ length: k }, (_, j) => j).some((j) => blockAt(j, b.s) !== blockAt(j, b.s - 1));
+    return { from: offset(start, b.s > 0 ? below(st, k, cut ? b.s : b.s - 1) : start), to: offset(top(fork, e), below(fork, k, e)) };
   }
 
   const st = newStore();

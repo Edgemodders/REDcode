@@ -10,8 +10,15 @@ import { getKey } from "./keys";
 
 /** What a make asks for. */
 export interface MakeRequest {
-  /** "generate": from words through Uthana. "glb": from a .glb already on the game's rig. */
-  action: "generate" | "glb";
+  /**
+   * "generate": from words through Uthana. "glb": from a .glb already on the game's rig. "game": from game clips played
+   * one after another (the phone scene's PS1, Make for V), each a block on the new clip's timeline.
+   */
+  action: "generate" | "glb" | "game";
+  /** "game": the game clips, in order. */
+  pieces?: anim.GamePiece[];
+  /** "game": kept in the record beside the pieces, such as the workspot they came from. */
+  from?: Record<string, unknown>;
   /** The rig's game path (the open set's). */
   rig: string;
   prompt?: string;
@@ -118,7 +125,14 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
   let overwriteEdited = false;
   if (!req.replace) {
     const asked = req.name?.trim();
-    name = anim.slug(asked || (req.action === "generate" ? anim.clipNameFor(req.prompt ?? "") : path.basename(file ?? "clip").replace(/\.(anims\.)?glb$/i, "")));
+    name = anim.slug(
+      asked ||
+        (req.action === "generate"
+          ? anim.clipNameFor(req.prompt ?? "")
+          : req.action === "game"
+            ? `${(req.pieces?.[0]?.clip ?? "clip").slice(0, 40)}_v`
+            : path.basename(file ?? "clip").replace(/\.(anims\.)?glb$/i, "")),
+    );
     const old = anim.recordOf(project, name);
     if (old && !asked) name = freeName(project, name);
     else if (old) {
@@ -167,6 +181,17 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
     result = made;
     cost = made.cost;
     deps.log.appendLine(`Make: ${name} from Uthana (${made.cost.toFixed(2)} USD, motion ${made.motionId}), lift ${(made.report.grounding.lift * 100).toFixed(1)} cm`);
+  } else if (req.action === "game") {
+    // Make for V (PS1): the game clips as blocks on the new clip's timeline, joined by blends, applied at once.
+    if (req.replace) throw new Error("A clip made from game clips is a new clip, never a replacement");
+    if (!req.pieces?.length) throw new Error("No game clip to make it from");
+    onStage("fitting");
+    const made = await anim.makeFromGame(bridge, project, rig, name, req.pieces, { cacheDir: deps.cacheDir, overwriteEdited, source: req.from });
+    onStage("done", name);
+    result = made;
+    const jumps = made.report.steps.find((s) => s.step === "timeline")?.did.match(/jumps at (.+)$/)?.[1];
+    if (jumps) notes.push(`The pose still jumps at ${jumps}: a longer blend on the Joins lane there smooths it.`);
+    deps.log.appendLine(`Make: ${name} for ${rig.label} from ${req.pieces.length} game clip(s), ${made.record.anim.seconds} s`);
   } else {
     onStage("fitting");
     const motion = fs.readFileSync(file!);

@@ -16,7 +16,8 @@ import { meshGlbFor, meshPayload } from "./meshExport";
 import { animsClip, animsGlbFor, animsList, animsSkeleton, baseBodyFor, baseBodyGlb, bodyPayload, entityBodyGlb, readAnimsGlb, type AnimsGlb, type BodyGlb } from "./animsGlb";
 import { deformGraphFor, type DeformGraphData } from "./deformGraphData";
 import { listSet, memberGlb, newSetSession, placeSet, toMatrix, type SetMember } from "./animsSet";
-import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, parseWorkspot, playThrough, searchWorkspots, workspotBodies, type WorkspotIndex, type WorkspotPlay } from "./workspot";
+import { Rigs as AnimRigs, type GamePiece } from "../../../packages/anim-core/src/index";
+import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, parseWorkspot, playThrough, searchWorkspots, workspotBodies, type WorkspotBody, type WorkspotIndex, type WorkspotInfo, type WorkspotPlay } from "./workspot";
 import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
 import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, sectorsOver, texturedGlb, type SectorLoader, type SectorRef } from "../../../packages/world-view/src/host";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
@@ -956,6 +957,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     /** A workspot (PS0) plays in the animation view: its clips from its sets on the body picked, on V fitted. */
     const isWorkspot = /\.workspot$/i.test(document.gamePath ?? document.uri.fsPath);
     let workspotPlay: WorkspotPlay | undefined;
+    /** The workspot as read, and who it plays on now: Make for V takes its walk and V's body from them. */
+    let workspotShown: { info: WorkspotInfo; body: WorkspotBody } | undefined;
     /** The mesh's game path, which the game's appearance files name: a game file's own, or a project file's under source/archive. */
     const meshGamePath = () => document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
     /** A synced set (animations A3): its members as last listed, and each file's export and sync tracks. */
@@ -1217,7 +1220,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "animsPayload": {
             // A workspot (PS0): its clips from its sets, on the body picked for it.
-            if (isWorkspot) return reply(m.id, await this.workspotPayload(document, (p) => (workspotPlay = p)));
+            if (isWorkspot)
+              return reply(
+                m.id,
+                await this.workspotPayload(document, (p, info, body) => {
+                  workspotPlay = p;
+                  workspotShown = { info, body };
+                }),
+              );
             // The open .anims, exported to a cached .glb (the saved file: unsaved edits show after a save).
             // The page gets the skeleton and the list; each animation's keys come by animClip when picked.
             const cache = path.join(this.textures.root.fsPath, "mesh");
@@ -1250,6 +1260,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 rig: this.animMaker?.rigs().find((x) => x.rig === rig.toLowerCase())?.id,
               },
               lipSync: !!this.lipSync?.isSet(this.lipSyncSetOf(document) ?? ""),
+              // PS1: Make for V, on a game clip on the man's or woman's base rig or V's own skeleton (not a made clip's own set).
+              makeForV: !madeClip && Object.values(AnimRigs).some((r) => r.madeOn && [r.rig, AnimRigs[r.madeOn].rig].some((x) => x.toLowerCase() === rig.toLowerCase())),
               skeleton: animsSkeleton(anims).toString("base64"),
               animations,
               rig,
@@ -1790,6 +1802,54 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             setList = await listSet(this.requireBridge(), gamePath, m.clip ?? "");
             return reply(m.id, { members: setList.map((x) => ({ role: x.role, file: x.file, name: x.file.split("\\").pop(), clip: x.clip, rig: x.rig, duration: x.duration, alternatives: x.alternatives, active: x.active, self: x.self, buffer: x.buffer })) });
           }
+          case "animsMakeForV": {
+            // PS1, Make for V: game clips as a new clip for V in the project, each a block on its timeline, joined by blends.
+            if (!this.animMaker) throw new Error("Making clips is not available");
+            const clip = typeof m.clip === "string" ? m.clip : undefined;
+            let vRig: "player_woman" | "player_man" | undefined;
+            let pieces: GamePiece[];
+            let from: Record<string, unknown> | undefined;
+            if (isWorkspot) {
+              if (!workspotPlay || !workspotShown) throw new Error("The workspot is not loaded yet");
+              const { info, body } = workspotShown;
+              // V's clips are made from the NPC rig of the same body, so the clips shown must be on V or on that rig.
+              vRig = body.v ?? (Object.values(AnimRigs).find((r) => r.madeOn && AnimRigs[r.madeOn].rig.toLowerCase() === body.source.toLowerCase())?.id as "player_woman" | "player_man" | undefined);
+              if (!vRig) throw new Error(`V's clips are made from the man's or woman's base rig: pick V in the body list first (it shows ${body.label})`);
+              const walk = playThrough(info);
+              const idles = new Set(info.rows.filter((r) => r.kind === "Sequence" && r.anim).map((r) => r.anim!.toLowerCase()));
+              const choice = await vscode.window.showQuickPick(
+                [
+                  { label: "The walk", description: `${walk.length} clips as Play Through plays them, each idle cut to 2 s`, walk: true },
+                  ...(clip ? [{ label: "This clip", description: clip, walk: false }] : []),
+                ],
+                { title: "Make for V", placeHolder: "What becomes the new clip: each game clip a block on its timeline, joined by blends" },
+              );
+              if (!choice) return reply(m.id, null);
+              const names = choice.walk ? walk : [clip!];
+              pieces = names.map((n) => {
+                const set = workspotPlay!.setOf(n);
+                if (!set) throw new Error(`${n} is not in the workspot's sets for this body`);
+                return { set, clip: n, ...(choice.walk && idles.has(n.toLowerCase()) ? { length: 2 } : {}) };
+              });
+              from = { workspot: document.gamePath ?? document.uri.fsPath };
+            } else {
+              const set = document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
+              if (!set || !clip) throw new Error("Make for V takes a game clip: the game's .anims, or a copy under the project's Archive folder");
+              const rig = (await this.animsRig(document)).toLowerCase();
+              const v = Object.values(AnimRigs).find((r) => r.madeOn && (r.rig.toLowerCase() === rig || AnimRigs[r.madeOn].rig.toLowerCase() === rig));
+              if (!v) throw new Error("Make for V takes clips on the man's or woman's base rig, or on V's own skeleton");
+              vRig = v.id as "player_woman" | "player_man";
+              pieces = [{ set, clip }];
+            }
+            const rigPath = AnimRigs[vRig].rig;
+            const why = this.animMaker.why(rigPath);
+            if (why) throw new Error(why);
+            const name = await vscode.window.showInputBox({ title: `Make for V (${AnimRigs[vRig].label})`, prompt: "The new clip's name (lowercase letters, digits and _); from the first clip's name when empty", ignoreFocusOut: true });
+            if (name === undefined) return reply(m.id, null);
+            const r = await this.animMaker.run({ action: "game", rig: rigPath, pieces, from, name: name || undefined }, () => undefined);
+            void vscode.window.showInformationMessage([`Made ${r.clip} for V in ${r.set}, ${pieces.length} game clip(s) on its timeline.`, ...r.notes].join(" "));
+            return reply(m.id, { clip: r.clip });
+          }
           case "workspotBody":
             // Another body for the workspot: kept for the document; the page builds its view again.
             if (typeof m.body !== "string") throw new Error("No body named");
@@ -2003,7 +2063,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * (V's woman's body first when the workspot has a woman's set), its entry tree with each row's clip by index,
    * and the walk through it as the game plays it.
    */
-  private async workspotPayload(document: Cr2wDocument, keep: (play: WorkspotPlay) => void): Promise<Record<string, unknown>> {
+  private async workspotPayload(document: Cr2wDocument, keep: (play: WorkspotPlay, info: WorkspotInfo, body: WorkspotBody) => void): Promise<Record<string, unknown>> {
     const bridge = this.requireBridge();
     const r = document.gamePath ? await bridge.toJson(document.gamePath) : await bridge.fileToJson(document.uri.fsPath);
     if (!r.json) throw new Error("REDbridge gave no JSON for the workspot");
@@ -2015,7 +2075,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const t0 = Date.now();
     const play = await loadWorkspot(bridge, cache, this.animCacheDir ?? path.join(cache, "anim"), info, body, (line) => this.log.appendLine(`cr2w editor: ${line}`));
     this.log.appendLine(`cr2w editor: ${document.name} on ${body.label}: ${play.animations.length} clips in ${Date.now() - t0} ms${play.missing.length ? `, ${play.missing.length} not in its sets` : ""}`);
-    keep(play);
+    keep(play, info, body);
     const index = new Map(play.animations.map((a, i) => [a.name.toLowerCase(), i]));
     const rows = info.rows.map((row) => {
       const at = row.anim ? index.get(row.anim.toLowerCase()) : undefined;
@@ -2040,6 +2100,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       ...(deform ? { deform } : {}),
       ...(bodyNote ? { bodyNote } : {}),
       workspot: { rows, bodies: bodies.map(({ id, label }) => ({ id, label })), body: body.id, through, missing: play.missing },
+      // PS1: Make for V, when the workspot has clips on the man's or woman's base rig.
+      makeForV: bodies.some((b) => b.v),
     };
   }
 

@@ -123,6 +123,21 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(end < 0.002, `the blend's last frame is on the base (${(end * 1000).toFixed(2)} mm)`);
 }
 
+// 5b. Two animation blocks back to back (the phone scene's PS1, Make for V): the base, then Clip C from 2 s on, which
+// starts with its arm already 40 degrees round. Alone the join jumps; a blend from the join on, on the track above,
+// eases from the base's last pose into Clip C's motion and lands on it.
+{
+  const joined = [{ step: "anim", track: 0, start: 0, length: 1.5 }, { step: "anim", track: 0, start: 1.5, length: 2, clip: C, from: 2 }];
+  const cutOnly = run(joined);
+  check(cutOnly.jumps.some((x) => Math.abs(x - 1.5) < 0.01), "two blocks back to back jump at the join");
+  const blended = run([...joined, { step: "blend", track: 1, start: 1.5, length: 0.4 }]);
+  check(!blended.jumps.length, `a blend from the join on takes the jump away (${blended.jumps.join(", ") || "none"})`);
+  const first = core.angleBetween(blended.frames.rot.get("RightArm")[45], base.rot.get("RightArm")[44]);
+  check(first < 5, `its first frame stays near the pose before the join (${first.toFixed(2)}°)`);
+  const landed = core.angleBetween(blended.frames.rot.get("RightArm")[60], clipC.rot.get("RightArm")[75]);
+  check(landed < 0.01, `after the blend Clip C plays as it is (${landed.toFixed(4)}°)`);
+}
+
 // 6. A blend before a move that starts with its own key, on its lane or on a lower track.
 {
   const b = moveB(2.5, 1, [{ at: 0, place: { up: 0.5 } }, { at: 1, place: { up: 0.4 } }]);
