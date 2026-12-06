@@ -41,7 +41,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
-| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Partly run**: RS1 to RS3 pass by script (EDGEweb, night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2 pass (EDGEweb by script); one more fix, retest RS-R3 |
+| [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Partly run**: RS1 to RS3 pass by script (EDGEweb, night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2 pass (EDGEweb by script). RS-R3 was as expected (EDGEweb by script, 2026-12-05) but for the status bar's words, which are fixed; retest RS-R4 |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 and the retests CP-R1 to CP-R4 as expected by script (EDGEweb, 2026-12-04), the four findings fixed; the hand's look the owner's |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
 | [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; G-R1 as expected by script (EDGEweb, 2026-12-04), the looks the owner's |
@@ -70,7 +70,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | 2026-12-02 | **Passes** (the owner, REDnode 0.83.0): H1 to H9 (H5 after the package 0.4.1 fix); R1 passes (the owner, 2026-12-02) |
 | [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-12-02 | **Passed** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-9 as expected (O2-9 on 2026-12-02, with the per-sector counts); O2-5 and its retest O2-R1 (dark red) pass (the owner, 2026-12-02); the tint is now the modder's choice, a swatch in the tab, and its retest O2-R2 passes (the owner, 2026-12-02) |
 | [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Passed**: the owner on 2026-12-04, R1 to R15 (R4 after its 3D link was built the same day; R10 to R14 are Show in 3D, Back and Forward and the path's copy button; R15 the To Tab tree after a window reload). EDGEweb by script: R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked (2,282 in the footprint both nights, no count from before); the search fix it raised, retest RC14-S1 as expected (2026-11-30: "1 thing selected", #502) |
-| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports); Coarser levels to the end not run |
+| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports). O1-R2 and O1-R3, for the origin rule dropped and the REDbridge 0.23.0 minimum, as expected (EDGEweb by script, 2026-12-05). Coarser levels to the end is running |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
 | [The tree in its own tab](#the-tree-in-its-own-tab) | By hand | Sector view | 2026-11-26 | **Passed** (owner: "looks good"; the panel tab renamed Sector after it) |
@@ -95,7 +95,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #11: Pack and Try through REDnode](#issue-11-pack-and-try-through-rednode) | By hand, in the game | C4 | Partly passed | On game 2.5, A and B pass (2026-10-26); steps 1 to 6 wait for Red Hot Tools on 2.5 |
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
-| [Never run](#never-run) | | | Not run | |
+| [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
 
@@ -2382,6 +2382,13 @@ Left to run: step 8's handles, step 10's layer that stays on, step 12's other co
 | O1-R2 | REDbridge 0.23.0; `exterior_-11_11_0_1`, Overlaps; hover the status line; Copy Diagnostics; then **Helpers** on | About 30 sectors, no `exterior_-6_6_0_1`. The status line says nothing about things left out, and Copy Diagnostics has no "Left out in this sector". With Helpers: about 39, still no `exterior_-6_6_0_1` |
 | O1-R3 | Optional: `redcode.bridgePath` set to REDbridge 0.22.0 or older, **Restart REDbridge** | REDcode says REDbridge is older than it needs and offers **Update REDbridge**. Set the path back after |
 
+**O1-R2 and O1-R3 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0): **both as expected.**
+- **O1-R2:**
+  - "30 sectors reach in". The hover read "1,216 of this sector's things tested against 3,189 sectors.", with nothing about things left out, and `exterior_-6_6_0_1` was not listed.
+  - Copy Diagnostics gave 749 lines, "Layers: 30" and "0 left out", with no Left out section.
+  - With Helpers on: 39 sectors (1,227 things): Neighbours 5, Other levels 20, Interiors 9, Global 5. Still no `exterior_-6_6_0_1`.
+- **O1-R3,** on REDbridge 0.21.0: "REDcode: REDbridge 0.21.0 is older than this extension needs (0.23.0)." with Update REDbridge and Show log (not pressed). The status bar read "REDcode: bridge is out of date".
+
 - O1-R1, EDGEweb by script on 2026-11-29 (main da96b9c): **as expected.** While it exported (1,881 of 14,058, about 49 min left) a click stopped it: the copies fell from 29,612 to 7,582 and the progress went back to the layer's own. **Different:** the button kept the label "Coarser levels" while loading. The likely cause, not confirmed: an older load, ended by the newer one, said it was done and the page took that for the newer. Changed 2026-11-30 (not run): only the newest load says so. Coarser levels to the end: still not run.
 
 ## Sector search
@@ -2516,16 +2523,28 @@ The fixes passed the type check, build, unit checks (100) and the MCP build. Ret
 |---|---|---|
 | RS-R3 | RS-R2 again | Only the one error message, at start and again after **Restart REDbridge**; no "stopped (exit code …)" warning beside it. The status bar says the bridge failed to start |
 
+**RS-R3 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, a copy of REDbridge 0.23.0's folder without StreamJsonRpc.dll): **as expected, but for the status bar's wording.**
+- At start there was one error: "REDcode: REDbridge failed with a .NET error. Its files may be missing or broken: install it again.", with Install REDbridge and Show log.
+- After Restart REDbridge, the same single message. There was no "stopped (exit code …)" and no "started again".
+- **Different:** the status bar read "REDcode: bridge error", with the tooltip "Error: Pending response rejected since connection got disposed". The failed `bridge.info` call overwrote the exit handler's "failed to start".
+- Fixed 2026-12-06 (type check, build and unit checks only): once REDbridge has exited, that rejection only goes to the log. Retest RS-R4: as RS-R3; the status bar says "REDcode: bridge failed to start", with the .NET error in its tooltip.
+
 ## Never run
+
+Three were run by EDGEweb's script on the night of 2026-12-05 (6cfae3e, REDbridge 0.23.0, a trial profile) and moved to the table after this one. Nothing was marked passed.
 
 | Test | Why |
 |---|---|
 | New File's files read by the game | An atlas from New File drawn by an ink widget, or its material instance on a mesh, in the game. Needs a small test mod; it was step 14 of the New File test, optional, and not run |
 | The .NET runtime prompt | Needs a machine without .NET 10 |
-| Open in EDGEwave with EDGEwave from a store | Run only with EDGEwave from source (F5, 2026-10-16), where it works |
 | A custom sound from a REDmod pack, or a sound override, in game | Not tried in the game |
-| A new mesh from a template with a different submesh count | Step 2 of the 0.10.0 test used the GLB's own mesh |
-| Blender found by the search into an empty `redcode.blenderPath` in VS Code | The owner set the path by hand before the fix; the search itself finds the Steam copy when run outside VS Code |
+| Blender's "not found" message, with no Blender anywhere | Needs a machine with no Blender |
+
+| Test | Run by script, night of 2026-12-05 |
+|---|---|
+| Blender found by the search into an empty `redcode.blenderPath` | **As expected.** The setting was removed from the trial profile, then **Edit in Blender** on `railing_e.mesh` in a scratch project. The log read "Blender found at L:\SteamLibrary\steamapps\common\Blender\blender.exe; redcode.blenderPath is set to it.", the setting was written to User settings, and Blender 5.3.0 opened on `railing_e.blend`. That PC has no Blender Foundation folder, so the Steam path was the find |
+| Open in EDGEwave with EDGEwave from a store | **As expected,** with a vsix built from EDGEwave's v0.3.0 tag and installed into the trial, not a store download. Without EDGEwave: "Open in EDGEwave needs EDGEwave, …" with **Install EDGEwave** (not pressed). With it, on `judy_q307_f_2e6b759be83bc000.wem`: the tab `judy_q307_f_2e6b759be83bc000.edgewave`, track 1 that `.wem`, 0:04.095 |
+| A new mesh from a template with a different submesh count | **As expected.** `railing_e.glb` (3 submeshes) was copied to `source\raw\probea\new_rail.glb`, then **Import from Raw**, **Choose a Template...**, and `poor_fast_food_signage_i_coffee_cup_mproxy.mesh` (1 chunk material). The log read "mesh: 3 submesh(es), new from …coffee_cup_mproxy.mesh; GLB materials Default [0,1,2]; appearances 1" and "default: 1 chunk material(s) for 3 submesh(es), now [lambert1, lambert1, lambert1]". It renders with 3 submeshes and 310 triangles |
 
 ## Lip Sync
 

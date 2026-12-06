@@ -1914,6 +1914,8 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
   bridge = client;
   /** bridge.info answered: REDbridge started, so a later exit is a crash, not a broken install. */
   let answered = false;
+  /** The exit handler has said why it stopped: bridge.info's rejection (the connection gone) must not overwrite it. */
+  let exited = false;
   client.on("log", (line) => log.appendLine(line));
   client.on("error", (error) => {
     if (client !== bridge) return;
@@ -1924,6 +1926,7 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
   });
   client.on("exit", (code, signal, lastWords) => {
     if (client !== bridge) return;
+    exited = true;
     setGameLoaded(false);
     // A crash REDcode ended after .NET's last words has no exit code (EDGEweb's RS1 run said "exit code null"): name the words.
     const how = lastWords ? `crashed ("${lastWords}")` : code !== null ? `stopped (exit code ${code})` : `stopped (ended by ${signal ?? "the system"})`;
@@ -2008,8 +2011,11 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
     })
     .catch((e) => {
       if (client !== bridge) return;
-      updateStatus("$(error) REDcode: bridge error", String(e));
       log.appendLine(`bridge.info failed: ${e}`);
+      // REDbridge exited before it answered: the exit handler's status says why (EDGEweb's RS-R3 run saw "bridge
+      // error" with "Pending response rejected since connection got disposed" in place of "failed to start").
+      if (exited) return;
+      updateStatus("$(error) REDcode: bridge error", String(e));
     });
 }
 
