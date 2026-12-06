@@ -267,14 +267,32 @@ ui.window({
 // ---- the project and its clips ----------------------------------------------------------------
 
 /** REDcode's open project (the last-focused window's, from the redcode package's state file), or the pack's own. */
+/** The last REDcode project the pack made clips in, kept so closing REDcode's window does not empty the clip list. */
+const lastProjectFile = () => path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'Edgemodders', 'anim', 'edgeanim-last-project.json');
+
 function findTheProject() {
   try {
     const file = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'REDcode', 'project.json');
     const state = JSON.parse(fs.readFileSync(file, 'utf8'));
     const dir = state?.project?.dir;
-    if (dir && findProject(dir)) return { dir, from: `REDcode's project ${path.basename(dir)}` };
+    if (dir && findProject(dir)) {
+      try {
+        fs.mkdirSync(path.dirname(lastProjectFile()), { recursive: true });
+        fs.writeFileSync(lastProjectFile(), JSON.stringify({ dir }));
+      } catch {
+        // only a convenience
+      }
+      return { dir, from: `REDcode's project ${path.basename(dir)}` };
+    }
   } catch {
     // no REDcode window has a project open
+  }
+  // No REDcode window has a project open now (its window was closed): the last one the pack used, while it is there.
+  try {
+    const dir = JSON.parse(fs.readFileSync(lastProjectFile(), 'utf8'))?.dir;
+    if (dir && findProject(dir)) return { dir, from: `REDcode's last project, ${path.basename(dir)} (no REDcode window has a project open now)` };
+  } catch {
+    // none kept
   }
   const dir = ownProject();
   anim.ensureProject(dir, 'AnimationTools');

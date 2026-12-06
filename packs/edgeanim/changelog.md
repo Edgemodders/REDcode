@@ -4,6 +4,10 @@ What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, 
 
 ## Unreleased
 
+**Fixed**
+
+- Closing REDcode's window no longer empties **Custom animations**: with no REDcode project open, the pack keeps using the last REDcode project it made clips in, and its line says so.
+
 ## 0.1.0 (2026-12-02)
 
 The first release: make animations from your words with Uthana and play them in the running game, on a character in front of V or on V. The in-game half of REDcode's animations, whose timeline and editor work on the same clips. Needs REDnode 0.68.0 or later (0.78.0 for clips on V), Codeware, and REDbridge, which REDcode installs.
