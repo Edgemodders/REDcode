@@ -1040,6 +1040,8 @@ Made 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-a
 | CB1 | (Optional) clip **cam_back_v**, **Play** | The view jumps back behind V. Say what shows: V's whole body, a body without a head, only arms, or nothing |
 | CB2 | **Stop** | The view goes back to first person as before |
 
+**Seen before (the owner, 2026-12-05):** EDGEbuilder's free camera shows V's body during a workspot; V's head could not be moved in one, so the first person view down at the body was never seen. The owner expects it to draw.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
