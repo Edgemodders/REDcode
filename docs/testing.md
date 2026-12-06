@@ -1232,6 +1232,8 @@ Seen on the way:
 - A reopened tab starts in Orbit at 80°. **Kept:** only a rebuild in the same tab (Apply) keeps the view.
 - The picker offers Shot before any key exists. **Kept:** choosing it shows the empty lane and says how to add a key.
 
+**E1 to E5 and S1 to S5 pass (the owner, 2026-12-06),** after EDGEweb's script run and its first looks dossier. So Eyes and Shot (PS2) have passed, looks included.
+
 **Looks, for the owner's dossier** (asked of EDGEweb on 2026-12-06: a screenshot or a few frames for each, with its question, gathered on one page per run; the owner answers yes or no):
 
 | Look | Picture | Question |
