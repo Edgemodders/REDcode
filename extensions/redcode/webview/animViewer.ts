@@ -274,6 +274,9 @@ export interface AnimsViewState {
   speed: number;
   camera: number[];
   target: number[];
+  /** PS2: the view the modder was in (Orbit when left out), and the Eyes view's field of view. */
+  view?: "orbit" | "eyes";
+  fov?: number;
 }
 
 export interface AnimsView {
@@ -702,6 +705,97 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const rootMotionButton = toggle("Root motion", "Move the whole rig as the animation moves it through the scene; off, it plays in place", rootMotion, (on) => void applyRootMotion(on));
   bar.append(rootMotionButton, ...lightControls(lighting, source.onLight), rigName);
+
+  // ---- PS2: the views. Orbit (the camera round the rig, as before) and Eyes: V's first person camera, from
+  // Torso_fppCamera_Aim_JNT towards Torso_fppCamera_Target_JNT, the head hidden as the game hides it in first person,
+  // the body drawn below it, so a look down shows the chest, legs and feet (the owner, 2026-12-05). Eyes is offered only
+  // on a rig with those joints (V's skeletons). ----
+  const objectNamed = (name: string) => {
+    let found: THREE.Object3D | undefined;
+    animated.traverse((o) => {
+      if (!found && o.name === name) found = o;
+    });
+    return found;
+  };
+  const eyeAim = objectNamed("Torso_fppCamera_Aim_JNT");
+  const eyeTarget = objectNamed("Torso_fppCamera_Target_JNT");
+  const headBone = objectNamed("Head");
+  let view: "orbit" | "eyes" = "orbit";
+  /** The field of view in Eyes, in degrees: three.js's, which is vertical. The game's default and its axis: unverified. */
+  let eyeFov = 80;
+  /** The orbit camera while in Eyes, put back on the way out. */
+  let orbitKept: { position: THREE.Vector3; target: THREE.Vector3; fov: number; near: number } | undefined;
+  /** The head's own scale, kept while it is shrunk away in Eyes. */
+  const headKeep = new THREE.Vector3(1, 1, 1);
+  const eyeFrom = new THREE.Vector3();
+  const eyeTo = new THREE.Vector3();
+  /** Each frame in Eyes: the camera on the aim joint looking at the target joint, then the head shrunk out of the way. */
+  const placeEyes = () => {
+    if (!eyeAim || !eyeTarget) return;
+    if (headBone) headBone.scale.copy(headKeep);
+    animated.updateMatrixWorld(true);
+    eyeAim.getWorldPosition(eyeFrom);
+    eyeTarget.getWorldPosition(eyeTo);
+    if (headBone) {
+      headKeep.copy(headBone.scale);
+      headBone.scale.setScalar(1e-4);
+    }
+    if (camera.fov !== eyeFov || camera.near !== 0.02) {
+      camera.fov = eyeFov;
+      camera.near = 0.02;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(eyeFrom);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(eyeTo);
+  };
+  const viewPick = el("select", "animview") as HTMLSelectElement;
+  viewPick.title = "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body";
+  for (const [value, label] of [["orbit", "Orbit"], ["eyes", "Eyes"]] as const) {
+    const o = el("option", "", label) as HTMLOptionElement;
+    o.value = value;
+    viewPick.append(o);
+  }
+  const fovBox = el("input", "animfov") as HTMLInputElement;
+  fovBox.type = "number";
+  fovBox.min = "30";
+  fovBox.max = "120";
+  fovBox.step = "1";
+  fovBox.value = String(eyeFov);
+  fovBox.title = "Field of view in Eyes, in degrees (vertical, as three.js measures it; the game's own default and axis are unverified)";
+  fovBox.hidden = true;
+  fovBox.addEventListener("change", () => {
+    const v = Number(fovBox.value);
+    if (Number.isFinite(v)) eyeFov = Math.min(120, Math.max(30, v));
+    fovBox.value = String(eyeFov);
+  });
+  const setView = (to: "orbit" | "eyes") => {
+    if (to === view || (to === "eyes" && (!eyeAim || !eyeTarget))) return;
+    if (to === "eyes") {
+      orbitKept = { position: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, near: camera.near };
+      if (headBone) headKeep.copy(headBone.scale);
+      controls.enabled = false;
+      fit.disabled = true;
+    } else {
+      if (headBone) headBone.scale.copy(headKeep);
+      if (orbitKept) {
+        camera.position.copy(orbitKept.position);
+        controls.target.copy(orbitKept.target);
+        camera.fov = orbitKept.fov;
+        camera.near = orbitKept.near;
+        camera.updateProjectionMatrix();
+      }
+      camera.up.set(0, 1, 0);
+      controls.enabled = true;
+      fit.disabled = false;
+      controls.update();
+    }
+    view = to;
+    viewPick.value = to;
+    fovBox.hidden = to !== "eyes";
+  };
+  viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes"));
+  if (eyeAim && eyeTarget) bar.append(viewPick, fovBox);
   const ws = source.workspot;
   if (ws) {
     // A workspot plays in place, as the game plays it; who it plays on, and its walk.
@@ -2099,7 +2193,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
     if (deformer && deformOn) deformer.update();
     placeHandles();
-    controls.update();
+    if (view === "eyes") placeEyes();
+    else controls.update();
     lighting.update(camera);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
@@ -2117,6 +2212,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     controls.target.fromArray(kept.target);
     controls.update();
     void pick(backIndex, kept.time);
+    // Built again (after Apply): the same view, and the same field of view in Eyes.
+    if (kept.fov) {
+      eyeFov = kept.fov;
+      fovBox.value = String(eyeFov);
+    }
+    if (kept.view === "eyes") setView("eyes");
   } else if (source.initial && source.animations.some((a) => a.name.toLowerCase() === source.initial!.toLowerCase())) showAnimation(source.initial);
   else if (!source.initial && editInfo && source.animations.some((a) => a.name === editInfo.clip)) {
     // A made clip's set can hold its loop too (<name>_loop, first): it opens on the clip itself, which its timeline edits.
@@ -2153,7 +2254,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       timeline.box.hidden = false;
       timeline.addAnimation({ game: { set, clip } });
     },
-    state: () => ({ clip: info()?.name, time: action?.time ?? 0, speed, camera: camera.position.toArray(), target: controls.target.toArray() }),
+    state: () => ({
+      clip: info()?.name,
+      time: action?.time ?? 0,
+      speed,
+      // In Eyes the orbit camera kept aside is the one to come back to.
+      camera: (view === "eyes" && orbitKept ? orbitKept.position : camera.position).toArray(),
+      target: (view === "eyes" && orbitKept ? orbitKept.target : controls.target).toArray(),
+      view,
+      fov: eyeFov,
+    }),
   };
 }
 

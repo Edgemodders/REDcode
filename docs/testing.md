@@ -1172,6 +1172,26 @@ Fixed 2026-12-06. Checked in Chrome on `phone_ws_v` with a 1409×808 window: the
 | V-R6 | Make a new 17-clip walk (V1), and play it in its tab | The timeline fits the whole clip when it opens. After Ctrl+wheel it stays as zoomed until **Fit** |
 | L6 | Repeat 3 on a block near the end | The view grows to show the whole clip |
 
+## Eyes (PS2)
+
+Built 2026-12-06 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS2's first view). **Eyes** in the animation view's bar shows a clip for V from V's first person camera (the camera joints `Torso_fppCamera_Aim_JNT` towards `Torso_fppCamera_Target_JNT`), with the head hidden and the body below. A field of view box sits beside it (80° to start).
+
+**Checks:**
+- In Chrome on `phone_ws_v` (the harness over the real REDbridge 0.23.0), the camera stood at 1.60 m, at the head, looking ahead and 4° down. At 80° the view showed nothing of the body: the hands hold the phone about 53° below. At 120° the hands and phone showed at the bottom, with the floor. Orbit came back to where it was.
+- The webview type check, the build and the unit checks (101) pass.
+
+Not run in VS Code. Shot, the keyed camera, is still to build.
+
+By hand (F5 with **Run REDcode**, a project with a clip for V, such as a copy of PhoneProbe):
+
+| Step | Do | Expected |
+|---|---|---|
+| E1 | Open `phone_ws_v` (or any clip for V). In the bar, the picker beside the rig's name | **Orbit** and **Eyes**. On a clip that is not on V's skeleton (a woman_base clip), no picker |
+| E2 | **Eyes**, play | The view moves with V's camera: level, so the phone held at the chest is out of view at 80°. No head or hair in front of the camera. Frame is greyed, and dragging does not orbit |
+| E3 | Field of view 120 | The hands and the phone come into the bottom of the view, with the floor |
+| E4 | **Orbit** | The orbit camera is back where it was, and dragging orbits again |
+| E5 | In Eyes, change something on the timeline and **Apply** | The view comes back in Eyes, at the same field of view |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

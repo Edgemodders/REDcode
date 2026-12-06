@@ -348,6 +348,10 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .animtransport button.animrange[hidden] { display: none; }
 .animtime { white-space: nowrap; min-width: 11em; text-align: right; }
 .animrig { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* PS2: the view picker (Orbit, Eyes) and the Eyes view's field of view */
+.animview { flex: none; }
+input.animfov { flex: none; width: 4.5em; }
+input.animfov[hidden] { display: none; }
 /* animation tools AT2: the Make panel above the list */
 .animmake { border-bottom: 1px solid var(--line); padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; flex: none; }
 .animmake[hidden] { display: none; }
