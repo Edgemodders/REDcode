@@ -38,6 +38,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `sectors.md`: Why lines wrap.
   - `other-tools.md` and the Library pages: EDGEwave's sounds in the Library view (#45, needs an EDGEwave release after 0.3.0).
   - `troubleshooting.md`: REDbridge restarted after a crash.
+  - `install.md`, `troubleshooting.md`, `index.md` and the README's status line: REDcode needs REDbridge 0.23.0 (from 0.18.0, f7dbe28). `sectors.md`: Copy Diagnostics no longer lists an occluder at 0, 0, 0 under Left out.
   - `assistants.md`: redcode-mcp's `game_start` and `game_stop` ask in every permission mode (#44).
   - `index.md`'s tested list: each of the above once its test passes.
 
