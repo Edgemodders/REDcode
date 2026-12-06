@@ -12,7 +12,7 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 - The loader no longer slows down over a long load. Each mesh is now exported from a folder holding only that mesh into a folder of its own, and the result is moved into the cache. Before, it went from the cache's archive folder into its raw folder, both of which grew by a file each export and were read again in full each time. `texturedGlb` exports the same way.
 - A mesh that gives no .glb is tried once per `set()`, not once per sector that draws it.
-- `etaMs` counts the meshes still to export (a mesh drawn by two sectors exports once), at the pace of the last 50 exports. `Progress.done` and `total` are documented as they are: a mesh counted once per sector.
+- `etaMs` counts the meshes still to export (a mesh drawn by two sectors exports once), at the pace of the last 50 exports. `Progress.done` and `total` count different meshes (a mesh drawn by two sectors once), as the documentation said. Meshes found in the cache are reported too, at most every tenth of a second, with `cached: true`.
 
 ## 0.2.0 (2026-12-02)
 

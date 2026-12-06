@@ -2599,6 +2599,24 @@ Left to run: step 8's handles, step 10's layer that stays on, step 12's other co
 |---|---|---|
 | O1-R4 | With an empty sector cache (or a new one), `exterior_-11_11_0_1` on 3D, **Coarser levels** to the end; then off and on again | The first load takes a few minutes (about 5 outside VS Code; the view's own drawing may add some). The time left falls steadily and never rises for long. The second load takes under a minute, the bar ends at its total, and there is no stretch of counting with nothing drawn. The end state as before: about 13,200 meshes, 201 markers |
 
+**O1-R4, EDGEweb by script, early 2026-12-06** (5750b13, REDbridge 0.23.0, the profile's mesh cache moved aside): **as expected in shape, three things different.**
+- **First load:** 613 s, against more than 141 minutes before. The time left fell overall, with small rises: 7 min at the start, 2 min after about 6 minutes, 25 s near the end.
+- **End:** the button lit, "13,194 meshes, 134,998 of 134,998 copies shown, 201 markers". Off went back to the opened sector within 2 s.
+- **Second load:** 65 s (78 s in a fresh window), ending as the last meshes were drawn.
+- **Different:**
+  1. The second load took over a minute. The bar read "Reading sectors: 161 of 162" for the 45 s in which the meshes were drawn.
+  2. The end state has 10 meshes and 54 copies fewer than the night before (13,204 and 135,052).
+  3. The bar counted "n of 21,021", not the different meshes.
+- **Looked into (2026-12-06):**
+  1. The loader said no progress for meshes it found in the cache, so a warm load showed the last "Reading sectors" while the page drew. The time is the page's: it parses about 13,000 `.glb` files. Outside VS Code, without a page, the same warm load hands everything over in 30 s.
+  2. The loader hands over 13,208 different meshes and 135,066 copies on this sector, skipping only the eight meshes that give no `.glb`. The meshes exported alone are the same byte for byte as exported from the full archive folder (30 of 30, the smallest and a spread). So the new way exports the same, and the 10 are not lost by it. The likely cause is the night before's cache, built up over many runs, holding `.glb` files from older builds. Asked of EDGEweb: the `.glb` files in the old cache that are not in the new.
+  3. Fixed with 1.
+- **Fixed (not run in VS Code):** the bar counts different meshes ("of 13,2xx"), and says **Drawing meshes from the cache: n of m** for the cached ones, at most ten times a second.
+
+| Retest | Do | Expected |
+|---|---|---|
+| O1-R5 | With the cache warm, **Coarser levels** on `exterior_-11_11_0_1` | After "Reading sectors", the bar reads "Drawing meshes from the cache: n of 13,2xx" and counts up as the meshes appear, then goes. With an empty cache, "Exporting meshes: n of 13,2xx" |
+
 ## Sector search
 
 Released in 0.10.17 (the CHANGELOG's "Search a sector to select what it finds"), built after the sector tests, and on no test until now (found 2026-11-26 from the wiki's list of what is not yet tested). F5, `exterior_-22_7_0_0.streamingsector` from Game Assets on 3D.

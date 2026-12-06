@@ -83,9 +83,11 @@ export interface Progress {
    * total meshes handed over, exported or found in the cache.
    */
   phase?: "reading" | "exporting";
-  /** Meshes handed over, of total, a mesh counted once per sector that draws it (it exports once); or sectors read, while reading. */
+  /** Different meshes handled (drawn, or found not to draw), of the different meshes in the load; or sectors read, while reading. */
   done: number;
   total: number;
+  /** The mesh now comes from the cache (drawn, not exported); said at most every tenth of a second. */
+  cached?: boolean;
   /** About how long the rest takes: the meshes still to export at the pace of the last 50 exports. */
   etaMs?: number;
   /** The mesh being exported now. */
@@ -381,8 +383,12 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
       }
       // Cached meshes first; the rest export one at a time, as REDbridge answers one call at a time.
       queue.sort((a, b) => Number(fs.existsSync(meshGlbPath(options.cacheDir, b.mesh))) - Number(fs.existsSync(meshGlbPath(options.cacheDir, a.mesh))));
-      const total = queue.length;
-      let done = 0;
+      // Progress counts different meshes (a mesh drawn by two sectors counts once, as it exports once), and says the
+      // ones drawn from the cache too, so a warm load does not sit on "Reading sectors" while the page draws (EDGEweb's
+      // O1-R4, 2026-12-06).
+      const total = new Set(queue.map((q) => q.mesh.toLowerCase())).size;
+      const handled = new Set<string>();
+      let saidAt = 0;
       // The time left: the meshes still to export (a mesh drawn by two sectors exports once) at the pace of
       // the last exports, since the pace changes over a long load (EDGEweb's O1 run, 2026-12-05).
       const toExport = new Set(queue.filter((q) => !fs.existsSync(meshGlbPath(options.cacheDir, q.mesh))).map((q) => q.mesh.toLowerCase()));
@@ -396,13 +402,15 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
         const why = failed.get(q.mesh.toLowerCase());
         if (why !== undefined) {
           for (const p of q.placements) skipped.push({ id: p.id, why });
-          done++;
           continue;
         }
         const cached = fs.existsSync(meshGlbPath(options.cacheDir, q.mesh));
         if (!cached) {
           const pace = recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 0;
-          options.onProgress?.({ phase: "exporting", done, total, current: q.mesh, ...(pace ? { etaMs: Math.round(pace * toExport.size) } : {}) });
+          options.onProgress?.({ phase: "exporting", done: handled.size, total, current: q.mesh, ...(pace ? { etaMs: Math.round(pace * toExport.size) } : {}) });
+        } else if (Date.now() - saidAt > 100) {
+          saidAt = Date.now();
+          options.onProgress?.({ phase: "exporting", done: handled.size, total, current: q.mesh, cached: true });
         }
         const t0 = Date.now();
         try {
@@ -412,19 +420,20 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
             if (recent.length > 50) recent.shift();
             toExport.delete(q.mesh.toLowerCase());
           }
+          handled.add(q.mesh.toLowerCase());
           if (mine !== generation || disposed || !loaded.has(q.sector.path.toLowerCase())) continue;
           options.onMesh({ sector: q.sector.path, mesh: q.mesh, glb, placements: q.placements });
         } catch (e) {
           toExport.delete(q.mesh.toLowerCase());
+          handled.add(q.mesh.toLowerCase());
           const why = e instanceof Error ? e.message : String(e);
           failed.set(q.mesh.toLowerCase(), why);
           for (const p of q.placements) skipped.push({ id: p.id, why });
         }
-        done++;
       }
       if (mine === generation) {
         for (const key of wanted.keys()) if (loaded.has(key)) complete.add(key);
-        options.onProgress?.({ phase: "exporting", done, total });
+        options.onProgress?.({ phase: "exporting", done: total, total });
       }
       return { skipped };
     },

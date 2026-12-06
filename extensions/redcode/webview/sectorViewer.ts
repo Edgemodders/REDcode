@@ -38,7 +38,7 @@ export type SectorMessage =
   | { type: "sectorMesh"; mesh: string; data: string; placements: PagePlacement[] }
   | { type: "sectorMarkers"; sector: string; markers: PageMarker[] }
   | { type: "sectorUnload"; sector: string }
-  | { type: "sectorProgress"; phase?: "reading" | "exporting"; done: number; total: number; etaMs?: number; current?: string }
+  | { type: "sectorProgress"; phase?: "reading" | "exporting"; done: number; total: number; etaMs?: number; current?: string; cached?: boolean }
   | { type: "sectorDone"; skipped: { id: string; why: string }[]; sectors: string[] }
   | { type: "sectorScript"; state: "running" | "done" | "applied"; name: string; done?: number; total?: number; note?: string; selected?: number[] | null; selectedIds?: string[] | null; line?: string }
   | { type: "sectorOverlapQuery"; query: OverlapQuery }
@@ -1757,7 +1757,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             progress.textContent = `Reading sectors: ${m.done.toLocaleString()} of ${m.total.toLocaleString()}`;
             busy(m.total ? m.done / m.total : undefined);
           } else if (m.done < m.total) {
-            progress.textContent = `Exporting meshes: ${m.done.toLocaleString()} of ${m.total.toLocaleString()}${m.etaMs ? `, about ${seconds(m.etaMs)} left` : ""}`;
+            progress.textContent = m.cached
+              ? `Drawing meshes from the cache: ${m.done.toLocaleString()} of ${m.total.toLocaleString()}`
+              : `Exporting meshes: ${m.done.toLocaleString()} of ${m.total.toLocaleString()}${m.etaMs ? `, about ${seconds(m.etaMs)} left` : ""}`;
             busy(m.done / m.total);
           } else progress.textContent = "";
           progress.title = m.current ?? "";

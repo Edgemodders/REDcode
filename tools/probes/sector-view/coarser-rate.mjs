@@ -86,9 +86,19 @@ try {
     console.log(`done in ${Math.round((Date.now() - t0) / 1000)} s, ${r.skipped.length} placements skipped:`, [...new Set(r.skipped.map((s) => s.why))].slice(0, 10));
     const t1 = Date.now();
     loader.dispose();
-    const again = wv.createSectorLoader(client, { cacheDir, onMesh() {}, onMarkers() {}, onUnload() {} });
-    await again.set(sectors);
-    console.log(`a second load on the same cache: ${Math.round((Date.now() - t1) / 1000)} s`);
+    const meshes = new Set();
+    let copies = 0;
+    const again = wv.createSectorLoader(client, {
+      cacheDir,
+      onMesh(b) {
+        meshes.add(b.mesh.toLowerCase());
+        copies += b.placements.length;
+      },
+      onMarkers() {},
+      onUnload() {},
+    });
+    const r2 = await again.set(sectors);
+    console.log(`a second load on the same cache: ${Math.round((Date.now() - t1) / 1000)} s, ${meshes.size} different meshes handed over, ${copies} places, ${r2.skipped.length} places skipped`);
     process.exit(0);
   }
   if (sampleArg === "all") {
