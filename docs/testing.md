@@ -1023,6 +1023,8 @@ Made 2026-12-05 for the [phone scene](design/animation-timeline.html#the-phone-s
 | PP3 | **Stop**, then REDnode's **V phone test** app: the feminine body, "V's own: take a shard and look at it (mq061, V's skeleton)", **Play on V** | The view looks down at the hand as before, and at about 1.2 s a **phone** shows in it in place of the shard. If the shard still shows, the swap did not reach a set the game had already loaded: say so, and try again after Pack and Install and a restart |
 | PP4 | After the test: close the game, or Uninstall if PhoneProbe was installed | mq061's shard is back |
 
+**PP1 to PP4 pass (the owner, 2026-12-05): each as described.** So an item event fires through `world.useWorkspot("player")`, and a retargeted NPC clip plays on V with its phone. Neither clip is usable for EDGEmobile as it is. The owner's way forward: build the scene in EDGEanim, with the NPC clip's arm and hand pasted over a stretch of V's standing clip, the head and camera posed to look down, and the phone spawned in the right hand. That needs V's first person view and the phone in REDcode's animation view (TL9 and TL8).
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

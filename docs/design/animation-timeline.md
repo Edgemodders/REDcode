@@ -355,6 +355,29 @@ Asked by REDnode on 2026-11-30, at the owner's ask, for a phone clip in EDGEmobi
 
 The camera lane is TL9's. The head is a body bone, so its lane could be moves on the head and neck shown as a lane of their own; to settle in the design.
 
+### Proposed for the phone scene (2026-12-05, after the phone probe)
+
+The phone probe passed (both clips played as described) but neither clip is usable as it is. The owner's way: **a clip for V from V's own standing clip, the NPC phone clip's arm and hand pasted over a stretch of it, the head and view posed to look down, and the phone spawned in the right hand**, all seen in REDcode before the game. Four stages, in this order:
+
+| Stage | What | Built on |
+|---|---|---|
+| **PS1** Make for V from a game clip | On any game clip in the animation view, **Make for V** (V's man or woman body): the clip fitted onto V's skeleton by `fitFor`, as a made clip with its timeline, no service, no key. The probe did this by script (`phone_v`). Starting point: V's own standing clip | `fitFor`, `addClip` |
+| **PS2** V's eyes (TL9a) | A **View: Eyes** switch in the animation view for a clip on V's skeleton: the camera at `Torso_fppCamera_Aim_JNT`, looking at `Torso_fppCamera_Target_JNT`, with a field of view setting (default the game's 80°, horizontal), and the head hidden (its bones scaled to nothing, as the game shows V without a head in first person). Plays with the clip, so the pasted arm can be judged from where V sees it | Three.js camera on two joints |
+| **PS3** The phone (TL8) | A **Props** lane: an **Equip** mark (an item from a TweakDB search, a slot from a list, `AttachmentSlots.WeaponRight` first) and an **Unequip** mark. Kept as steps in the record, written on Apply as the game's `animAnimEvent_WorkspotItem` events (PP1 and PP2: these fire on V through `world.useWorkspot("player")`). In the 3D view and in V's eyes, the item's mesh hangs on the slot's bone between the marks. **Paste** of a range from a game clip offers its events in that range too, so the NPC clip's `phone_on` comes with its arm | The item's mesh found from its record through the factory (for `Items.crowd_cellphone`: entity name `crowd_cellphone`; the mesh `int_accessories_001__cellphone.mesh` is likely, unverified); events written through the file's JSON (a patch cannot add a handle to an array: found in the probe) |
+| **PS4** Where V looks (TL9b) | The camera's two joints follow the **head** (a switch, on for a made clip): the view is worked out from the head's turn each frame, with the offset the reference clip has, so a move on the head and neck turns the view with it. A **View** lane adds a look offset on top, keyed (up, down, left, right, tilt), for a look the head does not give. Written as keys on the two joints on Apply | `controls.ts` holds the joints today; the head's own moves are TL2 to TL4's |
+
+**Why the head leads:** the owner poses the head to look down; with the view following, one move does both, and the body in third person looks right too. The lane is for the cases where the eyes look further than the head turns.
+
+**Decisions for the owner:**
+
+| # | Question | Recommended |
+|---|---|---|
+| 15 | How V's view is posed | **It follows the head**, with a View lane of keyed offsets on top (PS4); not a separate camera keyed alone |
+| 16 | How the phone gets into the game | **The game's own item events**, written into the clip (PP1, PP2 proved them on V); not REDnode spawning it alongside |
+| 17 | The order | **PS1, PS2, PS3, PS4**: V's eyes before the phone, since every later step is judged from them |
+
+**Also seen:** the game has standing phone workspots that may be better sources than the wait clip, among them `base\workspots\common\ground\generic__stand_ground_cellphone__check_phone__01.workspot` and `generic__stand_ground_cellphone__record__01.workspot`; their clips are worth a look in REDcode before the paste.
+
 **To find out first:**
 
 - Whether WolvenKit's import keeps a clip's `events` when REDbridge writes the clip back, or REDcode must write them into the `.anims` itself after the import (`cr2w.patch`). Unverified.
