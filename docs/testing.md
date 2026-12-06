@@ -1087,6 +1087,22 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 | V6 | On a vehicle's or a prop's `.anims` | No **Make for V** button |
 | G1 | In the game, EDGEanim: **V (woman's body)**, the clip made in V1, **Play** | V plays the walk in first person: the arms bring the phone up into view (the view itself stays level until PS4) |
 
+**V1 and V2 run (the owner, 2026-12-05):** the walk was made and played. Four things raised, all built the same day:
+- The blocks' names ran over each other (17 clips back to back). Now each name stays inside its block and shortens to fit (the whole name, then the clip's last parts after `__`), and the tooltip has it all.
+- A step clicked in the Edit tab did not select its block on the timeline, or the other way. Now it does both ways, and other blocks of the same clip get a dashed outline.
+- A long walk needs going block by block: **|◂** and **▸|** (`[` and `]`) to the block edges, **Play Block** (`B`) to loop the selected block (another block selected: that one).
+- A tooltip on a block: its clip, set, track, times, the stretch it plays, how many blocks play the same clip.
+
+Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-core against the real REDbridge, Apply left out): the names fit; Edit step 2 selected the first idle on the timeline and outlined the second; Play Block looped 2.53 s to 4.03 s twelve samples running, Stop Block stopped it; ▸| went 3.35 → 4.03 → 7.10 s, |◂ back to 4.03 s; a click on the tap block marked Edit step 4; the tooltip named the second idle, its set, 7.10 to 8.60 s and "2 blocks play this clip". Not run in VS Code.
+
+| Retest | Do | Expected |
+|---|---|---|
+| V-R1 | Open the walk made in V1 | Each block's name inside it, shortened where the block is short, none over another |
+| V-R2 | Click an idle step in the Edit tab, then a block on the timeline | The step's block selected on the timeline (the other uses of its clip dashed); the clicked block's step marked in the Edit tab |
+| V-R3 | Select a block, **Play Block**; select another block; **Stop Block** | The first loops alone, then the second, then it stops |
+| V-R4 | `]` and `[` with the timeline in focus | The time marker from block edge to block edge |
+| V-R5 | Hover a block | Its clip, set, track, times and stretch |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

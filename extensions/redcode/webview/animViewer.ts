@@ -954,6 +954,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         },
         showBone,
         say: (message: string) => source.say?.(message),
+        // A step clicked in the Edit tab: its block selected on the timeline.
+        select: (index: number) => timeline?.select(index),
       })
     : undefined;
   // ---- the Animation Timeline under the view (docs/design/animation-timeline.md, TL2 to TL4) ----
@@ -1246,11 +1248,14 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         apply: () => editor.apply(),
         clip: (src?: Parameters<NonNullable<EditApi["clip"]>>[0]) => source.edit!.clip!(src),
         now: () => action?.time ?? 0,
-        seek: (t: number) => {
-          setPlaying(false);
+        seek: (t: number, keep?: boolean) => {
+          // Play Block jumps back to its block's start and plays on.
+          if (!keep) setPlaying(false);
           seek(t);
         },
         playing: () => playing,
+        // A block selected on the timeline: the Edit tab marks its step.
+        selected: (index: number | null) => editor.mark(index),
         togglePlay: () => (playing ? setPlaying(false) : playWay(direction)),
         preview: previewFrames,
         chooseStep: (index: number) => {

@@ -65,6 +65,8 @@ export interface EditView {
   /** A marker on a bone in the 3D view, or none. */
   showBone(name: string | null): void;
   say(message: string): void;
+  /** A step clicked in the list: the timeline selects its block (the owner, 2026-12-05), when it is one. */
+  select?(index: number): void;
 }
 
 const BoneGroupLabels: Record<string, string> = {
@@ -142,6 +144,8 @@ export interface EditPanel {
   setSteps(next: EditStep[]): void;
   /** The step at this place in the list, chosen: its time shown, its values in the form. */
   choose(index: number): void;
+  /** The step at this place marked in the list (a block selected on the timeline), the form left as it is; null: none. */
+  mark(index: number | null): void;
   /** Apply, as the panel's button does. */
   apply(): void;
   /** Steps waiting for Apply. */
@@ -216,7 +220,8 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
         row.classList.add("chosen");
         if (at !== undefined) view.seek(at);
         else if ("start" in s && typeof s.start === "number") view.seek(s.start);
-        if (isTimeline(s)) return;
+        // A block of the timeline: selected there too, so it shows where it is.
+        if (isTimeline(s)) return view.select?.(i);
         // The form below takes the step's values: change them and Update Step.
         kind.value = s.step;
         buildForm(s);
@@ -536,6 +541,12 @@ Click: go to its time, mark its bone, and change it in the form below`;
       const row = list.querySelectorAll(".editstep")[index]?.querySelector(".edittext") as HTMLElement | null;
       row?.click();
       row?.scrollIntoView({ block: "nearest" });
+    },
+    mark: (index: number | null) => {
+      chosen = index ?? -1;
+      const rows = [...list.querySelectorAll(".editstep")];
+      rows.forEach((r, i) => r.classList.toggle("chosen", i === index));
+      if (index !== null) rows[index]?.scrollIntoView({ block: "nearest" });
     },
     apply: () => apply.click(),
     dirty,

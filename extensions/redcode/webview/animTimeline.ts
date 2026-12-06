@@ -27,8 +27,11 @@ export interface TimelineHost {
   /** The clip as made (no source), or an animation block's clip, as a one-clip .glb. */
   clip(source?: LayerSource): Promise<ArrayBuffer>;
   now(): number;
-  seek(t: number): void;
+  /** Puts the time marker at t; keep: playback goes on from there (Play Block's loop) instead of pausing. */
+  seek(t: number, keep?: boolean): void;
   playing(): boolean;
+  /** A block was selected on the timeline (its place in the Edit tab's list), or none: the Edit tab marks its step. */
+  selected?(stepIndex: number | null): void;
   togglePlay(): void;
   /** Plays these frames in the view in place of the applied clip, or the applied clip again (null). */
   preview(frames: Frames | null): void;
@@ -111,6 +114,8 @@ export interface TimelinePanel {
   key(e: KeyboardEvent): boolean;
   /** The selected block, as in the list, or null (copy). */
   selectedBlock(): Block | null;
+  /** The Edit tab's step at this place selected on the timeline, brought into view; not a block: nothing selected. */
+  select(stepIndex: number): void;
   /** Paste (TL10): a block at the time marker on a free track, kept inside the clip: the length it was cut to, if cut. */
   pasteBlock(b: Block): number | undefined;
   /**
@@ -182,6 +187,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   let resultSeconds = info.seconds;
   /** The selected block (its place in the display list), and a key or a stretch of a move. */
   let sel: { index: number; key?: number; stretch?: number } | null = null;
+  /** Play Block: the selected block's stretch, played round and round until stopped (the owner, 2026-12-05). */
+  let loopBlock: { s: number; e: number } | null = null;
   let selLane: number | null = null;
   /** onDraw's callers, told after each drawing (the Bones tab's Add Clip follows the time and the selected track). */
   const drawListeners: (() => void)[] = [];
@@ -330,6 +337,107 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     for (const e of edges) if (Math.abs(e - t) < d) [best, d] = [e, Math.abs(e - t)];
     return Math.max(0, r3(best));
   };
+  // ---- going block by block (the owner, 2026-12-05: a walk made for V has many clips back to back) ----
+  /** Where blocks start and end (blends left out: they sit on the joins), the clip's start and end. */
+  const boundaries = (): number[] => {
+    const list = display();
+    const ts = new Set<number>([0, r3(clipEnd(list))]);
+    for (const { s } of blocksOf(list)) {
+      if (s.step === "blend") continue;
+      ts.add(r3(s.start));
+      ts.add(r3(endOf(s)));
+    }
+    return [...ts].sort((a, b) => a - b);
+  };
+  /** The time marker to the next block boundary after it, or the one before. */
+  const toBoundary = (way: 1 | -1) => {
+    const t = host.now();
+    const all = boundaries();
+    const to = way > 0 ? all.find((b) => b > t + 1e-3) : [...all].reverse().find((b) => b < t - 1e-3);
+    if (to === undefined) return host.say(way > 0 ? "No block boundary after the time marker" : "No block boundary before the time marker", true);
+    host.seek(to);
+    bringIntoView(to, to);
+  };
+  /** Scrolls time so a stretch shows, when it does not. */
+  const bringIntoView = (s: number, e: number) => {
+    const w = width();
+    if (x(s) >= 0 && x(e) <= w) return;
+    left = Math.max(0, s - (w * spp - Math.min(e - s, w * spp)) / 2);
+  };
+  /** The selected block's stretch for Play Block, or why there is none. */
+  const selectedStretch = (): { s: number; e: number } | string => {
+    const list = display();
+    const s = sel ? list[sel.index] : undefined;
+    if (!s || !isBlock(s)) return "Select a block on the timeline to play it alone";
+    return { s: s.start, e: endOf(s) };
+  };
+  /** Play Block on and off: the selected block round and round, from its start. */
+  const playBlock = () => {
+    if (loopBlock) {
+      loopBlock = null;
+      if (host.playing()) host.togglePlay();
+      redraw();
+      return;
+    }
+    const r = selectedStretch();
+    if (typeof r === "string") return host.say(r);
+    loopBlock = r;
+    host.seek(r.s, true);
+    if (!host.playing()) host.togglePlay();
+    redraw();
+  };
+  /** A new block selected while Play Block runs: it plays that one instead. */
+  const followLoop = () => {
+    if (!loopBlock) return;
+    const r = selectedStretch();
+    if (typeof r === "string") {
+      loopBlock = null;
+      return;
+    }
+    loopBlock = r;
+    host.seek(r.s, true);
+  };
+  /** Each frame while Play Block runs: past the block's end (or before its start, the clip having looped), back to its start. */
+  const keepLoop = () => {
+    if (!loopBlock) return;
+    const t = host.now();
+    if (!host.playing()) {
+      // The view stopped at the clip's end (its Loop off), the last block playing: round again. Paused elsewhere, it stays.
+      if (t >= loopBlock.e - 1 / Fps) {
+        host.seek(loopBlock.s, true);
+        host.togglePlay();
+      }
+      return;
+    }
+    if (t >= loopBlock.e - 0.5 / Fps || t < loopBlock.s - 1e-3) host.seek(loopBlock.s, true);
+  };
+  /** The tooltip for what is under the pointer. */
+  const tipFor = (hit: ReturnType<typeof hitAt>): string => {
+    if (!hit) return "";
+    if (hit.kind === "end") return "The clip's end: drag it to make the clip longer or shorter";
+    if (hit.kind === "jump") return `The pose jumps at ${s2(hit.t)}: click to put a blend there`;
+    if (hit.kind === "ruler") return "Click or drag to move the time marker; Shift+drag marks a range (I and O at the marker)";
+    if (hit.kind !== "block" && hit.kind !== "key") return "";
+    const list = display();
+    const s = list[hit.index];
+    if (!s || !isBlock(s)) return "";
+    const lane = lanesOf(list).find((l) => l.track === s.track);
+    const where = `${lane?.name || `Track ${s.track}`}, ${s2(s.start)} to ${s2(endOf(s))} (${s2(lengthOf(s))})`;
+    if (s.step === "anim") {
+      const src = s.clip && s.clip !== "base" ? s.clip : undefined;
+      const twins = blocksOf(list).filter((b) => b.s.step === "anim" && sourceKey(b.s) === sourceKey(s)).length;
+      return [
+        src ? sourceName(src) : "The clip as made",
+        src && "game" in src ? src.game.set : src && "made" in src ? `The made clip ${src.made}` : src && "file" in src ? src.file : "",
+        where,
+        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + lengthOf(s))}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} bones` : s.group ? `, on ${s.group}` : ""}`,
+        twins > 1 ? `${twins} blocks play this clip: with one selected, the others are outlined` : "",
+        "Click to select it; Play Block plays it alone; [ and ] go to the block edges",
+      ].filter(Boolean).join("\n");
+    }
+    if (s.step === "blend") return [`Blend (${s.ease ?? "smooth"})`, where, "From what shows before it into what shows after it"].join("\n");
+    return [`Move: ${moveOnText(s.on)}`, where, `${s.keys.length} key${s.keys.length === 1 ? "" : "s"}${hit.kind === "key" ? `; key ${hit.key + 1}` : ""}`].join("\n");
+  };
   const fit = () => {
     const total = Math.max(clipEnd(display()), resultSeconds, baseSeconds, 1);
     spp = (total * 1.08) / width();
@@ -378,6 +486,15 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     // The lanes, top first: the highest track wins.
     const blocks = blocksOf(list);
+    const selected = sel ? list[sel.index] : undefined;
+    const selKey = selected && isBlock(selected) ? sourceKey(selected) : "";
+    // Play Block's stretch, shaded on the ruler and the lanes.
+    if (loopBlock) {
+      g.fillStyle = k.accent;
+      g.globalAlpha = 0.08;
+      g.fillRect(x(loopBlock.s), 0, x(loopBlock.e) - x(loopBlock.s), h);
+      g.globalAlpha = 1;
+    }
     lanes.forEach((lane, i) => {
       const top = Ruler + LaneH * i;
       if (lane.track === selLane) {
@@ -389,7 +506,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillStyle = k.line;
       g.fillRect(0, top + LaneH - 1, w, 1);
       g.globalAlpha = lane.off ? 0.35 : 1;
-      for (const b of blocks.filter((x) => x.s.track === lane.track)) drawBlock(g, k, b.s, b.index, top);
+      for (const b of blocks.filter((x) => x.s.track === lane.track)) drawBlock(g, k, b.s, b.index, top, selKey);
       g.globalAlpha = 1;
       g.fillStyle = lane.track === selLane ? k.accent : k.dim;
       g.fillText(lane.name || `Track ${lane.track}`, 4, top + 10);
@@ -481,12 +598,32 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     else g.stroke();
   };
 
-  const drawBlock = (g: CanvasRenderingContext2D, k: ReturnType<typeof colours>, b: Block, index: number, top: number) => {
+  /** The selected animation block's clip, so its other blocks (the same idle again in a walk) show where they are. */
+  const sourceKey = (b: Block) => (b.step === "anim" ? JSON.stringify(b.clip && b.clip !== "base" ? b.clip : "base") : "");
+  /** Inside a block's width: the first of these texts that fits, else nothing (the tooltip has it all). */
+  const fitText = (g: CanvasRenderingContext2D, room: number, texts: string[]) => texts.find((t) => t && g.measureText(t).width <= room) ?? "";
+  /** A clip's name in fewer characters: its last parts after "__", kept from the end, where game clips differ. */
+  const shortNames = (name: string): string[] => {
+    const parts = name.split("__");
+    const out: string[] = [];
+    for (let n = Math.min(parts.length - 1, 3); n >= 1; n--) out.push(`…${parts.slice(-n).join("__")}`);
+    return out;
+  };
+  const drawBlock = (g: CanvasRenderingContext2D, k: ReturnType<typeof colours>, b: Block, index: number, top: number, selKey: string) => {
     const chosen = sel?.index === index;
     const x0 = x(b.start);
     const x1 = Math.max(x0 + 3, x(endOf(b)));
     const y0 = top + 12;
     const hgt = LaneH - 15;
+    // Text stays inside its block (the owner, 2026-12-05: a walk's 17 clips back to back drew over one another).
+    const clipText = (draw: () => void) => {
+      g.save();
+      g.beginPath();
+      g.rect(x0, y0, x1 - x0, hgt);
+      g.clip();
+      draw();
+      g.restore();
+    };
     if (b.step === "anim") {
       g.fillStyle = k.cyan;
       g.globalAlpha *= 0.22;
@@ -495,7 +632,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillStyle = chosen ? k.accent : k.fg;
       const name = b.clip && b.clip !== "base" ? sourceName(b.clip) : "as made";
       const stretch = `${s2(b.from ?? 0)}–${s2((b.from ?? 0) + lengthOf(b))}`;
-      g.fillText(`${name} ${stretch}${b.mode === "add" ? " · add" : ""}${b.weight !== undefined && b.weight !== 1 ? ` · ${b.weight}` : ""}`, Math.max(x0 + 4, 4), y0 + hgt - 5);
+      const extra = `${b.mode === "add" ? " · add" : ""}${b.weight !== undefined && b.weight !== 1 ? ` · ${b.weight}` : ""}`;
+      const tx = Math.max(x0 + 4, 4);
+      const text = fitText(g, x1 - tx - 3, [`${name} ${stretch}${extra}`, `${name}${extra}`, name, ...shortNames(name)]);
+      clipText(() => g.fillText(text, tx, y0 + hgt - 5));
     } else if (b.step === "blend") {
       g.save();
       g.beginPath();
@@ -515,7 +655,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // A move: its stretches (the chosen one lit), its keys as diamonds.
       const keys = [...b.keys].sort((p, q) => p.at - q.at);
       g.fillStyle = k.fg;
-      g.fillText(moveOnText(b.on), Math.max(x0 + 4, 4), y0 + 8);
+      const on = moveOnText(b.on);
+      clipText(() => g.fillText(on, Math.max(x0 + 4, 4), y0 + 8));
       if (sel?.index === index && sel.stretch !== undefined) {
         const a = sel.stretch === 0 ? 0 : keys[sel.stretch - 1]?.at ?? 0;
         const z = keys[sel.stretch]?.at ?? b.length;
@@ -536,9 +677,13 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         diamond(g, x(b.start + key.at), y0 + hgt - 4, on ? 5 : 4, true);
       });
     }
-    g.strokeStyle = chosen ? k.accent : k.line;
+    // The same clip as the selected block, elsewhere on the timeline: a dashed outline in the accent.
+    const twin = !chosen && selKey !== "" && sourceKey(b) === selKey;
+    g.strokeStyle = chosen || twin ? k.accent : k.line;
     g.lineWidth = chosen ? 2 : 1;
+    if (twin) g.setLineDash([4, 3]);
     g.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, hgt - 1);
+    g.setLineDash([]);
     g.lineWidth = 1;
   };
 
@@ -801,7 +946,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       fit();
       redraw();
     });
-    bar.append(el("span", "label", "Timeline"), addMenu(), apply, undo, redo, fitButton);
+    const prev = button("|◂", "The time marker to the block boundary before it ([)", () => toBoundary(-1));
+    const next = button("▸|", "The time marker to the next block boundary (])", () => toBoundary(1));
+    const loopIt = button(loopBlock ? "Stop Block" : "Play Block", loopBlock ? "Stop playing the block alone" : "Play the selected block alone, round and round; selecting another block plays that one (B)", () => playBlock());
+    if (loopBlock) loopIt.classList.add("on");
+    bar.append(el("span", "label", "Timeline"), addMenu(), apply, undo, redo, fitButton, prev, loopIt, next);
     const s = sel ? list[sel.index] : undefined;
     if (!s) {
       bar.append(label(grabbedBone ? `Grabbed ${grabbedBone}` : "Click a block, or a joint in the view to pose it"));
@@ -1422,6 +1571,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         sel = { index: hit.index };
         selLane = hit.track;
         host.picked?.();
+        // The Edit tab marks the same step, and Play Block, when on, plays this block instead.
+        host.selected?.(hit.index - (list.length - host.steps().length));
+        followLoop();
         const s = list[hit.index] as Block;
         // A move's bone is selected in the view too, with its handles (the owner, 2026-11-26).
         if (s.step === "move") {
@@ -1466,6 +1618,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // dragged (the owner, 2026-11-26).
       const onMarker = hit?.kind === "ruler" && Math.abs(px - x(host.now())) <= 5;
       canvas.style.cursor = !hit ? "default" : onMarker ? "grab" : hit.kind === "block" ? (hit.part === "body" ? "grab" : "ew-resize") : hit.kind === "lane" ? "grab" : hit.kind === "end" || hit.kind === "key" ? "ew-resize" : hit.kind === "jump" ? "pointer" : "default";
+      // What the pointer is over, in a tooltip: a block's clip, set and times (the owner, 2026-12-05).
+      const tip = tipFor(hit);
+      if (canvas.title !== tip) canvas.title = tip;
       return;
     }
     if (drag.kind === "scrub") canvas.style.cursor = "grabbing";
@@ -1663,6 +1818,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     // Delete: the selected key, else the selected block, else the selected track (a click on an empty part of its lane).
     if (e.key === "Delete" || e.key === "Backspace") return run(() => (sel?.key !== undefined ? deleteKey() : sel ? deleteSelected() : selLane !== null ? deleteTrack(selLane) : undefined));
     if (e.key.toLowerCase() === "s") return run(split);
+    if (e.key === "[" || e.key === "]") return run(() => toBoundary(e.key === "]" ? 1 : -1));
+    if (e.key.toLowerCase() === "b") return run(playBlock);
     if ((e.key.toLowerCase() === "i" || e.key.toLowerCase() === "o") && host.markRange) return run(() => host.markRange!(e.key.toLowerCase() === "i" ? "in" : "out"));
     if (e.key.toLowerCase() === "w" && grabbedBone) return run(() => setGrabMode("move"));
     if (e.key.toLowerCase() === "e" && grabbedBone) return run(() => setGrabMode("turn"));
@@ -1698,7 +1855,27 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       redraw();
       schedule();
     },
-    tick: () => draw(),
+    tick: () => {
+      keepLoop();
+      draw();
+    },
+    select: (stepIndex) => {
+      const list = display();
+      const at = stepIndex + (list.length - host.steps().length);
+      const s = list[at];
+      if (!s || !isBlock(s)) {
+        if (sel) {
+          sel = null;
+          redraw();
+        }
+        return;
+      }
+      sel = { index: at };
+      selLane = s.track;
+      followLoop();
+      bringIntoView(s.start, endOf(s));
+      redraw();
+    },
     profile: () => profile,
     isChain: (bone) => !!profile?.chains[bone],
     canMove: (bone) => canMove(bone),
