@@ -1123,7 +1123,7 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 
 | Step | Do | Expected |
 |---|---|---|
-| L1 | On a made clip for V with the pull-out and the phone idle: select the idle, **Loop** (or right-click it, **Loop This Clip**) | ↻ on the idle, its stretch marked on the ruler, anything after it dimmed |
+| L1 (passed, the owner, 2026-12-05) | On a made clip for V with the pull-out and the phone idle: select the idle, **Loop** (or right-click it, **Loop This Clip**) | ↻ on the idle, its stretch marked on the ruler, anything after it dimmed |
 | L2 | Play from the start | The pull-out once, then the idle again and again |
 | L3 | **Apply** | The clip rebuilds; its Animations tab lists the clip and `<name>_loop` |
 | L4 | Another clip: **Repeat** 3 on a block, then drag its right edge | ×3 on it, two pass lines; what came after it 2 passes later; the drag changes the count by whole passes |
