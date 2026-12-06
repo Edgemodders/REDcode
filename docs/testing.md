@@ -1066,6 +1066,15 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 | W6 | Find Workspots again, **Read Clip Names** | A notification counts the workspots (about 3 minutes); then the search finds by clip names too, naming the clip under each result (try `scratch nose`) |
 | W7 | With a made clip for V open in another tab: in the workspot, click a clip, chosen bones, I and O, Ctrl+C; paste into the made clip | The motion pastes as a block of that clip's own `.anims`, as from a game clip |
 
+**W1 to W7 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0): **all as expected,** with three notes. Nothing was marked passed.
+- W1: `cellphone` found 31 of 3,927 workspots. **Read Clip Names** is the first line only while the box is empty.
+- W2: the workspot opened on V's woman's body with a 46-row tree, playing the entry into the phone (2.53 s).
+- W3: the status went from "Play Through: 1 of 17" to "17 of 17", then "Play Through: the end", and Loop went off.
+- W4: `shuffle__01` played alone. **Note:** the status line kept "Play Through: 2 of 17". Fixed 2026-12-06: it now says the clip plays alone.
+- W5: woman_base was built again in about 20 s, with the same 46 rows.
+- W6: about 15 s, not 3 minutes. `scratch nose` gave 28 results, each naming its clips. **Note:** one row read "1 clips". Fixed.
+- W7: copied RightForeArm from 0.28 to 1.82 s and pasted it as a block of `generic_female_average__stand__2h_phone__03.anims` on a new track. **Note:** its tooltip said "on 1 bones". Fixed.
+
 ## Make for V (PS1)
 
 Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS1, the owner's option 1: one clip joined in REDcode): anim-core's `makeFromGame` (the first piece fitted onto V's skeleton is the clip as made; each piece an animation block of its game clip on track 0, back to back, a 0.4 s blend from each join on track 1, applied at once), the make's `game` action in `src/animMake.ts`, `animsMakeForV` in `src/cr2wEditor.ts`, the **Make for V** button in the animation view (a workspot: the walk, each idle cut to 2 s, or the clip shown; a game clip on man_base, woman_base or V's skeleton: that clip). Found and fixed on the way: a blend over a cut between two blocks did nothing (its starting offset was measured against the frame before the cut, so it was zero); measured against the first frame after a cut when a lower track changes blocks there, unchanged over continuous motion.
@@ -1129,6 +1138,39 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 | L4 | Another clip: **Repeat** 3 on a block, then drag its right edge | ×3 on it, two pass lines; what came after it 2 passes later; the drag changes the count by whole passes |
 | L5 | (Raised by the owner's L1, 2026-12-05: a blend added after the looping clip blended into the rest pose, since nothing comes after it.) On the looping clip: **Blend back** (0.4 s when Loop is turned on; type a value on a clip looped before this change) | Its last 0.4 s hatched inside its end; played, it goes round with no jump. A blend after it stays in the dimmed part and does nothing |
 | G2 | In the game, EDGEanim (rebuilt and installed): play the looping clip on V | The pull-out once, then the idle on and on (REDnode's writer plays a clip that does not loop once, then the next: unverified in the game). If it stops or loops the whole clip instead, say so: the pack then jumps to the loop when the clip ends |
+
+**V3 to V6, V-R1 to V-R5, T-R1 to T-R5 and L2 to L5 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0, a copy of PhoneProbe that left the original untouched). **All as expected but T-R2 and T-R4,** with two notes. Nothing was marked passed: the looks, such as whether a loop jumps, are the owner's.
+
+Make for V:
+- V3: a block was removed, then Apply rebuilt the clip from its steps.
+- V4: **This clip** on scratch_nose made `nose_v_1205` (1.87 s) in under 4 s, in its own tab.
+- V5: V's own `knock_door` made `knock_v_1205` (3.33 s), asking only for a name.
+- V6: there is no Make for V on a vehicle's or a prop's `.anims`.
+
+Retests:
+- V-R1 to V-R5 as expected. **Note** on V-R1: a new 56.17 s walk opened zoomed out to about 100 s.
+- T-R1, T-R3 and T-R5 as expected. Apply took about 1 s, and the `.anims` went from 250,776 to 118,984 bytes.
+- **T-R2 differs:** Move to Start worked, but Ctrl+Z straight after it did nothing until the timeline was clicked.
+- **T-R4 fault:** in a 1920×1032 window the track's menu ran 421 px from y 728 in a 909 px view. Everything from Duplicate Track down was off the bottom. Duplicate Track itself, pressed by a script call, was as expected.
+
+Loop and Repeat:
+- L2: the clip played to about 7.3 s, then went round from 2.6 s.
+- L3: the set listed `phone_loop_v` (7.33 s) and `phone_loop_v_loop` (4.80 s).
+- L4: Repeat showed ×3 with two pass lines, and a drag gave ×2, then ×3. **Note:** the view did not fit the clip again when it grew.
+- L5: Blend back read 0. Typed 0.4, it drew the hatched end, and Repeat was greyed on the looping block.
+
+Fixed 2026-12-06. Checked in Chrome on `phone_ws_v` with a 1409×808 window: the menu sat from 417 to 804 px, with Remove Track last, all in view. After Move to Start the focus was on the timeline, the first Ctrl+Z undid the move and the second the trim, back to "As applied". Type check, build and unit checks (101) also pass.
+- **T-R2:** after any button on the timeline's bar, the focus goes back to the timeline, unless the button put it in a field.
+- **T-R4:** the track's menu is moved up or left to stay in the window, and scrolls when it is taller than the window.
+- **Fit:** until the time is zoomed or scrolled by hand, the timeline fits again when its panel is resized and when the clip grows past the view (V-R1 and L4). **Fit** hands it back.
+- The words "1 clips" and "1 bones" are fixed, and so is W4's status line.
+
+| Retest | Do | Expected |
+|---|---|---|
+| T-R6 | T-R1 then **Move to Start** with the mouse; Ctrl+Z twice with no click between | The first undoes the move, the second the trim |
+| T-R7 | In a window about 1920×1032, right-click a track low in the timeline | The whole menu shows, down to Remove Track, each item clickable |
+| V-R6 | Make a new 17-clip walk (V1), and play it in its tab | The timeline fits the whole clip when it opens. After Ctrl+wheel it stays as zoomed until **Fit** |
+| L6 | Repeat 3 on a block near the end | The view grows to show the whole clip |
 
 ## Animation Timeline TL2 to TL4
 

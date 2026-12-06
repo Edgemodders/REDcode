@@ -519,7 +519,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
         return {
           label: h.path.slice(cut + 1).replace(/\.workspot$/i, ""),
           description: h.path.slice(0, cut),
-          detail: h.clips.length ? `plays ${h.clips.join(", ")}` : h.count ? `${h.count} clips` : undefined,
+          detail: h.clips.length ? `plays ${h.clips.join(", ")}` : h.count ? `${h.count} ${h.count === 1 ? "clip" : "clips"}` : undefined,
           path: h.path,
           alwaysShow: true,
         };

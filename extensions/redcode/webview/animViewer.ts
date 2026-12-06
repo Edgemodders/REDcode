@@ -1734,6 +1734,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (w.index !== undefined) {
       const i = w.index;
       row.addEventListener("click", () => {
+        // Play Through's "n of 17" goes too (EDGEweb's W4: it stayed while one clip played alone).
+        if (throughAt >= 0) source.say?.(`Plays ${source.animations[i]?.name ?? "this clip"} alone`, true);
         throughAt = -1;
         void pick(i);
       });

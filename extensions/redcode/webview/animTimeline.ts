@@ -205,6 +205,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   // The view: seconds per pixel and the time at the canvas's left edge.
   let spp = 0.01;
   let left = 0;
+  /**
+   * The modder zoomed or scrolled the time: until Fit, the view is theirs. Before that it follows the clip, fitting
+   * again when the panel is resized (EDGEweb's V-R1: a new walk opened at about 100 s for its 56 s, fitted before the
+   * panel had its width) or the clip grows past it (L4).
+   */
+  let byHand = false;
   let fitted = false;
 
   // ---- the display list: the steps, with the clip as made as a block when none is there yet ----
@@ -521,7 +527,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         src ? sourceName(src) : "The clip as made",
         src && "game" in src ? src.game.set : src && "made" in src ? `The made clip ${src.made}` : src && "file" in src ? src.file : "",
         where,
-        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} bones` : s.group ? `, on ${s.group}` : ""}`,
+        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} ${s.bones.length === 1 ? "bone" : "bones"}` : s.group ? `, on ${s.group}` : ""}`,
         twins > 1 ? `${twins} blocks play this clip: with one selected, the others are outlined` : "",
         "Click to select it; Play Block plays it alone; [ and ] go to the block edges",
       ].filter(Boolean).join("\n");
@@ -558,7 +564,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (!fitted && w > 1 && base) {
       fitted = true;
       fit();
-    }
+    } else if (fitted && !byHand && w > 1 && clipEnd(list) * 1.02 > left + w * spp) fit(); // the clip grew past the view (EDGEweb's L4)
     const dpr = window.devicePixelRatio || 1;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
@@ -906,7 +912,13 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const button = (text: string, title: string, run: () => void, on = false) => {
     const b = el("button", on ? "on" : "", text) as HTMLButtonElement;
     b.title = title;
-    b.addEventListener("click", run);
+    b.addEventListener("click", () => {
+      run();
+      // Back to the timeline, so its keys (Ctrl+Z, [ and ], S, Delete) work at once (EDGEweb's T-R2: Ctrl+Z after Move
+      // to Start did nothing until the timeline was clicked). Not when the button put the focus in a field (Rename).
+      const at = document.activeElement;
+      if (!at || at === document.body || at === b || !at.isConnected) canvas.focus({ preventScroll: true });
+    });
     return b;
   };
   /** Changes the selected step in a working copy and commits it. */
@@ -1078,6 +1090,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     redo.disabled = !future.length;
     const fitButton = button("Fit", "Fit the whole clip in the timeline (Ctrl+wheel zooms; Shift+wheel scrolls time; the wheel scrolls the tracks when they do not all show)", () => {
       fit();
+      byHand = false;
       redraw();
     });
     const prev = button("|◂", "The time marker to the block boundary before it ([)", () => toBoundary(-1));
@@ -1647,6 +1660,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     menu.style.left = `${ev.clientX}px`;
     menu.style.top = `${ev.clientY}px`;
     document.body.append(menu);
+    // Kept inside the window (EDGEweb's T-R4: 421 px tall from y 728 in a 909 px view, Duplicate Track and below off
+    // the bottom): moved up or left as far as it needs, and scrolled when it is taller than the window.
+    const r = menu.getBoundingClientRect();
+    const room = window.innerHeight - 8;
+    if (r.height > room) {
+      menu.style.maxHeight = `${room}px`;
+      menu.style.overflowY = "auto";
+    }
+    menu.style.top = `${Math.max(4, Math.min(ev.clientY, window.innerHeight - Math.min(r.height, room) - 4))}px`;
+    menu.style.left = `${Math.max(4, Math.min(ev.clientX, window.innerWidth - r.width - 4))}px`;
   };
   const renameTrack = (track: number) => {
     const input = el("input") as HTMLInputElement;
@@ -2061,6 +2084,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         spp = Math.min(1, Math.max(0.0005, spp * (e.deltaY > 0 ? 1.2 : 1 / 1.2)));
         left = Math.max(0, at - (e.clientX - r.left) * spp);
       } else left = Math.max(0, left + (e.deltaY + e.deltaX) * spp);
+      byHand = true;
       redraw();
     },
     { passive: false },
@@ -2094,7 +2118,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // Not kept.
     }
   });
-  const observer = new ResizeObserver(() => redraw());
+  const observer = new ResizeObserver(() => {
+    if (fitted && !byHand) fit();
+    redraw();
+  });
   observer.observe(lanesBox);
 
   // ---- the keys ----
