@@ -481,7 +481,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
    * Fits the view: in place, to the whole animation, so a drop or a climb stays in view; with root
    * motion, to the pose now, since the view follows the rig.
    */
-  const frame = () => {
+  const frame = (gridOnly = false) => {
     let box = poseBox();
     const a = info();
     // In place, or with a set playing (which stays where it is), the whole animation is framed.
@@ -499,6 +499,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       moveDots();
     }
     if (box.isEmpty()) return;
+    if (gridOnly) {
+      const size = box.getSize(new THREE.Vector3());
+      span = Math.ceil(Math.max(size.x, size.z, 1) * 2);
+      sizeGrid();
+      grid.position.y = box.min.y;
+      return;
+    }
     const centre = box.getCenter(new THREE.Vector3());
     const radius = Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.25);
     const distance = radius / Math.sin((camera.fov * Math.PI) / 360);
@@ -622,7 +629,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
 
   const fit = el("button", "", "Frame");
   fit.title = "Fit the view to the rig";
-  fit.addEventListener("click", frame);
+  fit.addEventListener("click", () => frame());
   const rigName = el("span", "dim mono animrig", source.rig ? `Rig ${source.rig.split("\\").pop()}` : "");
   rigName.title = source.rig;
   const toggle = (label: string, title: string, on: boolean, set: (on: boolean) => void) => {
@@ -2314,12 +2321,14 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     follow();
     showTime();
     // The first animation shown fits the view to itself; later picks keep the camera where it is.
-    if (!fitted) {
+    if (fitted !== true) {
+      const gridOnly = fitted === "grid";
       fitted = true;
-      frame();
+      frame(gridOnly);
     }
   }
-  let fitted = false;
+  /** Whether the view is fitted yet; "grid": built again after Apply, so only the floor grid is fitted, not the camera. */
+  let fitted: boolean | "grid" = false;
 
   // ---- the synced set (A3) ---------------------------------------------------------------------
   /** The picked clip's set as the host listed it, which members are checked, and each one's last placing. */
@@ -2594,8 +2603,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const kept = source.restore;
   const backIndex = kept?.clip ? source.animations.findIndex((a) => a.name === kept!.clip) : -1;
   if (kept && backIndex >= 0) {
-    // Built again after an edit: the same clip, paused at the same moment, from the same camera and speed.
-    fitted = true;
+    // Built again after an edit: the same clip, paused at the same moment, from the same camera and speed. The floor
+    // grid is fitted to the clip again, as when the tab opened (EDGEweb, 2026-12-07: right after Apply the grid sat
+    // larger and elsewhere, about 1% of the picture, until a reopen).
+    fitted = "grid";
     speed = kept.speed;
     speedPick.value = String(kept.speed);
     camera.position.fromArray(kept.camera);

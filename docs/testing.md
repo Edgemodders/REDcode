@@ -1365,7 +1365,7 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 - **C6 and C-R1:** where a Follow Head block (0.30 to 1.03 s) met a Look block, the blend was "Blend on track 8, 0.53 s–1.03 s" on the Camera lane, and the first block ended at 0.53 s. Inside a block it said where to put the marker and added nothing. In the gap before the first block it made a blend from 0.17 s to 0.30 s. In Eyes the floor grid's top edge climbed steadily across the blend.
 - **C7 and C-R2:** with a body blend making the timeline play as changed, Eyes before Apply and after Apply and a reopen differed by 0.00%, 0.03%, 0.01% and 0.06% of the pixels at 0.8, 1.15, 2.37 and 3.03 s (0.55%, 0.26%, 9.1% and 20.6% before the fix).
 - **P5:** "Undone (0 more to undo)" after Ctrl+Z, "Redone (0 more to redo)" after Ctrl+Y.
-- **Seen, not looked into:** in the same tab right after Apply, before a reopen, Eyes differed from before Apply by about 1% (0.71% to 1.29%); after the reopen it matched.
+- **Seen:** in the same tab right after Apply, before a reopen, Eyes differed from before Apply by about 1% (0.71% to 1.29%); after the reopen it matched. **Found from EDGEweb's pictures (2026-12-07):** V, the phone and the view were the same; the floor grid was larger and sat elsewhere. The tab built again after Apply kept its camera and skipped fitting the view, so the grid kept its default size and height. **Fixed the same day:** it fits the grid to the clip again, without moving the camera. Type checks, the build and the unit checks pass; not run in VS Code. Retest C-R3: Apply, then in the same tab Eyes at 3.03 s against before Apply: the same picture, the grid included.
 
 So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the owner's.
 
