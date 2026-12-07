@@ -568,6 +568,7 @@
         itemMesh: (item) => request("animsItemMesh", { item }, false),
         bodyNote: payload.bodyNote,
         rootMotion: !!payload.rootMotion,
+        gameFov: payload.gameFov,
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,

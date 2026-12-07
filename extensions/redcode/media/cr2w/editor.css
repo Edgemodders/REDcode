@@ -332,6 +332,9 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshstage:focus { outline: none; }
 .meshstage .animgrab { position: absolute; top: 8px; left: 8px; display: flex; gap: 4px; align-items: center; padding: 3px 4px 3px 8px; font-size: 12px; background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); border: 1px solid var(--line); border-radius: 3px; z-index: 2; }
 .meshstage .animgrab[hidden] { display: none; }
+/* Eyes: the game's 16:9 picture, what lies outside it dimmed. */
+.meshstage .animeyeframe { position: absolute; pointer-events: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .55); outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); z-index: 1; }
+.meshstage .animeyeframe[hidden] { display: none; }
 .meshstage .animgrab .animgrabname { color: var(--accent); margin-right: 4px; font-family: var(--mono); }
 .meshstage .animgrab button.on { border-color: var(--accent); color: var(--accent); }
 .meshstage .animgrab .animcurl { display: inline-flex; gap: 4px; align-items: center; margin: 0 4px; }

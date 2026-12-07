@@ -12,6 +12,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { gameUri, gamePathOfUri } from "./gameFs";
+import { gameFieldOfView } from "./gameDisplay";
 import { meshGlbFor, meshPayload } from "./meshExport";
 import { animsClip, animsGlbFor, animsList, animsSkeleton, baseBodyFor, baseBodyGlb, bodyPayload, entityBodyGlb, readAnimsGlb, type AnimsGlb, type BodyGlb } from "./animsGlb";
 import { deformGraphFor, type DeformGraphData } from "./deformGraphData";
@@ -1305,6 +1306,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               rootMotion: this.context.globalState.get(RootMotionKey, false),
               light: this.context.workspaceState.get(LightKey),
               sideWidth: this.context.workspaceState.get(SideWidthKey),
+              // Eyes at the player's own Field of View setting.
+              gameFov: gameFieldOfView(),
               ...(body ? { body: bodyPayload(body) } : {}),
               ...(deform ? { deform } : {}),
               ...(bodyNote ? { bodyNote } : {}),
@@ -2130,6 +2133,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       rootMotion: false,
       light: this.context.workspaceState.get(LightKey),
       sideWidth: this.context.workspaceState.get(SideWidthKey),
+      gameFov: gameFieldOfView(),
       ...(glb ? { body: bodyPayload(glb) } : {}),
       ...(deform ? { deform } : {}),
       ...(bodyNote ? { bodyNote } : {}),

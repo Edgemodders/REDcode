@@ -1373,6 +1373,30 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 
 So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the owner's.
 
+**The owner's run in the game, 2026-12-07:** P1 to P8 work (the phone appears at the Equip mark and goes at the Unequip mark in the game). **C8 does not match.** The game's view is closer in on the phone, with the phone inside the picture. In REDcode, Eyes shows a wider picture, and in Orbit the phone pokes out of the drawn eye camera's box. Also found, unrelated to Eyes:
+- V could swap weapons during the phone's loop, which broke the workspot.
+- Stop drops the phone instead of putting it away.
+- **The cause, measured the same day:**
+  - The game was running, read through REDnode, read-only. At idle, the game's camera sits exactly on `Torso_fppCamera_Aim_JNT`: 1.600 m above V, the same point. It looks 15.0° down, along the line to `Torso_fppCamera_Target_JNT`, so the place and the look are the model Eyes uses.
+  - The field of view is not. The player's setting is 80, the game's default. `GetActiveCameraFOV` says 51.0° on a 16:9 picture (`GetAspectRatio` 1.778), so the game's setting counts degrees across the picture. Eyes used 80° top to bottom (about 112° across a 16:9 picture), and on a wider tab more still.
+  - The box: scratch `phone-in-view.mjs` on the applied `phone_ws_v` puts the phone's slot (`WeaponRight`) 36 to 43 cm in front of the eye, near the middle of the view, while V holds it (2.1 to 2.9 s). The drawn box ended at 30 cm, so the phone stuck out of its far end.
+- **Fixed the same day:**
+  - Eyes takes the player's own Field of View setting from the game's `UserSettings.json` (80 without one). It turns it into degrees top to bottom for a 16:9 picture: 50.55° at 80, against the game's 51.0°. The half degree is unexplained.
+  - Eyes shows the game's 16:9 picture inside the tab, with what lies outside it dimmed.
+  - The field of view box takes the game's number (50 to 120).
+  - In Orbit, the eye camera's box is the 16:9 picture and reaches 60 cm.
+  - The EDGEanim pack plays V's clips at scene tier 3. REDnode's retest of 2026-11-30 found that tier keeps V from walking and drawing a weapon, while the player can still look round. REDnode gives tier 1 back when the workspot ends or stops. The pack's `check.mjs` shows `useWorkspot player … tier 3`.
+  - Type checks and builds pass. Not run in VS Code or the game.
+- **Seen in the game's numbers:** at tier 3 the player can still turn the view with the mouse during the workspot, so the game's view can differ from Eyes by however far the player looked.
+
+| Retest | Do | Expected |
+|---|---|---|
+| C-R4 | Reload REDcode. `phone_ws_v`, Eyes, at the moment V holds the phone | A 16:9 frame with the outside dimmed; the field of view box says 80 (your game's setting). **Look:** "The phone sits in Eyes' frame where the game shows it, at the same size. Right?" (a picture of each) |
+| C-R5 | Orbit at the same moment | The eye camera's box is 16:9 and the phone lies inside it, not through its end |
+| C-R6 | In the game (the pack rebuilt and installed with the game closed), play `phone_ws_v` on V; during the hold try to switch or draw a weapon and to walk; then **Stop** | No weapon comes out and V stays put. After Stop, V walks and draws a weapon again |
+
+Open: a proper end, where V puts the phone away before the workspot ends. Today's Stop is the game's fast exit, which takes the item out of the hand at once.
+
 ## V's view (PS4)
 
 **Replaced the same day by the Camera track (above):** **Head** and the V's view lane are gone, and a clip's older View step opens as a camera block. So V1 to V6 are not run; C1 to C8 cover the same ground. V7 (the game) was run by the owner before the change.

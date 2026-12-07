@@ -109,6 +109,8 @@ export interface AnimsSource {
   bodyNote?: string;
   /** Plays the root motion at first: the whole rig moves through the scene. */
   rootMotion?: boolean;
+  /** The player's Field of View setting in the game (across a 16:9 picture), for Eyes; 80, the game's default, without it. */
+  gameFov?: number;
   /** The animation to open at, by name. */
   initial?: string;
   /** Shown in the toolbar, such as when the file has unsaved edits. */
@@ -739,8 +741,19 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const eyeTarget = objectNamed("Torso_fppCamera_Target_JNT");
   const headBone = objectNamed("Head");
   let view: "orbit" | "eyes" | "shot" = "orbit";
-  /** The field of view in Eyes, in degrees: three.js's, which is vertical. The game's default and its axis: unverified. */
-  let eyeFov = 80;
+  /**
+   * The field of view in Eyes, as the game's own setting counts it: degrees across a 16:9 picture (the owner,
+   * 2026-12-07: Eyes and the frustum were wider than the game; read in the game the same day, its 80 is 51.0 degrees
+   * top to bottom at 16:9). Eyes shows the game's 16:9 frame inside the view, dimming what lies outside it.
+   */
+  let eyeFov = source.gameFov ?? 80;
+  const GameAspect = 16 / 9;
+  /** The game's picture top to bottom, in degrees, for eyeFov across 16:9. */
+  const eyeFovV = () => (2 * Math.atan(Math.tan((eyeFov * Math.PI) / 360) / GameAspect) * 180) / Math.PI;
+  /** The game's 16:9 frame in Eyes: the view outside it dimmed. */
+  const eyeFrame = el("div", "animeyeframe");
+  eyeFrame.hidden = true;
+  stage.append(eyeFrame);
   /** The orbit camera while in Eyes, put back on the way out. */
   let orbitKept: { position: THREE.Vector3; target: THREE.Vector3; fov: number; near: number } | undefined;
   /** The head's own scale, kept while it is shrunk away in Eyes. */
@@ -847,10 +860,23 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       headKeep.copy(headBone.scale);
       headBone.scale.setScalar(1e-4);
     }
-    if (camera.fov !== eyeFov || camera.near !== 0.02) {
-      camera.fov = eyeFov;
+    // The game's 16:9 picture fitted inside the view: its full height on a wider view, its full width on a narrower one.
+    const w = stage.clientWidth || 1;
+    const h = stage.clientHeight || 1;
+    const wide = w / h >= GameAspect;
+    const v = eyeFovV();
+    const fov = wide ? v : (2 * Math.atan((Math.tan((v * Math.PI) / 360) * GameAspect) / (w / h)) * 180) / Math.PI;
+    if (Math.abs(camera.fov - fov) > 1e-6 || camera.near !== 0.02) {
+      camera.fov = fov;
       camera.near = 0.02;
       camera.updateProjectionMatrix();
+    }
+    const fw = wide ? h * GameAspect : w;
+    const fh = wide ? h : w / GameAspect;
+    const box = `${Math.round((w - fw) / 2)}px,${Math.round((h - fh) / 2)}px,${Math.round(fw)}px,${Math.round(fh)}px`;
+    if (eyeFrame.dataset.box !== box) {
+      eyeFrame.dataset.box = box;
+      Object.assign(eyeFrame.style, { left: `${(w - fw) / 2}px`, top: `${(h - fh) / 2}px`, width: `${fw}px`, height: `${fh}px` });
     }
     camera.position.copy(eyeFrom);
     if (rolled) camera.up.copy(vu);
@@ -858,8 +884,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     camera.lookAt(eyeTo);
   };
   // In Orbit and Shot: V's eye camera drawn where it is and where it looks, as the clip plays (the owner, 2026-12-06):
-  // its frustum at Eyes' field of view, and a line two metres along the look.
-  const eyeCam = new THREE.PerspectiveCamera(eyeFov, 16 / 9, 0.03, 0.3);
+  // its frustum at Eyes' field of view, and a line two metres along the look. The frustum is the game's 16:9 picture
+  // and reaches 60 cm, past a held phone (36 to 43 cm from the eye in the owner's phone_ws_v; at 30 cm it stuck out).
+  const eyeCam = new THREE.PerspectiveCamera(eyeFovV(), GameAspect, 0.03, 0.6);
   const eyeHelper = new THREE.CameraHelper(eyeCam);
   const eyeRayGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]);
   const eyeRay = new THREE.Line(eyeRayGeometry, new THREE.LineBasicMaterial({ color: 0xfcee0a, depthTest: false, transparent: true, opacity: 0.85 }));
@@ -872,11 +899,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (!show) return;
     animated.updateMatrixWorld(true);
     const rolled = eyePose();
-    const view3d = renderer.domElement;
-    const aspect = view3d.clientHeight ? view3d.clientWidth / view3d.clientHeight : 16 / 9;
-    if (eyeCam.fov !== eyeFov || Math.abs(eyeCam.aspect - aspect) > 1e-3) {
-      eyeCam.fov = eyeFov;
-      eyeCam.aspect = aspect;
+    const v = eyeFovV();
+    if (Math.abs(eyeCam.fov - v) > 1e-6) {
+      eyeCam.fov = v;
       eyeCam.updateProjectionMatrix();
     }
     eyeCam.position.copy(eyeFrom);
@@ -1050,15 +1075,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   if (eyeAim && eyeTarget) addViewOption("eyes", "Eyes");
   const fovBox = el("input", "animfov") as HTMLInputElement;
   fovBox.type = "number";
-  fovBox.min = "30";
+  fovBox.min = "50";
   fovBox.max = "120";
   fovBox.step = "1";
   fovBox.value = String(eyeFov);
-  fovBox.title = "Field of view in Eyes, in degrees (vertical, as three.js measures it; the game's own default and axis are unverified)";
+  fovBox.title =
+    "Field of view in Eyes, as the game's own setting counts it (Settings, Graphics, Field of View: degrees across a 16:9 picture, 80 by default). Taken from your game's settings; the frame shows the game's 16:9 picture";
   fovBox.hidden = true;
   fovBox.addEventListener("change", () => {
     const v = Number(fovBox.value);
-    if (Number.isFinite(v)) eyeFov = Math.min(120, Math.max(30, v));
+    if (Number.isFinite(v)) eyeFov = Math.min(120, Math.max(50, v));
     fovBox.value = String(eyeFov);
   });
   const setView = (to: "orbit" | "eyes" | "shot") => {
@@ -1086,7 +1112,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
     view = to;
     viewPick.value = to;
-    fovBox.hidden = to !== "eyes";
+    fovBox.hidden = eyeFrame.hidden = to !== "eyes";
     keyShotButton.hidden = !timeline || to !== "orbit";
     timeline?.showShotLane(to === "shot");
     if (to === "shot" && !timeline?.shotKeys().length) source.say?.("No Shot keys yet: in Orbit, place the view, then Key Shot at each moment", true);

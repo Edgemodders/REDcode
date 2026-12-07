@@ -1457,6 +1457,12 @@ await check("game display: reads the window mode and resolution", () => {
   assert.deepEqual(gd.readDisplay(settingsText), { windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 2 } });
   assert.equal(gd.readDisplay('{"data":[]}'), undefined);
 });
+await check("game display: reads the Field of View setting (Eyes)", () => {
+  const fov = '{"group_name": "/graphics/basic", "options": [{\r\n "name": "FieldOfView",\r\n "type": "float",\r\n "value": 85.0,\r\n "default_value": 80.0 }]}';
+  assert.equal(gd.readFieldOfView(fov), 85);
+  assert.equal(gd.readFieldOfView(settingsText), undefined);
+  assert.equal(gd.readFieldOfView('{"name": "FieldOfView", "value": "x"}'), undefined);
+});
 await check("game display: a patch changes only the two options", () => {
   const next = gd.patchDisplay(settingsText, { windowMode: { value: "Windowed", index: 0 }, resolution: { value: "1920x1080" } });
   assert.deepEqual(gd.readDisplay(next), { windowMode: { value: "Windowed", index: 0 }, resolution: { value: "1920x1080", index: 2 } });

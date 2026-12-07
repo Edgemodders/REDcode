@@ -59,6 +59,27 @@ export function patchDisplay(text: string, to: { windowMode?: Partial<DisplayOpt
   return out;
 }
 
+/**
+ * The game's Field of View setting (group /graphics/basic, 70 to 100, default 80), or undefined. It is measured
+ * across the width of a 16:9 picture: with 80 the game's camera reports 51.0 degrees top to bottom at 16:9 (read
+ * through REDnode on 2.31, 2026-12-07; 80 across converts to 50.55 top to bottom, so the game adds about half a
+ * degree, unverified for other values).
+ */
+export function readFieldOfView(text: string): number | undefined {
+  const m = /"name"\s*:\s*"FieldOfView"[^{}]*?"value"\s*:\s*(-?[\d.]+)/.exec(text);
+  const v = m ? Number(m[1]) : NaN;
+  return Number.isFinite(v) && v >= 30 && v <= 150 ? v : undefined;
+}
+
+/** The Field of View in the player's settings file, or undefined when there is none. */
+export function gameFieldOfView(file = userSettingsFile()): number | undefined {
+  try {
+    return readFieldOfView(fs.readFileSync(file, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
 /** "1920x1080" as numbers, or undefined. */
 export function parseSize(text: string): { width: number; height: number } | undefined {
   const m = /^\s*(\d{3,5})\s*x\s*(\d{3,5})\s*$/i.exec(text);

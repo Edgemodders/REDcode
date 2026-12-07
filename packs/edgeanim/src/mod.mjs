@@ -502,7 +502,10 @@ async function playOnV(clip) {
     if (onV?.playing) await world.stopWorkspot('player').catch(() => false);
     let r;
     try {
-      r = await world.useWorkspot('player', { workspot, entry: clip });
+      // Scene tier 3 while V plays (the owner, 2026-12-07: V could swap weapons in the phone's loop, which broke the
+      // workspot). REDnode's retest of 2026-11-30 found tier 3 keeps V from walking and drawing a weapon while the
+      // player can still look round; REDnode gives tier 1 back when the workspot ends or is stopped.
+      r = await world.useWorkspot('player', { workspot, entry: clip, tier: 3 });
     } catch (e) {
       throw new Error(`Playing on V needs REDnode 0.78.0 or later (${e instanceof Error ? e.message : String(e)})`);
     }

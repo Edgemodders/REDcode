@@ -110,7 +110,7 @@ globalThis.__rednode = {
       // REDnode 0.78.0: "player" is the real V, in a device at V's feet.
       if (id === "player") {
         playerIn = o.workspot;
-        events.push(`useWorkspot player ${o.workspot?.split("\\").pop()} entry ${o.entry}`);
+        events.push(`useWorkspot player ${o.workspot?.split("\\").pop()} entry ${o.entry}${o.tier ? ` tier ${o.tier}` : ""}`);
         return { id: "player", started: true, device: "dev1" };
       }
       if (!live.has(id)) throw new Error("world.useWorkspot plays on a person this package spawned with world.spawn");
