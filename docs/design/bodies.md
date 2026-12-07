@@ -4,7 +4,7 @@ title: Bodies
 
 # Bodies
 
-Draft 0.1 for the owner, 2026-11-26. Not agreed yet; the decisions at the end are open.
+Agreed 2026-11-26, with all four recommendations below ("I agree with your four recommendations, go ahead with B2a", the owner; this header said draft until 2026-12-07). B2a is done; B1, B2b, B1b and B3 are not built.
 
 The owner asked on 2026-11-26: is a clip locked to one body? The game has several body builds, modders make new male and female bodies, and EDGEfab is to make new body types. REDcode's animation view should list the bodies a clip fits and draw the one picked. The same day, a modder's eye found the shoulders and chest of the body REDcode draws creasing with the arms crossed, which comes from the body's deformation graph (below). This page covers both.
 
@@ -72,7 +72,7 @@ To agree with EDGEfab on a request when its body work is designed: which rigs it
 | **B1b** | Mods' and the project's bodies (REDbridge #23's sources), `openAnimation`'s `body` |
 | **B3** | EDGEfab's bodies, when EDGEfab's body work is agreed |
 
-## Decisions for the owner
+## Decisions (all four recommendations agreed by the owner, 2026-11-26)
 
 1. **Retargeting on another build:** rotations, with only the root's and hips' translation scaled by the hips' height. *Recommended.* The other choice is the clip as it is, which stretches the body to the clip's build.
 2. **What the tab lists:** the main builds and V's, leaving out the 243 to 249 bone rigs (`man_small`, `woman_fat` and the rest), which look unused and lack the eyes. *Recommended*; they can be added if a modder needs them.
