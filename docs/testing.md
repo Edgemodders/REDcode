@@ -1352,6 +1352,14 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 | C-R1 | Two camera blocks that meet; marker where they meet; right-click the Camera lane, **Add Blend Here** | The blend is on the Camera lane, ending where the second block starts; the first block ends where the blend starts. In Eyes the view eases across it |
 | C-R2 | With a Look block keyed down onto the phone, change a body block (or add a blend on a body track) so the timeline plays as changed; Eyes at the phone moment; **Apply**, reopen, Eyes at the same moment | The same view before and after Apply |
 
+**C6, C7, C-R1, C-R2 and P5's line as expected, EDGEweb by script, 2026-12-07** (ab1984e, a fresh build and a fresh copy of PhoneProbe, REDbridge 0.23.0):
+- **C6 and C-R1:** where a Follow Head block (0.30 to 1.03 s) met a Look block, the blend was "Blend on track 8, 0.53 s–1.03 s" on the Camera lane, and the first block ended at 0.53 s. Inside a block it said where to put the marker and added nothing. In the gap before the first block it made a blend from 0.17 s to 0.30 s. In Eyes the floor grid's top edge climbed steadily across the blend.
+- **C7 and C-R2:** with a body blend making the timeline play as changed, Eyes before Apply and after Apply and a reopen differed by 0.00%, 0.03%, 0.01% and 0.06% of the pixels at 0.8, 1.15, 2.37 and 3.03 s (0.55%, 0.26%, 9.1% and 20.6% before the fix).
+- **P5:** "Undone (0 more to undo)" after Ctrl+Z, "Redone (0 more to redo)" after Ctrl+Y.
+- **Seen, not looked into:** in the same tab right after Apply, before a reopen, Eyes differed from before Apply by about 1% (0.71% to 1.29%); after the reopen it matched.
+
+So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the owner's.
+
 ## V's view (PS4)
 
 **Replaced the same day by the Camera track (above):** **Head** and the V's view lane are gone, and a clip's older View step opens as a camera block. So V1 to V6 are not run; C1 to C8 cover the same ground. V7 (the game) was run by the owner before the change.
