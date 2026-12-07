@@ -70,7 +70,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector layers L4 and Sector Tools L1](#sector-layers-l4-and-sector-tools-l1) | By hand, in the game | Sector layers L4 | 2026-12-02 | **Passes** (the owner, REDnode 0.83.0): H1 to H9 (H5 after the package 0.4.1 fix); R1 passes (the owner, 2026-12-02) |
 | [Sector overlaps O2](#sector-overlaps-o2) | By hand | Sector overlaps O2 | 2026-12-02 | **Passed** (EDGEweb by script): O2-1 to O2-4 and O2-6 to O2-9 as expected (O2-9 on 2026-12-02, with the per-sector counts); O2-5 and its retest O2-R1 (dark red) pass (the owner, 2026-12-02); the tint is now the modder's choice, a swatch in the tab, and its retest O2-R2 passes (the owner, 2026-12-02) |
 | [A modder's report: copies, metres, proxies](#a-modders-report-copies-metres-proxies) | By hand | Sector view | 2026-11-29 | **Passed**: the owner on 2026-12-04, R1 to R15 (R4 after its 3D link was built the same day; R10 to R14 are Show in 3D, Back and Forward and the path's copy button; R15 the To Tab tree after a window reload). EDGEweb by script: R1, R2, R3, R5, R6 and R9 as expected; R4's and R7's looks are the owner's; R8's "5 more" not checked (2,282 in the footprint both nights, no count from before); the search fix it raised, retest RC14-S1 as expected (2026-11-30: "1 thing selected", #502) |
-| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-11-28 | **Partly run** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports). O1-R2 and O1-R3, for the origin rule dropped and the REDbridge 0.23.0 minimum, as expected (EDGEweb by script, 2026-12-05). Coarser levels to the end as expected on a warm cache (2026-12-06), but slow; its causes (each export read a growing folder, six failing meshes tried per sector) fixed the same day, retest O1-R4 |
+| [Sector overlaps O1](#sector-overlaps-o1) | By hand | Sector overlaps O1 | 2026-12-06 | **Passed** (EDGEweb by script): steps 1 to 11 pass; step 12 partly, its finding (Coarser levels could not be turned off while loading) fixed, retest O1-R1 as expected (2026-11-29) but for the button's label, changed and as expected on 2026-11-30 (it stays "Loading coarser levels…" while a layer exports). O1-R2 and O1-R3, for the origin rule dropped and the REDbridge 0.23.0 minimum, as expected (EDGEweb by script, 2026-12-05). Coarser levels to the end as expected on a warm cache (2026-12-06), but slow; its causes (each export read a growing folder, six failing meshes tried per sector) fixed the same day, retest O1-R4. O1-R4 to O1-R6 as expected (EDGEweb by script, 2026-12-06): an empty cache 589 s with every mesh, a warm one 87 s; so step 12 passes |
 | [Sector search](#sector-search) | By hand | Sector view (0.10.17) | 2026-11-26 | **Passed** (EDGEweb by script, SR1 to SR5 on 2026-11-27, after the class and cooked mesh fix SR2 raised) |
 | [Body deformation graph](#body-deformation-graph-probe) | Scripts against the game; by hand | Bodies B2a | 2026-11-26 | **Passed** (owner, steps 1 to 5); against the game a median 1.6 mm, the bulges' rule not settled |
 | [The tree in its own tab](#the-tree-in-its-own-tab) | By hand | Sector view | 2026-11-26 | **Passed** (owner: "looks good"; the panel tab renamed Sector after it) |
@@ -2714,6 +2714,21 @@ Left to run: step 8's handles, step 10's layer that stays on, step 12's other co
   - A warm one took 14 s and handed over 13,208 different meshes and 135,066 copies. Only the eight meshes that give no `.glb` were skipped.
   - No stage folder was left behind.
 - **O1-R6:** with an empty cache, Coarser levels to the end. Expected: the end state shows the ten again, about 13,204 meshes and 135,052 copies as on 2026-12-05.
+
+**O1-R5 and O1-R6, EDGEweb by script, night of 2026-12-06** (39a410b in a scratch build, REDbridge 0.23.0, `exterior_-11_11_0_1`): **both as expected, but for the bar's total.**
+- **O1-R6 (empty cache):**
+  - 589 s from the click to the end (613 s the night before).
+  - The bar read "Reading sectors: n of 162" for about a minute. Then it read "Exporting meshes: n of 13,041, about N min left". The estimate began at about 10 min, stayed between 2 and 6, and counted down to "about 7 s left".
+  - The end: "13,208 meshes, 135,066 of 135,066 copies shown, 201 markers", the button lit, no toasts.
+  - All ten meshes from the diff are back, each the same size as in the old cache. The cache holds 13,208 `.glb` files, with no stage folder left behind.
+  - The view kept answering: a frame took 4 ms at the start and about 250 ms near the end.
+- **O1-R5 (warm cache, a fresh window):**
+  - 87 s.
+  - "Reading sectors: n of 162" for about 55 s, then "Drawing meshes from the cache: n of 13,041" counting up for about 30 s, then gone.
+  - The same end state. No "Exporting meshes", and no counting after the drawing.
+- **The total, 13,041 against the end's 13,208, is right** (from the code, not counted): the bar counts the meshes the Coarser levels load hands over. The opened sector's own meshes were drawn before the load and are skipped by it, and 167 of them are in no other sector. The end's count is every different mesh in the view, the opened sector's included. My measure outside VS Code loaded the opened sector in the same run, hence 13,208 there. The step's "13,2xx" was wrong, not the bar.
+
+**Coarser levels to the end passes** (EDGEweb by script, O1-R4 to O1-R6; nothing in it needs the owner's eye). That was the last open part of O1's step 12.
 
 ## Sector search
 
