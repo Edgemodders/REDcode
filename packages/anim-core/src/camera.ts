@@ -4,7 +4,8 @@
 //   in metres along the view's own axes), each a change from the camera as made, eased between keys;
 // - Follow Head: `follow: { amount, smooth }`: the camera takes `amount` of the head's turn and place, its moves
 //   averaged over `smooth` seconds, with a Look's keys on top.
-// Blends on the track ease from the camera as it was at the blend's start into the camera after it. With no block the
+// Blends on the track ease from the camera as it was at the blend's start into the camera after it (the block under
+// it, or the block that starts where it ends). With no block the
 // camera is as the clip made it: held on the chest (V's control rig). The camera is the group
 // Torso_fppCamera_Control_GRP, whose Aim and Target joints are held under it; a look turns it about the eye.
 // No Node imports: the page's Eyes view runs the same.
@@ -137,7 +138,10 @@ export function cameraPoseAt(plan: CameraPlan, view: HeadView, t: number, base: 
   const blend = plan.blends.find((b) => t >= b.start - 1e-6 && t < b.start + b.length);
   if (!blend || blend.length <= 0) return raw(t);
   const from = raw(blend.start - 1 / 60);
-  const to = raw(t);
+  // Into the camera after it: a block it lies on plays on under it; a blend between two blocks (REDcode's Add Blend
+  // Here puts it there) eases into where the next one starts.
+  const covered = plan.blocks.some((b) => t >= b.start - 1e-6 && t < b.start + b.length - 1e-6);
+  const to = covered ? raw(t) : raw(blend.start + blend.length);
   const w = easeBy(blend.ease, (t - blend.start) / blend.length);
   return { r: slerp(from.r, to.r, w), p: lerp(from.p, to.p, w) };
 }

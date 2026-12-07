@@ -6,7 +6,7 @@
 // The steps' shape, as anim-core's EditStep (packages/anim-core/src/edit.ts) has it: written out here, since edit.ts
 // carries Node types. The timeline's steps come from timeline.ts, which has none (docs/design/animation-timeline.md).
 import type { LayerSource, TimelineStep } from "../../../packages/anim-core/src/timeline";
-import type { HeadView } from "../../../packages/anim-core/src/controls";
+import type { ControlRig, HeadView } from "../../../packages/anim-core/src/controls";
 export type { LayerSource, TimelineStep };
 export type Ease = "linear" | "in" | "out" | "smooth" | "overshoot";
 export type BoneGroup = "leftHand" | "rightHand" | "leftFingers" | "rightFingers" | "leftArm" | "rightArm" | "head" | "upperBody" | "legs" | "all";
@@ -38,6 +38,8 @@ export interface EditInfo {
   others: string[];
   /** PS4: on V's skeletons, the camera on the head as anim-core works it out on Apply. */
   headView?: HeadView;
+  /** V's control rig: the timeline's preview works the control bones out with it, as Apply does. */
+  controls?: ControlRig;
 }
 
 export interface EditApi {

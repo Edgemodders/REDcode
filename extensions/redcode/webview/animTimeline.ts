@@ -1368,7 +1368,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
             else delete m.follow;
           }),
         );
-        const smooth = num(s.follow?.smooth ?? 0, "Seconds the head's moves are averaged over, so its small sway drops out (written on Apply; Eyes shows it after an Apply)", (v) =>
+        const smooth = num(s.follow?.smooth ?? 0, "Seconds the head's moves are averaged over, so its small sway drops out (Eyes shows it as it will be written on Apply)", (v) =>
           change((x) => {
             const m = x as Extract<Block, { step: "move" }>;
             const sm = Math.max(0, Math.min(3, r3(v)));
@@ -1462,8 +1462,39 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     sel = { index: list.length - 1 };
     selLane = s.track;
   };
+  /**
+   * A blend on the Camera track: where two camera blocks meet near the marker, it takes the end of the earlier one and
+   * eases into the later one; in a gap, it starts at the marker and ends at the next block at most. On another track it
+   * would change nothing of the camera (EDGEweb's C6, 2026-12-06: it went on the track below).
+   */
+  const addCameraBlend = (list: EditStep[], track: number, t: number, length: number) => {
+    const at = r3(Math.max(0, snapFrame(t)));
+    const blocks = blocksOf(list)
+      .filter((b) => b.s.track === track && b.s.step === "move")
+      .sort((a, b) => a.s.start - b.s.start);
+    const meets = blocks.findIndex((b, i) => i > 0 && Math.abs(endOf(blocks[i - 1].s) - b.s.start) < 1e-3 && Math.abs(b.s.start - at) <= 0.25);
+    if (meets > 0) {
+      const prev = blocks[meets - 1].s as Extract<Block, { step: "move" }>;
+      const edge = blocks[meets].s.start;
+      const l = r3(Math.min(length, prev.length - 2 / Fps));
+      if (l < 2 / Fps) return host.say("The camera block before this one is too short for a blend: make it longer first");
+      prev.length = r3(prev.length - l);
+      addAt(list, { step: "blend", track, start: r3(edge - l), length: l, ease: "smooth" });
+      commit(list);
+      return host.say(`Camera blend ${s2(edge - l)}–${s2(edge)}: the earlier block's end eases into the next`, true);
+    }
+    if (blocks.some((b) => b.s.start <= at + 1e-6 && endOf(b.s) > at + 1e-6)) return host.say("For a camera blend, put the time marker where two camera blocks meet, or in a gap between them");
+    const next = blocks.find((b) => b.s.start >= at - 1e-6);
+    const l = r3(Math.min(length, next ? next.s.start - at : length));
+    if (l < 2 / Fps) return host.say("No room for a camera blend at the time marker");
+    addAt(list, { step: "blend", track, start: at, length: l, ease: "smooth" });
+    commit(list);
+    host.say(`Camera blend ${s2(at)}–${s2(at + l)}`, true);
+  };
   const addBlend = (t: number, length = 0.5, prefer?: number) => {
     const list = working();
+    const cam = cameraTrackOf(list);
+    if (cam !== undefined && (prefer ?? selLane) === cam) return addCameraBlend(list, cam, t, length);
     const start = Math.max(0, r3(t));
     const track = freeTrack(list, start, start + length, prefer ?? selLane ?? undefined);
     addAt(list, { step: "blend", track, start, length, ease: "smooth" });
@@ -1810,6 +1841,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     future.push(clone(display()));
     sel = null;
     commit(prev, false);
+    // The line under the view said what was just done; it says it is undone now (EDGEweb's P5: it still read "deleted").
+    host.say(`Undone (${history.length} more to undo)`, true);
   };
   const redoStep = () => {
     const next = future.pop();
@@ -1817,6 +1850,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     history.push(clone(display()));
     sel = null;
     commit(next, false);
+    host.say(`Redone (${future.length} more to redo)`, true);
   };
   /** A blend at a jump: after the block that ends there, else before the one that starts there, on its lane when free. */
   const blendAtJump = (t: number) => {

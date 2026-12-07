@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, clipOnBody, controlRigFor, editClip, type HeadView, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, clipOnBody, controlRigFor, editClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimMaker } from "./cr2wEditor";
 import { gamePathOfUri } from "./gameFs";
@@ -48,6 +48,8 @@ export interface EditInfo {
   others: string[];
   /** PS4: on V's skeletons, the camera on the head as anim-core works it out on Apply, for Eyes to show it before. */
   headView?: HeadView;
+  /** V's control rig, so the timeline's preview has the control bones (the camera's parents among them) as Apply does. */
+  controls?: ControlRig;
 }
 
 /** What REDcodeApi.generateAnimation takes (since the release with AT2). */
@@ -259,7 +261,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       ikBones: IkBones,
       feet: { contacts: contacts.map((c) => ({ bone: c.bone, from: c.from, to: c.to, slide: c.slide })), suggestedPins: suggestPins(contacts) },
       others: madeClips(projectAt(dir)).filter((x) => x.name !== m.name && x.anim.rig.toLowerCase() === m.anim.rig.toLowerCase()).map((x) => x.name),
-      ...(controls?.headView ? { headView: controls.headView } : {}),
+      ...(controls?.headView ? { headView: controls.headView, controls } : {}),
     };
   };
   /**

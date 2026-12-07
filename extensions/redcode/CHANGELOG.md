@@ -19,8 +19,8 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **A Camera track for V's first person view:** right-click any track and choose **New Camera Track**. Its blocks move V's camera only, never her body:
   - **Look** blocks hold keys of where she looks and where her eye is. In **Eyes**, drag to aim, use the mouse wheel to move closer or further, right-drag to slide, then press **Key View**.
   - **Follow Head** blocks take part of the head's turn (40% to start), averaged over a moment so the head's small sway drops out.
-  - Blends ease from one camera block into the next.
-  - **Apply** writes it into the clip.
+  - Blends ease from one camera block into the next: **Add Blend Here** on the Camera lane where two blocks meet takes the end of the earlier block for the blend.
+  - **Apply** writes it into the clip, and Eyes shows the same view before Apply as after it, the smoothing included.
   - It replaces the V's view lane and **Head** below; a clip with view keys opens with them on the Camera track.
 - **V's view follows the head:** on a clip for V, **Head** in the animation view's bar makes V's first person view follow the head, so turning the head down to look at a phone turns the view too. In **Eyes**, drag to look further and press **Key View** to keep that look at the time marker on a **V's view** lane. The view eases between the keys on top of the head's move. **Apply** writes it into the clip. In **Orbit** and **Shot**, V's eye camera is drawn where it is and where it looks, as the clip plays.
 - **Loop and Repeat on a clip of the timeline:**

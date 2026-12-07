@@ -1262,9 +1262,14 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 | P3 | **Look:** Eyes at 120°, at a moment V holds the phone | The phone at the bottom of V's view. Question: "The phone shows where V's hands are, from V's own eyes. Right?" |
 | P4 | Right-click the Props lane near 3.4 s (inside the clip), **Unequip WeaponRight Here (crowd_cellphone)** | A hollow flag there; the bar ends at it, and the phone is gone after it in the view |
 | P5 | Click a flag, drag it in time, then Delete, then Ctrl+Z | The line under the view names the mark ("Equip crowd_cellphone on WeaponRight at 3.23 s: …"), then where it went, then that it was deleted; Ctrl+Z puts it back |
-| P6 | Right-click the Equip flag, **Change the Item…**, pick `crowd_shard_a` | The flag's name changes and the view shows a shard in the hand in place of the phone |
-| P7 | Change it back, **Apply**, then close and reopen the tab | Apply's report says "2 item events written into the clip". The marks are on the lane again after the reopen. In the CR2W editor's Tree of `phone_ws_v.anims`, `animations.0.events` holds two `animAnimEvent_WorkspotItem` events, the first with `workEquipItemToSlotAction` (`Items.crowd_cellphone`, `AttachmentSlots.WeaponRight`) |
+| P6 | Right-click the Equip flag, **Change the Item…**, pick `crowd_shard_a` | The flag's name changes and the phone is gone from the hand (the shard is about 2 × 5 cm and sits inside the fingers, so it may not show) |
+| P7 | Change it back, **Apply**, then close and reopen the tab | Apply's report says "2 item events written into the clip". The marks are on the lane again after the reopen. In the CR2W editor's Tree of `phone_ws_v.anims`, the `phone_ws_v` entry under `animations` (not always the first: a loop or hold adds `phone_ws_v_loop`) holds in its `events` two `animAnimEvent_WorkspotItem` events, the first with `workEquipItemToSlotAction` (`Items.crowd_cellphone`, `AttachmentSlots.WeaponRight`) |
 | P8 | In the game (the owner; the EDGEanim pack rebuilt and installed with the game closed): play `phone_ws_v` on V | The phone appears in V's hand at the Equip mark and goes at the Unequip mark |
+
+**P1 to P7, EDGEweb by script, night of 2026-12-06** (39a410b, a copy of PhoneProbe with the owner's prop marks taken out first): **as expected, but for three things.** P2 and P3's pictures go to the owner as looks.
+- **P5:** after Ctrl+Z the mark came back, but the line still read "deleted". **Fixed 2026-12-07:** Undo and Redo on the timeline say "Undone" or "Redone" and how many more there are. Checked in Chrome.
+- **P6:** the flag and the Edit tab changed to `crowd_shard_a` and the phone went, but no shard could be seen in the hand. **Not a fault:** the item resolves to `shard_a.mesh`, a data shard about 2 × 5 cm and 4 mm thick, which sits inside the fingers. The step expected too much.
+- **P7:** the two events were under `animations.1`, not `animations.0`. **The step was wrong:** with a loop or a frozen hold, the set holds `<name>_loop` too, and the clip is not always first.
 
 **Not built yet:** Paste carrying a game clip's item events in the copied range; the item's materials (it is drawn plain grey); weapons made of parts.
 
@@ -1298,6 +1303,8 @@ By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
 
 **F-R1 passes (the owner, 2026-12-06):** the phone stays in her hand. **Found in REDcode with Freeze set:** after playback reached the frozen end, Stop and Play no longer played from the start, and the view stopped answering. The cause: the timeline's Freeze stopped playback with a seek, which already pauses, and then a togglePlay that started it again. At the end it paused and restarted every frame. Also, Stop then Play was taken for the view looping round, which threw the marker back to the end. Fixed the same day and checked in Chrome on the owner's applied `phone_ws_v` (frozen from 2.53 to 3.67 s): played from 0, held at 3.63 s and stayed there; Stop and Play played from 0; Play pressed while parked on the end started from 0. Retest F-R2: in REDcode, play into the freeze, then Stop and Play, and Play again from the end.
 
+**F1 to F3 and F-R2 as expected, EDGEweb by script, night of 2026-12-06** (39a410b, a copy of PhoneProbe): F1's words and marks, F2 played 0 to 3.63 s and held, F3's report "phone_ws_v_loop: the pose at 3.67 s held still", and F-R2's Stop, Play and Play from the end each ran from 0 with the view answering. With the owner's F4 and F-R1, **Freeze passes.**
+
 ## The Camera track
 
 Built 2026-12-06 at the owner's ask ([design](design/animation-timeline.html), The Camera track as built): a track whose blocks move V's first person camera only, with Look blocks (keys of a look and a place), Follow Head blocks (an amount and smoothing) and blends. It replaces the V's view lane and **Head**. In Orbit, V's eye camera is drawn.
@@ -1322,12 +1329,28 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 | C1 | Right-click any track, **New Camera Track** | A **Camera** lane on top. Its right-click menu has **Add Look Here** and **Add Follow Head Here** |
 | C2 | **Look:** Orbit, play | V's eye camera is drawn at her head (a frustum and a line along the look) and follows the clip. Question: "The drawn camera sits at V's eyes and points where she would look. Right?" |
 | C3 | Aiming at the phone with a **Look** block. Marker where the camera should start moving; right-click the Camera lane, **Add Look Here**; drag its right edge to the clip's end. In **Eyes**, press **Key View** without dragging (the start: straight ahead). Marker where the phone is up by the face; drag down onto the phone, wheel toward you to come closer, **Key View** | Two diamonds on the block; the line says each key ("… ° down, … m closer"). Played in Eyes, the view eases from ahead down and in onto the phone |
-| C4 | Optional, **Follow Head** (the camera copies part of the head's own movement in the animation; it aims at nothing by itself): **Add Follow Head Here** on a stretch with no Look block; set **Follow head %** to 100, then 0, then 40 | At 100 the view turns with the head as the animation moves it; at 0 it holds as made; 40 is in between, steadier with **Smooth** after Apply |
+| C4 | Optional, **Follow Head** (since 2026-12-07 Eyes shows the smoothing before Apply too) (the camera copies part of the head's own movement in the animation; it aims at nothing by itself): **Add Follow Head Here** on a stretch with no Look block; set **Follow head %** to 100, then 0, then 40 | At 100 the view turns with the head as the animation moves it; at 0 it holds as made; 40 is in between, steadier with **Smooth** after Apply |
 | C5 | Click a diamond, drag or wheel in the view, **Key View** | The key at that moment is replaced by the new look ("Camera key at …") |
 | C6 | A second camera block later; **Add Blend Here** between them | The view eases from one into the other over the blend |
-| C7 | **Apply**; close and reopen the tab; Eyes | The same view as before Apply. Follow Head now includes its smoothing, so it is steadier than before Apply |
+| C7 | **Apply**; close and reopen the tab; Eyes | The same view as before Apply, Follow Head's smoothing included |
 | C7b | (Found by the owner, 2026-12-06, fixed the same day.) Orbit, a Camera track applied; grab V's hand and drag it | The drawn eye camera stays where the Camera track puts it. Before the fix it jumped: the timeline's preview plays the body without the Camera track, and the marker read the camera's joints from it. Checked in Chrome on the owner's `phone_ws_v` at 3.03 s: the hand dragged, the camera stayed looking down at the phone |
 | C8 | **Look:** in the game, EDGEanim, play `phone_ws_v` on V | The view does what Eyes showed: the look down, closer to the phone, steady. Question: "The game's view matches Eyes: closer to the phone, steady. Right?" |
+
+**C1 to C7b, EDGEweb by script, night of 2026-12-06** (39a410b, a copy of PhoneProbe, REDbridge 0.23.0): C1 to C5 and C7b as expected, **C6 and C7 not.**
+- **C6:** Add Blend Here on the Camera lane, where the two camera blocks met, put the blend on the body track below ("Blend on track 7"), and Eyes was the same with and without it. **The cause:** a new blend goes on the first track free at that time, and the Camera lane was not free there, since the next block starts where the blend does. A blend on a body track changes nothing of the camera.
+- **C7:** after Apply and a reopen, Eyes was not the same view: 0.55% of the pixels differed at 0.8 s, 9.1% at 2.37 s and 20.6% at 3.03 s, where the phone was smaller and higher and V's shoulders showed. **The cause:** before Apply, the view plays the timeline's preview, which had no control rig. So the camera's parents (V's COG and chest controls) sat 12.4 cm and 3° from where Apply puts them (measured on `phone_ws_v`, scratch `c7-compare.mjs`). Looking ahead that hardly shows; looking down at a phone 20 cm away it shows a lot. Given the same frames, the eye worked out live and the applied clip's joints agree exactly.
+- **Fixed 2026-12-07:**
+  - The preview works V's control bones out as Apply does, the Camera track with them (its smoothing too), and Eyes reads the joints of whatever plays. A drag not keyed yet goes on top.
+  - Add Blend Here on the Camera lane stays on it. Where two camera blocks meet within 0.25 s of the marker, the blend takes up to 0.5 s from the end of the earlier block and eases into the later one. In a gap it starts at the marker. Inside a block it says where to put the marker.
+  - anim-core's `check:view` passes 18 of 18, with a blend between two blocks (40°, 20°, 0.3°, 0°). Its times now scale to the clip, since the owner's `phone_ws_v` is now 3.67 s long. `check:events` passes 22 of 22. The unit checks (101) pass.
+  - In Chrome on the owner's `phone_ws_v` (the harness over REDbridge):
+    - At 3.03 s in Eyes, the view as applied and the view of the timeline's preview after a body blend was added were the same picture.
+    - Two camera blocks meeting at 2.60 s, then Add Blend Here on the Camera lane, made "Blend on track 6, 2.10 s–2.60 s" with the first block ending at 2.10. Eyes eased from looking down (2.0 s) through halfway (2.35 s) to ahead (2.62 s).
+
+| Retest | Do | Expected |
+|---|---|---|
+| C-R1 | Two camera blocks that meet; marker where they meet; right-click the Camera lane, **Add Blend Here** | The blend is on the Camera lane, ending where the second block starts; the first block ends where the blend starts. In Eyes the view eases across it |
+| C-R2 | With a Look block keyed down onto the phone, change a body block (or add a blend on a body track) so the timeline plays as changed; Eyes at the phone moment; **Apply**, reopen, Eyes at the same moment | The same view before and after Apply |
 
 ## V's view (PS4)
 

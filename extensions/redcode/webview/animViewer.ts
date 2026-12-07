@@ -17,7 +17,7 @@ import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
 import { cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose } from "../../../packages/anim-core/src/camera";
-import type { HeadView } from "../../../packages/anim-core/src/controls";
+import { applyControlRig, type HeadView } from "../../../packages/anim-core/src/controls";
 
 /**
  * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
@@ -771,28 +771,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     eyeAim.getWorldPosition(eyeFrom);
     eyeTarget.getWorldPosition(eyeTo);
     const hv = editInfo?.headView;
-    // The Camera track, worked out as Apply does (camera.ts): from the camera as made (held) and the camera on the
-    // head now, then a drag not keyed yet on top. When the track is as applied and nothing is dragged, the clip's own
-    // joints are exact (smoothing included).
+    // The Camera track: the clip playing has it in its joints, the applied clip and the timeline's preview alike (the
+    // preview works V's control bones and the track out as Apply does), so Eyes reads the joints. A drag not keyed yet
+    // goes on top of the group as it plays.
     const camSteps = timeline?.cameraSteps() ?? null;
-    if (hv && camGroup?.parent && headBone && camSteps) {
-      const plan = cameraPlan(camSteps);
-      const applied = cameraPlan(editInfo?.steps ?? []);
-      // The joints have the track only in the applied clip: the timeline's preview (any unapplied change, such as a
-      // hand grabbed) plays the body without it (the owner, 2026-12-06: the eye camera jumped on a click on the hand).
-      if (plan && (liveMoved() || previewClip || JSON.stringify(plan) !== JSON.stringify(applied))) {
-        const t = action?.time ?? 0;
+    if (hv && camGroup?.parent && camSteps && cameraPlan(camSteps)) {
+      if (liveMoved()) {
         camGroup.parent.getWorldQuaternion(pq);
         camGroup.parent.getWorldPosition(pv);
-        headBone.getWorldQuaternion(hq);
-        headBone.getWorldPosition(hp);
-        // On the head, in the group's parent's frame (no smoothing before Apply: it needs the head at other times).
-        const onHeadR = hq.clone().multiply(tmpQ.fromArray(hv.rule.r!));
-        const onHeadP = axisV.fromArray(hv.rule.p!).applyQuaternion(hq).add(hp).sub(pv).applyQuaternion(pq.clone().invert());
-        const follow = { r: pq.clone().invert().multiply(onHeadR).toArray() as number[], p: onHeadP.toArray() as number[] };
-        const made = { r: [...hv.rule.heldRot], p: [...hv.rule.heldPos] };
-        let pose = cameraPoseAt(plan, hv, t, () => made, () => follow);
-        if (liveMoved()) pose = lookOnPose(hv, pose, { yaw: lookLive.yaw, pitch: lookLive.pitch, roll: 0, right: lookLive.right, up: lookLive.up, forward: lookLive.forward });
+        const now = { r: camGroup.quaternion.toArray() as number[], p: camGroup.position.toArray() as number[] };
+        const pose = lookOnPose(hv, now, { yaw: lookLive.yaw, pitch: lookLive.pitch, roll: 0, right: lookLive.right, up: lookLive.up, forward: lookLive.forward });
         gq.copy(pq).multiply(tmpQ.fromArray(pose.r));
         const gp = vf.fromArray(pose.p).applyQuaternion(pq).add(pv);
         eyeFrom.copy(axisV.fromArray(hv.aim).applyQuaternion(gq).add(gp));
@@ -801,7 +789,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         // The view's own up: right at any pitch, and a roll when a key has one.
         return true;
       }
-      if (plan) return false;
+      return false;
     }
     const vs = timeline?.viewStep();
     const t = action?.time ?? 0;
@@ -1334,8 +1322,19 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   let previewClip: THREE.AnimationClip | undefined;
   /** Puts the Curl and Fist sliders where the pose now shown has them (set with the sliders below). */
   let refreshCurls = () => undefined as void;
-  const previewFrames = (f: Frames | null) => {
+  const previewFrames = (given: Frames | null) => {
     const t = action?.time ?? 0;
+    // On V: the control bones worked out as Apply does, the Camera track with them (its smoothing too). Without it the
+    // camera's parents (the COG and chest controls) sat 12 cm from where Apply puts them, so Eyes changed on Apply
+    // (EDGEweb's C7, 2026-12-06).
+    let f = given;
+    if (f && editInfo?.controls) {
+      try {
+        f = applyControlRig(f, editInfo.controls, undefined, { camera: cameraPlan(timeline?.cameraSteps() ?? []) });
+      } catch {
+        f = given;
+      }
+    }
     if (!f) {
       // Back to the applied clip (an Undo to "As applied"): the sliders follow that pose too (EDGEweb's R4).
       if (!previewClip) return refreshCurls();
