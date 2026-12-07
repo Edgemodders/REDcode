@@ -1257,10 +1257,10 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 
 | Step | Do | Expected |
 |---|---|---|
-| P1 | Put the time marker at about 3 s. Right-click a track, **Equip an Item at the Marker…**; type `cellphone`, pick `crowd_cellphone`; then the slot | The list fills as you type. The slot list has WeaponRight first ("the item's own"). A **Props** lane appears under the tracks with a flag at the marker, "crowd_cellphone › WeaponRight", and a bar to the end. The Edit tab lists "Equip crowd_cellphone on WeaponRight at …" |
+| P1 | Put the time marker at about 1 s (the owner's `phone_ws_v` ends at about 3.7 s since 2026-12-06). Right-click a track, **Equip an Item at the Marker…**; type `cellphone`, pick `crowd_cellphone`; then the slot | The list fills as you type. The slot list has WeaponRight first ("the item's own"). A **Props** lane appears under the tracks with a flag at the marker, "crowd_cellphone › WeaponRight", and a bar to the end. The Edit tab lists "Equip crowd_cellphone on WeaponRight at …" |
 | P2 | **Look:** play from the start | No phone before the mark; from the mark on the phone is in V's right hand and moves with it. Question: "The phone sits in the hand the way a held phone would (not floating, not through the fingers). Right?" (a picture at the mark and one a second later) |
 | P3 | **Look:** Eyes at 120°, at a moment V holds the phone | The phone at the bottom of V's view. Question: "The phone shows where V's hands are, from V's own eyes. Right?" |
-| P4 | Right-click the Props lane near 9 s, **Unequip WeaponRight Here (crowd_cellphone)** | A hollow flag there; the bar ends at it, and the phone is gone after it in the view |
+| P4 | Right-click the Props lane near 3.4 s (inside the clip), **Unequip WeaponRight Here (crowd_cellphone)** | A hollow flag there; the bar ends at it, and the phone is gone after it in the view |
 | P5 | Click a flag, drag it in time, then Delete, then Ctrl+Z | The line under the view names the mark ("Equip crowd_cellphone on WeaponRight at 3.23 s: …"), then where it went, then that it was deleted; Ctrl+Z puts it back |
 | P6 | Right-click the Equip flag, **Change the Item…**, pick `crowd_shard_a` | The flag's name changes and the view shows a shard in the hand in place of the phone |
 | P7 | Change it back, **Apply**, then close and reopen the tab | Apply's report says "2 item events written into the clip". The marks are on the lane again after the reopen. In the CR2W editor's Tree of `phone_ws_v.anims`, `animations.0.events` holds two `animAnimEvent_WorkspotItem` events, the first with `workEquipItemToSlotAction` (`Items.crowd_cellphone`, `AttachmentSlots.WeaponRight`) |
@@ -1330,6 +1330,8 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 | C8 | **Look:** in the game, EDGEanim, play `phone_ws_v` on V | The view does what Eyes showed: the look down, closer to the phone, steady. Question: "The game's view matches Eyes: closer to the phone, steady. Right?" |
 
 ## V's view (PS4)
+
+**Replaced the same day by the Camera track (above):** **Head** and the V's view lane are gone, and a clip's older View step opens as a camera block. So V1 to V6 are not run; C1 to C8 cover the same ground. V7 (the game) was run by the owner before the change.
 
 Built 2026-12-06 ([design](design/animation-timeline.html), PS4's view as built). **Head** puts V's first person view on the head, so a move on the head and neck turns it. In Eyes, a drag looks around and **Key View** keys that look on a **V's view** lane. Apply writes both into the clip as keys on V's camera group.
 
