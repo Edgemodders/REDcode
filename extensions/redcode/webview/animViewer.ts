@@ -18,6 +18,7 @@ import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
 import { cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose } from "../../../packages/anim-core/src/camera";
 import { applyControlRig, type HeadView } from "../../../packages/anim-core/src/controls";
+import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
 
 /**
  * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
@@ -100,7 +101,10 @@ export interface AnimsSource {
   /** PS3: an item and a slot for an Equip mark, picked in VS Code (null: closed). */
   pickItem?(item?: string): Promise<{ item: string; slot: string } | null>;
   /** PS3: the mesh an item shows (a .glb in base64, its place on the item's entity in the game's axes), or why none. */
-  itemMesh?(item: string): Promise<{ data: string; mesh: string; position: number[]; orientation: number[] } | { why: string }>;
+  itemMesh?(item: string): Promise<
+    | { data: string; mesh: string; position: number[]; orientation: number[]; chunkMaterials?: string[]; maps?: Record<string, RenderedMaps> }
+    | { why: string }
+  >;
   /** Why there is no body, or not the one asked for. */
   bodyNote?: string;
   /** Plays the root motion at first: the whole rig moves through the scene. */
@@ -924,7 +928,22 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** Loaded scenes (or why not), for the frames after; and the items asked for. */
   const itemScenesReady = new Map<string, THREE.Object3D | string>();
   const itemScenesAsked = new Set<string>();
-  const itemScene =(item: string): Promise<THREE.Object3D | string> => {
+  /** A rendered map for an item's material, from base64 PNG (glTF's UV convention, repeated as the game does). */
+  const itemTexture = async (b64png: string | undefined, colour: boolean) => {
+    if (!b64png) return null;
+    const bytes = Uint8Array.from(atob(b64png), (ch) => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+    try {
+      const t = await new THREE.TextureLoader().loadAsync(url);
+      t.flipY = false;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+  const itemScene = (item: string): Promise<THREE.Object3D | string> => {
     let p = itemScenes.get(item);
     if (!p) {
       p = (async () => {
@@ -938,11 +957,25 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         const [qi, qj, qk, qr] = r.orientation;
         scene.position.set(x, z, -y);
         scene.quaternion.set(qi, qk, -qj, qr);
+        // Each part with its material, rendered as the sector view renders a picked thing's (by the material its
+        // appearance names for the submesh); a part with none, plain grey.
+        const meshes: THREE.Mesh[] = [];
         scene.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          mesh.material = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.55, metalness: 0.2 });
+          if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
         });
+        const made = new Map<string, Promise<THREE.Material>>();
+        const grey = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: 0.55, metalness: 0.2 });
+        for (const mesh of meshes) {
+          const sub = /submesh_(\d+)/i.exec(mesh.name || mesh.parent?.name || "");
+          const name = sub ? r.chunkMaterials?.[Number(sub[1])] : undefined;
+          const maps = name ? r.maps?.[name] : undefined;
+          if (!name || !maps) {
+            mesh.material = grey;
+            continue;
+          }
+          if (!made.has(name)) made.set(name, renderedMaterial(maps, itemTexture));
+          mesh.material = await made.get(name)!.catch(() => grey);
+        }
         scene.name = `item:${item}`;
         return scene;
       })().catch((e: Error) => e.message);

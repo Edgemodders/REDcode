@@ -1271,7 +1271,16 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 - **P6:** the flag and the Edit tab changed to `crowd_shard_a` and the phone went, but no shard could be seen in the hand. **Not a fault:** the item resolves to `shard_a.mesh`, a data shard about 2 × 5 cm and 4 mm thick, which sits inside the fingers. The step expected too much.
 - **P7:** the two events were under `animations.1`, not `animations.0`. **The step was wrong:** with a loop or a frozen hold, the set holds `<name>_loop` too, and the clip is not always first.
 
-**Not built yet:** Paste carrying a game clip's item events in the copied range; the item's materials (it is drawn plain grey); weapons made of parts.
+**Not built yet:** Paste carrying a game clip's item events in the copied range; weapons made of parts.
+
+**The item's materials, built 2026-12-07:** the item in the hand is drawn with its own materials, rendered as the sector view renders a picked thing's. They come from EDGEmat when it is installed, else from the edgemat-core REDcode bundles. A part with no render stays plain grey.
+- **Checks:** the type checks, the build and the unit checks (101) pass.
+- **In Chrome** (the harness over REDbridge, with the bundled renderer): `crowd_cellphone` names `ml_int_accessories_001__cellphone_masksset` and `display`. The first was rendered and drawn on the phone's body; `display` has no render and stayed grey. The bundled renderer draws a layered material as one flat colour (edgemat-core 0.3.2), so the phone's real layers need EDGEmat. Not run in VS Code.
+
+| Step | Do | Expected |
+|---|---|---|
+| PM1 | With EDGEmat installed, open `phone_ws_v`, play past the Equip mark; Orbit close to the phone, then Eyes | The phone in V's hand has its own colours and wear, not the plain grey of before. The screen may stay plain grey (its `display` material is a screen, not a surface EDGEmat renders) |
+| PM2 | **Look:** the phone close up in Orbit | Question: "The phone in V's hand looks like the game's phone (its case colours and finish). Right?" |
 
 ## Freeze
 

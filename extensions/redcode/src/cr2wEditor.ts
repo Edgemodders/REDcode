@@ -1199,7 +1199,22 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if ("why" in found) return reply(m.id, found);
             const cache = path.join(this.textures.root.fsPath, "mesh");
             const r = await cachedExport(bridge, cache, { gamePath: found.mesh }, ".glb", { meshMaterials: false }, "glTF");
-            return reply(m.id, { ...found, data: fs.readFileSync(r.file).toString("base64") });
+            // Its materials, as the sector view draws a picked thing's: from EDGEmat when it is installed, else from the
+            // edgemat-core REDcode bundles. Without them the item is drawn plain grey.
+            let rendered: { chunkMaterials: string[]; maps: Record<string, Record<string, unknown>> } | undefined;
+            try {
+              const look = appearanceOf(await meshMaterials(bridge, cache, found.mesh).catch(() => []), found.meshAppearance);
+              const names = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
+              const req = { mesh: found.mesh, ...(look ? { appearance: look.name } : {}), ...(names.length ? { materials: names } : {}) };
+              const edgemat = await findEdgemat();
+              const res: Record<string, RenderedMaterial> = edgemat
+                ? await edgemat.renderMaterials(req)
+                : await renderMaterials(bridgeOver((method, params) => bridge.request(method, params)), undefined, path.join(this.textures.root.fsPath, "edgemat"), req, (line) => this.log.appendLine(`animation view: item: ${line}`));
+              rendered = { chunkMaterials: look?.chunkMaterials ?? [], maps: Object.fromEntries(Object.entries(res).map(([name, x]) => [name, mapsForWebview(x)])) };
+            } catch (e) {
+              this.log.appendLine(`animation view: could not render the materials of ${found.mesh}: ${e instanceof Error ? e.message : String(e)}`);
+            }
+            return reply(m.id, { ...found, data: fs.readFileSync(r.file).toString("base64"), ...(rendered ?? {}) });
           }
           case "animsItemPick": {
             // PS3: Equip's item (a TweakDB item, searched as it is typed) and its slot (the item's own first).
