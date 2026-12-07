@@ -6,10 +6,12 @@ What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, 
 
 **New**
 
+- **Stop puts things away first:** when the clip playing on V has an exit clip (REDcode's Exit Clip, the clip played backwards), Stop plays it before V is let go. V lowers the phone and puts it away instead of losing it at once.
 - A clip with a looping part (REDcode's timeline, **Loop** on one of its clips) plays as it does in REDcode: the clip once, then that part over and over.
 
 **Fixed**
 
+- V can no longer switch or draw a weapon, or walk, while a clip plays on V. A weapon swap during a looping clip broke it. The pack holds V in a quieter scene state while the clip plays, and gives V back at Stop or when the clip ends.
 - Closing REDcode's window no longer empties **Custom animations**: with no REDcode project open, the pack keeps using the last REDcode project it made clips in, and its line says so.
 
 ## 0.1.0 (2026-12-02)
