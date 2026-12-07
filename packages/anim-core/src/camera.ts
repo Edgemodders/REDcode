@@ -119,12 +119,24 @@ export function lookOnPose(view: HeadView, pose: CamPose, look: CamLook): CamPos
 }
 
 /**
+ * The block playing at t: the latest-starting one whose stretch holds t, its end included. Times are kept to the
+ * millisecond, so a block dragged to the clip's end can end a fraction before the clip's last frame (1.833 s against
+ * 1.8333 s): it still holds that frame, or the camera snapped back to as made on the last frame, which a frozen hold
+ * then keeps (found by the camera probe, 2026-12-07). Where two blocks meet, the later one plays.
+ */
+export function cameraBlockAt(plan: CameraPlan, at: number): CameraBlock | undefined {
+  let found: CameraBlock | undefined;
+  for (const b of plan.blocks) if (at >= b.start - 1e-6 && at <= b.start + b.length + 6e-4) found = b;
+  return found;
+}
+
+/**
  * The camera group's local pose at time t under the plan. base: the camera as made at t (held); follow(t): the pose
  * on the head at t (already smoothed as the block asks, or undefined when it cannot be had).
  */
 export function cameraPoseAt(plan: CameraPlan, view: HeadView, t: number, base: (t: number) => CamPose, follow: (t: number, block: CameraBlock) => CamPose | undefined): CamPose {
   const raw = (at: number): CamPose => {
-    const block = plan.blocks.find((b) => at >= b.start - 1e-6 && at < b.start + b.length - 1e-6);
+    const block = cameraBlockAt(plan, at);
     const made = base(at);
     if (!block) return made;
     let pose = made;
@@ -140,7 +152,7 @@ export function cameraPoseAt(plan: CameraPlan, view: HeadView, t: number, base: 
   const from = raw(blend.start - 1 / 60);
   // Into the camera after it: a block it lies on plays on under it; a blend between two blocks (REDcode's Add Blend
   // Here puts it there) eases into where the next one starts.
-  const covered = plan.blocks.some((b) => t >= b.start - 1e-6 && t < b.start + b.length - 1e-6);
+  const covered = !!cameraBlockAt(plan, t);
   const to = covered ? raw(t) : raw(blend.start + blend.length);
   const w = easeBy(blend.ease, (t - blend.start) / blend.length);
   return { r: slerp(from.r, to.r, w), p: lerp(from.p, to.p, w) };

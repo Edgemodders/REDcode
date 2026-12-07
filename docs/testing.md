@@ -1434,6 +1434,31 @@ By hand (reload REDcode; PhoneProbe, `phone_ws_v` applied):
 | X5 | Change a step in `phone_ws_v` without applying, press **Exit Clip** | The line says to Apply or Revert first; nothing is made |
 | X6 | In the game (the EDGEanim pack rebuilt and installed with the game closed), play `phone_ws_v` on V, wait for the hold, then **Stop** | V brings the phone down and it leaves the hand, then V is free. The line says "Stopped after phone_ws_v_out" |
 
+## Camera composition probe
+
+Asked for by the owner on 2026-12-07, after C-R4. The game placed V's eye 15 cm from where REDcode puts it for the Camera track's key `forward 0.22` at a 43° look down. One reading fits the game moving the eye along the view *before* turning it (within 2 cm); REDcode moves it along the turned view. These clips find out how the game combines the camera group's turn and place, so Eyes, the box and Apply can do it the game's way.
+
+**The clips**, made 2026-12-07 in PhoneProbe by scratch `cam-probe-make.mjs`, each applied by anim-core as REDcode applies a Camera track. Each is V's (woman's) own `stand__2h_on_sides__01__rh_on_bar_scanning_hold__01` (1.83 s) with one Camera track block holding one key for the whole clip:
+
+| Clip | The key | REDcode's look |
+|---|---|---|
+| `camprobe_0_none_v` | none: the game's starting point | 4.1° down |
+| `camprobe_1_fwd_v` | 20 cm forward along the view | 4.1° down |
+| `camprobe_2_down_v` | 45° down, about the eye | 49.1° down |
+| `camprobe_3_both_v` | 45° down and 20 cm forward | 49.1° down |
+| `camprobe_4_up_v` | 20 cm up | 4.1° down |
+
+**Found while making them, and fixed:** a Camera track block that ends at the clip's end missed the clip's last frame by a fraction of a millisecond (1.833 s against 1.8333 s), because times are kept to the millisecond. So the camera snapped back to as made on that one frame. A frozen hold keeps the last frame, so its view would have lost the Camera track. The owner's `phone_ws_v` escaped only by rounding. A block now holds its end frame (`cameraBlockAt` in `camera.ts`), and where two blocks meet the later one plays, as before. `check:view` and `check:timeline` pass. Each probe clip now holds its key on every frame (0.0 mm apart).
+
+In the game (the owner, with Claude reading the eye joint through REDnode's `world_bones`):
+
+| Step | Do | Expected |
+|---|---|---|
+| K0 | REDcode open on PhoneProbe. In the game, EDGEanim, V (woman's body), play `camprobe_0_none_v`. Hands off the mouse. Tell Claude "0" | Claude reads V's camera joints |
+| K1 to K4 | The same with `camprobe_1_fwd_v`, `camprobe_2_down_v`, `camprobe_3_both_v`, `camprobe_4_up_v`, telling Claude each number | Claude reads each, then **Stop** |
+
+The comparison is the camera group and eye relative to V's chest, which hold steady through each clip, so the moment of a reading does not matter.
+
 ## V's view (PS4)
 
 **Replaced the same day by the Camera track (above):** **Head** and the V's view lane are gone, and a clip's older View step opens as a camera block. So V1 to V6 are not run; C1 to C8 cover the same ground. V7 (the game) was run by the owner before the change.
