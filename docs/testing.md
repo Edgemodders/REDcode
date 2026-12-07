@@ -1282,6 +1282,9 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 | PM1 | With EDGEmat installed, open `phone_ws_v`, play past the Equip mark; Orbit close to the phone, then Eyes | The phone in V's hand has its own colours and wear, not the plain grey of before. The screen may stay plain grey (its `display` material is a screen, not a surface EDGEmat renders) |
 | PM2 | **Look:** the phone close up in Orbit | Question: "The phone in V's hand looks like the game's phone (its case colours and finish). Right?" |
 
+**PM1 as expected, EDGEweb by script, 2026-12-07** (cdb0ff3, EDGEmat main c5c3a3c, REDbridge 0.23.0, a fresh copy of PhoneProbe): the case and edges dark, with the lens rings, side slots and small markings drawn; the face plain light grey (the display). No render error in the output channel, the same materials in Eyes at 120° and 80°. PM2's picture and P2 and P3 re-shot with materials go to the owner (RC27).
+- **Seen:** with the marker at 0.83 s the phone is not drawn yet, at 0.87 s it is. **Not a fault:** the owner's Equip mark is at frame 25 (0.833 s), which the timeline shows rounded to 0.83 s, so at 0.830 s the mark is still ahead.
+
 ## Freeze
 
 Asked by the owner on 2026-12-06, from their own edit of `phone_ws_v`: "the looping clip at the end creates a swaying effect", while the phone and its UI must stay still as the player works its apps. Built the same day. **Freeze** on an animation block, beside Loop, or **Freeze at This Clip's End** on its right-click menu: the clip plays up to that block's end, then holds the block's last pose still, and nothing after it plays. Apply writes the held pose as `<name>_loop`, one second of the same frame, which a workspot repeats as it does a loop. One block loops or freezes at most.
