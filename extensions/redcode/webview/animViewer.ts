@@ -1396,7 +1396,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     let f = given;
     if (f && editInfo?.controls) {
       try {
-        f = applyControlRig(f, editInfo.controls, undefined, { camera: cameraPlan(timeline?.cameraSteps() ?? []) });
+        // An exit clip keeps the camera it was made with (reversed), as its Apply does.
+        f = applyControlRig(f, editInfo.controls, undefined, { camera: cameraPlan(timeline?.cameraSteps() ?? []), ...(editInfo.ownCamera ? { ownCamera: true } : {}) });
       } catch {
         f = given;
       }

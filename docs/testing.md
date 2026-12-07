@@ -1395,7 +1395,33 @@ So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the ow
 | C-R5 | Orbit at the same moment | The eye camera's box is 16:9 and the phone lies inside it, not through its end |
 | C-R6 | In the game (the pack rebuilt and installed with the game closed), play `phone_ws_v` on V; during the hold try to switch or draw a weapon and to walk; then **Stop** | No weapon comes out and V stays put. After Stop, V walks and draws a weapon again |
 
-Open: a proper end, where V puts the phone away before the workspot ends. Today's Stop is the game's fast exit, which takes the item out of the hand at once.
+Open: a proper end, where V puts the phone away before the workspot ends. Today's Stop is the game's fast exit, which takes the item out of the hand at once. Built the same day as the exit clip (below).
+
+## Exit clip
+
+Asked by the owner on 2026-12-07 ([design](design/animation-timeline.html), The exit clip as built). **Exit Clip** in the Edit tab makes `<name>_out`: the clip as applied played backwards. That is every checked track together, up to a loop or freeze, with the prop marks reversed and the camera kept. EDGEanim's Stop on V plays a clip's exit before it lets V go.
+
+**Checks (2026-12-07):**
+- anim-core's `check:exit` (`node scripts/check-exit.mjs <REDbridge.exe> <game> <PhoneProbe>`) passes 15 of 15 against REDbridge 0.23.0, on a copy of PhoneProbe's `phone_ws_v` (3.667 s as applied, frozen from 2.533 s):
+  - `phone_ws_v_out` is 3.667 s, and its frames are the clip's reversed, every bone.
+  - In the game's own sets, V's eye and right hand follow the clip backwards within 0.06 mm. The view starts at −47.2° and ends at −4.1°, as the clip ends and starts.
+  - The phone is equipped at frame 0 and unequipped at 2.833 s (3.667 − 0.833). The Unequip at 9.467 s, past the clip's end, is left out.
+  - An Apply with a trim on the exit keeps its camera group (0.0000°). The camera rule alone would move it by up to 43.1°.
+  - Made again over the modder's trim it asks (EditedClipError). With their word the trim goes and the id stays. Over its own marks alone it does not ask.
+- `check:events`, `check:view`, `check:timeline`, `check:draft` and the unit checks (102) still pass.
+- The pack's `check.mjs`: with an exit made for V's clip, Stop played `jumpWorkspot player …_out`, then `stopWorkspot player`.
+- Type checks and builds pass. Not run in VS Code (the button, the notices, the tab) or in the game.
+
+By hand (reload REDcode; PhoneProbe, `phone_ws_v` applied):
+
+| Step | Do | Expected |
+|---|---|---|
+| X1 | In `phone_ws_v`'s Edit tab, press **Exit Clip** | A progress notice, then `phone_ws_v_out` opens in its own tab. A message says it is `phone_ws_v` played backwards, 3.67 s, with its prop marks reversed (2) |
+| X2 | Play `phone_ws_v_out` in Orbit, then in Eyes | V starts holding the phone as in the freeze and brings it back down the way it came. The view rises from the phone to ahead. The phone goes from the hand at about 2.83 s. The Props lane shows an Equip at 0 and an Unequip at 2.83 s |
+| X3 | **Look:** the exit in Eyes | Question: "Putting the phone away looks natural enough as the pull-out backwards. Right?" |
+| X4 | Change something small in `phone_ws_v` (a blend's length), **Apply** | A notice: "phone_ws_v_out still plays phone_ws_v as it was before this Apply", with **Make Exit Clip Again**. Pressing it makes the exit again and refreshes its tab |
+| X5 | Change a step in `phone_ws_v` without applying, press **Exit Clip** | The line says to Apply or Revert first; nothing is made |
+| X6 | In the game (the EDGEanim pack rebuilt and installed with the game closed), play `phone_ws_v` on V, wait for the hold, then **Stop** | V brings the phone down and it leaves the hand, then V is free. The line says "Stopped after phone_ws_v_out" |
 
 ## V's view (PS4)
 

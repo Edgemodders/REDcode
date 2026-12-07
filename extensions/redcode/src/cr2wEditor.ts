@@ -383,6 +383,8 @@ export interface AnimMaker {
   blender(file: string): Promise<boolean>;
   /** TL10: a hand pose from the game's own clips for this made clip's body: each hand bone's local turn, the wrist's included. */
   handPose(file: string, pose: string, side: "Left" | "Right"): Promise<{ clip: string; bones: Record<string, number[]> }>;
+  /** The phone scene's end: the clip as applied played backwards, a new made clip <clip>_out, opened in its own tab; null when cancelled. */
+  exit(file: string): Promise<{ clip: string } | null>;
 }
 
 /** Where the localization table's column widths are kept, for every file. */
@@ -1383,6 +1385,11 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (!this.animMaker) throw new Error("Editing clips is not available");
             if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
             return reply(m.id, await this.animMaker.blender(document.uri.fsPath));
+          }
+          case "animsExit": {
+            if (!this.animMaker) throw new Error("Making clips is not available");
+            if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
+            return reply(m.id, await this.animMaker.exit(document.uri.fsPath));
           }
           case "animsEdit":
           case "animsEditUndo":

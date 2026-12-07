@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, clipOnBody, controlRigFor, editClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimMaker } from "./cr2wEditor";
 import { gamePathOfUri } from "./gameFs";
@@ -50,6 +50,10 @@ export interface EditInfo {
   headView?: HeadView;
   /** V's control rig, so the timeline's preview has the control bones (the camera's parents among them) as Apply does. */
   controls?: ControlRig;
+  /** The camera stays as the clip as made has it (an exit clip): the preview works the control rig with ownCamera. */
+  ownCamera?: boolean;
+  /** An exit clip: the clip it plays backwards. */
+  exitOf?: string;
 }
 
 /** What REDcodeApi.generateAnimation takes (since the release with AT2). */
@@ -262,6 +266,8 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       feet: { contacts: contacts.map((c) => ({ bone: c.bone, from: c.from, to: c.to, slide: c.slide })), suggestedPins: suggestPins(contacts) },
       others: madeClips(projectAt(dir)).filter((x) => x.name !== m.name && x.anim.rig.toLowerCase() === m.anim.rig.toLowerCase()).map((x) => x.name),
       ...(controls?.headView ? { headView: controls.headView, controls } : {}),
+      ...(m.ownCamera ? { ownCamera: true } : {}),
+      ...(m.exitOf ? { exitOf: m.exitOf.clip } : {}),
     };
   };
   /**
@@ -317,8 +323,53 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     host.deps.log.appendLine(`Animation Editor: ${m.name}, ${steps.length} step(s): ${r.report.steps.map((x) => x.did).join("; ") || "as made"}`);
     host.deps.refresh();
     rebuilt = { file: path.resolve(file).toLowerCase(), at: Date.now() };
+    // Its exit clip plays the clip as it was: offered again, not made behind the modder's back.
+    const exits = m.exitOf ? [] : exitsOf(projectAt(dir), m.name);
+    if (exits.length) {
+      void vscode.window.showInformationMessage(`${exits.map((x) => x.name).join(", ")} still plays ${m.name} as it was before this Apply.`, "Make Exit Clip Again").then((go) => {
+        const now = go ? madeOf(file) : undefined;
+        if (now) makeExit(now).catch((e) => void vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`));
+      });
+    }
     // The editor reads the new set again in place (src/cr2wEditor.ts, animsEdit).
     return { clip: m.name, seconds: r.report.seconds, did: r.report.steps };
+  };
+  /**
+   * The phone scene's end (the owner, 2026-12-07): the made clip as applied, played backwards, as <name>_out; opened in
+   * its own tab. An exit with steps of the modder's is made again only on their word.
+   */
+  const makeExit = async (m: MadeClip): Promise<{ clip: string } | null> => {
+    if (making) throw new Error("Another clip is being made; wait for it to finish.");
+    const dir = host.projectDir()!;
+    const project = projectAt(dir);
+    const bridge = asBridge(host.deps.bridge());
+    const once = (overwriteEdited: boolean) =>
+      vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making the exit clip of ${m.name}` }, () =>
+        makeExitClip(bridge, project, m.name, { cacheDir: host.deps.cacheDir, set: m.set, overwriteEdited }),
+      );
+    making = true;
+    let r: Awaited<ReturnType<typeof makeExitClip>>;
+    try {
+      try {
+        r = await once(false);
+      } catch (e) {
+        if (!(e instanceof EditedClipError)) throw e;
+        const go = await vscode.window.showWarningMessage(`${e.clip} has steps of its own, which making it again would lose.`, { modal: true }, "Make It Again");
+        if (go !== "Make It Again") return null;
+        r = await once(true);
+      }
+    } finally {
+      making = false;
+    }
+    host.deps.log.appendLine(`Exit clip: ${r.name}, ${m.name} played backwards, ${r.seconds.toFixed(2)} s, ${r.marks} prop mark(s)`);
+    host.deps.refresh();
+    const exitFile = path.join(dir, ProjectFolders.archive, ...r.set.split("\\"));
+    await host.reload(exitFile).catch(() => undefined);
+    await host.open(exitFile, r.name);
+    void vscode.window.showInformationMessage(
+      `Made ${r.name}: ${m.name} played backwards, ${r.seconds.toFixed(2)} s${r.marks ? `, its prop marks reversed (${r.marks})` : ""}. Play it before ending the workspot, so V puts things away.`,
+    );
+    return { clip: r.name };
   };
   const maker: AnimMaker = {
     why: (rig) => (!host.projectDir() ? "Open a project first: made clips go into it." : makeRig(rig).why),
@@ -402,6 +453,21 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     madeFromOf: (file) => {
       const m = madeOf(file);
       return m ? { ...(m.source ?? {}), made: (m.source?.made as string | undefined) ?? m.made } : undefined;
+    },
+    exit: async (file) => {
+      const m0 = madeOf(file);
+      if (!m0) throw new Error("This file is not a made clip's own set");
+      if (m0.exitOf) throw new Error(`${m0.name} is the exit of ${m0.exitOf.clip}: make the exit from that clip`);
+      // A change on its way into the record is written first, so the check below sees it.
+      const key = path.resolve(file).toLowerCase();
+      const waiting = drafts.get(key);
+      if (waiting) {
+        clearTimeout(waiting.timer);
+        writeDraft(key, waiting.file, waiting.steps);
+      }
+      const m = madeOf(file)!;
+      if (Array.isArray(m.draft) && JSON.stringify(m.draft) !== JSON.stringify(m.edits ?? [])) throw new Error(`${m.name} has changes not applied yet: Apply or Revert them first (the exit plays the clip as applied)`);
+      return makeExit(m);
     },
   };
 

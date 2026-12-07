@@ -497,7 +497,7 @@ async function playOnV(clip) {
   say(`project: ${await swapProject()}`);
   const workspot = await workspotFor(rig);
   if (onV?.playing && onV.workspot === workspot && (await world.jumpWorkspot('player', clip).catch(() => false))) {
-    // jumped
+    onV.clip = clip;
   } else {
     if (onV?.playing) await world.stopWorkspot('player').catch(() => false);
     let r;
@@ -510,7 +510,7 @@ async function playOnV(clip) {
       throw new Error(`Playing on V needs REDnode 0.78.0 or later (${e instanceof Error ? e.message : String(e)})`);
     }
     if (!r?.started) throw new Error(`the workspot did not start on V: ${r?.why ?? 'unknown'}`);
-    onV = { workspot, playing: true };
+    onV = { workspot, playing: true, clip };
   }
   show(`V plays ${clip}. ${VView} Stop gives V back.`, 'accent');
   return `playing ${clip} on V`;
@@ -548,10 +548,20 @@ function stop() {
   return step('Stop', async () => {
     if (character.v) {
       if (!onV?.playing) return 'not playing';
+      // The clip's exit clip (REDcode's Exit Clip: the clip played backwards, its prop marks reversed) plays first, so
+      // V puts things away before the workspot lets go; the game's fast exit takes a held item out of the hand at once
+      // (the owner, 2026-12-07). Stopped two frames before its end, before the workspot could start it again.
+      const exit = onV.clip ? clipsForRig().find((c) => c.exitOf?.clip?.toLowerCase() === onV.clip.toLowerCase()) : undefined;
+      let putAway = '';
+      if (exit && (await world.jumpWorkspot('player', exit.name).catch(() => false))) {
+        show(`V plays ${exit.name}, putting things away…`, 'accent');
+        await new Promise((r) => setTimeout(r, Math.max(0, exit.anim.seconds * 1000 - 66)));
+        putAway = ` after ${exit.name}`;
+      }
       await world.stopWorkspot('player');
       onV.playing = false;
-      show('Stopped: V is free again.');
-      return 'stopped V';
+      show(`Stopped${putAway}: V is free again.`);
+      return `stopped V${putAway}`;
     }
     if (!actor?.playing) return 'not playing';
     await world.stopWorkspot(actor.id);

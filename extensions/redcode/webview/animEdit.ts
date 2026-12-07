@@ -40,6 +40,10 @@ export interface EditInfo {
   headView?: HeadView;
   /** V's control rig: the timeline's preview works the control bones out with it, as Apply does. */
   controls?: ControlRig;
+  /** The camera stays as the clip as made has it (an exit clip). */
+  ownCamera?: boolean;
+  /** An exit clip: the clip it plays backwards. */
+  exitOf?: string;
 }
 
 export interface EditApi {
@@ -55,6 +59,8 @@ export interface EditApi {
   redo?(): Promise<unknown>;
   /** AE5: the clip as it plays now opens in Blender; each save there becomes its new starting point. False when Blender was not found. */
   blender?(): Promise<boolean>;
+  /** The phone scene's end: the clip as applied played backwards, a new made clip <clip>_out in its own tab (null: cancelled). */
+  exit?(): Promise<{ clip: string } | null>;
   /** The Animation Timeline (TL2): the clip as made (no source), or an animation block's clip, as a one-clip .glb. */
   clip?(source?: LayerSource): Promise<ArrayBuffer>;
   /** TL10: a hand pose from the game's own clips (fist, relaxed, open, phone) for this clip's body: each hand bone's local turn. */
@@ -213,6 +219,27 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
       },
       (e) => {
         blender.disabled = false;
+        status.textContent = e instanceof Error ? e.message : String(e);
+      },
+    );
+  });
+  // The phone scene's end (the owner, 2026-12-07): the whole clip as applied, every track together, played backwards.
+  const exitButton = el("button", "", "Exit Clip");
+  exitButton.title = info.exitOf
+    ? `This clip is the exit of ${info.exitOf}: it plays that clip backwards. Make it again from ${info.exitOf}`
+    : `A new clip, ${info.clip}_out: this clip as applied (every track, blend, camera and prop mark together) played backwards, to end a workspot by putting things away. A loop or freeze is left out: the exit starts from the held pose. Its prop marks are reversed`;
+  exitButton.hidden = !api.exit || !!info.exitOf;
+  exitButton.addEventListener("click", () => {
+    if (dirty()) return view.say("Apply or Revert the steps first: the exit clip plays the clip as applied");
+    exitButton.disabled = true;
+    status.textContent = "Making the exit clip…";
+    api.exit!().then(
+      (r) => {
+        exitButton.disabled = false;
+        status.textContent = r ? `${r.clip} made and opened in its own tab.` : "";
+      },
+      (e) => {
+        exitButton.disabled = false;
         status.textContent = e instanceof Error ? e.message : String(e);
       },
     );
@@ -530,7 +557,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
   box.append(
     list,
     row(apply, revert, undo, redo, clear),
-    row(blender),
+    row(blender, exitButton),
     status,
     el("div", "label", "Feet"),
     feet,

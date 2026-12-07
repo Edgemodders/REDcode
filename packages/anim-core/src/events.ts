@@ -55,6 +55,29 @@ export function heldEvents(steps: { step: string }[], t: number): ClipEvent[] {
   return [...held.values()];
 }
 
+/**
+ * The Props marks of a clip played backwards over its `seconds` (an exit clip): what the hands hold at the end is put
+ * there at 0; an Equip at t takes its slot's item out at seconds - t; an Unequip at t puts back at seconds - t what
+ * the slot held just before it. Marks past the end are left out, as the clip leaves them out.
+ */
+export function reversedProps(steps: { step: string }[], seconds: number): PropStep[] {
+  const r = (s: number) => Math.round(s * 1000) / 1000;
+  const out: PropStep[] = heldEvents(steps, seconds).map((e) => ({ step: "prop", at: 0, equip: e.equip!.item, slot: e.equip!.slot }));
+  const holds = new Map<string, string>();
+  for (const e of propEvents(steps, 0, seconds)) {
+    const at = r(seconds - e.at);
+    if (e.equip) {
+      if (at > 1e-6) out.push({ step: "prop", at, unequip: e.equip.slot });
+      holds.set(e.equip.slot, e.equip.item);
+    } else if (e.unequip) {
+      const was = holds.get(e.unequip);
+      if (was && at > 1e-6) out.push({ step: "prop", at, equip: was, slot: e.unequip });
+      holds.delete(e.unequip);
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
 const cname = (v: string) => ({ $type: "CName", $storage: "string", $value: v });
 const tdbid = (v: string) => ({ $type: "TweakDBID", $storage: "string", $value: v });
 const text = (v: unknown) => (v && typeof v === "object" && "$value" in v ? String((v as { $value: unknown }).$value ?? "") : String(v ?? ""));

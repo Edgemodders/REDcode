@@ -60,6 +60,11 @@ export interface ViewOptions {
   follow?: boolean;
   look?: (frame: number) => { yaw: number; pitch: number; roll: number };
   camera?: CameraPlan;
+  /**
+   * The camera group keeps the clip's own place each frame instead of its rule (an exit clip, the reverse of a clip
+   * whose camera was worked out already); a Camera track then works over it as the camera as made. Not with follow.
+   */
+  ownCamera?: boolean;
 }
 
 const cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -187,8 +192,11 @@ export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skele
       let lr = rot.get(n)?.[i] ?? [0, 0, 0, 1];
       let lp = pos.get(n)?.[i] ?? [0, 0, 0];
       if (rule) {
-        lr = rule.rot ? qnorm(qmul(qconj(pr), qnorm(qmul(wr.get(rule.rot)!, rule.r!)))) : [...rule.heldRot];
-        lp = rule.pos ? qrot(qconj(pr), sub(add(wp.get(rule.pos)!, qrot(wr.get(rule.pos)!, rule.p!)), pp)) : [...rule.heldPos];
+        const own = n === CameraGroup && !!view.ownCamera && !view.follow && rot.has(n) && pos.has(n);
+        if (!own) {
+          lr = rule.rot ? qnorm(qmul(qconj(pr), qnorm(qmul(wr.get(rule.rot)!, rule.r!)))) : [...rule.heldRot];
+          lp = rule.pos ? qrot(qconj(pr), sub(add(wp.get(rule.pos)!, qrot(wr.get(rule.pos)!, rule.p!)), pp)) : [...rule.heldPos];
+        }
         if (n === CameraGroup && camera && hv) {
           made[i] = { r: lr, p: lp };
           const hr = wr.get("Head");

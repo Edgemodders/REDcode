@@ -229,6 +229,20 @@ console.log("V: after Stop:", statusNode.text, "| V in a workspot:", playerIn ??
     const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString("utf8"));
     console.log(`V: the clip has ${json.nodes.length} nodes and ${json.animations[0].channels.length} channels`);
   }
+  // 6. The clip's exit clip (REDcode's Exit Clip, made here by anim-core as REDcode makes it): Stop on V plays it,
+  // then lets V go.
+  if (vRecord) {
+    const core = await import(new URL("../../packages/anim-core/dist/index.mjs", import.meta.url).href);
+    const exit = await core.makeExitClip(core.asBridge(b), core.projectAt(projectDir), vRecord.name, { cacheDir: path.join(root, "cache") });
+    console.log(`V: exit clip ${exit.name}, ${exit.seconds.toFixed(2)} s`);
+    clipPick.onChange(vRecord.name);
+    await press("Play");
+    const from = events.length;
+    await press("Stop");
+    const played = events.slice(from);
+    console.log(`V: Stop with an exit clip: ${played.join(" | ")} | ${statusNode.text}`);
+    if (!(played[0] === `jumpWorkspot player ${exit.name}` && played.includes("stopWorkspot player"))) logNode.lines.push("Exit check failed: Stop did not play the exit clip first");
+  }
 }
 
 console.log("\nevents:\n  " + events.join("\n  "));

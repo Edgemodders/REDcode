@@ -9,7 +9,7 @@ import { viewLookAt, type LayerSource, type TimelineStep } from "./timeline";
 import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
-import { heldEvents, propEvents, writeClipEvents, type ClipEvent } from "./events";
+import { heldEvents, propEvents, reversedProps, writeClipEvents, type ClipEvent } from "./events";
 import { cameraPlan, type CameraPlan } from "./camera";
 import type { Uthana } from "./uthana";
 
@@ -181,13 +181,13 @@ export async function controlRigFor(bridge: Bridge, cacheDir: string, rig: Rig):
  * A clip on a V rig with its control bones worked out from its body (a clip on an NPC rig as it is). view: the
  * steps' "view" step (PS4), the first person camera on the head and its looks.
  */
-export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string, view?: ViewStep, camera?: CameraPlan): Promise<Buffer> {
+export async function withControls(bridge: Bridge, cacheDir: string, rig: Rig, glb: Buffer, name: string, view?: ViewStep, camera?: CameraPlan, ownCamera?: boolean): Promise<Buffer> {
   const controls = await controlRigFor(bridge, cacheDir, rig);
   if (!controls) return glb;
   const f = framesOf(readGlb(glb));
   // The Camera track takes the place of an older view step.
   const options = camera ? { camera } : view ? { follow: !!view.follow, ...(view.keys?.length ? { look: (i: number) => viewLookAt(view.keys, i / f.fps) } : {}) } : {};
-  return writeFrames(applyControlRig(f, controls, undefined, options), name);
+  return writeFrames(applyControlRig(f, controls, undefined, { ...options, ...(ownCamera ? { ownCamera } : {}) }), name);
 }
 
 type ViewStep = Extract<TimelineStep, { step: "view" }>;
@@ -323,6 +323,13 @@ export interface AnimRecord {
    * so closing the tab loses nothing; Apply, Undo and Redo clear it. The clip still plays `edits`.
    */
   draft?: unknown[];
+  /**
+   * REDcode's own field: V's first person camera stays as the clip as made has it (an exit clip, made by playing a
+   * clip backwards, whose camera was worked out already); its steps work on top of it.
+   */
+  ownCamera?: boolean;
+  /** REDcode's own field, on an exit clip: the clip it plays backwards, and that clip's Apply it was made from. */
+  exitOf?: { clip: string; set: string; applied?: string };
 }
 
 /** Thrown when a clip about to be made again or replaced has EDGEfab's edits, and the caller did not allow it. */
@@ -552,9 +559,10 @@ export async function editClip(
   const layer = (src: LayerSource) => layerGlb(bridge, project, src, options.cacheDir);
   const edited0 = await applyEdits(readGlb(fs.readFileSync(baseFile)), steps, { layer, name: clip });
   const { report } = edited0;
-  // On V, the steps moved the body: the control bones follow it again.
+  // On V, the steps moved the body: the control bones follow it again. Marks and track names move nothing.
   const view = steps.find((x): x is ViewStep => x.step === "view");
-  const whole = steps.length ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip, view, cameraPlan(steps)) : edited0.glb;
+  const moves = steps.some((x) => x.step !== "prop" && x.step !== "track");
+  const whole = moves ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip, view, cameraPlan(steps), !!old.ownCamera) : edited0.glb;
   // The loop (a block marked loop): the clip ends with that block, and the block is a clip of its own in the same set,
   // which a workspot repeats after this one. Nothing after it plays.
   const round = (s: number) => Math.round(s * 1000) / 1000;
@@ -760,6 +768,63 @@ export async function makeFromGame(
   );
   const r = await editClip(bridge, project, name, steps, { cacheDir: options.cacheDir });
   return { ...r, steps };
+}
+
+/** A clip's exit clip's name: <clip>_out. */
+export const exitNameOf = (clip: string) => `${clip}_out`;
+
+/** The made clips made as the exit of a clip (their record's exitOf names it). */
+export function exitsOf(project: Project, clip: string): MadeClip[] {
+  return madeClips(project).filter((m) => m.exitOf?.clip.toLowerCase() === clip.toLowerCase());
+}
+
+/**
+ * An exit clip (the phone scene: putting the phone away before a workspot ends; the owner, 2026-12-07): a made clip as
+ * applied, played backwards, as a new made clip <clip>_out. The clip as applied is every track, blend, mark, the Camera
+ * track and V's control bones worked out together, so reversing its frames reverses the animation as it plays; with a
+ * loop or a freeze it ends where the hold starts, so the exit starts from the hold's pose. Its marks are reversed too
+ * (an Equip becomes an Unequip at the mirrored time, and what the hands hold at the start is put there at 0). Its
+ * camera stays as reversed (`ownCamera`). Made again over an older exit whose only steps are its own marks; an exit
+ * with steps of the modder's needs overwriteEdited.
+ */
+export async function makeExitClip(
+  bridge: Bridge,
+  project: Project,
+  clip: string,
+  options: { cacheDir: string; set?: string; name?: string; overwriteEdited?: boolean },
+): Promise<ImportResult & { record: AnimRecord; name: string; seconds: number; marks: number }> {
+  const set = options.set ?? addedSet(project, clip);
+  const old = recordOf(project, clip, set);
+  if (!old) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
+  const rig = rigFor(old.anim.rig);
+  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; exit clips are made on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
+  const clipFile = path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.glb`);
+  if (!fs.existsSync(clipFile)) throw new Error(`${clip}: its .glb is missing (${clipFile})`);
+  const name = options.name ?? exitNameOf(clip);
+  if (name.toLowerCase() === clip.toLowerCase()) throw new Error("An exit clip needs a name of its own");
+  const exitSet = addedSet(project, name);
+  const was = recordOf(project, name, exitSet);
+  const onlyMarks = !!was && !(Array.isArray(was.draft) && was.draft.length) && ((was.edits ?? []) as { step?: string }[]).every((s) => s?.step === "prop");
+  const f = framesOf(readGlb(fs.readFileSync(clipFile)));
+  const back = (m: Map<string, number[][]>) => new Map([...m].map(([k, v]) => [k, [...v].reverse()]));
+  const glb = writeFrames({ ...f, rot: back(f.rot), pos: back(f.pos) }, name);
+  const seconds = (f.count - 1) / f.fps;
+  const added = await addClip(
+    bridge,
+    project,
+    rig,
+    name,
+    glb,
+    { seconds, fps: f.fps, rootMotion: old.anim.rootMotion, ...(old.license ? { license: old.license } : {}), overwriteEdited: options.overwriteEdited || onlyMarks },
+    { record: { source: "exit", of: clip, made: new Date().toISOString() } },
+    exitSet,
+  );
+  const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.edited ? { applied: old.edited } : {}) } };
+  fs.writeFileSync(path.join(path.dirname(path.join(project.rawDir, ...exitSet.split(BS))), `${name}.edgefab.json`), JSON.stringify(record, null, 2));
+  const marks = reversedProps((old.edits ?? []) as { step: string }[], seconds);
+  if (!marks.length) return { ...added, record, name, seconds, marks: 0 };
+  const r = await editClip(bridge, project, name, marks, { cacheDir: options.cacheDir, set: exitSet });
+  return { ...r, name, seconds, marks: marks.length };
 }
 
 /** A game clip onto the rig as it is: no turn, no lift (the game placed it); on V with the control bones worked out. */

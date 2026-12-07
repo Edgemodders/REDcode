@@ -6,6 +6,8 @@ What changed in each release of `@edgemodders/anim-core`. Changes are grouped as
 
 **New**
 
+- **Exit clips:** `makeExitClip(bridge, project, clip, { cacheDir })` makes `<clip>_out`, the made clip as applied played backwards. That is every track, blend, mark and the Camera track together, and up to its loop or freeze. Its prop marks are reversed (`reversedProps`), and its record names the clip (`exitOf`) and keeps its camera (`ownCamera`, which `applyControlRig` takes as `ViewOptions.ownCamera`). `exitsOf(project, clip)` finds a clip's exits. `check:exit` checks it against REDbridge.
+
 - **Clips made from game clips:** `makeFromGame(bridge, project, rig, name, pieces)` makes a clip from game clips played one after another (`GamePiece`: a set, a clip, and optionally `from` and `length`), with no motion service. The first piece fitted onto the rig is the clip as made, and its timeline holds each piece as an animation block of its game clip, back to back, with a blend from each join. It is applied at once, so on V the control bones follow the body. It is REDcode's Make for V (the phone scene's PS1).
 - **Loop and Repeat on an animation block:**
   - **`loop: true`** on one block: `editClip` cuts the clip at that block's end and writes the block as a clip of its own, `<name>_loop`, in the same set. The record says so (`anim.loopFrom`, `anim.loopClip`).

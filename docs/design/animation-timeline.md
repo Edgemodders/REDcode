@@ -448,6 +448,32 @@ Decisions 15 to 18 below were agreed with this plan.
   - In Chrome on `phone_ws_v`: at 5 s Eyes looked level with nothing in view. With **Head** on it looked down at the hands on the phone. A drag up and **Key View** made "View key at 5.10 s: 15° up", and the view rose.
 - **Not built yet:** a look weight (how much of the head's move the view takes) and roll from a drag. Whether the game follows a group on the head as smoothly as `cam_down_v` is the game test's question.
 
+**The exit clip as built (2026-12-07; [testing](../testing.html#exit-clip)).** The owner asked the same day for a proper end: in the game, Stop took the phone straight out of V's hand. They agreed this shape:
+- **What gets reversed:** the clip as it plays, not each track or block. The layering rules run one way in time (a block starts from what shows through before it, a move ends on its last pose, a blend eases from what came before), so reversing tracks or blocks one by one and combining them again gives a different motion.
+- **How:** the clip as applied (`<name>.glb`) is already every checked track worked out together, with V's control bones and the Camera track. Its frames are played backwards as a new made clip, `<name>_out`.
+- **With a loop or a freeze:** the applied clip ends where the hold starts, so the exit starts from the held pose and leaves the hold out.
+- **anim-core:**
+  - `makeExitClip(bridge, project, clip, { cacheDir })`.
+  - `reversedProps(steps, seconds)` reverses the marks. What the hands hold at the end is equipped at 0. An Equip at t becomes an Unequip at seconds − t. An Unequip at t puts back, at seconds − t, what the slot held before it. Marks past the end are left out.
+  - The record has `exitOf: { clip, set, applied }` and `ownCamera: true`. With `ownCamera`, `applyControlRig` keeps the clip's own camera group instead of its rule, so a later Apply on the exit keeps the reversed look, and a Camera track works on top of it. Without it, the rule would move the group by up to 43°, measured on `phone_ws_v`.
+  - `editClip` no longer works V's control bones out again when the steps only mark or name (prop and track steps). Those move nothing.
+  - Made again, an exit whose only steps are its own marks is replaced without asking. One with the modder's steps needs their word (`EditedClipError`). Its id stays.
+- **REDcode:**
+  - **Exit Clip** in the Edit tab beside Edit in Blender. It is refused while steps are unapplied, and it opens the exit in its own tab.
+  - After an Apply on a clip that has an exit, a notice offers **Make Exit Clip Again**. The exit is never remade behind the modder's back.
+  - The timeline's preview passes `ownCamera` for an exit.
+- **The EDGEanim pack:** Stop on V, when the clip playing has an exit clip, jumps to it, waits until two frames before its end, then ends the workspot.
+- **Checked:**
+  - anim-core's `check:exit` passes 15 of 15 against REDbridge 0.23.0 on a copy of PhoneProbe's `phone_ws_v`:
+    - The exit's frames are the clip's reversed on every bone.
+    - In the game's own sets, V's eye and right hand follow the clip backwards within 0.06 mm.
+    - The view starts at the clip's −47.2° and ends at its −4.1°.
+    - The phone is held from frame 0 and goes at 2.833 s.
+    - An Apply with a trim keeps the camera group (0.0000°).
+    - Making it again behaves as described.
+  - The pack's `check.mjs`: Stop played `jumpWorkspot player <clip>_out`, then `stopWorkspot player`.
+- **Not built:** the exit written into the workspot as the game's own exit animation, so the game's slow exit plays it. REDnode's `writeWorkspot` cannot write exits yet.
+
 **PS1 as built (2026-12-05; [testing](../testing.html#make-for-v-ps1)), the owner's option 1 (one clip joined in REDcode, not several clips joined by the game's workspot jumps):** anim-core's `makeFromGame(bridge, project, rig, name, pieces)` fits the first piece onto V's skeleton as the clip as made (no turn, no lift), then gives the clip a timeline: each piece an animation block of its game clip (`{ game: { set, clip } }`, with `from` and `length` for a stretch) on track 0 ("Game clips"), back to back, and a 0.4 s blend from each join on track 1 ("Joins"); applied at once, so V's control bones follow the body. The record keeps `source: "game"`, the pieces and the workspot; `license.source` is `"game"`. **Make for V** in the animation view: on a workspot shown on V (or on V's NPC rig), the walk with each idle cut to 2 s, or the clip shown; on a game clip on man_base, woman_base or V's skeleton, that clip. Item events are not carried (PS3). The timeline's blend rule changed for it: a blend's starting offset is measured against the motion's first frame after a cut when a lower track changes blocks at the blend's start (before, against the frame before, which made a blend over a cut do nothing); over continuous motion it is unchanged. Unverified: a turning entry (turn90 and the like) copies the NPC clip's Root turn onto V, whose camera hangs from the Root.
 
 **A source found:** `base\workspots\common\ground\generic__stand_ground_cellphone__check_phone__01.workspot`, entry 13, `stand__2h_on_sides__01__to__stand__2h_phone__03__turn0__01`, then the idle `stand__2h_phone__03`: an NPC going from standing to holding a phone in both hands, the "pull the phone into view" moment, with sets for `man_base`, `man_big` and `woman_base`. Also `generic__stand_ground_cellphone__record__01.workspot`.
