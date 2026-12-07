@@ -632,11 +632,14 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
     out.pos.set(n, Array.from({ length: count }, (_, i) => [...top(st, i).p.get(n)!]));
   }
   // The looping clip's blend back (the owner, 2026-12-05): its last loopBlend seconds ease into the pose at its own
-  // start, so it goes round with no jump, and the clip before its loop hands over to it with none.
+  // start, so it goes round with no jump, and the clip before its loop hands over to it with none. It ends on the
+  // block's end frame itself, which the applied loop (<name>_loop, from its start to its end inclusive) plays last
+  // before going round: a loop is seamless when its last frame is its first (L5, 2026-12-07: ending a frame early left
+  // the last frame unblended, the same 3 mm jump on the phone's slot as with no blend).
   const looping = blocks.find((b): b is Extract<Block, { step: "anim" }> => b.step === "anim" && !!b.loop && (b.loopBlend ?? 0) > 0);
   if (looping) {
     const first = looping.s;
-    const lastFrame = Math.min(looping.e - 1, last);
+    const lastFrame = Math.min(looping.e, last);
     const n = Math.min(Math.round(looping.loopBlend! * fps), lastFrame - first - 1);
     if (n >= 1) {
       for (let i = lastFrame - n + 1; i <= lastFrame; i++) {

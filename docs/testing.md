@@ -1139,6 +1139,14 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 | L5 | **Look:** a short recording over two turns of the loop: "It goes round with no jump or snap where the end meets the start. Right?" (Raised by the owner's L1, 2026-12-05: a blend added after the looping clip blended into the rest pose, since nothing comes after it.) On the looping clip: **Blend back** (0.4 s when Loop is turned on; type a value on a clip looped before this change) | Its last 0.4 s hatched inside its end; played, it goes round with no jump. A blend after it stays in the dimmed part and does nothing |
 | G2 | In the game, EDGEanim (rebuilt and installed): play the looping clip on V | The pull-out once, then the idle on and on (REDnode's writer plays a clip that does not loop once, then the next: unverified in the game). If it stops or loops the whole clip instead, say so: the pack then jumps to the loop when the clip ends |
 
+**L5, 2026-12-07:**
+- **The owner on EDGEweb's results page:** "All the frames are the same image, so I will need to check this myself." No answer yet.
+- **Why the frames looked the same:** the phone idle `stand__2h_phone__03` hardly moves, a median 0.3 mm per frame. So the seam was measured instead (scratch `loop-seam.mjs`, the game's set exported through REDbridge):
+  - The owner's `phone_loop_v` has no Blend back on its loop. Its seam jumps 3.1 mm on the phone's slot and 2.1 mm on the head, against at most 1.2 mm between two frames anywhere else in the loop.
+- **Found:** on a copy with Blend back 0.4 s, the seam was still 3.1 mm. The blend ended a frame early (on the block's end frame minus one), while the applied loop `<name>_loop` runs from its start to its end frame inclusive. So the loop's last frame was never blended, and the jump moved there.
+- **Fixed the same day:** the blend now ends on the block's end frame, so the loop's last frame is its first. On the copy, the seam is now 0.0 mm on every joint measured, and no step in the loop is larger than the idle's own (1.2 mm). `check:timeline` passes (its blend back check moved to the end frame), as do `check:events` and the unit checks (102). The clip before the loop now also ends on the loop's first pose.
+- **For the owner:** turn on **Blend back** on `phone_loop_v`'s looping block (0.4 s), **Apply**, then watch it go round in REDcode, or in the game on V.
+
 **V3 to V6, V-R1 to V-R5, T-R1 to T-R5 and L2 to L5 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0, a copy of PhoneProbe that left the original untouched). **All as expected but T-R2 and T-R4,** with two notes. Nothing was marked passed: the looks, such as whether a loop jumps, are the owner's.
 
 Make for V:
@@ -1283,6 +1291,7 @@ By hand (F5 with **Run REDcode**, a copy of PhoneProbe, `phone_ws_v`; steps P1 t
 | PM2 | **Look:** the phone close up in Orbit | Question: "The phone in V's hand looks like the game's phone (its case colours and finish). Right?" |
 
 **PM1 as expected, EDGEweb by script, 2026-12-07** (cdb0ff3, EDGEmat main c5c3a3c, REDbridge 0.23.0, a fresh copy of PhoneProbe): the case and edges dark, with the lens rings, side slots and small markings drawn; the face plain light grey (the display). No render error in the output channel, the same materials in Eyes at 120° and 80°. PM2's picture and P2 and P3 re-shot with materials go to the owner (RC27).
+- **The looks, the owner on EDGEweb's results page (2026-12-07):** P2 "Yes, looks fine.", P3 "Yes", PM2 "Yes". With P1 to P8 from the owner's own run and PM1 by script, **Props (PS3) passes.**
 - **Seen:** with the marker at 0.83 s the phone is not drawn yet, at 0.87 s it is. **Not a fault:** the owner's Equip mark is at frame 25 (0.833 s), which the timeline shows rounded to 0.83 s, so at 0.830 s the mark is still ahead.
 
 ## Freeze
@@ -1372,6 +1381,8 @@ By hand (reload the REDcode window first; `phone_ws_v` in PhoneProbe):
 - **C-R3 passes, EDGEweb by script, 2026-12-07** (c2689f4, EDGEmat loaded): the same tab after Apply is pixel-identical to a reopened tab at 0.8 and 3.03 s. Against before Apply, every edge differs by under a pixel at once (at 3.03 s, 183 pixels by more than 8 grey levels; at 0.8 s, 15). That is the game's compression of the clip's keys (a few hundredths of a degree, as `check:events` measures), which the timeline's preview does not have, not a fault.
 
 So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the owner's.
+
+**C2, the owner on EDGEweb's results page (2026-12-07):** "In these views, the camera is pointing straight ahead, not looking down at the phone." Not a yes. The pictures were Orbit views of the night of 2026-12-06, on the build before the 16:9 box and before the owner's latest Camera track. On the owner's `phone_ws_v`, the look eases from 4° down at 0 s through 20° at 1.07 s and 34° at 1.6 s, to 47° down from 2.4 s on (scratch `phone-in-view.mjs`). So a picture before about 1.3 s shows the camera nearly straight ahead, as it should. **Retake asked:** Orbit at 2.4 s and 3.0 s, on 29d0f0e or later, where the camera should point down at the phone. Separate from C2: the eye's place against the game (C-R4, above) is a probe of its own.
 
 **The owner's run in the game, 2026-12-07:** P1 to P8 work (the phone appears at the Equip mark and goes at the Unequip mark in the game). **C8 does not match.** The game's view is closer in on the phone, with the phone inside the picture. In REDcode, Eyes shows a wider picture, and in Orbit the phone pokes out of the drawn eye camera's box. Also found, unrelated to Eyes:
 - V could swap weapons during the phone's loop, which broke the workspot.
