@@ -37,6 +37,8 @@ Before step 8 is designed by anyone: in the game, a made line (a subtitle, a `.w
 
 The probe belongs with Lip Sync L2 (it needs L2's files) and is listed on its page.
 
+The REDnode way's first half does not wait on L2 (the owner asked EDGEdirector for step 8's answer early, 2026-12-08): [REDnode #69](https://github.com/Edgemodders/REDnode/issues/69) asks for a spike with one of the game's own lines on a spawned person in a written workspot, its own lip sync clip on the face beside the body's clip, through a clip change and a walk, the voice from the person. A game line is named by what `lipsync_lines` gives: the set (`.anims`), the clip (`f_<hex>` or `m_<hex>`), the line's string id and its `.wem`. A made line's turn stays with L2.
+
 ## How this page is kept
 
 - When a step changes state, its row here changes in the same piece of work as the tool's own page.
