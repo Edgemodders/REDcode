@@ -1384,6 +1384,8 @@ So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the ow
 
 **C2, the owner on EDGEweb's results page (2026-12-07):** "In these views, the camera is pointing straight ahead, not looking down at the phone." Not a yes. The pictures were Orbit views of the night of 2026-12-06, on the build before the 16:9 box and before the owner's latest Camera track. On the owner's `phone_ws_v`, the look eases from 4° down at 0 s through 20° at 1.07 s and 34° at 1.6 s, to 47° down from 2.4 s on (scratch `phone-in-view.mjs`). So a picture before about 1.3 s shows the camera nearly straight ahead, as it should. **Retake asked:** Orbit at 2.4 s and 3.0 s, on 29d0f0e or later, where the camera should point down at the phone. Separate from C2: the eye's place against the game (C-R4, above) is a probe of its own.
 
+**C2 retake, EDGEweb's script (2026-12-08, ea60d2f, REDbridge 0.23.0, a copy of PhoneProbe):** Orbit at 2.40 s and 3.00 s. The drawn eye camera sits at V's head and points clearly down at the phone in her raised hand, about 45° to 50° by eye. Measured on the applied clip: 46.7° down at 2.40 s and 47.2° at 3.00 s. The pictures are on the owner's page as `n1207-look-c2`. **Look open:** the owner's yes or no.
+
 **The owner's run in the game, 2026-12-07:** P1 to P8 work (the phone appears at the Equip mark and goes at the Unequip mark in the game). **C8 does not match.** The game's view is closer in on the phone, with the phone inside the picture. In REDcode, Eyes shows a wider picture, and in Orbit the phone pokes out of the drawn eye camera's box. Also found, unrelated to Eyes:
 - V could swap weapons during the phone's loop, which broke the workspot.
 - Stop drops the phone instead of putting it away.
@@ -1407,6 +1409,10 @@ So **C1 to C7b pass by script**; left are the look C2 and C8 in the game, the ow
 | C-R6 | In the game (the pack rebuilt and installed with the game closed), play `phone_ws_v` on V; during the hold try to switch or draw a weapon and to walk; then **Stop** | No weapon comes out and V stays put. After Stop, V walks and draws a weapon again |
 
 Open: a proper end, where V puts the phone away before the workspot ends. Today's Stop is the game's fast exit, which takes the item out of the hand at once. Built the same day as the exit clip (below).
+
+**EDGEweb's script (2026-12-08, ea60d2f, REDbridge 0.23.0, a copy of PhoneProbe):**
+- **C-R5 passes.** At 3.00 s the phone lies inside the eye camera's box, well short of its far end (picture `c-r5-hold.png`). The 16:9 shape was not measured on the page. It is fixed in the code: the eye camera's aspect is `GameAspect`, 16/9 (`webview/animViewer.ts`). A 16:9 box looks wide.
+- **C-R4 held back** until the camera composition probe (below) settles where the game puts the eye.
 
 ## Exit clip
 
@@ -1433,6 +1439,18 @@ By hand (reload REDcode; PhoneProbe, `phone_ws_v` applied):
 | X4 | Change something small in `phone_ws_v` (a blend's length), **Apply** | A notice: "phone_ws_v_out still plays phone_ws_v as it was before this Apply", with **Make Exit Clip Again**. Pressing it makes the exit again and refreshes its tab |
 | X5 | Change a step in `phone_ws_v` without applying, press **Exit Clip** | The line says to Apply or Revert first; nothing is made |
 | X6 | In the game (the EDGEanim pack rebuilt and installed with the game closed), play `phone_ws_v` on V, wait for the hold, then **Stop** | V brings the phone down and it leaves the hand, then V is free. The line says "Stopped after phone_ws_v_out" |
+
+**EDGEweb's script (2026-12-08, ea60d2f, REDbridge 0.23.0, a copy of PhoneProbe; the owner's project untouched):** X1, X2, X4 and X5 pass. X3 is on the owner's page as a Look.
+- **X1:** "Making the exit clip of phone_ws_v", then "Made phone_ws_v_out: phone_ws_v played backwards, 3.67 s, its prop marks reversed (2). Play it before ending the workspot, so V puts things away." It opened in its own tab.
+- **X2:** checked frame by frame, not by Play. The steps read "Equip crowd_cellphone on WeaponRight at 0.00 s" and "Unequip WeaponRight at 2.83 s". The phone is in the hand at 2.70 s and gone at 2.90 s. The camera rises from down to straight ahead.
+- **X3 (Look):** an eight-frame sheet and a 19-frame GIF from Eyes, and an Orbit sheet. **Look open.**
+- **X4:** the blend on track 5 shortened from 0.467 s to 0.4 s, then Apply ("Rebuilt from its steps"). Then "phone_ws_v_out still plays phone_ws_v as it was before this Apply." with **Make Exit Clip Again**, which rewrote the file and showed its tab. The notice was found in the Notifications list; whether it popped up was not seen.
+- **X5:** "Apply or Revert the steps first: the exit clip plays the clip as applied". The exit file was not rewritten.
+- **Found (X2, X3):** in Eyes, the exit's first 0.2 s show neither the phone nor the hand. They mirror the end of `phone_ws_v`, where the phone fills the frame at 3.60 s and is out at 3.67 s. The cause is the owner's Camera track:
+  - Its second key (3.633 s) adds `forward 0.22` to the 43° look down, so from 2.57 s the eye eases 22 cm forward along the turned view, onto the phone.
+  - Measured on the applied clip (scratch `phone-in-view.mjs`), the phone's slot is 36 cm in front of the eye at 2.67 s, 18 cm at 3.20 s and 9 cm at 3.47 s, where it leaves the game's picture.
+  - So the exit clip is right to mirror it. The key was set to match the game's view, and how the game applies a forward move at a look down is what the camera composition probe (below) is measuring.
+  - Once REDcode composes the eye the game's way, apply `phone_ws_v` again and press **Make Exit Clip Again**. The exit's start should then hold the phone in the frame.
 
 ## Camera composition probe
 
@@ -2071,6 +2089,10 @@ Result, EDGEweb's session by script on 2026-11-30 (a scratch build of main 8be75
 - M2-8: without EDGEmat: "Materials by REDcode (EDGEmat's renderer), approximate", no error.
 
 **The owner, 2026-12-02** (the dev PC): **M2-3 and M2-4 pass** by eye, the two looks the script could not check. M2-3's colour was picked as a swatch: EDGEmat's colour filter found nothing for any typed colour on that world surface, which is EDGEmat's (its filter matches only the surface's own colour names, mostly greys there; filed as https://github.com/Edgemodders/EDGEmat/issues/20). With the script's run, **every step of M2 passes**.
+
+**The looks' pictures, EDGEweb's script (2026-12-08, ea60d2f, REDbridge 0.23.0, EDGEmat main 69c1045, which installs as 0.3.4):** both are on the owner's page. **Looks open:** the owner's yes or no.
+- **L-M2-1:** thing #960.1, `ventilation_street_b.mesh`, "Materials by EDGEmat, approximate". The pictures show a street vent with Materials on and off: worn grey metal, a red part and a copper pipe on, against flat teal off.
+- **L-M2-3:** layer 0 (Enameled Metal Clean, 45% of the texture) changed from dark grey to EDGEmat's swatch "orange" (rgb 184, 131, 2), "Materials by EDGEmat, from its Desk, approximate". The picked copy changed, and another copy in view stayed flat teal. The drawn colour reads yellow-gold, which matches the swatch's value (an amber) more than its name.
 
 Seen on the way, none a failure of M2: with 64 things selected the note speaks for the current one; the 3D search for a mesh's name selects one thing per entry, an instanced entry by its first copy (as built: `idIn`; whether it should take every copy is open); a picked `f_6m_h4m` copy drew near black with Materials on (not looked into).
 
