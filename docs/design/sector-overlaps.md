@@ -162,6 +162,60 @@ Coordinates stay in the game's axes (Z up). The viewer converts when it draws. M
 
 The format is chosen after probe **W0**, which measures the whole game: how many sectors and things, how long a full read takes, and how big the index is. A JSON file per sector plus the grid, as the overlaps cache keeps today, is the first choice: no native module to ship. SQLite with an R-tree is the second, if W0 shows JSON is too slow to query. Whether VS Code's Node has `node:sqlite` is **unverified**.
 
+### W0 as measured (2026-12-08)
+
+`tools/probes/world-index/w0.mjs` was run on REDbridge 0.23.0 and game 2.5, with a seed of 7. It asked `sector.find` for every sector, then read 610 of them with `sector.nodes` (`bounds: true`, as the index would). The 610 were drawn from each kind and level in proportion, and each group was scaled up to its full count. All 610 read in 64 s, and none failed.
+
+| Group | Sectors | ms each (slowest) | Things each (most) | Things, est. |
+|---|---|---|---|---|
+| exterior L0 | 7,161 | 124 (1,244) | 588 (4,560) | 4.21 M |
+| exterior L1 | 6,662 | 104 (2,033) | 446 (4,660) | 2.97 M |
+| navigation L3 | 3,846 | 30 (440) | 4 (8) | 0.02 M |
+| quest L0 | 2,789 | 13 (169) | 44 (352) | 0.12 M |
+| interior L0 | 1,968 | 89 (611) | 237 (1,575) | 0.47 M |
+| exterior L2 | 1,458 | 158 (1,704) | 325 (2,594) | 0.47 M |
+| interior L1 | 913 | 82 (452) | 166 (1,050) | 0.15 M |
+| the rest (exterior L3 to L6, interior L2 to L4) | 1,546 | 16 to 212 | 20 to 266 | 0.28 M |
+| alwaysLoaded L0 | 4 | 2,759 (6,398) | 14,749 (15,114) | 0.06 M |
+
+**The whole game, estimated:**
+
+| Measure | Value |
+|---|---|
+| Sectors | 26,347, listed by `sector.find` in 2.9 s |
+| Named variants | 21,079 |
+| Things (node data entries) | 8.75 M |
+| Things with each instanced copy counted | 13.3 M |
+| Things with a box | 6.2 M |
+| Boxes taken as wrong (over 2 km a side) | 144 |
+| Reading every sector, one call at a time | about 40 minutes |
+| REDbridge's answers, all together | 5.8 GB of JSON |
+| The index as the overlaps cache keeps it (v3, one table per sector) | 646 MB |
+| The same with a place per copy | 786 MB |
+| The grid (64 m cells) | 7.7 M cell entries |
+
+The most common classes in the sample:
+
+| Class | Things |
+|---|---|
+| `worldCookedStaticMeshNode` | 65,900 |
+| `worldStaticMarkerNode` | 40,864 |
+| `worldInstancedMeshNode` | 29,775 |
+| `worldCookedStaticDecalNode` | 19,446 |
+| `worldInstancedDestructibleMeshNode` | 19,003 |
+| `worldWaterPatchNode` | 9,642 |
+| Collision, acoustic, proxy, foliage, light and entity nodes | about 5,000 each |
+
+**VS Code's Node:** VS Code 1.148 runs Node 24.22.1 (Electron 43.8.10). `node:sqlite` loads there, and an R-tree virtual table can be made (checked with `ELECTRON_RUN_AS_NODE`), so the question above is answered.
+
+**What it means for W1:**
+- *N* in the question is "about 40 minutes", and *M* is decided by the format.
+- The read is the cost, not the writing. Thirty minutes of it go on exteriors at levels 0 and 1.
+- A JSON file per sector, the first choice, would be about 650 MB, and every query would have to load the files a grid cell names. That is too big.
+- **Recommendation: SQLite with an R-tree**, built in, so there is no module to ship. It would hold the sectors, the things, and the boxes in the R-tree in place of a grid of our own. The things table keeps class and resource as numbers, with the names listed once.
+- The size is unmeasured. W1's first build measures it, together with whether REDbridge keeps its speed over 26,000 calls in one process.
+- Markers, collision, acoustic and navigation things could go in without a box. Then the R-tree holds only what Overlaps and Find Every Copy draw on. This is to be decided against `roleOf` when W1 is built.
+
 ### Building it: asked first, with progress
 
 The index is built on the modder's PC, once per game build.
@@ -207,7 +261,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **O1** | Roles, the footprint, thing-to-thing matching, Nearby, Area, Why and Copy Diagnostics |
 | **O2** | Layers draw only their matches; Full sector per row; the loader's id list |
 | **O3** | Probe O3, then the Proxies switch and Include proxies |
-| **W0** | The measurement probe: the whole game's sectors and things, time and size |
+| **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
 | **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder |
 | **W2** | Overlaps and Area from the index; `findThings`; the MCP tools |
 | **W3** | Find Every Copy of a mesh (the picked panel and the tree's mesh path), over the city |
