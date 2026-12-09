@@ -2678,6 +2678,14 @@ The hand test waits on EDGEmat sending them (its side of #48). Set-up: REDcode m
 | DC3 | An EDGEfab prop with a decal from a picture (EDGEmat #23), in the mesh view | Only the picture's shape shows, as DC2 |
 | DC4 | Look: one picture of DC2 beside an in-game picture of a dumpster like it | Yes or no: do the decals sit on the metal as in the game? |
 
+**DC1 to DC3 by script, 2026-12-09** (EDGEweb's session, REDcode 4ffac3e, EDGEmat fad6c3e, no key): **as expected.**
+- **DC1:** `medium_dumpster_a` on look `appearance_4`. `xdecal`, `z_decals_a`, `z_decals_e` and `z_decals_f` have `alphaMap` and `decal`, with the tooltip "decal". `off` has `alphaMap` only ("cut out"). The layered metal is live with neither.
+- **DC2:** turned through four sides, then close on the graffiti side. The "Dope" graffiti, a red tag, a stencil and the small text on the back show as shapes, with the green metal and rust round and through them. The NOTICE sticker is a solid yellow and black rectangle, which is its own shape. No white or black rectangles and no stripes in any frame. Two frames of a still view a second apart differ in 8 of 902 × 741 pixels, so no flicker.
+- **DC3:** run on a game decal, not on a decal from a picture. The prop carried the game's "dope" decal from EDGEfab's Put a Decal On (EDGEfab eb931a1). On the machine's side, only the word's shape shows, with the dark body round and through it and no pale block; still frames differ in 4 pixels. This counts for DC3: REDcode draws a decal the same way wherever its maps come from. Whether EDGEmat bakes a picture's decal right is EDGEmat's and EDGEfab's test.
+  - Not seen: `_decal_2` (a small, dark Arasaka logo) on the front, not checked further. If EDGEmat's answer for it carries `alphaMap` and it still does not show, that is REDcode's.
+
+**REDcode's script steps for #48 have passed; DC4, the look against the game, is the owner's** (owner item RC20).
+
 ## A mesh on a given look (#38)
 
 Built 2026-11-28 for EDGEmat's View in 3D (REDcode #38): `REDcodeApi.openMesh(path, { appearance })` opens a `.mesh` in the 3D view on that appearance, matched without case, and switches an open tab to it; one the mesh does not have keeps the first (a closed tab) or the shown one (an open tab). Checked before: type check, build, the unit checks (96). **Not run:** anything in VS Code.
