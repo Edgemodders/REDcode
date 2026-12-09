@@ -2651,6 +2651,14 @@ The hand test waits on EDGEmat sending the coat (its side of #46). Set-up: REDco
 | CC-R1 | As CC1, on a build with the note's data: read the EDGEmat note's `data-materials` (or hover it) | `default_ext_01`: type `MeshPhysicalMaterial`, `clearcoat` 1, `clearcoatRoughness` 0.03, `clearcoatMap` true. `lod_ext_player` and the glass, lights and decals: `MeshStandardMaterial` with no clearcoat (the glass with `opacity`, the lights with `glow` when EDGEmat sends them). The tooltip lists `default_ext_01: coat 1` |
 | CC1' | As CC1, reworded | The painted panels look glossier than the uncoated LOD body, and a bright reflection of the light (a band on a long curved panel) moves over them as the view turns. Matte and rubber parts beside them do not get it |
 
+**CC-R1 and CC1' by script, 2026-12-09** (EDGEweb's session, REDcode 8409a4f, EDGEmat 55c0714): **both as expected.**
+- **CC-R1:** on look `player`, `default_ext_01` is `MeshPhysicalMaterial`, live, `clearcoat` 1, `clearcoatRoughness` 0.03, with a `clearcoatMap`. `lod_ext_player` is `MeshStandardMaterial`, live. `glass_lightcovers` has `opacity` 0.3. The decals, stickers, diodes and lights are plain standard materials (EDGEmat sends no glow for them). The tooltip reads "default_ext_01: live, coat 1", "glass_lightcovers: glass", "lod_ext_player: live". On `burnt_01`, both `default_ext_01_burnt` and `lod_ext_burnt` are coated: the burnt LOD body getting a coat is EDGEmat's call, and EDGEweb told EDGEmat.
+- This also confirms what #46's answer could only claim: a coated material can be live too (#43's shader on three's physical material).
+- **CC1':** under Fixed light, the black panels carry a soft bright sheen that moves as the view turns. At LOD 2 (no coat), the same panels are flat black. Trims, interior and exhaust look the same in both.
+- Not the written route: the tab was the one the trial restored at start-up, with its materials fetched again by switching the look away and back.
+
+**The script's part of #46 has passed; CC3, the look against the game, is the owner's** (owner item RC20).
+
 ## A mesh on a given look (#38)
 
 Built 2026-11-28 for EDGEmat's View in 3D (REDcode #38): `REDcodeApi.openMesh(path, { appearance })` opens a `.mesh` in the 3D view on that appearance, matched without case, and switches an open tab to it; one the mesh does not have keeps the first (a closed tab) or the shown one (an open tab). Checked before: type check, build, the unit checks (96). **Not run:** anything in VS Code.
