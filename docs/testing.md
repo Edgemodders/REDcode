@@ -2659,6 +2659,10 @@ The hand test waits on EDGEmat sending the coat (its side of #46). Set-up: REDco
 
 **The script's part of #46 has passed; CC3, the look against the game, is the owner's** (owner item RC20).
 
+**The owner on EDGEweb's results page, 2026-12-09**, judging the script's pictures of 12-08:
+- CC1 (EDGEmat's question): "It looks that way, yes. Very nice." The owner wants to check it again in the editor themselves later, so it is kept as GS2 below.
+- CC3: not answered yet. The owner asked for a side-by-side comparison with the game, once the game runs again on 2.51, and said "the images do look close to the game". The steps are GS1 to GS7 in [Side by side with the game](#side-by-side-with-the-game-cc3-dc4) below, agreed with EDGEmat as the one place for them.
+
 ## Mesh decals (#48)
 
 Built 2026-12-09 ([design](design/view.html), the #48 line). When EDGEmat gives a material an `alphaMap`, only its shape shows, with soft edges. With `decal: true`, it is drawn over the surface it lies on without flicker. This works in the mesh, sector and animation views. Checked by a script the same day, 7 decal cases with #46's 7:
@@ -2685,6 +2689,33 @@ The hand test waits on EDGEmat sending them (its side of #48). Set-up: REDcode m
   - Not seen: `_decal_2` (a small, dark Arasaka logo) on the front, not checked further. If EDGEmat's answer for it carries `alphaMap` and it still does not show, that is REDcode's.
 
 **REDcode's script steps for #48 have passed; DC4, the look against the game, is the owner's** (owner item RC20).
+
+## Side by side with the game (CC3, DC4)
+
+Written 2026-12-09 at the owner's request (EDGEweb's results page), agreed with EDGEmat as the one place for these steps: EDGEmat's testing page links here. They are run by the owner once the game runs on 2.51. They answer CC3 and DC4, and repeat CC1 in the editor.
+
+Which car, checked in the game files the same day:
+- The body mesh belongs to the **Quadra Turbo-R V-Tech** (`Vehicle.v_sport1_quadra_turbo_r_player`). Its entity appearance `quadra_turbo_basic_player` is the `.app`'s `player` (in `base\vehicles\appearances\sport\quadra_turbo_basic.app`), whose body component asks the mesh for look `default`.
+- The mesh has no `default` look, so the game draws its first one, which is `player`.
+- The Turbo-R 740 (`Vehicle.v_sport1_quadra_turbo_player`, `.app` look `player_02`) does not use this body mesh: do not compare with it.
+- Both cars can be repainted in the game's car customisation (2.0). Compare the V-Tech in its stock paint.
+
+Set-up:
+- The game running, V with the Quadra Turbo-R V-Tech, in its stock paint. If V does not own it, CET's console can add it: `Game.GetVehicleSystem():EnablePlayerVehicle("Vehicle.v_sport1_quadra_turbo_r_player", true, false)` (unverified on 2.51).
+- REDcode main with EDGEmat, launch config **Run REDcode with Opens Test and EDGEmat**, the two windows side by side or on two screens.
+- Pictures with Win+Shift+S, or the game's photo mode for the game's side.
+
+| # | Do | Expected |
+|---|---|---|
+| GS1 | In the game: call the Quadra Turbo-R V-Tech (Call Vehicle). Park it in daylight, clear weather, out of shadow. Open photo mode and frame the car from the side and from a front three-quarter view, with the sun catching the roof and doors | Two pictures of the car in its stock paint |
+| GS2 | In REDcode: open `base\vehicles\sport\v_sport1_quadra_turbo\entities\meshes\v_sport1_quadra_turbo__ext01_body_01.mesh` on look `player`, shading EDGEmat (or from EDGEmat: Find `quadra_turbo__ext01_body_01`, the mesh row's eye). Turn it under the light | Look: yes or no: the painted panels show a glossy sheen that moves as the view turns, and the trims and rubber do not (CC1 in the editor) |
+| GS3 | Turn REDcode's view to the angles of GS1's two pictures, and take a picture of each | Two pairs of pictures, the game's and REDcode's, from about the same angle |
+| GS4 | Compare each pair: the sheen's width and brightness on the painted panels, and none on the trims and rubber | Look: yes or no: does the lacquer read like the game's? (**CC3**). If no, say which: too sharp, too broad, too bright or too dull. `clearcoatRoughness` and the coat's strength are EDGEmat's to tune |
+| GS5 | In the game: find a green medium dumpster with graffiti on a street (they are common; any with a tag or stencil on its side). Picture it close, from the side with the graffiti | The game's decals on the metal |
+| GS6 | In REDcode: open `base\environment\decoration\garbage\bins\medium_dumpster\medium_dumpster_a.mesh` on look `appearance_4`, shading EDGEmat, and turn it to the same side | The graffiti shows as shapes on the metal (as DC2) |
+| GS7 | Compare GS5 with GS6 | Look: yes or no: do the decals sit on the metal as in the game? (**DC4**). The game's dumpster may carry other decals than `appearance_4`; judge how they sit, not which ones |
+
+REDcode's sun is not the game's: match the angle, not the light. Under **Fixed light** the band of the coat follows the camera, so turn until it crosses the same panel as in the game's picture.
 
 ## A mesh on a given look (#38)
 
