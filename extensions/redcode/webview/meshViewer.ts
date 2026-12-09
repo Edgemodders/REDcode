@@ -192,7 +192,28 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
         rendered.set(name, await renderedMaterial(r, texture));
         if (r.fidelity !== "checked") approximate = true;
       }
-      if (note2) note2.textContent = approximate ? "EDGEmat: approximate" : "";
+      if (note2) {
+        note2.textContent = approximate ? "EDGEmat: approximate" : "";
+        // What each material was drawn as, in the tooltip and for scripts (data-materials): a coat (#46) or a
+        // live shader (#43) does not show in the words above.
+        const drawn = Object.fromEntries(
+          [...rendered].map(([name, m]) => [
+            name,
+            {
+              type: m.type,
+              live: isLive(m),
+              ...(m instanceof THREE.MeshPhysicalMaterial ? { clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, clearcoatMap: !!m.clearcoatMap } : {}),
+              ...(m.transparent ? { opacity: m.opacity } : {}),
+              ...(m.emissiveMap ? { glow: m.emissiveIntensity } : {}),
+            },
+          ]),
+        );
+        note2.dataset.materials = JSON.stringify(drawn);
+        const special = Object.entries(drawn)
+          .map(([name, d]) => [name, [d.live ? "live" : "", "clearcoat" in d ? `coat ${d.clearcoat}` : "", "opacity" in d ? "glass" : "", "glow" in d ? "glow" : ""].filter(Boolean).join(", ")])
+          .filter(([, w]) => w);
+        note2.title = special.length ? special.map(([n, w]) => `${n}: ${w}`).join("\n") : "";
+      }
     } catch (e) {
       if (note2) note2.textContent = "EDGEmat: " + (e instanceof Error ? e.message : String(e));
     }

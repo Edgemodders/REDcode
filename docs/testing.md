@@ -2637,6 +2637,20 @@ The hand test waits on EDGEmat sending the coat (its side of #46). Set-up: REDco
 | CC2 | The same car in a sector view (a parked one, picked with **Materials** on) | As CC1 |
 | CC3 | Look: one picture of CC1 beside an in-game picture of the same car | Yes or no: does the lacquer read like the game's? (`clearcoatRoughness` is EDGEmat's to tune) |
 
+**CC1 and CC2 by script, 2026-12-08** (EDGEweb's session, REDcode c511007, EDGEmat 55c0714, no key).
+- **CC1 as expected, but REDcode could not show the material it built.**
+  - EDGEmat sent `quadra_turbo__ext01_body_01` on look `player`: `default_ext_01` with `clearcoat` 1, a `clearcoatMap` and `coatTint` (no `clearcoatRoughness`, so 0.03). On `burnt_01` it sent `default_ext_01_burnt` and `lod_ext_burnt`. The decals, glass, lights and LOD body got none.
+  - Drawn: the painted panels are darker and glossier than the uncoated LOD. Under Fixed light, a bright band runs along the roof edge and door and moves as the view turns. Trims and rubber have no coat.
+  - The band is the coat reflecting a directional light along a curved panel. That is how a lacquer looks under one far light. "A sharp, small highlight" was my wording, too narrow, and CC1 now says a moving band.
+  - The script could not read the material type from the page, so it inferred the physical material. Fixed the same day: the mesh view's EDGEmat note now carries `data-materials` (each material's three type, `live`, and `clearcoat`, `clearcoatRoughness`, `clearcoatMap`, `opacity` and `glow` when set). Its tooltip lists the coated, live, glass and glowing ones. Retest CC-R1.
+- **CC2 could not be run as written.** None of the 7,161 exterior level 0 sectors holds the Quadra's body mesh. Parked cars are proxies there (`quadra_turbo_basic_player.mesh` and the like) with plain Body and Glass materials and no coat, and traffic is spawned, not placed. The sector view's picked thing uses the same builder (`renderedMaterial`) as the mesh view, so CC1 covers it. **CC2 is dropped.**
+- Seen: switching shading from Flat colours back to EDGEmat sends no new request. That is by design: the materials are kept until the look changes or EDGEmat says a material changed.
+
+| # | Do | Expected |
+|---|---|---|
+| CC-R1 | As CC1, on a build with the note's data: read the EDGEmat note's `data-materials` (or hover it) | `default_ext_01`: type `MeshPhysicalMaterial`, `clearcoat` 1, `clearcoatRoughness` 0.03, `clearcoatMap` true. `lod_ext_player` and the glass, lights and decals: `MeshStandardMaterial` with no clearcoat (the glass with `opacity`, the lights with `glow` when EDGEmat sends them). The tooltip lists `default_ext_01: coat 1` |
+| CC1' | As CC1, reworded | The painted panels look glossier than the uncoated LOD body, and a bright reflection of the light (a band on a long curved panel) moves over them as the view turns. Matte and rubber parts beside them do not get it |
+
 ## A mesh on a given look (#38)
 
 Built 2026-11-28 for EDGEmat's View in 3D (REDcode #38): `REDcodeApi.openMesh(path, { appearance })` opens a `.mesh` in the 3D view on that appearance, matched without case, and switches an open tab to it; one the mesh does not have keeps the first (a closed tab) or the shown one (an open tab). Checked before: type check, build, the unit checks (96). **Not run:** anything in VS Code.
