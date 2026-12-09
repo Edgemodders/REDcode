@@ -30,6 +30,10 @@ export interface RenderedMaterial {
   clearcoatRoughness?: number;
   /** The paint's colour flop, linear 0 to 1 (#46). Passed on, not drawn yet. */
   coatTint?: { facing: number[]; grazing: number[]; bias: number };
+  /** PNG, grey: where the material shows, white shows and black is clear (a mesh decal, #48). */
+  alphaMap?: Uint8Array;
+  /** A patch drawn over the surface beneath it (a mesh decal, #48). */
+  decal?: boolean;
 }
 
 /** EDGEmat's layered material as GLSL plus its images and numbers (REDcode #43, contract version 1). */
@@ -99,6 +103,8 @@ export function mapsForWebview(r: RenderedMaterial): Record<string, unknown> {
     clearcoatMap: b64(r.clearcoatMap),
     clearcoatRoughness: num(r.clearcoatRoughness),
     coatTint: r.coatTint && Array.isArray(r.coatTint.facing) && Array.isArray(r.coatTint.grazing) ? r.coatTint : undefined,
+    alphaMap: b64(r.alphaMap),
+    decal: r.decal === true ? true : undefined,
     fidelity: r.fidelity,
   };
 }

@@ -2659,6 +2659,25 @@ The hand test waits on EDGEmat sending the coat (its side of #46). Set-up: REDco
 
 **The script's part of #46 has passed; CC3, the look against the game, is the owner's** (owner item RC20).
 
+## Mesh decals (#48)
+
+Built 2026-12-09 ([design](design/view.html), the #48 line). When EDGEmat gives a material an `alphaMap`, only its shape shows, with soft edges. With `decal: true`, it is drawn over the surface it lies on without flicker. This works in the mesh, sector and animation views. Checked by a script the same day, 7 decal cases with #46's 7:
+- a plain material stays solid with no offset;
+- an `alphaMap` blends, writes no depth and drops pixels under 0.01;
+- `decal` adds polygon offset −1, −4, and stays at opacity 1 where it shows;
+- `alphaMap` alone has no offset;
+- `decal` alone stays solid and writes depth;
+- `decal: false` is ignored.
+
+The hand test waits on EDGEmat sending them (its side of #48). Set-up: REDcode main and an EDGEmat that sends them, launch config **Run REDcode with Opens Test and EDGEmat**.
+
+| # | Do | Expected |
+|---|---|---|
+| DC1 | Open `base\environment\decoration\garbage\bins\medium_dumpster\medium_dumpster_a.mesh` in the mesh view, shading EDGEmat. Read the EDGEmat note's `data-materials` (or hover the note) | The graffiti and sticker materials carry `alphaMap: true` and `decal: true` (the tooltip says "decal"); the dumpster's metal carries neither |
+| DC2 | Turn the dumpster slowly all round, close to a side with graffiti | The graffiti and stickers show as shapes, with the metal showing round and through their clear parts; no white or black rectangles; no flicker or stripes where a patch lies on the side |
+| DC3 | An EDGEfab prop with a decal from a picture (EDGEmat #23), in the mesh view | Only the picture's shape shows, as DC2 |
+| DC4 | Look: one picture of DC2 beside an in-game picture of a dumpster like it | Yes or no: do the decals sit on the metal as in the game? |
+
 ## A mesh on a given look (#38)
 
 Built 2026-11-28 for EDGEmat's View in 3D (REDcode #38): `REDcodeApi.openMesh(path, { appearance })` opens a `.mesh` in the 3D view on that appearance, matched without case, and switches an open tab to it; one the mesh does not have keeps the first (a closed tab) or the shown one (an open tab). Checked before: type check, build, the unit checks (96). **Not run:** anything in VS Code.

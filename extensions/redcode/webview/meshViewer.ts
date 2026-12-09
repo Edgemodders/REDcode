@@ -205,12 +205,14 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
               ...(m instanceof THREE.MeshPhysicalMaterial ? { clearcoat: m.clearcoat, clearcoatRoughness: m.clearcoatRoughness, clearcoatMap: !!m.clearcoatMap } : {}),
               ...(m.transparent ? { opacity: m.opacity } : {}),
               ...(m.emissiveMap ? { glow: m.emissiveIntensity } : {}),
+              ...(m.alphaMap ? { alphaMap: true } : {}),
+              ...(m.polygonOffset ? { decal: true } : {}),
             },
           ]),
         );
         note2.dataset.materials = JSON.stringify(drawn);
         const special = Object.entries(drawn)
-          .map(([name, d]) => [name, [d.live ? "live" : "", "clearcoat" in d ? `coat ${d.clearcoat}` : "", "opacity" in d ? "glass" : "", "glow" in d ? "glow" : ""].filter(Boolean).join(", ")])
+          .map(([name, d]) => [name, [d.live ? "live" : "", "clearcoat" in d ? `coat ${d.clearcoat}` : "", "decal" in d ? "decal" : "alphaMap" in d ? "cut out" : "opacity" in d ? "glass" : "", "glow" in d ? "glow" : ""].filter(Boolean).join(", ")])
           .filter(([, w]) => w);
         note2.title = special.length ? special.map(([n, w]) => `${n}: ${w}`).join("\n") : "";
       }

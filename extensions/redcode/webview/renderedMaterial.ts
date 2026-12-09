@@ -44,7 +44,16 @@ export interface RenderedMaps {
   clearcoatRoughness?: number;
   /** The paint's colour flop (facing and grazing). Read but not drawn yet: three.js has no field for it. */
   coatTint?: { facing: number[]; grazing: number[]; bias: number };
+  /** Grey, where the material shows: white shows, black is clear (a mesh decal, REDcode #48). */
+  alphaMap?: string;
+  /** A patch lying on the surface beneath it (a mesh decal, #48): drawn over that surface without flicker. */
+  decal?: boolean;
 }
+
+/** How far a decal is pulled toward the camera in depth, so it wins over the surface it lies on (#48). */
+const DecalOffset = { factor: -1, units: -4 };
+/** Pixels below this alpha are not drawn at all, so a decal's clear parts leave nothing behind (#48). */
+const DecalAlphaTest = 0.01;
 
 /** A texture from a base64 PNG, in sRGB for colour maps; null for none. */
 export type TextureOf = (png: string | undefined, colour: boolean) => Promise<THREE.Texture | null>;
@@ -79,6 +88,22 @@ export async function renderedMaterial(r: RenderedMaps, texture: TextureOf): Pro
     m.transparent = true;
     m.opacity = Math.max(0, r.opacity);
     m.depthWrite = false;
+  }
+  const alpha = await texture(r.alphaMap, false);
+  if (alpha) {
+    // A decal's shape: blended at its soft edges; three draws see-through materials after the solid ones, so
+    // the surface beneath is always there first.
+    m.alphaMap = alpha;
+    m.transparent = true;
+    m.depthWrite = false;
+    m.alphaTest = DecalAlphaTest;
+  }
+  if (r.decal === true) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = DecalOffset.factor;
+    m.polygonOffsetUnits = DecalOffset.units;
+    // A solid decal (no alphaMap) is drawn with the solid parts, in any order, so it keeps writing depth: the
+    // offset alone keeps it in front of the surface.
   }
   const glow = await texture(r.emissive, true);
   if (glow) {
