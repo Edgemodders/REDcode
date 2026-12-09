@@ -22,6 +22,14 @@ export interface RenderedMaterial {
   fidelity: "approximate" | "checked";
   /** EDGEmat's per-pixel material as a shader (REDcode #43); the baked maps above stay as the fallback. */
   live?: LiveMaterial;
+  /** 0 to 1: a lacquer over the paint, as on a car body (REDcode #46). */
+  clearcoat?: number;
+  /** PNG, where the coat is: white on the coated layers (#46). Everywhere when absent. */
+  clearcoatMap?: Uint8Array;
+  /** The lacquer's roughness, small (#46). */
+  clearcoatRoughness?: number;
+  /** The paint's colour flop, linear 0 to 1 (#46). Passed on, not drawn yet. */
+  coatTint?: { facing: number[]; grazing: number[]; bias: number };
 }
 
 /** EDGEmat's layered material as GLSL plus its images and numbers (REDcode #43, contract version 1). */
@@ -87,6 +95,10 @@ export function mapsForWebview(r: RenderedMaterial): Record<string, unknown> {
     opacity: num(r.opacity),
     emissive: b64(r.emissive),
     emissiveIntensity: num(r.emissiveIntensity),
+    clearcoat: num(r.clearcoat),
+    clearcoatMap: b64(r.clearcoatMap),
+    clearcoatRoughness: num(r.clearcoatRoughness),
+    coatTint: r.coatTint && Array.isArray(r.coatTint.facing) && Array.isArray(r.coatTint.grazing) ? r.coatTint : undefined,
     fidelity: r.fidelity,
   };
 }

@@ -36,6 +36,14 @@ export interface RenderedMaps {
   fidelity?: "approximate" | "checked";
   /** EDGEmat's shader: drawn per pixel in place of the baked maps, which stay as the fallback. */
   live?: LiveMaps;
+  /** 0 to 1: a lacquer over the paint, as a car body's coat (REDcode #46). */
+  clearcoat?: number;
+  /** Where the coat is: white on the coated layers (three.js reads its red channel). Everywhere when absent. */
+  clearcoatMap?: string;
+  /** The lacquer's roughness, small (about 0.03). */
+  clearcoatRoughness?: number;
+  /** The paint's colour flop (facing and grazing). Read but not drawn yet: three.js has no field for it. */
+  coatTint?: { facing: number[]; grazing: number[]; bias: number };
 }
 
 /** A texture from a base64 PNG, in sRGB for colour maps; null for none. */
@@ -46,7 +54,7 @@ export const LiveVersion = 1;
 
 /** The material for one rendered material. */
 export async function renderedMaterial(r: RenderedMaps, texture: TextureOf): Promise<THREE.MeshStandardMaterial> {
-  const m = new THREE.MeshStandardMaterial({
+  const params: THREE.MeshStandardMaterialParameters = {
     map: await texture(r.baseColor, true),
     normalMap: await texture(r.normal, false),
     roughnessMap: await texture(r.roughness, false),
@@ -54,7 +62,18 @@ export async function renderedMaterial(r: RenderedMaps, texture: TextureOf): Pro
     roughness: 1,
     metalness: r.metalness ? 1 : 0,
     side: THREE.DoubleSide,
-  });
+  };
+  // A coat (#46) needs three.js's physical material, which is the standard one with more on top: the live
+  // shader (#43) hooks the same chunks in both, so a coated material can be live too.
+  const coat = typeof r.clearcoat === "number" && r.clearcoat > 0 ? Math.min(1, r.clearcoat) : 0;
+  const m: THREE.MeshStandardMaterial = coat
+    ? new THREE.MeshPhysicalMaterial({
+        ...params,
+        clearcoat: coat,
+        clearcoatMap: await texture(r.clearcoatMap, false),
+        clearcoatRoughness: typeof r.clearcoatRoughness === "number" ? Math.min(1, Math.max(0, r.clearcoatRoughness)) : 0.03,
+      })
+    : new THREE.MeshStandardMaterial(params);
   if (typeof r.opacity === "number" && r.opacity < 1) {
     // Glass: drawn after the solid parts, and not hiding what is behind it.
     m.transparent = true;

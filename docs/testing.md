@@ -2625,6 +2625,18 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 
 **G-R1 by script, 2026-12-04** (EDGEweb's session, eb80c2a, REDbridge 0.21.0, no EDGEmat): **as expected.** On `exterior_-6_4_0_2` #3589 with Materials on, the tubes and clips are plain grey, lighter and darker along their sides as the view turns, not black. The note: "Materials by REDcode (EDGEmat's renderer), approximate; 2 not rendered". The frame is a flat mid-grey panel, as in G6. That is the bundled edgemat-core 0.3.2's drawing of a world multilayered material (flat grey, known since M1), so it counts as its rendered colours. Nothing marked passed: the look is the owner's.
 
+## Car paint's clear coat (#46)
+
+Built 2026-12-08 ([design](design/view.html), the #46 line): when EDGEmat's `renderMaterials` gives a material `clearcoat` above 0, REDcode's mesh, sector and animation views draw it with a lacquer over the paint (three's physical material), only where `clearcoatMap` is white. Checked by a script the same day, 7 of 7: a material without a coat stays standard; one with `clearcoat` 1, a map and roughness 0.05 gets all three; a coat above 1 is held at 1 and its roughness is 0.03 when left out; glass keeps its see-through with a coat.
+
+The hand test waits on EDGEmat sending the coat (its side of #46). Set-up: REDcode main and an EDGEmat that sends it, launch config **Run REDcode with Opens Test and EDGEmat**.
+
+| # | Do | Expected |
+|---|---|---|
+| CC1 | Open a player car's body mesh on its look in the mesh view (the Quadra Turbo-R or a Mizutani Shion, the mesh EDGEmat names in #46) and turn it under the light | The painted panels show a sharp, small highlight on top of the paint's own, which moves as the view turns. Matte and rubber parts beside them do not |
+| CC2 | The same car in a sector view (a parked one, picked with **Materials** on) | As CC1 |
+| CC3 | Look: one picture of CC1 beside an in-game picture of the same car | Yes or no: does the lacquer read like the game's? (`clearcoatRoughness` is EDGEmat's to tune) |
+
 ## A mesh on a given look (#38)
 
 Built 2026-11-28 for EDGEmat's View in 3D (REDcode #38): `REDcodeApi.openMesh(path, { appearance })` opens a `.mesh` in the 3D view on that appearance, matched without case, and switches an open tab to it; one the mesh does not have keeps the first (a closed tab) or the shown one (an open tab). Checked before: type check, build, the unit checks (96). **Not run:** anything in VS Code.
