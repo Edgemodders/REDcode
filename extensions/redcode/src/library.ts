@@ -586,7 +586,7 @@ async function existsInGame(b: LibraryBridge, gamePath: string): Promise<boolean
 // ---- the Library view and Add to Project (REDcode issue #23, docs/design/library-view.md) --------
 
 /** Kinds their own tools add to a project, keeping their own records: REDcode shows them and reveals them. */
-const OtherToolKinds = new Set(["prop", "sound", "quickhack", "bake"]);
+const OtherToolKinds = new Set(["prop", "sound", "quickhack", "bake", "weathering"]);
 const ModelEnding = /\.(glb|gltf|fbx|blend)$/i;
 /** Who REDcode's entries in a project's came-from note are by. */
 export const NoteBy = "redcode";

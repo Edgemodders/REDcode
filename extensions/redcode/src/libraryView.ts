@@ -36,6 +36,7 @@ const KindWords: Record<string, string> = {
   sound: "a sound",
   quickhack: "a quickhack",
   bake: "a Library bake",
+  weathering: "a weathering recipe",
 };
 
 /** EDGEwave, whose Library commands take a sound item's folder (#45, EDGEwave 514c758). */
@@ -87,7 +88,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
         const t = new vscode.TreeItem(i.name, vscode.TreeItemCollapsibleState.Collapsed);
         const other = i.tool && i.tool !== "REDcode" && i.tool !== "redcode-mcp" ? i.tool : undefined;
         t.description = [i.kind || "item", other].filter(Boolean).join(" · ");
-        t.iconPath = new vscode.ThemeIcon(i.kind === "bake" ? "layers" : i.kind === "prop" ? "package" : i.addable ? "file-symlink-file" : "archive");
+        t.iconPath = new vscode.ThemeIcon(i.kind === "bake" ? "layers" : i.kind === "prop" ? "package" : i.kind === "weathering" ? "paintcan" : i.addable ? "file-symlink-file" : "archive");
         // A sound is EDGEwave's: with EDGEwave installed, its own commands add it to a project or put it on its Desk (#45).
         const sound = !i.addable && i.kind === "sound" && edgewaveInstalled();
         t.contextValue = i.addable ? "libitem.add" : sound ? "libitem.sound" : "libitem";
@@ -97,6 +98,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
         if (i.main) tip.appendText(`${i.main}\n`);
         tip.appendText(path.dirname(i.dir));
         if (sound) tip.appendMarkdown("\n\n_Add to Project and Edit on the Desk go through EDGEwave._");
+        else if (i.kind === "weathering") tip.appendMarkdown("\n\n_A recipe: EDGEfab puts it on a prop's part._");
         else if (!i.addable) tip.appendMarkdown(`\n\n_${i.kind === "bake" ? "EDGEbuilder" : i.kind === "sound" ? "EDGEwave" : other ?? "Its own tool"} adds it to a project._`);
         t.tooltip = tip;
         if (i.addable && i.main) t.command = { command: "redcode.library.open", title: "Open", arguments: [node] };
