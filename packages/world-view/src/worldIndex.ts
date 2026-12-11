@@ -6,7 +6,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Bridge, Box, SectorInfo, SectorItem, ThingRole } from "./host";
-import { roleOf } from "./host";
+import { countsByPosition, roleOf } from "./host";
 
 /** Raised when the file's layout changes: an index of another version is built again. */
 export const WorldIndexVersion = 1;
@@ -24,7 +24,11 @@ export const IndexFlag = {
   copies: 4,
   /** The sector says the game never hides it up close: its nearAutoHideDistance is 0. */
   shownNear: 8,
-  /** It has no box: its position stands in the R-tree as a point. */
+  /**
+   * It has no box. Its position stands in the R-tree as a point when it counts by where it stands (entities, decals,
+   * lights, particles, devices: countsByPosition, not a helper). Other things without a box (collision, sound, AI
+   * spots: 1.08 M of 8.28 M in game 2.5) are kept in things only, with their position.
+   */
   byPosition: 16,
   /** Its box is not a number, inside out or over 2 km: it is not in the R-tree. */
   wrong: 32,
@@ -116,18 +120,18 @@ export function worldIndexPlace(gameDir: string, root = worldIndexRoot()): World
 
 // ---- the file ----
 
+// A sector's things are written in one go, so their ids are one run: sectors.first and last stand in for an index on
+// things.sector (100 MB on game 2.5). An index on things.resource, for Find Every Copy (W3), is made when first needed.
 const Schema = `
 create table if not exists meta(key text primary key, value text);
 create table if not exists sectors(
   id integer primary key, path text not null unique, kind text not null, level integer not null, grid text,
   variants integer not null default 0, replaces integer not null default 0,
-  state integer not null default 0, things integer, ms integer, error text);
+  state integer not null default 0, things integer, first integer, last integer, ms integer, error text);
 create table if not exists names(id integer primary key, name text not null unique);
 create table if not exists things(
   id integer primary key, sector integer not null, entry integer not null, class integer not null, resource integer,
   role integer not null, flags integer not null, x integer, y integer, z integer, copies blob);
-create index if not exists things_sector on things(sector);
-create index if not exists things_resource on things(resource);
 create virtual table if not exists boxes using rtree(id, minx, maxx, miny, maxy, minz, maxz);
 create virtual table if not exists sector_boxes using rtree(id, minx, maxx, miny, maxy, minz, maxz);
 `;
@@ -388,8 +392,11 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
       // Sectors the game no longer has.
       for (const [key, id] of known) {
         if (byPath.has(key)) continue;
-        db.prepare("delete from boxes where id in (select id from things where sector = ?)").run(id);
-        db.prepare("delete from things where sector = ?").run(id);
+        const run = db.prepare("select first, last from sectors where id = ?").get(id);
+        if (run?.first !== null && run?.first !== undefined) {
+          db.prepare("delete from boxes where id between ? and ?").run(run.first, run.last);
+          db.prepare("delete from things where id between ? and ?").run(run.first, run.last);
+        }
         db.prepare("delete from sector_boxes where id = ?").run(id);
         db.prepare("delete from sectors where id = ?").run(id);
       }
@@ -410,12 +417,12 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
       }
       return n;
     };
-    const clearBoxes = db.prepare("delete from boxes where id in (select id from things where sector = ?)");
-    const clearThings = db.prepare("delete from things where sector = ?");
-    const countSector = db.prepare("select count(*) as n from things where sector = ?");
+    const runOf = db.prepare("select first, last from sectors where id = ?");
+    const clearBoxes = db.prepare("delete from boxes where id between ? and ?");
+    const clearThings = db.prepare("delete from things where id between ? and ?");
     const addThing = db.prepare("insert into things(sector, entry, class, resource, role, flags, x, y, z, copies) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     const addBox = db.prepare("insert into boxes(id, minx, maxx, miny, maxy, minz, maxz) values(?, ?, ?, ?, ?, ?, ?)");
-    const markRead = db.prepare(`update sectors set state = ${SectorState.read}, things = ?, ms = ?, error = null where id = ?`);
+    const markRead = db.prepare(`update sectors set state = ${SectorState.read}, things = ?, first = ?, last = ?, ms = ?, error = null where id = ?`);
     const markFailed = db.prepare(`update sectors set state = ${SectorState.failed}, ms = ?, error = ? where id = ?`);
 
     const todo = db.prepare(`select id, path from sectors where state <> ${SectorState.read} order by id`).all().map((r) => ({ id: Number(r.id), path: String(r.path) }));
@@ -451,13 +458,18 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
       db.exec("begin");
       try {
         // What a stale or failed read of this sector held goes first.
-        things -= Number(countSector.get(s.id)?.n ?? 0);
-        clearBoxes.run(s.id);
-        clearThings.run(s.id);
+        const run = runOf.get(s.id);
+        if (run?.first !== null && run?.first !== undefined) {
+          clearBoxes.run(run.first, run.last);
+          things -= Number(clearThings.run(run.first, run.last).changes);
+        }
+        let first: number | null = null;
+        let last: number | null = null;
         for (const it of items) {
           const p = it.transform.position.slice(0, 3);
           const pFinite = p.length === 3 && p.every(Number.isFinite);
           const shownNear = it.hide?.near === 0;
+          const role = roleOf(it.kind, shownNear);
           let flags = (p.every((v) => v === 0) ? IndexFlag.origin : 0) | (it.instances?.length ? IndexFlag.copies : 0) | (shownNear ? IndexFlag.shownNear : 0);
           const b = it.bounds;
           let rbox: number[] | undefined;
@@ -469,7 +481,7 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
             } else flags |= IndexFlag.wrong;
           } else if (pFinite) {
             flags |= IndexFlag.byPosition;
-            rbox = [p[0], p[0], p[1], p[1], p[2], p[2]];
+            if (role !== "helper" && countsByPosition(it.kind)) rbox = [p[0], p[0], p[1], p[1], p[2], p[2]];
           }
           let copies: Uint8Array | null = null;
           if (it.instances?.length) {
@@ -479,10 +491,12 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
             });
             copies = new Uint8Array(a.buffer);
           }
-          const id = addThing.run(s.id, it.index, nameId(it.kind), it.resource ? nameId(it.resource) : null, RoleCode[roleOf(it.kind, shownNear)], flags, pFinite ? cm(p[0]) : null, pFinite ? cm(p[1]) : null, pFinite ? cm(p[2]) : null, copies).lastInsertRowid;
+          const id = Number(addThing.run(s.id, it.index, nameId(it.kind), it.resource ? nameId(it.resource) : null, RoleCode[role], flags, pFinite ? cm(p[0]) : null, pFinite ? cm(p[1]) : null, pFinite ? cm(p[2]) : null, copies).lastInsertRowid);
           if (rbox) addBox.run(id, ...rbox);
+          first ??= id;
+          last = id;
         }
-        markRead.run(items.length, ms, s.id);
+        markRead.run(items.length, first, last, ms, s.id);
         db.exec("commit");
       } catch (e) {
         db.exec("rollback");

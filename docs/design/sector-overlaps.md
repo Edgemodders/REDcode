@@ -216,6 +216,49 @@ The most common classes in the sample:
 - The size is unmeasured. W1's first build measures it, together with whether REDbridge keeps its speed over 26,000 calls in one process.
 - Markers, collision, acoustic and navigation things could go in without a box. Then the R-tree holds only what Overlaps and Find Every Copy draw on. This is to be decided against `roleOf` when W1 is built.
 
+### W1 as built (2026-12-10 and 11)
+
+**The code:**
+- `packages/world-view/src/worldIndex.ts`, exported from the package's host half:
+  - `buildWorldIndex`;
+  - `worldIndexStatus` (none, partial, complete or stale, with why);
+  - `openWorldIndex`, with `findThings` (the things whose box meets a box, by role).
+- REDcode's `src/worldIndexCommand.ts`: **REDcode: Build World Index** and **REDcode: Rebuild World Index**.
+- The unit check in `scripts/unit.mjs`, with a stand-in REDbridge, and the probe `tools/probes/world-index/w1.mjs`.
+
+**The file:** one SQLite file, `world.sqlite`, in `%LOCALAPPDATA%\Edgemodders\world-index\<build>` (or `EDGEMODDERS_WORLD_INDEX`), through Node's own `node:sqlite`, loaded only when the index is used.
+
+| Table | Holds |
+|---|---|
+| `meta` | The version, the archives' stamp, the game folder, the REDbridge that read it, when it was completed |
+| `sectors` | Path, kind, level, grid cell, variants, replaces, state (unread, read, failed), the count and the run of thing ids, the read's time, the error |
+| `names` | Classes and resources, each once |
+| `things` | Sector, entry, class, resource, role, flags, position in whole centimetres, and an instanced entry's copies as one blob of centimetres |
+| `boxes` | The R-tree: each thing's box, or its position as a point when it counts by where it stands |
+| `sector_boxes` | The R-tree of the sectors' streaming boxes |
+
+**Decided while building:**
+- **`<build>`** is a hash of the game exe's size and date, not of its folder, so two copies of one game build share one index.
+- **Stale** goes by the size and date of every `.archive` in `archive\pc\content` and `archive\pc\ep1`. Building a stale index reads every sector again over what it held.
+- **A sector is written in one transaction**, in place of the temporary file and rename above: a cut-off build never leaves half a sector. Failed sectors are tried again on each build.
+- **A lock file** (`build.lock`, with the process and the tool) lets one build run at a time, whichever tool runs it. A lock left by a process that has gone is taken over.
+- **The R-tree leaves out** things with no box that do not count by where they stand: helpers, such as collision, sound and AI spots, 1.08 M things. They stay in `things` with their position. The rule is O1's for footprints: an entity, decal, light, particle or device counts by its position, a helper does not.
+- **No index on `things.sector`:** a sector's things are written in one go, so their ids are one run (checked: 0 of 26,346 sectors otherwise), and `sectors.first` and `last` stand in for it.
+- **No index on `things.resource` yet:** W3's Find Every Copy makes it when first needed.
+- **The question when first needed** comes with W2, when something uses the index. Until then, the Build command asks it.
+
+**Measured on this PC** (REDbridge 0.23.0, the game as installed on 2026-12-10, into a scratch folder with `w1.mjs --rebuild`):
+
+| Measure | Value |
+|---|---|
+| Sectors | 26,350; 26,346 read and 4 failed ([REDbridge #30](https://github.com/Edgemodders/REDbridge/issues/30)) |
+| Things | 8.28 M: 6.88 M detail, 0.31 M proxy, 1.06 M helper, 0.03 M unknown |
+| R-tree rows | 7.2 M |
+| Time | 30 min, 68 ms a sector. REDbridge kept its pace: per thousand sectors, 7 to 136 ms, by kind, with no slowing over the build. The probe stayed under 280 MB |
+| Size | 913 MB: R-tree 529 MB, things 347 MB (84 MB of it copies), names 29 MB |
+| The first layout | 1,186 MB, with both indexes and every point in the R-tree |
+| `findThings` over 268 m round `exterior_-22_7_0_0` | 19,182 things from 84 sectors in 89 ms |
+
 ### Building it: asked first, with progress
 
 The index is built on the modder's PC, once per game build.
@@ -262,7 +305,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **O2** | Layers draw only their matches; Full sector per row; the loader's id list |
 | **O3** | Probe O3, then the Proxies switch and Include proxies |
 | **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
-| **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder |
+| **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11, hand test pending; the question moved to W2) |
 | **W2** | Overlaps and Area from the index; `findThings`; the MCP tools |
 | **W3** | Find Every Copy of a mesh (the picked panel and the tree's mesh path), over the city |
 

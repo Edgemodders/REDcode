@@ -41,7 +41,7 @@ export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, 
   if (rebuild && fs.existsSync(status.file)) {
     const yes = await vscode.window.showWarningMessage(
       "Rebuild the world index?",
-      { modal: true, detail: `REDcode reads every sector of the game again, from nothing (about 40 minutes). The index now: ${describe(status)}.` },
+      { modal: true, detail: `REDcode reads every sector of the game again, from nothing (about half an hour; about 900 MB on disk). The index now: ${describe(status)}.` },
       "Rebuild",
     );
     if (yes !== "Rebuild") return;
@@ -51,7 +51,7 @@ export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, 
       {
         modal: true,
         detail:
-          "REDcode reads every sector of the game once (about 40 minutes) so overlaps and searches can answer at once. REDcode stays usable, though other REDbridge calls wait a moment between sectors. Cancel keeps what is read; Build World Index goes on from there.",
+          "REDcode reads every sector of the game once (about half an hour; about 900 MB on disk, kept for every EDGE tool to share) so overlaps and searches can answer at once. REDcode stays usable, though other REDbridge calls wait a moment between sectors. Cancel keeps what is read; Build World Index goes on from there.",
       },
       "Build",
     );

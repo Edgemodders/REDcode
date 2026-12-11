@@ -523,6 +523,8 @@ const HelperClass = /occluder|collision|acoustic|aispot|community|area|^worldgi|
 const DetailClass = /mesh|decal|light|entity|particle|device|advertisement|destruction|cloth|water|foliage|terrain/;
 /** Detail with no box of its own still counts by where it stands. */
 const ByPositionClass = /entity|decal|light|particle|device|decoration/;
+/** A thing of this class with no box still counts by where it stands (overlaps, the world index's R-tree). */
+export const countsByPosition = (cls: string): boolean => ByPositionClass.test(cls.toLowerCase());
 
 /**
  * A node class's role (sector-overlaps.md, O1). Checked on game 2.5's sectors: proxies are the *Proxy* classes.

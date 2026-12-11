@@ -2783,6 +2783,38 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 - M6 with `white` from the command, EDGEweb by script on 2026-11-29 (main da96b9c, EDGEmat bf866d4): **as expected.** The command lists red, default, white, RED and not_a_look; `white` switched the same tab, the appearance box reading white. The shoes drew grey-white with white soles, laces and lining and dark blocky patches on the sides; whether the patches are right is the owner's or EDGEmat's to judge. EDGEmat, 2026-11-30: the blocky edges were its own (small `.mlmask` masks enlarged by repeating pixels), fixed on its main 7953399, not retested; the dark patches stay, with smooth edges, and whether they belong on the white look is the owner's question.
 - M6, the owner on 2026-12-04 (Run REDcode with Opens Test and EDGEmat, the EDGEmat checkout with 7953399): **passes.** Red, default and white as expected; the patches' edges are smooth, not blocky (EDGEmat's fix confirmed by eye). The patches themselves are taken as the look's own design: no item or NPC in the game wears `white` (REDcode's `mesh_items`), so there is nothing to compare them with. **A mesh on a given look passes, M1 to M6.**
 
+## The world index (W1)
+
+Built 2026-12-10 and 11 ([design](design/sector-overlaps.html#w1-as-built-2026-12-10-and-11)). **REDcode: Build World Index** and **REDcode: Rebuild World Index** build the index of every game sector in the shared folder `%LOCALAPPDATA%\Edgemodders\world-index\<build>`. Nothing reads it yet: Overlaps and Area move onto it in W2.
+
+**Checks, passed:**
+- **The unit checks** (`npm test`, 103 of 103), with a new one over a stand-in REDbridge:
+  - a path listed twice is one sector;
+  - a build stopped after one sector keeps it, and the next goes on from the second;
+  - a failed sector is tried again;
+  - `findThings` finds by box, by position with a margin, and by role, and leaves out a 5 km box and a helper with no box;
+  - another tool's build is refused, and a lock left by a process that has gone is taken over;
+  - changed archives make the index stale, and the next build reads every sector again with nothing doubled;
+  - a new game exe names the older build's index;
+  - Rebuild starts from nothing.
+- **Against REDbridge 0.23.0 and the game** (`tools/probes/world-index/w1.mjs`, a scratch folder, 2026-12-10 and 11):
+  - every sector built in 36 min, then rebuilt in 30 min on the slimmer layout;
+  - 26,346 read and 4 failed (REDbridge #30), 8.28 M things, 913 MB;
+  - a 268 m box answered in 89 ms.
+- Type checks and the build. Not run in VS Code.
+
+By hand (F5 with **Run REDcode**; half an hour of REDbridge reading in the background):
+
+| Step | Do | Expected |
+|---|---|---|
+| WI1 | Command palette: **REDcode: Build World Index** | A question: "Build the world index?", with about half an hour and about 900 MB. **Build** |
+| WI2 | Watch the notification for a minute | "World index" with a bar: "1,234 of 26,350 sectors, about 25 min left", counting up. REDcode stays usable: open a game file from Game Assets meanwhile (it may wait a moment) |
+| WI3 | **Cancel** in the notification | "World index stopped at … of 26,350 sectors. Build World Index goes on from there." |
+| WI4 | **Build World Index** again | No question. The bar starts at the count it stopped at, not 0 |
+| WI5 | Let it finish | "World index built: 26,350 sectors, about 8,276,000 things, about 900 MB, in … min. 4 could not be read: they are named in the REDcode log." **Show Log** names them |
+| WI6 | **Build World Index** once more | "The world index is complete: …", with **Rebuild** and **Show Folder**. Show Folder opens `%LOCALAPPDATA%\Edgemodders\world-index\<build>` with `world.sqlite` |
+| WI7 | A second VS Code window with REDcode: **Build World Index** while the first builds (do this during WI2 if you have time) | "The world index is being built by REDcode already (since …)" |
+
 ## Sector overlaps O2
 
 Built 2026-11-29 ([design](design/sector-overlaps.html), O2 as built): a layer draws only what matched. Checked by `npm test` (a layer's matching entries, a sector loaded as a list, another list reading it again, a script on what is drawn) and against the game by `tools/probes/sector-overlaps/o2-check.mjs` (114 layers of `exterior_-6_4_0_2`: 20,490 places by their matches against 146,801 whole; each layer draws exactly its matching entries). **Not run:** in VS Code; the Full checkbox has never been on a screen.

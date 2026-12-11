@@ -2148,8 +2148,9 @@ await check("world index: built from sector.find and sector.nodes, goes on after
     assert.equal(crates[0].resource, "base\\m\\crate.mesh");
     const junk = index.findThings({ box: box([39.5, 39.5, 0.5], [39.9, 39.9, 1]), margin: 0.5 });
     assert.deepEqual(junk.map((x) => [x.entry, x.byPosition, x.class]), [[2, true, "worldEntityNode"]], "no box: found by its position, with the margin");
-    assert.equal(index.findThings({ box: box([540, 540, 0], [560, 560, 5]), roles: ["detail"] }).length, 0, "roles filter: a marker is a helper");
-    assert.equal(index.findThings({ box: box([540, 540, 0], [560, 560, 5]), roles: ["helper"] }).length, 1);
+    assert.equal(index.findThings({ box: box([540, 540, 0], [560, 560, 5]) }).length, 0, "a helper with no box is kept in things (counted in third.things), not in the R-tree");
+    assert.deepEqual(index.findThings({ box: box([0, 0, 0], [64, 64, 64]), roles: ["helper"] }).length, 0, "roles filter: the 5 km collision box is left out, so no helper here");
+    assert.equal(index.findThings({ box: box([0, 0, 0], [64, 64, 64]), roles: ["detail"] }).length, 4, "roles filter: a's three things and b's proxy shown near");
   } finally {
     index.close();
   }
