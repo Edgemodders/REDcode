@@ -2783,6 +2783,20 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 - M6 with `white` from the command, EDGEweb by script on 2026-11-29 (main da96b9c, EDGEmat bf866d4): **as expected.** The command lists red, default, white, RED and not_a_look; `white` switched the same tab, the appearance box reading white. The shoes drew grey-white with white soles, laces and lining and dark blocky patches on the sides; whether the patches are right is the owner's or EDGEmat's to judge. EDGEmat, 2026-11-30: the blocky edges were its own (small `.mlmask` masks enlarged by repeating pixels), fixed on its main 7953399, not retested; the dark patches stay, with smooth edges, and whether they belong on the white look is the owner's question.
 - M6, the owner on 2026-12-04 (Run REDcode with Opens Test and EDGEmat, the EDGEmat checkout with 7953399): **passes.** Red, default and white as expected; the patches' edges are smooth, not blocky (EDGEmat's fix confirmed by eye). The patches themselves are taken as the look's own design: no item or NPC in the game wears `white` (REDcode's `mesh_items`), so there is nothing to compare them with. **A mesh on a given look passes, M1 to M6.**
 
+## The wiki from each view
+
+Built 2026-12-11 at the owner's request (`src/wiki.ts`): a book button on each REDcode view's title bar opens that view's wiki page in an editor tab, through VS Code's Simple Browser, or in the browser when that cannot be done. **REDcode: Open the Wiki** opens REDcode's front page. Checked by script: every page it opens answers (7 pages), and the wiki sends no header that stops it showing in a frame.
+
+**By hand** (F5 with **Run REDcode**; not run):
+
+| Step | Do | Expect |
+|---|---|---|
+| WK1 | Point at the Game Assets view's title bar | A book icon at the right of its buttons, its tooltip "Open Game Assets in the Wiki" |
+| WK2 | Click it | An editor tab opens on the wiki's Game Assets page |
+| WK3 | The same on Project, LocKeys and Keys | Each opens its own section: The Project view, The LocKeys view, The Keys view |
+| WK4 | Command palette: **REDcode: Open the Wiki** | The wiki's REDcode front page in an editor tab |
+| WK5 | In the tab, follow a link to another wiki page | It opens in the same tab |
+
 ## The world index (W1)
 
 Built 2026-12-10 and 11 ([design](design/sector-overlaps.html#w1-as-built-2026-12-10-and-11)). **REDcode: Build World Index** and **REDcode: Rebuild World Index** build the index of every game sector in the shared folder `%LOCALAPPDATA%\Edgemodders\world-index\<build>`. Nothing reads it yet: Overlaps and Area move onto it in W2.

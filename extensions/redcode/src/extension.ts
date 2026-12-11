@@ -52,6 +52,7 @@ import type { LocEntry } from "./types";
 import { createApi, projectRef, type AnimationOptions, type ImportResult, type REDcodeApi } from "./api";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
 import { registerKeys, type KeysApi } from "./keysView";
+import { registerWiki } from "./wiki";
 import { registerAnimCommands } from "./animCommands";
 import { registerLipSync, type LipSync } from "./lipsync";
 import { uthanaKeyFor } from "./animMake";
@@ -313,6 +314,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   startBridge(context);
 
   keys = registerKeys(context, () => bridge, log);
+  registerWiki(context);
   // Making clips (docs/design/animation-tools.md, AT2): the animation view's Make panel, the commands and the API.
   const anims = registerAnimCommands(context, {
     deps: {

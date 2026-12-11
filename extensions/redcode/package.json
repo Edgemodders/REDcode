@@ -411,6 +411,52 @@
     ],
     "commands": [
       {
+        "command": "redcode.wiki",
+        "title": "Open the Wiki",
+        "category": "REDcode",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.project",
+        "title": "Open the Project View in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.assets",
+        "title": "Open Game Assets in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.library",
+        "title": "Open the Library in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.tweakdb",
+        "title": "Open TweakDB in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.lockeys",
+        "title": "Open LocKeys in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.keys",
+        "title": "Open Keys in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.tree",
+        "title": "Open the Tree in the Wiki",
+        "icon": "$(book)"
+      },
+      {
+        "command": "redcode.wiki.properties",
+        "title": "Open Properties in the Wiki",
+        "icon": "$(book)"
+      },
+      {
         "command": "redcode.newProject",
         "title": "New Project",
         "category": "REDcode",
@@ -875,6 +921,46 @@
       ],
       "view/title": [
         {
+          "command": "redcode.wiki.project",
+          "when": "view == redcode.project",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.assets",
+          "when": "view == redcode.assets",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.library",
+          "when": "view == redcode.library",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.tweakdb",
+          "when": "view == redcode.tweakdb",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.lockeys",
+          "when": "view == redcode.lockeys",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.keys",
+          "when": "view == redcode.keys",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.tree",
+          "when": "view == redcode.tree",
+          "group": "navigation@9"
+        },
+        {
+          "command": "redcode.wiki.properties",
+          "when": "view == redcode.properties",
+          "group": "navigation@9"
+        },
+        {
           "command": "redcode.library.refreshProject",
           "when": "view == redcode.library && redcode.projectOpen",
           "group": "navigation@0"
@@ -1277,6 +1363,14 @@
         }
       ],
       "commandPalette": [
+        { "command": "redcode.wiki.project", "when": "false" },
+        { "command": "redcode.wiki.assets", "when": "false" },
+        { "command": "redcode.wiki.library", "when": "false" },
+        { "command": "redcode.wiki.tweakdb", "when": "false" },
+        { "command": "redcode.wiki.lockeys", "when": "false" },
+        { "command": "redcode.wiki.keys", "when": "false" },
+        { "command": "redcode.wiki.tree", "when": "false" },
+        { "command": "redcode.wiki.properties", "when": "false" },
         {
           "command": "redcode.runInTab",
           "when": "redcode.gameViewAvailable"
