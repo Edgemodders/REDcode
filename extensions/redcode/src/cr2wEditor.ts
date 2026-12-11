@@ -365,6 +365,8 @@ export interface AnimMaker {
   run(req: import("./animMake").MakeRequest, onStage: (stage: string, detail?: string) => void): Promise<import("./animMake").MakeResult>;
   /** The clip names of the project's made clip whose own set this file is, or undefined (then a replace makes it again). */
   madeClipOf(file: string): string | undefined;
+  /** Throws anim-core's ClipTooNewError when that made clip has steps a newer REDcode wrote. */
+  checkMade(file: string): void;
   /** How that made clip was made, from its record's source (the words, model and length for Uthana; the file for a .glb). */
   madeFromOf(file: string): Record<string, unknown> | undefined;
   /** AE2: a made clip's edits, or undefined when this file is not a made clip's own set. */
@@ -1267,6 +1269,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               );
             // The open .anims, exported to a cached .glb (the saved file: unsaved edits show after a save).
             // The page gets the skeleton and the list; each animation's keys come by animClip when picked.
+            // A made clip whose steps a newer REDcode wrote says so, before the page tries to draw steps it cannot read.
+            if (!document.gamePath) this.animMaker?.checkMade(document.uri.fsPath);
             const cache = path.join(this.textures.root.fsPath, "mesh");
             const r = await animsGlbFor(this.requireBridge(), cache, animsSource());
             anims = readAnimsGlb(r.glb);

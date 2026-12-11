@@ -46,6 +46,22 @@ try {
   check(core.recordOf(project, clip, set)?.id === "x1", "the record's other fields stay");
 
   check(core.saveDraft(project, "nosuchclip", draft) === false, "a clip with no record keeps nothing");
+
+  // A clip a newer REDcode made: steps this version does not know are named, not drawn wrongly.
+  const known = [...applied, { step: "anim", track: 0, start: 0 }, { step: "prop", track: 1, at: 0 }, { step: "view", track: 2 }];
+  check(core.unknownSteps(known).length === 0, "every step this version writes is known");
+  check(JSON.stringify(core.unknownSteps([{ step: "warp" }, { step: "trim" }, { step: "warp" }, {}])) === JSON.stringify(["warp", "?"]), "unknown steps are named once each, a step with no name as ?");
+  check(core.unknownSteps(undefined).length === 0, "no steps is nothing unknown");
+  let thrown;
+  try {
+    core.checkSteps(clip, applied, [{ step: "warp" }]);
+  } catch (e) {
+    thrown = e;
+  }
+  check(thrown instanceof core.ClipTooNewError && /newer REDcode/.test(thrown.message) && /warp/.test(thrown.message), "a draft with an unknown step makes the clip too new");
+  let applyThrown;
+  await core.applyEdits(undefined, [{ step: "warp" }], { name: clip }).catch((e) => (applyThrown = e));
+  check(applyThrown instanceof core.ClipTooNewError, "applyEdits refuses an unknown step before it reads the clip");
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }

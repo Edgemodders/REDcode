@@ -7,7 +7,7 @@
 // right runs from the left hip to the right hip, levelled, and forward is up × right.
 
 import { writeClipGlb, type Channel } from "./fit";
-import { evaluateTimeline, isTimelineStep, type LayerSource, type TimelineStep } from "./timeline";
+import { evaluateTimeline, isTimelineStep, TimelineSteps, type LayerSource, type TimelineStep } from "./timeline";
 import { framesOfData } from "./clipData";
 import { writeGlb, type Glb } from "./glb";
 import { add, axesOf, copyFrames, ease, len, lerp, qaxis, qmul, qnorm, scale, setWorldRot, skeletonOf, slerp, solveTwoBone, worldAt, type Ease, type Frames, type Skeleton, type V, Chains, IkBones, bonesOf, type BoneGroup } from "./pose";
@@ -35,6 +35,33 @@ export type EditStep =
   | { step: "layer"; source: LayerSource; bones?: string[]; group?: BoneGroup; at?: number; blendIn?: number; blendOut?: number; weight?: number }
   /** The Animation Timeline's blocks and marks (timeline.ts): worked out first, the steps above then run on the result. */
   | TimelineStep;
+
+/** Every step this version knows, the editor's and the timeline's. A record with any other was made by a newer REDcode. */
+export const EditStepNames: readonly string[] = ["trim", "loop", "key", "pin", "layer", ...TimelineSteps];
+
+/** The step names in a list that this version does not know, each once (none for a list that is not an array). */
+export function unknownSteps(steps: unknown): string[] {
+  if (!Array.isArray(steps)) return [];
+  const names = steps.map((s) => (s && typeof s === "object" ? (s as { step?: unknown }).step : undefined)).map((x) => (typeof x === "string" ? x : "?"));
+  return [...new Set(names.filter((x) => !EditStepNames.includes(x)))];
+}
+
+/** Thrown for a clip whose steps this version cannot read: a newer REDcode made or edited it. */
+export class ClipTooNewError extends Error {
+  constructor(
+    readonly clip: string,
+    readonly steps: string[],
+  ) {
+    super(`${clip} was made with a newer REDcode (its steps ${steps.join(", ")} are unknown to this one). Update REDcode to open it.`);
+    this.name = "ClipTooNewError";
+  }
+}
+
+/** Throws ClipTooNewError when the steps hold one this version does not know. */
+export function checkSteps(clip: string, ...lists: unknown[]): void {
+  const unknown = [...new Set(lists.flatMap(unknownSteps))];
+  if (unknown.length) throw new ClipTooNewError(clip, unknown);
+}
 
 // ---- the clip as whole frames ----
 
@@ -203,6 +230,7 @@ async function layer(f: Frames, s: Extract<EditStep, { step: "layer" }>, options
  * the new clip (named as the input) with what each step did.
  */
 export async function applyEdits(clip: Glb, steps: EditStep[], options: EditOptions = {}): Promise<{ glb: Buffer; frames: Frames; report: EditReport }> {
+  checkSteps(options.name ?? "The clip", steps);
   let f = copyFrames(framesOf(clip));
   const report: EditReport = { seconds: 0, frames: 0, steps: [] };
   // The timeline's blocks first (each animation block's clip read beforehand), then the other steps on the result,

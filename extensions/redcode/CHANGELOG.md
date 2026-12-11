@@ -60,6 +60,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A clip made or edited with a newer REDcode now opens with a message naming the steps this version doesn't know, and asking you to update REDcode. Before, the animation view stopped with "Cannot read properties of undefined".
 - A blend placed where two animation blocks meet on the timeline now smooths the join. Before, the cut showed through it.
 - A block's name on the timeline stays inside the block and shortens to fit, instead of running over the blocks beside it.
 - A tree opened with **To Tab** comes back on its file after a window reload, instead of an empty tab.

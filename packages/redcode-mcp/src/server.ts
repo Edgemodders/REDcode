@@ -519,6 +519,7 @@ tool("anim_edit_info", "A made clip's edits (REDcode's Animation Editor): its le
   const project = animProject(a.project);
   const made = anim.madeClips(project).find((m) => m.name === a.clip);
   if (!made) throw new Error(`No made clip ${a.clip} in ${project.name}`);
+  anim.checkSteps(made.name, made.edits, made.draft);
   const glb = anim.readGlb(fs.readFileSync(made.glb));
   const names = glb.json.nodes.map((n) => n.name ?? "").filter(Boolean);
   return {
@@ -547,6 +548,8 @@ tool("anim_edit", "Edit a made clip (REDcode's Animation Editor) and import it a
   const project = animProject(a.project);
   const made = anim.madeClips(project).find((m) => m.name === a.clip);
   if (!made) throw new Error(`No made clip ${a.clip} in ${project.name}`);
+  // Even a whole new list: it would write over steps a newer REDcode made, which this one cannot read.
+  anim.checkSteps(made.name, made.edits, made.draft);
   if ([a.steps, a.add, a.remove].filter((x) => x !== undefined).length !== 1) throw new Error("Give one of steps, add or remove");
   if (Array.isArray(made.draft) && !a.overDraft) throw new Error(`${a.clip} has ${made.draft.length} step(s) the modder changed in REDcode and has not applied (anim_edit_info's draft), which this edit would drop. Ask the modder; pass overDraft: true to edit anyway.`);
   let steps = (made.edits ?? []) as anim.EditStep[];

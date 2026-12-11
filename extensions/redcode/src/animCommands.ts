@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimMaker } from "./cr2wEditor";
 import { gamePathOfUri } from "./gameFs";
@@ -242,6 +242,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const editInfo = async (file: string): Promise<EditInfo | undefined> => {
     const m = madeOf(file);
     if (!m) return undefined;
+    checkSteps(m.name, m.edits, m.draft);
     // On V's skeletons the camera rule learnt from V's own clips (once, then from the cache); none if it cannot be read.
     const rig = rigFor(m.anim.rig);
     const controls = rig?.madeOn ? await controlRigFor(asBridge(host.deps.bridge()), host.deps.cacheDir, rig).catch(() => undefined) : undefined;
@@ -394,6 +395,10 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       }
     },
     madeClipOf: (file) => madeOf(file)?.name,
+    checkMade: (file) => {
+      const m = madeOf(file);
+      if (m) checkSteps(m.name, m.edits, m.draft);
+    },
     editInfo,
     // The Animation Timeline (TL2): the clip as made, or an animation block's clip, for the page's live preview.
     clipBytes: async (file, source) => {
