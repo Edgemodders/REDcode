@@ -457,6 +457,11 @@
         "icon": "$(book)"
       },
       {
+        "command": "redcode.wiki.editor",
+        "title": "Open This Editor in the Wiki",
+        "icon": "$(book)"
+      },
+      {
         "command": "redcode.newProject",
         "title": "New Project",
         "category": "REDcode",
@@ -910,6 +915,11 @@
           "command": "redcode.saveJsonToProject",
           "when": "redcode.jsonFromProject",
           "group": "navigation@1"
+        },
+        {
+          "command": "redcode.wiki.editor",
+          "when": "activeCustomEditorId =~ /^redcode\\./ || activeWebviewPanelId =~ /redcode\\./",
+          "group": "navigation@99"
         }
       ],
       "editor/context": [
@@ -1371,6 +1381,7 @@
         { "command": "redcode.wiki.keys", "when": "false" },
         { "command": "redcode.wiki.tree", "when": "false" },
         { "command": "redcode.wiki.properties", "when": "false" },
+        { "command": "redcode.wiki.editor", "when": "false" },
         {
           "command": "redcode.runInTab",
           "when": "redcode.gameViewAvailable"
@@ -1770,6 +1781,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p webview/tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
     "test": "node scripts/unit.mjs",
+    "check:wiki": "node scripts/wiki-check.mjs",
     "release:check": "node scripts/check-bridge-release.mjs"
   },
   "dependencies": {

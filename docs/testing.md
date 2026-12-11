@@ -2785,7 +2785,9 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 
 ## The wiki from each view
 
-Built 2026-12-11 at the owner's request (`src/wiki.ts`): a book button on each REDcode view's title bar opens that view's wiki page in an editor tab, through VS Code's Simple Browser, or in the browser when that cannot be done. **REDcode: Open the Wiki** opens REDcode's front page. Checked by script: every page it opens answers (7 pages), and the wiki sends no header that stops it showing in a frame.
+Built 2026-12-11 at the owner's request (`src/wiki.ts`, the pages in `src/wikiPages.ts`): a book button on each REDcode view's title bar, and on REDcode's editor tabs, opens the wiki page on it in an editor tab, through VS Code's Simple Browser, or in the browser when that cannot be done. **REDcode: Open the Wiki** opens REDcode's front page. The wiki sends no header that stops it showing in a frame.
+
+**Check, passed** (`npm run check:wiki` in `extensions/redcode`, 2026-12-11, 29 of 29): the page for each kind of editor tab (an `.anims`, a sector in capitals, a mesh, another CR2W file, a localization `.json`, a panel type with VS Code's prefix, the audio player, a tab with no page), then every page and heading the buttons can open, on the live wiki. Run it again when the wiki's REDcode pages change.
 
 **By hand** (F5 with **Run REDcode**; not run):
 
@@ -2796,6 +2798,8 @@ Built 2026-12-11 at the owner's request (`src/wiki.ts`): a book button on each R
 | WK3 | The same on Project, LocKeys and Keys | Each opens its own section: The Project view, The LocKeys view, The Keys view |
 | WK4 | Command palette: **REDcode: Open the Wiki** | The wiki's REDcode front page in an editor tab |
 | WK5 | In the tab, follow a link to another wiki page | It opens in the same tab |
+| WK6 | Open a made clip (`.anims`) in the animation view, point at the tab's title bar, click the book | Its tooltip "Open This Editor in the Wiki"; the wiki's Animations page at The animation view |
+| WK7 | The same on a `.streamingsector`, a `.mesh` and an `.ent` | Sectors; Viewers at Meshes in 3D; the CR2W editor's Editing page |
 
 ## The world index (W1)
 
