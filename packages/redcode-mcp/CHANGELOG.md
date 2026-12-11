@@ -12,6 +12,7 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 **Changed**
 
 - `game_start` and `game_stop` now make Claude Code ask the player before every call, in every permission mode, auto included (the `anthropic/requiresUserInteraction` flag, https://github.com/Edgemodders/REDcode/issues/44). Before, only their descriptions asked the assistant to.
+- Every tool now carries MCP tool annotations, for assistants such as Codex that decide from them whether to ask first (https://github.com/Edgemodders/REDcode/issues/49). Reads are read only (37 tools). Tools that write only where the modder points them, such as a project, a folder or a file they name, are neither destructive nor open world (24 tools). `game_start` and `game_stop` are destructive. `anim_generate`, which calls an outside AI service with the modder's key, and `script_run`, which runs the modder's own script, are open world. So Codex asks before those four only.
 
 ## 0.8.0 (2026-12-02)
 

@@ -12,7 +12,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { McpServer, type ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z, type ZodRawShape } from "zod";
 import { audioFormat, GameSoundIndex, opusSound, parseOpusInfo, wwiseHash, type OpusIndex } from "../../../extensions/redcode/src/audio";
 import { BridgeClient, KeyAccess } from "../../../extensions/redcode/src/bridgeClient";
@@ -114,6 +114,33 @@ const server = new McpServer({ name: "redcode", version: Version });
  */
 const AskFirst = new Set(["game_start", "game_stop"]);
 
+/**
+ * MCP tool annotations (REDcode #49), which clients other than Claude Code (Codex) go by to decide whether to ask
+ * first: a read runs without asking, and so does a write that is neither destructive nor open world. Every tool not
+ * listed here writes only where the modder points it (a project, a folder, a file they name), so it is
+ * { readOnlyHint: false, destructiveHint: false, openWorldHint: false }.
+ */
+const ReadOnly = new Set([
+  "bridge_info", "game_status", "archive_search", "archive_list", "archive_tree", "archive_open_mod",
+  "cr2w_open", "cr2w_get_node", "cr2w_get_nodes", "cr2w_search", "cr2w_documents", "cr2w_describe_type", "cr2w_create_instance", "cr2w_read", "cr2w_close",
+  "hash_fnv1a64", "hash_resolve", "tweakdb_types", "tweakdb_records", "tweakdb_record", "tweakdb_flat", "tweakdb_search", "tweakdb_names",
+  "mesh_items", "loc_languages", "loc_search", "loc_get", "sound_events", "lipsync_lines", "lipsync_line",
+  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "script_list", "script_read", "request_get",
+]);
+/** They change the running game, not files: always asked (with #44's _meta for Claude Code). */
+const Destructive = new Set(["game_start", "game_stop"]);
+/**
+ * They reach past REDcode and the project: anim_generate calls an outside AI service with the modder's key (it costs
+ * credits); script_run runs the modder's own script, which is code and can reach anything.
+ */
+const OpenWorld = new Set(["anim_generate", "script_run"]);
+
+/** A tool's annotations, by its name (REDcode #49). */
+export function annotationsOf(name: string): ToolAnnotations {
+  if (ReadOnly.has(name)) return { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+  return { readOnlyHint: false, destructiveHint: Destructive.has(name), openWorldHint: OpenWorld.has(name) };
+}
+
 /** Registers a tool whose handler returns JSON; errors come back as isError results with the bridge's message. */
 function tool<T extends ZodRawShape>(name: string, description: string, shape: T, run: (args: z.infer<z.ZodObject<T>>, b: BridgeClient) => Promise<unknown>): void {
   const callback = async (args: z.infer<z.ZodObject<T>>): Promise<CallToolResult> => {
@@ -129,7 +156,7 @@ function tool<T extends ZodRawShape>(name: string, description: string, shape: T
   };
   // The SDK types the callback through a conditional on the shape, which stays unresolved for a
   // generic T; the runtime contract is the same, so the cast only settles the types.
-  const config = { description, inputSchema: shape, ...(AskFirst.has(name) ? { _meta: { "anthropic/requiresUserInteraction": true } } : {}) };
+  const config = { description, inputSchema: shape, annotations: annotationsOf(name), ...(AskFirst.has(name) ? { _meta: { "anthropic/requiresUserInteraction": true } } : {}) };
   server.registerTool(name, config, callback as unknown as ToolCallback<T>);
 }
 
@@ -585,6 +612,7 @@ server.registerTool("lipsync_make", {
     "Give the timings as EDGEwave's voice_speak_line returns them (characters, starts and ends in seconds from the audio's start, and spoken, which marks letters that are not said), or timingsFile, the file it keeps beside the WAV. " +
     "Answers the shapes in time (aa, eh, ee, oh, oo, mbp, fv, th, tdn, kg, sz, sh, r) and each lip sync track's keys; out writes the whole clip as JSON, in the shape of a game clip read by lipsync_line. " +
     "No game, no network. The sounds come from spelling rules and a short word list, version 0: judge it on the head in the Lip Sync editor. Writing it into a project as an .anims comes later.",
+  annotations: annotationsOf("lipsync_make"),
   inputSchema: {
     timings: z.object({ characters: z.array(z.string()), starts: z.array(z.number()), ends: z.array(z.number()), spoken: z.array(z.boolean()).optional() }).optional().describe("When each character is spoken."),
     timingsFile: z.string().optional().describe("A timings file from EDGEwave (<take>.timings.json), in place of timings."),

@@ -18,6 +18,15 @@ The server finds REDbridge.exe and the game folder from `--bridge` and `--game`,
 
 ## Tools
 
+Every tool carries MCP tool annotations (unreleased, [#49](https://github.com/Edgemodders/REDcode/issues/49)), for assistants such as Codex that decide from them whether to ask first:
+
+| Annotations | Tools |
+|---|---|
+| Read only | The reads: `bridge_info`, `archive_search`, the `tweakdb_*`, `loc_*` and `hash_*` tools, `cr2w_open` and the other session reads, `sector_nodes`, `script_list` and the like (37) |
+| Not read only, not destructive, not open world | Writes only where the modder points them: a project, a folder or a file they name (24) |
+| Destructive | `game_start`, `game_stop`: they change the running game. Claude Code also asks before them through their `anthropic/requiresUserInteraction` flag (#44) |
+| Open world | `anim_generate` (an outside AI service, with the modder's key) and `script_run` (the modder's own script, which is code) |
+
 | Group | Tools |
 |---|---|
 | Archives | `bridge_info`, `archive_search`, `archive_list`, `archive_tree`, `archive_extract`, `archive_extract_many`, `archive_open_mod`, `archive_extract_from_mod` |

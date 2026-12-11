@@ -2545,6 +2545,12 @@ Before: in a terminal in the REDcode checkout, `npm run mcp:build`. Then a Claud
 | Q3 | Ask again and answer **Yes** | The game starts windowed (`started: true`) |
 | Q4 | Ask whether the game is ready; then ask it to stop the game | `game_status` runs with no question. `game_stop` asks first; on **Yes** the game closes and your own window mode and size are put back |
 
+### Tool annotations (#49)
+
+Built 2026-12-10 (redcode-mcp Unreleased), for EDGEchat's Codex version: every tool carries MCP annotations (`annotationsOf` in `packages/redcode-mcp/src/server.ts`). Codex runs a tool without asking when it is `readOnlyHint: true`, or `destructiveHint: false` and `openWorldHint: false`.
+
+**Checked by an MCP client, 2026-12-10** (scratch `mcp-annotations.mjs` against the built server, `tools/list`): 65 tools, none without annotations. 37 read only; 24 writes neither destructive nor open world; Codex would ask before 4: `game_start` and `game_stop` (destructive, with #44's `_meta` kept), `anim_generate` and `script_run` (open world). The type check passes. **Not run:** in Codex. That is EDGEchat's probe (its `docs/testing.md`, section Codex).
+
 ## The mesh viewer's EDGEmat materials (#6)
 
 Built 2026-10-16 (REDcode #6): with EDGEmat installed, the mesh view asks it for each submesh's material (`renderMaterials` in EDGEmat's API) and redraws when EDGEmat says a material changed (`onDidChangeMaterials`). Checked then only with a stand-in for EDGEmat's API; EDGEmat has had `renderMaterials` since 0.3.0.
