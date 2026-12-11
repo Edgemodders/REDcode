@@ -8,6 +8,7 @@ import { AssetBrowser, type AssetNode } from "./assetBrowser";
 import { searchGameFiles as showGameSearch } from "./gameSearch";
 import { ItemIndex } from "./itemSearch";
 import { newFile } from "./newFileCommand";
+import { worldIndexCommand } from "./worldIndexCommand";
 import { madeClipOf } from "./library";
 import { addClipToLibrary, addToLibrary, libraryChanged, libraryRoot } from "./libraryCommand";
 import { registerLibraryView, type LibraryTree } from "./libraryView";
@@ -252,6 +253,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.saveJsonToProject", () => withBridge(saveJsonToProject)),
     vscode.commands.registerCommand("redcode.newFile", (node?: ProjectNode) => withBridge((b) => newFileCommand(b, node))),
     vscode.commands.registerCommand("redcode.newProject", () => newProject()),
+    vscode.commands.registerCommand("redcode.buildWorldIndex", () => withBridge((b) => worldIndexCommand(b, false, log))),
+    vscode.commands.registerCommand("redcode.rebuildWorldIndex", () => withBridge((b) => worldIndexCommand(b, true, log))),
     vscode.commands.registerCommand("redcode.closeProject", () => closeProject()),
     vscode.commands.registerCommand("redcode.pack", () => packCommand()),
     vscode.commands.registerCommand("redcode.install", () => shipCommand(() => installCommand())),

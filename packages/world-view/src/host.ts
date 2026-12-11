@@ -1048,3 +1048,7 @@ export async function entityGlb(bridge: Bridge, ent: string, appearance: string,
   if (!fs.existsSync(out)) throw new Error(`WolvenKit wrote no .glb for ${ent}`);
   return out;
 }
+
+// ---- the world index (sector-overlaps.md, W1) ----
+
+export * from "./worldIndex";

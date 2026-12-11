@@ -645,6 +645,18 @@
         "icon": "$(comment-discussion)"
       },
       {
+        "command": "redcode.buildWorldIndex",
+        "title": "Build World Index",
+        "category": "REDcode",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "redcode.rebuildWorldIndex",
+        "title": "Rebuild World Index",
+        "category": "REDcode",
+        "icon": "$(globe)"
+      },
+      {
         "command": "redcode.findWorkspots",
         "title": "Find Workspots...",
         "category": "REDcode",

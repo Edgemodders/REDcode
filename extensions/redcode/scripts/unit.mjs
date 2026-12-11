@@ -2067,6 +2067,124 @@ await check("workspots: the entry tree, the sets per rig, the walk, the bodies a
   assert.equal(await ws.buildWorkspotIndex(fake, path.join(tmp, "wscache2"), undefined, () => true), undefined, "cancelled: nothing written");
 });
 
+// ---- the world index (packages/world-view, docs/design/sector-overlaps.md, W1) ----
+
+await check("world index: built from sector.find and sector.nodes, goes on after a stop, retries a failed sector, is found by box, goes stale with the archives", async () => {
+  const wv = require("../dist/worldViewHost.js");
+  const game = path.join(tmp, "wi-game");
+  const exe = write("wi-game/bin/x64/Cyberpunk2077.exe", "exe");
+  const archive = write("wi-game/archive/pc/content/basegame_4_gamedata.archive", "1234");
+  const root = path.join(tmp, "wi-root");
+  const box = (a, b) => ({ min: a, max: b });
+  const t = (x, y, z) => ({ position: [x, y, z, 1], rotation: [0, 0, 0, 1] });
+  const sectors = [
+    { path: "base\\worlds\\a.streamingsector", kind: "exterior", level: 0, grid: [0, 0, 0], box: box([0, 0, 0], [64, 64, 64]) },
+    { path: "base\\worlds\\b.streamingsector", kind: "exterior", level: 1, box: box([0, 0, 0], [128, 128, 128]), variants: 2 },
+    { path: "base\\worlds\\c.streamingsector", kind: "quest", level: 0, box: box([500, 500, 0], [600, 600, 50]) },
+    // A Phantom Liberty sector the base block lists too: once in the index.
+    { path: "base\\worlds\\A.streamingsector", kind: "exterior", level: 0, box: box([0, 0, 0], [64, 64, 64]), replaces: true },
+  ];
+  const nodes = {
+    "base\\worlds\\a.streamingsector": [
+      { index: 0, node: 0, kind: "worldStaticMeshNode", resource: "base\\m\\crate.mesh", transform: t(10, 10, 0), bounds: box([9, 9, 0], [11, 11, 2]) },
+      { index: 1, node: 1, kind: "worldInstancedMeshNode", resource: "base\\m\\crate.mesh", transform: t(0, 0, 0), instances: [t(20, 20, 0), t(30.25, 20, 0)], bounds: box([19, 19, 0], [31, 21, 2]) },
+      { index: 2, node: 2, kind: "worldEntityNode", resource: "base\\e\\junk.ent", transform: t(40, 40, 1), bounds: null },
+      { index: 3, node: 3, kind: "worldCollisionNode", transform: t(10, 10, 0), bounds: box([0, 0, 0], [5000, 10, 10]) },
+    ],
+    "base\\worlds\\b.streamingsector": [{ index: 0, node: 0, kind: "worldGenericProxyMeshNode", resource: "base\\m\\proxy.mesh", transform: t(10, 10, 0), bounds: box([0, 0, 0], [15, 15, 20]), hide: { near: 0 } }],
+    "base\\worlds\\c.streamingsector": [{ index: 0, node: 0, kind: "worldStaticMarkerNode", transform: t(550, 550, 1) }],
+  };
+  let failC = 1;
+  const calls = [];
+  const bridge = {
+    request: async (method, p) => {
+      calls.push(method);
+      if (method === "bridge.info") return { version: "0.23.0" };
+      if (method === "sector.find") return { sectors };
+      if (method === "sector.nodes") {
+        if (p.path.endsWith("c.streamingsector") && failC-- > 0) throw new Error("cannot read");
+        return { items: nodes[p.path.toLowerCase()] ?? [] };
+      }
+      throw new Error(method);
+    },
+  };
+  assert.equal(wv.worldIndexStatus(game, root).state, "none");
+
+  // Stopped after the first sector: it is kept, the rest are not read.
+  let n = 0;
+  const first = await wv.buildWorldIndex(bridge, { gameDir: game, root, by: "unit", stopped: () => n++ >= 1 });
+  assert.equal(first.stopped, true);
+  assert.equal(first.readNow, 1);
+  assert.equal(first.state, "partial");
+  assert.equal(first.sectors, 3, "a path listed twice is one sector");
+  assert.ok(!fs.existsSync(path.join(root, first.build, "build.lock")), "the lock goes when the build ends");
+
+  // Goes on: b read, c fails once.
+  const progress = [];
+  const second = await wv.buildWorldIndex(bridge, { gameDir: game, root, onProgress: (p) => progress.push(p) });
+  assert.equal(second.readNow, 1);
+  assert.equal(second.failed, 1);
+  assert.equal(second.state, "complete", "every sector read or failed");
+  assert.equal(second.things, 5);
+  assert.deepEqual(progress.map((p) => p.done), [1, 2, 3], "it starts from the sector it stopped at");
+  assert.ok(progress.at(-1).msLeft !== undefined);
+
+  // Built again: only the failed sector is read.
+  calls.length = 0;
+  const third = await wv.buildWorldIndex(bridge, { gameDir: game, root });
+  assert.equal(third.readNow, 1);
+  assert.equal(third.failed, 0);
+  assert.equal(third.things, 6);
+  assert.equal(calls.filter((c) => c === "sector.nodes").length, 1);
+  assert.equal(third.bridge, "0.23.0");
+
+  const index = wv.openWorldIndex(game, root);
+  try {
+    const near = index.findThings({ box: box([8, 8, 0], [12, 12, 1]) }).map((x) => `${x.id} ${x.role}`).sort();
+    assert.deepEqual(near, ["base\\worlds\\a.streamingsector#0 detail", "base\\worlds\\b.streamingsector#0 detail"], "the box's things; a proxy never hidden up close is detail; a 5 km box is left out");
+    const crates = index.findThings({ box: box([29, 19, 0], [31, 21, 1]) });
+    assert.equal(crates.length, 1);
+    assert.equal(crates[0].group, true, "an instanced mesh's box covers its copies");
+    assert.equal(crates[0].resource, "base\\m\\crate.mesh");
+    const junk = index.findThings({ box: box([39.5, 39.5, 0.5], [39.9, 39.9, 1]), margin: 0.5 });
+    assert.deepEqual(junk.map((x) => [x.entry, x.byPosition, x.class]), [[2, true, "worldEntityNode"]], "no box: found by its position, with the margin");
+    assert.equal(index.findThings({ box: box([540, 540, 0], [560, 560, 5]), roles: ["detail"] }).length, 0, "roles filter: a marker is a helper");
+    assert.equal(index.findThings({ box: box([540, 540, 0], [560, 560, 5]), roles: ["helper"] }).length, 1);
+  } finally {
+    index.close();
+  }
+
+  // Another process building: refused; a lock left by a process that has gone is taken over.
+  const lock = path.join(root, third.build, "build.lock");
+  fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, since: "now", by: "EDGEbuilder" }));
+  await assert.rejects(wv.buildWorldIndex(bridge, { gameDir: game, root }), /being built by EDGEbuilder/);
+  assert.equal(wv.worldIndexStatus(game, root).building?.by, "EDGEbuilder");
+  fs.writeFileSync(lock, JSON.stringify({ pid: 2147483000, since: "then" }));
+  assert.equal(wv.worldIndexStatus(game, root).building, undefined);
+
+  // The archives change: stale until built again; every sector read again, nothing doubled.
+  fs.writeFileSync(archive, "12345");
+  const stale = wv.worldIndexStatus(game, root);
+  assert.equal(stale.state, "stale");
+  assert.match(stale.staleBecause, /archives changed/);
+  const again = await wv.buildWorldIndex(bridge, { gameDir: game, root });
+  assert.equal(again.readNow, 3);
+  assert.equal(again.things, 6);
+  assert.equal(again.state, "complete");
+
+  // A new game build: this one has no index, the old one is named.
+  fs.writeFileSync(exe, "exe, patched");
+  const other = wv.worldIndexStatus(game, root);
+  assert.equal(other.state, "stale");
+  assert.equal(other.other.build, third.build);
+  assert.notEqual(other.build, third.build);
+
+  // Rebuild starts from nothing.
+  const fresh = await wv.buildWorldIndex(bridge, { gameDir: game, root, rebuild: true });
+  assert.equal(fresh.readNow, 3);
+  assert.equal(fresh.things, 6);
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);
