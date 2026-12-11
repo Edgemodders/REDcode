@@ -2698,6 +2698,29 @@ The hand test waits on EDGEmat sending them (its side of #48). Set-up: REDcode m
 
 **REDcode's script steps for #48 have passed; DC4, the look against the game, is the owner's** (owner item RC20).
 
+## Hair cards (#50)
+
+Changed 2026-12-11 ([design](design/view.html), the #50 line). EDGEmat's hair (its main 5642c8f) has an `alphaMap` and no `decal`. REDcode drew it blended, with no depth write. EDGEweb's run of 2026-12-10 on `hh_085_ma__takemura.mesh` showed the cap as a dark disc, with hair only round its rim and a hollow at the left. #50 took this for cards drawn from their front only.
+- **Not the cause:** every rendered material is drawn from both sides already (`side: DoubleSide` in `renderedMaterial.ts`).
+- **The likely cause, not checked on the picture:** blended without depth, a mesh's cards and parts draw in the order of their triangles, not by distance. So the dark scalp, drawn later, covered the hair in front of it.
+- **Now:** a cut-out is alpha tested at 0.5, with alpha to coverage, and writes depth, as a solid part does. Decals blend as before.
+- **Checked by a script, 2026-12-11** (scratch `cutout-check.mjs`, the material built in Node), 5 of 5:
+  - a cut-out is not blended, writes depth, has alpha test 0.5 and no offset;
+  - it is drawn from both sides;
+  - a decal still blends with no depth write, alpha test 0.01 and offset −1, −4;
+  - a decal without an alphaMap stays solid;
+  - glass with an alphaMap stays see-through.
+- The webview type check and the build pass. Not run in VS Code.
+
+Set-up: REDcode main and EDGEmat main (5642c8f or later), launch config **Run REDcode with Opens Test and EDGEmat**.
+
+| # | Do | Expected |
+|---|---|---|
+| HC1 | Open `base\characters\common\hair\hh_085_ma__takemura\hh_085_ma__takemura.mesh` in the mesh view, shading EDGEmat. Look from the front, the back, the left and below | Hair all round the head: no large dark disc of the cap with hair only at its rim, no hollow at the left. Fine strands with gaps, no solid cards. From below, the inside of the hair and the scalp's underside may show, since there is no head |
+| HC2 | Turn the view slowly, close to the hair | No flicker or crawling between cards as the view turns. The strands' edges may be harder than before (cut, not blended) |
+| HC3 | `medium_dumpster_a.mesh` on look `appearance_4` (DC2 again) | The decals as before: soft-edged shapes on the metal, no flicker. Its `off` material (a cut-out, not a decal) has hard edges now |
+| HC4 | Look: one picture of HC1 from the front and one from the back | Yes or no: does the hair read as hair all round, as the game's does (without the head)? |
+
 ## Side by side with the game (CC3, DC4)
 
 Written 2026-12-09 at the owner's request (EDGEweb's results page), agreed with EDGEmat as the one place for these steps: EDGEmat's testing page links here. They are run by the owner once the game runs on 2.51. They answer CC3 and DC4, and repeat CC1 in the editor.

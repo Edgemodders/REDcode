@@ -34,6 +34,10 @@ A 3D view of meshes, so a modder sees what a `.mesh` is without Blender. **Done 
   - The live shader (#43) is untouched.
   - The mesh view's EDGEmat note lists decals and cut-outs in its tooltip and `data-materials`.
   - Checked by a script (scratch, 14 of 14 with #46's cases). The look waits on EDGEmat sending it.
+- **Changed 2026-12-11 (REDcode issue #50, hair cards):** an `alphaMap` *without* `decal` is a cut-out (hair cards, leaves, fences). It is now alpha tested at 0.5, with alpha to coverage, not blended: it writes depth like a solid part, so its cards are drawn by distance.
+  - Blended without depth, a mesh's cards were drawn in the order of its triangles and parts. On Takemura's hair the dark scalp covered the hair in front of it.
+  - Every rendered material has been drawn from both sides since #6 (`side: DoubleSide`), so #50's proposed `doubleSided` field is not needed.
+  - Decals (`alphaMap` with `decal`) blend as before.
 - **Added 2026-10-26 (Find Items):** a toolbar button that lists the item records whose look shows the mesh, from REDbridge `mesh.items`. The bridge walks the chain backwards: the `.app` files that import the mesh, the root entities (from the factory `.csv` files of the items' `entityName`) that import those, and the records whose `appearanceName` is a root entry's name without its `&` suffixes. The index comes from file headers only (34 root entities and 232 `.app` files for 2,375 item records in game 2.5, under a second after TweakDB loads). Weapons pick their look by visual tags, so they are not found.
 
 ## V2 Audio player

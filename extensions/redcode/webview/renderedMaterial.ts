@@ -54,6 +54,8 @@ export interface RenderedMaps {
 const DecalOffset = { factor: -1, units: -4 };
 /** Pixels below this alpha are not drawn at all, so a decal's clear parts leave nothing behind (#48). */
 const DecalAlphaTest = 0.01;
+/** A cut-out shows where its alpha is over this (REDcode #50). */
+const CutOutAlphaTest = 0.5;
 
 /** A texture from a base64 PNG, in sRGB for colour maps; null for none. */
 export type TextureOf = (png: string | undefined, colour: boolean) => Promise<THREE.Texture | null>;
@@ -90,13 +92,21 @@ export async function renderedMaterial(r: RenderedMaps, texture: TextureOf): Pro
     m.depthWrite = false;
   }
   const alpha = await texture(r.alphaMap, false);
-  if (alpha) {
+  if (alpha && r.decal === true) {
     // A decal's shape: blended at its soft edges; three draws see-through materials after the solid ones, so
     // the surface beneath is always there first.
     m.alphaMap = alpha;
     m.transparent = true;
     m.depthWrite = false;
     m.alphaTest = DecalAlphaTest;
+  } else if (alpha) {
+    // A cut-out (hair cards, leaves, a fence, REDcode #50): drawn where the map is over half, not blended, so it
+    // writes depth like a solid part. Blended without depth, a mesh's cards drew in the order of its triangles and
+    // its parts, not by distance: Takemura's dark scalp covered the hair in front of it (EDGEweb, 2026-12-10).
+    // Both sides are drawn, as for every rendered material.
+    m.alphaMap = alpha;
+    m.alphaTest = CutOutAlphaTest;
+    m.alphaToCoverage = true;
   }
   if (r.decal === true) {
     m.polygonOffset = true;
