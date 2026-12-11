@@ -22,8 +22,8 @@ Every tool carries MCP tool annotations (unreleased, [#49](https://github.com/Ed
 
 | Annotations | Tools |
 |---|---|
-| Read only | The reads: `bridge_info`, `archive_search`, the `tweakdb_*`, `loc_*` and `hash_*` tools, `cr2w_open` and the other session reads, `sector_nodes`, `script_list` and the like (37) |
-| Not read only, not destructive, not open world | Writes only where the modder points them: a project, a folder or a file they name (24) |
+| Read only | The reads: `bridge_info`, `archive_search`, the `tweakdb_*`, `loc_*` and `hash_*` tools, `cr2w_open` and the other session reads, `sector_nodes`, `script_list` and the like (36) |
+| Not read only, not destructive, not open world | Writes only where the modder points them: a project, a folder or a file they name, and `cr2w_close`, which drops a session's unsaved patches (25) |
 | Destructive | `game_start`, `game_stop`: they change the running game. Claude Code also asks before them through their `anthropic/requiresUserInteraction` flag (#44) |
 | Open world | `anim_generate` (an outside AI service, with the modder's key) and `script_run` (the modder's own script, which is code) |
 

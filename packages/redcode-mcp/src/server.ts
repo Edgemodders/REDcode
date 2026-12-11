@@ -118,11 +118,12 @@ const AskFirst = new Set(["game_start", "game_stop"]);
  * MCP tool annotations (REDcode #49), which clients other than Claude Code (Codex) go by to decide whether to ask
  * first: a read runs without asking, and so does a write that is neither destructive nor open world. Every tool not
  * listed here writes only where the modder points it (a project, a folder, a file they name), so it is
- * { readOnlyHint: false, destructiveHint: false, openWorldHint: false }.
+ * { readOnlyHint: false, destructiveHint: false, openWorldHint: false }. cr2w_close is one: it drops a session's unsaved
+ * patches. cr2w_create_instance is a read: it only answers a default value.
  */
 const ReadOnly = new Set([
   "bridge_info", "game_status", "archive_search", "archive_list", "archive_tree", "archive_open_mod",
-  "cr2w_open", "cr2w_get_node", "cr2w_get_nodes", "cr2w_search", "cr2w_documents", "cr2w_describe_type", "cr2w_create_instance", "cr2w_read", "cr2w_close",
+  "cr2w_open", "cr2w_get_node", "cr2w_get_nodes", "cr2w_search", "cr2w_documents", "cr2w_describe_type", "cr2w_create_instance", "cr2w_read",
   "hash_fnv1a64", "hash_resolve", "tweakdb_types", "tweakdb_records", "tweakdb_record", "tweakdb_flat", "tweakdb_search", "tweakdb_names",
   "mesh_items", "loc_languages", "loc_search", "loc_get", "sound_events", "lipsync_lines", "lipsync_line",
   "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "script_list", "script_read", "request_get",

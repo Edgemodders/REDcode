@@ -2551,6 +2551,8 @@ Built 2026-12-10 (redcode-mcp Unreleased), for EDGEchat's Codex version: every t
 
 **Checked by an MCP client, 2026-12-10** (scratch `mcp-annotations.mjs` against the built server, `tools/list`): 65 tools, none without annotations. 37 read only; 24 writes neither destructive nor open world; Codex would ask before 4: `game_start` and `game_stop` (destructive, with #44's `_meta` kept), `anim_generate` and `script_run` (open world). The type check passes. **Not run:** in Codex. That is EDGEchat's probe (its `docs/testing.md`, section Codex).
 
+**EDGEweb's script, 2026-12-10** (406b7a1, a scratch clone, `tools/list` only): the same counts and the same four, with `_meta` on `game_start` and `game_stop` only. It asked whether `cr2w_create_instance` and `cr2w_close` were meant as reads. `cr2w_create_instance` is: it only answers a default value. **`cr2w_close` is not:** it drops a session's unsaved patches. It moved the same day to the writes, which are neither destructive nor open world. So Codex still does not ask, and the counts are now 36 read only and 25 writes. Checked again by the MCP client.
+
 ## The mesh viewer's EDGEmat materials (#6)
 
 Built 2026-10-16 (REDcode #6): with EDGEmat installed, the mesh view asks it for each submesh's material (`renderMaterials` in EDGEmat's API) and redraws when EDGEmat says a material changed (`onDidChangeMaterials`). Checked then only with a stand-in for EDGEmat's API; EDGEmat has had `renderMaterials` since 0.3.0.
