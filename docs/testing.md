@@ -2721,6 +2721,18 @@ Set-up: REDcode main and EDGEmat main (5642c8f or later), launch config **Run RE
 | HC3 | `medium_dumpster_a.mesh` on look `appearance_4` (DC2 again) | The decals as before: soft-edged shapes on the metal, no flicker. Its `off` material (a cut-out, not a decal) has hard edges now |
 | HC4 | Look: one picture of HC1 from the front and one from the back | Yes or no: does the hair read as hair all round, as the game's does (without the head)? |
 
+**HC1 to HC3 by script, 2026-12-11** (EDGEweb's session, REDcode 37e5956, EDGEmat 5642c8f, a trial EDGEkit): **all as expected.** Nothing marked passed; HC4's pictures are on the owner's page.
+- **HC1:** "EDGEmat: approximate". The two card materials have an `alphaMap` and no `opacity`; `hair_cap` has an `alphaMap` and `decal`.
+  - From the back: the bun and hair all round, no dark disc.
+  - From the front: a hair arch with the fringe, open underneath where the head would be.
+  - From the side: fine strands with gaps, no solid cards.
+  - From below: the scalp's dark inside with a rim of hair, and a few small pale flecks.
+  - From the hairline side, a large black opening under the fringe: the cap's dark inside, seen where the face would be. **Expected:** with no head, the cap is seen from inside there. The old fault was a disc over the hair from outside.
+- **HC2:** no card popping or turning solid in four close frames. Two settled stills 2 s apart are the same picture.
+  - **Seen:** the strands are harder-edged, more like cut ribbons. The soft halo round the outline is gone, the tips are a little thinner, and the body reads denser and darker.
+  - That is the alpha test at 0.5. Whether it reads like the game's hair is HC4's question. If it looks too hard, the next step is a softer edge, not a return to blending.
+- **HC3:** the decals as on 12-08, soft-edged; the tooltip lists four decals and `off: cut out`. `off` shows nothing visible, so its edges could not be seen.
+
 ## Side by side with the game (CC3, DC4)
 
 Written 2026-12-09 at the owner's request (EDGEweb's results page), agreed with EDGEmat as the one place for these steps: EDGEmat's testing page links here. They are run by the owner once the game runs on 2.51. They answer CC3 and DC4, and repeat CC1 in the editor.
