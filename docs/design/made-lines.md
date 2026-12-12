@@ -58,10 +58,19 @@ A line already in the set with the same id is replaced; a take with new words ge
 
 The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, tested and added to projects** in the Lip Sync tab, then triggered by **REDnode's play call**, **EDGEdirector's timeline** or **EDGEquest's events**, with ways to **fine-tune the lips**, Audio2Face among them, inside the tools.
 
-**Try in Game, from the REDnode session (2026-12-12, proposed to the owner, not agreed):** REDnode 0.92.3's `scenes.play(fact, { people, timeoutMs })` starts a scene a mod already has, and takes no set, clip or id. Try in Game needs one more REDnode call, proposed as `world.speak(person, { set, setFile, clip, stringId, seconds })`. REDnode writes the speaking scene itself into a slot it ships, lists the set in it, swaps both in through REDswap (a swapped scene and a swapped set are read again live, about 110 ms) and starts it. The catch is the registration: the game most likely reads voice-over maps and subtitles only at its start, so a new id needs a restart before its voice and lips play (confirmed by TR1 below). So W3 has two paths:
+**Try in Game, from the REDnode session (2026-12-12):** REDnode 0.92.3's `scenes.play(fact, { people, timeoutMs })` starts a scene a mod already has, and takes no set, clip or id. The game reads voice-over maps and subtitles only at its start, so a new id needs a restart before its voice and lips play (confirmed by TR1 below). So W3 has two paths:
 
-- **Registered at the next start** (sure): Add to Project writes the line and its registration; after the game restarts, `world.speak` or a scene plays it.
-- **Try now** (works, TR1 below): a few try ids registered once in REDnode's own `.xl`, each with a fixed `.wem` path. Try in Game swaps the line into a try id's `.wem`, set and scene. The subtitle stays the text registered for the try id, so REDnode shows the made line's words itself.
+- **Registered at the next start:** Add to Project writes the line and its registration; after the game restarts, a scene plays it by its own id.
+- **Try now:** REDnode's speaking slots, ids registered once at the game's start, each with a fixed `.wem` path. Try in Game swaps the line's clip and `.wem` into a slot and plays it.
+
+**`world.speak`, built in REDnode 0.92.4 (df50e82, 2026-12-12, at the owner's word; offline check 18 of 18, not yet run in the game):**
+
+| Call | What it does |
+|---|---|
+| `world.speakSetup({ slots = 4, from? })` | Installs REDnode's speaking slots: ids registered once, fixed `.wem` paths, a phase. The player restarts the game once after it |
+| `world.speak(person, { set, clip?, wem, wemMale?, seconds }, { slot?, tag?, holdMs?, timeoutMs? })` | `set`: the set file on disk (`makeLine`'s `setFile`); `clip`: `f_<hex>`, needed when the set holds several; `wem`: a `.wem` on disk; `seconds`: the line's length. Answers `{ slot, stringId, swapMs, ended, ms }` |
+
+REDnode renames the clip to the slot's own id, so `makeLine` needs no slot id and no `register: false` on this path; any id the line has is ignored. The subtitle shows "…", the slot's fixed text. The person must be one the calling package spawned (REDnode tags every spawned person), or the caller passes `tag`. So Try in Game is `world.speak` with `makeLine`'s answer and a `.wem`. Until EDGEwave #17 makes one from a take, only a `.wem` EDGEwave's Voice Lines already made can be tried. TR1's try ids stay a spike; the slots replace them.
 
 **TR1, the REDnode session's spike (2026-12-12, dev PC, game 2.51):**
 
@@ -81,9 +90,9 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 |---|---|---|
 | Made | The call; Speak in the tab over it | W1, W3 |
 | Viewed | The tab shows a made line as it shows a game line (L1); made lines listed with the game's, each take a button | W3 |
-| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's `world.speak` (proposed), on the two paths above. Not in draft 0.1 | W3, with REDnode's call |
+| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's `world.speak` (built in REDnode 0.92.4), on the two paths above. Not in draft 0.1 | W3 |
 | Added to projects | The call writes the set, the record, the `.wem` and, for REDcode's own ids, the registration | W1, W2 |
-| REDnode's play call | REDcode's answer has what `world.speak` takes: `set`, `setFile`, `clip`, `stringId`, `seconds`. No `.wem` or text: the game finds both by the id | W1 |
+| REDnode's play call | REDcode's answer has what `world.speak` takes: `setFile` as its `set`, `clip`, `seconds`. Its `wem` comes from W2 (or a `.wem` EDGEwave already made); the subtitle is the slot's "…" | W1, W2 |
 | EDGEdirector's timeline | The record (decision 4) is what TL6 and EDGEdirector read ([#4](https://github.com/Edgemodders/EDGEdirector/issues/4)) | W1 |
 | EDGEquest's events | The call with EDGEquest's own id ([#12](https://github.com/Edgemodders/EDGEquest/issues/12)) | W1 |
 | Fine-tune | Curves edited in the tab (drag, scale a stretch, smooth), kept as steps over the made clip, as the Animation Editor keeps its steps | W5 |
@@ -102,7 +111,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | P-line | The probe's set spoken in the game, in REDnode's test scene | **Passed 2026-12-12** on a registered line's id (the REDnode session). A clip timed to that registered take, from `align.mjs`, handed over for the owner's look the same day |
 | W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | **Built 2026-12-12**, checked against the game by script and through an MCP client ([as built](#w1-as-built)); not yet heard in the game |
 | W2 | The `.wem` through EDGEwave | After EDGEwave's answer ([#17](https://github.com/Edgemodders/EDGEwave/issues/17)) |
-| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game | After W1; Try in Game with REDnode's play call |
+| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game | After W1; Try in Game over REDnode 0.92.4's `world.speak`, with a `.wem` from W2 |
 | W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | After W3 |
 | W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
 
@@ -118,6 +127,6 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | The id | The caller's, decimal or `0x` hex. Otherwise FNV-1a 64 of `redcode-made-line:<mod>:<speaker>:<words without directions>`, cut below 2^63 as EDGEquest's ids are |
 | The record | `<raw>\<mod>\lipsync\<language>\<speaker>.lines\<clip>.json`, with the WAV as `<clip>.wav` beside it. It holds the words (with and without directions), speaker, gender, language, id, clip, set, length, rig, the take's path, its timings, who registers it and the template |
 | The registration | For REDcode's own ids, made again from every record each time: `<mod>\lipsync\<language>\subtitles.json` (`localizationPersistenceSubtitleEntries`), `subtitlemap.json` in the group `quest`, `voiceovermap.json` only for lines whose `.wem` is in the project (none until W2), and `source\resources\<mod>_lines.archive.xl` listing them under `localization`. EDGEquest's files are its own; the two never share one |
-| Sets another tool names | `set` (a game path ending `.anims`) and `fresh` (the set afresh, holding only this line on this speaker's head, the records of its earlier lines removed), for REDnode's try sets: TR1, the REDnode session's spike (2026-12-12, the owner's yes): try ids `686EAD16975BECB6` and `686EAC16975BEB03` (FNV-1a 64 of `rednode_try_<n>`, top bit clear), registered once in REDnode's `zzz_rednode_try.archive.xl`, voice at `mod\rednode\try\vo\try_<n>_f.wem` and `_m.wem`, lips in `mod\rednode\try\try_<n>.anims`, subtitle fixed per id. Try now is `makeLine` with a try id, `register: false`, `set` and `fresh` (TR1 showed a swapped `.wem` plays) |
+| Sets another tool names | `set` (a game path ending `.anims`) and `fresh` (the set afresh, holding only this line on this speaker's head, the records of its earlier lines removed), for REDnode's try sets: TR1, the REDnode session's spike (2026-12-12, the owner's yes): try ids `686EAD16975BECB6` and `686EAC16975BEB03` (FNV-1a 64 of `rednode_try_<n>`, top bit clear), registered once in REDnode's `zzz_rednode_try.archive.xl`, voice at `mod\rednode\try\vo\try_<n>_f.wem` and `_m.wem`, lips in `mod\rednode\try\try_<n>.anims`, subtitle fixed per id. With REDnode's `world.speak` (0.92.4) this is not needed for Try in Game: the slot takes the set as made, and REDnode renames the clip |
 | Checks | `packages/lipsync-core/scripts/check-write.mjs` against the game (27 checks, about 9 s; the last four fill a try set twice): a woman's line with REDcode's id and its registration, a man's line with a caller's hex id on Jackie's head, the first line written again replacing its clip, each read back with its length the WAV's. `lipsync_write` through an MCP client wrote Panam's line on Panam's own head |
 | Not done | The `.wem` (W2). Not heard in the game: a made id needs its `.wem` before the game plays its lips (P-line), and the game likely reads a new registration only at its start |
