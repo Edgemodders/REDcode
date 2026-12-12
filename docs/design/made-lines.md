@@ -16,8 +16,10 @@ Draft 0.1, 2026-12-12, for the owner. Asked for by the owner through the REDnode
 | WolvenKit takes a clip's length from its joint channels, not its float tracks | WolvenKit's `ImportAnims`; the probe holds the template's channels still for the line's length |
 | EDGEwave's `speakLine` gives a take: a WAV and each letter's timing. It makes no `.wem`; EDGEwave makes `.wem` only for a quest's Voice Lines, through the modder's own Wwise | EDGEwave's `docs/api.md` |
 | EDGEquest already writes a voiced line's subtitle and voice-over map, heard in the game on 2026-12-05 | EDGEwave's V2 step 17, with EDGEquest |
+| **P-line passed:** a made clip in a scene's set moves the lips in the game, but only when its name carries a **registered** line's id (a `.wem`, a voice-over map entry and a subtitle entry). With an id registered nowhere the game showed the speaker's name only: no subtitle, no lips | The REDnode session, 2026-12-12, game 2.51 ([#51](https://github.com/Edgemodders/REDcode/issues/51#issuecomment-7651547764)) |
+| A take with no letter timings can be given rough ones for free: another take of the same words, stretched onto where the WAV is voiced (`align.mjs`). Audio2Face from the WAV alone is the better route, when its container runs | The probe, 2026-12-12 |
 
-Still open: whether a made line's lips play in the game (P-line, run by the REDnode session).
+So a made line is only spoken in the game with its registration. That makes decision 3 below matter: whoever writes the scene must also register the line, or the call must.
 
 ## How a made line is written
 
@@ -60,7 +62,7 @@ A line already in the set with the same id is replaced; a take with new words ge
 | Stage | What | State |
 |---|---|---|
 | W0 | The probe: one made line from a take on disk, as a set | **Done 2026-12-12** (`tools/probes/lipsync-write`) |
-| P-line | The probe's set spoken in the game, in REDnode's test scene | Handed to the REDnode session 2026-12-12 |
+| P-line | The probe's set spoken in the game, in REDnode's test scene | **Passed 2026-12-12** on a registered line's id (the REDnode session). A clip timed to that registered take, from `align.mjs`, handed over for the owner's look the same day |
 | W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record | After this page is agreed |
 | W2 | The `.wem` through EDGEwave | After EDGEwave's answer |
 | W3 | Made lines in the Lip Sync tab: listed with the game's, written into the project from there | With the rest of L2 |

@@ -7,7 +7,8 @@
 // 3. The template's joints are held still for the line's length (WolvenKit takes a clip's length from its channels),
 //    every other track is held at 0, and the clip is named f_<hex> of a made string id.
 // 4. REDbridge's project.import writes a new set on the head's rig; the set is exported again and its tracks compared.
-// Usage: node tools/probes/lipsync-write/make.mjs <take.timings.json> <project folder> [set path] [rig]
+// Usage: node tools/probes/lipsync-write/make.mjs <take.timings.json> <project folder> [set path] [rig] [hex id] [female|male]
+// ("" for a default). Without a hex id the clip gets a stand-in id, which the game gives no lips (P-line try 1).
 import { createRequire } from "node:module";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -19,7 +20,8 @@ const anim = require("../../../packages/anim-core/dist/index.cjs");
 
 const [takeFile, projectDir] = process.argv.slice(2, 4);
 if (!takeFile || !projectDir) throw new Error("Usage: make.mjs <take.timings.json> <project folder> [set path] [rig]");
-const setPath = process.argv[4] ?? "lipsyncprobe\\lipsync\\en-us\\judy.anims";
+const setPath = process.argv[4] || "lipsyncprobe\\lipsync\\en-us\\judy.anims";
+// process.argv[5], the rig: not read yet; the template's head rig (Judy's) is used.
 const templateSet = "base\\localization\\en-us\\lipsync\\base\\media\\finalboards\\scenes\\fb_judy_nomads_hut\\judy.anims";
 const templateClip = "f_18D9A0303A4EA004";
 
@@ -50,9 +52,11 @@ function fnv1a64(text) {
   }
   return h;
 }
-const stringId = fnv1a64(`redcode-made-line:${take.text}`);
+// A registered line's id given as hex (the game plays lips only for a registered line: P-line, 2026-12-12).
+const given = process.argv[6];
+const stringId = given ? BigInt(`0x${given}`) : fnv1a64(`redcode-made-line:${take.text}`);
 const hex = stringId.toString(16).toUpperCase().padStart(16, "0");
-const clipName = `f_${hex}`;
+const clipName = `${process.argv[7] === "male" ? "m" : "f"}_${hex}`;
 
 // ---- The made clip's tracks.
 const made = core.speechClip(take.timings, { name: clipName, seconds });
@@ -105,6 +109,26 @@ try {
     const i = index.get(name);
     if (i === undefined) continue;
     for (let k = 0; k < keys.length; k += 2) trackKeys.push({ trackIndex: i, time: keys[k], value: keys[k + 1] });
+  }
+  // The buffer keeps keys on the game's 30 frames a second, and speechClip keys at 60: every track is sampled on
+  // the game's frames, keeping a frame only where the value changes, so the game reads what was meant.
+  {
+    const frames = Math.round(seconds * 30);
+    const byTrack = new Map();
+    for (const k of trackKeys) {
+      let list = byTrack.get(k.trackIndex);
+      if (!list) byTrack.set(k.trackIndex, (list = []));
+      list.push(k.time, k.value);
+    }
+    trackKeys.length = 0;
+    for (const [i, flat] of byTrack) {
+      const track = { keys: flat };
+      const values = Array.from({ length: frames + 1 }, (_, f) => +core.sampleTrack(track, Math.min(seconds, f / 30)).toFixed(5));
+      values.forEach((v, f) => {
+        const same = f > 0 && f < frames && v === values[f - 1] && v === values[f + 1];
+        if (!same) trackKeys.push({ trackIndex: i, time: +Math.min(seconds, f / 30).toFixed(4), value: v });
+      });
+    }
   }
   const keyed = new Set(trackKeys.map((k) => k.trackIndex));
   const constTrackKeys = names.map((_, i) => i).filter((i) => !keyed.has(i)).map((i) => ({ trackIndex: i, time: 0, value: 0 }));
