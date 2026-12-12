@@ -3328,7 +3328,7 @@ What it checks ([Made lines](design/made-lines.html), W1 as built): `writeLine`,
 
 | Date and setup | Result |
 |---|---|
-| 2026-12-12, REDbridge 0.23.0, game 2.51 (this session) | Steps 1 and 2 **pass**. Step 1: 23 of 23 in 8.2 s. Judy's line `f_52E6D9277308ABAF` (3.92 s, 2,286 keys) with its subtitle "Home. Something definitely feels different." and map; Panam's take as Jackie's line `m_1BDF0216222EF000` on Jackie's head (2.0 s, 1,870 keys), not registered; the same line again replaced its clip, one subtitle entry. Found and fixed in the check: an empty `animations` list exports no clip, and the first sampler is not the clip's length. Step 2: `f_56C28C6917644C7E`, "Hey V. What's for dinner?", 1.68 s, on `h0_001_wa_c__panam_skeleton.rig` from Panam's `fb_panam` set. Step 3 not run |
+| 2026-12-12, REDbridge 0.23.0, game 2.51 (this session) | Steps 1 and 2 **pass**. Step 1: 23 of 23 in 8.2 s; with `set` and `fresh` added for REDnode's try sets, 27 of 27 in 9.0 s (a try set filled by Judy, then Jackie: one clip, on Jackie's head, Judy's record gone). Judy's line `f_52E6D9277308ABAF` (3.92 s, 2,286 keys) with its subtitle "Home. Something definitely feels different." and map; Panam's take as Jackie's line `m_1BDF0216222EF000` on Jackie's head (2.0 s, 1,870 keys), not registered; the same line again replaced its clip, one subtitle entry. Found and fixed in the check: an empty `animations` list exports no clip, and the first sampler is not the clip's length. Step 2: `f_56C28C6917644C7E`, "Hey V. What's for dinner?", 1.68 s, on `h0_001_wa_c__panam_skeleton.rig` from Panam's `fb_panam` set. Step 3 not run |
 
 ### FL1: lip sync, reading the game (without VS Code)
 

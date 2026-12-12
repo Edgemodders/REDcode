@@ -658,6 +658,8 @@ tool("lipsync_write", "Lip sync, into the game (REDcode's docs/design/made-lines
   mod: z.string().optional().describe("The mod's folder in game paths; the project's name in lowercase by default."),
   template: z.object({ set: z.string(), clip: z.string() }).optional().describe("A game lip sync clip on the speaker's head to build on, as lipsync_lines gives them."),
   register: z.boolean().optional().describe("Register the line in the project's own files; default when REDcode made the id."),
+  set: z.string().optional().describe("A set's game path another tool names, in place of <mod>\\lipsync\\<language>\\<speaker>.anims, such as REDnode's try sets (mod\\rednode\\try\\try_1.anims, with its try id as stringId and register false)."),
+  fresh: z.boolean().optional().describe("Start the set afresh, holding only this line on this speaker's head (for a one-line set such as a try set)."),
 }, (a, b) => lipsync.writeLine(lipsync.callOf(b), a));
 
 tool("project_pack", "Pack a folder (a project's source/archive) into <modName>.archive in outDir through WolvenKit's packer. Returns the archive path, size, file count and warnings for paths with capital letters or spaces. Bridge 0.6.1.", {

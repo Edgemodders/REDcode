@@ -44,6 +44,12 @@ export interface WriteLineRequest {
   template?: { set: string; clip: string };
   /** Register the line in the project's own files. Default: when REDcode made the id. */
   register?: boolean;
+  /** The set's game path, in place of `<mod>\lipsync\<language>\<speaker>.anims`: a set another tool names, such
+   *  as REDnode's try sets (`mod\rednode\try\try_<n>.anims`). */
+  set?: string;
+  /** Start the set afresh, holding only this line, on this speaker's head: for a set that holds one line, which
+   *  each try fills with another speaker's. */
+  fresh?: boolean;
 }
 
 export interface WrittenLine {
@@ -320,7 +326,8 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   const hex = hexOf(stringId);
   const clip = `${gender === "male" ? "m" : "f"}_${hex}`;
   const seconds = take.seconds;
-  const set = madeLineSet(mod, speaker, language);
+  const set = request.set ? gamePath(request.set.trim()).toLowerCase() : madeLineSet(mod, speaker, language);
+  if (!/\.anims$/.test(set) || /^[a-z]:|^\\|\.\./.test(set)) throw new LipsyncError(`"${request.set}" is not a set's game path: it ends in .anims, such as mod\\rednode\\try\\try_1.anims.`);
   const setFile = fileOf(archiveDir, set);
 
   // The template and its track names; the tracks fitted to them.
@@ -337,9 +344,28 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   const rawGlb = fileOf(rawDir, `${set}.glb`);
   fs.mkdirSync(path.dirname(rawGlb), { recursive: true });
   fs.writeFileSync(rawGlb, clipGlb(tFile, template.clip, clip, seconds, keys));
+  if (request.fresh && fs.existsSync(setFile)) fs.rmSync(setFile);
   const exists = fs.existsSync(setFile);
   const r = (await call("project.import", { file: rawGlb, rawDir, archiveDir, keep: exists, rig: exists ? null : rig })) as { ok?: boolean; anims?: Record<string, unknown> } & Record<string, unknown>;
   if (!r?.ok) throw new LipsyncError(`REDbridge could not import the line into ${set}: ${JSON.stringify(r).slice(0, 400)}`);
+
+  // A fresh set holds this line alone: the records of the lines it held go with them.
+  if (request.fresh) {
+    for (const d of fs.readdirSync(path.dirname(rawGlb)).filter((n) => n.endsWith(".lines"))) {
+      for (const f of fs.readdirSync(path.join(path.dirname(rawGlb), d)).filter((n) => n.endsWith(".json"))) {
+        const file = path.join(path.dirname(rawGlb), d, f);
+        try {
+          const old = JSON.parse(fs.readFileSync(file, "utf8")) as MadeLineRecord;
+          if (old?.redcode === "made-line" && old.set === set) {
+            fs.rmSync(file);
+            fs.rmSync(path.join(path.dirname(file), old.wav), { force: true });
+          }
+        } catch {
+          // Not a record.
+        }
+      }
+    }
+  }
 
   // The record and the WAV, beside the set's .glb (decision 4).
   const linesDir = path.join(path.dirname(rawGlb), `${speaker}.lines`);

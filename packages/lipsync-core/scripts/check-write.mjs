@@ -93,6 +93,16 @@ try {
     check(keys.length > 500 && Math.abs(duration - w.seconds) < 0.05, `${w.clip}: ${keys.length} keys, ${duration?.toFixed(3)} s against the WAV's ${w.seconds} s (${rk.text.slice(0, 40)})`);
     fs.rmSync(back, { recursive: true, force: true });
   }
+  // ---- 5. A set another tool names, holding one line: REDnode's try set, filled by one speaker then another.
+  const trySet = "mod\\rednode\\try\\try_1.anims";
+  const t1 = await core.writeLine(call, { take: takeA, speaker: "judy", project, set: trySet, fresh: true, stringId: "0x686EAD16975BECB6", register: false });
+  const t2 = await core.writeLine(call, { take: takeB, speaker: "jackie", project, set: trySet, fresh: true, stringId: "0x686EAD16975BECB6", register: false });
+  check(t1.set === trySet && t2.set === trySet && t2.clip === "f_686EAD16975BECB6" && t2.registered === "caller", `a named set takes the try id's clip: ${t2.set} ${t2.clip}`);
+  const tryClips = JSON.parse((await call("cr2w.fileToJson", { file: t2.setFile })).json).Data.RootChunk;
+  check((tryClips.animations ?? []).length === 1 && /jackie/.test(t2.rig ?? ""), `a fresh set holds the one line, on the last speaker's head (${t2.rig})`);
+  check(!fs.existsSync(t1.record) && fs.existsSync(t2.record), "the line it held before has no record left");
+  check(core.madeLines(project).length === 2, "a set outside the mod's lip sync folder is not in the registration's lines");
+
   console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`);
 } finally {
   client.stop();
