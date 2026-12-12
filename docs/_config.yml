@@ -72,6 +72,8 @@ nav:
     url: /design/speaking-scene.html
   - title: Lip Sync
     url: /design/lipsync.html
+  - title: Made lines into the game
+    url: /design/made-lines.html
   - title: Game in a tab
     url: /design/game-view.html
   - title: Game tests by an assistant

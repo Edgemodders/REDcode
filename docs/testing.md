@@ -3297,6 +3297,24 @@ In VS Code (F5 with **Run REDcode**, or **Run REDcode and EDGEwave (no other ext
 | 2026-11-24, EDGEweb's session by script on 2026-11-24 (EDGEkit 1.143.1 trial on a scratch profile and project, the checkout's dist of 20:57 = a4b54fb, REDbridge 0.19.0, game 2.5 read only, real clicks and keys over CDP at 1920x1032; nothing that needs the owner's eye judged) | Steps **3 to 8 and 10 pass**; 9 not run (no ElevenLabs key). 3: the picker (V 487, Johnny 301, Panam 84 first; 806 characters), Judy's tab with 58 scenes. 4: "Heeeeey, V!" with words, waveform, lanes, the head within 10 s, "76 of 414 tracks move", Play 0 to 2.53 s, Space, Home and the arrows, dragging the curves and the head, the volume. 5: the filter, Show More Scenes, Change Character. 6: Reload Window came back on the same line and filter. 7: the Lip Sync button on a voice line, hidden on a sound that is none. 8: Open in Lip Sync from a lip sync set's animation view, absent on another set. 10: `openLipSync("panam")` and `openLipSync("angelica_whelan", "f_2CE9C077837E0000")`. **Not judged** (the owner's): whether sound plays, the mouth against the voice, how the head looks (bald, pale eyes in the picture). Found, for the Lip Sync tab's maker: Panam's first 12 scenes list Q202_06_BORDER_RUNNING twice. Step 9's free part, on a scratch profile whose EDGEwave had no voice for angelica_whelan: EDGEwave's answer "There is no voice for angelica_whelan yet… EDGEwave: Character Voices… sets one" names a command that profile did not have (EDGEwave's wording, not REDcode's) |
 | 2026-11-25, the owner, the checkout's build | The sound, the mouth against the voice and the head **look fine**. Found and fixed: the reading above the curves moved the curves under the mouse (3370de7), then cut its text off (now a tooltip by the pointer, 4de6af4). **Step 9 not run**: shipped untested in 0.10.17 (the owner's call) |
 
+### Lip Sync L2 probe: a made line written as the game's .anims (#51)
+
+For REDcode #51 (the owner's word through the REDnode session, 2026-12-12). `tools/probes/lipsync-write/make.mjs` takes an EDGEwave take already on disk (its WAV and its `.timings.json`, so no service is called) and writes it as a new lip sync set in a project. It uses a game lip sync clip on the same head rig as the template: its joints, its channels and the shape of its extras. `look.mjs` prints that template's shape.
+
+Needs the game, REDbridge 0.23.0 (0.15.0 or later imports `.anims`), and the built packages (`npm run build --workspace packages/lipsync-core`, `--workspace packages/anim-core`, `--workspace extensions/redcode`).
+
+1. `node tools/probes/lipsync-write/make.mjs "%LOCALAPPDATA%\EDGEwave\lines\judy\whispers-home-suspicious-something-3a30d6a747-1.timings.json" "E:\Modding\Cyberpunk 2077\Projects\LipSyncProbe"`. **Expected:** a set `lipsyncprobe\lipsync\en-us\judy.anims` in the project, with one clip `f_<hex>` on Judy's head rig, the WAV beside its `.glb` under `source\raw`. Read back by export, every key matches.
+2. **P-line, in the game** (the REDnode session runs it, the owner watches): the set listed in REDnode's test scene in place of a game line's set, the clip as the line, its WAV played beside it. **Look:** do the lips move with the words?
+
+Found on the way:
+- WolvenKit's import reads the float tracks: `TrackKeys` and `ConstTrackKeys` from the GLB's extras.
+- WolvenKit takes a clip's length from its joint channels. A clip with no moving channel would come out empty, so the template's moving channels are held still, with a key at 0 and one at the line's end.
+- A game lip sync clip keys every one of its 414 tracks or holds it at 0. Each mouth pose's `AnimOverrideWeight` is the negative of its `LipsyncPoseOutput`.
+
+| Run | Result |
+|---|---|
+| 2026-12-12, REDbridge 0.23.0, game 2.51 (this session) | Step 1 **as expected**. The take "[whispers] Home. [suspicious] Something definitely feels different." became `f_460553C31DCD2A04`: 3.92 s, 118 frames, AdditiveFromRefPose, a compressed buffer, 414 tracks, 44 of them keyed with 1,978 keys and 370 held at 0, no fallback frames. Read back by export: 1,978 keys, at most 0.0013 off (`lips_together_upLipsyncPoseOutput` at 0.33 s), which is the buffer's rounding. The string id is a stand-in (FNV-1a 64 of the words, 5045531055022221828). Step 2 handed to the REDnode session the same day: **not run** |
+
 ### FL1: lip sync, reading the game (without VS Code)
 
 For the Lip Sync tab's first slice ([Made lip sync](research/lipsync.html), "Review, and what is built"). Needs the game (2.5) and REDbridge 0.14.0 or later. Not a test of a released build.
