@@ -4,7 +4,7 @@ title: Made lines into the game
 
 # Made lines into the game (Lip Sync L2a, REDcode #51)
 
-Draft 0.1, 2026-12-12, for the owner. Asked for by the owner through the REDnode session the same day ([#51](https://github.com/Edgemodders/REDcode/issues/51)): a typed line, voiced by EDGEwave, its lips made in REDcode, spoken in the game by a person in a scene, driven end to end from the REDnode session. This page covers REDcode's part: writing a made line as the game's own files, and a call other tools use to do it. It is the first stage of [Lip Sync](lipsync.html) L2, and step 5 of [The Speaking Scene](speaking-scene.html). The rest of L2's editing loop (editing curves, swapping heads, takes in the tab) stays on the Lip Sync page.
+Agreed 2026-12-12 (the owner, with all five recommendations; draft 0.2 adds what the owner asked of the tab the same day, [below](#what-the-owner-wants-from-the-tab)). Asked for by the owner through the REDnode session the same day ([#51](https://github.com/Edgemodders/REDcode/issues/51)): a typed line, voiced by EDGEwave, its lips made in REDcode, spoken in the game by a person in a scene, driven end to end from the REDnode session. This page covers REDcode's part: writing a made line as the game's own files, and a call other tools use to do it. It is the first stage of [Lip Sync](lipsync.html) L2, and step 5 of [The Speaking Scene](speaking-scene.html). The rest of L2's editing loop (editing curves, swapping heads, takes in the tab) stays on the Lip Sync page.
 
 ## What is known
 
@@ -52,6 +52,24 @@ For EDGEquest's scene writer ([EDGEquest #12](https://github.com/Edgemodders/EDG
 
 A line already in the set with the same id is replaced; a take with new words gets a new id unless one is given.
 
+**Registration** follows decisions 2 and 3: a line whose id the caller gave is registered by the caller (EDGEquest, EDGEdirector), as their scenes are. A line whose id REDcode made is registered by REDcode in the project's own files (a subtitle entry and a voice-over map entry, through ArchiveXL's `localization` in the mod's `.xl`), so it can be spoken with no scene tool, by REDnode's play call or from the tab's Try in Game. The two never write the same file. The answer says which was done (`registered: "redcode"` or `"caller"`).
+
+## What the owner wants from the tab
+
+The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, tested and added to projects** in the Lip Sync tab, then triggered by **REDnode's play call**, **EDGEdirector's timeline** or **EDGEquest's events**, with ways to **fine-tune the lips**, Audio2Face among them, inside the tools.
+
+| Need | In this plan | Stage |
+|---|---|---|
+| Made | The call; Speak in the tab over it | W1, W3 |
+| Viewed | The tab shows a made line as it shows a game line (L1); made lines listed with the game's, each take a button | W3 |
+| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's play call. Not in draft 0.1 | W3, with REDnode's call |
+| Added to projects | The call writes the set, the record, the `.wem` and, for REDcode's own ids, the registration | W1, W2 |
+| REDnode's play call | REDcode's answer gives what it plays (set, clip, id). What the call takes is asked of the REDnode session | W1 |
+| EDGEdirector's timeline | The record (decision 4) is what TL6 and EDGEdirector read ([#4](https://github.com/Edgemodders/EDGEdirector/issues/4)) | W1 |
+| EDGEquest's events | The call with EDGEquest's own id ([#12](https://github.com/Edgemodders/EDGEquest/issues/12)) | W1 |
+| Fine-tune | Curves edited in the tab (drag, scale a stretch, smooth), kept as steps over the made clip, as the Animation Editor keeps its steps | W5 |
+| Audio2Face | Make from the voice with Audio2Face, beside the letter timing, as another take to pick; needs Docker Desktop running and the modder's NVIDIA NGC key (free) in REDcode's Keys. No paid service | W4 |
+
 ## Asked of other tools
 
 - **EDGEwave:** a `.wem` from one `speakLine` take, at a game path the caller gives, through the modder's Wwise, as its Voice Lines do for a quest. Without Wwise, the answer says why and the line has its WAV only.
@@ -63,6 +81,8 @@ A line already in the set with the same id is replaced; a take with new words ge
 |---|---|---|
 | W0 | The probe: one made line from a take on disk, as a set | **Done 2026-12-12** (`tools/probes/lipsync-write`) |
 | P-line | The probe's set spoken in the game, in REDnode's test scene | **Passed 2026-12-12** on a registered line's id (the REDnode session). A clip timed to that registered take, from `align.mjs`, handed over for the owner's look the same day |
-| W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record | After this page is agreed |
-| W2 | The `.wem` through EDGEwave | After EDGEwave's answer |
-| W3 | Made lines in the Lip Sync tab: listed with the game's, written into the project from there | With the rest of L2 |
+| W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | Next (agreed 2026-12-12) |
+| W2 | The `.wem` through EDGEwave | After EDGEwave's answer ([#17](https://github.com/Edgemodders/EDGEwave/issues/17)) |
+| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game | After W1; Try in Game with REDnode's play call |
+| W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | After W3 |
+| W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
