@@ -2820,6 +2820,13 @@ Built 2026-12-11 at the owner's request (`src/wiki.ts`, the pages in `src/wikiPa
 | WK6 | Open a made clip (`.anims`) in the animation view, point at the tab's title bar, click the book | Its tooltip "Open This Editor in the Wiki"; the wiki's Animations page at The animation view |
 | WK7 | The same on a `.streamingsector`, a `.mesh` and an `.ent` | Sectors; Viewers at Meshes in 3D; the CR2W editor's Editing page |
 
+**WK1 to WK7 by script, 2026-12-11** (EDGEweb's session, a fresh build of f102b6a in a trial EDGEkit, every button driven by script, each heading checked on the live page by its id): **all as expected**, so **The wiki from each view passed**.
+- Game Assets' book (after Refresh, before Collapse All), Project's, LocKeys' and Keys' each opened its page at its heading. The Keys view's buttons showed only once the view was expanded, as for any collapsed view.
+- **REDcode: Open the Wiki** opened REDcode's front page, and a link in that tab opened the wiki's home in the same tab.
+- The book on an `.anims`, a `.streamingsector`, a `.mesh` and an `.ent` tab opened Animations at The animation view, Sectors, Viewers at Meshes in 3D, and Editing.
+
+**The too-new clip message by script, the same night** (a scratch copy of PhoneProbe, `{"step":"warp"}` added to `nose_v_1205`'s record): "Could not show the animations: nose_v_1205 was made with a newer REDcode (its steps warp are unknown to this one). Update REDcode to open it." The Tree tab still showed the file. As expected.
+
 ## The world index (W1)
 
 Built 2026-12-10 and 11 ([design](design/sector-overlaps.html#w1-as-built-2026-12-10-and-11)). **REDcode: Build World Index** and **REDcode: Rebuild World Index** build the index of every game sector in the shared folder `%LOCALAPPDATA%\Edgemodders\world-index\<build>`. Nothing reads it yet: Overlaps and Area move onto it in W2.
@@ -2851,6 +2858,16 @@ By hand (F5 with **Run REDcode**; half an hour of REDbridge reading in the backg
 | WI5 | Let it finish | "World index built: 26,350 sectors, about 8,276,000 things, about 900 MB, in … min. 4 could not be read: they are named in the REDcode log." **Show Log** names them |
 | WI6 | **Build World Index** once more | "The world index is complete: …", with **Rebuild** and **Show Folder**. Show Folder opens `%LOCALAPPDATA%\Edgemodders\world-index\<build>` with `world.sqlite` |
 | WI7 | A second VS Code window with REDcode: **Build World Index** while the first builds (do this during WI2 if you have time) | "The world index is being built by REDcode already (since …)" |
+
+**WI1, WI3, WI4 and WI7 by script, 2026-12-11** (EDGEweb's session, a fresh build of f102b6a in a trial EDGEkit with its own REDbridge, the index in a scratch folder through `EDGEMODDERS_WORLD_INDEX`, deleted afterwards; the real `%LOCALAPPDATA%\Edgemodders\world-index` was never made): **as expected.**
+- WI1: the question as written, with Build and Cancel.
+- WI2, partly: "World index: 59 of 26,350 sectors, about 31 min left", then 323 and 1,595. Opening a game file during the build was not reported.
+- WI7: a second window on the same folder answered at once, with no question: "The world index is being built by REDcode already (since 11:49:01 PM)."
+- WI3: Cancel after 1 min 52 s: "World index stopped at 1,729 of 26,350 sectors. Build World Index goes on from there."
+- WI4: no question; about 1.5 s later "1,740 of 26,350 sectors, about 40 min left". Cancelled again at 1,804.
+- **Seen:** the progress notification leaves the screen after a while, so Cancel had to be pressed in the notification centre. That is how VS Code shows a long progress, unverified whether it can be kept up.
+
+Left for the owner (RC29): WI2's open-a-file-meanwhile, WI5 (the whole build, about half an hour) and WI6.
 
 ## Sector overlaps O2
 
