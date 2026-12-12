@@ -2733,6 +2733,8 @@ Set-up: REDcode main and EDGEmat main (5642c8f or later), launch config **Run RE
   - That is the alpha test at 0.5. Whether it reads like the game's hair is HC4's question. If it looks too hard, the next step is a softer edge, not a return to blending.
 - **HC3:** the decals as on 12-08, soft-edged; the tooltip lists four decals and `off: cut out`. `off` shows nothing visible, so its edges could not be seen.
 
+**HC4, the owner, 2026-12-11** (from EDGEweb's front and back pictures, with the note on the harder edges): **Yes**, the hair reads as hair all round. **Hair cards (#50) passed** (HC1 to HC3 as expected by script, HC4 by the owner). #50 stays open until the change is released.
+
 ## Side by side with the game (CC3, DC4)
 
 Written 2026-12-09 at the owner's request (EDGEweb's results page), agreed with EDGEmat as the one place for these steps: EDGEmat's testing page links here. They are run by the owner once the game runs on 2.51. They answer CC3 and DC4, and repeat CC1 in the editor.
