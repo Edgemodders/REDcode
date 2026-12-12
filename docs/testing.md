@@ -2800,6 +2800,8 @@ Also there, harmless (only new paths of their own): `AnimProbeA.archive`, `Anima
 
 **For the owner** (dashboard RC31): with the game closed, move the four archives above out of `archive\pc\mod` into a backup folder. The harmless ones and the probe apps can go too. Nothing was moved by a session.
 
+**Done 2026-12-12** (the REDnode session, on the owner's OK, the game closed; nothing deleted): `edgefab_ls2_shapes`, `REDcode_Tests` and `PhoneProbe` moved to `E:\Modding\Cyberpunk 2077\Projects\Removed from game\2026-12-11\`. AnimProbeD was a mod in EDGEdeck (`animprobed`): switched off there and deployed, and the older hand-placed copy that deploy put back was moved to the same folder. Checked the same day: those four are in that folder and gone from `archive\pc\mod`. Left in the game: `AnimProbeA.archive` (new paths only), the workspot archives and the probe apps above.
+
 **From now on:** a test that puts an archive in the game names it in its steps, with a last step that takes it out, and its result says when that was done.
 
 ## The wiki from each view
