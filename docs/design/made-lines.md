@@ -63,6 +63,8 @@ The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, 
 - **Registered at the next start** (sure): Add to Project writes the line and its registration; after the game restarts, `world.speak` or a scene plays it.
 - **Try now** (after a REDnode spike with the owner): a few try ids registered once in REDnode's own `.xl`, each with a fixed `.wem` path. Try in Game swaps the line into a try id's `.wem`, set and scene, and REDnode shows the subtitle itself. Unverified: whether a swapped `.wem` plays its new audio, and whether an archive holding a `.wem` swaps on 2.51.
 
+Proven to swap live so far (the REDnode session, 2026-12-12): a scene, its phase, a lip sync set and a made clip inside it, all in one archive. No run has swapped a `.wem`: P-line's voice was EDGEquest_Q2's `.wem`, installed as a REDmod and read with its voice-over map at the game's start. REDnode's earlier sound swaps were sound effect paks (`.opuspak`, refused on 2.51), and EDGEwave's made `.wem` was heard only installed before the game started.
+
 | Need | In this plan | Stage |
 |---|---|---|
 | Made | The call; Speak in the tab over it | W1, W3 |
