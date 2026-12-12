@@ -21,6 +21,8 @@ import { sourceFile } from "./exportCache";
 import { gamePathOfUri } from "./gameFs";
 import { ProjectFolders, type ProjectInfo } from "./project";
 import type { GenerateAnimationOptions } from "./animCommands";
+import type { MakeLineOptions } from "./lipsync";
+import type { WrittenLine } from "../../../packages/lipsync-core/src/index";
 
 /**
  * A sound, as REDcode's player and sound list know it and as EDGEwave's edgewave.openSound takes it:
@@ -183,7 +185,19 @@ export interface REDcodeApi {
    * Unreleased (docs/design/lipsync.md, L1): check that the member is there before calling it.
    */
   openLipSync(character?: string, clip?: string): Promise<void>;
+  /**
+   * Writes a spoken line into a project as the game's own lip sync, so a person in the game speaks it with moving
+   * lips (docs/design/made-lines.md). Give a take (an EDGEwave `.timings.json` with its `.wav`) or text, which
+   * EDGEwave speaks in the speaker's voice (its key, its consent, its credits). The clip `f_<hex>` goes into
+   * `<mod>\lipsync\<language>\<speaker>.anims` in REDcode's open project (or options.project), with a record beside
+   * the set's .glb. With your own stringId your tool registers the line (subtitle, voice-over map); without one
+   * REDcode makes the id and registers the line in the project's own files. The answer has what REDnode's play
+   * call and EDGEdirector need. Unreleased (W1): check that the member is there before calling it.
+   */
+  makeLine(options: MakeLineOptions): Promise<WrittenLine>;
 }
+
+export type { MakeLineOptions, WrittenLine };
 
 /** What generateAnimation answers. */
 export interface MadeAnimation {
@@ -233,6 +247,7 @@ export interface ApiHost {
   openMesh(path: string, options?: { appearance?: string }): Promise<void>;
   generateAnimation(options: GenerateAnimationOptions, caller: string): Promise<MadeAnimation>;
   openLipSync(character?: string, clip?: string): Promise<void>;
+  makeLine(options: MakeLineOptions): Promise<WrittenLine>;
 }
 
 /** What REDcodeApi.openAnimation plays an animation on (since 0.10.12). */
@@ -354,5 +369,6 @@ export function createApi(host: ApiHost): REDcodeApi {
     openMesh: host.openMesh,
     generateAnimation: host.generateAnimation,
     openLipSync: host.openLipSync,
+    makeLine: host.makeLine,
   };
 }

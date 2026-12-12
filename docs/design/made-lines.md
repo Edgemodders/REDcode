@@ -86,8 +86,23 @@ The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, 
 |---|---|---|
 | W0 | The probe: one made line from a take on disk, as a set | **Done 2026-12-12** (`tools/probes/lipsync-write`) |
 | P-line | The probe's set spoken in the game, in REDnode's test scene | **Passed 2026-12-12** on a registered line's id (the REDnode session). A clip timed to that registered take, from `align.mjs`, handed over for the owner's look the same day |
-| W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | Next (agreed 2026-12-12) |
+| W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | **Built 2026-12-12**, checked against the game by script and through an MCP client ([as built](#w1-as-built)); not yet heard in the game |
 | W2 | The `.wem` through EDGEwave | After EDGEwave's answer ([#17](https://github.com/Edgemodders/EDGEwave/issues/17)) |
 | W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game | After W1; Try in Game with REDnode's play call |
 | W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | After W3 |
 | W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
+
+## W1 as built
+
+2026-12-12. `packages/lipsync-core/src/write.ts` (no VS Code imports; it shares anim-core's `.glb` code by path), `makeLine` in `src/lipsync.ts` and `src/api.ts`, `lipsync_write` in redcode-mcp.
+
+| Part | As built |
+|---|---|
+| The take | An EDGEwave take on disk: `<name>.timings.json` with `<name>.wav`. `makeLine` also takes `text`, which EDGEwave's `speakLine` speaks first (EDGEwave's key, consent and credits). `lipsync_write` takes a take only, so the MCP tool never spends: an assistant speaks with EDGEwave's `voice_speak_line` first |
+| The template | The speaker's first `f_` line in the game, exported once into the lip sync cache (`write\<hash>\template.glb`). A speaker the game has no lip sync for gets Judy's head (woman) or Jackie's (man). `template` overrides it. In place of the page's `rig` option: a clip names its rig, and the joints must match it |
+| The clip | `f_<hex>` by default. The game's sets hold only `f_` for a line V hears the same either way (Jackie's `f_1BDF16F2AB2EF000` has no `m_`), so `m_` is written only when asked (`gender: "male"`) |
+| The id | The caller's, decimal or `0x` hex. Otherwise FNV-1a 64 of `redcode-made-line:<mod>:<speaker>:<words without directions>`, cut below 2^63 as EDGEquest's ids are |
+| The record | `<raw>\<mod>\lipsync\<language>\<speaker>.lines\<clip>.json`, with the WAV as `<clip>.wav` beside it. It holds the words (with and without directions), speaker, gender, language, id, clip, set, length, rig, the take's path, its timings, who registers it and the template |
+| The registration | For REDcode's own ids, made again from every record each time: `<mod>\lipsync\<language>\subtitles.json` (`localizationPersistenceSubtitleEntries`), `subtitlemap.json` in the group `quest`, `voiceovermap.json` only for lines whose `.wem` is in the project (none until W2), and `source\resources\<mod>_lines.archive.xl` listing them under `localization`. EDGEquest's files are its own; the two never share one |
+| Checks | `packages/lipsync-core/scripts/check-write.mjs` against the game (23 checks, about 8 s): a woman's line with REDcode's id and its registration, a man's line with a caller's hex id on Jackie's head, the first line written again replacing its clip, each read back with its length the WAV's. `lipsync_write` through an MCP client wrote Panam's line on Panam's own head |
+| Not done | The `.wem` (W2). Not heard in the game: a made id needs its `.wem` before the game plays its lips (P-line), and the game likely reads a new registration only at its start |

@@ -3318,6 +3318,18 @@ Found on the way:
 | 2026-12-12, P-line, the REDnode session (REDnode's Speak spike 0.4.2, game 2.51, the set in its test scene as Angie's line; [#51](https://github.com/Edgemodders/REDcode/issues/51#issuecomment-7651547764)) | Step 2 **passed on the second try**. Try 1, the stand-in id, registered nowhere: the speaker's name "Angie:" showed, with **no subtitle and no lips**. Try 2, the clip renamed `f_47D34481EC97E33C`, the id of V's line "Home. Something feels different." from EDGEquest's test quest (EDGEquest_Q2, in the game with its `.wem`, voice-over map and subtitle map), nothing else changed: **voice, subtitle and lips**, her lips moving with the line. So a made clip plays like the game's, but only on a registered line; no `.lipmap` was needed, as the scene lists the set itself |
 | 2026-12-12, step 3 (this session) | **As expected.** V's registered take (`EDGEquest_Q2\source\raw\edgewave\voice\eq_test\v_eq_test_f_47d34481ec97e33c.take.wav`, 3.6 s, no timings) aligned from Judy's take of the same words: two voiced stretches, 0.08 to 0.56 s ("Home") and 1.62 to 3.59 s, the letters spread evenly inside each, so syllables may drift by about a tenth of a second. No ElevenLabs, no Audio2Face (Docker was not running). `f_47D34481EC97E33C` added to the set: 3.6 s, 44 tracks, 2,171 keys, read back within 0.0008. Found and fixed: speechClip keys at 60 a second and the buffer keeps the game's 30 frames, which put one track 0.16 off; make.mjs now keys every track on the game's frames. The look in the game: handed to the REDnode session, **not run** |
 
+### Made lines W1: the call, by script and through an MCP client (#51)
+
+What it checks ([Made lines](design/made-lines.html), W1 as built): `writeLine`, `REDcodeApi.makeLine`'s core, and `lipsync_write` write a made line into a project, with its record and, for REDcode's own ids, its registration. Against the game through REDbridge, with EDGEwave takes on disk; no service is called.
+
+1. `npm run build --workspace packages/lipsync-core`, the extension's build, then `node packages/lipsync-core/scripts/check-write.mjs` (its own scratch project; takes from `%LOCALAPPDATA%\EDGEwave\lines\judy` and `panam` unless given). Expected: every check `ok`, the scratch project removed.
+2. `npm run mcp:build`, then an MCP client on `packages/redcode-mcp/dist/server.cjs` calls `lipsync_write` with Panam's take, speaker `panam`, into a scratch project. Expected: the tool is listed as a write that is neither destructive nor open world; the clip is in `<mod>\lipsync\en-us\panam.anims` on Panam's own head, registered by REDcode.
+3. Not yet: the line heard in the game. It waits on its `.wem` (W2, EDGEwave #17) and on REDnode's `world.speak` or a restart for the registration.
+
+| Date and setup | Result |
+|---|---|
+| 2026-12-12, REDbridge 0.23.0, game 2.51 (this session) | Steps 1 and 2 **pass**. Step 1: 23 of 23 in 8.2 s. Judy's line `f_52E6D9277308ABAF` (3.92 s, 2,286 keys) with its subtitle "Home. Something definitely feels different." and map; Panam's take as Jackie's line `m_1BDF0216222EF000` on Jackie's head (2.0 s, 1,870 keys), not registered; the same line again replaced its clip, one subtitle entry. Found and fixed in the check: an empty `animations` list exports no clip, and the first sampler is not the clip's length. Step 2: `f_56C28C6917644C7E`, "Hey V. What's for dinner?", 1.68 s, on `h0_001_wa_c__panam_skeleton.rig` from Panam's `fb_panam` set. Step 3 not run |
+
 ### FL1: lip sync, reading the game (without VS Code)
 
 For the Lip Sync tab's first slice ([Made lip sync](research/lipsync.html), "Review, and what is built"). Needs the game (2.5) and REDbridge 0.14.0 or later. Not a test of a released build.

@@ -346,6 +346,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     log,
     storageDir: storage.fsPath,
     extensionDir,
+    projectDir: () => project?.dir,
   });
   cr2w.lipSync = lipSync;
   const api = createApi({
@@ -380,6 +381,10 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     },
     openLipSync: async (character?: string, clip?: string) => {
       await lipSync?.open(typeof character === "string" && character ? character : undefined, typeof clip === "string" && clip ? clip : undefined);
+    },
+    makeLine: async (options) => {
+      if (!lipSync) throw new Error("makeLine: REDcode's Lip Sync is not ready yet");
+      return lipSync.makeLine(options);
     },
   });
   return api;

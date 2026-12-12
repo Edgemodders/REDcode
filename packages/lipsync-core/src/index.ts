@@ -11,3 +11,7 @@ export { arkitClip, ArkitToPose, type ArkitOptions, type ShapeFrame } from "./ar
 export { mouthEvents, shapeWeights, speechClip, DefaultSpeechTiming, type LineTimings, type MouthEvent, type SpeechTiming } from "./speech";
 export { faceSetupCached, headModel, headOfRig, headParts, readFaceSetup, rigGender, DefaultHeads, type HeadModel, type HeadParts } from "./face";
 export { boneToGltf, clipValues, faceSolver, type ClipTracks, type FaceChanges, type FacePart, type FaceSetup } from "./faceSolve";
+export {
+  madeLines, madeLineSet, madeStringId, modOfProject, parseStringId, readTake, registerLines, registrationFiles, spokenText, wavSeconds, writeLine, DefaultTemplates,
+  type MadeLineRecord, type WriteLineRequest, type WrittenLine,
+} from "./write";

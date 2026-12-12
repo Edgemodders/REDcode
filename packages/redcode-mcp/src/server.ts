@@ -644,6 +644,22 @@ server.registerTool("lipsync_make", {
   }
 });
 
+tool("lipsync_write", "Lip sync, into the game (REDcode's docs/design/made-lines.md): a spoken line written into a WolvenKit project as the game's own lip sync, so a person in the game speaks it with moving lips. " +
+  "Give take, an EDGEwave take on disk (<name>.timings.json with <name>.wav beside it; EDGEwave's voice_speak_line makes one, or %LOCALAPPDATA%\\EDGEwave\\lines\\<character> keeps them), the speaker's voice tag and the project folder. No service is called and nothing is spent. " +
+  "It adds the clip f_<hex> (m_<hex> with gender male, for a line male V hears in other words) to <mod>\\lipsync\\<language>\\<speaker>.anims, on the speaker's own head when the game has their lip sync (else Judy's or Jackie's), and keeps a record with the words, timings and WAV beside the set's .glb in source\\raw. " +
+  "stringId: the line's id when the caller registers it (EDGEquest's lines). Without one REDcode makes one from the mod, the speaker and the words, the same each time, and registers the line itself: a subtitle file, its map and an .xl (<mod>_lines.archive.xl). " +
+  "The game plays a line's lips only when its id is registered and voiced: the .wem comes through EDGEwave, not yet made here. The same line again replaces its clip. Answers set, setFile, clip, seconds, stringId, hex, text (the subtitle), wav, record, rig, registered, registration. Pack the project to try it.", {
+  take: z.string().describe("The take's .timings.json, with its .wav beside it."),
+  speaker: z.string().describe("The voice tag, such as judy or panam: the set is named after it, and its head is used when the game has its lip sync."),
+  project: z.string().describe("The project folder (with source\\archive)."),
+  gender: z.enum(["female", "male"]).default("female").describe("Which V hears it: female writes f_<hex>, which the game plays when a line has one variant."),
+  stringId: z.string().optional().describe("The line's string id, when the caller registers the line: decimal, or hex starting 0x."),
+  language: z.string().default(lipsync.DefaultLanguage),
+  mod: z.string().optional().describe("The mod's folder in game paths; the project's name in lowercase by default."),
+  template: z.object({ set: z.string(), clip: z.string() }).optional().describe("A game lip sync clip on the speaker's head to build on, as lipsync_lines gives them."),
+  register: z.boolean().optional().describe("Register the line in the project's own files; default when REDcode made the id."),
+}, (a, b) => lipsync.writeLine(lipsync.callOf(b), a));
+
 tool("project_pack", "Pack a folder (a project's source/archive) into <modName>.archive in outDir through WolvenKit's packer. Returns the archive path, size, file count and warnings for paths with capital letters or spaces. Bridge 0.6.1.", {
   dir: z.string().describe("The folder to pack, laid out as game paths (base/..., ep1/...)."),
   outDir: z.string().describe("Where the archive goes, usually packed/archive/pc/mod."),

@@ -6,6 +6,7 @@ What changed in each release of `@edgemodders/lipsync-core`. Changes are grouped
 
 **New**
 
+- **Made lines into the game** (`writeLine`): an EDGEwave take written into a WolvenKit project as the game's lip sync, a clip in the speaker's set built on a game clip of the speaker's head, with a record beside it (`madeLines` reads them back), and, for an id it made (`madeStringId`), the line's subtitle registered in the project's own files (`registerLines`). `scripts/check-write.mjs` checks it against the game.
 - **Reading the game's lip sync** through REDbridge: the characters that have lip sync, by voice tag (`lipsyncCharacters`), a character's lines scene by scene with their words and voice files (`lipsyncLines`), and one line's clip as curves (`lipsyncClip`, `sampleTrack`).
 - **A head to play it on:** a character's head from the game by its face rig or appearance, exported as glTF (`headModel`), and a face solver that turns a clip's track values into the head's bones (`faceSolver`), written from the rules in plain words.
 - **Lip sync from a spoken line:** when each letter is spoken into 13 mouth shapes and the game's lip sync tracks (`speechClip`, `mouthEvents`), and Audio2Face's ARKit shapes into the game's poses (`arkitClip`).

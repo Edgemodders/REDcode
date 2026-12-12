@@ -5,7 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { callOf, lineOfVoice, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, type BridgeCall, type LipsyncPlace } from "../../../packages/lipsync-core/src/index";
+import { callOf, lineOfVoice, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, writeLine, type BridgeCall, type LipsyncPlace, type WriteLineRequest, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { BridgeClient } from "./bridgeClient";
 import { openLipSync, restoreLipSync, type LipSyncAt, type LipSyncHost, type SpokenLine } from "./lipsyncTab";
 
@@ -19,7 +19,20 @@ export interface LipSyncDeps {
   storageDir: string;
   /** The extension's folder, for the head viewer's script. */
   extensionDir: string;
+  /** REDcode's open project's folder, where made lines go by default. */
+  projectDir(): string | undefined;
 }
+
+/** What REDcodeApi.makeLine takes (docs/design/made-lines.md, The call): a take on disk, or words EDGEwave speaks. */
+export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project"> & {
+  /** An EDGEwave take: `<name>.timings.json` with `<name>.wav` beside it. */
+  take?: string;
+  /** Words to speak in the speaker's voice through EDGEwave's speakLine, in place of a take. EDGEwave asks for its
+   *  key and spends its credits as it does for any line. */
+  text?: string;
+  /** The project folder; REDcode's open project by default. */
+  project?: string;
+};
 
 /** What the rest of REDcode asks of the Lip Sync editor. */
 export interface LipSync {
@@ -36,6 +49,8 @@ export interface LipSync {
   /** Opens the tab at a lip sync set's character and scene, on `clip` when given; false when the game's lip
    *  sync map does not have the set. */
   openSet(gamePath: string, clip?: string): Promise<boolean>;
+  /** Writes a made line into a project as the game's lip sync (REDcodeApi.makeLine). */
+  makeLine(options: MakeLineOptions): Promise<WrittenLine>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -114,6 +129,31 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
       const place = await lipsyncOfSet(call, gamePath);
       if (place) await openAt(place, clip);
       return !!place;
+    },
+    async makeLine(options) {
+      if (!options || typeof options.speaker !== "string" || !options.speaker.trim()) throw new Error("makeLine: give the speaker's voice tag (speaker), such as judy");
+      const project = options.project ?? deps.projectDir();
+      if (!project) throw new Error("makeLine: no project is open in REDcode; open one or give project");
+      let take = options.take;
+      if (!take) {
+        if (typeof options.text !== "string" || !options.text.trim()) throw new Error("makeLine: give a take (an EDGEwave .timings.json) or text to speak");
+        const spoken = await host.speak?.({ text: options.text, character: options.speaker });
+        if (!spoken || "reason" in spoken) throw new Error(`makeLine: ${spoken?.reason ?? "EDGEwave makes the voice: install EDGEwave to speak a line."}`);
+        // EDGEwave keeps a take as <name>.wav and <name>.timings.json; one answered without the file gets it here.
+        take = spoken.wav.replace(/\.wav$/i, ".timings.json");
+        if (!fs.existsSync(take)) {
+          const dir = path.join(cacheDir, "takes");
+          fs.mkdirSync(dir, { recursive: true });
+          const name = path.basename(spoken.wav, path.extname(spoken.wav));
+          fs.copyFileSync(spoken.wav, path.join(dir, `${name}.wav`));
+          take = path.join(dir, `${name}.timings.json`);
+          fs.writeFileSync(take, JSON.stringify({ text: options.text, timings: spoken.timings }));
+        }
+      }
+      const { text: _text, take: _take, project: _project, ...rest } = options;
+      const written = await writeLine(call, { ...rest, take, project });
+      deps.log.appendLine(`Lip Sync: wrote ${written.clip} (${written.text}) into ${written.set}, ${written.registered === "redcode" ? "registered by REDcode" : "for the caller to register"}`);
+      return written;
     },
   };
 

@@ -6,6 +6,7 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 **New**
 
+- `lipsync_write`: an EDGEwave take written into a project as the game's lip sync (`<mod>\lipsync\<language>\<speaker>.anims`, a clip `f_<hex>`), with a record beside it; without a `stringId` REDcode makes the id and registers the line's subtitle in the project's own files. No service is called.
 - `anim_edit` takes a `prop` step: an item put in a slot (`equip`, `slot`) or a slot emptied (`unequip`) at a time, written into the clip as the game's item events, so a workspot that plays the clip puts the item in V's hand.
 - `anim_edit` takes a `view` step on a clip for V: `follow` puts V's first person view on the head, and `keys` add looks on top (yaw, pitch and roll in degrees).
 
