@@ -135,6 +135,6 @@ Found on the way:
 
 | What | Where | When to remove it |
 |---|---|---|
-| The LS2 test archive and app | `edgefab_ls2_shapes.archive` in `archive\pc\mod`, and the app `edgefab-ls2-shapes` in REDnode's apps folder | Both replace the women's face graph. Remove them once LS2 has run, or before playing normally |
+| The LS2 test archive and app | `edgefab_ls2_shapes.archive` in `archive\pc\mod`, and the app `edgefab-ls2-shapes` in REDnode's apps folder | Both replace the women's face graph. Remove them once LS2 has run, or before playing normally. **Not done until 2026-12-11**, when the REDnode session found every woman's jaw open in the game; the owner is to move it out (`docs/testing.md`, Test files left in the game) |
 | The Audio2Face container | Docker: container `a2f-nim`, network `a2f`, volume `a2f-cache`, client image `edgefab-a2f-client` | Keep it for L3; it holds the owner's NGC key, never printed |
 | EDGEfab's cache | `%LOCALAPPDATA%\EDGEfab\cache\lipsync` | REDcode moves its `versions` folder over at its first start with L1 (decision 3). The rest (heads, clips) can be deleted after that |

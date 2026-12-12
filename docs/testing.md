@@ -2785,6 +2785,23 @@ Result, EDGEweb's session by script on 2026-11-28 (a scratch build of main 59b81
 - M6 with `white` from the command, EDGEweb by script on 2026-11-29 (main da96b9c, EDGEmat bf866d4): **as expected.** The command lists red, default, white, RED and not_a_look; `white` switched the same tab, the appearance box reading white. The shoes drew grey-white with white soles, laces and lining and dark blocky patches on the sides; whether the patches are right is the owner's or EDGEmat's to judge. EDGEmat, 2026-11-30: the blocky edges were its own (small `.mlmask` masks enlarged by repeating pixels), fixed on its main 7953399, not retested; the dark patches stay, with smooth edges, and whether they belong on the white look is the owner's question.
 - M6, the owner on 2026-12-04 (Run REDcode with Opens Test and EDGEmat, the EDGEmat checkout with 7953399): **passes.** Red, default and white as expected; the patches' edges are smooth, not blocky (EDGEmat's fix confirmed by eye). The patches themselves are taken as the look's own design: no item or NPC in the game wears `white` (REDcode's `mesh_items`), so there is nothing to compare them with. **A mesh on a given look passes, M1 to M6.**
 
+## Test files left in the game (found 2026-12-11)
+
+The REDnode session found, on 2026-12-11, that the LS2 test archive was still in the game: every woman's jaw read 20 degrees open, the game's own characters included. The LS2 cleanup step (`docs/design/lipsync.md`, the table of what LS2 leaves) had never been done. A check of `archive\pc\mod` the same night (each archive's contents read with `archive_open_mod`, nothing moved) found four test archives from this repo's work that **replace game files**:
+
+| Archive | Dated | Replaces | Effect while it is in |
+|---|---|---|---|
+| `edgefab_ls2_shapes.archive` | 2026-11-20 | `base\animations\facial\_facial_graphs\woman_average_sermo.animgraph` (79 KB against the game's 55 KB) | Every woman's face reads the jaw 20 degrees open |
+| `REDcode_Tests.archive` | 2026-11-20 | `base\sound\soundbanks\sfx_container.opusinfo`, `sfx_container_4.opuspak`, `sfx_container_872.opuspak` (the Replace with a WAV test) | The sound effects in those two containers are the test's; the index is 2.31's and the same size as 2.51's, so unverified whether 2.51 changed it |
+| `AnimProbeD.archive` | 2026-12-02 | `generic_male_average__stand__2h_on_sides__01.anims` (the crowd's standing set, 5.7 MB) and `exterior_-22_7_0_0.streamingsector` (146,434 bytes against 2.51's 145,996) | Men in the crowd play the probe's set; a Night City sector is an older copy, from before 2.51 |
+| `PhoneProbe.archive` | 2026-12-07 | `base\animations\player\interactive_scene\mq061_00_take_shard__player_female.anims` | In mq061, a feminine V takes a phone, not the shard (PP4 was never done) |
+
+Also there, harmless (only new paths of their own): `AnimProbeA.archive`, `AnimationTools.archive`, and REDnode's workspot archives written for this repo's probes and pack (`zzz_rednode_ws_anim_probe_a`, `_anim_probe_d`, `_animation_tools`, `_edgeanim`). In REDnode's apps folder: `edgefab-ls2-shapes` (does nothing without its archive), `anim-probe-a`, `anim-probe-d`.
+
+**For the owner** (dashboard RC31): with the game closed, move the four archives above out of `archive\pc\mod` into a backup folder. The harmless ones and the probe apps can go too. Nothing was moved by a session.
+
+**From now on:** a test that puts an archive in the game names it in its steps, with a last step that takes it out, and its result says when that was done.
+
 ## The wiki from each view
 
 Built 2026-12-11 at the owner's request (`src/wiki.ts`, the pages in `src/wikiPages.ts`): a book button on each REDcode view's title bar, and on REDcode's editor tabs, opens the wiki page on it in an editor tab, through VS Code's Simple Browser, or in the browser when that cannot be done. **REDcode: Open the Wiki** opens REDcode's front page. The wiki sends no header that stops it showing in a frame.
