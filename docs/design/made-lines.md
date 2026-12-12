@@ -58,13 +58,18 @@ A line already in the set with the same id is replaced; a take with new words ge
 
 The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, tested and added to projects** in the Lip Sync tab, then triggered by **REDnode's play call**, **EDGEdirector's timeline** or **EDGEquest's events**, with ways to **fine-tune the lips**, Audio2Face among them, inside the tools.
 
+**Try in Game, from the REDnode session (2026-12-12, proposed to the owner, not agreed):** REDnode 0.92.3's `scenes.play(fact, { people, timeoutMs })` starts a scene a mod already has, and takes no set, clip or id. Try in Game needs one more REDnode call, proposed as `world.speak(person, { set, setFile, clip, stringId, seconds })`. REDnode writes the speaking scene itself into a slot it ships, lists the set in it, swaps both in through REDswap (a swapped scene and a swapped set are read again live, about 110 ms) and starts it. The catch is the registration: the game most likely reads voice-over maps and subtitles only at its start, so a new id probably needs a restart before its voice and lips play (unverified for ArchiveXL's merge). So W3 has two paths:
+
+- **Registered at the next start** (sure): Add to Project writes the line and its registration; after the game restarts, `world.speak` or a scene plays it.
+- **Try now** (after a REDnode spike with the owner): a few try ids registered once in REDnode's own `.xl`, each with a fixed `.wem` path. Try in Game swaps the line into a try id's `.wem`, set and scene, and REDnode shows the subtitle itself. Unverified: whether a swapped `.wem` plays its new audio, and whether an archive holding a `.wem` swaps on 2.51.
+
 | Need | In this plan | Stage |
 |---|---|---|
 | Made | The call; Speak in the tab over it | W1, W3 |
 | Viewed | The tab shows a made line as it shows a game line (L1); made lines listed with the game's, each take a button | W3 |
-| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's play call. Not in draft 0.1 | W3, with REDnode's call |
+| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's `world.speak` (proposed), on the two paths above. Not in draft 0.1 | W3, with REDnode's call |
 | Added to projects | The call writes the set, the record, the `.wem` and, for REDcode's own ids, the registration | W1, W2 |
-| REDnode's play call | REDcode's answer gives what it plays (set, clip, id). What the call takes is asked of the REDnode session | W1 |
+| REDnode's play call | REDcode's answer has what `world.speak` takes: `set`, `setFile`, `clip`, `stringId`, `seconds`. No `.wem` or text: the game finds both by the id | W1 |
 | EDGEdirector's timeline | The record (decision 4) is what TL6 and EDGEdirector read ([#4](https://github.com/Edgemodders/EDGEdirector/issues/4)) | W1 |
 | EDGEquest's events | The call with EDGEquest's own id ([#12](https://github.com/Edgemodders/EDGEquest/issues/12)) | W1 |
 | Fine-tune | Curves edited in the tab (drag, scale a stretch, smooth), kept as steps over the made clip, as the Animation Editor keeps its steps | W5 |
