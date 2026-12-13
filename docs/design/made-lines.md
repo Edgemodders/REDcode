@@ -63,7 +63,7 @@ The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, 
 - **Registered at the next start:** Add to Project writes the line and its registration; after the game restarts, a scene plays it by its own id.
 - **Try now:** REDnode's speaking slots, ids registered once at the game's start, each with a fixed `.wem` path. Try in Game swaps the line's clip and `.wem` into a slot and plays it.
 
-**`world.speak`, built in REDnode 0.92.4 (df50e82, 2026-12-12, at the owner's word; offline check 18 of 18, not yet run in the game):**
+**`world.speak`, built in REDnode 0.92.4 (df50e82, 2026-12-12, at the owner's word; offline check 18 of 18). Passed in the game on 2026-12-13** (REDnode 0.93.0, Speak spike 0.4.7, game 2.51, the REDnode session): a spawned Angie said and mouthed a made line twice, REDcode's clip from V's take renamed into REDnode's speaking slots. So a clip REDcode writes plays through `world.speak` on any person REDnode spawns (REDnode's `docs/world.md`, "world.speak: results").
 
 | Call | What it does |
 |---|---|
@@ -90,7 +90,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 |---|---|---|
 | Made | The call; Speak in the tab over it | W1, W3 |
 | Viewed | The tab shows a made line as it shows a game line (L1); made lines listed with the game's, each take a button | W3 |
-| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's `world.speak` (built in REDnode 0.92.4), on the two paths above. Not in draft 0.1 | W3 |
+| Tested | **Try in Game**: the line spoken by a person in the running game through REDnode's `world.speak` (built in REDnode 0.92.4, passed in the game in 0.93.0), on the two paths above. Not in draft 0.1 | W3 |
 | Added to projects | The call writes the set, the record, the `.wem` and, for REDcode's own ids, the registration | W1, W2 |
 | REDnode's play call | REDcode's answer has what `world.speak` takes: `setFile` as its `set`, `clip`, `seconds`. Its `wem` comes from W2 (or a `.wem` EDGEwave already made); the subtitle is the slot's "…" | W1, W2 |
 | EDGEdirector's timeline | The record (decision 4) is what TL6 and EDGEdirector read ([#4](https://github.com/Edgemodders/EDGEdirector/issues/4)) | W1 |
@@ -111,7 +111,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | P-line | The probe's set spoken in the game, in REDnode's test scene | **Passed 2026-12-12** on a registered line's id (the REDnode session). A clip timed to that registered take, from `align.mjs`, handed over for the owner's look the same day |
 | W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | **Built 2026-12-12**, checked against the game by script and through an MCP client ([as built](#w1-as-built)); not yet heard in the game |
 | W2 | The `.wem` through EDGEwave | After EDGEwave's answer ([#17](https://github.com/Edgemodders/EDGEwave/issues/17)) |
-| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game | After W1; Try in Game over REDnode 0.92.4's `world.speak`, with a `.wem` from W2 |
+| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game **Next** (the owner's order of 2026-12-13: W3, then Remove in the sector view, then the world index W2). Try in Game over REDnode 0.93.0's `world.speak` (passed in the game), with a `.wem` from W2 or one EDGEwave's Voice Lines made |
 | W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | After W3 |
 | W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
 
