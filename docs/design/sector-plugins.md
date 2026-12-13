@@ -89,7 +89,7 @@ Items are added, changed and removed in batches. Meshes are drawn instanced, as 
 
 Each stage ships with a test extension under `tools/test-extensions`, as the open contract's Opens Test does.
 
-## Remove in the sector view (asked 2026-12-13, proposed, not agreed)
+## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
 
 The owner asked through EDGEweb on 2026-12-13 for a **Remove** in the sector view, after EDGEbuilder's "Remove anything" ([R0, R1](https://edgemodders.github.io/EDGEbuilder/world-objects.html#remove-anything-r0-r1), agreed the same day). The aim is to take the game's own things out of the world with the game closed. Remove writes no sector: the removal goes into an EDGEbuilder scene's world edits, which EDGEbuilder bakes through ArchiveXL. The removed things are drawn ghosted in the view.
 
@@ -98,16 +98,36 @@ The owner asked through EDGEweb on 2026-12-13 for a **Remove** in the sector vie
 | Part | Owner | What |
 |---|---|---|
 | Ghost and hide by entry | REDcode (P2's part) | The view ghosts the sector's nodes, by entry and, for an instanced entry, by copy, from a list a tool hands over; a switch shows them hidden instead. Looks only, as P2 says |
-| Remove and Restore | REDcode (P4's part) | Buttons in the picked panel and on the selection list. They are offered only when EDGEbuilder is installed, and only for kinds EDGEbuilder's R1 accepts; others say why |
-| The removals | EDGEbuilder | A call from another extension: add or drop removals in a scene, list a sector's removals, and say when they change. The answer says which were refused and why (R1's rules) |
-| The bake | EDGEbuilder | Its own bake with the game closed. The view's line says the removals take effect once baked, with a link to EDGEbuilder's command |
+| Remove and Restore | REDcode (P4's part) | Buttons in the picked panel and on the selection list, per entry and per copy of an instanced entry. They are offered only when EDGEbuilder is installed, and only for kinds EDGEbuilder's R1 accepts; others say why |
+| The removals | EDGEbuilder | Its command line, proposed by EDGEbuilder: `removals list\|add\|drop --scene <file> --sector <path> --entry <n> [--copy <n>] --json`, answering with what was refused and why (R1's rules). REDcode watches the scene file for changes |
+| The scene | The modder | The one the modder picks. With none, a scene in the open project's `source/scenes` named for the project's removals; with several, the last one used (EDGEbuilder's proposal) |
+| The bake | EDGEbuilder | Its own bake with the game closed, which exists: `cli.mjs bake <scene> --project <dir> [--pack]`. The view's line says the removals take effect once baked, with a Bake button that runs it |
 
-It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers. It does not need the world index. Undo is one each: Restore, or EDGEbuilder's own history for the scene. A project that also replaces the same game sector can break ArchiveXL's removals (`expectedNodes`), so the view warns, as Sector Tools does.
+**EDGEbuilder's answers (2026-12-13, through EDGEweb; its view, not agreed):**
+- EDGEbuilder has no VS Code extension. Its world edits live in the scene file (format 3 `worldEdits`, `docs/schema/scene-3.schema.json` in EDGEbuilder).
+- **One copy can be removed.** R0 read from ArchiveXL's source that a node deletion can carry `instanceDeletions` with `expectedInstances`, for both instanced kinds. EDGEbuilder's bake does so once REDbridge writes it, after R0's half in the game confirms it.
+- **Static collision** is one shared cooked collision node per sector, whose entries hold up to 64 actors each; ArchiveXL can delete single actors (`actorDeletions` with `expectedActors`). Most props have no collision kept apart.
+- **From far away:** far levels (1 to 6) draw the street with merged proxy meshes, so a removed thing may still show from a distance. EDGEbuilder's panel says so, and REDcode's should too.
 
-For the owner:
-- Whether this slice comes before the rest of the contract.
-- Where it goes among REDcode's next work: the world index W2 and Made lines W3.
-- Whether removed things show ghosted or hidden by default. Recommended: ghosted, so they can be picked to Restore.
+**A command line in place of an extension's API works for REDcode.** It is how REDcode already uses EDGEbuilder's ArchiveXL side: by files and commands, never by EDGEbuilder's code inside REDcode.
+- **Finding it:** EDGEbuilder's installed REDnode app carries `cli.mjs` at `<game>\red4ext\plugins\REDnode\apps\edgebuilder\cli.mjs` (seen on this PC on 2026-12-13), and REDcode knows the game folder.
+- **Running it:** `cli.mjs` uses only Node's own modules, so REDcode can run it with VS Code's own Node (`ELECTRON_RUN_AS_NODE`), as the script runner does. A modder needs no Node of their own.
+- **What REDcode needs from EDGEbuilder:**
+  - a version in each `--json` answer, so REDcode can tell when the `removals` command is missing and say to update EDGEbuilder;
+  - the R1 rules in `list`'s answer (the kinds it accepts), so the buttons can be offered or refused before a click.
+- **Unverified:** whether `bake` starts a REDbridge of its own beside REDcode's, and whether that matters.
+
+It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers, and on REDbridge writing `instanceDeletions` and `actorDeletions` for per-copy removal (a request EDGEbuilder files after R0's half in the game). It does not need the world index. Undo is one each: Restore, or EDGEbuilder's own history for the scene. If the same scene is open in EDGEbuilder in the game, a change to the file under it is R1's to reload. A project that also replaces the same game sector can break ArchiveXL's removals (`expectedNodes`), so the view warns, as Sector Tools does.
+
+**Agreed by the owner on 2026-12-13** (through EDGEweb, all three recommendations):
+
+| # | Question | Agreed |
+|---|---|---|
+| 1 | Before the rest of the contract? | **Yes**, the slice first |
+| 2 | Order | **Made lines W3, then this slice when EDGEbuilder's R1 lands, then the world index W2** |
+| 3 | Removed things by default | **Ghosted**, so they can be picked to Restore |
+
+Still to agree, with EDGEbuilder and then the owner: the call between the two tools (the command line and a watched scene file, above) and which scene a removal goes into. Asked on EDGEbuilder in a request issue.
 
 ## Not in this design
 
