@@ -127,7 +127,7 @@ It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers, and
 | 2 | Order | **Made lines W3, then this slice when EDGEbuilder's R1 lands, then the world index W2** |
 | 3 | Removed things by default | **Ghosted**, so they can be picked to Restore |
 
-Still to agree, with EDGEbuilder and then the owner: the call between the two tools (the command line and a watched scene file, above) and which scene a removal goes into. Asked on EDGEbuilder in a request issue.
+Still to agree, with EDGEbuilder and then the owner: the call between the two tools (the command line and a watched scene file, above) and which scene a removal goes into. Asked on EDGEbuilder in [EDGEbuilder #15](https://github.com/Edgemodders/EDGEbuilder/issues/15).
 
 ## Not in this design
 
