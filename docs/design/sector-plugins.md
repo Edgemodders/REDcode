@@ -89,6 +89,26 @@ Items are added, changed and removed in batches. Meshes are drawn instanced, as 
 
 Each stage ships with a test extension under `tools/test-extensions`, as the open contract's Opens Test does.
 
+## Remove in the sector view (asked 2026-12-13, proposed, not agreed)
+
+The owner asked through EDGEweb on 2026-12-13 for a **Remove** in the sector view, after EDGEbuilder's "Remove anything" ([R0, R1](https://edgemodders.github.io/EDGEbuilder/world-objects.html#remove-anything-r0-r1), agreed the same day). The aim is to take the game's own things out of the world with the game closed. Remove writes no sector: the removal goes into an EDGEbuilder scene's world edits, which EDGEbuilder bakes through ArchiveXL. The removed things are drawn ghosted in the view.
+
+**Proposed: a thin slice, ahead of the rest of P1 to P5.** It is the part of P2 and P4 that Remove needs, built inside the agreed contract, so nothing is thrown away later:
+
+| Part | Owner | What |
+|---|---|---|
+| Ghost and hide by entry | REDcode (P2's part) | The view ghosts the sector's nodes, by entry and, for an instanced entry, by copy, from a list a tool hands over; a switch shows them hidden instead. Looks only, as P2 says |
+| Remove and Restore | REDcode (P4's part) | Buttons in the picked panel and on the selection list. They are offered only when EDGEbuilder is installed, and only for kinds EDGEbuilder's R1 accepts; others say why |
+| The removals | EDGEbuilder | A call from another extension: add or drop removals in a scene, list a sector's removals, and say when they change. The answer says which were refused and why (R1's rules) |
+| The bake | EDGEbuilder | Its own bake with the game closed. The view's line says the removals take effect once baked, with a link to EDGEbuilder's command |
+
+It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers. It does not need the world index. Undo is one each: Restore, or EDGEbuilder's own history for the scene. A project that also replaces the same game sector can break ArchiveXL's removals (`expectedNodes`), so the view warns, as Sector Tools does.
+
+For the owner:
+- Whether this slice comes before the rest of the contract.
+- Where it goes among REDcode's next work: the world index W2 and Made lines W3.
+- Whether removed things show ghosted or hidden by default. Recommended: ghosted, so they can be picked to Restore.
+
 ## Not in this design
 
 - A tool's code in the view's page.
