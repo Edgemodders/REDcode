@@ -13,7 +13,7 @@
 // No Node imports, so a page can use it.
 
 import { add, qaxis, qconj, qmul, qnorm, qrot, sub, len, skeletonOf, worldAt, type Frames, type Skeleton, type V } from "./pose";
-import { cameraPoseAt, type CameraPlan, type CamPose } from "./camera";
+import { cameraPoseAt, clipCameraPlace, shownCameraPlace, type CameraPlan, type CamPose } from "./camera";
 
 export interface ControlRule {
   bone: string;
@@ -197,6 +197,9 @@ export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skele
           lr = rule.rot ? qnorm(qmul(qconj(pr), qnorm(qmul(wr.get(rule.rot)!, rule.r!)))) : [...rule.heldRot];
           lp = rule.pos ? qrot(qconj(pr), sub(add(wp.get(rule.pos)!, qrot(wr.get(rule.pos)!, rule.p!)), pp)) : [...rule.heldPos];
         }
+        // The camera group is worked out where the game shows it (camera.ts, CameraPivot): a place read from a clip
+        // (its own, or the held one) is moved there first, and every place is written back as the game reads it below.
+        if (n === CameraGroup && (own || !rule.pos)) lp = shownCameraPlace(lr, lp);
         if (n === CameraGroup && camera && hv) {
           made[i] = { r: lr, p: lp };
           const hr = wr.get("Head");
@@ -244,6 +247,12 @@ export function applyControlRig(f: Frames, rig: ControlRig, sk: Skeleton = skele
       rg[i] = pose.r;
       pg[i] = pose.p;
     }
+  }
+  // Back to the clip's place for the camera group: the game turns it about CameraPivot, not its origin.
+  if (rules.has(CameraGroup) && rot.has(CameraGroup) && pos.has(CameraGroup)) {
+    const rg = rot.get(CameraGroup)!;
+    const pg = pos.get(CameraGroup)!;
+    for (let i = 0; i < f.count; i++) pg[i] = clipCameraPlace(rg[i], pg[i]);
   }
   const keyed = [...f.keyed];
   const have = new Set(keyed);

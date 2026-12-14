@@ -16,9 +16,29 @@ import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
-import { cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose } from "../../../packages/anim-core/src/camera";
+import { cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose, shownCameraPlace } from "../../../packages/anim-core/src/camera";
 import { applyControlRig, type HeadView } from "../../../packages/anim-core/src/controls";
 import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
+
+/**
+ * A clip's camera group (V's first person camera) moved to where the game shows it: the game turns the group about a
+ * point 20 cm ahead of it, not its origin (anim-core's CameraPivot, the camera composition probe of 2026-12-14). So
+ * Eyes, the eye camera's box and the view follow what the game shows. Clips with no camera group are left as they are.
+ */
+function asGameShowsCamera(clip: THREE.AnimationClip): THREE.AnimationClip {
+  const node = THREE.PropertyBinding.sanitizeNodeName("Torso_fppCamera_Control_GRP");
+  const place = clip.tracks.find((t) => t.name === `${node}.position`);
+  const turn = clip.tracks.find((t) => t.name === `${node}.quaternion`);
+  // A still group (no turn track) keeps the turn it rests at; V's own clips rest it unturned, so nothing moves.
+  if (!place || !turn) return clip;
+  const at = turn.createInterpolant();
+  for (let i = 0; i < place.times.length; i++) {
+    const r = Array.from(at.evaluate(place.times[i]) as ArrayLike<number>);
+    const p = [place.values[i * 3], place.values[i * 3 + 1], place.values[i * 3 + 2]];
+    place.values.set(shownCameraPlace(r, p), i * 3);
+  }
+  return clip;
+}
 
 /**
  * A body's .glb, and its parts: more meshes skinned on the same rigs (V's arms, which the game keeps in a mesh of
@@ -1422,7 +1442,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       if (pos) tracks.push(new THREE.VectorKeyframeTrack(`${node}.position`, times, pos.flat()));
     }
     const duration = (f.count - 1) / f.fps;
-    const clip = new THREE.AnimationClip(`${f.name} (timeline)`, duration, tracks);
+    const clip = asGameShowsCamera(new THREE.AnimationClip(`${f.name} (timeline)`, duration, tracks));
     action?.stop();
     if (previewClip) mixer.uncacheClip(previewClip);
     previewClip = clip;
@@ -2311,6 +2331,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         const parsed = await loader.parseAsync(await source.clip(index, rootMotion), "");
         clip = parsed.animations[0];
         if (!clip) throw new Error("the export holds no keys for it");
+        asGameShowsCamera(clip);
         // The file's length, not the last key's time: a still channel has one key, at any time.
         if (a.duration > 0) clip.duration = a.duration;
       } catch (e) {
@@ -2543,6 +2564,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     scene.add(memberLines);
     const clip = (await loader.parseAsync(data.clip, "")).animations[0];
     if (!clip) throw new Error(`${setMembers[index]?.role}: the export holds no keys for it`);
+    asGameShowsCamera(clip);
     const memberMixer = new THREE.AnimationMixer(memberRoot);
     const memberAction = memberMixer.clipAction(clip);
     memberAction.setLoop(THREE.LoopOnce, 1);

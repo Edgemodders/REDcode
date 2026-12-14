@@ -69,6 +69,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A Camera track that turns V's view, such as a look down at a phone, now puts V's eye in the game where Eyes shows it. Before, the game turned the camera about a different point, so the eye ended up about 15 cm higher and further forward than in REDcode. Apply a clip again to fix one made before this change: until then, Eyes shows it as the game does.
 - A clip made or edited with a newer REDcode now opens with a message naming the steps this version doesn't know, and asking you to update REDcode. Before, the animation view stopped with "Cannot read properties of undefined".
 - A blend placed where two animation blocks meet on the timeline now smooths the join. Before, the cut showed through it.
 - A block's name on the timeline stays inside the block and shortens to fit, instead of running over the blocks beside it.

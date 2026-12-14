@@ -45,7 +45,20 @@ try {
   const follow = await run({ step: "view", follow: true });
   const look = await run({ step: "view", follow: true, keys: [{ at: 0, pitch: 0 }, { at: 4 * u, pitch: -60 }] });
   const sk = core.skeletonOf(off.json.nodes);
-  const at = (f, i) => core.worldAt(f, sk, i);
+  // Measured where the game shows the camera group: it turns it about a point 20 cm ahead (camera.ts, CameraPivot), and
+  // anim-core writes the group's place so that the game shows it where it was worked out.
+  const shownCache = new WeakMap();
+  const shown = (f) => {
+    if (shownCache.has(f)) return shownCache.get(f);
+    const rg = f.rot.get(G);
+    const pg = f.pos.get(G);
+    const pos = new Map(f.pos);
+    if (rg && pg) pos.set(G, pg.map((p, i) => core.shownCameraPlace(rg[i], p)));
+    const s = { ...f, pos };
+    shownCache.set(f, s);
+    return s;
+  };
+  const at = (f, i) => core.worldAt(shown(f), sk, i);
   // Held: the group keeps its place under the chest; following: under the head.
   let headSpread = 0;
   let chestSpreadFollow = 0;

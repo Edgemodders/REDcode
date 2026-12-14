@@ -1504,7 +1504,17 @@ The comparison is the camera group and eye relative to V's chest, which hold ste
 - **What the game does:** the clip's place keys (K1's forward, K4's up) come through exactly, and the turn comes through as keyed (K2's look 57.8° down, K0's 12.8° plus 45°). But the game turns the camera group about a point **20 cm in front of the group's own place** (the chest's +Z: −0.34, −0.01, 20.00 cm), not about the group's origin: it writes `t + (I − R) p`. That one rule gives all five readings to 0.00 cm (a least-squares fit of `p` over the five; the x part is weakly fixed, since every turn here is about x).
 - **Why REDcode's eye is off:** REDcode turns the group about the eye (`lookTurn` in `controls.ts`, the eye 13 cm ahead), and the game then turns it again about its own 20 cm point. With no turn in the clip only the game's own 8.7° moves it (about 1 cm). With K2's 45° the eye lands 16.5 cm off, as C8 and C-R4 found (15 cm).
 - **The game's extra 8.7° down** is in every reading, the same with the mouse untouched. Whether it is the player's look pitch or a fixed part of the game's first-person camera is unverified; it is turned about the same point.
-- **The fix, next:** Apply writes the group's place as the game reads it (`t − (I − R) p`), and Eyes and the box read a clip's group the game's way (`t + (I − R) p`), with `p` 20 cm ahead. Then C-R4 and C-R6 in the game.
+- **The fix, built the same day** ([design](design/animation-timeline.html), the Camera track, "Where the game turns the camera"): Apply writes the group's place as the game reads it (`t − (I − R) p`), and the animation view reads a clip's group the game's way (`t + (I − R) p`), with `p` 20 cm ahead (`CameraPivot` in anim-core's `camera.ts`).
+  - Checked: `check:view` passes all its checks with the eye measured as the game shows it (a 60° turn leaves the eye where it was, 0.00 mm; 0.2 m forward moves it 0.200 m along the new look). `check:timeline`, `check:draft`, `check:exit`, `check:events`, `check-v` and the extension's unit checks (103) pass. The type checks and the build pass. Not run in VS Code or the game.
+  - Found while checking, not from this change (the same two fail on the code before it): anim-core's `check.mjs` on Probe D's project fails two byte-for-byte comparisons (`probe_d.anims`, `generic_male_average__stand__2h_on_sides__01.anims`) on REDbridge 0.24.0, NPC sets with no camera group. Unverified whether REDbridge 0.24.0 writes them differently or the check's copies are stale.
+
+By hand (the owner; REDcode reloaded on main, PhoneProbe open):
+
+| Step | Do | Expected |
+|---|---|---|
+| CP1 | `phone_ws_v`, Eyes, the time marker at 3.0 s | **Look:** the view as the game showed it in C8, closer in on the phone than Eyes showed before (the clip was applied before the fix, and Eyes now shows it the game's way). Question: "Eyes at 3.0 s now looks like the game's view of 2026-12-07, closer in on the phone. Right?" |
+| CP2 | Apply `phone_ws_v` again (any small change, such as a camera key nudged and keyed back, or ask Claude to apply it by script), then **Make Exit Clip Again** when the notice offers it | Eyes at 3.0 s goes back to the view you keyed in the Camera track |
+| CP3 | In the game (EDGEanim, V, feminine), play `phone_ws_v`, pause at the hold, and take a picture; the same moment in Eyes | **Look:** "The game's view matches Eyes: the phone in the same place and size. Right?" (this is C-R4) |
 
 ## V's view (PS4)
 

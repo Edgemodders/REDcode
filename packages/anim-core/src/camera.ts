@@ -9,9 +9,23 @@
 // camera is as the clip made it: held on the chest (V's control rig). The camera is the group
 // Torso_fppCamera_Control_GRP, whose Aim and Target joints are held under it; a look turns it about the eye.
 // No Node imports: the page's Eyes view runs the same.
-import { add, lerp, qrot, slerp, type V } from "./pose";
+import { add, lerp, qrot, slerp, sub, type V } from "./pose";
 import { lookTurn, type HeadView } from "./controls";
 import type { MoveKey, TimelineStep, Transition } from "./timeline";
+
+/**
+ * Where the game turns V's camera group: about a point 20 cm along its parent's (Torso_Chest_Control_GRP's) +Y in the
+ * export's axes (the game's +Z), not about the group's own origin. Measured by the camera composition probe in the
+ * game (2026-12-14, REDcode docs/testing.md): the game shows a clip's group at `t + (I − R) p`, which fits all five
+ * probe clips to 0.00 cm. Before this, a look turned about the eye in REDcode moved the eye about 16 cm in the game.
+ */
+export const CameraPivot: V = [0, 0.2, 0];
+
+/** The camera group's place as the game shows it, from its place in a clip (local turn r, local place p). */
+export const shownCameraPlace = (r: V, p: V): V => add(p, sub(CameraPivot, qrot(r, CameraPivot)));
+
+/** The camera group's place to write in a clip, so that the game shows it at p (local turn r). */
+export const clipCameraPlace = (r: V, p: V): V => sub(p, sub(CameraPivot, qrot(r, CameraPivot)));
 
 type Move = Extract<TimelineStep, { step: "move" }>;
 type Blend = Extract<TimelineStep, { step: "blend" }>;
