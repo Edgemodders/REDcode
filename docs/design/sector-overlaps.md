@@ -259,6 +259,15 @@ The most common classes in the sample:
 | The first layout | 1,186 MB, with both indexes and every point in the R-tree |
 | `findThings` over 268 m round `exterior_-22_7_0_0` | 19,182 things from 84 sectors in 89 ms |
 
+**The four failed sectors** (the REDbridge session, 2026-12-13): REDbridge #29 and #30 are built on REDbridge's main, not released.
+- `sector.nodes` now reads all four, with warnings. Three leave one device skill-check property empty. One leaves out its occluder copies.
+- A scan of all 26,385 sectors dropped nothing else.
+- Once a REDbridge with them is released and is REDcode's minimum, a rebuilt index has every sector.
+- An index built before then keeps the four out until **Rebuild World Index**.
+- Not yet tried with REDcode's build.
+
+**Sector entries are renumbered by game patches** (the same session, against game 2.51's files): `exterior_-22_19_1_0` went from 853 to 895 entries, and only 21 kept their index. The index already goes by the game's build (`world-index\<build>`), so a patch makes a new index rather than one that points at the wrong entries.
+
 ### Building it: asked first, with progress
 
 The index is built on the modder's PC, once per game build.

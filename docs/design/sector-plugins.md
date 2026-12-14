@@ -115,7 +115,18 @@ The owner asked through EDGEweb on 2026-12-13 for a **Remove** in the sector vie
 - **What REDcode needs from EDGEbuilder:**
   - a version in each `--json` answer, so REDcode can tell when the `removals` command is missing and say to update EDGEbuilder;
   - the R1 rules in `list`'s answer (the kinds it accepts), so the buttons can be offered or refused before a click.
-- **Unverified:** whether `bake` starts a REDbridge of its own beside REDcode's, and whether that matters.
+- **`bake` and REDbridge** (EDGEbuilder's answer on #15): `bake` starts a REDbridge of its own and stops it when done. REDcode passes its own with `--bridge`, so both are the same version. R1's test checks a bake while REDcode's REDbridge runs.
+
+**An entry's number does not survive a game patch** (checked by the REDbridge session against the game's files, 2026-12-13): game 2.51 renumbered some sectors.
+- In `exterior_-22_19_1_0` the node-data entries went from 853 to 895.
+- V's door moved from entry 288 to 238.
+- Only 21 entries kept their index.
+
+So a removal kept as a sector and an entry number points at the wrong thing after such a patch. EDGEbuilder has the same note. `add` already keeps the node's kind, place and proxy. On REDcode's side:
+- the view ghosts a listed removal only where the entry still matches what the removal recorded;
+- where it does not match, the view says the removal needs finding again, and does not ghost whatever now has that number.
+
+ArchiveXL's `expectedNodes` should make the game skip deletions in a sector whose node count changed, so the game itself would not delete the wrong thing. That is unverified here.
 
 It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers, and on REDbridge writing `instanceDeletions` and `actorDeletions` for per-copy removal (a request EDGEbuilder files after R0's half in the game). It does not need the world index. Undo is one each: Restore, or EDGEbuilder's own history for the scene. If the same scene is open in EDGEbuilder in the game, a change to the file under it is R1's to reload. A project that also replaces the same game sector can break ArchiveXL's removals (`expectedNodes`), so the view warns, as Sector Tools does.
 
@@ -127,7 +138,13 @@ It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers, and
 | 2 | Order | **Made lines W3, then this slice when EDGEbuilder's R1 lands, then the world index W2** |
 | 3 | Removed things by default | **Ghosted**, so they can be picked to Restore |
 
-Still to agree, with EDGEbuilder and then the owner: the call between the two tools (the command line and a watched scene file, above) and which scene a removal goes into. Asked on EDGEbuilder in [EDGEbuilder #15](https://github.com/Edgemodders/EDGEbuilder/issues/15).
+**EDGEbuilder agreed the shape on [#15](https://github.com/Edgemodders/EDGEbuilder/issues/15) (2026-12-14), to be built with its R1.** The owner sees it and the default scene on EDGEweb's page as EB12.
+- **The answers:** `add` and `drop` answer `{ edgebuilder, command, ok, done, refused: [{ sector, entry, copy?, code, why }] }`. Exit codes: 0 done, 1 refused, 2 usage. A missing `removals` command is a usage error with exit 2, which together with the version tells REDcode that EDGEbuilder is too old.
+- **R1's rules:** `list` adds `kinds: [{ kind, remove, why?, far: "gone" | "stays" }]` and `perCopy`.
+- **One copy:** until the bake writes `instanceDeletions`, `add --copy` is refused with `per-copy-not-yet`.
+- **The scene:** chosen in REDcode, with the default `<project>/source/scenes/removals.scene.json` (scene "Removals"), made by `add` when missing. REDcode remembers the last scene used for each project.
+- **Writes:** the CLI writes the scene whole, through a temporary file and a rename. Until R1, REDcode writes no scene that EDGEbuilder has open in the game (`scenesEditing`).
+- **A replaced sector:** `bake` warns with `sector-replaced`.
 
 ## Not in this design
 
