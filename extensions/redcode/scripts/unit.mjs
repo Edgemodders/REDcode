@@ -919,7 +919,13 @@ await check("redcode service: every window's project, the last focused first; a 
     assert.equal(globalThis.__display.confirmed, 1, "both values, one confirm");
     await assert.rejects(rs.requestDisplay({ resolution: "1000x700" }, 6000), /does not list the resolution 1000x700/);
     assert.equal((await svc.display()).resolution, "1920x1080", "a size the game does not list changes nothing");
-    assert.equal(manifest.version, "0.4.1");
+    assert.equal(manifest.version, "0.5.0");
+    // Try in Game (made lines W3): the stand-in REDnode has no world, as one older than world.speak, so the package
+    // still loads and only the speak request says what it needs. (The setup, restart and speak answers are checked
+    // against a stand-in world by a scratch script; docs/testing.md, Made lines W3.)
+    const madeSet = path.join(tmp, "set.anims");
+    fs.writeFileSync(madeSet, "x");
+    await assert.rejects(rs.requestSpeak({ set: madeSet, clip: "f_ABC", wem: madeSet, seconds: 1 }), /needs REDnode 0\.93\.0 or later/);
 
     // V's place for REDcode: Open Sector Here, through place-request.json (docs/design/sector-layers.md, L4).
     assert.deepEqual(await rs.requestPlace(6000).then((p) => [p.position, p.forward]), [[-1350.5, 470.25, 12], [0, 1, 0]]);

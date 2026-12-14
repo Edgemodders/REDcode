@@ -8,6 +8,7 @@ import * as vscode from "vscode";
 import { callOf, lineOfVoice, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, writeLine, type BridgeCall, type LipsyncPlace, type WriteLineRequest, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { BridgeClient } from "./bridgeClient";
 import { openLipSync, restoreLipSync, type LipSyncAt, type LipSyncHost, type SpokenLine } from "./lipsyncTab";
+import { requestSpeak } from "./rednodeService";
 
 export interface LipSyncDeps {
   /** REDcode's REDbridge; throws in plain words when it is not running. */
@@ -80,7 +81,56 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
 
   // One call function for the tab's life and the core's lists, on whichever bridge runs now.
   const call: BridgeCall = (method, params) => callOf(deps.bridge())(method, params);
+  // EDGEwave keeps a take as <name>.wav and <name>.timings.json; one answered without the file gets it here.
+  const takeFileOf = (spoken: SpokenLine, text: string): string => {
+    const own = spoken.wav.replace(/\.wav$/i, ".timings.json");
+    if (fs.existsSync(own)) return own;
+    const dir = path.join(cacheDir, "takes");
+    fs.mkdirSync(dir, { recursive: true });
+    const name = path.basename(spoken.wav, path.extname(spoken.wav));
+    fs.copyFileSync(spoken.wav, path.join(dir, `${name}.wav`));
+    const file = path.join(dir, `${name}.timings.json`);
+    fs.writeFileSync(file, JSON.stringify({ text, timings: spoken.timings }));
+    return file;
+  };
+  // The .wem picked for a line this session, by its clip: EDGEwave makes none from a take yet (#17, W2).
+  const wems = new Map<string, string>();
   const host: LipSyncHost = {
+    projectDir: deps.projectDir,
+    addLine: ({ spoken, text, speaker }) => lipSync.makeLine({ take: takeFileOf(spoken, text), speaker }),
+    async tryLine(line) {
+      let wem = line.wem?.gamePath ? path.join(deps.projectDir() ?? "", "source", "archive", ...line.wem.gamePath.split("\\")) : wems.get(line.clip);
+      if (!wem || !fs.existsSync(wem)) {
+        const pick = await vscode.window.showInformationMessage(
+          "Try in Game needs the line's voice as a .wem, which the game plays. EDGEwave does not make one from a take yet. Pick a .wem of the same take, such as one EDGEwave's Voice Lines made for a quest.",
+          "Pick a .wem",
+        );
+        if (pick !== "Pick a .wem") return { text: "Not tried: no .wem." };
+        const files = await vscode.window.showOpenDialog({ title: `Try in Game: the voice of ${line.clip}`, filters: { "Wwise audio": ["wem"] }, canSelectMany: false, defaultUri: deps.projectDir() ? vscode.Uri.file(deps.projectDir()!) : undefined });
+        if (!files?.[0]) return { text: "Not tried: no .wem." };
+        wem = files[0].fsPath;
+        wems.set(line.clip, wem);
+      }
+      const said = { set: line.setFile, clip: line.clip, wem, seconds: line.seconds };
+      let answer = await requestSpeak(said);
+      if (!answer) return { text: "Nothing in the game answered. Start the game with REDnode, load a save, and check that REDnode's Mod Manager lists REDcode 0.5.0 or later (REDcode puts it there when the game folder is set).", bad: true };
+      if ("needsSetup" in answer) {
+        const pick = await vscode.window.showInformationMessage(
+          "REDnode's speaking slots are not installed in the game. Install them now? They are a few line ids the game reads at its start, so the game must restart once after.",
+          "Install Slots",
+        );
+        if (pick !== "Install Slots") return { text: "Not tried: REDnode's speaking slots are not installed." };
+        answer = await requestSpeak(said, true);
+        if (!answer) return { text: "Nothing in the game answered the setup.", bad: true };
+      }
+      if ("setup" in answer) return { text: `REDnode's speaking slots are installed (${answer.slots}). Quit and start the game again, load a save, then Try in Game.` };
+      if ("restart" in answer) return { text: "The speaking slots were installed in this run of the game: quit and start the game again, load a save, then Try in Game.", bad: true };
+      if ("said" in answer) {
+        const s = answer.said;
+        return { text: `Said in the game by a stand-in in front of V (slot ${s.slot}, swapped in ${s.swapMs} ms${s.ended ? `, ${(s.ms / 1000).toFixed(1)} s` : ", no end heard"}). The subtitle shows "…": a slot's text is fixed at the game's start.` };
+      }
+      return { text: "The game answered something REDcode does not know: update REDcode.", bad: true };
+    },
     log: (line) => deps.log.appendLine(line),
     call,
     sound: deps.sound,
@@ -139,16 +189,7 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
         if (typeof options.text !== "string" || !options.text.trim()) throw new Error("makeLine: give a take (an EDGEwave .timings.json) or text to speak");
         const spoken = await host.speak?.({ text: options.text, character: options.speaker });
         if (!spoken || "reason" in spoken) throw new Error(`makeLine: ${spoken?.reason ?? "EDGEwave makes the voice: install EDGEwave to speak a line."}`);
-        // EDGEwave keeps a take as <name>.wav and <name>.timings.json; one answered without the file gets it here.
-        take = spoken.wav.replace(/\.wav$/i, ".timings.json");
-        if (!fs.existsSync(take)) {
-          const dir = path.join(cacheDir, "takes");
-          fs.mkdirSync(dir, { recursive: true });
-          const name = path.basename(spoken.wav, path.extname(spoken.wav));
-          fs.copyFileSync(spoken.wav, path.join(dir, `${name}.wav`));
-          take = path.join(dir, `${name}.timings.json`);
-          fs.writeFileSync(take, JSON.stringify({ text: options.text, timings: spoken.timings }));
-        }
+        take = takeFileOf(spoken, options.text);
       }
       const { text: _text, take: _take, project: _project, ...rest } = options;
       const written = await writeLine(call, { ...rest, take, project });

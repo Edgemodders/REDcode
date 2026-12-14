@@ -435,7 +435,7 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
     const started = Date.now();
     let triedNow = 0;
     const progress = (sector?: string) => {
-      const mean = triedNow >= 20 ? (Date.now() - started) / triedNow : undefined;
+      const mean = triedNow > 0 && triedNow >= Math.min(20, todo.length) ? (Date.now() - started) / triedNow : undefined;
       o.onProgress?.({ done, total, readNow, failed, things, ...(mean !== undefined ? { msLeft: Math.round(mean * (total - done)) } : {}), ...(sector ? { sector } : {}) });
     };
     progress();

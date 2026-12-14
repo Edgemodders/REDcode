@@ -1,9 +1,10 @@
 {
   "id": "redcode",
   "name": "REDcode",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "author": "Edgemodders",
-  "description": "REDcode's service for other packages and assistants: the WolvenKit project open in REDcode (VS Code), and when it changes; the game's window mode and resolution, for REDcode's game tab; V's place, and openSector, which opens a sector in REDcode at a node. REDcode installs and updates this package; it has no window.",
+  "description": "REDcode's service for other packages and assistants: the WolvenKit project open in REDcode (VS Code), and when it changes; the game's window mode and resolution, for REDcode's game tab; V's place, and openSector, which opens a sector in REDcode at a node; and Try in Game for REDcode's Lip Sync tab, where a stand-in says a made line through REDnode's speaking slots. Asks for the bridge and archives permissions, for Try in Game only. REDcode installs and updates this package; it has no window.",
   "service": "service.mjs",
-  "open": true
+  "open": true,
+  "permissions": ["bridge", "archives"]
 }

@@ -8,7 +8,12 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { api, game, service } from 'rednode';
+import * as rednode from 'rednode';
+
+// By name from the whole module: a REDnode without one of them (an older one, or a stand-in) still loads the
+// package, and only the call that needs it says so.
+const { api, game, service } = rednode;
+const world = rednode.world;
 
 /**
  * @event project-changed {{ name: string, modName: string, file: string, dir: string, archive: string, raw: string, resources: string, packed: string } | null} The project open in REDcode changed, or REDcode closed (null).
@@ -312,3 +317,78 @@ export async function openSector(sector, entry) {
   fs.rmSync(openRequest, { force: true });
   return { opened: false, why: 'No REDcode window answered: open VS Code with REDcode 0.10.18 or later.' };
 }
+
+// ---- Try in Game, for the Lip Sync tab (docs/design/made-lines.md, W3) ----
+// REDcode writes speak-request.json with a made line (its set file, clip, .wem and length); this package says it
+// through REDnode's world.speak (REDnode 0.93.0 or later) on a stand-in it spawns in front of V, then lets her go.
+// world.speakSetup installs REDnode's speaking slots once, into this package's data folder, and the game must
+// restart before they speak: the game reads line ids only at its start. Needs the player's OK for REDbridge and
+// archive swaps in REDnode's Mod Manager (this package's permissions); until then only these calls are refused.
+
+// The stand-in: the person REDnode's slots are made on (world.speakSetup's default, Angie in her meeting scene),
+// who said and mouthed a made line in the game on 2026-12-13. Lips made on any head play on her (TR1).
+const STAND_IN = 'Character.mq306_angie';
+// When this process started: a setup written after it needs a restart. Unverified: that REDnode's process
+// starts with the game (it does on this PC).
+const startedAt = Date.now() - process.uptime() * 1000;
+const speakSetupFile = path.join(dir, 'speak-setup.json');
+
+async function inFront(ahead) {
+  const v = await api.GetPlayer(game.instance);
+  if (!v) throw new Error('No player: load a save first.');
+  const p = await v.GetWorldPosition();
+  const f = await v.GetWorldForward();
+  // world.spawn's yaw: 0 faces +Y; plus 180 so she faces V.
+  return { position: { x: p.X + f.X * ahead, y: p.Y + f.Y * ahead, z: p.Z }, yaw: (Math.atan2(f.Y, f.X) * 180) / Math.PI - 90 + 180 };
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function sayLine(want) {
+  if (typeof world?.speak !== 'function' || typeof world?.speakSetup !== 'function') throw new Error('Try in Game needs REDnode 0.93.0 or later: update REDnode.');
+  const line = want.line ?? {};
+  for (const k of ['set', 'wem']) if (typeof line[k] !== 'string' || !fs.existsSync(line[k])) throw new Error(`Try in Game: no ${k === 'set' ? 'lip sync set' : '.wem'} at ${line[k]}`);
+  if (!(line.seconds > 0)) throw new Error("Try in Game: the line's length is missing.");
+  const said = { set: line.set, clip: line.clip, wem: line.wem, seconds: line.seconds };
+
+  if (want.action === 'setup') {
+    // Every slot starts with this line, as in the game test of 2026-12-13.
+    const r = await world.speakSetup({ slots: 4, line: said });
+    fs.writeFileSync(speakSetupFile, JSON.stringify({ at: new Date().toISOString(), slots: r.slots.length }, null, 1));
+    return { setup: true, slots: r.slots.length };
+  }
+  let setupAt;
+  try {
+    setupAt = Date.parse(JSON.parse(fs.readFileSync(speakSetupFile, 'utf8')).at);
+  } catch {
+    // No setup by this package yet. The slots are this package's (REDnode keeps them in its data folder).
+  }
+  if (!setupAt) return { needsSetup: true };
+  if (setupAt > startedAt) return { restart: true };
+
+  standIn = (await world.spawn({ record: STAND_IN, ...(await inFront(2.5)) })).id;
+  try {
+    // The game's spawner answers later than world.spawn: wait until she is in the world.
+    for (let i = 0; i < 40 && !(await world.entity(standIn).catch(() => null)); i++) await wait(250);
+    await wait(500);
+    try {
+      return { said: await world.speak(standIn, said) };
+    } catch (e) {
+      if (/speakSetup/.test(e.message)) return { needsSetup: true };
+      throw e;
+    }
+  } finally {
+    await world.remove(standIn).catch(() => false);
+    standIn = null;
+  }
+}
+
+// The stand-in being spoken through, followed across a respawn.
+let standIn = null;
+if (typeof world?.onRespawn === 'function') {
+  world.onRespawn((before, after) => {
+    if (standIn && standIn.hash === before.hash) standIn = after;
+  });
+}
+
+answerRequests('speak-request.json', 'speak.json', (want) => sayLine(want));

@@ -175,6 +175,33 @@ export function requestPlace(timeoutMs = 6000): Promise<VPlace | undefined> {
   return askPackage<VPlace>("place-request.json", "place.json", {}, timeoutMs, "The game could not say where V is.");
 }
 
+/** A made line as REDnode's world.speak takes it: files on disk. */
+export interface SpeakLine {
+  set: string;
+  clip: string;
+  wem: string;
+  seconds: number;
+}
+
+/** What the package answers to a speak request (rednode/redcode/service.mjs, Try in Game). */
+export type SpeakAnswer =
+  | { setup: true; slots: number }
+  /** Set up in this game's run: the game must restart before the slots speak. */
+  | { restart: true }
+  /** REDnode's speaking slots are not installed. */
+  | { needsSetup: true }
+  | { said: { slot: number; stringId: string; swapMs: number; ended: boolean; ms: number } };
+
+/**
+ * Asks the package in the running game to say a made line on a stand-in in front of V (docs/design/made-lines.md,
+ * W3), or with `setup` to install REDnode's speaking slots first. Undefined when nothing answers in time: REDnode
+ * is not running, or the game has a package older than 0.5.0. Throws what the game refused.
+ */
+export function requestSpeak(line: SpeakLine, setup = false): Promise<SpeakAnswer | undefined> {
+  // A spawn, a swap, the line and its end: give it the line's length and a minute more.
+  return askPackage<SpeakAnswer>("speak-request.json", "speak.json", { action: setup ? "setup" : "speak", line }, 60000 + line.seconds * 1000, "The game could not say the line.");
+}
+
 /** Writes a request file beside project.json and waits for the package's answer file with the same id. */
 async function askPackage<T>(requestName: string, answerName: string, want: object, timeoutMs: number, refused: string): Promise<T | undefined> {
   const dir = path.dirname(projectStateFile());

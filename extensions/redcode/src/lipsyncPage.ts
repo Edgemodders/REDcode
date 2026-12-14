@@ -54,6 +54,10 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   #versions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; color: var(--dim); font-size: 12px; }
   #versions button { padding: 2px 10px; }
   #versions button.on { color: var(--vscode-button-foreground, #fff); background: var(--vscode-button-background, #0e639c); border-color: transparent; }
+  #lineActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+  #lineNote { font-size: 12px; }
+  #lineNote.bad { color: var(--vscode-errorForeground, #f48771); }
+  .row .new { font-size: 10px; border: 1px solid var(--warm); color: var(--warm); padding: 0 4px; border-radius: 2px; }
   #words { font-size: 18px; line-height: 1.35; }
   #meta { color: var(--dim); font-size: 12px; margin: 4px 0 10px; word-break: break-all; }
   .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
@@ -107,7 +111,7 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
 <main>
   <aside>
     <div class="top"><input type="text" id="filter" placeholder="Find a scene: a quest (mq306), voice sets (vset_) ..." spellcheck="false"></div>
-    <div id="scenes"></div>
+    <div id="scenes"><div id="madeBox" class="scene" hidden></div><div id="gameBox"></div></div>
     <div class="foot"><button class="quiet" id="more" hidden>Show More Scenes</button><span id="status"></span></div>
   </aside>
   <section>
@@ -122,6 +126,11 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
       <div id="words"></div>
       <div id="meta"></div>
       <div id="versions" hidden></div>
+      <div id="lineActions" hidden>
+        <button id="addLine" title="Writes this take into the open project as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle">Add to Project</button>
+        <button id="tryLine" title="A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)">Try in Game</button>
+        <span class="dim" id="lineNote"></span>
+      </div>
       <div class="bar">
         <span class="transport">
           <button class="icon" id="toStart" title="Jump to the start (Home)"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M2 2h2v12H2zM14 2v12L5 8z"/></svg></button>
@@ -358,8 +367,22 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   function text(s) { var d = document.createElement("span"); d.textContent = s; return d.innerHTML; }
   function sceneName(p) { var m = /([^\\\\/]+)\\.scene$/i.exec(p); return m ? m[1] : p; }
 
+  // Made lines, above the game's: the takes spoken here (not in the project yet) and the project's own.
+  function showMade(m) {
+    var box = $("madeBox");
+    box.hidden = !m.lines.length;
+    box.innerHTML = "<h2>Made lines</h2><div class='path'>" + (m.project ? "Takes spoken here, and the lines in " + text(m.project) : "Takes spoken here; open a project to keep them") + "</div>";
+    m.lines.forEach(function (l) {
+      var row = document.createElement("div"); row.className = "row" + (m.on === l.id ? " on" : ""); row.dataset.made = l.id;
+      row.innerHTML = "<span class='t'>" + text(l.text) + "</span>" + (l.inProject ? "" : "<span class='new' title='Spoken here, not in the project'>" + (l.take ? "take " + l.take : "new") + "</span>") + "<span class='s'>" + l.seconds.toFixed(1) + " s</span>";
+      row.onclick = function () { stop(); host.postMessage({ type: "openMade", id: l.id }); };
+      box.appendChild(row);
+    });
+  }
+  function lineNote(s, bad) { var e = $("lineNote"); e.textContent = s || ""; e.className = bad ? "dim bad" : "dim"; }
+
   function showLines(data, append) {
-    var box = $("scenes");
+    var box = $("gameBox");
     if (!append) { box.innerHTML = ""; state.lines = data; } else { state.lines.scenes = state.lines.scenes.concat(data.scenes); state.lines.offset = data.offset; }
     data.scenes.forEach(function (sc) {
       var div = document.createElement("div"); div.className = "scene";
@@ -388,7 +411,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     stop();
     Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
     row.classList.add("on");
-    $("versions").hidden = true; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
+    $("versions").hidden = true; $("lineActions").hidden = true; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
     $("empty").hidden = true; $("detail").hidden = false;
     $("words").textContent = l.text || "(no words in this language)";
     $("meta").textContent = l.clip + " · " + l.seconds.toFixed(2) + " s, " + l.frames + " frames · line " + l.lineId + " · " + sc.set;
@@ -439,15 +462,40 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       if (m.error) { sayNote(m.error, true); return; }
       stop();
       Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
-      $("versions").hidden = true; state.line = { clip: m.clip.clip, made: true }; state.clip = m.clip; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
-      $("empty").hidden = true; $("detail").hidden = false; $("again").hidden = false;
+      state.line = { clip: m.clip.clip, made: true, id: m.id, inProject: !!m.inProject, canAdd: !!m.canAdd }; state.clip = m.clip; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
+      $("empty").hidden = true; $("detail").hidden = false; $("again").hidden = !!m.inProject;
+      if (!m.inProject) $("say").value = m.words;
       $("words").textContent = m.words;
-      $("meta").textContent = "A new line · " + m.clip.seconds.toFixed(2) + " s · " + (m.voice ? "voice " + m.voice + " · " : "") + (m.take ? "take " + m.take + (m.cached ? " (kept from before)" : "") + " · " : "") + "mouth shapes: " + m.said;
+      $("meta").textContent = (m.inProject ? "In the project · " + m.place + " · " : "Spoken here, not in the project · ") + m.clip.seconds.toFixed(2) + " s · " + (m.voice ? "voice " + m.voice + " · " : "") + (m.take ? "take " + m.take + (m.cached ? " (kept from before)" : "") + " · " : "") + "mouth shapes: " + m.said;
       $("audioNote").textContent = ""; $("tracks").hidden = true;
-      $("readout").innerHTML = "<b>" + m.clip.tracks.length + "</b> lip sync tracks made from the words and the voice's timing. Not in a project yet.";
+      $("readout").innerHTML = "<b>" + m.clip.tracks.length + "</b> lip sync tracks made from the words and the voice's timing." + (m.inProject ? "" : " Not in a project yet.");
+      // The takes of the same words, as buttons: the one shown is lit.
+      var vbox = $("versions"); vbox.innerHTML = ""; vbox.hidden = !(m.takes && m.takes.length);
+      if (!vbox.hidden) {
+        vbox.appendChild(document.createTextNode("Takes: "));
+        m.takes.forEach(function (t) {
+          var b = document.createElement("button"); b.className = t.id === m.id ? "quiet on" : "quiet"; b.textContent = t.label;
+          b.onclick = function () { stop(); host.postMessage({ type: "openMade", id: t.id }); };
+          vbox.appendChild(b);
+        });
+      }
+      // Add to Project for a take; Try in Game for a line in the project.
+      $("lineActions").hidden = false; lineNote("");
+      $("addLine").hidden = !!m.inProject; $("addLine").disabled = !m.canAdd;
+      $("addLine").title = m.canAdd ? "Writes this take into " + m.project + " as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle" : "Open a project in REDcode first";
+      $("tryLine").disabled = !m.inProject;
+      $("tryLine").title = m.inProject ? "A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)" : "Add to Project first: Try in Game plays the project's files";
       sayNote((m.notes || []).join(" "));
       draw(); showTracks();
-    } else if (m.type === "lines") showLines(m.data, m.append);
+    } else if (m.type === "madeLines") showMade(m);
+    else if (m.type === "lineNote") {
+      // The buttons wait while a step runs (its note ends in "..."), then come back.
+      var running = /\.\.\.$/.test(m.text || "");
+      $("tryLine").disabled = running || !(state.line && state.line.inProject);
+      $("addLine").disabled = running || !(state.line && state.line.canAdd);
+      lineNote(m.text, m.bad);
+    }
+    else if (m.type === "lines") showLines(m.data, m.append);
     else if (m.type === "clip") {
       if (!state.line || m.data.clip !== state.line.clip) return;
       state.clip = m.data;
@@ -491,6 +539,8 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     host.postMessage({ type: "speak", text: words, take: take });
   }
   $("speak").onclick = function () { speak(); };
+  $("addLine").onclick = function () { if (state.line && state.line.id) host.postMessage({ type: "add", id: state.line.id }); };
+  $("tryLine").onclick = function () { if (state.line && state.line.id) host.postMessage({ type: "try", id: state.line.id }); };
   $("again").onclick = function () { speak("new"); };
   $("say").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); speak(); } });
   // The volume is kept with the tab, so it is the same after a reload.

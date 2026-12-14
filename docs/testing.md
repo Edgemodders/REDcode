@@ -77,6 +77,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Timeline TL2 to TL4](#animation-timeline-tl2-to-tl4) | By hand | Animation Timeline | 2026-11-28 | **Passed** (2026-12-02): T1 to T10, the trim and retests R1 to R13 pass (EDGEweb by script, 2026-11-25 and 27); T2 and T3 pass (owner); Use in Timeline U1 to U5 and Clip search S1 to S7 pass (EDGEweb by script); Saved as you go D1 to D7 pass (EDGEweb by script, 2026-11-28) with one fix (D4's status line); its retests D-R1 and D-R2, R4's Fist, S8's Cancel and D7 with overDraft pass (EDGEweb by script, 2026-11-29); T4 and T11 pass (owner, 2026-12-02); the fist is not yet natural (R4.1, R4.4: for TL10) |
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
+| [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-14 | Not run (the checks pass). MW1 to MW6 in VS Code (scriptable, no credits spent); MW7 to MW11 in the game |
+| [The world index (W1)](#the-world-index-w1) | Unit checks and a probe; by hand (EDGEweb's script) | World index W1 | 2026-12-11 | **Passed** (EDGEweb's script, 2026-12-11 and 2026-12-14, WI1 to WI7) |
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
 | [Made clips in the Library (#39)](#made-clips-in-the-library-39) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, L1 to L6, with L4 again after its id and name change and L6's same-id half on 2026-11-29) |
 | [Library view (#23)](#library-view-23) | By hand | Requests | 2026-11-15 | Pass, two fixes |
@@ -3350,6 +3352,49 @@ What it checks ([Made lines](design/made-lines.html), W1 as built): `writeLine`,
 | Date and setup | Result |
 |---|---|
 | 2026-12-12, REDbridge 0.23.0, game 2.51 (this session) | Steps 1 and 2 **pass**. Step 1: 23 of 23 in 8.2 s; with `set` and `fresh` added for REDnode's try sets, 27 of 27 in 9.0 s (a try set filled by Judy, then Jackie: one clip, on Jackie's head, Judy's record gone). Judy's line `f_52E6D9277308ABAF` (3.92 s, 2,286 keys) with its subtitle "Home. Something definitely feels different." and map; Panam's take as Jackie's line `m_1BDF0216222EF000` on Jackie's head (2.0 s, 1,870 keys), not registered; the same line again replaced its clip, one subtitle entry. Found and fixed in the check: an empty `animations` list exports no clip, and the first sampler is not the clip's length. Step 2: `f_56C28C6917644C7E`, "Hey V. What's for dinner?", 1.68 s, on `h0_001_wa_c__panam_skeleton.rig` from Panam's `fb_panam` set. Step 3 not run |
+
+### Made lines W3: the Lip Sync tab (#51)
+
+Built 2026-12-14 ([Made lines](design/made-lines.html), W3 as built). In the Lip Sync tab:
+- made lines are listed above the game's;
+- each take of the same words is a button;
+- **Add to Project** writes a take into the open project;
+- **Try in Game** has a stand-in say a project's line in the running game, through REDnode's `world.speak` and REDcode's REDnode package 0.5.0.
+
+**Checks, passed (2026-12-14):**
+- the unit checks, 103 of 103: the package still loads on a REDnode with no `world`, and its speak request says it needs REDnode 0.93.0;
+- a scratch run of the package against a stand-in `world`: before setup it answers "needs setup" and spawns nobody; setup installs 4 slots; in the same run it answers "restart"; a missing `.wem` is refused by name; after a restart the line is said on a stand-in facing V, who is removed after;
+- the page's script parses;
+- type checks and the build.
+
+Not run in VS Code or the game.
+
+**Set-up:**
+- REDcode main (this build), with F5 and **Run REDcode and EDGEwave (no other extensions)**, or a vsix of main;
+- REDbridge 0.23.0;
+- EDGEwave 0.3.0 or later, with Panam's voice in its character list;
+- the project `Projects\LipSyncProbe` open in REDcode. It has one made line, on Jackie's head: `f_47D34481EC97E33C`, V's take, which its record names "Home. Something definitely feels different.", in the set `jackie_rig.anims`.
+
+The words in MW1 have two takes EDGEwave already keeps (`%LOCALAPPDATA%\EDGEwave\lines\panam`), so nothing spends credits. **Do not press New Take:** it makes a third take, which spends EDGEwave's credits.
+
+| Step | Do | Expected |
+|---|---|---|
+| MW1 | **REDcode: Open Lip Sync**, pick Panam. Type `Hey V. Just calling to see what's for dinner`, press **Speak** | Panam's voice and the curves, with "Spoken here, not in the project" and "take 2 (kept from before)". On the left, **Made lines** above the scenes, with this line marked "take 2". No cost question from EDGEwave |
+| MW2 | Above the curves: **Take 1**, then **Take 2** | Two buttons, the one shown lit. Take 1 loads (a kept take, free) and plays its own voice and curves. Take 2 comes back. Both are in Made lines |
+| MW3 | On Take 1: **Add to Project** | The note: "Added: f_… in lipsyncprobe\lipsync\en-us\panam.anims, with its subtitle and line id. …". The line now reads "In the project", with its set, clip and line id, and **Try in Game** is on. In Made lines it has no take mark. On disk: `source\archive\lipsyncprobe\lipsync\en-us\panam.anims`, and the record and WAV in `source\raw\lipsyncprobe\lipsync\en-us\panam.lines` |
+| MW4 | **Change Character**, pick Jackie | Made lines lists `f_47D34481EC97E33C`'s words. Clicking it plays V's take, and its curves show on Jackie's head |
+| MW5 | Close the tab, open Lip Sync on Panam again | Made lines lists the line added in MW3 (the session's takes are gone) |
+| MW6 | With no project open in REDcode (a window without one): Speak a line in MW1's words | **Add to Project** is greyed, with the tooltip "Open a project in REDcode first" |
+
+In the game: REDnode 0.93.0 or later, with REDcode's REDnode package 0.5.0 (REDcode copies it into the game's REDnode apps when the game folder is set). The `.wem` for MW8 is EDGEquest_Q2's `source\archive\mod\edgemodders\eq_test\vo\v_eq_test_f_47d34481ec97e33c.wem`, V's take of the same line.
+
+| Step | Do | Expected |
+|---|---|---|
+| MW7 | Start the game, load a save. In REDnode's Mod Manager, find REDcode 0.5.0 | It asks for REDbridge and archive swaps; allow both |
+| MW8 | In REDcode, Lip Sync on Jackie, the made line, **Try in Game**. Pick the `.wem` above | REDcode asks to install REDnode's speaking slots: **Install Slots**. The note: "REDnode's speaking slots are installed (4). Quit and start the game again …" |
+| MW9 | **Try in Game** again before restarting | "The speaking slots were installed in this run of the game: quit and start the game again …" |
+| MW10 | Quit and start the game, load a save, **Try in Game** | Look: Angie appears about 2.5 m in front of V, facing V. She says V's line, the one MW4 played, with her lips moving, and the subtitle shows "…". Then she goes. The note: "Said in the game by a stand-in in front of V (slot 1, swapped in … ms, … s)" |
+| MW11 | **Try in Game** once more | Look: the same again (the next slot). REDcode does not ask for the `.wem` again until VS Code closes |
 
 ### FL1: lip sync, reading the game (without VS Code)
 

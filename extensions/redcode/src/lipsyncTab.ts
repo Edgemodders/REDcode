@@ -6,7 +6,7 @@
 import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { headModel, lipsyncCacheDir, lipsyncCharacters, lipsyncClip, lipsyncLines, speechClip, DefaultLanguage, type BridgeCall, type LineTimings, type LipsyncCharacter } from "../../../packages/lipsync-core/src/index";
+import { headModel, lipsyncCacheDir, lipsyncCharacters, lipsyncClip, lipsyncLines, madeLines, speechClip, DefaultLanguage, type BridgeCall, type LineTimings, type LipsyncCharacter, type MadeLineRecord, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import { lipsyncHtml } from "./lipsyncPage";
 
 export interface LipSyncHost {
@@ -19,7 +19,23 @@ export interface LipSyncHost {
   headScript: string;
   /** Speaks a new line in a character's voice, with when each letter is spoken: EDGEwave's speakLine (its #13).
    *  The voice, the key, the consent and the cost are EDGEwave's; a refusal comes back as a reason in plain words. */
-  speak?: (request: { text: string; character: string; take?: "new" }) => Promise<SpokenLine | { reason: string }>;
+  speak?: (request: { text: string; character: string; take?: "new" | number }) => Promise<SpokenLine | { reason: string }>;
+  /** REDcode's open project's folder, where made lines go; undefined when none is open. */
+  projectDir(): string | undefined;
+  /** Writes a take into the open project as the game's lip sync (REDcodeApi.makeLine). */
+  addLine(request: { spoken: SpokenLine; text: string; speaker: string }): Promise<WrittenLine>;
+  /** Try in Game: a stand-in in the running game says a line of the project. Answers what happened, in words. */
+  tryLine(line: MadeLineRecord & { recordFile: string; setFile: string }): Promise<{ text: string; bad?: boolean }>;
+}
+
+/** A made line of the project, with where its files are. */
+type ProjectLine = MadeLineRecord & { recordFile: string; setFile: string };
+/** A take spoken in the tab and not (yet) in the project. */
+interface TabTake {
+  id: string;
+  words: string;
+  spoken: SpokenLine;
+  clip: ReturnType<typeof speechClip>;
 }
 
 /** Where the tab opens: a line by its clip's name, and a scene filter that lists that line's scene. */
@@ -44,6 +60,18 @@ export interface SpokenLine {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const pretty = (voiceTag: string) => voiceTag.replace(/_/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+/** A voice tag as made lines name their speaker (lipsync-core's safeName). */
+const speakerName = (voiceTag: string) => voiceTag.trim().toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "");
+
+/** The made lines of a project for one speaker and language, newest first. */
+export function projectLines(project: string | undefined, voiceTag: string, language: string): ProjectLine[] {
+  if (!project) return [];
+  const who = speakerName(voiceTag);
+  return madeLines(project, undefined, language)
+    .filter((r) => r.speaker === who)
+    .map((r) => ({ ...r, setFile: path.join(project, "source", "archive", ...r.set.split("\\")) }))
+    .sort((a, b) => b.made.localeCompare(a.made));
+}
 
 let panel: vscode.WebviewPanel | undefined;
 /** Shows a character, and a line when asked, in the open tab. */
@@ -146,11 +174,75 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
       post({ type: "error", text: message(e) });
     }
   };
+  // Made lines (docs/design/made-lines.md, W3): the project's, read from their records, and the takes spoken in
+  // the tab this session, which are not in the project until Add to Project.
+  let tabTakes: TabTake[] = [];
+  let takeCount = 0;
+  /** The words of the made line shown, for a kept take asked for by its number. */
+  let shownWords = "";
+  const lines = () => (current ? projectLines(host.projectDir(), current.voiceTag, language) : []);
+  const showMadeList = (on?: string) => {
+    if (!current) return;
+    const project = host.projectDir();
+    post({
+      type: "madeLines",
+      project: project ? path.basename(project) : undefined,
+      on,
+      lines: [
+        ...tabTakes.map((t) => ({ id: t.id, text: t.words, seconds: t.spoken.seconds, take: t.spoken.take, inProject: false })),
+        ...lines().map((r) => ({ id: r.clip, text: r.text, seconds: r.seconds, inProject: true })),
+      ],
+    });
+  };
+  // Shows a made line: a take from the tab, or a line of the project by its clip's name.
+  const showMade = async (id: string) => {
+    if (!current) return;
+    const take = tabTakes.find((t) => t.id === id);
+    const line = take ? undefined : lines().find((r) => r.clip === id);
+    if (!take && !line) return void post({ type: "made", error: "That line is no longer there." });
+    const words = take ? take.words : line!.text;
+    const clip = take ? take.clip : speechClip(line!.timings, { name: line!.clip, seconds: line!.seconds });
+    const wav = take ? take.spoken.wav : path.join(path.dirname(line!.recordFile), line!.wav);
+    // The takes of the same words, to pick between: every take EDGEwave keeps up to the highest seen (a kept take
+    // is free, asked for by its number), each the tab's own once it is loaded.
+    const same = tabTakes.filter((t) => t.words === words);
+    const highest = Math.max(0, ...same.map((t) => t.spoken.take ?? 0));
+    const takes = Array.from({ length: highest }, (_, i) => {
+      const loaded = same.find((t) => t.spoken.take === i + 1);
+      return { id: loaded ? loaded.id : `kept:${i + 1}`, label: `Take ${i + 1}` };
+    });
+    shownWords = words;
+    post({
+      type: "made",
+      id,
+      words,
+      clip,
+      said: clip.events.map((e) => e.shape).join(" "),
+      voice: take ? take.spoken.voice?.name ?? take.spoken.voice?.id : undefined,
+      take: take?.spoken.take,
+      cached: !!take?.spoken.cached,
+      notes: take?.spoken.notes ?? [],
+      takes: takes.length > 1 ? takes : [],
+      inProject: !!line,
+      place: line ? `${line.set} · ${line.clip} · line ${line.stringId}${line.registered === "redcode" ? ", registered by REDcode" : ""}` : undefined,
+      canAdd: !!take && !!host.projectDir(),
+      project: host.projectDir() ? path.basename(host.projectDir()!) : undefined,
+    });
+    showMadeList(id);
+    if (fs.existsSync(wav)) post({ type: "audio", clip: clip.clip, mime: "audio/wav", base64: fs.readFileSync(wav).toString("base64") });
+    else post({ type: "audio", clip: clip.clip, error: `No voice at ${wav}.` });
+    // The head: the line's own rig when it has one, else this character's first lip synced scene's, else a plain one.
+    const first = line?.rig ?? (await lipsyncLines(call, { character: current.id, language, limit: 1 }).catch(() => undefined))?.scenes[0]?.rig;
+    void showHead(first ?? shownRig ?? "plain");
+  };
+
   const showCharacter = async () => {
     if (!current) return;
     p.title = `Lip Sync: ${pretty(current.voiceTag)}`;
     post({ type: "character", character: { ...current, name: pretty(current.voiceTag) }, language, audio: true, reopen, scene: sceneFilter });
     reopen = undefined;
+    tabTakes = [];
+    showMadeList();
     await showLines(0);
   };
   goTo = async (who, where) => {
@@ -163,6 +255,27 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
   };
 
   let asked = 0;
+  // A take of the words: a new one, a kept one by its number, or (neither) the last one EDGEwave keeps.
+  const speakTake = async (words: string, which?: "new" | number) => {
+    if (!words || !current) return;
+    if (!host.speak) return void post({ type: "made", error: "EDGEwave makes the voice: install it to add a line." });
+    const mine = ++asked;
+    const started = Date.now();
+    post({ type: "made", busy: "Voicing the line" });
+    const spoken = await host.speak({ text: words, character: current.voiceTag, take: which });
+    if (mine !== asked) return;
+    if ("reason" in spoken) return void post({ type: "made", error: spoken.reason });
+    // A take EDGEwave kept from before is the same take: shown again, not listed twice.
+    let take = tabTakes.find((t) => t.spoken.wav === spoken.wav);
+    if (!take) {
+      const id = `take_${++takeCount}`;
+      take = { id, words, spoken, clip: speechClip(spoken.timings, { name: id, seconds: spoken.seconds }) };
+      tabTakes.unshift(take);
+    }
+    await showMade(take.id);
+    host.log(`Lip Sync: made "${words}", ${take.clip.events.length} shapes, ${take.clip.tracks.length} tracks, ${Date.now() - started} ms${spoken.cached ? " (a kept take)" : ""}`);
+  };
+
   p.webview.onDidReceiveMessage(async (m: any) => {
     try {
       if (m?.type === "ready") await showCharacter();
@@ -180,33 +293,34 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
       } else if (m?.type === "speak") {
         // Add a Line: the words, spoken by EDGEwave in this character's voice, then turned into mouth shapes
         // from when each letter is spoken, and played on the head. Nothing is written into a project.
-        const words = String(m.text ?? "").trim();
-        if (!words || !current) return;
-        if (!host.speak) return void post({ type: "made", error: "EDGEwave makes the voice: install it to add a line." });
-        const mine = ++asked;
-        const started = Date.now();
-        post({ type: "made", busy: "Voicing the line" });
-        const spoken = await host.speak({ text: words, character: current.voiceTag, take: m.take === "new" ? "new" : undefined });
-        if (mine !== asked) return;
-        if ("reason" in spoken) return void post({ type: "made", error: spoken.reason });
-        const name = `made_${mine}`;
-        const clip = speechClip(spoken.timings, { name, seconds: spoken.seconds });
-        // The head: this character's own, from the rig its first lip synced scene names; else a plain one.
-        const first = (await lipsyncLines(call, { character: current.id, language, limit: 1 }).catch(() => undefined))?.scenes[0]?.rig;
+        await speakTake(String(m.text ?? "").trim(), m.take === "new" ? "new" : undefined);
+      } else if (m?.type === "openMade") {
+        const kept = /^kept:(\d+)$/.exec(String(m.id));
+        // A take EDGEwave keeps that the tab has not loaded yet: asked for by its number, which costs nothing.
+        if (kept) await speakTake(shownWords, Number(kept[1]));
+        else {
+          ++asked;
+          await showMade(String(m.id));
+        }
+      } else if (m?.type === "add") {
+        // Add to Project: the take written into the open project as the game's lip sync, with its record and,
+        // for REDcode's own id, its registration (made lines W1's call).
+        const take = tabTakes.find((t) => t.id === m.id);
+        if (!take || !current) return;
+        if (!host.projectDir()) return void post({ type: "lineNote", text: "Open a project in REDcode first: Add to Project writes into it.", bad: true });
+        post({ type: "lineNote", text: "Adding the line to the project ..." });
+        const written = await host.addLine({ spoken: take.spoken, text: take.words, speaker: current.voiceTag });
+        tabTakes = tabTakes.filter((t) => t !== take);
+        await showMade(written.clip);
         post({
-          type: "made",
-          words,
-          clip,
-          said: clip.events.map((e) => e.shape).join(" "),
-          voice: spoken.voice?.name ?? spoken.voice?.id,
-          take: spoken.take,
-          cached: !!spoken.cached,
-          notes: spoken.notes ?? [],
+          type: "lineNote",
+          text: `Added: ${written.clip} in ${written.set}${written.registered === "redcode" ? ", with its subtitle and line id" : ""}. The game reads a new line id at its next start; Try in Game needs no restart.`,
         });
-        post({ type: "audio", clip: name, mime: "audio/wav", base64: fs.readFileSync(spoken.wav).toString("base64") });
-        // ("plain" is no rig: the head falls back to the plain one.)
-        void showHead(first ?? shownRig ?? "plain");
-        host.log(`Lip Sync: made "${words}", ${clip.events.length} shapes, ${clip.tracks.length} tracks, ${Date.now() - started} ms${spoken.cached ? " (a kept take)" : ""}`);
+      } else if (m?.type === "try") {
+        const line = lines().find((r) => r.clip === m.id);
+        if (!line) return void post({ type: "lineNote", text: "Add the line to the project first: Try in Game plays the project's files.", bad: true });
+        post({ type: "lineNote", text: "Trying the line in the game ..." });
+        post({ type: "lineNote", ...(await host.tryLine(line)) });
       } else if (m?.type === "open") {
         const mine = ++asked;
         const started = Date.now();
