@@ -1422,6 +1422,12 @@ Open: a proper end, where V puts the phone away before the workspot ends. Today'
 
 **X6 (2026-12-14): not run.** The owner's PhoneProbe has no `phone_ws_v_out` (X1 to X5 were EDGEweb's, on a copy), and the pack in the game was the build of 2026-12-06, which plays no exit clip. Before X6: X1 in the owner's project, and the pack rebuilt and installed with the game closed.
 
+**The same afternoon, on the current pack (the owner and this session, 2026-12-14, REDnode 0.97.0, game 2.51):**
+- **X1 passes** in the owner's PhoneProbe: `phone_ws_v_out`, 3.67 s, 2 prop marks.
+- **Scene tier 3 and 4 take the camera from the clip:** with the pack's tier 3, then a trial at tier 4, V's view did not follow `phone_ws_v`'s Camera track; with no tier (as before 2026-12-07) it did. So the pack sets no tier any more (9aab134). At tier 1 V stays put, but can aim, draw (right trigger) and swap weapons, and aiming takes the phone out of her hand.
+- **The game's restrictions, tried by hand** (`StatusEffectHelper.ApplyStatusEffect` through REDnode's `api_call`, removed after): `GameplayRestriction.NoCombat` blocks drawing, swapping and firing and leaves the camera with the clip, but not aiming; `NoZooming` added to it does not block aiming either. Asked of REDnode in #70, with the restrictions as an option on `useWorkspot('player')`.
+- **X6, the exit:** the exit clip played twice on the pack's Stop: REDnode's fast exit does not take on V, so the 2 s before `StopInDevice` replayed the looping exit (Stop took 6.3 s for a 3.67 s exit). With the game's own stop (`fast: false`) after the exit clip it plays once (9aab134), but a small hitch remains at its very end, as if an animation starts again; starting the stop 0.3 s before the end (in place of 66 ms) did not change it. Asked of REDnode in #70. **X6 not passed** until the hitch is gone.
+
 ## Exit clip
 
 Asked by the owner on 2026-12-07 ([design](design/animation-timeline.html), The exit clip as built). **Exit Clip** in the Edit tab makes `<name>_out`: the clip as applied played backwards. That is every checked track together, up to a loop or freeze, with the prop marks reversed and the camera kept. EDGEanim's Stop on V plays a clip's exit before it lets V go.
