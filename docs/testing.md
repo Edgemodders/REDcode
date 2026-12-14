@@ -2873,6 +2873,25 @@ By hand (F5 with **Run REDcode**; half an hour of REDbridge reading in the backg
 
 Left for the owner (RC29): WI2's open-a-file-meanwhile, WI5 (the whole build, about half an hour) and WI6.
 
+**WI1, WI2's second half, WI5 and WI6 by script, 2026-12-14** (EDGEweb's session, 00:12 to 00:34). The set-up:
+- a scratch clone of 75c08b6, loaded as a development extension in the trial EDGEkit;
+- a copy of REDbridge 0.23.0;
+- the index in a scratch folder through `EDGEMODDERS_WORLD_INDEX`, deleted afterwards (the real folder was never made);
+- the game not running.
+
+The result: **as expected**, so **the world index (W1) passed**, and RC29 is done.
+- WI1: the question as written, the scratch index being empty.
+- WI2, second half: at about 1,000 sectors, `l1_001_wa_pants__judy.ent` was opened from Game Assets. Its tab showed about 4 s later, with its content and "game copy, read-only". The bar kept counting ("1,079 of 26,350 sectors, about 15 min left").
+- WI5: Build at 00:12:10. At 00:31:47 it said "World index built: 26,350 sectors, 8,276,698 things, 913 MB, in 20 min. 4 could not be read: they are named in the REDcode log."
+  - Show Log named `exterior_-21_-1_0_0`, `exterior_-17_21_0_0` and `exterior_-23_1_4_0` ("is not a CR2W file"), and `ep1\…\exterior_-40_-38_0_0` ("An error occured during serialization.").
+  - `world.sqlite` was 957,153,280 bytes.
+  - The four are REDbridge #30, built on REDbridge's main (a4a8125), not released.
+- WI6: "The world index is complete: 26,346 of 26,350 sectors, 8,276,698 things, 913 MB, 4 could not be read." with Rebuild and Show Folder. Show Folder opened File Explorer on the folder, with `world.sqlite` selected.
+
+**Seen, and judged:**
+- The time left jumped about (10, 15, 18 and 4 min within a few minutes). It went by the last 200 sectors' REDbridge time, and sectors come in runs of big and small ones. **Fixed the same day:** it now goes by the whole build's wall-clock pace, after its first 20 sectors. Unit checks 103 of 103. No retest needed: the figure only steadies.
+- WI6's message hides after a few seconds. That is how VS Code shows every information message; it stays in the notification centre (the bell), with its buttons. Kept.
+
 ## Sector overlaps O2
 
 Built 2026-11-29 ([design](design/sector-overlaps.html), O2 as built): a layer draws only what matched. Checked by `npm test` (a layer's matching entries, a sector loaded as a list, another list reading it again, a script on what is drawn) and against the game by `tools/probes/sector-overlaps/o2-check.mjs` (114 layers of `exterior_-6_4_0_2`: 20,490 places by their matches against 146,801 whole; each layer draws exactly its matching entries). **Not run:** in VS Code; the Full checkbox has never been on a screen.

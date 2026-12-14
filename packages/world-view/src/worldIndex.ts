@@ -298,7 +298,7 @@ export interface WorldIndexProgress {
   readNow: number;
   failed: number;
   things: number;
-  /** About how long the rest takes, at the pace of the last 200 sectors. */
+  /** About how long the rest takes, at this build's pace so far (after its first 20 sectors). */
   msLeft?: number;
   sector?: string;
 }
@@ -430,9 +430,12 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
     let done = total - todo.length;
     let failed = 0;
     let things = Number(db.prepare("select count(*) as n from things").get()?.n ?? 0);
-    const pace: number[] = [];
+    // The time left goes by this build's whole pace (wall clock, writes included), not the last few hundred sectors:
+    // sectors come in runs of big and small ones, so a short window made the estimate jump (EDGEweb's WI2, 2026-12-14).
+    const started = Date.now();
+    let triedNow = 0;
     const progress = (sector?: string) => {
-      const mean = pace.length ? pace.reduce((a, b) => a + b, 0) / pace.length : undefined;
+      const mean = triedNow >= 20 ? (Date.now() - started) / triedNow : undefined;
       o.onProgress?.({ done, total, readNow, failed, things, ...(mean !== undefined ? { msLeft: Math.round(mean * (total - done)) } : {}), ...(sector ? { sector } : {}) });
     };
     progress();
@@ -451,6 +454,7 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
         o.onFailed?.(s.path, message);
         failed++;
         done++;
+        triedNow++;
         progress(s.path);
         continue;
       }
@@ -505,8 +509,7 @@ export async function buildWorldIndex(bridge: Bridge, o: BuildWorldIndexOptions)
       things += items.length;
       readNow++;
       done++;
-      pace.push(ms);
-      if (pace.length > 200) pace.shift();
+      triedNow++;
       o.onSector?.(s.path, ms, items.length);
       progress(s.path);
     }

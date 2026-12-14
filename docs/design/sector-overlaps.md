@@ -314,7 +314,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **O2** | Layers draw only their matches; Full sector per row; the loader's id list |
 | **O3** | Probe O3, then the Proxies switch and Include proxies |
 | **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
-| **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11, hand test pending; the question moved to W2) |
+| **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11; hand test WI1 to WI7 passed 2026-12-14 by EDGEweb's script; the question moved to W2) |
 | **W2** | Overlaps and Area from the index; `findThings`; the MCP tools |
 | **W3** | Find Every Copy of a mesh (the picked panel and the tree's mesh path), over the city |
 
