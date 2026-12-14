@@ -1520,9 +1520,9 @@ The EDGEanim pack was rebuilt from 0ba1e98 and installed in the game's REDnode a
   - The keyed look, on a view held to the chest, is the way for now.
 
 The owner's next steps for the phone scene, from this run:
-- Only the right hand brings the phone up close to the face.
-- The view closes in on the phone, so its UI is large and clear.
-- EDGEphone's content, without the window border, is drawn on the phone's screen.
+- Only the right hand brings the phone up close to the face. **Done by the owner the same day**, in their own edit of `phone_ws_v` in REDcode, and played in the game; it raised Freeze (above).
+- The view closes in on the phone, so its UI is large and clear. **Done by the owner** with the Camera track (2026-12-06; C2 passed 2026-12-12). C8 found the game's view closer in than Eyes; the field of view was fixed, and the eye's place is the Camera composition probe (K0 to K4, RC28).
+- EDGEphone's content, without the window border, is drawn on the phone's screen. Not REDcode's: REDnode's `world.surface` (#67, R67-1 passed 2026-12-05) with EDGEmobile; the screen's place on the phone is measured in the [design page](design/animation-timeline.html). No test for it yet.
 
 ## Animation Timeline TL2 to TL4
 
