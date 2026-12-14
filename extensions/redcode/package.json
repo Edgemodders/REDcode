@@ -1625,6 +1625,11 @@
           "default": true,
           "description": "When the bridge starts, ask GitHub once per session whether a newer REDbridge release exists and offer to install it. Skipped when the bridge runs from a git checkout."
         },
+        "redcode.statusBar.runGame": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a Run Game button in the status bar, to start Cyberpunk 2077 from anywhere in the editor."
+        },
         "redcode.pack.clean": {
           "type": "boolean",
           "default": true,

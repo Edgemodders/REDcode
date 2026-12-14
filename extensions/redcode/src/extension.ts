@@ -147,6 +147,23 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 50);
   status.command = "redcode.showLog";
   status.show();
+  // Run Game from anywhere in the editor (the owner asked, 2026-12-14), beside the bridge's item; redcode.statusBar.runGame hides it.
+  const runGameItem = vscode.window.createStatusBarItem("redcode.runGame", vscode.StatusBarAlignment.Left, 49);
+  runGameItem.name = "REDcode: Run Game";
+  runGameItem.text = "$(play) Run Game";
+  runGameItem.tooltip = "Start Cyberpunk 2077 (REDcode: Run Game)";
+  runGameItem.command = "redcode.runGame";
+  const showRunGame = () => {
+    if (vscode.workspace.getConfiguration("redcode").get<boolean>("statusBar.runGame", true)) runGameItem.show();
+    else runGameItem.hide();
+  };
+  showRunGame();
+  context.subscriptions.push(
+    runGameItem,
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("redcode.statusBar.runGame")) showRunGame();
+    }),
+  );
   storage = context.globalStorageUri;
   extensionDir = context.extensionPath;
   globalStore = context.globalState;

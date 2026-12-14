@@ -6,6 +6,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 
+- **Run Game in the status bar:** a **Run Game** button at the bottom of the window starts Cyberpunk 2077 from anywhere in the editor, as **REDcode: Run Game** does. Turn it off with the setting `redcode.statusBar.runGame`.
 - **Made lines for other tools:** `REDcodeApi.makeLine` writes a spoken line (an EDGEwave take, or words EDGEwave speaks) into your project as the game's own lip sync, on the speaker's own head when the game has their lip sync: one clip set per speaker and language, with a record of the words, timings and WAV beside it. A line whose id REDcode makes gets its subtitle registered in the project's own files and its own `.xl`; a tool that gives its own id (EDGEquest) registers the line itself. The game plays a made line's lips once the line has its `.wem`, which comes through EDGEwave in a later version. For EDGEquest, EDGEdirector, REDnode and assistants. https://edgemodders.github.io/REDcode/design/made-lines.html
 - **Made lines in the Lip Sync tab:** the takes you speak and the lines in your project show under **Made lines**, above the game's.
   - Each take of the same words is a button, so you can compare them.
