@@ -502,10 +502,10 @@ async function playOnV(clip) {
     if (onV?.playing) await world.stopWorkspot('player').catch(() => false);
     let r;
     try {
-      // Scene tier 3 while V plays (the owner, 2026-12-07: V could swap weapons in the phone's loop, which broke the
-      // workspot). REDnode's retest of 2026-11-30 found tier 3 keeps V from walking and drawing a weapon while the
-      // player can still look round; REDnode gives tier 1 back when the workspot ends or is stopped.
-      r = await world.useWorkspot('player', { workspot, entry: clip, tier: 3 });
+      // No raised scene tier: at tier 3 and 4 the game drives V's view from the mouse, not from the clip's camera joints,
+      // so a Camera track did nothing (the owner, 2026-12-14). Tier 3 had been added on 2026-12-07 to stop weapon swaps
+      // during a loop; at tier 1 V can still aim, draw and swap weapons, which REDnode #70 asks restrictions for.
+      r = await world.useWorkspot('player', { workspot, entry: clip });
     } catch (e) {
       throw new Error(`Playing on V needs REDnode 0.78.0 or later (${e instanceof Error ? e.message : String(e)})`);
     }
@@ -558,7 +558,10 @@ function stop() {
         await new Promise((r) => setTimeout(r, Math.max(0, exit.anim.seconds * 1000 - 66)));
         putAway = ` after ${exit.name}`;
       }
-      await world.stopWorkspot('player');
+      // After an exit clip, the game's own stop: the fast exit does not take on V, so REDnode waited 2 s for it while the
+      // exit clip (written to loop) started again and played twice (the owner, 2026-12-14). The game's own stop leaves a
+      // small hitch at the very end, not yet understood (REDnode #70).
+      await world.stopWorkspot('player', { fast: !putAway });
       onV.playing = false;
       show(`Stopped${putAway}: V is free again.`);
       return `stopped V${putAway}`;
