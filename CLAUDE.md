@@ -103,3 +103,11 @@ The platform dashboard at https://edgemodders.ai/dashboard.html draws one file i
 - **Words:** phases are `done`, `built, tests pending`, `in progress` or `planned`; tests are `passed`, `not run`, `partly run` or `failed`. The fields are described in EDGEweb's `CLAUDE.md`, under Dashboard.
 - **Honest:** never mark a test passed or a phase done that this repo's own docs do not. A test with a step still to run is `partly run`.
 - **Waits:** when you add or change a hand test in status.js, set its waits (owner, script, other or nothing). If it waits on the owner, add or name the open ownerActions entry that covers it and put that entry's ref in the test's ref. A test the owner must run is not listed until it has an ID row.
+
+## Current Tests
+
+The owner's shared rule (2026-12-14; EDGEweb's `CLAUDE.md`, "Current Tests pages", is the full text): REDcode's session keeps a private claude.ai page, **Current Tests: REDcode** (https://claude.ai/artifact/KCh3uSLHdNmSKefZGGQDcs, `currentTests` in REDcode's object in `status.js`), with only the tests it asks of the owner right now, so the owner need not scroll back in a chat.
+
+- **What goes in:** a test ready to run now (built, and deployed where it needs the game), with its title, build and versions, requests and dashboard ref, a "Before:" line and numbered steps (Do / Should see); a look step is marked **Look:** with one yes/no question. Only the steps still open: a step passed (by the owner or recorded passed by script) comes off, and so does a whole test once it passes. With none open, the page says so.
+- **When:** republish in the same turn that a test is deployed, passes, fails or changes its steps. The steps match `docs/testing.md` and the dashboard entry; the dashboard and EDGEweb's Owner Summary stay as before.
+- **How:** the page is made from a JSON list of tests by a small script (first built 2026-12-14 in the session's scratchpad: `current-tests/make.mjs`, the layout of the REDnode session's page). If the scratchpad is gone, read the live page with `read_artifact` and change it with `edit_version`. Touch only this page.
