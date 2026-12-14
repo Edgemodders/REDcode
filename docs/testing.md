@@ -3375,16 +3375,27 @@ Not run in VS Code or the game.
 - EDGEwave 0.3.0 or later, with Panam's voice in its character list;
 - the project `Projects\LipSyncProbe` open in REDcode. It has one made line, on Jackie's head: `f_47D34481EC97E33C`, V's take, which its record names "Home. Something definitely feels different.", in the set `jackie_rig.anims`.
 
-The words in MW1 have two takes EDGEwave already keeps (`%LOCALAPPDATA%\EDGEwave\lines\panam`), so nothing spends credits. **Do not press New Take:** it makes a third take, which spends EDGEwave's credits.
+**Spending nothing.** EDGEwave finds a kept take by its words, delivery, voice and model together (the take's name: `<words>-<10 hex>-<take>`, the hex from all four). The tab's words must be exactly a kept take's, and the character's voice in EDGEwave's `characters.json` must still be the one the take was made with. On this PC on 2026-12-14:
+- **Judy matches.** Her one kept take, `%LOCALAPPDATA%\EDGEwave\lines\judy\whispers-home-suspicious-something-3a30d6a747-1`, is on her current voice.
+- **Panam's kept takes do not match.** They were made on earlier voices, so a Panam line would make a new take and spend.
+
+EDGEwave reads its folder from `EDGEWAVE_HOME`, else `%LOCALAPPDATA%\EDGEwave`, never from the VS Code profile. In a scratch set-up:
+- set `EDGEWAVE_HOME` to a scratch folder holding a copy of `characters.json` and of `lines\judy`;
+- in the copy, copy take 1's two files as `…-3a30d6a747-2.wav` and `…-2.timings.json` (with `"take": 2` in the JSON), so MW2 has two kept takes;
+- EDGEwave still wants an ElevenLabs key present before it answers, even for a kept take. Reading it spends nothing.
+
+EDGEwave asks "REDcode wants EDGEwave to speak lines with your ElevenLabs key" only before a take that costs. If it asks, the take was not found: answer no.
+
+**Do not press New Take:** it makes a new take, which spends EDGEwave's credits.
 
 | Step | Do | Expected |
 |---|---|---|
-| MW1 | **REDcode: Open Lip Sync**, pick Panam. Type `Hey V. Just calling to see what's for dinner`, press **Speak** | Panam's voice and the curves, with "Spoken here, not in the project" and "take 2 (kept from before)". On the left, **Made lines** above the scenes, with this line marked "take 2". No cost question from EDGEwave |
-| MW2 | Above the curves: **Take 1**, then **Take 2** | Two buttons, the one shown lit. Take 1 loads (a kept take, free) and plays its own voice and curves. Take 2 comes back. Both are in Made lines |
-| MW3 | On Take 1: **Add to Project** | The note: "Added: f_… in lipsyncprobe\lipsync\en-us\panam.anims, with its subtitle and line id. …". The line now reads "In the project", with its set, clip and line id, and **Try in Game** is on. In Made lines it has no take mark. On disk: `source\archive\lipsyncprobe\lipsync\en-us\panam.anims`, and the record and WAV in `source\raw\lipsyncprobe\lipsync\en-us\panam.lines` |
+| MW1 | **REDcode: Open Lip Sync**, pick Judy. Type exactly `[whispers] Home. [suspicious] Something definitely feels different.` and press **Speak** | Judy's voice and the curves, with "Spoken here, not in the project" and "take 1 (kept from before)" (take 2 with the scratch copy). On the left, **Made lines** above the scenes, with this line marked with its take. No question from EDGEwave |
+| MW2 | (Needs two kept takes: the scratch copy above.) Above the curves: **Take 1**, then **Take 2** | Two buttons, the one shown lit. Each loads free, as a kept take, and plays its voice and curves. Both are in Made lines. With one kept take there are no buttons: skip this step |
+| MW3 | On the take shown: **Add to Project** | The note: "Added: f_… in lipsyncprobe\lipsync\en-us\judy.anims, with its subtitle and line id. …". The line now reads "In the project", with its set, clip and line id, and **Try in Game** is on. In Made lines it has no take mark. On disk: the clip added to `source\archive\lipsyncprobe\lipsync\en-us\judy.anims` (which W0's probe made), and the record and WAV in `source\raw\lipsyncprobe\lipsync\en-us\judy.lines` |
 | MW4 | **Change Character**, pick Jackie | Made lines lists `f_47D34481EC97E33C`'s words. Clicking it plays V's take, and its curves show on Jackie's head |
-| MW5 | Close the tab, open Lip Sync on Panam again | Made lines lists the line added in MW3 (the session's takes are gone) |
-| MW6 | With no project open in REDcode (a window without one): Speak a line in MW1's words | **Add to Project** is greyed, with the tooltip "Open a project in REDcode first" |
+| MW5 | Close the tab, open Lip Sync on Judy again | Made lines lists the line added in MW3 (the session's takes are gone) |
+| MW6 | With no project open in REDcode (a window without one): Speak MW1's words again | **Add to Project** is greyed, with the tooltip "Open a project in REDcode first" |
 
 In the game: REDnode 0.93.0 or later, with REDcode's REDnode package 0.5.0 (REDcode copies it into the game's REDnode apps when the game folder is set). The `.wem` for MW8 is EDGEquest_Q2's `source\archive\mod\edgemodders\eq_test\vo\v_eq_test_f_47d34481ec97e33c.wem`, V's take of the same line.
 
