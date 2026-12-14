@@ -1481,6 +1481,21 @@ In the game (the owner, with Claude reading the eye joint through REDnode's `wor
 
 The comparison is the camera group and eye relative to V's chest, which hold steady through each clip, so the moment of a reading does not matter.
 
+**K0 to K4 run (the owner and this session, 2026-12-14, REDnode 0.97.0, game 2.51):** each clip read with `world_bones` on V (entity 1) while it played, the readings compared with what each clip holds (scratch `camprobe/compare.mjs` and `pivot.mjs` over `cam-probe-expect.json`).
+
+| Clip | The game's camera group against the clip's (in the chest's frame) | The eye against REDcode's |
+|---|---|---|
+| `camprobe_0_none_v` | 3.0 cm up the chest, turned 8.7° more down | 0.9 cm |
+| `camprobe_1_fwd_v` | the same | 1.3 cm |
+| `camprobe_2_down_v` | 16.1 cm and 8.2 cm, turned 8.7° more down | **16.5 cm** (higher and ahead) |
+| `camprobe_3_both_v` | the same as K2 | **16.3 cm** |
+| `camprobe_4_up_v` | the same as K0 | 0.9 cm |
+
+- **What the game does:** the clip's place keys (K1's forward, K4's up) come through exactly, and the turn comes through as keyed (K2's look 57.8° down, K0's 12.8° plus 45°). But the game turns the camera group about a point **20 cm in front of the group's own place** (the chest's +Z: −0.34, −0.01, 20.00 cm), not about the group's origin: it writes `t + (I − R) p`. That one rule gives all five readings to 0.00 cm (a least-squares fit of `p` over the five; the x part is weakly fixed, since every turn here is about x).
+- **Why REDcode's eye is off:** REDcode turns the group about the eye (`lookTurn` in `controls.ts`, the eye 13 cm ahead), and the game then turns it again about its own 20 cm point. With no turn in the clip only the game's own 8.7° moves it (about 1 cm). With K2's 45° the eye lands 16.5 cm off, as C8 and C-R4 found (15 cm).
+- **The game's extra 8.7° down** is in every reading, the same with the mouse untouched. Whether it is the player's look pitch or a fixed part of the game's first-person camera is unverified; it is turned about the same point.
+- **The fix, next:** Apply writes the group's place as the game reads it (`t − (I − R) p`), and Eyes and the box read a clip's group the game's way (`t + (I − R) p`), with `p` 20 cm ahead. Then C-R4 and C-R6 in the game.
+
 ## V's view (PS4)
 
 **Replaced the same day by the Camera track (above):** **Head** and the V's view lane are gone, and a clip's older View step opens as a camera block. So V1 to V6 are not run; C1 to C8 cover the same ground. V7 (the game) was run by the owner before the change.
