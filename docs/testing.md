@@ -2887,7 +2887,7 @@ The result: **as expected**, so **the world index (W1) passed**, and RC29 is don
 - WI5: Build at 00:12:10. At 00:31:47 it said "World index built: 26,350 sectors, 8,276,698 things, 913 MB, in 20 min. 4 could not be read: they are named in the REDcode log."
   - Show Log named `exterior_-21_-1_0_0`, `exterior_-17_21_0_0` and `exterior_-23_1_4_0` ("is not a CR2W file"), and `ep1\…\exterior_-40_-38_0_0` ("An error occured during serialization.").
   - `world.sqlite` was 957,153,280 bytes.
-  - The four are REDbridge #30, built on REDbridge's main (a4a8125), not released.
+  - The four are REDbridge #30, built on REDbridge's main (a4a8125), not released. **Read since REDbridge 0.24.0:** a whole build on a Release build of its tag (`w1.mjs`, 2026-12-14, game 2.51) read 26,350 of 26,350 sectors, 0 failed, 8,287,382 things, 914 MB, in 21 min.
 - WI6: "The world index is complete: 26,346 of 26,350 sectors, 8,276,698 things, 913 MB, 4 could not be read." with Rebuild and Show Folder. Show Folder opened File Explorer on the folder, with `world.sqlite` selected.
 
 **Seen, and judged:**

@@ -259,7 +259,9 @@ The most common classes in the sample:
 | The first layout | 1,186 MB, with both indexes and every point in the R-tree |
 | `findThings` over 268 m round `exterior_-22_7_0_0` | 19,182 things from 84 sectors in 89 ms |
 
-**The four failed sectors** (the REDbridge session, 2026-12-13): REDbridge #29 and #30 are built on REDbridge's main, not released.
+**The four failed sectors are read since REDbridge 0.24.0** (released 2026-12-14; REDcode needs it since 0dc378f). A whole build on 0.24.0 the same day (`w1.mjs`, game 2.51) read 26,350 of 26,350 sectors, none failed: 8,287,382 things, 914 MB, in 21 min. Said on REDbridge #30, which can close.
+
+What the REDbridge session found (2026-12-13), when #29 and #30 were built on REDbridge's main:
 - `sector.nodes` now reads all four, with warnings. Three leave one device skill-check property empty. One leaves out its occluder copies.
 - A scan of all 26,385 sectors dropped nothing else.
 - Once a REDbridge with them is released and is REDcode's minimum, a rebuilt index has every sector.
