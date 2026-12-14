@@ -58,11 +58,13 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 - The command **Generate an Animation with Uthana** is now **Generate an Animation from Words**.
 - **Curl** on a grabbed finger now closes it as the game's own fist does, its knuckle included, and opens it as the game's open hand. The hand-made bends it replaces turned the thumb outward and left the middle joints stiff.
-- REDcode now needs REDbridge 0.23.0 or later (**REDcode: Update REDbridge**). It brings:
+- REDcode now needs REDbridge 0.24.0 or later (**REDcode: Update REDbridge**). It brings:
   - the fix for the crash while reading the female body's deformation graph (https://github.com/Edgemodders/REDbridge/issues/28);
   - hide distances for **Streamed** in the sector view;
   - edits inside a sector's instanced copies;
-  - an instanced occluder placed by its copies (https://github.com/Edgemodders/REDbridge/issues/25).
+  - an instanced occluder placed by its copies (https://github.com/Edgemodders/REDbridge/issues/25);
+  - the four game sectors the world index could not read, now read (https://github.com/Edgemodders/REDbridge/issues/30);
+  - a mask whose layers come in three or more sizes imported without a wrong layer: the in-between layers are scaled up to the largest first, and REDcode's output channel names each one (https://github.com/Edgemodders/REDbridge/issues/29).
 - The Overlaps tab no longer leaves out an instanced occluder whose node sits at 0, 0, 0. It is placed by its copies, so Copy Diagnostics no longer lists it under Left out.
 
 **Fixed**

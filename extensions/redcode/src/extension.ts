@@ -1362,6 +1362,7 @@ async function modkitCommand(b: BridgeClient, node: ProjectNode, action: "export
           log.appendLine(`  mesh: ${r.mesh.submeshes} submesh(es)${r.mesh.fromTemplate ? `, new from ${r.mesh.template}` : ""}; GLB materials ${r.mesh.materials.map((m) => `${m.name} [${m.submeshes.join(",")}]`).join(", ")}; appearances ${r.mesh.appearances.length}`);
           for (const a of r.mesh.adjusted) log.appendLine(`  ${a}`);
         }
+        for (const s of r.mask?.scaled ?? []) log.appendLine(`  mask: layer ${s.layer} (${s.file}) scaled up from ${s.from} to ${s.to}, the size of the largest layer`);
         const base = action === "export" ? rawDir : archiveDir;
         written.push(...r.written.map((w) => path.join(base, w)));
         log.appendLine(`${action === "export" ? "Exported" : "Imported"} ${path.relative(p.dir, f)}: ${r.ok ? "" : "WolvenKit reported a failure; "}${r.written.length ? r.written.join(", ") : "nothing written"}`);

@@ -356,6 +356,11 @@ export interface ModkitResult {
   texture?: TextureSetup | null;
   /** Set when a .ent was exported in one appearance (bridge 0.13.0). */
   entity?: EntityExport | null;
+  /**
+   * Set when a .masklist import had layers of three or more sizes (bridge 0.24.0, REDbridge #29): the middle
+   * layers were scaled up to the largest before the import. Sizes as "<width>x<height>".
+   */
+  mask?: { sizes: string[]; scaled: { file: string; layer: number; from: string; to: string }[] } | null;
 }
 
 /**
