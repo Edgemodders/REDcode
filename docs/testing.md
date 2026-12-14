@@ -1516,6 +1516,8 @@ By hand (the owner; REDcode reloaded on main, PhoneProbe open):
 | CP2 | Apply `phone_ws_v` again (any small change, such as a camera key nudged and keyed back, or ask Claude to apply it by script), then **Make Exit Clip Again** when the notice offers it | Eyes at 3.0 s goes back to the view you keyed in the Camera track |
 | CP3 | In the game (EDGEanim, V, feminine), play `phone_ws_v`, pause at the hold, and take a picture; the same moment in Eyes | **Look:** "The game's view matches Eyes: the phone in the same place and size. Right?" (this is C-R4) |
 
+**CP2 by script (this session at the owner's word, 2026-12-14, scratch `reapply-cp2.mjs` and `verify-cp2.mjs`):** `phone_ws_v` in the owner's PhoneProbe applied again from its own 17 steps with the fix (3.67 s), and `phone_ws_v_out` made again (3.67 s, 2 prop marks); both clips' folders backed up first. Measured: the new clip, as the game shows it, puts the eye 0.00 cm from the view the owner keyed at 0, 1, 2, 2.5, 3 and 3.6 s, with the same look (47.2° down at 3 s); the old clip put it 14.7 cm off during the hold, which is C8's 15 cm. **CP1 not run:** it needed the clip as applied before the fix. Left: CP3 in the game.
+
 ## V's view (PS4)
 
 **Replaced the same day by the Camera track (above):** **Head** and the V's view lane are gone, and a clip's older View step opens as a camera block. So V1 to V6 are not run; C1 to C8 cover the same ground. V7 (the game) was run by the owner before the change.
