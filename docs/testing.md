@@ -1418,6 +1418,8 @@ Open: a proper end, where V puts the phone away before the workspot ends. Today'
 - **C-R5 passes.** At 3.00 s the phone lies inside the eye camera's box, well short of its far end (picture `c-r5-hold.png`). The 16:9 shape was not measured on the page. It is fixed in the code: the eye camera's aspect is `GameAspect`, 16/9 (`webview/animViewer.ts`). A 16:9 box looks wide.
 - **C-R4 held back** until the camera composition probe (below) settles where the game puts the eye.
 
+**C-R6, the owner in the game (2026-12-14, REDnode 0.97.0, game 2.51): not passed.** Switching and drawing a weapon stayed blocked and V stayed put, and after Stop V walked and drew a weapon again. But **aiming was not blocked**: the left trigger during the hold zoomed the camera as for aiming, and the phone left V's hand. Scene tier 3 (`world.useWorkspot('player', { tier: 3 })`) does not cover aiming. The fix: the game's own `GameplayRestriction.NoCombat` on V while a clip plays, lifted when it stops or ends, asked of REDnode as part of `useWorkspot('player')` so it is lifted however the workspot ends (https://github.com/Edgemodders/REDnode/issues/70). Then C-R6 again.
+
 ## Exit clip
 
 Asked by the owner on 2026-12-07 ([design](design/animation-timeline.html), The exit clip as built). **Exit Clip** in the Edit tab makes `<name>_out`: the clip as applied played backwards. That is every checked track together, up to a loop or freeze, with the prop marks reversed and the camera kept. EDGEanim's Stop on V plays a clip's exit before it lets V go.
