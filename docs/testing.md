@@ -3498,7 +3498,7 @@ In the game: REDnode 0.93.0 or later, with REDcode's REDnode package 0.5.0 (REDc
 
 **MW3-R1 to R3 pass, EDGEweb by script, 2026-12-15** (d268b86, a scratch vsix, REDbridge 0.24.0, EDGEwave 0.3.0, nothing spent). A fresh copy of LipSyncProbe opened as a project by itself. R1: with the "Added: f_4D0160B6C7F86DBE …" note on screen, Try in Game is on. R2: Jackie's list reads "Chica! Finally!", "Hermano! Finally!" and the rest, with no `<mothertongue` anywhere in the tab; the line shows "Chica! Finally!" above the curves. R3: the record's `"take"` is `whispers-home-suspicious-something-3a30d6a747-2.timings.json`. **So MW1 to MW6 pass**; MW7 to MW11 in the game are the owner's.
 
-**MW7 to MW9 pass (the owner, 2026-12-15, game 2.51, REDnode 0.97.0):** REDcode's REDnode package allowed its REDbridge and archive swaps; Try in Game on Jackie's made line took EDGEquest_Q2's `.wem`, asked to install the speaking slots and installed them; pressed again before a restart, it said the game must be started again. **MW10 passes** (the same day, after a game restart): Try in Game had Angie appear in front of V and say the line with her lips moving.
+**MW7 to MW9 pass (the owner, 2026-12-15, game 2.51, REDnode 0.97.0):** REDcode's REDnode package allowed its REDbridge and archive swaps; Try in Game on Jackie's made line took EDGEquest_Q2's `.wem`, asked to install the speaking slots and installed them; pressed again before a restart, it said the game must be started again. **MW10 passes** (the same day, after a game restart): Try in Game had Angie appear in front of V and say the line with her lips moving. **MW11 passes:** pressed again, she said it again. **So Made lines W3 passes, MW1 to MW11.**
 
 ### FL1: lip sync, reading the game (without VS Code)
 
