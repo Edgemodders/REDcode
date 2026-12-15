@@ -365,6 +365,16 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   }
 
   function text(s) { var d = document.createElement("span"); d.textContent = s; return d.innerHTML; }
+  // A game line's words as said: the game's <mothertongue l="mex" m="Chica!" b="" a=" Finally!"/> markup becomes the
+  // words before, the mother tongue's words, then the words after (b, m, a), and any other markup goes (EDGEweb, 2026-12-14).
+  // No backslashes: this script sits in a template string, which drops them.
+  function said(s) {
+    return String(s || "").replace(/<mothertongue([^>]*)>/gi, function (_, at) {
+      var v = {};
+      at.replace(/([a-z]+)="([^"]*)"/gi, function (_2, k, x) { v[k.toLowerCase()] = x; return ""; });
+      return (v.b || "") + (v.m || "") + (v.a || "");
+    }).replace(/<[^>]*>/g, "");
+  }
   function sceneName(p) { var m = /([^\\\\/]+)\\.scene$/i.exec(p); return m ? m[1] : p; }
 
   // Made lines, above the game's: the takes spoken here (not in the project yet) and the project's own.
@@ -392,7 +402,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       div.innerHTML = html;
       sc.lines.forEach(function (l) {
         var row = document.createElement("div"); row.className = "row"; row.dataset.clip = l.clip; row.dataset.set = sc.set;
-        row.innerHTML = "<span class='t'>" + (l.text ? text(l.text) : "<span class='dim'>(no words in this language) " + l.clip + "</span>") + "</span>" +
+        row.innerHTML = "<span class='t'>" + (l.text ? text(said(l.text)) : "<span class='dim'>(no words in this language) " + l.clip + "</span>") + "</span>" +
           (state.twoVoices ? "<span class='g'>" + (l.gender === "female" ? "F" : "M") + "</span>" : "") + "<span class='s'>" + l.seconds.toFixed(1) + " s</span>";
         row.onclick = function () { openLine(sc, l, row); };
         if (state.reopen && state.reopen === l.clip) { state.reopen = null; setTimeout(function () { openLine(sc, l, row); row.scrollIntoView({ block: "nearest" }); }, 0); }
@@ -413,7 +423,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     row.classList.add("on");
     $("versions").hidden = true; $("lineActions").hidden = true; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
     $("empty").hidden = true; $("detail").hidden = false;
-    $("words").textContent = l.text || "(no words in this language)";
+    $("words").textContent = l.text ? said(l.text) : "(no words in this language)";
     $("meta").textContent = l.clip + " · " + l.seconds.toFixed(2) + " s, " + l.frames + " frames · line " + l.lineId + " · " + sc.set;
     $("audioNote").textContent = ""; $("readout").textContent = "Reading the clip"; $("tracks").hidden = true;
     var c = $("curves"); c.getContext("2d").clearRect(0, 0, c.width, c.height);
@@ -490,7 +500,9 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     } else if (m.type === "madeLines") showMade(m);
     else if (m.type === "lineNote") {
       // The buttons wait while a step runs (its note ends in "..."), then come back.
-      var running = /\.\.\.$/.test(m.text || "");
+      // No regex here: this script sits in a template string, which dropped the regex's backslashes, so it matched every
+      // note and Try in Game stayed grey after Add to Project (EDGEweb's MW3, 2026-12-14).
+      var running = (m.text || "").slice(-3) === "...";
       $("tryLine").disabled = running || !(state.line && state.line.inProject);
       $("addLine").disabled = running || !(state.line && state.line.canAdd);
       lineNote(m.text, m.bad);

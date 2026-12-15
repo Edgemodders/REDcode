@@ -2882,6 +2882,8 @@ Asked by the owner on 2026-12-14, built the same day (1e11540): a **▶ Run Game
 
 Not clicked by script: it starts the game.
 
+**RG1 to RG3 pass, EDGEweb by script, 2026-12-14** (main cd3ccb2, a vsix in a trial EDGEkit on a scratch profile): "▶ Run Game" just right of the bridge item with its tooltip; false hid it within 2 s and true brought it back; the status bar's right-click menu listed "REDcode: Run Game", ticked, and unticking hid it. Never clicked.
+
 ## World building tools in redcode-mcp (#53)
 
 Asked by REDbridge for the owner on 2026-12-14 (https://github.com/Edgemodders/REDcode/issues/53), built the same day: `sector_find`, `sector_entries` and `sector_build` in redcode-mcp over REDbridge's `sector.find`, `sector.nodes` and `sector.build`.
@@ -3461,6 +3463,18 @@ In the game: REDnode 0.93.0 or later, with REDcode's REDnode package 0.5.0 (REDc
 | MW9 | **Try in Game** again before restarting | "The speaking slots were installed in this run of the game: quit and start the game again …" |
 | MW10 | Quit and start the game, load a save, **Try in Game** | Look: Angie appears about 2.5 m in front of V, facing V. She says V's line, the one MW4 played, with her lips moving, and the subtitle shows "…". Then she goes. The note: "Said in the game by a stand-in in front of V (slot 1, swapped in … ms, … s)" |
 | MW11 | **Try in Game** once more | Look: the same again (the next slot). REDcode does not ask for the `.wem` again until VS Code closes |
+
+**MW1 to MW6, EDGEweb by script, 2026-12-14** (main cd3ccb2, a vsix built in a scratch clone, a trial EDGEkit on a scratch profile, REDbridge 0.24.0, EDGEwave 0.3.0, EDGEWAVE_HOME on a scratch folder with Judy's takes 1 and 2, a copy of LipSyncProbe, New Take never pressed, nothing spent): **MW1, MW2, MW4, MW5 and MW6 as expected; MW3 not passed.**
+- MW1: "Spoken here, not in the project · 4.13 s · voice EDGEwave judy · take 2 (kept from before)", the line marked "take 2" under Made lines (the sound itself not heard; the waveform and curves drew). MW2: "Takes: Take 1, Take 2", each loading as kept, no new files. MW4: Jackie's made line on his head, Try in Game on. MW5: only the added line after a reopen, Try in Game on. MW6: no project, Add to Project greyed with "Open a project in REDcode first".
+- **MW3:** the note, the line, Made lines and the files as expected (judy.anims 12,057 to 18,112 bytes, the record and WAV in `judy.lines`, subtitles beside the set). But **Try in Game stayed greyed right after Add to Project**, with its in-project tooltip; opened from Made lines it was on. Cause: the tab's script is in a template string, which dropped the backslashes of the note check `/\.\.\.$/`, so it matched every note and greyed both buttons after any note. Fixed the same night (a plain string check), and checked on the page as the webview gets it.
+- Set-up: `Projects\LipSyncProbe` had no `.cpmodproj`, so REDcode showed "No project open" (the script added one to its copy). Added to the folder itself the same night (`LipSyncProbe.cpmodproj`, as `createProject` writes it).
+- Also seen, and changed the same night: the made line's record kept the take's full path (under the user's profile, in a file a modder may share): it now keeps the file name only. Jackie's game lines showed the game's raw `<mothertongue …/>` markup: the list and the line now show the words as said (before, the mother tongue's words, after). Kept as it is: the words box keeps a typed line when the character changes, so the same words can be tried on another voice.
+
+| Step | Do | Expected |
+|---|---|---|
+| MW3-R1 | As MW3 (Add to Project on Judy's take) | Right after the note "Added: …", **Try in Game** is on |
+| MW3-R2 | Pick Jackie; look at his game lines with Spanish in them | The words as said ("Chica! Finally!"), no `<mothertongue` markup; the same in the line's words above the curves |
+| MW3-R3 | Open the added line's record (`judy.lines\f_….json`) | `"take"` is a file name (`…-2.timings.json`), no folder |
 
 ### FL1: lip sync, reading the game (without VS Code)
 

@@ -94,7 +94,10 @@ export interface MadeLineRecord {
   set: string;
   seconds: number;
   rig?: string;
-  /** The take as given, and its WAV beside the record (a file name). */
+  /**
+   * The take's file name (not its folder: the record travels with a project a modder may share, and the folder is under
+   * their user profile; EDGEweb, 2026-12-14), and its WAV beside the record (a file name).
+   */
   take: string;
   wav: string;
   timings: LineTimings;
@@ -374,7 +377,7 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   fs.copyFileSync(take.wav, wav);
   const record: MadeLineRecord = {
     redcode: "made-line", version: 1, text, sent: take.sent ?? take.text, speaker, gender, language, stringId, hex, clip, set, seconds: +seconds.toFixed(4), rig,
-    take: request.take, wav: path.basename(wav), timings: take.timings, registered, template, made: new Date().toISOString(),
+    take: path.basename(request.take), wav: path.basename(wav), timings: take.timings, registered, template, made: new Date().toISOString(),
   };
   const recordFile = path.join(linesDir, `${clip}.json`);
   fs.writeFileSync(recordFile, JSON.stringify(record, null, 1));
