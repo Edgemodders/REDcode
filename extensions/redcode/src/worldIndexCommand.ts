@@ -16,8 +16,31 @@ function describe(s: WorldIndexStatus): string {
   return `${count(s.read)} of ${count(s.sectors)} sectors, ${count(s.things)} things, ${mb(s.bytes)}`;
 }
 
-/** Builds (or with rebuild, builds again from nothing) the world index for REDbridge's game. */
-export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, log: vscode.OutputChannel): Promise<void> {
+let offered = false;
+
+/**
+ * The question when something first needs the index (docs/design/sector-overlaps.md, W2): once per window session,
+ * and only when the index is not complete. Not Now keeps reading as it goes, and asks again in a later session.
+ */
+export async function offerWorldIndex(bridge: BridgeClient, log: vscode.OutputChannel, status: WorldIndexStatus): Promise<void> {
+  if (offered || running || status.building || status.state === "complete") return;
+  offered = true;
+  const why =
+    status.state === "stale"
+      ? "The world index is for another game build. "
+      : status.state === "partial"
+        ? `The world index has ${count(status.read)} of ${count(status.sectors)} sectors. `
+        : "";
+  const pick = await vscode.window.showInformationMessage(
+    `${why}Build the world index? REDcode reads every sector of the game once (about half an hour, about 900 MB on disk, shared by every EDGE tool) so overlaps and searches answer at once. Until then, Overlaps reads sectors as it goes.`,
+    "Build",
+    "Not Now",
+  );
+  if (pick === "Build") await worldIndexCommand(bridge, false, log, true);
+}
+
+/** Builds (or with rebuild, builds again from nothing) the world index for REDbridge's game. asked: the question was just answered. */
+export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, log: vscode.OutputChannel, asked = false): Promise<void> {
   if (running) {
     void vscode.window.showInformationMessage("The world index is being built in this window already.");
     return;
@@ -45,7 +68,7 @@ export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, 
       "Rebuild",
     );
     if (yes !== "Rebuild") return;
-  } else if (status.state === "none" || (status.state === "stale" && !fs.existsSync(status.file))) {
+  } else if (!asked && (status.state === "none" || (status.state === "stale" && !fs.existsSync(status.file)))) {
     const yes = await vscode.window.showInformationMessage(
       "Build the world index?",
       {

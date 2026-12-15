@@ -563,6 +563,8 @@ export interface WorldIndex {
   status: WorldIndexStatus;
   /** The things whose boxes (or positions) meet a box. */
   findThings(o: FindThingsOptions): IndexedThing[];
+  /** How many of a sector's things have a box taken as wrong (left out of matching), for Copy Diagnostics. */
+  leftOutIn(sector: string): number;
   close(): void;
 }
 
@@ -608,6 +610,12 @@ export function openWorldIndex(gameDir: string, root = worldIndexRoot()): WorldI
         if (out.length >= limit) break;
       }
       return out;
+    },
+    leftOutIn(sector) {
+      const s = db.prepare("select first, last from sectors where lower(path) = lower(?)").get(sector) as { first?: number | null; last?: number | null } | undefined;
+      if (s?.first === null || s?.first === undefined || s.last === null || s.last === undefined) return 0;
+      const r = db.prepare("select count(*) as n from things where id between ? and ? and (flags & ?) != 0").get(s.first, s.last, IndexFlag.wrong) as { n: number };
+      return Number(r.n);
     },
     close: () => db.close(),
   };

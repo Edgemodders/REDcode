@@ -2951,6 +2951,26 @@ The result: **as expected**, so **the world index (W1) passed**, and RC29 is don
 - The time left jumped about (10, 15, 18 and 4 min within a few minutes). It went by the last 200 sectors' REDbridge time, and sectors come in runs of big and small ones. **Fixed the same day:** it now goes by the whole build's wall-clock pace, after its first 20 sectors. Unit checks 103 of 103. No retest needed: the figure only steadies.
 - WI6's message hides after a few seconds. That is how VS Code shows every information message; it stays in the notification centre (the bell), with its buttons. Kept.
 
+## The world index (W2): Overlaps from the index
+
+Built 2026-12-15 ([design](design/sector-overlaps.html), W2 as built): the Overlaps tab and Area from the world index when it is complete, the question when the index is first needed, and redcode-mcp's `world_index_status`, `world_things` and `sector_overlaps`.
+
+**Checked by script, 2026-12-15** (REDbridge 0.24.0, the index of 2026-12-14):
+- `tools/probes/world-index/w2-check.mjs` on `exterior_-22_7_0_0`, `exterior_-6_4_0_2` and `exterior_-11_11_0_1`, each with Helpers off, on and Nearby 5 m: 8 of 9 searches the same layers and match counts; the ninth one thing apart in one layer (a box edge at 1022.1349 m, rounded either side of a centimetre). From the index 0.2 to 1.0 s; reading each sector the first time 8 to 78 s.
+- Before the rule change, Helpers on differed a lot (the read search let a helper with no box match by its position, the index never does) and a few things sat on a box's edge: both fixed, as the design page says.
+- redcode-mcp through an MCP client (scratch `mcpw2/check.mjs`): the three tools listed read only; `world_index_status` complete, 26,350 of 26,350 sectors, 914 MB; `world_things` 20 m round a place in Little China, 1,025 things in 10 sectors; filtered by "lamp", 35; `sector_overlaps` on `exterior_-22_7_0_0`, 4 layers from the index, its query saying so.
+- The unit checks (103) compare the two ways on a stand-in REDbridge. The type checks and the builds pass. Not run in VS Code.
+
+By hand (F5 or a vsix of main, the index complete unless a step says otherwise):
+
+| Step | Do | Expected |
+|---|---|---|
+| WQ1 | Open `base\worlds\03_night_city\_compiled\default\exterior_-22_7_0_0.streamingsector` from Game Assets, 3D, **Overlaps**, search | 4 sectors within about a second. The status's tooltip ends "from the world index"; **Copy Diagnostics** has "Candidates: 11 sectors with a thing in that extent (from the world index …)" |
+| WQ2 | **Helpers** on; then off and **Nearby** 5 m | 5 sectors; then 10 |
+| WQ3 | Close VS Code. Set the environment variable `EDGEMODDERS_WORLD_INDEX` to an empty folder, start VS Code, open the same sector, search | A message: "Build the world index? REDcode reads every sector of the game once (about half an hour …) Until then, Overlaps reads sectors as it goes." with **Build** and **Not Now**. The search goes on and lists the same 4 sectors, slowly the first time |
+| WQ4 | **Not Now**; search again; then Developer: Reload Window and search | No question on the second search; asked again after the reload |
+| WQ5 | **Build** on the question | The World index progress notification starts at once, with no second question. **Cancel** it. Then remove `EDGEMODDERS_WORLD_INDEX` and delete that folder |
+
 ## Sector overlaps O2
 
 Built 2026-11-29 ([design](design/sector-overlaps.html), O2 as built): a layer draws only what matched. Checked by `npm test` (a layer's matching entries, a sector loaded as a list, another list reading it again, a script on what is drawn) and against the game by `tools/probes/sector-overlaps/o2-check.mjs` (114 layers of `exterior_-6_4_0_2`: 20,490 places by their matches against 146,801 whole; each layer draws exactly its matching entries). **Not run:** in VS Code; the Full checkbox has never been on a screen.

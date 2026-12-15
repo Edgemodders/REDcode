@@ -18,6 +18,7 @@ import { audioFormat, GameSoundIndex, opusSound, parseOpusInfo, wwiseHash, type 
 import { BridgeClient, KeyAccess } from "../../../extensions/redcode/src/bridgeClient";
 import * as anim from "../../anim-core/src/index";
 import * as lipsync from "../../lipsync-core/src/index";
+import * as world from "../../world-view/src/host";
 import { gameVersionOf, isInside, libraryFolders, madeClipOf, planAsset, readLibraryRoot, suggestedLibraryRoot, writeAnimAsset, writeAsset, writeLibraryRoot, type AssetSource } from "../../../extensions/redcode/src/library";
 import { gameStatus, startGame, stopGame } from "../../../extensions/redcode/src/gameRun";
 import { findProject, gamePathOf } from "../../../extensions/redcode/src/project";
@@ -126,7 +127,7 @@ const ReadOnly = new Set([
   "cr2w_open", "cr2w_get_node", "cr2w_get_nodes", "cr2w_search", "cr2w_documents", "cr2w_describe_type", "cr2w_create_instance", "cr2w_read",
   "hash_fnv1a64", "hash_resolve", "tweakdb_types", "tweakdb_records", "tweakdb_record", "tweakdb_flat", "tweakdb_search", "tweakdb_names",
   "mesh_items", "loc_languages", "loc_search", "loc_get", "sound_events", "lipsync_lines", "lipsync_line",
-  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "sector_find", "sector_entries", "script_list", "script_read", "request_get",
+  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "sector_find", "sector_entries", "world_index_status", "world_things", "sector_overlaps", "script_list", "script_read", "request_get",
 ]);
 /** They change the running game, not files: always asked (with #44's _meta for Claude Code). */
 const Destructive = new Set(["game_start", "game_stop"]);
@@ -1125,6 +1126,92 @@ tool("sector_build", `Bakes an EDGEbuilder scene (format 1) into a REDcode proje
   const params: Record<string, unknown> = { project: a.project };
   for (const k of ["scene", "sceneFile", "name", "margin", "archive", "root", "removals", "changes"] as const) if (a[k] !== undefined) params[k] = a[k];
   return b.request("sector.build", params);
+});
+
+// The world index (REDcode's docs/design/sector-overlaps.md, W2): one SQLite file per game build in
+// %LOCALAPPDATA%\Edgemodders\world-index, built by REDcode's Build World Index and shared by every EDGE tool.
+const IndexFacts = "The world index is built once per game build by REDcode's command Build World Index (about half an hour) and shared by every EDGE tool; this server only reads it.";
+const overlapCache = path.join(process.env.LOCALAPPDATA ?? os.tmpdir(), "REDcode", "mcp-cache", "overlaps");
+const gameDirOf = async (b: BridgeClient) => {
+  const dir = (await b.info()).gameDir;
+  if (!dir) throw new Error("REDbridge has no game folder: set REDCODE_GAME_PATH or REDcode's game folder.");
+  return dir;
+};
+const boxOf = (a: { box?: { min: number[]; max: number[] }; point?: number[]; distance?: number }) => {
+  const d = a.distance ?? 25;
+  const box = a.box ?? (a.point ? { min: a.point.map((v) => v - d), max: a.point.map((v) => v + d) } : undefined);
+  if (!box) throw new Error("Give point (with distance) or box.");
+  return box;
+};
+
+tool("world_index_status", `Whether this game's world index is there: none, partial (how many sectors read), stale (built for another game build) or complete, with its sectors, things, size and file, and whether a build is running. ${IndexFacts}`, {}, async (_a, b) => {
+  const s = world.worldIndexStatus(await gameDirOf(b));
+  return { state: s.state, sectors: s.sectors, read: s.read, failed: s.failed, things: s.things, mb: Math.round(s.bytes / 1048576), file: s.file, ...(s.completed ? { completed: s.completed } : {}), ...(s.building ? { building: s.building } : {}), ...(s.staleBecause ? { staleBecause: s.staleBecause } : {}) };
+});
+
+tool("world_things", `The game's placed things whose box (or, for an entity, decal, light, particle or device with none, its position) meets a box, across every sector, from the world index: id (<sector>#<entry>), sector, entry, class, role (detail, proxy, helper, unknown), resource and box. ${GamePlaces} ${IndexFacts} A partial or stale index answers only what it holds, and says so.`, {
+  point: z.array(z.number()).length(3).optional().describe("A world place [x, y, z]; with distance."),
+  distance: z.number().optional().describe("Metres around point (default 25)."),
+  box: z.object({ min: z.array(z.number()).length(3), max: z.array(z.number()).length(3) }).optional().describe("A world box, in place of point and distance."),
+  roles: z.array(z.enum(["detail", "proxy", "helper", "unknown"])).optional().describe("Only these roles."),
+  resource: z.string().optional().describe("Only things whose resource contains this, any case."),
+  limit: z.number().optional().describe("At most this many (default 500)."),
+}, async (a, b) => {
+  const index = world.openWorldIndex(await gameDirOf(b));
+  if (!index) throw new Error("This game has no world index yet: run REDcode's Build World Index.");
+  try {
+    const limit = a.limit ?? 500;
+    const cap = 200_000;
+    let things = index.findThings({ box: boxOf(a), ...(a.roles ? { roles: a.roles } : {}), limit: cap });
+    const capped = things.length >= cap;
+    if (a.resource) things = things.filter((t) => (t.resource ?? "").toLowerCase().includes(a.resource!.toLowerCase()));
+    const sectors = new Map<string, number>();
+    for (const t of things) sectors.set(t.sector, (sectors.get(t.sector) ?? 0) + 1);
+    return {
+      index: index.status.state,
+      ...(index.status.state !== "complete" ? { note: `The index is ${index.status.state}: things in sectors it has not read are missing.` } : {}),
+      ...(capped ? { capped: `The box holds more than ${cap.toLocaleString("en-GB")} things: the counts are of the first ${cap.toLocaleString("en-GB")}. Search a smaller box.` } : {}),
+      total: things.length,
+      shown: Math.min(limit, things.length),
+      sectors: [...sectors.entries()].map(([sector, n]) => ({ sector, things: n })),
+      things: things.slice(0, limit),
+    };
+  } finally {
+    index.close();
+  }
+});
+
+tool("sector_overlaps", `The sectors whose things reach into a sector (or a box), as REDcode's Overlaps tab finds them: each with its group (neighbours, levels, interiors, exteriors, other, global), how many of its things meet the sector's things, and the first matches (Why). From the world index when it is complete (${IndexFacts}); otherwise each nearby sector is read as it goes, which takes a minute or more the first time. ${GamePlaces}`, {
+  sector: z.string().describe("The sector's game path (base\\worlds\\...\\exterior_-22_7_0_0.streamingsector)."),
+  margin: z.number().optional().describe("Metres each footprint box grows by (Nearby). 0 by default."),
+  helpers: z.boolean().optional().describe("Helpers (occluders, collision, areas) take part. Off by default."),
+  proxies: z.boolean().optional().describe("Proxies take part. Off by default."),
+  area: z.object({ min: z.array(z.number()).length(3), max: z.array(z.number()).length(3) }).optional().describe("Search this world box instead of the sector's footprint (Area)."),
+  matches: z.number().optional().describe("How many matches each sector lists (default 5)."),
+}, async (a, b) => {
+  const gameDir = await gameDirOf(b);
+  const status = world.worldIndexStatus(gameDir);
+  const index = status.state === "complete" ? world.openWorldIndex(gameDir) : undefined;
+  let query: unknown;
+  try {
+    const layers = await world.findOverlaps(b, a.sector, {
+      cacheDir: overlapCache,
+      ...(index ? { index } : {}),
+      margin: a.margin ?? 0,
+      helpers: !!a.helpers,
+      proxies: !!a.proxies,
+      area: a.area ?? null,
+      matchLimit: a.matches ?? 5,
+      onQuery: (q) => (query = q),
+    });
+    return {
+      via: index ? "the world index" : `reading each sector (the index is ${status.state})`,
+      query,
+      layers: layers.map(({ entries, ...l }) => ({ ...l, entries: entries.length })),
+    };
+  } finally {
+    index?.close();
+  }
 });
 
 /** The examples shipped beside the server (dist/scripts), and the modder's and the project's own. */

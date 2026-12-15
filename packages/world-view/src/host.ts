@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { IndexedThing, WorldIndex } from "./worldIndex";
 
 /** What the host half needs of REDbridge: REDcode's BridgeClient and REDnode's kernel.bridge() both fit. */
 export interface Bridge {
@@ -604,10 +605,13 @@ export interface OverlapQuery {
   leftOut: LeftOutThing[];
   /** The box candidates were found by (the footprint's extent, or the area). */
   box: Box | null;
-  /** Sectors whose streaming box meets that box, read to test. */
+  /** Sectors tested: whose streaming box meets that box (streaming), or that have a thing in it (index). */
   candidates: number;
-  /** How the candidates were found: by streaming boxes until the world index is built. */
-  via: "streaming";
+  /**
+   * How the candidates were found: by streaming boxes, each sector read as it goes, or from the world index (W2),
+   * whose things come from its R-tree, so a thing reaching past its own sector's streaming box is found too.
+   */
+  via: "streaming" | "index";
 }
 
 export interface OverlapOptions {
@@ -630,7 +634,17 @@ export interface OverlapOptions {
   matchLimit?: number;
   /** The search as set up, once its footprint is known and before the candidates are read. */
   onQuery?(query: OverlapQuery): void;
+  /**
+   * The world index (W2): when it is complete, the other sectors' things come from it, not from reading each sector.
+   * The opened sector is still read as it is now (a project's copy stands over the game's). A partial or stale index
+   * is not used: the search reads as it goes.
+   */
+  index?: WorldIndex;
 }
+
+/** The most things one index query answers before the search reads as it goes instead (a very large area). */
+const IndexLimit = 2_000_000;
+const cm2 = (v: number) => Math.round(v * 100) / 100;
 
 const GroupOrder: OverlapGroup[] = ["neighbours", "levels", "interiors", "exteriors", "other", "global"];
 
@@ -745,7 +759,11 @@ function thingsOf(t: ThingTable): Thing[] {
 }
 
 /** Which things take part, by role. Unknown goes with detail. */
-const takesPart = (t: Thing, helpers: boolean, proxies: boolean) => !t.leftOut && (t.role === "helper" ? helpers : t.role === "proxy" ? proxies : t.byPosition ? ByPositionClass.test(t.class.toLowerCase()) : true);
+// A thing with no box counts by its position only when its class does (an entity, decal, light, particle or device),
+// never a helper: the rule the world index keeps its R-tree by (W1), so both ways give the same list (W2, 2026-12-15).
+const takesPart = (t: Thing, helpers: boolean, proxies: boolean) =>
+  !t.leftOut &&
+  (t.role === "helper" ? helpers && !t.byPosition : t.role === "proxy" ? proxies && (!t.byPosition || ByPositionClass.test(t.class.toLowerCase())) : t.byPosition ? ByPositionClass.test(t.class.toLowerCase()) : true);
 
 /** Boxes in a grid of square cells over the game's X and Y, so a test looks only at the boxes near it. Big boxes are kept apart and always looked at. */
 class BoxGrid {
@@ -848,6 +866,16 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
   };
   const mid = (b: Box) => [0, 1, 2].map((i) => (b.min[i] + b.max[i]) / 2);
   const ownMid = mid(own);
+  /** A footprint box's thing, for Why: null for the area. */
+  const footprintOf = (i: number): OverlapThing | null => {
+    if (area) return null;
+    const { leftOut: _l, ...t } = footprintThings[i];
+    return t;
+  };
+  if (o.index?.status.state === "complete") {
+    const fromIndex = overlapsFromIndex(o.index, ref.path, own, all, groupOf, ownMid, grid, footprintOf, helpers, proxies, matchLimit, query, o);
+    if (fromIndex) return fromIndex;
+  }
   const byPath = new Map<string, SectorInfo>();
   for (const s of all) {
     const key = s.path.toLowerCase();
@@ -860,12 +888,7 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
     .sort((a, b) => GroupOrder.indexOf(a.group) - GroupOrder.indexOf(b.group) || a.distance - b.distance);
   query.candidates = candidates.length;
   o.onQuery?.(query);
-  /** A footprint box's thing, for Why: null for the area. */
-  const footprintThing = (i: number): OverlapThing | null => {
-    if (area) return null;
-    const { leftOut: _l, ...t } = footprintThings[i];
-    return t;
-  };
+  const footprintThing = footprintOf;
   const found: OverlapLayer[] = [];
   let done = 0;
   o.onProgress?.(0, candidates.length);
@@ -896,6 +919,98 @@ export async function findOverlaps(bridge: Bridge, sector: SectorRef | string, o
     done++;
     if (reach) {
       const layer: OverlapLayer = { path: c.s.path, kind: c.s.kind, level: c.s.level, group: c.group, reach, byPosition, variants: c.s.variants ?? 0, replaces: !!c.s.replaces, distance: Math.round(c.distance), matches, entries, leftOut: leftOutThere };
+      found.push(layer);
+      o.onLayer?.(layer);
+    }
+    o.onProgress?.(done, candidates.length);
+  }
+  return found;
+}
+
+/**
+ * findOverlaps' candidates and their things from the world index (docs/design/sector-overlaps.md, W2): one R-tree
+ * query over the footprint's extent, the things grouped by sector, then the same thing-to-thing test as reading
+ * each sector. Undefined when the query reaches IndexLimit, so the search reads as it goes instead.
+ */
+function overlapsFromIndex(
+  index: WorldIndex,
+  own: string,
+  extent: Box,
+  all: SectorInfo[],
+  groupOf: (s: SectorInfo) => OverlapGroup,
+  ownMid: number[],
+  grid: BoxGrid,
+  footprintOf: (i: number) => OverlapThing | null,
+  helpers: boolean,
+  proxies: boolean,
+  matchLimit: number,
+  query: OverlapQuery,
+  o: OverlapOptions,
+): OverlapLayer[] | undefined {
+  const rows = index.findThings({ box: extent, limit: IndexLimit });
+  if (rows.length >= IndexLimit) return undefined;
+  const ownKey = own.toLowerCase();
+  const bySector = new Map<string, IndexedThing[]>();
+  for (const r of rows) {
+    const key = r.sector.toLowerCase();
+    if (key === ownKey) continue;
+    let list = bySector.get(key);
+    if (!list) bySector.set(key, (list = []));
+    list.push(r);
+  }
+  const info = new Map<string, SectorInfo>();
+  for (const s of all) {
+    const key = s.path.toLowerCase();
+    const had = info.get(key);
+    info.set(key, had ? { ...had, replaces: had.replaces || s.replaces } : s);
+  }
+  const mid = (b: Box) => [0, 1, 2].map((i) => (b.min[i] + b.max[i]) / 2);
+  const candidates = [...bySector.entries()]
+    .map(([key, things]) => {
+      const s = info.get(key) ?? { path: things[0].sector, kind: "other", level: 0, box: extent };
+      return { s, things, group: groupOf(s), distance: Math.hypot(...mid(s.box).map((v, i) => v - ownMid[i])) };
+    })
+    .sort((a, b) => GroupOrder.indexOf(a.group) - GroupOrder.indexOf(b.group) || a.distance - b.distance);
+  query.via = "index";
+  query.candidates = candidates.length;
+  o.onQuery?.(query);
+  const found: OverlapLayer[] = [];
+  let done = 0;
+  o.onProgress?.(0, candidates.length);
+  for (const c of candidates) {
+    if (o.stopped?.()) break;
+    let reach = 0;
+    let byPosition = 0;
+    const matches: OverlapMatch[] = [];
+    const entries: number[] = [];
+    for (const r of c.things) {
+      // Whole centimetres, as the overlap cache keeps boxes, so a thing touching the footprint matches either way.
+      const box: Box = { min: r.box.min.map(cm2), max: r.box.max.map(cm2) };
+      const t: Thing = { entry: r.entry, class: r.class, role: r.role, box, ...(r.resource ? { resource: r.resource } : {}), ...(r.byPosition ? { byPosition: true } : {}), ...(r.group ? { group: true } : {}) };
+      if (!takesPart(t, helpers, proxies)) continue;
+      const hit = grid.firstMeeting(t.box);
+      if (hit < 0) continue;
+      reach++;
+      entries.push(t.entry);
+      if (t.byPosition) byPosition++;
+      if (matches.length < matchLimit) matches.push({ thing: t, meets: footprintOf(hit) });
+    }
+    done++;
+    if (reach) {
+      const layer: OverlapLayer = {
+        path: c.s.path,
+        kind: c.s.kind,
+        level: c.s.level,
+        group: c.group,
+        reach,
+        byPosition,
+        variants: c.s.variants ?? 0,
+        replaces: !!c.s.replaces,
+        distance: Math.round(c.distance),
+        matches,
+        entries,
+        leftOut: index.leftOutIn(c.s.path),
+      };
       found.push(layer);
       o.onLayer?.(layer);
     }

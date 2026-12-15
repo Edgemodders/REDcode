@@ -270,6 +270,20 @@ What the REDbridge session found (2026-12-13), when #29 and #30 were built on RE
 
 **Sector entries are renumbered by game patches** (the same session, against game 2.51's files): `exterior_-22_19_1_0` went from 853 to 895 entries, and only 21 kept their index. The index already goes by the game's build (`world-index\<build>`), so a patch makes a new index rather than one that points at the wrong entries.
 
+### W2 as built (2026-12-15)
+
+**The code:**
+- `findOverlaps` in `packages/world-view/src/host.ts` takes `index` (an open `WorldIndex`). When it is complete, the other sectors' things come from one R-tree query over the footprint's extent (`overlapsFromIndex`), grouped by sector, then the same thing-to-thing test as before. The opened sector is still read as it is, so a project's copy stands over the game's. A partial or stale index is not used, and a query of 2 M things or more reads as it goes instead. `OverlapQuery.via` says `"index"` or `"streaming"`.
+- `WorldIndex.leftOutIn(sector)`: how many of a sector's things have a box taken as wrong, for a layer's Left out.
+- REDcode's Overlaps tab (`sectorOverlaps` in `src/cr2wEditor.ts`) opens the index for each search when it is complete and closes it when the search ends, so a rebuild can always replace its file. Opening it takes about 0.6 s warm, 7.5 s from a cold disk.
+- **The question when first needed** (`offerWorldIndex` in `src/worldIndexCommand.ts`): when the index is not complete, the first Overlaps search of a window session asks **Build the world index?** with **Build** and **Not Now**, saying why (none, partial with how many sectors, or another game build). **Build** goes straight into Build World Index without asking again. **Not Now** reads as it goes and asks again in a later session.
+- The tab's note and Copy Diagnostics say which way the search went.
+- redcode-mcp: `world_index_status`, `world_things` (the things in a box, by role or resource, across every sector) and `sector_overlaps` (the Overlaps tab's list, from the index when complete).
+
+**One rule changed to agree with the index:** a thing with no box counts by its position only when its class does (an entity, decal, light, particle or device), never a helper. That is the rule W1's R-tree was built by. Before, with Helpers on, a helper with no box (a marker, a spot) matched by its position. A box is compared in whole centimetres either way, as the overlap cache keeps it.
+
+**Checked** (`tools/probes/world-index/w2-check.mjs`, REDbridge 0.24.0, the index of 2026-12-14): `exterior_-22_7_0_0`, `exterior_-6_4_0_2` and `exterior_-11_11_0_1`, each with Helpers off, on, and Nearby 5 m. 8 of 9 searches gave the same layers and the same match counts. The ninth differs by one thing in one layer (46 against 47): a pillar whose box ends at 1022.1349 m, which the cache rounds to 1022.13 and the index's 32-bit value to 1022.14. The index found no sector that reading missed on these three. The search took 0.2 to 1.0 s from the index, against 8 to 78 s reading each sector the first time and 0.6 to 3 s once cached. The unit checks compare the two ways on a stand-in REDbridge.
+
 ### Building it: asked first, with progress
 
 The index is built on the modder's PC, once per game build.
@@ -317,7 +331,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **O3** | Probe O3, then the Proxies switch and Include proxies |
 | **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
 | **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11; hand test WI1 to WI7 passed 2026-12-14 by EDGEweb's script; the question moved to W2) |
-| **W2** | Overlaps and Area from the index; `findThings`; the MCP tools |
+| **W2** | Overlaps and Area from the index; `findThings`; the MCP tools (built 2026-12-15, above; hand test WQ1 to WQ5) |
 | **W3** | Find Every Copy of a mesh (the picked panel and the tree's mesh path), over the city |
 
 O1 and O2 come first, since they fix a released feature (Sector layers, 0.10.17). They come before sector materials M2 in REDcode's order.

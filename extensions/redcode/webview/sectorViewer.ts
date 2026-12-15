@@ -90,7 +90,7 @@ export interface OverlapQuery {
   leftOut: { entry: number; class: string; resource?: string; why: string }[];
   box: GameBox | null;
   candidates: number;
-  via: "streaming";
+  via: "streaming" | "index";
 }
 
 /** The Overlaps tab's settings, sent with each search. */
@@ -1059,7 +1059,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       ovStatus.textContent = overlapRun.error ? `Could not finish: ${overlapRun.error}` : area && !overlapQuery ? "Area: no box yet" : `${n.toLocaleString()} sector${n === 1 ? "" : "s"} ${area ? "in the area" : "reach in"}`;
       const q = overlapQuery;
       ovStatus.title = q
-        ? `${q.scope === "area" ? "The area" : `${q.footprint.toLocaleString()} of this sector's things`} tested against ${q.candidates.toLocaleString()} sectors.${q.things.leftOut ? ` ${q.things.leftOut} of this sector's things left out (Copy Diagnostics names them).` : ""}`
+        ? `${q.scope === "area" ? "The area" : `${q.footprint.toLocaleString()} of this sector's things`} tested against ${q.candidates.toLocaleString()} sectors${q.via === "index" ? ", from the world index" : ", each read as it goes (Build World Index answers at once)"}.${q.things.leftOut ? ` ${q.things.leftOut} of this sector's things left out (Copy Diagnostics names them).` : ""}`
         : "";
     }
     ovCopy.hidden = !overlapQuery || !overlapRun.finished || !source.copy;
@@ -1191,7 +1191,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       `Overlaps of ${q.sector}`,
       `Scope: ${q.scope === "area" && q.area ? `area ${fmtBox(q.area)}` : "the whole sector"}; Nearby ${q.margin} m; Helpers ${q.helpers ? "on" : "off"}; Proxies ${q.proxies ? "on" : "off"}`,
       `This sector: ${q.things.total} things, ${q.things.boxes} with a box, ${q.things.byPosition} by position only, ${q.things.leftOut} left out; the footprint ${q.footprint} things${q.box ? `, extent ${fmtBox(q.box)}` : ""}`,
-      `Candidates: ${q.candidates} sectors whose streaming box meets that extent (found by streaming boxes: a thing past its own sector's box is not seen)`,
+      q.via === "index"
+        ? `Candidates: ${q.candidates} sectors with a thing in that extent (from the world index: a thing past its own sector's streaming box is seen too)`
+        : `Candidates: ${q.candidates} sectors whose streaming box meets that extent (found by streaming boxes: a thing past its own sector's box is not seen)`,
       ...(q.leftOut.length ? ["Left out in this sector:", ...q.leftOut.map((t) => `  #${t.entry} ${t.class}${t.resource ? ` ${t.resource}` : ""}: ${t.why}`)] : []),
       `Layers: ${layers.length}`,
     ];

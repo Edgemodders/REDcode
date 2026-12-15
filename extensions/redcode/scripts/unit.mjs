@@ -2157,6 +2157,18 @@ await check("world index: built from sector.find and sector.nodes, goes on after
     assert.equal(index.findThings({ box: box([540, 540, 0], [560, 560, 5]) }).length, 0, "a helper with no box is kept in things (counted in third.things), not in the R-tree");
     assert.deepEqual(index.findThings({ box: box([0, 0, 0], [64, 64, 64]), roles: ["helper"] }).length, 0, "roles filter: the 5 km collision box is left out, so no helper here");
     assert.equal(index.findThings({ box: box([0, 0, 0], [64, 64, 64]), roles: ["detail"] }).length, 4, "roles filter: a's three things and b's proxy shown near");
+    // W2: Overlaps from the index gives what reading each sector gives; the index's left-out count per sector.
+    assert.equal(index.leftOutIn("base\\worlds\\a.streamingsector"), 1, "a's 5 km collision box is left out");
+    const cacheDir = path.join(tmp, "wi-overlaps");
+    for (const opts of [{}, { helpers: true }, { margin: 30 }]) {
+      let qRead, qIndex;
+      const read = await wv.findOverlaps(bridge, "base\\worlds\\b.streamingsector", { cacheDir, ...opts, onQuery: (q) => (qRead = q) });
+      const fromIndex = await wv.findOverlaps(bridge, "base\\worlds\\b.streamingsector", { cacheDir, ...opts, index, onQuery: (q) => (qIndex = q) });
+      const strip = (ls) => ls.map((l) => ({ path: l.path.toLowerCase(), reach: l.reach, byPosition: l.byPosition, entries: [...l.entries].sort(), leftOut: l.leftOut }));
+      assert.deepEqual(strip(fromIndex), strip(read), `the same layers from the index as read (${JSON.stringify(opts)})`);
+      assert.equal(qRead.via, "streaming");
+      assert.equal(qIndex.via, "index");
+    }
   } finally {
     index.close();
   }

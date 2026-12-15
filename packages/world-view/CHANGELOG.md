@@ -8,8 +8,11 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 - The world index (REDcode's `docs/design/sector-overlaps.md`, W1): every game sector and its placed things, read once through REDbridge's `sector.nodes` into one SQLite file with an R-tree of the things' boxes, in `%LOCALAPPDATA%\Edgemodders\world-index\<game build>` (or `EDGEMODDERS_WORLD_INDEX`), shared by every tool on the PC. `buildWorldIndex` (going on from where a stopped or cut-off build left off, each sector in one transaction, failed sectors tried again, `onProgress` with the time left, `stopped`, a lock so one build runs at a time), `worldIndexStatus` (none, partial, complete or stale, and why), `openWorldIndex` with `findThings` (the things in a box, by role). Needs Node's `node:sqlite` (Node 22.13 or later), loaded only when the index is used.
 
+- `findOverlaps` takes `index`, an open world index (W2): when it is complete, the other sectors' things come from its R-tree in one query, not from reading each sector, and a thing past its own sector's streaming box is found too. `OverlapQuery.via` says `"index"` or `"streaming"`. `WorldIndex.leftOutIn(sector)` counts a sector's things whose box is left out.
+
 **Changed**
 
+- `findOverlaps`: a thing with no box takes part by its position only when its class counts by position (an entity, decal, light, particle or device), never a helper, with Helpers on too: the world index's rule, so both ways give the same list. Boxes compare in whole centimetres either way.
 - `findOverlaps` no longer leaves out an instanced node placed at 0, 0, 0 with no copies read (the origin rule). REDbridge 0.21.0 and later read an instanced occluder's copies and give a box over them (https://github.com/Edgemodders/REDbridge/issues/25), and REDcode now needs REDbridge 0.23.0. A host on an older REDbridge would test such a node's box at the origin again.
 
 **Fixed**

@@ -20,7 +20,8 @@ import { listSet, memberGlb, newSetSession, placeSet, toMatrix, type SetMember }
 import { Rigs as AnimRigs, type GamePiece } from "../../../packages/anim-core/src/index";
 import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, parseWorkspot, playThrough, searchWorkspots, workspotBodies, type WorkspotBody, type WorkspotIndex, type WorkspotInfo, type WorkspotPlay } from "./workspot";
 import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
-import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, sectorsOver, texturedGlb, type SectorLoader, type SectorRef } from "../../../packages/world-view/src/host";
+import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, openWorldIndex, sectorsOver, texturedGlb, worldIndexStatus, type SectorLoader, type SectorRef, type WorldIndex } from "../../../packages/world-view/src/host";
+import { offerWorldIndex } from "./worldIndexCommand";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
 import { cachedExport, gameCacheReady, stampFolder } from "./exportCache";
 import { itemMesh } from "./itemMesh";
@@ -1502,7 +1503,21 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             // The tab's settings (docs/design/sector-overlaps.md, O1): Nearby, Helpers, Proxies, and an area for Area.
             const opts = (m.options ?? {}) as { margin?: number; helpers?: boolean; proxies?: boolean; area?: { min: number[]; max: number[] } | null };
             const area = opts.area && [...opts.area.min, ...opts.area.max].length === 6 && [...opts.area.min, ...opts.area.max].every(Number.isFinite) ? opts.area : null;
+            // The world index (W2): opened for this search when it is complete, and closed when the search ends, so a
+            // rebuild can always replace its file; otherwise the search reads as it goes and REDcode asks once.
+            let index: WorldIndex | undefined;
+            try {
+              const gameDir = (await bridge.info()).gameDir;
+              if (gameDir) {
+                const status = worldIndexStatus(gameDir);
+                if (status.state === "complete") index = openWorldIndex(gameDir);
+                else void offerWorldIndex(bridge, this.log, status);
+              }
+            } catch (e) {
+              this.log.appendLine(`sector view: world index not used: ${e instanceof Error ? e.message : String(e)}`);
+            }
             void findOverlaps(bridge, sectorRef(sector), {
+              index,
               cacheDir,
               stopped: () => run.stopped,
               margin: Number.isFinite(opts.margin) ? Math.max(0, Number(opts.margin)) : 0,
@@ -1526,10 +1541,12 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 lastPost = now;
                 post({ type: "sectorOverlapProgress", done, total });
               },
-            }).then(
+            })
+              .finally(() => index?.close())
+              .then(
               (found) => {
                 if (run.stopped) return;
-                this.log.appendLine(`sector view: ${found.length} sector(s) reach into ${path.basename(sector)}, found in ${Date.now() - t0} ms`);
+                this.log.appendLine(`sector view: ${found.length} sector(s) reach into ${path.basename(sector)}, found in ${Date.now() - t0} ms${index ? " from the world index" : ""}`);
                 post({ type: "sectorOverlapDone", count: found.length });
                 // Layers on while the search ran again (other settings): each draws its new matches.
                 if (layersOn.some((l) => !layersFull.has(l.toLowerCase())) && sectorLoader) {
