@@ -2870,6 +2870,24 @@ Built 2026-12-11 at the owner's request (`src/wiki.ts`, the pages in `src/wikiPa
 
 **The too-new clip message by script, the same night** (a scratch copy of PhoneProbe, `{"step":"warp"}` added to `nose_v_1205`'s record): "Could not show the animations: nose_v_1205 was made with a newer REDcode (its steps warp are unknown to this one). Update REDcode to open it." The Tree tab still showed the file. As expected.
 
+## Run Game in the status bar
+
+Asked by the owner on 2026-12-14, built the same day (1e11540): a **▶ Run Game** button in the status bar, just right of REDcode's bridge item, that runs **REDcode: Run Game**; `redcode.statusBar.runGame` hides it. The type check, the build and the unit checks (103) pass. Given to EDGEweb's script on 2026-12-14.
+
+| Step | Do | Expected |
+|---|---|---|
+| RG1 | Start REDcode (a vsix of main), look at the status bar | "▶ Run Game" just right of the bridge item; its tooltip "Start Cyberpunk 2077 (REDcode: Run Game)" |
+| RG2 | Set `redcode.statusBar.runGame` to false, then back to true | It goes at once, then comes back |
+| RG3 | Right-click the status bar | "REDcode: Run Game" is listed and can be unticked |
+
+Not clicked by script: it starts the game.
+
+## World building tools in redcode-mcp (#53)
+
+Asked by REDbridge for the owner on 2026-12-14 (https://github.com/Edgemodders/REDcode/issues/53), built the same day: `sector_find`, `sector_entries` and `sector_build` in redcode-mcp over REDbridge's `sector.find`, `sector.nodes` and `sector.build`.
+
+**By an MCP client, 2026-12-14** (scratch `mcp53/check.mjs`, the built `dist/server.cjs` against a Release build of REDbridge's main e329054, game 2.51, a scratch project never packed or installed): **all passed.** The three tools are listed with their annotations (the two reads read only). `sector_find` found 57 level 0 exteriors near a place in Little China; `sector_entries` gave `exterior_-24_5_0_0`'s 34 lights and 1,363 meshes, and the nearest entry to a place first. `sector_build` baked a mesh with `collision: "box"`, a light, a collision wall and a copy of the sector's light #228 (`worldStaticLightNode`) into 5 nodes, wrote the sector and its `.archive.xl`, and wrote the removal of the plain mesh #1160 as an ArchiveXL node deletion under `expectedNodes: 2167`; no warnings. A light channel shape as a copy came back as REDbridge's refusal. `sector_build` with nothing to do is refused. Not tried in the game (REDbridge's part is REDbridge's test). The wiki pages come with the release of REDbridge 0.25.0 and redcode-mcp.
+
 ## The world index (W1)
 
 Built 2026-12-10 and 11 ([design](design/sector-overlaps.html#w1-as-built-2026-12-10-and-11)). **REDcode: Build World Index** and **REDcode: Rebuild World Index** build the index of every game sector in the shared folder `%LOCALAPPDATA%\Edgemodders\world-index\<build>`. Nothing reads it yet: Overlaps and Area move onto it in W2.

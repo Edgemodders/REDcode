@@ -126,7 +126,7 @@ const ReadOnly = new Set([
   "cr2w_open", "cr2w_get_node", "cr2w_get_nodes", "cr2w_search", "cr2w_documents", "cr2w_describe_type", "cr2w_create_instance", "cr2w_read",
   "hash_fnv1a64", "hash_resolve", "tweakdb_types", "tweakdb_records", "tweakdb_record", "tweakdb_flat", "tweakdb_search", "tweakdb_names",
   "mesh_items", "loc_languages", "loc_search", "loc_get", "sound_events", "lipsync_lines", "lipsync_line",
-  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "script_list", "script_read", "request_get",
+  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "sector_find", "sector_entries", "script_list", "script_read", "request_get",
 ]);
 /** They change the running game, not files: always asked (with #44's _meta for Claude Code). */
 const Destructive = new Set(["game_start", "game_stop"]);
@@ -1044,6 +1044,87 @@ tool("sector_patch", `Changes values of nodes in a project's copy of a .streamin
   const changes = [...read.changes.values()];
   const applied = await applyToSector(b, read, changes);
   return { file: read.file, applied, changes: changes.slice(0, 500).map((c) => describeChange(c)) };
+});
+
+// World building through REDbridge's sector.build (REDcode #53): a scene baked into a project, copies of the game's own
+// things, and edits of the game's own sectors written for ArchiveXL. sector_find and sector_entries name the game's
+// entries the way removals, changes and copies take them (sector.nodes' index, kind and hash).
+const GamePlaces = "Places are world places in the game's axes (Z up), in metres; rotations are quaternions [x, y, z, w].";
+const EntryRef = "An entry is named by its sector's game path, its index, its kind (the class of the node it places) and, when it has one, its hash, all as sector_entries gives them.";
+const Shape = z.object({}).passthrough();
+
+tool("sector_find", `The game's streaming sectors whose box comes within distance of a place, or meets a box, with their level and kind. ${GamePlaces} Bridge 0.12.0.`, {
+  point: z.array(z.number()).length(3).optional().describe("A world place [x, y, z]; with distance."),
+  distance: z.number().optional().describe("Metres around point (default 50)."),
+  box: z.object({ min: z.array(z.number()).length(3), max: z.array(z.number()).length(3) }).optional().describe("A world box, in place of point and distance."),
+  levels: z.array(z.number()).optional().describe("Only these levels (0 is the most detailed)."),
+  kinds: z.array(z.string()).optional().describe("Only these kinds, such as exterior, interior or quest."),
+  limit: z.number().optional().describe("At most this many (default 200)."),
+}, async (a, b) => {
+  const d = a.distance ?? 50;
+  const box = a.box ?? (a.point ? { min: a.point.map((v) => v - d), max: a.point.map((v) => v + d) } : undefined);
+  if (!box) throw new Error("Give point (with distance) or box.");
+  const r = await b.request<{ sectors: unknown[] }>("sector.find", { box, ...(a.levels ? { levels: a.levels } : {}), ...(a.kinds ? { kinds: a.kinds } : {}) });
+  const sectors = r.sectors ?? [];
+  const limit = a.limit ?? 200;
+  return { total: sectors.length, sectors: sectors.slice(0, limit) };
+});
+
+tool("sector_entries", `A streaming sector's node data entries as REDbridge numbers them: index, kind, hash, resource, appearance, transform, the copies of an instanced mesh (instances), a collision node's actors (REDbridge 0.25.0), streaming and hide distances, and the box with bounds. ${EntryRef} These are the numbers sector_build's removals, changes and copies take. ${GamePlaces} Filters add up; a page at a time. Bridge 0.12.0 (actors 0.25.0).`, {
+  path: z.string().describe("The sector's game path (base\\worlds\\...\\exterior_-3_-14_2_0.streamingsector), or a project's copy with archive or root."),
+  archive: z.string().optional().describe("A mod's .archive to read the sector from."),
+  root: z.string().optional().describe("A folder of loose files laid out as game paths (a project's source\\archive) to read it from."),
+  kind: z.string().optional().describe("Only entries whose kind contains this, any case (light, instancedMesh, collision, entity...)."),
+  resource: z.string().optional().describe("Only entries whose resource contains this, any case."),
+  near: z.array(z.number()).length(3).optional().describe("Only entries within within metres of this world place, nearest first."),
+  within: z.number().optional().describe("Metres around near (default 10)."),
+  indexes: z.array(z.number()).optional().describe("Only these entries."),
+  bounds: z.boolean().optional().describe("Each entry's world box too (slower)."),
+  offset: z.number().optional(),
+  limit: z.number().optional().describe("At most this many (default 100)."),
+}, async (a, b) => {
+  type Item = { index: number; kind: string; resource?: string | null; transform?: { position?: number[] } };
+  const r = await b.request<{ items: Item[]; warnings?: string[] }>("sector.nodes", {
+    path: a.path,
+    ...(a.bounds ? { bounds: true } : {}),
+    ...(a.archive ? { archive: a.archive } : {}),
+    ...(a.root ? { root: a.root } : {}),
+  });
+  let items = r.items ?? [];
+  const has = (v: string | null | undefined, part?: string) => !part || (v ?? "").toLowerCase().includes(part.toLowerCase());
+  if (a.indexes) {
+    const want = new Set(a.indexes);
+    items = items.filter((i) => want.has(i.index));
+  }
+  items = items.filter((i) => has(i.kind, a.kind) && has(i.resource, a.resource));
+  if (a.near) {
+    const within = a.within ?? 10;
+    const at = (i: Item) => {
+      const p = i.transform?.position;
+      return p ? Math.hypot(p[0] - a.near![0], p[1] - a.near![1], p[2] - a.near![2]) : Infinity;
+    };
+    items = items.filter((i) => at(i) <= within).sort((x, y) => at(x) - at(y));
+  }
+  const offset = a.offset ?? 0;
+  const limit = a.limit ?? 100;
+  return { total: items.length, offset, items: items.slice(offset, offset + limit), ...(r.warnings?.length ? { warnings: r.warnings } : {}) };
+});
+
+tool("sector_build", `Bakes an EDGEbuilder scene (format 1) into a REDcode project as a new streaming sector, its block and <name>.archive.xl for ArchiveXL, and writes edits of the game's own sectors into the same .xl. Scene objects have a kind: mesh, entity, light, particle, effect, decal, occluder, collision (props.shapes: boxes, spheres, capsules, under props.preset) or copy (from: { sector, index, kind, hash?, instance? }, a copy of a game entry at the object's transform). A mesh or entity with props.collision "box" gets a collision box fitted to it. removals take a game entry out (an entity with its proxy meshes), or only some copies of an instanced mesh (instances) or actors of a collision node (actors). changes move, turn or scale a game entry, give it another resource, appearance or record, or move single copies or actors. ${EntryRef} ${GamePlaces} Writes only into the project and never the game; the game changes once the project is packed and installed, and then a removal or change applies to every player who installs the mod. Nothing is written when the scene does not validate (the error lists every problem). Answers name, sector, block, xl, nodes, streamingBox, warnings, removed, refused, changed and refusedChanges. Each kind's props and defaults: https://github.com/Edgemodders/REDbridge#scene-kinds. Needs REDbridge 0.25.0 for copies, collision, the new kinds and changes (removals: 0.16.0).`, {
+  project: z.string().describe("The REDcode project's folder (the one with the .cpmodproj)."),
+  scene: Shape.optional().describe("The scene inline: { format: 1, name, objects: [{ id, kind, resource?, from?, transform: { position, rotation, scale }, props? }] }."),
+  sceneFile: z.string().optional().describe("Or a scene file (.json) on disk."),
+  name: z.string().optional().describe("The bake's name (the sector's and the .xl's), default from the scene's name."),
+  margin: z.number().optional().describe("Metres added round the streaming box."),
+  archive: z.string().optional().describe("A mod's .archive to find resources the game does not have."),
+  root: z.string().optional().describe("A folder of loose files laid out as game paths to find resources in."),
+  removals: z.array(Shape).optional().describe("[{ sector, index, kind, hash?, proxies?, instances?, actors? }]"),
+  changes: z.array(Shape).optional().describe("[{ sector, index, kind, hash?, position?, orientation?, scale?, resource?, appearance?, record?, instances?, actors?, proxies? }]; instances and actors take [{ index, position?, orientation?, scale? }]."),
+}, async (a, b) => {
+  if (!a.scene && !a.sceneFile && !a.removals?.length && !a.changes?.length) throw new Error("Give a scene (inline or sceneFile), removals or changes.");
+  const params: Record<string, unknown> = { project: a.project };
+  for (const k of ["scene", "sceneFile", "name", "margin", "archive", "root", "removals", "changes"] as const) if (a[k] !== undefined) params[k] = a[k];
+  return b.request("sector.build", params);
 });
 
 /** The examples shipped beside the server (dist/scripts), and the modder's and the project's own. */
