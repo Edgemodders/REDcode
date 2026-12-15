@@ -12,7 +12,7 @@ What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, 
 **Fixed**
 
 - A Camera track in a clip on V moves V's view again in the game: the quieter scene state tried for weapon swaps gave the view to the mouse, so it is no longer used. V can still aim, draw and swap weapons during a clip for now.
-- Stop with an exit clip plays it once: it played twice before V was let go.
+- Stop with an exit clip plays it once, and V is let go from standing still: it played twice, and then started again for a moment at its end. Make the exit clip again in REDcode for the still end.
 - Closing REDcode's window no longer empties **Custom animations**: with no REDcode project open, the pack keeps using the last REDcode project it made clips in, and its line says so.
 
 ## 0.1.0 (2026-12-02)

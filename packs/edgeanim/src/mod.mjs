@@ -555,7 +555,9 @@ function stop() {
       let putAway = '';
       if (exit && (await world.jumpWorkspot('player', exit.name).catch(() => false))) {
         show(`V plays ${exit.name}, putting things away…`, 'accent');
-        await new Promise((r) => setTimeout(r, Math.max(0, exit.anim.seconds * 1000 - 66)));
+        // An exit with its still hold (anim-core since 2026-12-15) plays to its end and into the hold, so the stop starts
+        // from V standing still; an older exit, played whole on a loop, is stopped two frames before it could start again.
+        await new Promise((r) => setTimeout(r, Math.max(0, exit.anim.seconds * 1000 + (exit.anim.loopClip ? 150 : -66))));
         putAway = ` after ${exit.name}`;
       }
       // After an exit clip, the game's own stop: the fast exit does not take on V, so REDnode waited 2 s for it while the

@@ -567,7 +567,11 @@ export async function editClip(
   // which a workspot repeats after this one. Nothing after it plays.
   const round = (s: number) => Math.round(s * 1000) / 1000;
   const marked = steps.find((x): x is Extract<EditStep, { step: "anim" }> => x.step === "anim" && (!!x.loop || !!x.freeze));
-  const frozen = !!marked?.freeze;
+  // An exit clip ends on a still hold of its last pose, as Freeze does, so a workspot holds V there until it lets go.
+  // Played whole on a loop instead, it started again before the game's stop took (the owner, 2026-12-15: "as if it's
+  // starting again from the beginning").
+  const exitHold = !marked && !!old.exitOf;
+  const frozen = !!marked?.freeze || exitHold;
   let loopAt: number | undefined;
   let loopTo: number | undefined;
   if (marked) {
@@ -575,7 +579,7 @@ export async function editClip(
     // One pass: a looping clip repeats on its own, so a repeat count on it does not matter.
     const z = Math.min(report.seconds, marked.length !== undefined ? marked.start + marked.length : report.seconds);
     if (z - a >= 2 / 30) [loopAt, loopTo] = [round(a), round(z)];
-  }
+  } else if (exitHold) [loopAt, loopTo] = [round(report.seconds), round(report.seconds)];
   const loopClip = loopAt !== undefined ? `${clip}_loop` : undefined;
   let glb = whole;
   if (loopTo !== undefined && loopTo < report.seconds - 0.5 / 30) {
@@ -822,7 +826,7 @@ export async function makeExitClip(
   const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.edited ? { applied: old.edited } : {}) } };
   fs.writeFileSync(path.join(path.dirname(path.join(project.rawDir, ...exitSet.split(BS))), `${name}.edgefab.json`), JSON.stringify(record, null, 2));
   const marks = reversedProps((old.edits ?? []) as { step: string }[], seconds);
-  if (!marks.length) return { ...added, record, name, seconds, marks: 0 };
+  // Through editClip even with no marks: it writes the exit's still hold at its end (<name>_loop).
   const r = await editClip(bridge, project, name, marks, { cacheDir: options.cacheDir, set: exitSet });
   return { ...r, name, seconds, marks: marks.length };
 }

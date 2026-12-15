@@ -122,7 +122,16 @@ try {
     ev[0]?.equip?.item === "Items.crowd_cellphone" && Math.round(ev[0].at * 30) === 0 && !!ev[1]?.unequip && Math.abs(ev[1].at - (T - 0.833)) < 1.5 / 30,
     `the phone is in the hand from frame 0 and goes at ${ev[1]?.at.toFixed(3)} s (${T.toFixed(3)} - 0.833) (${JSON.stringify(ev)})`,
   );
-  check(!fs.existsSync(setFile(r.set).replace(/\.anims$/i, "_loop.anims")) && (await core.clipsIn(bridge, setFile(r.set))).join() === r.name, "the exit's set holds the exit alone: no loop or hold");
+  // The exit ends on a still hold of its last pose (2026-12-15: played whole on a loop, it started again before the
+  // game's stop took), in the same set, named in the record, with nothing put in the hands.
+  const held = core.recordOf(project, r.name);
+  const inSet = await core.clipsIn(bridge, setFile(r.set));
+  check(
+    inSet.length === 2 && inSet.includes(r.name) && inSet.includes(`${r.name}_loop`) && held?.anim?.loopClip === `${r.name}_loop` && Math.abs((held?.anim?.loopFrom ?? -1) - T) < 1.5 / 30,
+    `the exit's set holds the exit and its still hold ${r.name}_loop from ${held?.anim?.loopFrom} s (${inSet.join(", ")})`,
+  );
+  const holdEvents = await core.readClipEvents(bridge, setFile(r.set), `${r.name}_loop`).catch(() => []);
+  check(holdEvents.length === 0, `the hold puts nothing in the hands (${JSON.stringify(holdEvents)})`);
 
   // 5. An Apply on the exit keeps its camera (ownCamera); the same frames with the camera rule would lose it.
   const before = core.framesOf(core.readGlb(fs.readFileSync(exitGlb)));
