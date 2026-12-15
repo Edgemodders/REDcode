@@ -2870,6 +2870,19 @@ Built 2026-12-11 at the owner's request (`src/wiki.ts`, the pages in `src/wikiPa
 
 **The too-new clip message by script, the same night** (a scratch copy of PhoneProbe, `{"step":"warp"}` added to `nose_v_1205`'s record): "Could not show the animations: nose_v_1205 was made with a newer REDcode (its steps warp are unknown to this one). Update REDcode to open it." The Tree tab still showed the file. As expected.
 
+## The redscript settings fix (#36)
+
+From REDcode's comment of 2026-11-26 on https://github.com/Edgemodders/REDcode/issues/36: the redscript extension (`jac3km4.redscript-ide-vscode`) crashed with EPIPE toasts, and its settings pointed at a game folder on another drive with no compiled scripts (`redscript.gameDir`) and at a server downloaded by hand in May (`redscript.idePath`).
+
+| Step | Do | Expected |
+|---|---|---|
+| RS-1 | Set `redscript.gameDir` to the real game folder | The folder with `Cyberpunk2077.exe` and `r6/cache/final.redscripts` |
+| RS-2 | Remove `redscript.idePath` | The extension fetches the current server itself |
+| RS-3 | Open a `.reds` file | No toasts from the redscript extension |
+| RS-4 | Decide whether an EDGE redscript language server in REDcode is still wanted | A decision |
+
+**Passed (the owner, 2026-12-15):** RS-1 to RS-3 as expected: the file opened highlighted (the colours come from the redscript extensions; REDcode has no `.reds` grammar of its own), with no toasts, and `redscript-ide.exe` ran. RS-4: no EDGE language server for now, since the redscript extension's own works with the right settings. #36 closed.
+
 ## Run Game in the status bar
 
 Asked by the owner on 2026-12-14, built the same day (1e11540): a **▶ Run Game** button in the status bar, just right of REDcode's bridge item, that runs **REDcode: Run Game**; `redcode.statusBar.runGame` hides it. The type check, the build and the unit checks (103) pass. Given to EDGEweb's script on 2026-12-14.
