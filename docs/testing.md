@@ -3476,6 +3476,8 @@ In the game: REDnode 0.93.0 or later, with REDcode's REDnode package 0.5.0 (REDc
 | MW3-R2 | Pick Jackie; look at his game lines with Spanish in them | The words as said ("Chica! Finally!"), no `<mothertongue` markup; the same in the line's words above the curves |
 | MW3-R3 | Open the added line's record (`judy.lines\f_….json`) | `"take"` is a file name (`…-2.timings.json`), no folder |
 
+**MW3-R1 to R3 pass, EDGEweb by script, 2026-12-15** (d268b86, a scratch vsix, REDbridge 0.24.0, EDGEwave 0.3.0, nothing spent). A fresh copy of LipSyncProbe opened as a project by itself. R1: with the "Added: f_4D0160B6C7F86DBE …" note on screen, Try in Game is on. R2: Jackie's list reads "Chica! Finally!", "Hermano! Finally!" and the rest, with no `<mothertongue` anywhere in the tab; the line shows "Chica! Finally!" above the curves. R3: the record's `"take"` is `whispers-home-suspicious-something-3a30d6a747-2.timings.json`. **So MW1 to MW6 pass**; MW7 to MW11 in the game are the owner's.
+
 ### FL1: lip sync, reading the game (without VS Code)
 
 For the Lip Sync tab's first slice ([Made lip sync](research/lipsync.html), "Review, and what is built"). Needs the game (2.5) and REDbridge 0.14.0 or later. Not a test of a released build.
