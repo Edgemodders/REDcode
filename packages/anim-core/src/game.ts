@@ -10,7 +10,9 @@ import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
 import { heldEvents, propEvents, reversedProps, writeClipEvents, type ClipEvent } from "./events";
-import { cameraPlan, type CameraPlan } from "./camera";
+import { cameraPlan, clipCameraPlace, lookOnPose, shownCameraPlace, type CameraPlan } from "./camera";
+import type { HeadView } from "./controls";
+import { len, skeletonOf, sub, worldAt } from "./pose";
 import type { Uthana } from "./uthana";
 
 /** What anim-core needs of REDbridge: REDcode's BridgeClient has request; REDnode's kernel.bridge() has call. */
@@ -808,10 +810,15 @@ export async function makeExitClip(
   if (name.toLowerCase() === clip.toLowerCase()) throw new Error("An exit clip needs a name of its own");
   const exitSet = addedSet(project, name);
   const was = recordOf(project, name, exitSet);
-  const onlyMarks = !!was && !(Array.isArray(was.draft) && was.draft.length) && ((was.edits ?? []) as { step?: string }[]).every((s) => s?.step === "prop");
+  // An older exit with only its own steps (its marks, and its camera ease at the end, marked exit) is made again unasked.
+  const onlyMarks = !!was && !(Array.isArray(was.draft) && was.draft.length) && ((was.edits ?? []) as { step?: string; exit?: boolean }[]).every((s) => s?.step === "prop" || s?.exit === true);
   const f = framesOf(readGlb(fs.readFileSync(clipFile)));
   const back = (m: Map<string, number[][]>) => new Map([...m].map(([k, v]) => [k, [...v].reverse()]));
-  const glb = writeFrames({ ...f, rot: back(f.rot), pos: back(f.pos) }, name);
+  const reversed = { ...f, rot: back(f.rot), pos: back(f.pos) };
+  // Its last half second eases V's view to dead ahead and level, where V's own camera takes over.
+  const headView = (await controlRigFor(bridge, options.cacheDir, rig))?.headView;
+  if (headView) easeExitCamera(reversed, headView);
+  const glb = writeFrames(reversed, name);
   const seconds = (f.count - 1) / f.fps;
   const added = await addClip(
     bridge,
@@ -824,11 +831,69 @@ export async function makeExitClip(
     exitSet,
   );
   const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.edited ? { applied: old.edited } : {}) } };
-  fs.writeFileSync(path.join(path.dirname(path.join(project.rawDir, ...exitSet.split(BS))), `${name}.edgefab.json`), JSON.stringify(record, null, 2));
+  const exitDir = path.dirname(path.join(project.rawDir, ...exitSet.split(BS)));
+  fs.writeFileSync(path.join(exitDir, `${name}.edgefab.json`), JSON.stringify(record, null, 2));
+  // editClip builds from <name>.base.glb: the reversed clip as made now, not an older exit's base left behind.
+  fs.writeFileSync(path.join(exitDir, `${name}.base.glb`), glb);
   const marks = reversedProps((old.edits ?? []) as { step: string }[], seconds);
   // Through editClip even with no marks: it writes the exit's still hold at its end (<name>_loop).
   const r = await editClip(bridge, project, name, marks, { cacheDir: options.cacheDir, set: exitSet });
   return { ...r, name, seconds, marks: marks.length };
+}
+
+/** How long an exit clip takes to ease V's view to dead ahead and level at its end. */
+export const ExitEaseSeconds = 0.5;
+
+const CamGroup = "Torso_fppCamera_Control_GRP";
+
+/** A frame's view as the game shows it (the group turned about CameraPivot): pitch (+ up) and yaw (+ to V's left), degrees. */
+function viewAngles(f: ReturnType<typeof framesOf>, sk: ReturnType<typeof skeletonOf>, i: number): { pitch: number; yaw: number } | undefined {
+  const pos = new Map(f.pos);
+  pos.set(CamGroup, f.pos.get(CamGroup)!.map((p, k) => shownCameraPlace(f.rot.get(CamGroup)![k], p)));
+  const w = worldAt({ ...f, pos }, sk, i);
+  const a = w.p.get("Torso_fppCamera_Aim_JNT");
+  const t = w.p.get("Torso_fppCamera_Target_JNT");
+  if (!a || !t) return undefined;
+  // glTF axes: Y up, V facing -Z.
+  const d = sub(t, a);
+  const l = len(d) || 1;
+  return { pitch: (Math.asin(d[1] / l) * 180) / Math.PI, yaw: (Math.atan2(-d[0], -d[2]) * 180) / Math.PI };
+}
+
+/**
+ * Eases an exit clip's view, over its last ExitEaseSeconds, from the clip's own look to dead ahead and level: where V's
+ * own first-person camera looks once the workspot lets go (with the player's mouse on top, as it was when the workspot
+ * started). Without it the view snapped at the hand-over, by the start pose's 4.1° down and 2.4° to the side on the
+ * owner's phone_ws_v (measured 2026-12-15). Turned about the eye (lookOnPose, as the Camera track turns it), in the
+ * frames themselves, so an Apply on the exit keeps it (exits keep their own camera). Returns the turn at the end.
+ */
+export function easeExitCamera(f: ReturnType<typeof framesOf>, view: HeadView): { pitch: number; yaw: number } {
+  const rot = f.rot.get(CamGroup);
+  const pos = f.pos.get(CamGroup);
+  const none = { pitch: 0, yaw: 0 };
+  if (!rot || !pos || f.count < 2) return none;
+  const sk = skeletonOf(f.json.nodes);
+  const last = f.count - 1;
+  const span = Math.max(1, Math.min(last, Math.round(ExitEaseSeconds * f.fps)));
+  const from = last - span;
+  const total = { pitch: 0, yaw: 0 };
+  // Twice: the second pass takes out what the first left (a yaw and a pitch about the view's own axes are not quite
+  // the world's).
+  for (let pass = 0; pass < 2; pass++) {
+    const end = viewAngles(f, sk, last);
+    if (!end || (Math.abs(end.pitch) < 0.05 && Math.abs(end.yaw) < 0.05)) break;
+    for (let i = from + 1; i <= last; i++) {
+      const u0 = (i - from) / span;
+      const u = u0 * u0 * (3 - 2 * u0);
+      const shown = { r: rot[i], p: shownCameraPlace(rot[i], pos[i]) };
+      const turned = lookOnPose(view, shown, { yaw: -end.yaw * u, pitch: -end.pitch * u, roll: 0, right: 0, up: 0, forward: 0 });
+      rot[i] = turned.r;
+      pos[i] = clipCameraPlace(turned.r, turned.p);
+    }
+    total.pitch -= end.pitch;
+    total.yaw -= end.yaw;
+  }
+  return total;
 }
 
 /** A game clip onto the rig as it is: no turn, no lift (the game placed it); on V with the control bones worked out. */

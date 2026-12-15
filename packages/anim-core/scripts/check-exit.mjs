@@ -77,15 +77,17 @@ try {
   const ef = core.framesOf(core.readGlb(fs.readFileSync(exitGlb)));
   let worstR = 0;
   let worstP = 0;
+  // The camera group's last half second is eased to dead ahead (core.easeExitCamera): left out of this comparison.
+  const eased = (bone, i) => bone === "Torso_fppCamera_Control_GRP" && i > of.count - 1 - Math.round(core.ExitEaseSeconds * of.fps);
   for (const [bone, rots] of of.rot) {
     const e = ef.rot.get(bone);
     if (!e) continue;
-    for (let i = 0; i < of.count; i++) worstR = Math.max(worstR, angle(rots[of.count - 1 - i], e[i]));
+    for (let i = 0; i < of.count; i++) if (!eased(bone, i)) worstR = Math.max(worstR, angle(rots[of.count - 1 - i], e[i]));
   }
   for (const [bone, ps] of of.pos) {
     const e = ef.pos.get(bone);
     if (!e) continue;
-    for (let i = 0; i < of.count; i++) worstP = Math.max(worstP, dist(ps[of.count - 1 - i], e[i]));
+    for (let i = 0; i < of.count; i++) if (!eased(bone, i)) worstP = Math.max(worstP, dist(ps[of.count - 1 - i], e[i]));
   }
   check(ef.count === of.count && worstR < 1e-3 && worstP < 1e-6, `frame i of the exit is frame ${of.count - 1} - i of the clip, every bone (${ef.count} frames, worst ${worstR.toExponential(1)}°, ${worstP.toExponential(1)} m)`);
   const out = fs.mkdtempSync(path.join(scratch, "export-"));
@@ -96,7 +98,14 @@ try {
   };
   const gameOrig = await exported(core.addedSet(project, clip), clip);
   const gameExit = await exported(r.set, r.name);
-  const eye = (f, i) => core.worldAt(f, core.skeletonOf(f.json.nodes), i).p.get("Torso_fppCamera_Aim_JNT");
+  // As the game shows the camera group (turned about CameraPivot): the exit's end eases the view about the eye.
+  const CG = "Torso_fppCamera_Control_GRP";
+  const shown = (f) => {
+    const pos = new Map(f.pos);
+    if (f.rot.has(CG) && f.pos.has(CG)) pos.set(CG, f.pos.get(CG).map((p, k) => core.shownCameraPlace(f.rot.get(CG)[k], p)));
+    return { ...f, pos };
+  };
+  const eye = (f, i) => core.worldAt(shown(f), core.skeletonOf(f.json.nodes), i).p.get("Torso_fppCamera_Aim_JNT");
   const hand = (f, i) => core.worldAt(f, core.skeletonOf(f.json.nodes), i).p.get("RightHand");
   let worstEye = 0;
   let worstHand = 0;
@@ -107,12 +116,26 @@ try {
   }
   check(worstEye < 0.005 && worstHand < 0.005, `in the game's sets, V's eye and right hand on the exit follow the clip's backwards (worst ${(worstEye * 1000).toFixed(2)} mm, ${(worstHand * 1000).toFixed(2)} mm)`);
   const look = (f, i) => {
-    const w = core.worldAt(f, core.skeletonOf(f.json.nodes), i);
+    const w = core.worldAt(shown(f), core.skeletonOf(f.json.nodes), i);
     const a = w.p.get("Torso_fppCamera_Aim_JNT");
     const t = w.p.get("Torso_fppCamera_Target_JNT");
     return Math.asin((t[1] - a[1]) / dist(t, a)) * D;
   };
-  check(Math.abs(look(gameExit, 0) - look(gameOrig, gameOrig.count - 1)) < 0.5 && Math.abs(look(gameExit, gameExit.count - 1) - look(gameOrig, 0)) < 0.5, `the exit's view starts as the clip's ends (${look(gameExit, 0).toFixed(1)}° against ${look(gameOrig, gameOrig.count - 1).toFixed(1)}°) and ends as it starts (${look(gameExit, gameExit.count - 1).toFixed(1)}° against ${look(gameOrig, 0).toFixed(1)}°)`);
+  const side = (f, i) => {
+    const w = core.worldAt(shown(f), core.skeletonOf(f.json.nodes), i);
+    const a = w.p.get("Torso_fppCamera_Aim_JNT");
+    const t = w.p.get("Torso_fppCamera_Target_JNT");
+    return Math.atan2(-(t[0] - a[0]), -(t[2] - a[2])) * D;
+  };
+  // Its last half second eases the view to dead ahead and level, where V's own camera looks once the workspot lets go
+  // (2026-12-15: the hand-over snapped by the start pose's 4.1° down and 2.4° to the side).
+  const last = gameExit.count - 1;
+  const easeFrames = Math.round(core.ExitEaseSeconds * gameExit.fps) + 1;
+  check(
+    Math.abs(look(gameExit, last)) < 0.5 && Math.abs(side(gameExit, last)) < 0.5 && Math.abs(look(gameExit, last - easeFrames) - look(gameOrig, easeFrames)) < 0.5,
+    `the exit's view ends dead ahead and level (${look(gameExit, last).toFixed(1)}° up, ${side(gameExit, last).toFixed(1)}° to the side; the clip starts at ${look(gameOrig, 0).toFixed(1)}°), and follows the clip's until the ease`,
+  );
+  check(Math.abs(look(gameExit, 0) - look(gameOrig, gameOrig.count - 1)) < 0.5, `the exit's view starts as the clip's ends (${look(gameExit, 0).toFixed(1)}° against ${look(gameOrig, gameOrig.count - 1).toFixed(1)}°)`);
 
   // 4. Its item events, reversed.
   const ev = await core.readClipEvents(bridge, setFile(r.set), r.name);
