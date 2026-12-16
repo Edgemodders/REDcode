@@ -111,15 +111,23 @@ exports.activate = (context) => {
       const jacket = "base\\characters\\garment\\corp_arasaka\\torso\\t2_078_jacket__samurai\\";
       const signs = "base\\environment\\decoration\\advertising\\signage\\neon_japanese_text\\";
       const sector = "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-6_4_0_2.streamingsector";
+      // By its mesh, not by a number: a game update moves a sector's entries (the sign was 3589 until 2.51, then 3600).
+      const inSector = (mesh) => async () => {
+        if (!api.bridge()) await api.openSector(sector);
+        const { items } = await api.bridge().request("sector.nodes", { path: sector });
+        const found = items.find((i) => i.kind !== "worldInstancedMeshNode" && i.resource?.toLowerCase().endsWith(`\\${mesh}`));
+        if (!found) throw new Error(`${mesh} is not in ${sector} any more`);
+        await api.openSector(sector, { select: found.index });
+      };
       // Without EDGEmat in the window this fails with VS Code's "command not found", shown below.
       const setup = (mesh) => () => vscode.commands.executeCommand("edgemat.openMesh", { mesh });
       const items = [
         { label: "Arasaka jacket", run: () => api.openMesh(`${jacket}t2_078_ma_jacket__samurai.mesh`, { appearance: "default" }) },
         { label: "Arasaka jacket's setup, in EDGEmat", run: setup(`${jacket}textures\\ml_t2_078_ma_jacket__samurai.mlsetup`) },
         { label: "Neon sign", run: () => api.openMesh(`${signs}neon_24_open_arrow_a.mesh`, { appearance: "default" }) },
-        { label: "Neon sign in its sector", run: () => api.openSector(sector, { select: 3589 }) },
+        { label: "Neon sign in its sector", run: inSector("neon_24_open_arrow_a.mesh") },
         { label: "Neon sign's setup, in EDGEmat", run: setup(`${signs}textures\\neon_24_open_arrow.mlsetup`) },
-        { label: "Glass floor in its sector", run: () => api.openSector(sector, { select: 2035 }) },
+        { label: "Glass floor in its sector", run: inSector("int_common_a_floor_glass_l600_w600_c.mesh") },
         { label: "Quadra Turbo-R body", run: () => api.openMesh("base\\vehicles\\sport\\v_sport1_quadra_turbo\\entities\\meshes\\v_sport1_quadra_turbo__ext01_body_01.mesh", { appearance: "player" }) },
         { label: "Dumpster with graffiti", run: () => api.openMesh("base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh", { appearance: "appearance_4" }) },
       ];
