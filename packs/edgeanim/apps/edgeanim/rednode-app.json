@@ -8,7 +8,7 @@
   "open": false,
   "permissions": ["bridge", "archives", "keys:uthana"],
   "requires": {
-    "rednode": ">=0.68.0",
+    "rednode": ">=0.98.1",
     "codeware": ">=1.14",
     "redbridge": ">=0.15.0"
   }

@@ -486,11 +486,18 @@ function remove() {
   });
 }
 
-/** Plays a made clip on the character: the project swapped in, the rig's workspot written, the clip jumped to. */
-/** Plays a made clip on the character: the project swapped in when it changed, the rig's workspot written, the clip jumped to. */
-/** V in the rig's workspot, through REDnode 0.78.0's "player" (a device at V's feet carries it). */
-let onV = null; // { workspot, playing }
+/** V in the rig's workspot, through REDnode's "player" (a device at V's feet carries it). */
+let onV = null; // { workspot, playing, clip }
 
+/**
+ * What V cannot do while a clip plays (REDnode 0.98.1, #70): weapons and combat, and turning the view with the mouse, with
+ * aiming blocked beside them. Aiming took a held item out of V's hand, and the mouse's pitch tilted the clip's view (the
+ * owner, 2026-12-14 and 15). REDnode gives everything back however the clip ends, and saves none of it. Not a raised scene
+ * tier: at tier 3 and 4 the game turns V's view from the mouse in place of the clip's camera.
+ */
+const VHeld = { blockAim: true, restrictions: ['GameplayRestriction.NoCombat', 'GameplayRestriction.NoCameraControl'] };
+
+/** Plays a made clip on V: the project swapped in when it changed, the rig's workspot written, the clip jumped to. */
 async function playOnV(clip) {
   const rig = rigOf();
   show(`Packing and swapping ${clip} in…`);
@@ -502,12 +509,9 @@ async function playOnV(clip) {
     if (onV?.playing) await world.stopWorkspot('player').catch(() => false);
     let r;
     try {
-      // No raised scene tier: at tier 3 and 4 the game drives V's view from the mouse, not from the clip's camera joints,
-      // so a Camera track did nothing (the owner, 2026-12-14). Tier 3 had been added on 2026-12-07 to stop weapon swaps
-      // during a loop; at tier 1 V can still aim, draw and swap weapons, which REDnode #70 asks restrictions for.
-      r = await world.useWorkspot('player', { workspot, entry: clip });
+      r = await world.useWorkspot('player', { workspot, entry: clip, ...VHeld });
     } catch (e) {
-      throw new Error(`Playing on V needs REDnode 0.78.0 or later (${e instanceof Error ? e.message : String(e)})`);
+      throw new Error(`Playing on V needs REDnode 0.98.1 or later (${e instanceof Error ? e.message : String(e)})`);
     }
     if (!r?.started) throw new Error(`the workspot did not start on V: ${r?.why ?? 'unknown'}`);
     onV = { workspot, playing: true, clip };
@@ -561,8 +565,7 @@ function stop() {
         putAway = ` after ${exit.name}`;
       }
       // After an exit clip, the game's own stop: the fast exit does not take on V, so REDnode waited 2 s for it while the
-      // exit clip (written to loop) started again and played twice (the owner, 2026-12-14). The game's own stop leaves a
-      // small hitch at the very end, not yet understood (REDnode #70).
+      // exit clip started again (the owner, 2026-12-14). From the exit's still hold it ends with no hitch (X6-R1).
       await world.stopWorkspot('player', { fast: !putAway });
       onV.playing = false;
       show(`Stopped${putAway}: V is free again.`);

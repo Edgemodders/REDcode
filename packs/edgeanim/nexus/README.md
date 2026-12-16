@@ -38,7 +38,7 @@ It uses headless Chrome, as `tools/brand/render.ps1` does; REDnode's Electron `r
 | Author | Edgemodders |
 | Language | English |
 | Primary image | `brand/nexus.png`, with the EDGEmodders header added. The banner is already at the top of the description |
-| Requirements | REDnode (note: "0.68.0 or later; 0.78.0 or later for clips on V"), Codeware, REDbridge (REDcode installs it), and, in the notes, "a key for the AI text-to-motion service; see the EDGEanim guide" with the wiki's link. No service name or link |
+| Requirements | REDnode (note: "0.98.1 or later"), Codeware, REDbridge (REDcode installs it), and, in the notes, "a key for the AI text-to-motion service; see the EDGEanim guide" with the wiki's link. No service name or link |
 | Permissions | MIT, as REDcode |
 | Tags | Utility, Animations |
 

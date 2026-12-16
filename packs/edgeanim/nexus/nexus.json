@@ -6,7 +6,7 @@
     "primary": true,
     "modManager": true,
     "archivePrevious": true,
-    "description": "EDGEanim {version}: make animations from your words and play them on a character in front of V, or on V. Needs REDnode 0.68.0 or later, Codeware and REDbridge (REDcode installs it), on game 2.5."
+    "description": "EDGEanim {version}: make animations from your words and play them on a character in front of V, or on V. Needs REDnode 0.98.1 or later, Codeware and REDbridge (REDcode installs it), on game 2.5."
   },
   "mod": "14315126037943",
   "pulled": {

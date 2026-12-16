@@ -1424,6 +1424,15 @@ Open: a proper end, where V puts the phone away before the workspot ends. Today'
 
 **C-R6, the owner in the game (2026-12-14, REDnode 0.97.0, game 2.51): void, run again.** Switching and drawing a weapon stayed blocked and V stayed put, and after Stop V walked and drew a weapon again. But **aiming was not blocked**: the left trigger during the hold zoomed the camera as for aiming, and the phone left V's hand. Found after, at X6: the pack in the game was the build of 2026-12-06 (`red4ext/plugins/REDnode/apps/edgeanim/mod.mjs`), before scene tier 3 and the exit clip (2026-12-07), so this ran without tier 3. If aiming still breaks the clip on a current pack, the game's own `GameplayRestriction.NoCombat` on V while a clip plays is the fix, asked of REDnode (https://github.com/Edgemodders/REDnode/issues/70, on hold until the retest).
 
+**C-R6 again, ready 2026-12-15:** REDnode 0.98.1 (released 2026-12-15) has what #70 asked: `restrictions` and `blockAim` on `useWorkspot('player')`, given back however the clip ends and never saved. The pack uses them for every clip on V: `NoCombat`, `NoCameraControl` and the aim block, with no raised scene tier, and needs REDnode 0.98.1. Its own check passes outside the game. The pack was rebuilt and installed with the game closed; the game has REDnode 0.99.0. Unverified: whether `NoCameraControl` leaves the view with the clip. If it does not, the view step below says so.
+
+| Step | Do | Expected |
+|---|---|---|
+| C-R6a | Play `phone_ws_v` on V. During the hold: aim (left trigger or right mouse), draw a weapon, swap it, fire, and walk | Nothing happens: the phone stays in V's hand and V stays put |
+| C-R6b | During the hold, look at the view, then move the mouse or the right stick | The view still looks down at the phone, as the clip has it, and does not turn |
+| C-R6c | **Stop** | V puts the phone away, then walks, looks round, aims and draws a weapon again |
+
+
 **X6 (2026-12-14): not run.** The owner's PhoneProbe has no `phone_ws_v_out` (X1 to X5 were EDGEweb's, on a copy), and the pack in the game was the build of 2026-12-06, which plays no exit clip. Before X6: X1 in the owner's project, and the pack rebuilt and installed with the game closed.
 
 **The same afternoon, on the current pack (the owner and this session, 2026-12-14, REDnode 0.97.0, game 2.51):**
