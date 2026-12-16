@@ -1079,7 +1079,7 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 
 **W1 to W7 pass (the owner, 2026-12-15).** W7's step was too short to follow; with the bones, the range and the paste spelled out (RightArm and Children, I and O, Ctrl+C, then Ctrl+V in `phone_walk_v`) it worked.
 
-**A sign of work while it loads (the owner, the same day):** "Finding the workspot's clips in its sets" stood still for up to half a minute. The waiting note of every 3D view now has a spinner, a moving bar and the seconds so far (`waitNote` in `media/cr2w/editor.js`), and a workspot's names its step: the sets read one by one, V's skeleton or the export, the body. A clip being read says so beside a spinner. Checked: the note pictured in Chrome with the editor's own CSS and code; the sets read one by one give the same clips as one call, as fast, on `generic__stand_ground_cellphone__check_phone__01`'s three rigs; the unit checks (103). **W8, not run:** open a workspot not opened before (Find Workspots): the spinner turns, the bar moves, the step and the seconds change until the view is up.
+**A sign of work while it loads (the owner, the same day):** "Finding the workspot's clips in its sets" stood still for up to half a minute. The waiting note of every 3D view now has a spinner, a moving bar and the seconds so far (`waitNote` in `media/cr2w/editor.js`), and a workspot's names its step: the sets read one by one, V's skeleton or the export, the body. A clip being read says so beside a spinner. Checked: the note pictured in Chrome with the editor's own CSS and code; the sets read one by one give the same clips as one call, as fast, on `generic__stand_ground_cellphone__check_phone__01`'s three rigs; the unit checks (103). **W8, not run:** open a workspot not opened before (Find Workspots): the spinner turns, the bar moves, the step and the seconds change until the view is up. **W8 passes, EDGEweb by script, 2026-12-15:** the steps as written, 1 s to 15 s counted, the spinner and bar moving throughout, then the 46-row tree on V's woman's body. For the 9 s before that the tab had no page at all, in a profile that had never opened the game: VS Code waits there for REDbridge's first read. REDcode now says "Opening <file>…" when that takes more than a moment (**W8-R1:** the same, in a fresh profile: a notification "Opening generic__stand_ground_cellphone__check_phone__01.workspot…" until the tab's own spinner).
 
 ## Make for V (PS1)
 
@@ -2995,11 +2995,24 @@ By hand (F5 or a vsix of main, the index complete unless a step says otherwise):
 
 | Step | Do | Expected |
 |---|---|---|
-| WQ1 | Open `base\worlds\03_night_city\_compiled\default\exterior_-22_7_0_0.streamingsector` from Game Assets, 3D, **Overlaps**, search | 4 sectors within about a second. The status's tooltip ends "from the world index"; **Copy Diagnostics** has "Candidates: 11 sectors with a thing in that extent (from the world index …)" |
+| WQ1 | Open `base\worlds\03_night_city\_compiled\default\exterior_-22_7_0_0.streamingsector` from Game Assets, 3D, **Overlaps**, search | 4 sectors within a few seconds. The status's tooltip ends "from the world index"; **Copy Diagnostics** has "Candidates: 11 sectors with a thing in that extent (from the world index …)" |
 | WQ2 | **Helpers** on; then off and **Nearby** 5 m | 5 sectors; then 10 |
 | WQ3 | Close VS Code. Set the environment variable `EDGEMODDERS_WORLD_INDEX` to an empty folder, start VS Code, open the same sector, search | A message: "Build the world index? REDcode reads every sector of the game once (about half an hour …) Until then, Overlaps reads sectors as it goes." with **Build** and **Not Now**. The search goes on and lists the same 4 sectors, slowly the first time |
 | WQ4 | **Not Now**; search again; then Developer: Reload Window and search | No question on the second search; asked again after the reload |
 | WQ5 | **Build** on the question | The World index progress notification starts at once, with no second question. **Cancel** it. Then remove `EDGEMODDERS_WORLD_INDEX` and delete that folder |
+
+**WQ1 to WQ5 pass, EDGEweb by script, 2026-12-15** (b87cbd9, a scratch vsix, REDbridge 0.24.0, a scratch copy of the complete index; the real file untouched): 4, 5 and 10 sectors as expected, "from the world index" in the tooltip and Copy Diagnostics. A search took 2.2 to 2.5 s from the index on a busy PC, against 2 min 9 s reading 3,067 sectors for the same 4 (WQ3). The question came once, came again after a reload, and Build started without a second question; Cancel stopped it at 51 sectors.
+
+**Its notes, fixed the same night:**
+- The tab kept its old line "Found by streaming boxes…" with the index in use. The line now shows only while a search reads each sector.
+- The question goes into the notification list after about 8 s, where a modder watching a slow search may miss it. **Build World Index** is now also in that line in the tab, and stays.
+- There was no way to search again. **Search Again** is an icon beside the count.
+- The index was checked twice for each search; now once, half a second less (opening it 0.6 to 0.1 s).
+
+| Step | Do | Expected |
+|---|---|---|
+| WQ-R1 | WQ1's search with the complete index | No line about streaming boxes under the settings; **Search Again** beside the count gives the same 4 sectors |
+| WQ-R2 | WQ3's set-up, **Not Now** | The line "Without the world index, each nearby sector is read…" with **Build World Index**; pressed, the same question as the command asks, then the progress; **Cancel** it |
 
 ## Sector overlaps O2
 

@@ -22,6 +22,7 @@ const Icons = {
   add: "rect 2.5 2.5 11 11|path M8 5v6M5 8h6",
   copy: "rect 5.5 5.5 8 8|path M3 10.5V3.5a1 1 0 0 1 1-1h6.5",
   clear: "path M4 4l8 8M12 4l-8 8",
+  again: "path M13 8a5 5 0 1 1-1.6-3.7M13 2v3h-3",
   open: "path M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v3.5a.5.5 0 0 1-.5.5h-8a.5.5 0 0 1-.5-.5v-8a.5.5 0 0 1 .5-.5H7",
   // A selected row's own buttons (the owner, 2026-11-24: their words covered the row).
   flyTo: "circle 8 8 4.5|path M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3",
@@ -146,6 +147,8 @@ export interface SectorSource {
   stopScript?(): Promise<unknown>;
   /** The Overlaps tab: the host finds the sectors whose things reach in, and sends them as it finds them. A new search stops the last. */
   overlaps?(settings?: OverlapSettings): Promise<unknown>;
+  /** Build World Index, from the Overlaps tab's own line: the host asks, builds and shows its progress; answers when it ends. */
+  buildWorldIndex?(): Promise<unknown>;
   /**
    * The layers turned on (Ghost or Shown), by game path: the host loads them beside the opened sector. full: of
    * those, the ones to draw whole; the rest draw only the things that matched (sector-overlaps.md, O2).
@@ -880,6 +883,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const ovStatus = el("span", "selcount ovstatus", "");
   const ovCopy = iconButton(Icons.copy, "Copy Diagnostics: the search, its counts, what was left out and each layer's matches, as text");
   const ovAllOff = iconButton(Icons.clear, "All Off: turn every layer off");
+  const ovAgain = iconButton(Icons.again, "Search Again: the same search, on the files as they are now");
+  ovAgain.addEventListener("click", () => runOverlaps());
   // The ghost tint: a swatch that opens the colour picker; the layers follow as it moves, and it is kept once chosen.
   const tintBox = el("label", "ovtint");
   tintBox.title = "Ghost tint: the colour ghosted layers are drawn in. Click to choose another";
@@ -899,7 +904,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   tint.addEventListener("input", () => setGhostColour(colourOf(tint.value) ?? ghostColour, false));
   tint.addEventListener("change", () => setGhostColour(colourOf(tint.value) ?? ghostColour, true));
   tintReset.addEventListener("click", () => setGhostColour(DefaultGhostColour, true));
-  ovHead.append(ovStatus, tintBox, tintReset, ovCopy, ovAllOff);
+  ovHead.append(ovStatus, ovAgain, tintBox, tintReset, ovCopy, ovAllOff);
   // The search's settings: Sector or Area, Nearby, Helpers, Proxies.
   const ovControls = el("div", "ovcontrols");
   const scopeSector = button("Sector", "Sector: the sectors whose things meet this sector's own things, each by its own box", true);
@@ -946,8 +951,18 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   radius.className = "num ovnum";
   radiusBox.append(radius, document.createTextNode("m"));
   ovArea.append(el("span", "dim", "Min"), ...areaInputs.slice(0, 3), el("span", "dim", "Max"), ...areaInputs.slice(3), camButton, radiusBox);
-  const ovNote = el("div", "dim ovnote", "Found by streaming boxes: a thing past its own sector's box is not seen.");
-  ovNote.title = "Sectors are tested when their streaming box meets the searched box. The world index, still to come, finds the rest";
+  // Shown while a search reads each sector, not when the world index answers it. Its button stays here, where VS Code's
+  // own question goes away after some seconds (EDGEweb's WQ3, 2026-12-15).
+  const ovNote = el("div", "dim ovnote");
+  const ovBuild = el("button", "", "Build World Index");
+  ovBuild.title = "Read every sector of the game once (about half an hour, about 900 MB on disk). A search then takes seconds, and finds things past their own sector's box too";
+  ovBuild.hidden = !source.buildWorldIndex;
+  ovBuild.addEventListener("click", () => {
+    ovBuild.disabled = true;
+    void source.buildWorldIndex?.().finally(() => (ovBuild.disabled = false));
+  });
+  ovNote.append(el("span", "", "Without the world index, each nearby sector is read, and a thing past its own sector's box is not seen."), ovBuild);
+  ovNote.hidden = true;
   const ovList = el("div", "selrows ovlist");
   const ovEmpty = el("div", "dim selempty", "");
   ovPane.append(ovHead, ovControls, ovArea, ovNote, ovList, ovEmpty);
@@ -1059,9 +1074,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       ovStatus.textContent = overlapRun.error ? `Could not finish: ${overlapRun.error}` : area && !overlapQuery ? "Area: no box yet" : `${n.toLocaleString()} sector${n === 1 ? "" : "s"} ${area ? "in the area" : "reach in"}`;
       const q = overlapQuery;
       ovStatus.title = q
-        ? `${q.scope === "area" ? "The area" : `${q.footprint.toLocaleString()} of this sector's things`} tested against ${q.candidates.toLocaleString()} sectors${q.via === "index" ? ", from the world index" : ", each read as it goes (Build World Index answers at once)"}.${q.things.leftOut ? ` ${q.things.leftOut} of this sector's things left out (Copy Diagnostics names them).` : ""}`
+        ? `${q.scope === "area" ? "The area" : `${q.footprint.toLocaleString()} of this sector's things`} tested against ${q.candidates.toLocaleString()} sectors${q.via === "index" ? ", from the world index" : ", each read as it goes (Build World Index answers in seconds)"}.${q.things.leftOut ? ` ${q.things.leftOut} of this sector's things left out (Copy Diagnostics names them).` : ""}`
         : "";
     }
+    ovNote.hidden = overlapQuery?.via !== "streaming";
+    ovAgain.hidden = !overlapRun.finished;
     ovCopy.hidden = !overlapQuery || !overlapRun.finished || !source.copy;
     ovAllOff.hidden = !layers.some((l) => stateOf(l.path) !== "off");
     ovEmpty.hidden = n > 0 || !overlapRun.finished;

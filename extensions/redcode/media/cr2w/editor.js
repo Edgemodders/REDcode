@@ -519,6 +519,7 @@
         stopScript: () => request("sectorScriptStop"),
         // Sector layers (docs/design/sector-layers.md): find them, turn them on, open one.
         overlaps: (options) => request("sectorOverlaps", { options }),
+        buildWorldIndex: () => request("worldIndexBuild", {}, false),
         layers: (paths, full) => request("sectorLayers", { layers: paths, full }),
         openSector: (path) => request("sectorOpen", { path }),
         // Show in Game, and each pick sent along to EDGEbuilder in the game (docs/design/sector-tools.md, L1).

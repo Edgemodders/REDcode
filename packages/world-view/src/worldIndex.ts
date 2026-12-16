@@ -569,8 +569,9 @@ export interface WorldIndex {
 }
 
 /** Opens this game's index to read (undefined when there is none). Check status.state: a partial or stale index answers only what it holds. */
-export function openWorldIndex(gameDir: string, root = worldIndexRoot()): WorldIndex | undefined {
-  const status = worldIndexStatus(gameDir, root);
+export function openWorldIndex(gameDir: string, root = worldIndexRoot(), known?: WorldIndexStatus): WorldIndex | undefined {
+  // known: the status when the caller has just read it, which saves reading the archives' dates a second time (half a second).
+  const status = known ?? worldIndexStatus(gameDir, root);
   if (!fs.existsSync(status.file)) return undefined;
   const db = openFile(status.file, true);
   const names = new Map<number, string>();
