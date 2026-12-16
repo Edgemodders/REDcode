@@ -1147,7 +1147,7 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
   - The owner's `phone_loop_v` has no Blend back on its loop. Its seam jumps 3.1 mm on the phone's slot and 2.1 mm on the head, against at most 1.2 mm between two frames anywhere else in the loop.
 - **Found:** on a copy with Blend back 0.4 s, the seam was still 3.1 mm. The blend ended a frame early (on the block's end frame minus one), while the applied loop `<name>_loop` runs from its start to its end frame inclusive. So the loop's last frame was never blended, and the jump moved there.
 - **Fixed the same day:** the blend now ends on the block's end frame, so the loop's last frame is its first. On the copy, the seam is now 0.0 mm on every joint measured, and no step in the loop is larger than the idle's own (1.2 mm). `check:timeline` passes (its blend back check moved to the end frame), as do `check:events` and the unit checks (102). The clip before the loop now also ends on the loop's first pose.
-- **For the owner:** turn on **Blend back** on `phone_loop_v`'s looping block (0.4 s), **Apply**, then watch it go round in REDcode, or in the game on V.
+- **For the owner:** turn on **Blend back** on `phone_loop_v`'s looping block (0.4 s), **Apply**, then watch it go round in REDcode, or in the game on V. **L5 passes (the owner, 2026-12-15).**
 
 **V3 to V6, V-R1 to V-R5, T-R1 to T-R5 and L2 to L5 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0, a copy of PhoneProbe that left the original untouched). **All as expected but T-R2 and T-R4,** with two notes. Nothing was marked passed: the looks, such as whether a loop jumps, are the owner's.
 
