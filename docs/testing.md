@@ -1350,6 +1350,8 @@ By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
 | F-R4 | On the RightHand track, click the last diamond (3.67 s), **Delete Key**, **Apply**, then **Make Exit Clip Again** | At 3.67 s the phone is back in the middle of the view |
 | F-R5 | In the game, look level, then play `phone_ws_v` on V from EDGEanim | **Look:** the phone sits in the middle of the view, as in Eyes (up to about 5° higher until REDnode levels the start) |
 
+**F-R3 to F-R5 pass (the owner, 2026-12-16):** they took the old key out themselves, and the phone is where Eyes shows it, in the game too. **Freeze passes again.**
+
 ## The Camera track
 
 Built 2026-12-06 at the owner's ask ([design](design/animation-timeline.html), The Camera track as built): a track whose blocks move V's first person camera only, with Look blocks (keys of a look and a place), Follow Head blocks (an amount and smoothing) and blends. It replaces the V's view lane and **Head**. In Orbit, V's eye camera is drawn.
