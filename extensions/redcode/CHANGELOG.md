@@ -74,6 +74,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- **Show in Game** no longer says EDGEbuilder is not in the game when it is only closed there. It says so, and **Open EDGEbuilder** opens it and then flies its camera to the thing.
 - The Lip Sync tab shows a game line with words in another language as they are said ("Chica! Finally!"). Before, it showed the game's raw markup around them.
 - A Camera track that turns V's view, such as a look down at a phone, now puts V's eye in the game where Eyes shows it. Before, the game turned the camera about a different point, so the eye ended up about 15 cm higher and further forward than in REDcode. Apply a clip again to fix one made before this change: until then, Eyes shows it as the game does.
 - A clip made or edited with a newer REDcode now opens with a message naming the steps this version doesn't know, and asking you to update REDcode. Before, the animation view stopped with "Cannot read properties of undefined".

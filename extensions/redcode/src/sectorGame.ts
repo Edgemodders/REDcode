@@ -93,6 +93,31 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
     const pick = await vscode.window.showWarningMessage(`REDcode: ${why}`, "Get EDGEbuilder");
     if (pick) await vscode.env.openExternal(vscode.Uri.parse(EdgebuilderNexus));
   };
+  /** EDGEbuilder's package is in the game's REDnode apps folder, whether it is open or not. */
+  const edgebuilderInstalled = (): boolean => {
+    const gamePath = vscode.workspace.getConfiguration("redcode").get<string>("gamePath", "");
+    const apps = gamePath ? rednodeAppsDir(gamePath) : undefined;
+    return !!apps && fs.existsSync(path.join(apps, "edgebuilder", "rednode-app.json"));
+  };
+  const missing = (r: ToolResult): boolean => r.kind === "refused" && /not found|not in the game/i.test(r.why);
+  /**
+   * Installed but closed: REDnode lists a package's tools only while it runs, so the call says "not found" (the owner,
+   * 2026-12-16, told that EDGEbuilder was not in the game). Offers to open it, then asks again until it answers.
+   */
+  const openAndAsk = async (ask: () => Promise<ToolResult>, at: { port: number; token: string }): Promise<ToolResult | undefined> => {
+    const pick = await vscode.window.showWarningMessage("REDcode: EDGEbuilder is in the game but not open there, and Show in Game flies its camera.", "Open EDGEbuilder");
+    if (!pick) return undefined;
+    return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode: opening EDGEbuilder in the game" }, async () => {
+      const open = await callRednodeTool(at, "apps", { action: "open", id: "edgebuilder" });
+      if (open.kind !== "answer") return open;
+      let r = await ask();
+      for (let i = 0; i < 20 && missing(r); i++) {
+        await new Promise((done) => setTimeout(done, 1000));
+        r = await ask();
+      }
+      return r;
+    });
+  };
   const show = async (sector: string, entry: number, how: "focus" | "select"): Promise<void> => {
     if (how === "select" && Date.now() < quietUntil) return;
     const mcp = readRednodeMcp();
@@ -103,7 +128,19 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       void vscode.window.showWarningMessage(`REDcode: ${rednodeHint(mcp) || "REDnode's MCP server is not ready."}`.replace("so Pack and Play can swap through it", "so Show in Game can reach EDGEbuilder"));
       return;
     }
-    const r: ToolResult = await callRednodeTool({ port: mcp.port, token: mcp.token }, `edgebuilder__${how}`, { sector, entry });
+    const at = { port: mcp.port, token: mcp.token };
+    const ask = () => callRednodeTool(at, `edgebuilder__${how}`, { sector, entry });
+    let r: ToolResult = await ask();
+    if (how === "focus" && missing(r) && edgebuilderInstalled()) {
+      const again = await openAndAsk(ask, at);
+      if (!again) return;
+      r = again;
+      if (missing(r)) {
+        void vscode.window.showWarningMessage("REDcode: EDGEbuilder did not answer. Look at it in the game, and check that its tools are on in REDnode's Tools Manager, then Show in Game again.");
+        return;
+      }
+    }
+    if (r.kind === "answer") quietUntil = 0;
     if (r.kind !== "answer") quietUntil = Date.now() + 30_000;
     if (how === "select") {
       if (r.kind === "answer") void vscode.window.setStatusBarMessage(`REDcode: EDGEbuilder picked ${name(sector)} #${entry} in the game.`, 3000);
@@ -119,7 +156,7 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
         void vscode.window.showWarningMessage(`REDcode: ${rednodeHint(mcp, { kind: "unauthorized" }).replace("then press Pack and Play again", "then Show in Game again")}`);
         return;
       case "refused":
-        if (/not found|not in the game/i.test(r.why)) return notInGame("EDGEbuilder is not in the game, and Show in Game flies its camera there.");
+        if (missing(r)) return notInGame("EDGEbuilder is not in the game, and Show in Game flies its camera there.");
         void vscode.window.showWarningMessage(`REDcode: EDGEbuilder did not show it: ${r.why}`);
         return;
       case "answer": {
@@ -135,8 +172,7 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
   const opened = (): void => {
     if (context.globalState.get<boolean>(OfferedKey)) return;
     const gamePath = vscode.workspace.getConfiguration("redcode").get<string>("gamePath", "");
-    const apps = gamePath ? rednodeAppsDir(gamePath) : undefined;
-    if (!apps || fs.existsSync(path.join(apps, "edgebuilder", "rednode-app.json"))) return;
+    if (!gamePath || !rednodeAppsDir(gamePath) || edgebuilderInstalled()) return;
     void context.globalState.update(OfferedKey, true);
     void vscode.window
       .showInformationMessage("REDcode: EDGEbuilder, in the game, shows a sector's things in the world, and the sector view's Show in Game flies its camera to one. It is not in the game yet.", "Get EDGEbuilder")
