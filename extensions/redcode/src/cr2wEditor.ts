@@ -1286,9 +1286,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const animations = animsList(anims);
             // Frames and length as the file says. The export's last key is not the length: a still channel
             // has one key, at any time (a 0.4 s idle pose exported its keys at 0 and 0.017 s).
-            const timing = await this.animsTiming(document).catch(() => new Map<string, { frames?: number; duration?: number }>());
+            const timing = await this.animsTiming(document).catch(() => new Map<string, { frames?: number; duration?: number; rootMotion?: boolean }>());
             for (const a of animations) {
               const t = timing.get(a.name);
+              a.rootMotion = t?.rootMotion;
               a.frames = t?.frames ?? a.frames;
               if (t?.duration && t.duration > 0) a.duration = t.duration;
             }
@@ -2244,9 +2245,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
 
   /**
    * Each animation's frames and length by name, as the file says: the export's key counts are thinned,
-   * and its last key can come well before the end.
+   * and its last key can come well before the end. With them, whether it has root motion.
    */
-  private async animsTiming(document: Cr2wDocument): Promise<Map<string, { frames?: number; duration?: number }>> {
+  private async animsTiming(document: Cr2wDocument): Promise<Map<string, { frames?: number; duration?: number; rootMotion?: boolean }>> {
     const bridge = this.requireBridge();
     await document.ensureOpen(bridge);
     const list = await bridge.getNode(document.doc, "animations", 0, 1);
@@ -2255,15 +2256,20 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       `animations.${i}.Data.animation.Data.name`,
       `animations.${i}.Data.animation.Data.animBuffer.Data.numFrames`,
       `animations.${i}.Data.animation.Data.duration`,
+      `animations.${i}.Data.animation.Data.motionExtraction`,
     ]).flat();
     const nodes = await bridge.getNodes(document.doc, paths, 1);
-    const out = new Map<string, { frames?: number; duration?: number }>();
+    const out = new Map<string, { frames?: number; duration?: number; rootMotion?: boolean }>();
     for (let i = 0; i < count; i++) {
-      const name = nodes[i * 3]?.value as { $value?: unknown } | undefined;
-      const frames = nodes[i * 3 + 1]?.value;
-      const duration = nodes[i * 3 + 2]?.value;
+      const name = nodes[i * 4]?.value as { $value?: unknown } | undefined;
+      const frames = nodes[i * 4 + 1]?.value;
+      const duration = nodes[i * 4 + 2]?.value;
       if (typeof name?.$value !== "string") continue;
-      out.set(name.$value, { frames: typeof frames === "number" ? frames : undefined, duration: typeof duration === "number" ? duration : undefined });
+      out.set(name.$value, {
+        frames: typeof frames === "number" ? frames : undefined,
+        duration: typeof duration === "number" ? duration : undefined,
+        rootMotion: nodes[i * 4 + 3]?.kind === "handle",
+      });
     }
     return out;
   }

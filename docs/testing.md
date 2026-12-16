@@ -40,7 +40,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
 | [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
-| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks are the owner's |
+| [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-16 | **Passed**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks (CB1, CB2) by the owner, 2026-12-16 |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Passed by script** (EDGEweb): RS1 to RS3 (night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2; RS-R3 as expected but for the status bar's words, fixed; RS-R4 passes (2026-12-05) |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-04 | **Partly run**: `check:timeline` 41 of 41 and the page check pass; CP1 to CP9 and the retests CP-R1 to CP-R4 as expected by script (EDGEweb, 2026-12-04), the four findings fixed; the hand's look the owner's |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-03 | **Partly run**: the script check passes; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b), every step as expected; the look is the owner's |
@@ -902,6 +902,8 @@ Built 2026-12-02 ([design](design/animation-timeline.html#choosing-bones-draft-t
 
 By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip in its tab (`hands_vw` or `wave_v`), the timeline shown, the **Bones** tab open.
 
+**Passed (the owner, 2026-12-16):** CB1 and CB2, the looks left to them. Every other step passed by script.
+
 | Step | Do | Expected |
 |---|---|---|
 | CB1 | Click **RightHand** in the tree | Its row lit yellow, "1 chosen" at the right, a bold yellow dot on the wrist in the view, and the wrist grabbed with its handles, as before |
@@ -1099,7 +1101,7 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 | V3 | Trim: drag the end marker or remove blocks you do not want, **Apply** | The clip rebuilds shorter |
 | V4 | In the workspot, click one clip, **Make for V**, **This clip** | A clip of that one game clip for V |
 | V5 | Open V's own `base\animations\player\interactive_scene\player_female__stand__2h_on_sides.anims` (Game Assets or Search Game Files), **Make for V** on a clip | A clip for V from V's own clip, ready to paste an NPC's arm onto (CP4 to CP6's range and paste) |
-| V6 | On a vehicle's or a prop's `.anims`, such as `q113_03a_haru_kasai_drive__chevalier_thrax.anims` (a car's doors) | No **Make for V** button |
+| V6 | On a vehicle's or a prop's `.anims`, such as `q113_03a_haru_kasai_drive__chevalier_thrax.anims` (a car; its skeleton stands still, see below) | No **Make for V** button |
 | G1 | In the game, EDGEanim: **V (woman's body)**, the clip made in V1, **Play** | V plays the walk in first person: the arms bring the phone up into view (the view itself stays level until PS4) |
 
 **V1 and V2 run (the owner, 2026-12-05):** the walk was made and played. Four things raised, all built the same day:
@@ -1152,6 +1154,11 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 - **Found:** on a copy with Blend back 0.4 s, the seam was still 3.1 mm. The blend ended a frame early (on the block's end frame minus one), while the applied loop `<name>_loop` runs from its start to its end frame inclusive. So the loop's last frame was never blended, and the jump moved there.
 - **Fixed the same day:** the blend now ends on the block's end frame, so the loop's last frame is its first. On the copy, the seam is now 0.0 mm on every joint measured, and no step in the loop is larger than the idle's own (1.2 mm). `check:timeline` passes (its blend back check moved to the end frame), as do `check:events` and the unit checks (102). The clip before the loop now also ends on the loop's first pose.
 - **For the owner:** turn on **Blend back** on `phone_loop_v`'s looping block (0.4 s), **Apply**, then watch it go round in REDcode, or in the game on V. **L5 passes (the owner, 2026-12-15).**
+
+**The owner's run, 2026-12-16: V-R1 to V-R5, T-R1 to T-R5 (V3 with them), V4 to V6 and L2 to L4 pass.** Left: G1 and G2, in the game.
+- **Raised on V6:** the car's skeleton stood still while the timeline played. That is what the file holds: none of its five clips moves a bone. Three hold one pose, and the two `arriving_estate` ones (gate and square) only carry the whole car, which shows with **Root motion** on. The step called it "a car's doors", which was wrong: `standard_doors` is the car's body type.
+- **A vehicle whose parts do move:** `base\animations\quest\main_quests\part1\q113\q113_04_hanako_estate\vehicles\q113_04_hanako_estate__av_rayfield_excalibur.anims`, an AV's doors, hinges and steps.
+- **Added the same day:** picking a clip that moves no bones now says why under the view. Checked by script with the page's own test on both files (the car's five clips still with Root motion off, the two arrivals moving with it on, the AV's two moving either way); not run in VS Code.
 
 **V3 to V6, V-R1 to V-R5, T-R1 to T-R5 and L2 to L5 by script, night of 2026-12-05** (EDGEweb's session, 6cfae3e, REDbridge 0.23.0, a copy of PhoneProbe that left the original untouched). **All as expected but T-R2 and T-R4,** with two notes. Nothing was marked passed: the looks, such as whether a loop jumps, are the owner's.
 

@@ -60,6 +60,8 @@ export interface AnimClipInfo {
    * Team clips), so this is a lower bound: the view takes numFrames from the file, as animFrames reads it.
    */
   frames: number;
+  /** The file gives the clip root motion: it carries the whole rig through the scene. */
+  rootMotion?: boolean;
 }
 
 /** An exported .anims .glb, read once: its JSON, and where its binary chunk starts in the file. */

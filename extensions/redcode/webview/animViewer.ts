@@ -91,6 +91,20 @@ export interface AnimClipInfo {
   name: string;
   duration: number;
   frames: number;
+  /** The file gives the clip root motion: it carries the whole rig through the scene. */
+  rootMotion?: boolean;
+}
+
+/**
+ * Whether any bone of the clip visibly changes while it plays: some of the game's clips hold one pose, or only carry
+ * the whole rig. Under a millimetre, or about 0.1° of a turn, is the compression's drift (a car's Base, 0.4 mm).
+ */
+function clipMoves(clip: THREE.AnimationClip): boolean {
+  return clip.tracks.some((t) => {
+    const size = t.getValueSize();
+    for (let i = size; i < t.values.length; i++) if (Math.abs(t.values[i] - t.values[i % size]) > 1e-3) return true;
+    return false;
+  });
 }
 
 export interface AnimsSource {
@@ -580,6 +594,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** Parsed clips, the newest last; a few are kept so going back and forth does not ask again. */
   const clips = new Map<number, THREE.AnimationClip>();
   let asking = 0;
+  /** The status line says the picked clip stands still; the next pick clears it. */
+  let stillSaid = false;
   /** A workspot's Play Through: where in its walk it is, or -1 when a clip plays on its own. */
   let throughAt = -1;
 
@@ -2324,6 +2340,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     rows.find((r, k) => rowClip[k] === index && !r.hidden)?.scrollIntoView({ block: "nearest" });
     current = index;
     make?.refresh();
+    if (stillSaid) source.say?.("", true);
+    stillSaid = false;
     time.textContent = "Loading…";
     let clip = clips.get(index);
     if (!clip) {
@@ -2370,6 +2388,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     moveDots();
     follow();
     showTime();
+    // A timeline running over a skeleton that stands still looks broken (the owner, 2026-12-16, on a car): say why.
+    if (!pose && throughAt < 0 && !clipMoves(clip)) {
+      stillSaid = true;
+      source.say?.(
+        a.rootMotion && !rootMotion
+          ? "No bone moves in this clip: it carries the whole rig. Turn on Root motion to see it"
+          : "Nothing moves in this clip: it holds one pose",
+        true,
+      );
+    }
     // The first animation shown fits the view to itself; later picks keep the camera where it is.
     if (fitted !== true) {
       const gridOnly = fitted === "grid";
