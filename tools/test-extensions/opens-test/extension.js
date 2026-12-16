@@ -101,6 +101,36 @@ exports.activate = (context) => {
         void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
       }
     }),
+    vscode.commands.registerCommand("openstest.materials", async () => {
+      // RC20, the owner's looks at EDGEmat's materials (#42, #43, #46, #48): each test's file by a plain name.
+      const api = await redcode();
+      if (typeof api?.openMesh !== "function" || typeof api?.openSector !== "function") {
+        void vscode.window.showWarningMessage("This REDcode has no openMesh or openSector.");
+        return;
+      }
+      const jacket = "base\\characters\\garment\\corp_arasaka\\torso\\t2_078_jacket__samurai\\";
+      const signs = "base\\environment\\decoration\\advertising\\signage\\neon_japanese_text\\";
+      const sector = "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-6_4_0_2.streamingsector";
+      // Without EDGEmat in the window this fails with VS Code's "command not found", shown below.
+      const setup = (mesh) => () => vscode.commands.executeCommand("edgemat.openMesh", { mesh });
+      const items = [
+        { label: "Arasaka jacket", run: () => api.openMesh(`${jacket}t2_078_ma_jacket__samurai.mesh`, { appearance: "default" }) },
+        { label: "Arasaka jacket's setup, in EDGEmat", run: setup(`${jacket}textures\\ml_t2_078_ma_jacket__samurai.mlsetup`) },
+        { label: "Neon sign", run: () => api.openMesh(`${signs}neon_24_open_arrow_a.mesh`, { appearance: "default" }) },
+        { label: "Neon sign in its sector", run: () => api.openSector(sector, { select: 3589 }) },
+        { label: "Neon sign's setup, in EDGEmat", run: setup(`${signs}textures\\neon_24_open_arrow.mlsetup`) },
+        { label: "Glass floor in its sector", run: () => api.openSector(sector, { select: 2035 }) },
+        { label: "Quadra Turbo-R body", run: () => api.openMesh("base\\vehicles\\sport\\v_sport1_quadra_turbo\\entities\\meshes\\v_sport1_quadra_turbo__ext01_body_01.mesh", { appearance: "player" }) },
+        { label: "Dumpster with graffiti", run: () => api.openMesh("base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh", { appearance: "appearance_4" }) },
+      ];
+      const picked = await vscode.window.showQuickPick(items, { placeHolder: "The thing to open" });
+      if (!picked) return;
+      try {
+        await picked.run();
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
     vscode.commands.registerCommand("openstest.openAnimationSet", async () => {
       // A3 (REDcode 0.10.15): the soldiers' landing as a synced set, the AV and soldier_02 with it, soldier_02 on the paramedic.
       const api = await redcode();
