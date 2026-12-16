@@ -720,6 +720,12 @@
         "icon": "$(location)"
       },
       {
+        "command": "redcode.checkSectorCopies",
+        "title": "Check Sector Copies",
+        "category": "REDcode",
+        "icon": "$(versions)"
+      },
+      {
         "command": "redcode.newFile",
         "title": "New File...",
         "category": "REDcode",

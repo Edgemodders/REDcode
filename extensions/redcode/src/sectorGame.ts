@@ -11,7 +11,7 @@ import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { callRednodeTool, readRednodeMcp, rednodeHint, type ToolResult } from "./hotSwap";
 import { rednodeAppsDir, requestPlace, watchOpenRequests, type OpenRequest } from "./rednodeService";
-import { sectorHere } from "./sectorHere";
+import { entryInCopy, sectorHere } from "./sectorHere";
 
 /** EDGEbuilder's Nexus Mods page. */
 export const EdgebuilderNexus = "https://www.nexusmods.com/cyberpunk2077/mods/36627";
@@ -19,7 +19,8 @@ export const EdgebuilderNexus = "https://www.nexusmods.com/cyberpunk2077/mods/36
 /** The sector view's link to the game, for the CR2W editor. */
 export interface SectorGame {
   /** Show in Game: EDGEbuilder's camera to the entry ("focus"), or only its Sector drawer on it ("select", quiet). */
-  show(sector: string, entry: number, how: "focus" | "select"): Promise<void>;
+  /** root: the source/archive the view reads the sector from, when it is a project's copy and not the game's. */
+  show(sector: string, entry: number, how: "focus" | "select", root?: string): Promise<void>;
   /** A sector opened in the sector view: offers EDGEbuilder once, when the game's REDnode has none. */
   opened(): void;
 }
@@ -41,6 +42,42 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
     const dir = host.projectDir();
     const own = dir ? path.join(dir, "source", "archive", ...gamePath.split(/[\\/]/)) : undefined;
     return own && fs.existsSync(own) ? own : gamePath;
+  };
+
+  /** The open project's source/archive when it has its own copy of the sector: the one EDGEbuilder reads. */
+  const ownRoot = (gamePath: string): string | undefined => {
+    const dir = host.projectDir();
+    return dir && ownOrGame(gamePath) !== gamePath ? path.join(dir, "source", "archive") : undefined;
+  };
+  /** The last sector's entries in the two copies compared, by root. */
+  let copies: { key: string; lists: Map<string, Promise<unknown>> } = { key: "", lists: new Map() };
+  const sameFolder = (a?: string, b?: string) => (a ? path.resolve(a).toLowerCase() : "") === (b ? path.resolve(b).toLowerCase() : "");
+  /**
+   * An entry's number in the copy the project has, from the copy a view shows (root: its source/archive, none the
+   * game's): a game update can have reordered the game's since. Undefined when that copy has no such thing.
+   */
+  const entryInOwn = async (sector: string, entry: number, root?: string): Promise<number | undefined> => {
+    const own = ownRoot(sector);
+    const bridge = host.bridge();
+    if (sameFolder(own, root) || !bridge?.running) return entry;
+    // Each pick asks, so the two lists are kept while the sector and its copies stay the same.
+    const saved = (r?: string) => (r ? fs.statSync(path.join(r, ...sector.split(/[\\/]/))).mtimeMs : 0);
+    const key = [sector, root, saved(root), own, saved(own)].join("|").toLowerCase();
+    if (copies.key !== key) copies = { key, lists: new Map() };
+    const { lists } = copies;
+    const read = (method: string, params: Record<string, unknown>) => {
+      const which = String(params.root ?? "");
+      let list = lists.get(which);
+      if (!list) {
+        list = bridge.request(method, params);
+        lists.set(which, list);
+        list.catch(() => lists.delete(which));
+      }
+      return list;
+    };
+    const there = await entryInCopy(read, sector, root, own, entry);
+    if (there !== entry) host.log.appendLine(`${name(sector)}: #${entry} ${root ? "of that copy" : "of the game's"} is ${there === undefined ? "not in" : `#${there} in`} ${own ? "the project's copy" : "the game's"}.`);
+    return there;
   };
 
   // ---- the game opens a sector here ----
@@ -79,7 +116,9 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
           return;
         }
         host.log.appendLine(`Open Sector Here: ${found.sector} (${found.kind})${found.entry !== undefined ? `, entry ${found.entry} ${found.distance?.toFixed(1)} m from V` : ""}.`);
-        await host.openSector(ownOrGame(found.sector), found.entry !== undefined ? { select: found.entry } : undefined);
+        // Found in the game's sector, opened in the project's copy when it has one: the thing's number there.
+        const entry = found.entry === undefined ? undefined : await entryInOwn(found.sector, found.entry);
+        await host.openSector(ownOrGame(found.sector), entry !== undefined ? { select: entry } : undefined);
       } catch (e) {
         void vscode.window.showErrorMessage(`REDcode: Open Sector Here: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -118,7 +157,7 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       return r;
     });
   };
-  const show = async (sector: string, entry: number, how: "focus" | "select"): Promise<void> => {
+  const show = async (sector: string, picked: number, how: "focus" | "select", root?: string): Promise<void> => {
     if (how === "select" && Date.now() < quietUntil) return;
     const mcp = readRednodeMcp();
     if (!mcp.installed || !mcp.token || !mcp.enabled) {
@@ -129,6 +168,14 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       return;
     }
     const at = { port: mcp.port, token: mcp.token };
+    const entry = await entryInOwn(sector, picked, root).catch((e: unknown) => {
+      host.log.appendLine(`Show in Game: could not compare the copies of ${name(sector)}: ${e instanceof Error ? e.message : String(e)}`);
+      return picked;
+    });
+    if (entry === undefined) {
+      if (how === "focus") void vscode.window.showWarningMessage(`REDcode: #${picked} is not in your project's copy of ${name(sector)}, which EDGEbuilder shows in place of the game's. Open the project's copy to pick things from it.`);
+      return;
+    }
     const ask = () => callRednodeTool(at, `edgebuilder__${how}`, { sector, entry });
     let r: ToolResult = await ask();
     if (how === "focus" && missing(r) && edgebuilderInstalled()) {

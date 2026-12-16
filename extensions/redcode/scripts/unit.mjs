@@ -1023,6 +1023,65 @@ await check("Open Sector Here: the interior V is inside, else the nearest level 
   await assert.rejects(sh.sectorHere(async () => ({ sectors: [] }), [0, 0, 0]), /No sector of the game's holds V's place/);
 });
 
+await check("The same thing in another copy of a sector: by kind, resource and place, whatever its number", async () => {
+  const sh = require("../dist/sectorHere.js");
+  const item = (index, resource, position, rotation = [0, 0, 0, 1]) => ({ index, kind: "worldMeshNode", resource, transform: { position, rotation } });
+  const game = [item(0, "a.mesh", [1, 0, 0]), item(1, "fence.mesh", [5, 0, 0]), item(2, "fence.mesh", [5, 0, 0], [0, 0, 1, 0]), item(3, "Sign.mesh", [9, 0, 0])];
+  const old = [item(0, "a.mesh", [1, 0, 0]), item(1, "sign.mesh", [9, 0, 0.001]), item(2, "fence.mesh", [5, 0, 0], [0, 0, -1, 0]), item(3, "fence.mesh", [5, 0, 0])];
+  assert.equal(sh.sameThing(game, old, 3), 1, "reordered");
+  assert.equal(sh.sameThing(game, old, 0), 0);
+  assert.equal(sh.sameThing(game, old, 1), 3, "two in one place: the one turned the same way");
+  assert.equal(sh.sameThing(game, old, 2), 2, "a quaternion and its negative are one turn");
+  assert.equal(sh.sameThing(game, old.slice(2), 3), undefined, "not in the copy");
+  const asked = [];
+  const call = async (method, params) => (asked.push([method, params.root]), { items: params.root ? old : game });
+  assert.equal(await sh.entryInCopy(call, "x.streamingsector", undefined, "c:\\p\\source\\archive", 3), 1);
+  assert.deepEqual(asked, [["sector.nodes", undefined], ["sector.nodes", "c:\\p\\source\\archive"]]);
+});
+
+await check("Old sector copies: the same things in another order is another build; edits, removals and additions are not", async () => {
+  const sc = require("../dist/sectorCopies.js");
+  const item = (resource, x) => ({ index: 0, kind: "worldMeshNode", resource, transform: { position: [x, 0, 0], scale: [1, 1, 1] } });
+  const game = [item("a.mesh", 1), item("b.mesh", 2), item("c.mesh", 3), item("d.mesh", 4)];
+  const old = (own) => sc.madeFromAnotherBuild(game, own);
+  assert.equal(old(game), false);
+  assert.equal(old([game[0], item("b.mesh", 20), game[2], game[3]]), false, "one moved by the modder");
+  assert.equal(old([game[0], game[2], game[3]]), false, "one taken out");
+  assert.equal(old([game[0], game[1], item("new.mesh", 9), game[2], game[3]]), false, "one added");
+  assert.equal(old([game[0], game[2], game[1], game[3]]), true, "two the other way round");
+  const twins = [item("t.mesh", 5), item("t.mesh", 5)];
+  assert.equal(sc.madeFromAnotherBuild([...twins, game[0]], [twins[0], game[0], twins[1]]), false, "equal things cannot say");
+});
+
+await check("Old sector copies: what differs, past the cook's own numbers and the order inside a cooked node", async () => {
+  const sc = require("../dist/sectorCopies.js");
+  const path = (p) => ({ DepotPath: { $type: "ResourcePath", $storage: "string", $value: p } });
+  const sector = (inner, entries, extra = {}) => ({
+    Data: {
+      RootChunk: {
+        nodes: [
+          { HandleId: "1", Data: { $type: "worldCookedStaticMeshNode", buffer: { BufferId: "4", Data: { InnerNodes: inner.map((p) => ({ mesh: path(p) })) } } } },
+          { HandleId: "2", Data: { $type: "worldAmbientAreaNode", ...extra } },
+        ],
+        nodeData: { Data: entries },
+      },
+    },
+  });
+  const e = (nodeIdx, instanceIndex, x, patchedNode, more = {}) => ({ nodeIdx: String(nodeIdx), instanceIndex, patchedNode: { $value: patchedNode }, transform: { X: x }, ...more });
+  const game = sc.sectorThings(sector(["base\\a.mesh", "base\\sign.mesh"], [e(0, 0, 1, "11"), e(0, 1, 2, "12"), e(1, 4294967295, 3, "13", { streamingDistance: 18 })]));
+  const own = sc.sectorThings(sector(["base\\sign.mesh", "base\\a.mesh"], [e(0, 0, 2, "91"), e(0, 1, 1, "92"), e(1, 4294967295, 3, "93", { streamingDistance: 18 })]));
+  const same = sc.compareCopies(game, own);
+  assert.deepEqual([same.moved, same.onlyOwn.length, same.onlyGame.length], [2, 0, 0]);
+  assert.equal(game[1].label, "worldCookedStaticMeshNode sign.mesh");
+  const edited = sc.sectorThings(sector(["base\\sign.mesh", "base\\a.mesh"], [e(0, 0, 2, "91"), e(0, 1, 1, "92"), e(1, 4294967295, 3, "93", { streamingDistance: 90 })]));
+  const d = sc.compareCopies(game, edited);
+  assert.deepEqual([d.moved, d.onlyOwn.map((t) => t.entry), d.onlyGame.map((t) => t.entry)], [2, [2], [2]]);
+  const text = sc.differencesText("x.streamingsector", "Mine", d);
+  assert.match(text, /Only in Mine's copy[^\n]*: 1\n  #2  worldAmbientAreaNode/);
+  const at = sc.backupFor("c:\\p", "c:\\p\\source\\archive\\x.streamingsector", new Date(2026, 11, 16, 18, 5, 9));
+  assert.ok(at.replace(/\\/g, "/").endsWith(".redcode/backup/sectors/x.20261216-180509.streamingsector"), at);
+});
+
 // ---- The world view's host half (packages/world-view, docs/design/sector-view.md) ----
 
 const wv = require("../dist/worldViewHost.js");

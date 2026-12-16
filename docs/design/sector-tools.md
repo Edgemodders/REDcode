@@ -75,6 +75,33 @@ Each step with a hand test in the game, together with EDGEbuilder's matching ste
 - **V's view in the sector view** (asked, not designed): a button that puts the sector view's camera where V's camera is and looking the same way. The `redcode` package's `place` gives V's place and facing today (no pitch, no eye height); the first person camera's own place is TL9's question in `animation-timeline.md`.
 - **A look at one thing** (asked, not designed): an eye button on each row of the Selections list that shows that thing alone in a large 3D popup, with a switch for its materials. Today **Open Mesh** opens the mesh in its own tab.
 
+## Old sector copies
+
+Asked by the owner on 2026-12-16 and built the same day, after Show in Game landed on a fence instead of a neon sign. Hand test pending (`docs/testing.md`, H11 to H15).
+
+**What happened.** The game update of 2026-12-08 rebuilt `exterior_-6_4_0_2` with the same 3,648 things, 127 of them under another entry number. The project had a copy from 4 December. REDcode showed the game's sector, where the sign is #3600. EDGEbuilder reads the copy the game loads, the project's, where #3600 is a fence and the sign #3589.
+
+**Finding an old copy.** Edits change things or take them out, but never put the rest in another order. So the same things in another order means another build. REDcode compares each sector in the open project with the game's through `sector.nodes` (half a second to two seconds each), once per version of the file and of the game (`src/sectorCopies.ts`).
+
+**Saying so.** A notice when the project opens, with **Review and Update...** and **Not Now** (no more notices for that copy and that game version). **REDcode: Check Sector Copies** looks again at any time.
+
+**Updating, only when the modder confirms.** The full comparison leaves out what the cook writes for itself (a pointer in `patchedNode`, and the order inside cooked nodes), so it shows real differences:
+
+| The copy holds | The question says |
+|---|---|
+| Nothing the game's sector lacks | Nothing of yours is lost: **Update** |
+| Things that differ | How many and of which kinds, that they can be the modder's edits or the update's own changes, and whether the file was ever saved since it was put there: **Update Anyway** or **Show Differences** |
+
+The old copy always goes to the project's `.redcode/backup/sectors` first. A mod already in the game keeps the old copy there until it is packed again, which the message says.
+
+**Numbers between copies.** Show in Game, the picks sent to EDGEbuilder and Open Sector Here now translate an entry's number to the copy the project has, by what the thing is and where it stands.
+
+**Not covered:**
+
+- A copy from another build whose order did not change. It cannot be told from the modder's edits.
+- Carrying the modder's edits over to the new sector. That needs the sector as it was when it was copied: REDcode would keep it when a sector is added to a project, and could then also tell every old copy for certain. A next step, if wanted.
+- A sector replaced by another installed mod, not by the open project: EDGEbuilder reads that one, and REDcode does not know of it.
+
 ## Decisions for the owner
 
 **Decided by the owner on 2026-11-25:** 1 as (a), already the way since Sector layers' L4 (`openSector` writes `open-request.json` beside `project.json`, [Sector layers](sector-layers.html)), with (b) only to bring VS Code to the front if a link proves possible; **2 (a)**, a warning the modder can dismiss, never a block; **3 (a)**, offered once, not again after it is dismissed. EDGEbuilder's S1 shipped in EDGEbuilder 0.13.2 on 2026-11-23 (passed in the game, 11 steps; told to REDcode on 2026-11-25, #9 not yet updated): World > Nearby and World > Sectors, the Sector drawer, Picked in the world, and `select(sector, entry)`, `focus(sector, entry)` and `scenesEditing(sector)` in its `edgebuilder/service.mjs` (each also taking `{ sector, entry }`; `focus` with no game loaded answers `{ focused: false, why }`). Its Bake tab already warns when the project replaces a sector the open scene removes from; REDcode's warning (2) is the same warning on REDcode's side. So REDcode's L1 waits on nothing; EDGEbuilder adds its Open in REDcode buttons once the `redcode` package ships `openSector` (Sector layers' L4), told the package version then. S2 and S3 come after EDGEbuilder's G0, G1 and B4-4.

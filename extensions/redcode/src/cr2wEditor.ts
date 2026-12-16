@@ -1441,8 +1441,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             // Show in Game, and each pick sent along to EDGEbuilder (docs/design/sector-tools.md, L1).
             if (!m.sector || !/\.streamingsector$/i.test(m.sector) || !Number.isInteger(m.entry)) throw new Error("No sector entry to show");
             const how = m.how === "select" ? "select" : "focus";
-            if (how === "select") void this.sectorGame?.show(m.sector, m.entry!, how);
-            else await this.sectorGame?.show(m.sector, m.entry!, how);
+            const root = (m.sector.toLowerCase() === (meshGamePath() ?? "").toLowerCase() ? sectorRef(m.sector) : layerRef(m.sector)).root;
+            if (how === "select") void this.sectorGame?.show(m.sector, m.entry!, how, root);
+            else await this.sectorGame?.show(m.sector, m.entry!, how, root);
             return reply(m.id, null);
           }
           case "sectorLoad": {

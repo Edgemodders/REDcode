@@ -62,6 +62,8 @@ const gameRun = { ...client, entryPoints: ["src/gameRun.ts"], outfile: "dist/gam
 const rednodeService = { ...client, entryPoints: ["src/rednodeService.ts"], outfile: "dist/rednodeService.js" };
 // Open Sector Here's choice of sector, for scripts/unit.mjs.
 const sectorHere = { ...client, entryPoints: ["src/sectorHere.ts"], outfile: "dist/sectorHere.js" };
+// A project's sector copies against the game's, for scripts/unit.mjs and probes.
+const sectorCopies = { ...client, entryPoints: ["src/sectorCopies.ts"], outfile: "dist/sectorCopies.js" };
 // Workspots in the animation view (the phone scene's PS0): the reader and the walk, for scripts/unit.mjs and probes.
 const workspot = { ...client, entryPoints: ["src/workspot.ts"], outfile: "dist/workspot.js" };
 // Sector scripts (docs/design/sector-scripts.md): the process a script runs in, and the list and run for unit checks.
@@ -92,7 +94,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, workspot, gameDisplay, gameRun, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameRun, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

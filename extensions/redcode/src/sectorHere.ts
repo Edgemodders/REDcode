@@ -94,6 +94,41 @@ export function nearestThing(p: Vec, items: NodeItem[]): { entry: number; distan
   return best;
 }
 
+/** A thing as another copy of its sector lists it. */
+interface Identity {
+  index: number;
+  kind: string;
+  resource?: string | null;
+  transform: { position: number[]; rotation?: number[] };
+}
+
+const apart = (a: number[] = [], b: number[] = []) => Math.hypot(...a.map((x, i) => x - (b[i] ?? 0)));
+
+/**
+ * The entry that is the same thing in another copy of the sector: the same kind and resource within 2 cm, the same way
+ * round when several are. A game update can reorder a sector's entries (2.51 moved the last 138 of exterior_-6_4_0_2),
+ * so a project's copy from before it has another number for the same thing. Undefined when the copy has no such thing.
+ */
+export function sameThing(from: Identity[], to: Identity[], entry: number): number | undefined {
+  const thing = from.find((x) => x.index === entry);
+  if (!thing) return undefined;
+  const same = (x: Identity) => x.kind === thing.kind && (x.resource ?? "").toLowerCase() === (thing.resource ?? "").toLowerCase() && apart(x.transform.position, thing.transform.position) < 0.02;
+  // A quaternion and its negative are the same turn.
+  const turned = (x: Identity) => {
+    const q = thing.transform.rotation ?? [];
+    const r = x.transform.rotation ?? [];
+    return Math.min(apart(q, r), apart(q, r.map((v) => -v)));
+  };
+  const found = to.filter(same).sort((a, b) => Math.round((turned(a) - turned(b)) * 1000) || Math.abs(a.index - entry) - Math.abs(b.index - entry));
+  return found[0]?.index;
+}
+
+/** sameThing over two copies of a sector read through REDbridge; a root is a project's source/archive, none the game. */
+export async function entryInCopy(call: BridgeCall, sector: string, from: string | undefined, to: string | undefined, entry: number): Promise<number | undefined> {
+  const read = async (root: string | undefined) => ((await call("sector.nodes", { path: sector, ...(root ? { root } : {}) })) as { items: Identity[] }).items ?? [];
+  return sameThing(await read(from), await read(to), entry);
+}
+
 /**
  * The sector V stands in. An interior counts when V is inside the box around its things (half a metre
  * more each way, two up for the head); the smallest such interior wins. Otherwise the level 0 exterior

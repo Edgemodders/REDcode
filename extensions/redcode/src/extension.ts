@@ -8,6 +8,7 @@ import { AssetBrowser, type AssetNode } from "./assetBrowser";
 import { searchGameFiles as showGameSearch } from "./gameSearch";
 import { ItemIndex } from "./itemSearch";
 import { newFile } from "./newFileCommand";
+import { sectorCopies, type SectorCopies } from "./sectorCopiesCommand";
 import { worldIndexCommand } from "./worldIndexCommand";
 import { madeClipOf } from "./library";
 import { addClipToLibrary, addToLibrary, libraryChanged, libraryRoot } from "./libraryCommand";
@@ -99,6 +100,8 @@ let locTree: LocTree;
 let keys: { api: KeysApi; refresh: () => void } | undefined;
 /** The Lip Sync editor (docs/design/lipsync.md), once activate() has registered it. */
 let lipSync: LipSync | undefined;
+/** The project's sectors copied from another build of the game (docs/design/sector-tools.md), once activate() has made it. */
+let oldSectors: SectorCopies | undefined;
 /** Fires when the open project changes, for REDcodeApi.onDidChangeProject. */
 const projectChanged = new vscode.EventEmitter<ProjectInfo | undefined>();
 let textures: TextureViewer;
@@ -323,6 +326,12 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     projectDir: () => project?.dir,
     openSector: (target, options) => openSectorInEditor(target, options),
   });
+  // A project's sector copied from another build of the game: said once, and updated when the modder confirms.
+  oldSectors = sectorCopies(context, { log, bridge: () => bridge, project: () => project, refresh: () => explorer.refresh() });
+  context.subscriptions.push(
+    vscode.commands.registerCommand("redcode.checkSectorCopies", () => oldSectors?.check()),
+    projectChanged.event(() => oldSectors?.watch()),
+  );
 
   detectProject();
   syncRednodeService();
@@ -2032,6 +2041,7 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
         setGameLoaded(true);
         updateStatus();
         assets.refresh();
+        oldSectors?.watch();
       } else {
         setGameLoaded(false);
         updateStatus("$(warning) REDcode: no game loaded", "Set redcode.gamePath to the Cyberpunk 2077 folder");
