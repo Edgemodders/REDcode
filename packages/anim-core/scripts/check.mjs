@@ -131,10 +131,32 @@ try {
   const replacing = core.fitClip(core.readGlb(fs.readFileSync(motionFile)), reference, rig.referenceClip, { face: false });
   const replaced = await core.replaceClip(bridge, project, rig.referenceSet, rig.referenceClip, replacing.glb);
   check(replaced.updated.includes(rig.referenceClip) && replaced.from === "template", `replaced ${rig.referenceClip} in a copy of the game's set (from ${replaced.from})`);
-  for (const set of ["probe\\anims\\probe_d.anims", rig.referenceSet]) {
-    const x = fs.readFileSync(path.join(a, "source", "archive", ...set.split("\\")));
-    const y = fs.readFileSync(path.join(project.archiveDir, ...set.split("\\")));
-    check(x.equals(y), `${path.basename(set)}: the library's set is byte for byte the probe's (${x.length.toLocaleString()} bytes)`);
+  // The same motion as the probe's, read back from the written sets: every bone in the same place. Not the same bytes
+  // since 2026-12-01 (b6d995e): the library starts the Root as the game clip's, its turn moved onto the hips.
+  const readBack = async (archiveDir, set, clip) => {
+    const rawDir = fs.mkdtempSync(path.join(scratch, "back-"));
+    await bridge.request("project.export", { file: path.join(archiveDir, ...set.split("\\")), archiveDir, rawDir, options: {} });
+    return core.framesOf(core.clipOf(path.join(rawDir, ...set.split("\\")).replace(/\.anims$/i, ".anims.glb"), clip));
+  };
+  const rootStart = core.framesOf(reference).rot.get("Root")?.[0] ?? [0, 0, 0, 1];
+  for (const [set, clip] of [["probe\\anims\\probe_d.anims", "probe_d__wave"], [rig.referenceSet, rig.referenceClip]]) {
+    const x = await readBack(path.join(a, "source", "archive"), set, clip);
+    const y = await readBack(project.archiveDir, set, clip);
+    const sx = core.skeletonOf(x.json.nodes);
+    const sy = core.skeletonOf(y.json.nodes);
+    let worst = { bone: "", mm: 0 };
+    for (let i = 0; i < x.count; i++) {
+      const wx = core.worldAt(x, sx, i);
+      const wy = core.worldAt(y, sy, i);
+      for (const [bone, p] of wx.p) {
+        const q = wy.p.get(bone);
+        const mm = q ? Math.hypot(...p.map((v, k) => v - q[k])) * 1000 : Infinity;
+        if (mm > worst.mm) worst = { bone, mm };
+      }
+    }
+    const root = y.rot.get("Root")?.[0] ?? [0, 0, 0, 1];
+    const turned = 1 - Math.abs(root.reduce((s, v, k) => s + v * rootStart[k], 0));
+    check(x.count === y.count && worst.mm < 0.5 && turned < 1e-5, `${path.basename(set)}: the library's ${clip} is the probe's motion (${x.count} frames, worst ${worst.mm.toFixed(2)} mm on ${worst.bone}), its Root starting as the game clip's`);
   }
   // A made animation in its own set, with its record as EDGEdirector reads it (EDGEfab #7); made again, its id stays.
   const own = await core.addClip(bridge, project, rig, "wave_hello", fitted.glb, { seconds: r.duration }, { motion: fs.readFileSync(motionFile), record: { service: "uthana" } });
