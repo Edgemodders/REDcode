@@ -1077,6 +1077,8 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 - W6: about 15 s, not 3 minutes. `scratch nose` gave 28 results, each naming its clips. **Note:** one row read "1 clips". Fixed.
 - W7: copied RightForeArm from 0.28 to 1.82 s and pasted it as a block of `generic_female_average__stand__2h_phone__03.anims` on a new track. **Note:** its tooltip said "on 1 bones". Fixed.
 
+**W1 to W7 pass (the owner, 2026-12-15).** W7's step was too short to follow; with the bones, the range and the paste spelled out (RightArm and Children, I and O, Ctrl+C, then Ctrl+V in `phone_walk_v`) it worked.
+
 ## Make for V (PS1)
 
 Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS1, the owner's option 1: one clip joined in REDcode): anim-core's `makeFromGame` (the first piece fitted onto V's skeleton is the clip as made; each piece an animation block of its game clip on track 0, back to back, a 0.4 s blend from each join on track 1, applied at once), the make's `game` action in `src/animMake.ts`, `animsMakeForV` in `src/cr2wEditor.ts`, the **Make for V** button in the animation view (a workspot: the walk, each idle cut to 2 s, or the clip shown; a game clip on man_base, woman_base or V's skeleton: that clip). Found and fixed on the way: a blend over a cut between two blocks did nothing (its starting offset was measured against the frame before the cut, so it was zero); measured against the first frame after a cut when a lower track changes blocks there, unchanged over continuous motion.
