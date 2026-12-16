@@ -174,7 +174,7 @@ export function sectorCopies(context: vscode.ExtensionContext, host: SectorCopie
       return true;
     }
     const next = await vscode.window.showInformationMessage(
-      `REDcode: ${name} in ${p.name} is the game's current sector now. If the mod is in the game, it still has the old copy there until you pack it again.`,
+      `REDcode: ${name} in ${p.name} is the game's current sector now. If the mod is in the game, pack it again. The game then reads the new sector once V has been far away and comes back, or after a restart.`,
       "Pack and Install",
       "Show the Old Copy",
     );
@@ -203,7 +203,7 @@ export function sectorCopies(context: vscode.ExtensionContext, host: SectorCopie
         if (!old.length || host.project()?.dir !== p.dir) return;
         const what = old.length === 1 ? `${nameOf(old[0])} in ${p.name} was` : `${old.length} sectors in ${p.name} were`;
         const pick = await vscode.window.showWarningMessage(
-          `REDcode: ${what} copied from another version of the game. Its things have other entry numbers there, and your mod would put the old sector over the game's.`,
+          `REDcode: ${what} copied from another version of the game. With ${old.length === 1 ? "it" : "them"} in your mod, the game can hide things that should show there, or show ones that should not.`,
           "Review and Update...",
           "Not Now",
         );

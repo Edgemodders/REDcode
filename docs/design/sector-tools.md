@@ -81,6 +81,8 @@ Asked by the owner on 2026-12-16 and built the same day, after Show in Game land
 
 **What happened.** The game update of 2026-12-08 rebuilt `exterior_-6_4_0_2` with the same 3,648 things, 127 of them under another entry number. The project had a copy from 4 December. REDcode showed the game's sector, where the sign is #3600. EDGEbuilder reads the copy the game loads, the project's, where #3600 is a fence and the sign #3589.
 
+**It hides things too** (found the same evening: the sign was "not streamed in" with V 88 m away, where it shows from 285 m). A sector's entries past the first 3,510 are **variants**, ranges the game switches on and off, mostly for quests. `variantIndices` in the sector says where each range starts; the block file `blocks\all.streamingblock` says which range is which variant and whether it is on. The update moved the ranges and changed both files. With the old sector under the new block file, the sign's range 5 falls under `q307_final_scene`, off, where the game's own has it in range 7, `default`, on. All 61 things of that range are hidden. So an old copy is a fault in the mod, not only a wrong number in REDcode.
+
 **Finding an old copy.** Edits change things or take them out, but never put the rest in another order. So the same things in another order means another build. REDcode compares each sector in the open project with the game's through `sector.nodes` (half a second to two seconds each), once per version of the file and of the game (`src/sectorCopies.ts`).
 
 **Saying so.** A notice when the project opens, with **Review and Update...** and **Not Now** (no more notices for that copy and that game version). **REDcode: Check Sector Copies** looks again at any time.

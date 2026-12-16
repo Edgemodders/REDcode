@@ -2581,7 +2581,9 @@ By hand, with the game (REDnode with its MCP server on, EDGEbuilder 0.13.2 or la
 | H12 | In the sector view on the game's `exterior_-6_4_0_2`, pick the neon sign (#3600), **Show in Game** | EDGEbuilder lands on the sign, as #3589 in its Sector drawer, not on a fence |
 | H13 | **Review and Update...**, then **Show Differences** | 127 things renumbered, 158 that differ, all `worldCookedCollisionNode`; nothing is changed |
 | H14 | **REDcode: Check Sector Copies**, **Update Anyway** | The copy is the game's sector; the old one is in `.redcode\backup\sectors`. Check Sector Copies again finds none |
-| H15 | **Pack and Play**, then Show in Game on the sign | EDGEbuilder lands on the sign, now #3600 there too |
+| H15 | **Pack and Play**. Load a save with V far from the sign (over 2 km), then Show in Game on the sign and EDGEbuilder's **Bring V** | EDGEbuilder lands on the sign, now #3600 there too, and the sign itself shows |
+
+**H11 and H12, the owner, 2026-12-16 evening:** Show in Game sent #3589, the sign's number in the copy (EDGEbuilder's log), and its place is right. The sign did not show, with V 88 m away: the old copy puts it in a variant that is off (the design page). H13 to H15 to run.
 
 **Checks, 2026-12-16:** the built code on this PC's five sector copies (four projects): only the one above is called old; AnimProbeD's other sector shows the owner's 68 script edits as differences and is not called old. The whole flow with a stand-in VS Code on a copy of the project, the real REDbridge and game: the notice, Not Now (no second notice), Show Differences and Cancel (the file unchanged), Update Anyway (the backup byte for byte the old file, #3600 the sign). The number translation gives 3600 to 3589 on the real sector. Type checks, build and 106 unit checks pass. Not run in VS Code.
 
