@@ -39,7 +39,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Probe A](#animation-probe-a) | By hand, in the game | Research | 2026-11-21 | Pass (owner), run 2, once the clips' fallback frames were cleared |
 | [Animation Probe D](#animation-probe-d) | By hand, in the game | Research | 2026-11-22 | Pass (owner), run 2, once every bone's translation was keyed |
 | [anim-core check](#anim-core-check) | Automated, on the PC (game and Uthana key) | Animation Tools AT1 | 2026-11-22 | Pass, 22 of 22 |
-| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-02 | **Partly run**: `check:hands` passes, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03), every step as expected after the fix; the looks and HP8's game part are the owner's |
+| [Hand poses (TL10, first part)](#hand-poses-tl10-first-part) | Automated (`check:hands`, the game); by hand | Animation Timeline TL10 | 2026-12-16 | **Passed**: `check:hands`, 23 of 23; HP1 to HP8 and HP-R1 by script (EDGEweb, 2026-12-03); the looks and HP8 in the game by the owner (2026-12-16), with the hand's skin kept for later (Bodies B2c) |
 | [Choosing bones (TL10)](#choosing-bones-tl10) | By hand | Animation Timeline TL10 | 2026-12-16 | **Passed**: CB1 to CB10 and the retests CB-R1 to CB-R3 by script (EDGEweb, 2026-12-03), every step as expected after the fixes; the looks (CB1, CB2) by the owner, 2026-12-16 |
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Passed by script** (EDGEweb): RS1 to RS3 (night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2; RS-R3 as expected but for the status bar's words, fixed; RS-R4 passes (2026-12-05) |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-16 | **Passed**: `check:timeline` 41 of 41 and the page check; CP1 to CP9 and the retests CP-R1 to CP-R4 by script (EDGEweb, 2026-12-04), the four findings fixed; the hand's look by the owner (W7 on 2026-12-15, CP2 on 2026-12-16) |
@@ -895,6 +895,12 @@ By hand: F5 with **Run REDcode**, AnimProbeD open, a made clip open in its tab (
 | Retest | Do | Expected |
 |---|---|---|
 | HP-R1 | On a fresh profile (the pose not read yet), grab the right hand, **Pose** Phone grip | **Amount** greyed for a few seconds, its tooltip "Reading the pose from your game…"; then it works on the first drag |
+
+**Passed (the owner, 2026-12-16, on V's female body, Muscles on):** HP2, HP4 to HP6 and HP8, with three things seen in how the hand is drawn. They are kept for later at the owner's word, as stage B2c of [Bodies](design/bodies.html#b2c-the-hands-skin):
+- **HP5:** the palm and fingers look like a relaxed phone grip, but with the wrist turned, the skin at the heel of the hand sticks out in a hard point past the wrist.
+- **HP6:** part of the way through **Curl** the index finger looks natural. Near the end its base knuckle stands out as a sharp corner.
+- **HP6:** at the end of the curl the finger passes into itself.
+- The owner's thought: the muscle layer moves some of the mesh wrongly, which may also be why fists do not look natural in the editor yet. Not checked.
 
 ## Choosing bones (TL10)
 

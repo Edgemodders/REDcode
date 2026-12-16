@@ -51,6 +51,23 @@ Each build's body runs its deformation graph after the clip, so its muscle and t
 - **Then, for every body:** the host finds the body's deformations rig and graph (from its build, or the entity's `deformations` component), reads the graph through REDbridge once, and keeps the cut-down graph in the cache (the graph's JSON is 100 MB; the part the view needs is 150 KB). A **Muscles** switch turns it off to compare.
 - Breast rigs and graphs (`woman_base_breasts`, `man_massive_breasts`) are the same kind of graph, on more helpers: after the main one works. Jiggle with a delay (22 of 90 bulge nodes have one) is EDGEfab's later work, likely through REDbridge.
 
+## B2c: the hand's skin
+
+Seen by the owner on 2026-12-16, on V's female body with Muscles on (`docs/testing.md`, Hand poses). Not started: kept for later at their word.
+
+- **A point at the heel of the hand** when the wrist turns far (Phone grip with **Wrist**).
+- **A sharp base knuckle** near the end of **Curl** on the index finger, natural part of the way there.
+- **The finger passing into itself** at the end of the curl.
+- Perhaps the same cause as fists that do not look natural yet.
+
+What is known: **Curl** itself cannot turn a joint past the game's fist, since each joint turns toward the fist's own rotation and stops there. B2a compared the graph with the game on one pose, crossed arms on the man's body. A fist, a turned wrist and V's own body were never compared.
+
+Where to start, cheapest first:
+
+1. The same pose with **Muscles** off. If the point and the corner go, the helpers are the cause; if they stay, it is the skin's weights or the pose.
+2. Fist and Phone grip on the man's and woman's base bodies. If only V shows it, look at V's arms, a mesh of their own whose helpers may not follow.
+3. The same fist on V in the game, read with `world_bones`, against REDcode's helpers bone by bone, as in B2a. The game's own fist may also pass into the palm a little.
+
 ## B3: EDGEfab's bodies
 
 EDGEfab is to make new body types. A body REDcode can draw and animate is:
@@ -69,6 +86,7 @@ To agree with EDGEfab on a request when its body work is designed: which rigs it
 | **B2a** | The deformation graph compared with the game through REDnode #62, its conventions fixed, on `man_base` |
 | **B1** | The Bodies tab: the game's builds and V's, the clip retargeted on another build |
 | **B2b** | The graph for every build's body, cached; Muscles |
+| **B2c** | The hand's skin in a fist and with the wrist turned, compared with the game |
 | **B1b** | Mods' and the project's bodies (REDbridge #23's sources), `openAnimation`'s `body` |
 | **B3** | EDGEfab's bodies, when EDGEfab's body work is agreed |
 
