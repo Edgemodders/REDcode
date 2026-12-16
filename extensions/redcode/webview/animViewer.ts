@@ -2091,21 +2091,41 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     setChosen([name]);
     selectBone(name);
   };
-  /** A bone's parent and children that are bones of the rig. */
+  /**
+   * How far a weapon slot stands from its hand in metres, when the shown clip keeps it away from the hand; undefined
+   * when it is in the hand, or no slot. Some game clips park it (action_hook_punch 1.9 m off, a swim 7 m; the owner's
+   * stray dot, 2026-12-16), and motion copied with it would carry a held item there.
+   */
+  const strayedSlot = (n: string): number | undefined => {
+    if (!/^Weapon(Left|Right)$/.test(n)) return undefined;
+    const b = boneByName(n);
+    if (!b?.parent) return undefined;
+    const away = b.getWorldPosition(new THREE.Vector3()).distanceTo(b.parent.getWorldPosition(new THREE.Vector3()));
+    return away > 0.25 ? away : undefined;
+  };
+  /** A bone's parent and children that are bones of the rig, but a weapon slot away from its hand. */
   const neighbours = (n: string): string[] => {
     const b = boneByName(n);
     if (!b) return [];
     // The rig's own bones only: a helper joint, which cannot be chosen, would make every bone it hangs from an edge
     // for Shrink (EDGEweb's CB-R1: Shrink took 12 bones of the hand, not the wrist alone).
     const up = b.parent && (b.parent as THREE.Bone).isBone && b.parent.name && clipBone(b.parent.name) ? [b.parent.name] : [];
-    return [...up, ...b.children.filter((c) => (c as THREE.Bone).isBone && c.name && clipBone(c.name)).map((c) => c.name)];
+    return [...up, ...b.children.filter((c) => (c as THREE.Bone).isBone && c.name && clipBone(c.name) && strayedSlot(c.name) === undefined).map((c) => c.name)];
   };
   const grow = () => setChosen([...chosenNames, ...[...chosenNames].flatMap(neighbours)]);
   const shrink = () => setChosen([...chosenNames].filter((n) => neighbours(n).every((m) => chosenNames.has(m))));
   const addChildren = () => {
     const out = new Set(chosenNames);
-    for (const n of chosenNames) boneByName(n)?.traverse((o) => (o as THREE.Bone).isBone && o.name && out.add(o.name));
+    const left: string[] = [];
+    for (const n of chosenNames)
+      boneByName(n)?.traverse((o) => {
+        if (!(o as THREE.Bone).isBone || !o.name || out.has(o.name)) return;
+        const away = strayedSlot(o.name);
+        if (away === undefined) out.add(o.name);
+        else left.push(`${o.name} left out: this clip keeps the weapon slot ${away.toFixed(1)} m from the hand. Ctrl+click it in the list to add it`);
+      });
     setChosen(out);
+    if (left.length) source.say?.(left.join(". "), true);
   };
   groupList.addEventListener("change", () => {
     const g = rigGroups[groupList.value];
