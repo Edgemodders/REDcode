@@ -1099,7 +1099,7 @@ Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-
 | V3 | Trim: drag the end marker or remove blocks you do not want, **Apply** | The clip rebuilds shorter |
 | V4 | In the workspot, click one clip, **Make for V**, **This clip** | A clip of that one game clip for V |
 | V5 | Open V's own `base\animations\player\interactive_scene\player_female__stand__2h_on_sides.anims` (Game Assets or Search Game Files), **Make for V** on a clip | A clip for V from V's own clip, ready to paste an NPC's arm onto (CP4 to CP6's range and paste) |
-| V6 | On a vehicle's or a prop's `.anims` | No **Make for V** button |
+| V6 | On a vehicle's or a prop's `.anims`, such as `q113_03a_haru_kasai_drive__chevalier_thrax.anims` (a car's doors) | No **Make for V** button |
 | G1 | In the game, EDGEanim: **V (woman's body)**, the clip made in V1, **Play** | V plays the walk in first person: the arms bring the phone up into view (the view itself stays level until PS4) |
 
 **V1 and V2 run (the owner, 2026-12-05):** the walk was made and played. Four things raised, all built the same day:
