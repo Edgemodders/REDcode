@@ -4,7 +4,7 @@ title: EDGEanim, an extension of its own
 
 # EDGEanim, an extension of its own
 
-Draft 0.1, 2026-12-15, for the owner to agree. Nothing here is built. The [decisions](#decisions) at the end are the owner's.
+Agreed 2026-12-15 (the owner, with all six [recommendations](#decisions)). Nothing here is built. Work starts after REDcode 0.10.19 is out and RC25 and RC26 are finished.
 
 Asked by the owner on 2026-12-15: the animator is an important tool of the platform, and it should be easier to see and to reach. Today it lives inside REDcode. A modder finds it only by opening an `.anims` file or by running a command, so nobody comes across it by browsing.
 
@@ -159,6 +159,8 @@ By the owner:
 - **A repo of its own.** See decision 2.
 
 ## Decisions
+
+All six agreed by the owner on 2026-12-15, as recommended.
 
 | # | Question | Recommendation |
 |---|---|---|
