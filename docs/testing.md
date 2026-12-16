@@ -1004,6 +1004,8 @@ Fixed the same day: type check, build and anim-core's `check:timeline` (41 of 41
 
 CP4 to CP6 ran as CP-R2 on the longer clip. **Every step as expected by script.** Left for the owner: whether the hand moves as in the game clip (CP2, CP6, CP-R2), which a script reads only as the block's fields.
 
+**CP6 and CP-R2's look is covered by W7 (the owner, 2026-12-15):** the same copy of chosen bones' motion over a range, from a workspot's clip (RightArm and its children) into `phone_walk_v`, and it worked. Left: CP2, a pose copied with no range.
+
 **Not built:** Save as hand pose, and the MCP `pose` step (TL10's last part). On hold (the owner agreed, 2026-12-05, decision 17): the phone scene does not need them.
 
 ## Phone probe (the phone scene)
