@@ -101,6 +101,9 @@
       expandTo(selected);
       if (opening) { revealing = true; shownPath = selected || "(root)"; }
       else { mode = "tree"; void render(true).then(() => revealInTree(selected)); }
+    } else if (m.type === "waitStep") {
+      // What the host is doing for a view not up yet, such as "Finding the workspot's clips: 8 of 23 sets".
+      if (waitStep?.isConnected) waitStep.textContent = m.text;
     } else if (m.type === "showRow") {
       // The host asks for a table row (LocKeys: Add to Project Onscreens); before the table is up, it waits for it.
       if (sidebar) return;
@@ -390,12 +393,37 @@
     return mountOnce(buildMesh);
   }
 
+  /**
+   * The note a 3D view shows while its file is read and exported: a spinner, what it is doing, the seconds so far and a
+   * moving bar, so a half-minute wait is seen to be working (the owner, 2026-12-15). The host names the step with
+   * "waitStep"; the note goes when the view replaces it.
+   */
+  let waitStep = null;
+  function waitNote(text) {
+    const note = el("div", "note waitnote");
+    note.setAttribute("role", "status");
+    const line = el("div", "waitline");
+    const step = el("span", "", text);
+    const time = el("span", "waittime");
+    line.append(el("span", "makespin"), step, time);
+    const bar = el("div", "waitbar");
+    bar.appendChild(el("div", "fill"));
+    note.append(line, bar);
+    const t0 = Date.now();
+    const tick = setInterval(() => {
+      if (!note.isConnected) return clearInterval(tick);
+      time.textContent = `${Math.round((Date.now() - t0) / 1000)} s`;
+    }, 1000);
+    waitStep = step;
+    return note;
+  }
+
   async function buildMesh() {
     if (meshShown) return;
     const grid = $("view3d");
     disposeMesh();
     $("propsLabel").textContent = view3dLabel = `${info.type}  ·  3D`;
-    grid.replaceChildren(el("div", "note", "Exporting the mesh…"));
+    grid.replaceChildren(waitNote("Exporting the mesh…"));
     try {
       const payload = await request("meshPayload");
       const source = payload.json ? { json: payload.json } : { data: base64ToBuffer(payload.data) };
@@ -457,7 +485,7 @@
     const grid = $("view3d");
     disposeMesh();
     $("propsLabel").textContent = view3dLabel = `${info.type}  ·  3D`;
-    grid.replaceChildren(el("div", "note", "Reading the sector…"));
+    grid.replaceChildren(waitNote("Reading the sector…"));
     try {
       const payload = await request("sectorPayload");
       const select = pendingSectorEntry ?? undefined;
@@ -538,7 +566,7 @@
     disposeMesh();
     $("propsLabel").textContent = view3dLabel = `${info.type}  ·  Animations`;
     grid.replaceChildren(
-      el("div", "note", info.type === "workWorkspotResource" ? "Finding the workspot's clips in its sets and exporting them, which can take half a minute the first time…" : "Exporting the animations, which can take a minute for a large file…"),
+      waitNote(info.type === "workWorkspotResource" ? "Finding the workspot's clips in its sets. The first time can take half a minute…" : "Exporting the animations, which can take a minute for a large file…"),
     );
     try {
       const payload = await request("animsPayload");

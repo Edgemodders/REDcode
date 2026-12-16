@@ -179,14 +179,19 @@ export interface FoundClip {
 }
 
 /** Each wanted clip in the rig's sets, by name (the first set that has it), through REDbridge's anims.info. */
-export async function findClips(bridge: BridgeClient, sets: string[], names: string[]): Promise<Map<string, FoundClip>> {
-  const info = await bridge.request<{ items: { path: string; clips: { name: string; duration: number }[] }[] }>("anims.info", { files: sets });
+export async function findClips(bridge: BridgeClient, sets: string[], names: string[], progress: (done: number, total: number) => void = () => undefined): Promise<Map<string, FoundClip>> {
   const want = new Set(names.map((n) => n.toLowerCase()));
   const out = new Map<string, FoundClip>();
-  for (const f of info.items ?? []) {
-    for (const c of f.clips ?? []) {
-      const k = c.name.toLowerCase();
-      if (want.has(k) && !out.has(k)) out.set(k, { set: f.path, duration: c.duration });
+  // One set at a time, in their order (the first set that has a clip gives it), so the wait can count them. As fast as
+  // all in one call: a workspot names a handful of sets, each of them some seconds to read.
+  for (let at = 0; at < sets.length; at++) {
+    progress(at, sets.length);
+    const info = await bridge.request<{ items: { path: string; clips: { name: string; duration: number }[] }[] }>("anims.info", { files: [sets[at]] });
+    for (const f of info.items ?? []) {
+      for (const c of f.clips ?? []) {
+        const k = c.name.toLowerCase();
+        if (want.has(k) && !out.has(k)) out.set(k, { set: f.path, duration: c.duration });
+      }
     }
   }
   return out;
@@ -232,11 +237,11 @@ export interface WorkspotPlay {
  * Loads a workspot on a body. cacheRoot is REDcode's export cache (animsGlbFor); animCache is anim-core's (fitFor's
  * reference clips and control rigs). Only the sets that hold a wanted clip are exported.
  */
-export async function loadWorkspot(bridge: BridgeClient, cacheRoot: string, animCache: string, info: WorkspotInfo, body: WorkspotBody, log: (line: string) => void = () => undefined): Promise<WorkspotPlay> {
+export async function loadWorkspot(bridge: BridgeClient, cacheRoot: string, animCache: string, info: WorkspotInfo, body: WorkspotBody, log: (line: string) => void = () => undefined, step: (text: string) => void = () => undefined): Promise<WorkspotPlay> {
   const rigSets = info.rigs.find((r) => r.rig.toLowerCase() === body.source.toLowerCase());
   if (!rigSets) throw new Error(`The workspot has no sets for ${body.source}`);
   const names = workspotClips(info);
-  const found = await findClips(bridge, rigSets.sets, names);
+  const found = await findClips(bridge, rigSets.sets, names, (done, total) => step(`Finding the workspot's clips: ${done} of ${total} sets read…`));
   const listed = names.filter((n) => found.has(n.toLowerCase()));
   const missing = names.filter((n) => !found.has(n.toLowerCase()));
   const sets = new Map<string, AnimsGlb>();
@@ -263,10 +268,12 @@ export async function loadWorkspot(bridge: BridgeClient, cacheRoot: string, anim
   let rig: string;
   if (v) {
     // V's skeleton from V's own reference set, as REDcode exports it.
+    step("Getting V's skeleton…");
     const r = await animsGlbFor(bridge, cacheRoot, { gamePath: v.referenceSet });
     skeleton = animsSkeleton(readAnimsGlb(r.glb));
     rig = v.rig;
   } else {
+    step("Exporting the workspot's animations. The first time can take half a minute…");
     const first = listed[0] ? await setOf(found.get(listed[0].toLowerCase())!.set) : undefined;
     if (!first) throw new Error(`None of the workspot's clips is in its sets for ${tail(body.source)}`);
     skeleton = animsSkeleton(first);

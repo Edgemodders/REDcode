@@ -401,8 +401,15 @@ input[type="checkbox"]:disabled { cursor: default; }
 /* The sector view takes the keyboard when clicked (Ctrl+A, F, Esc): no focus ring round the whole view. */
 .meshview:focus { outline: none; }
 /* The Make panel while a make runs: a spinner in the button, a bar through the stages. */
-.animmake .makespin, .meshview .makespin { display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: makespin .8s linear infinite; }
+.animmake .makespin, .meshview .makespin, .waitnote .makespin { display: inline-block; width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: makespin .8s linear infinite; }
 @keyframes makespin { to { transform: rotate(360deg); } }
+/* The note while a 3D view's file is read and exported: the spinner, the step, the seconds, and a moving bar. */
+.waitnote { max-width: 560px; padding: 24px 12px; line-height: normal; }
+.waitnote .waitline { display: flex; align-items: center; gap: 10px; }
+.waitnote .makespin { flex: none; width: 14px; height: 14px; color: var(--accent); }
+.waitnote .waittime { flex: none; margin-left: auto; font-variant-numeric: tabular-nums; }
+.waitnote .waitbar { height: 3px; margin-top: 12px; background: color-mix(in srgb, var(--accent) 20%, transparent); overflow: hidden; }
+.waitnote .waitbar .fill { height: 100%; width: 30%; background: var(--accent); animation: loadbar-move 1.2s ease-in-out infinite; }
 .animmake .makebar { height: 3px; background: var(--line); overflow: hidden; }
 .animmake .makebar[hidden] { display: none; }
 .animmake .makebarfill { height: 100%; width: 0; background: var(--accent); transition: width .4s ease; }

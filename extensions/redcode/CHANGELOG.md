@@ -58,6 +58,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- While a 3D view reads and exports its file, it shows a spinner, a moving bar and the seconds so far, for meshes, sectors, animations and workspots. A workspot also names its step, such as "Finding the workspot's clips: 2 of 6 sets read…". Before, a line of text stood still for up to half a minute.
 - With **Helpers** on in the Overlaps tab, a helper that has no box (a marker or a spot) no longer counts by where it stands, so a search gives the same list with or without the world index. A thing with no box still counts by its position when it is an entity, decal, light, particle or device.
 - The command **Generate an Animation with Uthana** is now **Generate an Animation from Words**.
 - **Curl** on a grabbed finger now closes it as the game's own fist does, its knuckle included, and opens it as the game's open hand. The hand-made bends it replaces turned the thumb outward and left the middle joints stiff.

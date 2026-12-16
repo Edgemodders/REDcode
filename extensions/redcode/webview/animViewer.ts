@@ -2327,6 +2327,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     time.textContent = "Loading…";
     let clip = clips.get(index);
     if (!clip) {
+      // Read, and on V fitted: some seconds the first time.
+      time.replaceChildren(el("span", "makespin"), document.createTextNode(" Getting the clip ready…"));
       try {
         const parsed = await loader.parseAsync(await source.clip(index, rootMotion), "");
         clip = parsed.animations[0];

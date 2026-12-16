@@ -1263,10 +1263,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (isWorkspot)
               return reply(
                 m.id,
-                await this.workspotPayload(document, (p, info, body) => {
-                  workspotPlay = p;
-                  workspotShown = { info, body };
-                }),
+                await this.workspotPayload(
+                  document,
+                  (p, info, body) => {
+                    workspotPlay = p;
+                    workspotShown = { info, body };
+                  },
+                  (text) => post({ type: "waitStep", text }),
+                ),
               );
             // The open .anims, exported to a cached .glb (the saved file: unsaved edits show after a save).
             // The page gets the skeleton and the list; each animation's keys come by animClip when picked.
@@ -2128,7 +2132,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * (V's woman's body first when the workspot has a woman's set), its entry tree with each row's clip by index,
    * and the walk through it as the game plays it.
    */
-  private async workspotPayload(document: Cr2wDocument, keep: (play: WorkspotPlay, info: WorkspotInfo, body: WorkspotBody) => void): Promise<Record<string, unknown>> {
+  private async workspotPayload(document: Cr2wDocument, keep: (play: WorkspotPlay, info: WorkspotInfo, body: WorkspotBody) => void, step: (text: string) => void): Promise<Record<string, unknown>> {
     const bridge = this.requireBridge();
     const r = document.gamePath ? await bridge.toJson(document.gamePath) : await bridge.fileToJson(document.uri.fsPath);
     if (!r.json) throw new Error("REDbridge gave no JSON for the workspot");
@@ -2138,7 +2142,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const body = bodies.find((b) => b.id === this.workspotBody.get(document.uri.toString())) ?? bodies[0];
     const cache = path.join(this.textures.root.fsPath, "mesh");
     const t0 = Date.now();
-    const play = await loadWorkspot(bridge, cache, this.animCacheDir ?? path.join(cache, "anim"), info, body, (line) => this.log.appendLine(`cr2w editor: ${line}`));
+    const play = await loadWorkspot(bridge, cache, this.animCacheDir ?? path.join(cache, "anim"), info, body, (line) => this.log.appendLine(`cr2w editor: ${line}`), step);
     this.log.appendLine(`cr2w editor: ${document.name} on ${body.label}: ${play.animations.length} clips in ${Date.now() - t0} ms${play.missing.length ? `, ${play.missing.length} not in its sets` : ""}`);
     keep(play, info, body);
     const index = new Map(play.animations.map((a, i) => [a.name.toLowerCase(), i]));
@@ -2150,6 +2154,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const through = playThrough(info)
       .map((name) => index.get(name.toLowerCase()))
       .filter((i): i is number => i !== undefined);
+    step("Loading the body…");
     const { body: glb, deform, bodyNote } = await this.bodyFor(undefined, play.rig);
     return {
       skeleton: play.skeleton.toString("base64"),
