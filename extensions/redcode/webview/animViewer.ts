@@ -16,7 +16,7 @@ import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
-import { cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose, shownCameraPlace } from "../../../packages/anim-core/src/camera";
+import { cameraBlockAt, cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose, shownCameraPlace } from "../../../packages/anim-core/src/camera";
 import { applyControlRig, type HeadView } from "../../../packages/anim-core/src/controls";
 import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
 
@@ -1800,7 +1800,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const blockLook = () => {
         const plan = cameraPlan(timeline?.cameraSteps() ?? []);
         const t = action?.time ?? 0;
-        const b = plan?.blocks.find((x) => t >= x.start - 1e-6 && t < x.start + x.length - 1e-6);
+        // As the view draws it: a block still holds its end frame, where a frozen clip parks.
+        const b = plan ? cameraBlockAt(plan, t) : undefined;
         return b ? cameraLookAt(b, t - b.start) : { yaw: 0, pitch: 0, roll: 0, right: 0, up: 0, forward: 0 };
       };
       const keyViewButton = el("button", "", "Key View") as HTMLButtonElement;

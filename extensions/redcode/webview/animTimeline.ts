@@ -616,7 +616,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // 2026-12-06, where Stop and Play went straight back to the end).
       // seek without keep pauses by itself: a togglePlay after it started playback again at once, every frame, and the
       // view hung at the end (the owner's run, 2026-12-06).
-      else if (host.playing() && wasPlaying && atEnd && t >= was) host.seek(lp.e - 1 / Fps);
+      // It parks on the end frame itself, the one Apply holds. A frame before it, a pose set there was not the one the
+      // game held: an older key on the last frame was (the owner's phone_ws_v, 2026-12-16, the phone 12 cm too high).
+      else if (host.playing() && wasPlaying && atEnd && t >= was) host.seek(lp.e);
       return;
     }
     if (!host.playing()) {
@@ -2922,13 +2924,17 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const list = working();
       const track = ensureCameraTrack(list);
       const now = r3(Math.max(0, snapFrame(host.now())));
-      let index = blocksOf(list).find((b) => b.s.track === track && b.s.start <= now + 1e-6 && endOf(b.s) > now + 1e-6)?.index;
+      const on = blocksOf(list).filter((b) => b.s.track === track && b.s.step === "move" && b.s.start <= now + 1e-6);
+      let index = on.find((b) => endOf(b.s) > now + 1e-6)?.index;
+      // On the clip's last frame, or the frame a frozen clip holds, the block that ends there still plays: the key is its.
+      const stop = Math.min(clipEnd(list), loopOf(list)?.e ?? Infinity);
+      if (index === undefined && now >= stop - 0.5 / Fps) index = on.find((b) => endOf(b.s) >= now - 0.5 / Fps)?.index;
       if (index === undefined) {
         list.push({ step: "move", track, start: now, length: cameraRoom(list, track, now), on: { camera: true }, keys: [] });
         index = list.length - 1;
       }
       const m = list[index] as Extract<Block, { step: "move" }>;
-      const at = r3(now - m.start);
+      const at = r3(Math.min(now - m.start, m.length));
       const r1 = (x?: number) => Math.round((x ?? 0) * 10) / 10;
       const r2 = (x?: number) => Math.round((x ?? 0) * 100) / 100;
       const turn = { yaw: r1(look.yaw), pitch: r1(look.pitch), ...(look.roll ? { roll: r1(look.roll) } : {}) };

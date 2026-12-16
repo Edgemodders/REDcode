@@ -1155,7 +1155,7 @@ Checked in Chrome on `phone_ws_v` (the made clip's view with its timeline, anim-
 - **Fixed the same day:** the blend now ends on the block's end frame, so the loop's last frame is its first. On the copy, the seam is now 0.0 mm on every joint measured, and no step in the loop is larger than the idle's own (1.2 mm). `check:timeline` passes (its blend back check moved to the end frame), as do `check:events` and the unit checks (102). The clip before the loop now also ends on the loop's first pose.
 - **For the owner:** turn on **Blend back** on `phone_loop_v`'s looping block (0.4 s), **Apply**, then watch it go round in REDcode, or in the game on V. **L5 passes (the owner, 2026-12-15).**
 
-**The owner's run, 2026-12-16: V-R1 to V-R5, T-R1 to T-R5 (V3 with them), V4 to V6 and L2 to L4 pass.** Left: G1 and G2, in the game.
+**The owner's run, 2026-12-16: V-R1 to V-R5, T-R1 to T-R5 (V3 with them), V4 to V6 and L2 to L4 pass, then G1 and G2 in the game. Make for V passes.**
 - **Raised on V6:** the car's skeleton stood still while the timeline played. That is what the file holds: none of its five clips moves a bone. Three hold one pose, and the two `arriving_estate` ones (gate and square) only carry the whole car, which shows with **Root motion** on. The step called it "a car's doors", which was wrong: `standard_doors` is the car's body type.
 - **A vehicle whose parts do move:** `base\animations\quest\main_quests\part1\q113\q113_04_hanako_estate\vehicles\q113_04_hanako_estate__av_rayfield_excalibur.anims`, an AV's doors, hinges and steps.
 - **Added the same day:** picking a clip that moves no bones now says why under the view. Checked by script with the page's own test on both files (the car's five clips still with Root motion off, the two arrivals moving with it on, the AV's two moving either way); not run in VS Code.
@@ -1339,6 +1339,17 @@ By hand (F5 with **Run REDcode** on the new build, PhoneProbe):
 
 **F1 to F3 and F-R2 as expected, EDGEweb by script, night of 2026-12-06** (39a410b, a copy of PhoneProbe): F1's words and marks, F2 played 0 to 3.63 s and held, F3's report "phone_ws_v_loop: the pose at 3.67 s held still", and F-R2's Stop, Play and Play from the end each ran from 0 with the view answering. With the owner's F4 and F-R1, **Freeze passes.**
 
+**Found by the owner, 2026-12-16: the frozen view stopped one frame early.** They posed the phone in the middle of Eyes at the frozen end of `phone_ws_v`, and in the game it stood off the top of the view.
+- **Cause:** playback parked on 3.63 s, one frame before the frame Apply holds (3.67 s; F2 and F3 above show both numbers, and nobody saw it). The new key went on 3.633 s. An older key on 3.667 s still pulled the hand 17 cm away, so the game held that: the phone's slot 12 cm above the middle of the view, against 1 cm below it a frame earlier.
+- **Fixed the same day:** the view parks on the end frame itself. **Key View** there keys the camera block that ends on it, where it would have started a new block past the end.
+- **Checked** in Chrome, the real page on the owner's clip (read only): it parks at 3.67 s and shows the phone out of view, as the game did; a frame back shows the owner's picture; Play from the end starts from 0 and parks at 3.67 s again; Key View there says 3 keys in the same block. On a scratch copy applied without the old key, the last frame has the phone where the frame before it does.
+
+| Retest | Do | Expected |
+|---|---|---|
+| F-R3 | Reload REDcode's window, open `phone_ws_v`, **Eyes**, and play into the freeze | It stops at 3.67 s of 3.67 s, with the phone out of view as in the game |
+| F-R4 | On the RightHand track, click the last diamond (3.67 s), **Delete Key**, **Apply**, then **Make Exit Clip Again** | At 3.67 s the phone is back in the middle of the view |
+| F-R5 | In the game, look level, then play `phone_ws_v` on V from EDGEanim | **Look:** the phone sits in the middle of the view, as in Eyes (up to about 5° higher until REDnode levels the start) |
+
 ## The Camera track
 
 Built 2026-12-06 at the owner's ask ([design](design/animation-timeline.html), The Camera track as built): a track whose blocks move V's first person camera only, with Look blocks (keys of a look and a place), Follow Head blocks (an amount and smoothing) and blends. It replaces the V's view lane and **Head**. In Orbit, V's eye camera is drawn.
@@ -1438,6 +1449,8 @@ Open: a proper end, where V puts the phone away before the workspot ends. Today'
 | C-R6a | Play `phone_ws_v` on V. During the hold: aim (left trigger or right mouse), draw a weapon, swap it, fire, and walk | Nothing happens: the phone stays in V's hand and V stays put |
 | C-R6b | During the hold, look at the view, then move the mouse or the right stick | The view still looks down at the phone, as the clip has it, and does not turn |
 | C-R6c | **Stop** | V puts the phone away, then walks, looks round, aims and draws a weapon again |
+
+**C-R6a to C-R6c pass (the owner in the game, 2026-12-16, REDnode 0.100.0).** Measured at the hold with `world_bones` and the camera system: the view stays with the clip under `NoCameraControl` (the camera system's own direction and the clip's camera joints both read 52° down), and V's eye is 0.5 cm from where the file puts it. **What is left:** the pitch V's view had before Play stays in it. The clip looks 47.2° down and the game 52.0°, 4.8° more, with the hand 3.8 cm off. Said on REDnode #70, which offered a levelled start as an option. Until then, look level before Play.
 
 
 **X6 (2026-12-14): not run.** The owner's PhoneProbe has no `phone_ws_v_out` (X1 to X5 were EDGEweb's, on a copy), and the pack in the game was the build of 2026-12-06, which plays no exit clip. Before X6: X1 in the owner's project, and the pack rebuilt and installed with the game closed.
