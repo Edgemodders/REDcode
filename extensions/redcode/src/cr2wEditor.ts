@@ -825,16 +825,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     }
     const bridge = this.getBridge();
     if (bridge?.running) {
-      // The tab has no page until the file is open on REDbridge, which can wait for the bridge's first read of the game
-      // (9 s in a fresh profile: EDGEweb's W8, 2026-12-15). Said when it takes more than a moment.
-      const open = document.ensureOpen(bridge);
-      const name = path.basename(uri.path);
-      const timer = setTimeout(() => void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Opening ${name}…` }, () => open.then(() => undefined, () => undefined)), 1200);
-      try {
-        await open;
-      } finally {
-        clearTimeout(timer);
-      }
+      await document.ensureOpen(bridge);
     }
     return document;
   }
