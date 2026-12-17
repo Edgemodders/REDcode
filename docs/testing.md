@@ -2874,15 +2874,20 @@ Which car, checked in the game files the same day:
 - The Turbo-R 740 (`Vehicle.v_sport1_quadra_turbo_player`, `.app` look `player_02`) does not use this body mesh: do not compare with it.
 - Both cars can be repainted in the game's car customisation (2.0). Compare the V-Tech in its stock paint.
 
+**Another car since 2026-12-16: the Type-66 Avenger** (`Vehicle.v_sport2_quadra_type66_avenger_player`), which the owner's V has; V does not have the V-Tech. Do GS1 to GS4 with it.
+- Its entity appearance `quadra_type66_vtech_noralee` is the `.app`'s `noralee` (in `base\vehicles\appearances\sport\quadra_type66_vtech.app`), whose body is `base\vehicles\sport\v_sport2_quadra_type66\entities\meshes\v_sport2_quadra_type66_vtech__ext01_body_01.mesh` on look `avenger_03`.
+- EDGEmat sends its two paints (`avenger__ext01_03`, `avenger__ext02_03`) with `clearcoat` 1 and a `clearcoatMap`, as it does the V-Tech's (a script over EDGEmat's renderer, the same day). Its decals, glass and lights get no coat.
+- **Do not spawn a car with REDnode's `world_spawn`.** On 2026-12-16 the V-Tech's `.ent` as a `template` crashed the game at once (access violation, in the second its `vehicleCarBaseObject` was initialized). Call a car V owns.
+
 Set-up:
-- The game running, V with the Quadra Turbo-R V-Tech, in its stock paint. If V does not own it, CET's console can add it: `Game.GetVehicleSystem():EnablePlayerVehicle("Vehicle.v_sport1_quadra_turbo_r_player", true, false)` (unverified on 2.51).
+- The game running, V with the Type-66 Avenger, in its stock paint.
 - REDcode main with EDGEmat, launch config **Run REDcode with Opens Test and EDGEmat**, the two windows side by side or on two screens.
 - Pictures with Win+Shift+S, or the game's photo mode for the game's side.
 
 | # | Do | Expected |
 |---|---|---|
-| GS1 | In the game: call the Quadra Turbo-R V-Tech (Call Vehicle). Park it in daylight, clear weather, out of shadow. Open photo mode and frame the car from the side and from a front three-quarter view, with the sun catching the roof and doors | Two pictures of the car in its stock paint |
-| GS2 | In REDcode: open `base\vehicles\sport\v_sport1_quadra_turbo\entities\meshes\v_sport1_quadra_turbo__ext01_body_01.mesh` on look `player`, shading EDGEmat (or from EDGEmat: Find `quadra_turbo__ext01_body_01`, the mesh row's eye). Turn it under the light | Look: yes or no: the painted panels show a glossy sheen that moves as the view turns, and the trims and rubber do not (CC1 in the editor) |
+| GS1 | In the game: call the Type-66 Avenger (Call Vehicle). Park it in daylight, clear weather, out of shadow. Open photo mode and frame the car from the side and from a front three-quarter view, with the sun catching the roof and doors | Two pictures of the car in its stock paint |
+| GS2 | In REDcode: **Opens Test: Open a Material Test**, then **Quadra Type-66 Avenger body** (`v_sport2_quadra_type66_vtech__ext01_body_01.mesh` on look `avenger_03`), shading EDGEmat. Turn it under the light | Look: yes or no: the painted panels show a glossy sheen that moves as the view turns, and the trims and rubber do not (CC1 in the editor) |
 | GS3 | Turn REDcode's view to the angles of GS1's two pictures, and take a picture of each | Two pairs of pictures, the game's and REDcode's, from about the same angle |
 | GS4 | Compare each pair: the sheen's width and brightness on the painted panels, and none on the trims and rubber | Look: yes or no: does the lacquer read like the game's? (**CC3**). If no, say which: too sharp, too broad, too bright or too dull. `clearcoatRoughness` and the coat's strength are EDGEmat's to tune |
 | GS5 | In the game: find a green medium dumpster with graffiti on a street (they are common; any with a tag or stencil on its side). Picture it close, from the side with the graffiti | The game's decals on the metal |

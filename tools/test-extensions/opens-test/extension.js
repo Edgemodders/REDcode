@@ -128,6 +128,7 @@ exports.activate = (context) => {
         { label: "Neon sign in its sector", run: inSector("neon_24_open_arrow_a.mesh") },
         { label: "Neon sign's setup, in EDGEmat", run: setup(`${signs}textures\\neon_24_open_arrow.mlsetup`) },
         { label: "Glass floor in its sector", run: inSector("int_common_a_floor_glass_l600_w600_c.mesh") },
+        { label: "Quadra Type-66 Avenger body", run: () => api.openMesh("base\\vehicles\\sport\\v_sport2_quadra_type66\\entities\\meshes\\v_sport2_quadra_type66_vtech__ext01_body_01.mesh", { appearance: "avenger_03" }) },
         { label: "Quadra Turbo-R body", run: () => api.openMesh("base\\vehicles\\sport\\v_sport1_quadra_turbo\\entities\\meshes\\v_sport1_quadra_turbo__ext01_body_01.mesh", { appearance: "player" }) },
         { label: "Dumpster with graffiti", run: () => api.openMesh("base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh", { appearance: "appearance_4" }) },
       ];
