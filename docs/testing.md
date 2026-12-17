@@ -2949,6 +2949,14 @@ Set-up:
 |---|---|---|
 | CC-R2 | On a build with the tint: **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**, turned from the side to a low view along the roof | Look: yes or no: is the paint silver where it faces you and steel blue at a low angle, as the owner's pictures show? (**CC3**, with the light's difference left aside) |
 
+**CC-R2 (CC3) passes, the owner, 2026-12-17:** "the paint matches probably good enough for now". Still a little satin beside the game's mirror finish, which may be its ray tracing. So #46's tests are done.
+
+**Paint sliders, temporary (2026-12-17, the owner's idea, not a gate for 0.10.19):** in a development host only, the mesh view's bar has **Paint** for a coated car body: Surroundings, Paint roughness, Lacquer reflection, Lacquer roughness, Color shift, Shift at an angle, Surroundings light, **Copy Values** and **Reset** (`webview/paintTuner.ts`). Tried in Chrome on the Avenger. **Outdoors** alone (a sky, sun, towers and ground, drawn by REDcode) gives blue upper panels and brown lower ones as in the owner's pictures, so most of the satin look is the room the view reflects. Lower roughness then sharpens the reflections. The values the owner finds become the defaults, and the sliders are taken out.
+
+| # | Do | Expected |
+|---|---|---|
+| PS1 | The Avenger's body on `avenger_03`, **Paint**, **Surroundings** on **Outdoors**, then the sliders until it looks closest to the owner's pictures. **Copy Values**, paste them to REDcode's session | The values. Look: is Outdoors the better surroundings for car paint? |
+
 REDcode's sun is not the game's: match the angle, not the light. Under **Fixed light** the band of the coat follows the camera, so turn until it crosses the same panel as in the game's picture.
 
 ## A mesh on a given look (#38)

@@ -477,3 +477,11 @@ input[type="checkbox"]:disabled { cursor: default; }
 .treemenu { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 180px; padding: 3px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .treemenu button { text-align: left; border: 0; padding: 3px 10px; background: none; color: var(--vscode-menu-foreground, var(--vscode-foreground)); }
 .treemenu button:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); }
+
+/* Temporary: the car paint sliders (webview/paintTuner.ts) */
+.painttune { position: absolute; left: 10px; top: 10px; z-index: 2; display: flex; flex-direction: column; gap: 6px; padding: 10px; width: 330px; background: var(--vscode-editorWidget-background, #11151f); border: 1px solid var(--line); font-size: 12px; }
+.painttune[hidden] { display: none; }
+.painttune label { display: grid; grid-template-columns: 120px 1fr 34px; gap: 8px; align-items: center; }
+.painttune label select { grid-column: 2 / 4; }
+.painttune b { text-align: right; font-weight: normal; font-variant-numeric: tabular-nums; }
+.painttune .buttons { display: flex; gap: 6px; justify-content: flex-end; }

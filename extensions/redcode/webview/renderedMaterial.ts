@@ -57,6 +57,38 @@ const DecalAlphaTest = 0.01;
 /** A cut-out shows where its alpha is over this (REDcode #50). */
 const CutOutAlphaTest = 0.5;
 
+/**
+ * Temporary (webview/paintTuner.ts): car paint's numbers under the owner's sliders, one set for every coated material.
+ * Used only by materials made while `on`.
+ */
+export const PaintTuning = {
+  on: false,
+  roughness: { value: 1 },
+  coatReflection: { value: 0.04 },
+  coatRoughness: { value: 0.05 },
+  tint: { value: 1 },
+  tintTurn: { value: 1 },
+};
+
+/** The sliders' part of a coated material's shader. */
+function tunePaint(shader: THREE.WebGLProgramParametersWithUniforms): void {
+  shader.uniforms.tuneRoughness = PaintTuning.roughness;
+  shader.uniforms.tuneCoatReflection = PaintTuning.coatReflection;
+  shader.uniforms.tuneCoatRoughness = PaintTuning.coatRoughness;
+  shader.uniforms.tuneTint = PaintTuning.tint;
+  shader.uniforms.tuneTintTurn = PaintTuning.tintTurn;
+  shader.fragmentShader = shader.fragmentShader
+    .replace("uniform float coatBias;", "uniform float coatBias;\nuniform float tuneRoughness;\nuniform float tuneCoatReflection;\nuniform float tuneCoatRoughness;\nuniform float tuneTint;\nuniform float tuneTintTurn;")
+    .replace(
+      "#include <lights_physical_fragment>",
+      `#include <lights_physical_fragment>
+	material.roughness = mix( material.roughness, min( max( roughnessFactor * tuneRoughness, 0.0525 ) + geometryRoughness, 1.0 ), material.clearcoat );
+	material.clearcoatF0 = vec3( tuneCoatReflection );
+	material.clearcoatRoughness = min( max( tuneCoatRoughness, 0.0525 ) + geometryRoughness, 1.0 );`,
+    )
+    .replace("pow( 1.0 - dotNVcc, coatBias ) ), material.clearcoat );", "pow( 1.0 - dotNVcc, coatBias * tuneTintTurn ) ), material.clearcoat * tuneTint );");
+}
+
 /** The line of three.js's physical material that lays the coat over the paint. */
 const CoatOverPaint = "outgoingLight = outgoingLight * ( 1.0 - material.clearcoat * Fcc )";
 
@@ -77,6 +109,7 @@ function tintCoat(m: THREE.MeshStandardMaterial, shader: THREE.WebGLProgramParam
       CoatOverPaint,
       `outgoingLight *= mix( vec3( 1.0 ), mix( coatFacing, coatGrazing, pow( 1.0 - dotNVcc, coatBias ) ), material.clearcoat );\n\t\t${CoatOverPaint}`,
     );
+  if (PaintTuning.on) tunePaint(shader);
 }
 
 /** A colour of three numbers, each held to 0 to 1; undefined when it is not one. */
@@ -235,7 +268,7 @@ export function watchShaderErrors(renderer: THREE.WebGLRenderer, log: (line: str
 function asBaked(m: THREE.MeshStandardMaterial): void {
   const tinted = !!(m.userData as { coatTint?: unknown }).coatTint;
   m.onBeforeCompile = (shader) => tintCoat(m, shader);
-  m.customProgramCacheKey = () => (tinted ? "edgemat-baked-tint" : "edgemat-baked");
+  m.customProgramCacheKey = () => (tinted ? `edgemat-baked-tint${PaintTuning.on ? "-tune" : ""}` : "edgemat-baked");
 }
 
 function fallBack(m: THREE.MeshStandardMaterial): void {
@@ -333,7 +366,7 @@ async function makeLive(m: THREE.MeshStandardMaterial, live: LiveMaps): Promise<
 
   const normalChunk = THREE.ShaderChunk.normal_fragment_maps.replace(TangentMapRead, "vec3 mapN = edgematNormal;");
   const tinted = !!m.userData.coatTint;
-  m.customProgramCacheKey = () => `edgemat-live-${key}${tinted ? "-tint" : ""}`;
+  m.customProgramCacheKey = () => `edgemat-live-${key}${tinted ? `-tint${PaintTuning.on ? "-tune" : ""}` : ""}`;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
