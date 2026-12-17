@@ -9,7 +9,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 Workspots and V's own camera in the animation view, with props, hand poses, freezes and exit clips; made lines an NPC speaks in the game; the world index; car paint, decals and hair in the 3D views; and old sector copies found after a game update. Needs REDbridge 0.24.0, which REDcode offers to download. EDGEmat's live materials, car paint, decals and hair need an EDGEmat after 0.3.4. EDGEanim 0.2.0 for REDnode, the in-game half of the animations, is released beside it.
 
 <!-- nexus
-New: Workspots in the animation view; Make for V turns a game clip into one for V, with no AI service
+New: Workspots in the animation view; Make for V turns a game clip into one for V
 New: V's own camera: watch a clip through V's eyes, key where V looks, put a phone or another item in V's hand
 New: Timeline: loop, repeat or freeze at the end, exit clips, the game's hand poses, copy and paste across clips
 New: Made lines: speak a line, add it to your project and hear an NPC say it in the game, lips moving

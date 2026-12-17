@@ -148,6 +148,8 @@ jobs:
           # Nexus's notes are the section's hand-written summary (REDcode issue #30), needed only for Nexus.
           if [ "${{ inputs.nexus }}" = "true" ]; then
             node tools/release-notes.mjs "${DIR}" "${VERSION}" --nexus --out "${RUNNER_TEMP}/nexus-notes.txt"
+            # Nothing about a paid service on Nexus (the owner, 2026-12-17).
+            node tools/nexus-words.mjs nexus/description.bbcode "${RUNNER_TEMP}/nexus-notes.txt"
           fi
 
       # world-view goes with a REDcode release, so the package is never left behind what REDcode ships (the
