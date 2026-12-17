@@ -2651,7 +2651,7 @@ Retest result (the owner, 2026-11-29): **R6 passes.**
 
 Built 2026-12-03 (dcc0312, redcode-mcp Unreleased): `game_start` and `game_stop` carry `_meta: { "anthropic/requiresUserInteraction": true }`, so Claude Code asks the player before each call in every permission mode, auto included; `game_status` does not. Checked by an MCP client against the built server (65 tools, those two with the flag). **Not run:** in Claude Code.
 
-Before: in a terminal in the REDcode checkout, `npm run mcp:build`. Then a Claude Code session started in the REDcode folder (the edge plugin's redcode server then runs this build, since the versions match), in **auto** mode (Shift+Tab until the footer says auto). The game closed.
+Before (corrected 2026-12-17): the game closed, and in a terminal in the REDcode checkout `npm run mcp:build`, then `claude --mcp-config tools/mcp/redcode-checkout.json --strict-mcp-config --permission-mode auto`. The config runs the checkout's server and no other. The earlier set-up relied on the edge plugin, which pins redcode-mcp 0.7.0, and that hides these tools. Checked with an MCP client: 0.8.0, 72 tools, `game_start` and `game_stop` with the flag, `game_status` without.
 
 | # | Do | Expected |
 |---|---|---|

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "redcode": {
+      "command": "node",
+      "args": ["packages/redcode-mcp/dist/server.cjs"]
+    }
+  }
+}
