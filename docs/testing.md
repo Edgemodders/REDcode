@@ -2786,6 +2786,9 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 | ML2 | Pick `avenger_01` in the bar's list, then reload the window again | It comes back on `avenger_01` |
 | ML3 | **Opens Test: Open a Mesh on a Look**, `red`, close that tab, then the same command with `white` | The sneakers open on `white`: what is asked for wins |
 
+**ML1 to ML3 pass, EDGEweb by script, 2026-12-17** (b4a7e77, REDbridge 0.24.0, EDGEmat 0f4fabf). ML2's picture before and after the reload is the same to the pixel. The script set the list's value; it did not click the list open.
+- **Seen:** `white` draws grey cloth with darker patches and white soles. That is the look the owner passed on 2026-12-04 (M6). EDGEmat's change of 2026-12-16 to how layers cover each other did not move it: its base color's mean is 128.7 with the change and 129.1 with the old rule put back.
+
 ## The sector view comes back after a window reload
 
 Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector view keeps its camera, its selection (up to 500 things) and **Materials**, and comes back to them. Checked in a browser harness the same day (the camera to the millimetre, the sign still selected, an asked-for selection wins). **Not run:** in VS Code. SP1 is G-R2 above. Set-up: launch config **Run REDcode with Opens Test and EDGEmat (no other extensions)**. No game.
