@@ -2,6 +2,7 @@
 // anywhere on Nexus Mods, which removed both of EDGEanim's pages). A feature that needs such a service is left off the
 // page whole, since naming the feature without saying what it needs would mislead.
 // It reads words only: look at every picture on the page by eye too (REDcode had two with the Keys view open, 2026-12-17).
+// "Claude Code" in a screenshot may stay on an extension's or a tool's page, not on a game mod's (the owner, 2026-12-17).
 // This is the one list for every Edgemodders repo: copy the file, and ask for a new word here.
 //   node tools/nexus-words.mjs <file> [<file> ...]
 import { readFileSync } from "node:fs";
