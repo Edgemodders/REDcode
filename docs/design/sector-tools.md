@@ -77,7 +77,7 @@ Each step with a hand test in the game, together with EDGEbuilder's matching ste
 
 ## Old sector copies
 
-Asked by the owner on 2026-12-16 and built the same day, after Show in Game landed on a fence instead of a neon sign. Hand test pending (`docs/testing.md`, H11 to H15).
+Asked by the owner on 2026-12-16 and built the same day, after Show in Game landed on a fence instead of a neon sign. Hand test passed the same evening (the owner, `docs/testing.md`, H11 to H15).
 
 **What happened.** The game update of 2026-12-08 rebuilt `exterior_-6_4_0_2` with the same 3,648 things, 127 of them under another entry number. The project had a copy from 4 December. REDcode showed the game's sector, where the sign is #3600. EDGEbuilder reads the copy the game loads, the project's, where #3600 is a fence and the sign #3589.
 

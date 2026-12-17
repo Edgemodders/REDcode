@@ -2583,7 +2583,11 @@ By hand, with the game (REDnode with its MCP server on, EDGEbuilder 0.13.2 or la
 | H14 | **REDcode: Check Sector Copies**, **Update Anyway** | The copy is the game's sector; the old one is in `.redcode\backup\sectors`. Check Sector Copies again finds none |
 | H15 | **Pack and Play**. Load a save with V far from the sign (over 2 km), then Show in Game on the sign and EDGEbuilder's **Bring V** | EDGEbuilder lands on the sign, now #3600 there too, and the sign itself shows |
 
-**H11 and H12, the owner, 2026-12-16 evening:** Show in Game sent #3589, the sign's number in the copy (EDGEbuilder's log), and its place is right. The sign did not show, with V 88 m away: the old copy puts it in a variant that is off (the design page). H13 to H15 to run.
+**H11 and H12, the owner, 2026-12-16 evening:** Show in Game sent #3589, the sign's number in the copy (EDGEbuilder's log), and its place is right. The sign did not show, with V 88 m away: the old copy puts it in a variant that is off (the design page).
+
+**H13 to H15 pass (the owner, the same evening), so old sector copies pass.** Check Sector Copies updated the copy at 18:45 and kept the old one; after Pack and Play the sign glows in the game, as #3600 (a picture of the game read through REDnode).
+
+**Found on the way: a changed material on a world thing shows in the running game.** The owner edited the sign's `neon_24_open_arrow.mlsetup` in EDGEmat, saved it into the project at the game's own path and ran Pack and Play, four times between 18:47 and 18:55, and saw the changes, with no restart. V stood about 4 km away the whole time: the world loads around EDGEbuilder's camera. With Edit off the camera goes back to V and the sign's area is let go; Show in Game loads it again with the new files. So with V far from the place, the steps are: Edit off, Pack and Play, Show in Game.
 
 **Checks, 2026-12-16:** the built code on this PC's five sector copies (four projects): only the one above is called old; AnimProbeD's other sector shows the owner's 68 script edits as differences and is not called old. The whole flow with a stand-in VS Code on a copy of the project, the real REDbridge and game: the notice, Not Now (no second notice), Show Differences and Cancel (the file unchanged), Update Anyway (the backup byte for byte the old file, #3600 the sign). The number translation gives 3600 to 3589 on the real sector. Type checks, build and 106 unit checks pass. Not run in VS Code.
 
