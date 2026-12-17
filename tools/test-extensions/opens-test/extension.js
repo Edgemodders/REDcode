@@ -119,6 +119,16 @@ exports.activate = (context) => {
         if (!found) throw new Error(`${mesh} is not in ${sector} any more`);
         await api.openSector(sector, { select: found.index });
       };
+      // DC4: a dumpster with graffiti on a Watson street, the one nearest its place (a game update moves entry numbers).
+      const dumpster = async () => {
+        const watson = "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-22_25_0_0.streamingsector";
+        if (!api.bridge()) await api.openSector(watson);
+        const { items } = await api.bridge().request("sector.nodes", { path: watson });
+        const far = (i) => Math.hypot(i.transform.position[0] + 1372.2, i.transform.position[1] - 1658.2);
+        const [found] = items.filter((i) => i.resource?.toLowerCase().endsWith("\\medium_dumpster_a.mesh") && i.appearance === "appearance_4" && i.transform).sort((a, b) => far(a) - far(b));
+        if (!found) throw new Error("the dumpster is not in its sector any more");
+        await api.openSector(watson, { select: found.index });
+      };
       // Without EDGEmat in the window this fails with VS Code's "command not found", shown below.
       const setup = (mesh) => () => vscode.commands.executeCommand("edgemat.openMesh", { mesh });
       const items = [
@@ -130,6 +140,7 @@ exports.activate = (context) => {
         { label: "Glass floor in its sector", run: inSector("int_common_a_floor_glass_l600_w600_c.mesh") },
         { label: "Quadra Type-66 Avenger body", run: () => api.openMesh("base\\vehicles\\sport\\v_sport2_quadra_type66\\entities\\meshes\\v_sport2_quadra_type66_vtech__ext01_body_01.mesh", { appearance: "avenger_03" }) },
         { label: "Quadra Turbo-R body", run: () => api.openMesh("base\\vehicles\\sport\\v_sport1_quadra_turbo\\entities\\meshes\\v_sport1_quadra_turbo__ext01_body_01.mesh", { appearance: "player" }) },
+        { label: "Dumpster with graffiti in its sector", run: dumpster },
         { label: "Dumpster with graffiti", run: () => api.openMesh("base\\environment\\decoration\\garbage\\bins\\medium_dumpster\\medium_dumpster_a.mesh", { appearance: "appearance_4" }) },
       ];
       const picked = await vscode.window.showQuickPick(items, { placeHolder: "The thing to open" });
