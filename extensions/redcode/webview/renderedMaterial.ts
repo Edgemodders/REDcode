@@ -42,7 +42,7 @@ export interface RenderedMaps {
   clearcoatMap?: string;
   /** The lacquer's roughness, small (about 0.03). */
   clearcoatRoughness?: number;
-  /** The paint's colour flop (facing and grazing). Read but not drawn yet: three.js has no field for it. */
+  /** The lacquer's own colour over the paint, facing the camera and at a low angle, each 0 to 1 as the game's material has it; `bias` is the power it turns by. */
   coatTint?: { facing: number[]; grazing: number[]; bias: number };
   /** Grey, where the material shows: white shows, black is clear (a mesh decal, REDcode #48). */
   alphaMap?: string;
@@ -56,6 +56,35 @@ const DecalOffset = { factor: -1, units: -4 };
 const DecalAlphaTest = 0.01;
 /** A cut-out shows where its alpha is over this (REDcode #50). */
 const CutOutAlphaTest = 0.5;
+
+/** The line of three.js's physical material that lays the coat over the paint. */
+const CoatOverPaint = "outgoingLight = outgoingLight * ( 1.0 - material.clearcoat * Fcc )";
+
+/**
+ * Tints the paint under a coat (#46): the game's coat has a colour facing the camera and another at a low angle,
+ * which is what makes the Type-66 Avenger's silver paint blue. The turn by a power of the angle and the values used
+ * as they are were fitted to one in-game picture (2026-12-16); the game's shader was not read.
+ */
+function tintCoat(m: THREE.MeshStandardMaterial, shader: THREE.WebGLProgramParametersWithUniforms): void {
+  const tint = (m.userData as { coatTint?: { facing: THREE.Vector3; grazing: THREE.Vector3; bias: number } }).coatTint;
+  if (!tint) return;
+  shader.uniforms.coatFacing = { value: tint.facing };
+  shader.uniforms.coatGrazing = { value: tint.grazing };
+  shader.uniforms.coatBias = { value: tint.bias };
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <clearcoat_pars_fragment>", "#include <clearcoat_pars_fragment>\nuniform vec3 coatFacing;\nuniform vec3 coatGrazing;\nuniform float coatBias;")
+    .replace(
+      CoatOverPaint,
+      `outgoingLight *= mix( vec3( 1.0 ), mix( coatFacing, coatGrazing, pow( 1.0 - dotNVcc, coatBias ) ), material.clearcoat );\n\t\t${CoatOverPaint}`,
+    );
+}
+
+/** A colour of three numbers, each held to 0 to 1; undefined when it is not one. */
+function tintOf(v: unknown): THREE.Vector3 | undefined {
+  if (!Array.isArray(v) || v.length < 3 || v.some((n) => typeof n !== "number" || !Number.isFinite(n))) return undefined;
+  const [x, y, z] = v.map((n: number) => Math.min(1, Math.max(0, n)));
+  return new THREE.Vector3(x, y, z);
+}
 
 /** A texture from a base64 PNG, in sRGB for colour maps; null for none. */
 export type TextureOf = (png: string | undefined, colour: boolean) => Promise<THREE.Texture | null>;
@@ -85,6 +114,12 @@ export async function renderedMaterial(r: RenderedMaps, texture: TextureOf): Pro
         clearcoatRoughness: typeof r.clearcoatRoughness === "number" ? Math.min(1, Math.max(0, r.clearcoatRoughness)) : 0.03,
       })
     : new THREE.MeshStandardMaterial(params);
+  const facing = tintOf(r.coatTint?.facing);
+  const grazing = tintOf(r.coatTint?.grazing);
+  if (coat && facing && grazing) {
+    m.userData.coatTint = { facing, grazing, bias: typeof r.coatTint?.bias === "number" && r.coatTint.bias > 0 ? r.coatTint.bias : 1 };
+    asBaked(m);
+  }
   if (typeof r.opacity === "number" && r.opacity < 1) {
     // Glass: drawn after the solid parts, and not hiding what is behind it.
     m.transparent = true;
@@ -196,12 +231,18 @@ export function watchShaderErrors(renderer: THREE.WebGLRenderer, log: (line: str
   };
 }
 
+/** The material without the live shader: three.js's own, with the coat's tint when it has one. */
+function asBaked(m: THREE.MeshStandardMaterial): void {
+  const tinted = !!(m.userData as { coatTint?: unknown }).coatTint;
+  m.onBeforeCompile = (shader) => tintCoat(m, shader);
+  m.customProgramCacheKey = () => (tinted ? "edgemat-baked-tint" : "edgemat-baked");
+}
+
 function fallBack(m: THREE.MeshStandardMaterial): void {
   const s = (m.userData as { live?: LiveState }).live;
   if (!s || s.failed) return;
   s.failed = true;
-  m.onBeforeCompile = () => undefined;
-  m.customProgramCacheKey = () => "edgemat-baked";
+  asBaked(m);
   m.needsUpdate = true;
 }
 
@@ -291,7 +332,8 @@ async function makeLive(m: THREE.MeshStandardMaterial, live: LiveMaps): Promise<
   set.add(m);
 
   const normalChunk = THREE.ShaderChunk.normal_fragment_maps.replace(TangentMapRead, "vec3 mapN = edgematNormal;");
-  m.customProgramCacheKey = () => `edgemat-live-${key}`;
+  const tinted = !!m.userData.coatTint;
+  m.customProgramCacheKey = () => `edgemat-live-${key}${tinted ? "-tint" : ""}`;
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -305,6 +347,7 @@ async function makeLive(m: THREE.MeshStandardMaterial, live: LiveMaps): Promise<
         "#include <metalnessmap_fragment>\n\tvec3 edgematNormal = vec3( 0.0, 0.0, 1.0 );\n\tedgematSurface( vEdgematUv, diffuseColor, roughnessFactor, metalnessFactor, edgematNormal );",
       )
       .replace("#include <normal_fragment_maps>", normalChunk);
+    tintCoat(m, shader);
   };
   m.needsUpdate = true;
 }

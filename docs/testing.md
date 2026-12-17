@@ -2894,6 +2894,17 @@ Set-up:
 | GS6 | In REDcode: open `base\environment\decoration\garbage\bins\medium_dumpster\medium_dumpster_a.mesh` on look `appearance_4`, shading EDGEmat, and turn it to the same side | The graffiti shows as shapes on the metal (as DC2) |
 | GS7 | Compare GS5 with GS6 | Look: yes or no: do the decals sit on the metal as in the game? (**DC4**). The game's dumpster may carry other decals than `appearance_4`; judge how they sit, not which ones |
 
+**GS1 to GS4 on the Type-66 Avenger, 2026-12-16** (the owner's four pictures; judged by REDcode's session, the owner's answer open): **no**, and why.
+- **The game:** dark, blue paint that mirrors the sky, palms and ground. **REDcode:** pale silver metal, with no blue.
+- **REDcode's fault, fixed the same day:** it did not draw the coat's tint, which EDGEmat sends (`CoatTintFwd` 191 to 211 grey, `CoatTintSide` 0, 139, 241, `CoatTintFresnelBias` 2). On the picture, the hood's reflection of the sky has red at 0.20 of its blue, and the windscreen's beside it 0.47, so the paint tints what it reflects. Checked in Chrome over EDGEmat's renderer, live and baked: steel blue at low angles, silver face on.
+- **Not the coat's strength:** `CoatFresnelBias` (0.66, not sent) is not how much the coat reflects face on. The purple stripe has the same coat and stays near black beside the silver under the same sky.
+- **EDGEmat's, filed there:** ragged pale patches on the front fender, which the game's fender does not have. They repeat as layer 9's microblend does (`concrete_damage.xbm`, tiled 19 times).
+- **Left as it is:** REDcode's views reflect a soft white room, not a street, so a mirror-like paint looks paler and softer than outdoors. An outdoor light (sky, horizon, ground) is an idea for later, not in 0.10.19.
+
+| # | Do | Expected |
+|---|---|---|
+| CC-R2 | On a build with the tint: **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**, turned from the side to a low view along the roof | Look: yes or no: is the paint silver where it faces you and steel blue at a low angle, as the owner's pictures show? (**CC3**, with the light's difference left aside) |
+
 REDcode's sun is not the game's: match the angle, not the light. Under **Fixed light** the band of the coat follows the camera, so turn until it crosses the same panel as in the game's picture.
 
 ## A mesh on a given look (#38)
