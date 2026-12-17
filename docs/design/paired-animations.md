@@ -56,7 +56,7 @@ V's finisher states in the game's scripts are a leap to the target, the attack a
 |---|---|---|
 | Who picks | A tree of choosers in TweakDB (668 selectors, 770 composites, 486 sequences) over 5,712 actions | The melee state: combo, strong, block, crouch, jump, sprint and more. A combo counts its attacks |
 | On what | Conditions on each action. One punch of the Animals boss asks: was my last attack a different one, and is the target past 3 m? | The button, the state and the number in the combo |
-| What it names | An animation feature (`Combo01MeleeAttackLight01`), the times of each phase, and a slide | An attack record (`FistsAttacks.FistsComboAttack1`) with its times: start 0.1 s, the next press accepted from 0.2 to 0.4 s |
+| What it names | An animation feature (`Combo01MeleeAttackLight01`), the times of each phase, and a slide | An attack record (`FistsAttacks.FistsComboAttack1`) with its times: start 0.1 s, and the next attack may begin from 0.4 s |
 | Getting into reach | The action's slide: at most 5 m, ending 1 m from the target, at 2 m/s, turning at 180 degrees a second | An impulse forward, and an aim assist |
 | Crowding | Tickets: `Tickets.Sync` allows one at a time | None found |
 
@@ -73,7 +73,7 @@ Read in the game's decompiled scripts.
 
 ## What to build from that
 
-1. **A strike** is an NPC action or a V attack record, with a clip of our own in place of the game's. **Unverified:** how to give V or an NPC a new melee clip without replacing the game's. This needs its own probe.
+1. **A strike** is an NPC action or a V attack record, with a clip of our own in place of the game's. A mod can add its own strikes without replacing the game's, through an animation set with a switch: [New strike animations](../research/strike-animations.html) (**not yet tried in the game**, probe S1).
 2. **A pair** is a finisher: two workspots and a shared clip name, with the NPC sliding into place and V standing still.
 3. **The rules** are small records in the game's shape: conditions (distance, facing, the last move, the enemy's state), a weight and a cooldown. The mod's script reads them and picks, inside the game, in the same frame.
 
