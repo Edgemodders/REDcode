@@ -98,6 +98,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | Not run | Built 2026-12-17; the script compiles with the game's own compiler |
+| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | Not run | Built 2026-12-17; compiles with every script mod in the owner's game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3834,3 +3835,25 @@ For [Paired animations](design/paired-animations.html): can a small native scrip
 | Run | Result |
 |---|---|
 | 2026-12-17, build only | The script compiles with the game's compiler against game 2.51's scripts and Codeware. Not run in the game |
+
+## New strikes and a third-person kick (S1)
+
+For [New strike animations](research/strike-animations.html) and [Paired animations](design/paired-animations.html), The view for kicks. Can a mod add strikes to V without replacing the game's, start one from its own key, and pull the view out for a kick? `tools/probes/paired-animations`: `build-strike-test.mjs` makes the archive from the player's own game files, for V as a woman and as a man, and `EdgeStrikeTest.reds` is the script. It needs Codeware and ArchiveXL.
+
+**Before:** REDnode is not needed. The test is in the game's folder already (r6\scripts\EdgeStrikeTest, and EdgeStrikeTest.archive with its .xl in archive\pc\mod). Close the game if it is running, start it again and load a save in first person. Stand outdoors with about 4 m of open space behind V and nobody near.
+
+| Step | Do | Expected |
+|---|---|---|
+| S1-1 | Press F6. V's fists come up. Click the attack button twice, hitting the air | The first attack is a two-handed sword swing with empty hands, not a punch. The second is the kick clip. **Look:** Did the first attack look like a swing of an invisible sword? |
+| S1-2 | Press F6 again, then click the attack button twice | V punches as in the normal game. **Look:** Were both attacks the game's normal punches? |
+| S1-3 | Press F6 to turn the style on again. With the fists up and no attack button, press [ (left bracket) | The kick starts by itself. Look down a little as it plays. **Look:** Did V's leg kick, or did only the arms move? |
+| S1-4 | Press ] (right bracket) | The view pulls back behind V, V kicks once, and the view goes back into V's head. It takes about a second and a half. **Look:** Did you see V's whole body with a head, kicking? |
+| S1-5 | Press ] (right bracket) again and watch only the camera | Out and back in are short glides, not cuts, and V can walk and look around straight after. **Look:** Were both camera moves smooth, with no flash of the inside of V's head? |
+| S1-6 | Press \ (backslash) | The view pulls back for 3 seconds with no kick, then goes back in. V stands as usual |
+| S1-7 | Say "done" in the REDcode chat. Claude reads the log | The log gives the time from the key to the kick, and how long V took to start it in the third person |
+
+**What each step settles:** S1-1 and S1-2, a style with a switch. S1-3, a mod's own buttons, and whether the strike layer moves V's legs. S1-4 to S1-6, the third-person kick. The log is in `red4ext/logs` under the mod name EdgeStrikeTest.
+
+| Run | Result |
+|---|---|
+| 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |

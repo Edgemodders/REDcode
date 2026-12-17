@@ -92,6 +92,28 @@ The delays measured through REDnode (about 200 ms to start on an NPC, 70 ms for 
 
 What EDGEanim makes is the same for both: two clips and two workspots.
 
+## The view for kicks
+
+The owner's idea (2026-12-17): when a kick drops V's head a lot, the view pulls back into the third person, shows V kick, and goes back into V's head at the end.
+
+**What is proven:** on 2026-11-29 a camera on an object of our own showed V from outside, with V's whole body and head, while V played a clip. Turning both off gave first person back. That ran through REDnode (its `docs/world.md`, V as an actor: test results). The same calls are in the game's own script language, so a native mod can use them.
+
+| Part | How |
+|---|---|
+| V's whole body, with a head | The game's own event: `ActivateTPPRepresentationEvent`, and `DeactivateTPPRepresentationEvent` to end it |
+| The camera | A `gameCameraComponent` on an object of ours at V's feet. `Activate` and `Deactivate` take a blend time; the game's security cameras use it with 1 s |
+| The kick | A workspot, since it moves the whole body. The same object can carry it |
+
+**The shape of one kick:** out in about 0.2 s as V winds up, the kick seen from behind the right shoulder, and in over 0.25 s as the leg comes back. The numbers are a first guess for the test.
+
+**To solve after the test**
+- **A wall behind V:** check the way back first, and come in closer or pick the other shoulder.
+- **The head as the view goes through it:** switch the whole body off just before the view arrives, or come in over the shoulder.
+- **The first time:** V's whole body may need a moment to load. A mod can switch it on once, out of sight, before the fight.
+- **In EDGEanim:** a camera path drawn with the kick, saved with the clip. The Animation Timeline has a Camera track for V's own eyes; this would be a second camera.
+
+Throws and finishers can use the same view.
+
 ## The pair mode in EDGEanim
 
 1. **Add a Person** in the animation view: V or an NPC, on their own body and rig, on the same clock.

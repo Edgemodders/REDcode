@@ -4,7 +4,7 @@ title: New strike animations (research)
 
 # New strike animations for V and NPCs
 
-Research for the owner, 2026-12-17, for the martial arts mod ([Paired animations](../design/paired-animations.html)). Read from game 2.51's files and its decompiled scripts, and from ArchiveXL's source. **Nothing here has been tried in the game.**
+Research for the owner, 2026-12-17, for the martial arts mod ([Paired animations](../design/paired-animations.html)). Read from game 2.51's files and its decompiled scripts, and from ArchiveXL's source. **Nothing here has been tried in the game.** The test is built and waits: [S1](../testing.html#new-strikes-and-a-third-person-kick-s1).
 
 ## Short answer
 
@@ -76,7 +76,7 @@ Measured on `pma_fists.anims` and `pma_default_melee_weapon.anims` (five or six 
 
 Each attack also has a `_hit` and a `_deflect` clip. Without ours, the game's own would likely play there (**unverified**).
 
-**Kicks on V:** if the strike layer ignores the legs, a kick has to be a workspot clip, which moves the whole body but holds V in place while it plays. Short kicks may still feel right that way.
+**Kicks on V:** if the strike layer ignores the legs, a kick has to be a workspot clip, which moves the whole body but holds V in place while it plays. Short kicks may still feel right that way, seen from outside: [The view for kicks](../design/paired-animations.html#the-view-for-kicks).
 
 ## NPCs
 
@@ -88,13 +88,14 @@ The same switch idea fits: our set on the NPC, with the game's clip names, and a
 
 One small mod, no REDnode:
 
-1. A set with two clips for V: a punch of ours as `combo_attack_01`, and a kick that moves the legs as `combo_attack_02`. Switch `edge_style`.
+1. Two clips for V: the game's katana swing as `combo_attack_01`, easy to tell from a punch, and a kick from the game's people, put on V's skeleton, as `combo_attack_02`. Switch `edge_style`.
 2. A key turns the switch on and off while V's fists are up.
 3. Another key starts the kick directly, through the two numbers.
+4. A third key plays the kick as a workspot, with the view pulled back.
 
 | It answers | Why it matters |
 |---|---|
-| Does our punch play, and the game's come back when the switch is off? | Way A |
+| Does our swing play, and the game's punch come back when the switch is off? | Way A |
 | How fast is a change of switch? | Changing stance in a fight |
 | Do V's legs show in the kick? | Kicks as strikes, or as workspots |
 | Does the key start the chosen move? | The mod's own buttons |
