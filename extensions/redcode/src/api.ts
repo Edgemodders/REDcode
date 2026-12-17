@@ -159,14 +159,14 @@ export interface REDcodeApi {
   /**
    * Opens a .streamingsector in REDcode's 3D sector view, read-only, with the tree one click away. path is
    * what openFile takes. With options.select, a node data entry (the <entry> in "<sector>#<entry>"), or a list of
-   * them (unreleased, docs/design/sector-selection.md), is picked
+   * them (since 0.10.16, docs/design/sector-selection.md), is picked
    * and framed. Since 0.10.15 (docs/design/sector-view.md): check that the member is there before calling it.
    */
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
   /**
    * Opens a .mesh in REDcode's 3D view, on options.appearance (matched without case; the first when not given or
    * not in the mesh). path is what openFile takes: a game path, a file on disk, or a file: or redcode-game: URI
-   * string. When the mesh's tab is open, it comes to the front and switches to that appearance. Unreleased
+   * string. When the mesh's tab is open, it comes to the front and switches to that appearance. Since 0.10.18
    * (REDcode issue #38, for EDGEmat's View in 3D): check that the member is there before calling it.
    */
   openMesh(path: string, options?: { appearance?: string }): Promise<void>;
@@ -175,14 +175,14 @@ export interface REDcodeApi {
    * (its own set, with the record EDGEdirector reads, as EDGEfab #7 agreed) or in place of a game clip, and opens it in
    * REDcode's animation view unless options.open is false. It spends the modder's Uthana credit with their key:
    * caller names your tool, and the modder is asked once whether it may use the key, as keys.get asks.
-   * Unreleased (docs/design/animation-tools.md, AT2): check that the member is there before calling it.
+   * Since 0.10.16 (docs/design/animation-tools.md, AT2): check that the member is there before calling it.
    */
   generateAnimation(options: GenerateAnimationOptions, caller: string): Promise<MadeAnimation>;
   /**
    * Opens REDcode's Lip Sync editor: a character's lip synced lines by scene, each played on its head with its
    * curves. character is a voice tag's name or id (judy, panam, angelica_whelan); without one the modder picks.
    * clip is one of their lines by its clip's name (f_2CE9C077837E0000), opened when the game has it.
-   * Unreleased (docs/design/lipsync.md, L1): check that the member is there before calling it.
+   * Since 0.10.17 (docs/design/lipsync.md, L1): check that the member is there before calling it.
    */
   openLipSync(character?: string, clip?: string): Promise<void>;
   /**
@@ -192,7 +192,7 @@ export interface REDcodeApi {
    * `<mod>\lipsync\<language>\<speaker>.anims` in REDcode's open project (or options.project), with a record beside
    * the set's .glb. With your own stringId your tool registers the line (subtitle, voice-over map); without one
    * REDcode makes the id and registers the line in the project's own files. The answer has what REDnode's play
-   * call and EDGEdirector need. Unreleased (W1): check that the member is there before calling it.
+   * call and EDGEdirector need. Since 0.10.19 (W1): check that the member is there before calling it.
    */
   makeLine(options: MakeLineOptions): Promise<WrittenLine>;
 }

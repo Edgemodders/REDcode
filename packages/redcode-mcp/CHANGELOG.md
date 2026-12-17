@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+## 0.9.0 (2026-12-17)
+
+The world index, world building, made lines, and tools that say whether they need asking first. Goes out with REDcode 0.10.19. `sector_build`'s new scene kinds and the sector reads that need them come with a later REDbridge; the rest works with REDbridge 0.24.0.
+
 **New**
 
 - The world index (REDcode's Build World Index, shared by every EDGE tool): `world_index_status` says whether it is complete; `world_things` gives the placed things in a box across every sector, by role or resource; `sector_overlaps` gives the sectors whose things reach into a sector, as REDcode's Overlaps tab finds them, from the index in a few seconds when it is complete.

@@ -4,6 +4,19 @@ What changed in each release of EDGEanim, a REDnode app shipped beside REDcode, 
 
 ## Unreleased
 
+## 0.2.0 (2026-12-17)
+
+V puts things away when a clip stops, looping parts play as in REDcode, and V is held still while a clip plays. Goes out with REDcode 0.10.19, whose timeline makes the exit clips and the loops. Needs REDnode 0.98.1 or later, Codeware, and REDbridge.
+
+<!-- nexus
+New: Stop plays the clip's exit first, such as V putting the phone away, before V is let go
+New: A clip with a looping part from REDcode's timeline plays once, then repeats that part
+Fixed: V can no longer draw, swap or aim a weapon, or turn the view, while a clip plays on V
+Fixed: A clip's camera moves V's view in the game again
+Fixed: Your custom animations stay listed after REDcode is closed
+Needs: REDnode 0.98.1 or later, Codeware and REDbridge (REDcode installs it), on game 2.5
+-->
+
 **New**
 
 - **Stop puts things away first:** when the clip playing on V has an exit clip (REDcode's Exit Clip, the clip played backwards), Stop plays it before V is let go. V lowers the phone and puts it away instead of losing it at once.

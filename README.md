@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://edgemodders.github.io/REDcode/"><img src="docs/assets/brand/badges/docs.svg" alt="docs: read the docs"></a>
-  <img src="docs/assets/brand/badges/status.svg" alt="status: 0.10.18 preview">
+  <img src="docs/assets/brand/badges/status.svg" alt="status: 0.10.19 preview">
   <img src="docs/assets/brand/badges/vscode.svg" alt="VS Code: 1.70+">
   <img src="docs/assets/brand/badges/node.svg" alt="Node: 24">
   <a href="LICENSE"><img src="docs/assets/brand/badges/license.svg" alt="license: MIT"></a>
@@ -19,7 +19,7 @@ REDcode is the build-time half of an AI-first, Node-based modding ecosystem; [RE
 **[Read the docs](https://edgemodders.github.io/REDcode/)** &middot; [REDbridge](https://github.com/Edgemodders/REDbridge) &middot; [REDnode](https://github.com/Edgemodders/REDnode)
 
 > [!NOTE]
-> **Status: 0.10.18 released on 2026-12-02, a preview on the stores.** REDcode 0.10.18 is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Edgemodders.redcode-cyberpunk) and [Open VSX](https://open-vsx.org/extension/edgemodders/redcode-cyberpunk) as **REDcode for Cyberpunk 2077**, and on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/35421). It browses the archives, edits CR2W files, shows textures, meshes, animations, streaming sectors in 3D and sounds, browses the TweakDB and the game's texts, makes new game files and animations, exports, imports, packs and installs. New in 0.10.18: EDGEmat's edits drawn in the sector view; animations for V; the Animation Timeline, with game clips found by words; Overlaps matched thing to thing; and the sector view opened from the game, with Show in Game through EDGEbuilder. Beside it, the [EDGEanim pack](https://www.nexusmods.com/cyberpunk2077/mods/40375) for REDnode makes animations from words and plays them in the running game. Phases C0 to C4 are done, and C5's viewers (V1 to V4). Still to come: the REDnode loop (C5 V5), graph editors (C6) and the branded editor (C7). Tests since 2026-10-26 run on game 2.5, and REDcode needs [REDbridge 0.18.0](https://github.com/Edgemodders/REDbridge/releases/tag/v0.18.0) or later.
+> **Status: 0.10.19 released on 2026-12-17, a preview on the stores.** REDcode 0.10.19 is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Edgemodders.redcode-cyberpunk) and [Open VSX](https://open-vsx.org/extension/edgemodders/redcode-cyberpunk) as **REDcode for Cyberpunk 2077**, and on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/35421). It browses the archives, edits CR2W files, shows textures, meshes, animations, streaming sectors in 3D and sounds, browses the TweakDB and the game's texts, makes new game files and animations, exports, imports, packs and installs. New in 0.10.19: workspots, V's own camera, props, hand poses and exit clips in the animation view; made lines an NPC speaks in the game; the world index; car paint, decals and hair in the 3D views, with the next EDGEmat; and old sector copies found after a game update. Beside it, the [EDGEanim pack](https://www.nexusmods.com/cyberpunk2077/mods/40375) 0.2.0 for REDnode makes animations from words and plays them in the running game. Phases C0 to C4 are done, and C5's viewers (V1 to V4). Still to come: the REDnode loop (C5 V5), graph editors (C6) and the branded editor (C7). Tested on game 2.51, and REDcode needs [REDbridge 0.24.0](https://github.com/Edgemodders/REDbridge/releases/tag/v0.24.0) or later.
 
 ## Get started
 

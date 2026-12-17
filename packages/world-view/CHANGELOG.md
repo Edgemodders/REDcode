@@ -4,6 +4,10 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 ## Unreleased
 
+## 0.3.0 (2026-12-17)
+
+The world index, faster loads, and an outdoor street to reflect. Goes out with REDcode 0.10.19.
+
 **New**
 
 - The shared light (`createStage`) can reflect a street with sky, towers and ground instead of the soft white room: `LightSettings.surroundings` is the modder's pick, `Stage.suggest` what suits what is shown until they pick, `Stage.surroundings` what shows now, `Stage.onSurroundings` for a control. The room stays the default.

@@ -20,7 +20,7 @@ REDcode stands on [WolvenKit](https://github.com/WolvenKit/WolvenKit). Every gam
 - Windows.
 - Cyberpunk 2077: the Steam, GOG or Epic install.
 - The .NET 10 runtime. REDcode offers to install it when it is missing.
-- REDbridge 0.12.0 or newer. REDcode offers to download it, and says when it is too old.
+- REDbridge 0.24.0 or newer. REDcode offers to download it, and says when it is too old.
 
 On first start REDcode looks for the game, which you can change with **REDcode: Set Game Folder**. It also offers to download REDbridge for you.
 
@@ -58,6 +58,10 @@ A project is any folder with a `.cpmodproj` file in it, opened as the workspace 
 | **REDcode: Pack**, **Pack and Install**, **Install**, **Uninstall**, **Run Game** | See [Packing](#packing) and [Installing and running](#installing-and-running) |
 | **REDcode: Pack and Play** | Gets a packed mod into the running game. See [Making a new asset](#making-a-new-asset) and [Installing and running](#installing-and-running) |
 | **REDcode: Export to Raw**, **Import from Raw** | See [Export and import](#export-and-import) |
+| **REDcode: Find Workspots...** | Searches the game's workspots by words and opens one on its animations, on V's or a person's body |
+| **REDcode: Build World Index** | Reads every sector of the game once (about half an hour, about 900 MB), so overlaps across the city answer in about a second |
+| **REDcode: Check Sector Copies** | Finds the sectors in your project that were copied from another version of the game, and updates them with a backup |
+| **REDcode: Open the Wiki** | REDcode's guide on the EDGE wiki. The book button on each view opens that view's page |
 | **REDcode: Edit in Blender**, **Stop Watching Blender** | See [Making a new asset](#making-a-new-asset) |
 | **REDcode: Save JSON to Project** | On a JSON document opened from a project file: saves the document, asks to confirm, rebuilds the game file in `source/archive` from it through the bridge, then reads the file back into the editor and reports any value the format did not keep. It never runs on plain save, so a half-edited document cannot clobber the file |
 | **REDcode: Restart REDbridge** | Stops and restarts the bridge process |
@@ -195,6 +199,7 @@ The rocket button in the Project view, **REDcode: Pack and Install**, packs and 
 | `redcode.import.keepSettings` | `true` | Import keeps the settings of the file it replaces |
 | `redcode.loc.language` | `en-us` | The language of the LocKeys view and the LocKey hovers, and of the onscreens file Add to Project Onscreens writes |
 | `redcode.launch` | `auto` | How Run Game starts the game: `auto` (Steam for a Steam install, else the exe), `steam` or `exe` |
+| `redcode.statusBar.runGame` | `true` | Shows **Run Game** in the status bar |
 | `redcode.blenderPath` | empty | `blender.exe`, or its folder, for Edit in Blender. REDcode fills it in when it finds Blender |
 
 ## Running from source

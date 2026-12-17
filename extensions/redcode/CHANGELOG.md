@@ -4,6 +4,25 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 ## Unreleased
 
+## 0.10.19 (2026-12-17)
+
+Workspots and V's own camera in the animation view, with props, hand poses, freezes and exit clips; made lines an NPC speaks in the game; the world index; car paint, decals and hair in the 3D views; and old sector copies found after a game update. Needs REDbridge 0.24.0, which REDcode offers to download. EDGEmat's live materials, car paint, decals and hair need an EDGEmat after 0.3.4. EDGEanim 0.2.0 for REDnode, the in-game half of the animations, is released beside it.
+
+<!-- nexus
+New: Workspots in the animation view; Make for V turns a game clip into one for V, with no AI service
+New: V's own camera: watch a clip through V's eyes, key where V looks, put a phone or another item in V's hand
+New: Timeline: loop, repeat or freeze at the end, exit clips, the game's hand poses, copy and paste across clips
+New: Made lines: speak a line, add it to your project and hear an NPC say it in the game, lips moving
+New: The world index: REDcode reads the whole city once, then overlaps answer in about a second
+New: Car paint, decals, hair and live materials in the 3D views, with the next EDGEmat
+New: Project sectors copied before a game update are found and updated, with a backup
+New: Run Game in the status bar, a wiki button on every view, and outdoor reflections in 3D
+Changed: View in 3D in the sector view opens a thing's mesh on the look it wears there
+Fixed: Show in Game finds the right thing, and offers to open EDGEbuilder when it is closed
+Fixed: Sector and mesh tabs come back as you left them after a window reload
+Needs: REDbridge 0.24.0 or later; REDcode offers to download it
+-->
+
 **New**
 
 - **Old sector copies:** when a project holds a game sector that was copied from another version of the game, REDcode says so as the project opens. **Review and Update...** shows what differs and, once you confirm, puts the game's current sector in its place. The old copy is kept in the project's `.redcode\backup\sectors`. **REDcode: Check Sector Copies** looks again at any time.
