@@ -2772,7 +2772,12 @@ Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector 
 | SP2 | As SP1, with three things selected (Ctrl+click) | All three are selected again, in the **Selections** tab and in the view |
 | SP3 | With that tab open and turned away: **Opens Test: Open a Material Test**, then **Neon sign in its sector** | The view goes to the neon sign and selects it: what is asked for wins over the kept place |
 
-**CC-R2's pictures, by script** (car paint's tint, the section Side by side with the game): the same launch config, **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**. One picture from the side and one low along the roof and rear wing. Silver where the paint faces the view, steel blue at a low angle. The look is the owner's.
+**SP1 to SP3 (G-R2 among them) pass, EDGEweb by script, 2026-12-16** (570c028, REDbridge 0.24.0, EDGEmat c9cf7fe).
+- **SP1:** `tech_canopy_a_threefloor_18m_straight_a.mesh`, #3242.1, still selected with Materials on. The view before and after the reload differs in 481 of 181,654 pixels (0.26%).
+- **SP2:** #1911, #2425.0 and #2320.1 selected again in **Selections**, 274 pixels differ (0.15%). From that far out the script could not tell the three apart by their highlight in the view.
+- **SP3:** the view went to `neon_24_open_arrow_a.mesh`, #3600, and selected it.
+
+**CC-R2's pictures, by script** (car paint's tint, the section Side by side with the game): the same launch config, **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**. One picture from the side and one low along the roof and rear wing. Silver where the paint faces the view, steel blue at a low angle. The look is the owner's. **Taken by EDGEweb on 2026-12-16**, on EDGEmat c9cf7fe and 0f4fabf: as expected on both, silver from the side, the roof, rear wings and flanks steel blue from low behind. EDGEmat 0f4fabf draws the front fender evenly dark, without the pale patches (its #28, closed).
 
 ## Car paint's clear coat (#46)
 
