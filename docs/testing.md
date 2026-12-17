@@ -2951,11 +2951,18 @@ Set-up:
 
 **CC-R2 (CC3) passes, the owner, 2026-12-17:** "the paint matches probably good enough for now". Still a little satin beside the game's mirror finish, which may be its ray tracing. So #46's tests are done.
 
-**Paint sliders, temporary (2026-12-17, the owner's idea, not a gate for 0.10.19):** in a development host only, the mesh view's bar has **Paint** for a coated car body: Surroundings, Paint roughness, Lacquer reflection, Lacquer roughness, Color shift, Shift at an angle, Surroundings light, **Copy Values** and **Reset** (`webview/paintTuner.ts`). Tried in Chrome on the Avenger. **Outdoors** alone (a sky, sun, towers and ground, drawn by REDcode) gives blue upper panels and brown lower ones as in the owner's pictures, so most of the satin look is the room the view reflects. Lower roughness then sharpens the reflections. The values the owner finds become the defaults, and the sliders are taken out.
+**The finish, from the owner's sliders (2026-12-17).** The owner's idea: a temporary panel of sliders beside the pictures. Their values, "exactly like the game": surroundings outdoors at 0.74, paint roughness 0, coat reflection 0.27 and roughness 0.05, tint 0.33, its turn 2.59 times the material's bias. Built in, the panel gone, with two rules so they fit other paints (the owner's question too):
+- **Roughness:** the Avenger's silver is 0.22 in EDGEmat's map, which becomes a mirror; rougher paint keeps the rest. Read from the files the same day: the Type-66's `urban_satin_black` 0.46, the Turbo-R's `player` 0.40 and `rebecca` 0.54, `burnt_01` 0.87. A flat 0 made a burnt car chrome.
+- **The coat's reflection** goes from 0.27 over bright metal to a plain lacquer's 0.04 over dark paint. In the owner's front picture the purple stripe is 0.085 bright where the silver beside it is 0.23 to 0.27 under the same sky. With 0.27 on both, the stripes looked washed out and satin black looked glossy.
+- Checked in Chrome on EDGEmat's renderer: the silver as the owner set it, the stripes deep purple, satin black satin, burnt burnt. How other cars look beside the game is not checked.
 
 | # | Do | Expected |
 |---|---|---|
-| PS1 | The Avenger's body on `avenger_03`, **Paint**, **Surroundings** on **Outdoors**, then the sliders until it looks closest to the owner's pictures. **Copy Values**, paste them to REDcode's session | The values. Look: is Outdoors the better surroundings for car paint? |
+| PF1 | **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body** | **Outdoors** in the bar by itself; mirror-like silver with sky above and ground below, deep purple stripes |
+| PF2 | Pick **Room**, then close the tab and open the car again | It opens in **Room**: the pick is kept |
+| PF3 | In a window where neither was picked: **Opens Test: Open a Mesh on a Look**, `red` | The sneakers open in **Room**, as before |
+| PF4 | Open `v_sport2_quadra_type66__ext01_body_01.mesh` and pick `urban_satin_black` in the bar | Black with soft, not mirror-like, reflections |
+| PF5 | Look: PF1 beside the owner's two pictures | Yes or no: is it still "exactly like the game", the stripes too? |
 
 REDcode's sun is not the game's: match the angle, not the light. Under **Fixed light** the band of the coat follows the camera, so turn until it crosses the same panel as in the game's picture.
 

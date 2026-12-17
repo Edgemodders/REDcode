@@ -1256,7 +1256,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 if (!e.mesh || e.mesh.toLowerCase() === meshRef().toLowerCase()) post({ type: "materialsChanged", materials: e.materials, ...(e.uniforms ? { uniforms: e.uniforms } : {}) });
               });
             }
-            return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), tune: this.context.extensionMode === vscode.ExtensionMode.Development });
+            return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey) });
           }
           case "animsPayload": {
             // A workspot (PS0): its clips from its sets, on the body picked for it.

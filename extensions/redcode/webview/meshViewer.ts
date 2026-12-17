@@ -13,8 +13,7 @@ import { mountAnimations } from "./animViewer";
 import { mountSector } from "./sectorViewer";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
-import { paintTuner, type PaintTuner } from "./paintTuner";
-import { PaintTuning, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
+import { isCoated, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 
 export interface MeshSource {
   /** The bytes of a .glb. */
@@ -56,8 +55,6 @@ export interface MountOptions {
   /** The side list's width in pixels, kept for the window; undefined is the default width. */
   sideWidth?: number;
   onSideWidth?: (width: number | undefined) => void;
-  /** Temporary: the car paint sliders (webview/paintTuner.ts), in a development host only. */
-  tune?: boolean;
   /** A line for REDcode's output channel, such as a live material's shader error (REDcode #43). */
   log?: (line: string) => void;
 }
@@ -110,8 +107,6 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   controls.enableDamping = true;
   // An environment for reflections, tone mapping and the modder's light (REDcode issue #31).
   const lighting = createStage(renderer, scene, options.light);
-  if (options.tune) PaintTuning.on = true;
-  let tuner: PaintTuner | undefined;
 
   const loader = new GLTFLoader();
   let gltf;
@@ -199,7 +194,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
         rendered.set(name, await renderedMaterial(r, texture));
         if (r.fidelity !== "checked") approximate = true;
       }
-      if (options.tune) (tuner ??= paintTuner(bar, stage, renderer, scene)).show([...rendered.values()].some((m) => !!m.userData.coatTint));
+      // Car paint reads as paint only with a sky and ground to reflect; the modder's own pick wins.
+      lighting.suggest([...rendered.values()].some(isCoated) ? "outdoors" : "room");
       if (note2) {
         note2.textContent = approximate ? "EDGEmat: approximate" : "";
         // What each material was drawn as, in the tooltip and for scripts (data-materials): a coat (#46) or a
@@ -419,7 +415,6 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       running = false;
       observer.disconnect();
       controls.dispose();
-      tuner?.dispose();
       lighting.dispose();
       renderer.dispose();
       for (const m of rendered.values()) disposeLive(m);

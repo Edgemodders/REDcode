@@ -436,7 +436,6 @@
         appearances: payload.appearances,
         appearance,
         onAppearance: keepLook,
-        tune: payload.tune,
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,

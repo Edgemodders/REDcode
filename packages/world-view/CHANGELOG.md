@@ -6,6 +6,7 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 **New**
 
+- The shared light (`createStage`) can reflect a street with sky, towers and ground instead of the soft white room: `LightSettings.surroundings` is the modder's pick, `Stage.suggest` what suits what is shown until they pick, `Stage.surroundings` what shows now, `Stage.onSurroundings` for a control. The room stays the default.
 - The world index (REDcode's `docs/design/sector-overlaps.md`, W1): every game sector and its placed things, read once through REDbridge's `sector.nodes` into one SQLite file with an R-tree of the things' boxes, in `%LOCALAPPDATA%\Edgemodders\world-index\<game build>` (or `EDGEMODDERS_WORLD_INDEX`), shared by every tool on the PC. `buildWorldIndex` (going on from where a stopped or cut-off build left off, each sector in one transaction, failed sectors tried again, `onProgress` with the time left, `stopped`, a lock so one build runs at a time), `worldIndexStatus` (none, partial, complete or stale, and why), `openWorldIndex` with `findThings` (the things in a box, by role). Needs Node's `node:sqlite` (Node 22.13 or later), loaded only when the index is used.
 
 - `findOverlaps` takes `index`, an open world index (W2): when it is complete, the other sectors' things come from its R-tree in one query, not from reading each sector, and a thing past its own sector's streaming box is found too. `OverlapQuery.via` says `"index"` or `"streaming"`. `WorldIndex.leftOutIn(sector)` counts a sector's things whose box is left out.

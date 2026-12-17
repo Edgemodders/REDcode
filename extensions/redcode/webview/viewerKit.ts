@@ -1,7 +1,7 @@
 // Small things the mesh viewer, the animation view and the sector view share.
 
 import * as THREE from "three";
-import { BrightnessSteps, type LightSettings, type Stage } from "../../../packages/world-view/src/stage";
+import { BrightnessSteps, type LightSettings, type Stage, type Surroundings } from "../../../packages/world-view/src/stage";
 
 export type { LightSettings } from "../../../packages/world-view/src/stage";
 
@@ -23,7 +23,8 @@ export function cssColour(name: string, fallback: string): THREE.Color {
 
 /**
  * The Light control (REDcode issue #31): how bright, and Fixed light, which keeps the light where it is
- * while the view turns, so a material's shine shows moving. onChange keeps the choice for the window.
+ * while the view turns, so a material's shine shows moving. Then what shiny things reflect: the room or
+ * outdoors, which follows what the view suggests until the modder picks. onChange keeps the choices for the window.
  */
 export function lightControls(stage: Stage, onChange?: (s: LightSettings) => void): HTMLElement[] {
   const now = stage.settings;
@@ -49,7 +50,20 @@ export function lightControls(stage: Stage, onChange?: (s: LightSettings) => voi
     stage.set({ mode: on ? "fixed" : "camera" });
     onChange?.(stage.settings);
   });
-  return [brightness, fixed];
+  const around = el("select");
+  around.title = "What shiny things reflect: a soft white room, or a street with sky, towers and ground. Car paint starts outdoors, until you pick";
+  for (const [value, label] of [["room", "Room"], ["outdoors", "Outdoors"]]) {
+    const o = el("option", "", label);
+    o.value = value;
+    around.appendChild(o);
+  }
+  around.value = stage.surroundings;
+  stage.onSurroundings = (s) => (around.value = s);
+  around.addEventListener("change", () => {
+    stage.set({ surroundings: around.value as Surroundings });
+    onChange?.(stage.settings);
+  });
+  return [brightness, fixed, around];
 }
 
 /**
