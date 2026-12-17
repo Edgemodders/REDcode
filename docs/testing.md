@@ -2762,6 +2762,18 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 
 **G-R1 by script, 2026-12-04** (EDGEweb's session, eb80c2a, REDbridge 0.21.0, no EDGEmat): **as expected.** On `exterior_-6_4_0_2` #3589 with Materials on, the tubes and clips are plain grey, lighter and darker along their sides as the view turns, not black. The note: "Materials by REDcode (EDGEmat's renderer), approximate; 2 not rendered". The frame is a flat mid-grey panel, as in G6. That is the bundled edgemat-core 0.3.2's drawing of a world multilayered material (flat grey, known since M1), so it counts as its rendered colours. Nothing marked passed: the look is the owner's.
 
+## The sector view comes back after a window reload
+
+Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector view keeps its camera, its selection (up to 500 things) and **Materials**, and comes back to them. Checked in a browser harness the same day (the camera to the millimetre, the sign still selected, an asked-for selection wins). **Not run:** in VS Code. Set-up: launch config **Run REDcode with Opens Test and EDGEmat (no other extensions)**. No game.
+
+| # | Do | Expected |
+|---|---|---|
+| SP1 | Open `base\worlds\03_night_city\_compiled\default\exterior_-6_4_0_2.streamingsector` from Game Assets, on **3D**. Pick a thing, turn and zoom the view, turn **Materials** on. Picture it. Then **Developer: Reload Window** | The tab comes back on 3D at the same camera, with the same thing selected and **Materials** on |
+| SP2 | As SP1, with three things selected (Ctrl+click) | All three are selected again, in the **Selections** tab and in the view |
+| SP3 | With that tab open and turned away: **Opens Test: Open a Material Test**, then **Neon sign in its sector** | The view goes to the neon sign and selects it: what is asked for wins over the kept place |
+
+**CC-R2's pictures, by script** (car paint's tint, the section Side by side with the game): the same launch config, **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**. One picture from the side and one low along the roof and rear wing. Silver where the paint faces the view, steel blue at a low angle. The look is the owner's.
+
 ## Car paint's clear coat (#46)
 
 Built 2026-12-08 ([design](design/view.html), the #46 line): when EDGEmat's `renderMaterials` gives a material `clearcoat` above 0, REDcode's mesh, sector and animation views draw it with a lacquer over the paint (three's physical material), only where `clearcoatMap` is white. Checked by a script the same day, 7 of 7: a material without a coat stays standard; one with `clearcoat` 1, a map and roughness 0.05 gets all three; a coat above 1 is held at 1 and its roughness is 0.03 when left out; glass keeps its see-through with a coat.
