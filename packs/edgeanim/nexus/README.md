@@ -1,5 +1,7 @@
 # EDGEanim on Nexus Mods
 
+> **Retired (the owner, 2026-12-17): EDGEanim stays off Nexus Mods.** Nexus staff removed both of its pages (39316, then 40375). The pack is released on GitHub only. This folder is kept as a record, and for the brand images.
+
 The source of EDGEanim's own Nexus Mods page, beside REDcode's (`nexus/` at the repo root), as EDGEbuilder keeps Remove Doors'. EDGEanim is a REDnode app in this repo (`packs/edgeanim/`, its own version in `pack.json`), released with the release workflow's **EDGEanim** choice: its own GitHub release (tag `edgeanim-v<version>`) and, with **Update Nexus Mods**, its zip, changelog and this description on the page (`npm run release:edgeanim:nexus`).
 
 **The page is removed (seen 2026-12-17):** the Nexus API answers "This mod has been removed by staff" for 40375. When and why is not known here; the owner can see Nexus's notice. Nothing goes to Nexus for the pack until that is settled.

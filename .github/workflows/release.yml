@@ -29,9 +29,8 @@
 #                                               status is REDcode's, so the theme and the npm packages skip it)
 #   npm run release / release:theme / release:mcp / release:world-view / release:edgeanim
 #                                               the same as ticking the box, from a terminal
-#   ... and "Update Nexus Mods" ticked          REDcode (npm run release:nexus) or EDGEanim
-#   (REDcode or EDGEanim)                       (npm run release:edgeanim:nexus, its page in
-#                                               packs/edgeanim/nexus): also, after the
+#   ... and "Update Nexus Mods" ticked          (npm run release:nexus; EDGEanim stays off Nexus, the
+#   (REDcode only)                              owner, 2026-12-17): also, after the
 #                                               GitHub release, uploads the Nexus zip to the page
 #                                               (nexus/nexus.json, 35421) as the main file's new
 #                                               version (the old one archived, Mod Manager Download
@@ -67,7 +66,7 @@ on:
         type: boolean
         default: false
       nexus:
-        description: Update Nexus Mods (REDcode or EDGEanim, with Make a release) - upload the zip, its changelog and the page's description
+        description: Update Nexus Mods (REDcode only, with Make a release) - upload the zip, its changelog and the page's description
         type: boolean
         default: false
 
@@ -121,8 +120,8 @@ jobs:
             echo "VSIX=${GITHUB_WORKSPACE}/dist/${name}-${version}.vsix"
             echo "PACKZIP=${GITHUB_WORKSPACE}/dist/${name// /}-${version}.zip"
           } >> "$GITHUB_ENV"
-          if [ "${{ inputs.nexus }}" = "true" ] && [ "${WHAT}" != "REDcode" ] && [ "${WHAT}" != "EDGEanim" ]; then
-            echo "::error::Only REDcode and EDGEanim have a Nexus page; untick Update Nexus Mods for ${WHAT}"
+          if [ "${{ inputs.nexus }}" = "true" ] && [ "${WHAT}" != "REDcode" ]; then
+            echo "::error::Only REDcode has a Nexus page; untick Update Nexus Mods for ${WHAT}"
             exit 1
           fi
           if [ "${{ inputs.release }}" = "true" ]; then

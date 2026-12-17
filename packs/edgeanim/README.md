@@ -1,6 +1,6 @@
 # EDGEanim (a REDnode pack)
 
-A REDnode app shipped beside REDcode, with its own version (`pack.json`), changelog and, once released, its own Nexus page. Design: `docs/design/animation-tools.md` (AT3).
+A REDnode app shipped beside REDcode, with its own version (`pack.json`), changelog and GitHub releases. It is not on Nexus Mods (the owner, 2026-12-17). Design: `docs/design/animation-tools.md` (AT3).
 
 In the game: pick a character and **Spawn** them in front of V, say what they should do and **Generate**. Uthana makes the motion on the game's own skeleton, the clip goes into REDcode's open project (the app's own, `Documents\REDnode\EDGEanim`, when none is open), the project is packed and swapped into the running game, and the character plays it. **Custom animations** lists the clips made for that character's rig.
 
@@ -15,6 +15,6 @@ In the game: pick a character and **Spawn** them in front of V, say what they sh
 
 How it plays a clip: each made clip has its own set (`<mod>\anims\<name>\<name>.anims`) and record (`<name>.edgefab.json`). For the picked character's rig, REDnode's `world.writeWorkspot` writes one workspot, `animtools_<rig>`, holding every made clip on that rig, which the character carries; **Play** jumps to the clip. The project is packed (REDcode's `packProject`) and swapped in (`archives.reload`) only when a file under its `source/archive` changed since the last swap.
 
-Its release: the release workflow's **EDGEanim** choice (`npm run release:edgeanim`, with Nexus `release:edgeanim:nexus`) builds `dist/EDGEanim-<version>.zip` (`tools/release/pack-zip.mjs`), makes the GitHub release `edgeanim-v<version>` and updates its Nexus page from `nexus/` (the owner makes the page first; see `nexus/README.md`). Release only after the in-game test (AT3) passes.
+Its release: the release workflow's **EDGEanim** choice (`npm run release:edgeanim`) builds `dist/EDGEanim-<version>.zip` (`tools/release/pack-zip.mjs`), makes the GitHub release `edgeanim-v<version>`. It stays off Nexus Mods (the owner, 2026-12-17). Release only after the in-game test (AT3) passes.
 
 Not yet: V (REDnode #47), clips that move the character (Probe B).
