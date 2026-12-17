@@ -1,0 +1,112 @@
+---
+title: Paired animations
+---
+
+# Paired animations
+
+Draft 1, 2026-12-17, for the owner to read. Nothing here is built.
+
+**The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
+
+**The proposal:** follow the way the game's own fights work. Strikes are ordinary melee attacks. Throws, grabs and finishers are pairs.
+
+## Where each part belongs
+
+| Layer | Where | What it does |
+|---|---|---|
+| Make | EDGEanim (in REDcode's animation editor) | Two clips edited together, where each person stands, when the hands touch. Saved as plain game files: the clips, two workspots and the script that starts them |
+| Play | The game's own script | One call: these two people, this pair, now. It handles the slide, the start and the way out |
+| Use | A mod's own script; EDGEdirector and EDGEquest | A combat mod calls it when its rules say so. A scene puts a pair on its timeline |
+
+REDnode is not needed to play a pair. EDGEdirector and EDGEanim's preview in the game can start the same files through REDnode.
+
+EDGEdirector can get the same look in a fixed scene by placing two people and timing two clips. A fight has no timeline, so a combat mod should not need EDGEdirector.
+
+## What the game does
+
+Read from game 2.51's files on 2026-12-17, through REDbridge 0.24.0. Nothing was tried in the game.
+
+### Three ways two people line up
+
+| | Takedowns | V's finishers | Handshakes |
+|---|---|---|---|
+| Workspots | One each | One each | One each |
+| What links them | The same slot name in both, and a position offset | A list, `base\gameplay\strike\finisher.es`, that names both workspots and the clips | Nothing in the workspots. Probably the quest scene places and times them (its scenes were not opened) |
+| Example | `player_instant_takedown.workspot` and `enemy_instant_takedown.workspot`, slot `TakedownMassiveTarget` | `player_finisher.workspot` and `npc_finisher.workspot`, clips `finisher_melee_fist_01` and `_02` | `q116__player__stand__hand_shake__01.workspot` |
+
+- **A takedown clip carries its partner's place.** `mb_sumo_takedown_sync` is in V's set and the enemy's, 4.13 s long in both, with a `syncTrajectory` track that says where the other one is. The three handshake sets that were read have no such track.
+- **The game makes clips per body.** V's takedowns have separate sets for average men, big men and women.
+
+### V's finishers are the closest match
+
+All 31 entries in `finisher.es` have the same settings:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| `pivotSettings` | `AttackerStandsStill_TargetSlidesAndRotates` | V's view does not drift. The enemy is moved into place |
+| `attackerIsMaster` | on | V leads |
+| `attackerBlendTime`, `targetBlendTime` | 0 | No added blend time |
+| `attackerPlaybackDelay`, `targetPlaybackDelay` | 0 | Both start at once |
+
+V's finisher states in the game's scripts are a leap to the target, the attack and the end (`FinisherLeapToTarget`, `FinisherAttack`, `FinisherEnd`), and the name is picked by weapon and by front or back (`GetFinisherNameBasedOnWeapon`).
+
+### How a fight picks the next animation
+
+| | An NPC | V |
+|---|---|---|
+| Who picks | A tree of choosers in TweakDB (668 selectors, 770 composites, 486 sequences) over 5,712 actions | The melee state: combo, strong, block, crouch, jump, sprint and more. A combo counts its attacks |
+| On what | Conditions on each action. One punch of the Animals boss asks: was my last attack a different one, and is the target past 3 m? | The button, the state and the number in the combo |
+| What it names | An animation feature (`Combo01MeleeAttackLight01`), the times of each phase, and a slide | An attack record (`FistsAttacks.FistsComboAttack1`) with its times: start 0.1 s, the next press accepted from 0.2 to 0.4 s |
+| Getting into reach | The action's slide: at most 5 m, ending 1 m from the target, at 2 m/s, turning at 180 degrees a second | An impulse forward, and an aim assist |
+| Crowding | Tickets: `Tickets.Sync` allows one at a time | None found |
+
+So the game never puts a strike in a workspot. It uses workspots only where two bodies must touch.
+
+## What to build from that
+
+1. **A strike** is an NPC action or a V attack record, with a clip of our own in place of the game's. **Unverified:** how to give V or an NPC a new melee clip without replacing the game's. This needs its own probe.
+2. **A pair** is a finisher: two workspots and a shared clip name, with the NPC sliding into place and V standing still.
+3. **The rules** are small records in the game's shape: conditions (distance, facing, the last move, the enemy's state), a weight and a cooldown. The mod's script reads them and picks, inside the game, in the same frame.
+
+### Two ways to play a pair
+
+Both are native.
+
+| | The script starts two workspots | The game's finisher list |
+|---|---|---|
+| How | The script calls the game's workspot system for each person (`PlayInDevice` for V, `PlayNpcInWorkspot` for the NPC). Both calls take a shared slot name and a slide time | Our own entry in a list like `finisher.es`, started as the game starts a finisher |
+| Known | The calls exist. REDnode has played our own workspots on V and on NPCs with `PlayInDeviceSimple` | The game does it in every finisher |
+| Not known | V and an NPC close enough to touch, the slot name and the slide. Whether a new person's T pose at the first play (about a second, seen through REDnode) comes here too | Whether a mod can add an entry and start it. Whether it can be made harmless: the game's entries end in a finisher effect |
+| Best for | Handshakes and scenes, and fights if it starts cleanly | Fights, if it opens up to mods |
+
+The delays measured through REDnode (about 200 ms to start on an NPC, 70 ms for a jump) include its trip in and out of the game, so they do not tell how fast script is. P1 measures that.
+
+What EDGEanim makes is the same for both: two clips and two workspots.
+
+## The pair mode in EDGEanim
+
+1. **Add a Person** in the animation view: V or an NPC, on their own body and rig, on the same clock.
+2. Drag the second person into place. Distance, side and facing are numbers too.
+3. Each person has their own tracks on the one timeline.
+4. **Hold Together:** pin one person's hand to the other's for a stretch. Today a pin holds a hand to a spot, not to another person.
+5. Save writes both clips, the pair's placement and a record that names them.
+
+Later: the partner track (`syncTrajectory`) in both clips, if the finisher route needs it.
+
+## Tests
+
+| Test | What it does | What it answers |
+|---|---|---|
+| **P1 Handshake** | A small redscript mod. Walk up to an NPC and press a key. The NPC slides into place, both shake hands and let go. Repeated from several slightly wrong positions | The delay in frames, the gap between the hands, the T pose, any hitch, and the camera at the end. The key stands in for the dialog choice, so one thing is tested at a time |
+| **P2 A finisher on demand** | The same mod starts one of the game's own fist finishers | Whether script can start the game's route outside a fight |
+| **P3 A finisher of ours** | P2 with our own entry and clips, and no damage | Whether that route is open to mods |
+| **P4 Three in a row** | Three pairs, each picked by a rule as the last one ends | Whether it holds up in a fight |
+| **P5 The choice** | A real dialog choice, **Handshake**, on the NPC | How script adds one (not looked into yet) |
+
+P1 and P2 do not depend on each other. P3 follows P2.
+
+## Decisions for the owner
+
+1. **Where it lives:** EDGEanim makes the pair as plain game files, native script plays it, and any tool or mod uses it. Recommended.
+2. **Who moves:** the NPC slides and V stands still, as in the game's finishers. Recommended for handshakes and fights.
+3. **Order:** P1 and P2 first, before any of the pair mode is built. Recommended, since P2 decides how fights are played.

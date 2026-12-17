@@ -68,6 +68,8 @@ nav:
     url: /design/animation-timeline.html
   - title: EDGEanim, its own extension
     url: /design/edgeanim-extension.html
+  - title: Paired animations
+    url: /design/paired-animations.html
   - title: Bodies
     url: /design/bodies.html
   - title: The Speaking Scene
