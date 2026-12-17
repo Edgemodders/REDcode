@@ -2806,6 +2806,15 @@ Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector 
 
 **CC-R2's pictures, by script** (car paint's tint, the section Side by side with the game): the same launch config, **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**. One picture from the side and one low along the roof and rear wing. Silver where the paint faces the view, steel blue at a low angle. The look is the owner's. **Taken by EDGEweb on 2026-12-16**, on EDGEmat c9cf7fe and 0f4fabf: as expected on both, silver from the side, the roof, rear wings and flanks steel blue from low behind. EDGEmat 0f4fabf draws the front fender evenly dark, without the pale patches (its #28, closed).
 
+## View in 3D from the sector view
+
+Changed 2026-12-17 (the owner asked for such a button on the picked thing): it was there as **Open Mesh**, a name that hid it, and it opened the mesh on its first appearance. Now **View in 3D**, on the line under the view and on each row of **Selections**, opens it on the appearance the thing has. Type check, build and unit checks only. Set-up: **Run REDcode with Opens Test and EDGEmat (no other extensions)**, no game.
+
+| # | Do | Expected |
+|---|---|---|
+| VD1 | **Opens Test: Open a Material Test**, **Dumpster with graffiti in its sector**, then **View in 3D** on the line under the view | `medium_dumpster_a.mesh` opens on `appearance_4`, with its graffiti |
+| VD2 | With that tab open, pick `default` in its list, go back to the sector and press **View in 3D** on the dumpster's row in **Selections** | The same tab comes to the front, on `appearance_4` again |
+
 ## Car paint's clear coat (#46)
 
 Built 2026-12-08 ([design](design/view.html), the #46 line): when EDGEmat's `renderMaterials` gives a material `clearcoat` above 0, REDcode's mesh, sector and animation views draw it with a lacquer over the paint (three's physical material), only where `clearcoatMap` is white. Checked by a script the same day, 7 of 7: a material without a coat stays standard; one with `clearcoat` 1, a map and roughness 0.05 gets all three; a coat above 1 is held at 1 and its roughness is 0.03 when left out; glass keeps its see-through with a coat.

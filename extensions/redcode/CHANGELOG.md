@@ -85,6 +85,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A blend placed where two animation blocks meet on the timeline now smooths the join. Before, the cut showed through it.
 - A block's name on the timeline stays inside the block and shortens to fit, instead of running over the blocks beside it.
 - The sector view comes back where you left it after a window reload: the camera, the selected things and **Materials**. Before, it started on the whole sector with nothing selected.
+- **View in 3D** in the sector view (it was **Open Mesh**) opens the picked thing's mesh on the appearance it has in the sector. Before, it always opened on the mesh's first one.
 - A mesh's 3D tab comes back on the appearance it showed after a window reload. Before, it went back to the mesh's first one.
 - A tree opened with **To Tab** comes back on its file after a window reload, instead of an empty tab.
 - On the Animation Timeline, grabbing a bone near the clip's end no longer makes the clip longer: the new move and its blend are fitted inside it.

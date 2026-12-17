@@ -8,7 +8,7 @@ Draft 0.2, 2026-11-21, agreed with the owner the same day (all four recommendati
 
 ## What there is today
 
-- **One pick:** a left click picks one thing, and the line under the view names it, with **Show in Tree**, **Open Mesh**, **Open in EDGEmat** and **Add Mesh to Project**. **Materials** draws it with its own materials.
+- **One pick:** a left click picks one thing, and the line under the view names it, with **Show in Tree**, **View in 3D** (Open Mesh until 2026-12-17), **Open in EDGEmat** and **Add Mesh to Project**. **Materials** draws it with its own materials.
 - **The package** already highlights many ids at once (`highlight(ids)`), hides or ghosts many (`setHidden`), and has `toCanvas` and `rayFrom` for a box. Each placement and marker has a world box, so "what is inside" is a test of boxes, quick for the 9,000 copies of a busy sector.
 - **EDGEbuilder's in-game viewport** selects with a click, Ctrl+click to add, and Shift+drag for a box on the screen. The sector view's camera follows its mapping (the [camera](sector-view.html#part-3-the-camera-2026-11-21)), so selection should too.
 

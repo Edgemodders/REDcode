@@ -73,7 +73,7 @@ Each step with a hand test in the game, together with EDGEbuilder's matching ste
 - **The cursor while looking:** the right button turned the camera but left the cursor free, so it wandered out of the window onto the desktop. Fixed the same day: the look takes the pointer lock (`page.ts` in `@edgemodders/world-view`); whether VS Code's webview grants it is unverified, and without it the look works as before.
 - **Show in Game's camera:** EDGEbuilder's `focus` leaves a fixed camera near the thing; with EDGEbuilder's own free camera turned on, the camera can move. Whether `focus` should land in the free camera is EDGEbuilder's to say: asked in its repo.
 - **V's view in the sector view** (asked, not designed): a button that puts the sector view's camera where V's camera is and looking the same way. The `redcode` package's `place` gives V's place and facing today (no pitch, no eye height); the first person camera's own place is TL9's question in `animation-timeline.md`.
-- **A look at one thing** (asked, not designed): an eye button on each row of the Selections list that shows that thing alone in a large 3D popup, with a switch for its materials. Today **Open Mesh** opens the mesh in its own tab.
+- **A look at one thing** (asked, not designed): an eye button on each row of the Selections list that shows that thing alone in a large 3D popup, with a switch for its materials. Today **View in 3D** (until 2026-12-17 **Open Mesh**) opens the mesh in its own tab, on the thing's appearance.
 
 ## Old sector copies
 

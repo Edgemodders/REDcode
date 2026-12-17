@@ -354,7 +354,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   // The Links row (docs/design/sector-layers.md, part 3): what the picked thing is made of and where else it stands.
   const linksRow = el("div", "sectorlinks");
   linksRow.hidden = true;
-  const openMesh = button("Open Mesh", "Open the mesh in REDcode's mesh view");
+  const openMesh = button("View in 3D", "Open this thing's mesh on its own in the 3D view, on the appearance it has here");
   const toEdgemat = button("Open in EDGEmat", "Put the mesh on EDGEmat's Desk at this node's appearance, to choose or make another material");
   const addMesh = button("Add Mesh to Project", "Copy the mesh into the project. A change to it shows everywhere the game uses this mesh, not only here");
   const meshButtons = [openMesh, toEdgemat, addMesh];
@@ -1332,7 +1332,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       select(keep, id);
     });
     if (what && source.action) {
-      rowButton(Icons.mesh, "Open Mesh: the mesh in REDcode's mesh view", () => runAction("openMesh", what));
+      rowButton(Icons.mesh, "View in 3D: its mesh on its own, on the appearance it has here", () => runAction("openMesh", what));
       rowButton(Icons.material, "Open in EDGEmat: the mesh on EDGEmat's Desk at this node's appearance", () => runAction("openInEdgemat", what));
       rowButton(Icons.add, "Add Mesh to Project: a change to it shows everywhere the game uses this mesh", () => runAction("addMesh", what));
     }

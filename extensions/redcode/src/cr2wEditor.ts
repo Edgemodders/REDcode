@@ -1848,6 +1848,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 break;
               }
               case "openMesh":
+                // View in 3D: on the appearance the thing has in the sector, in a tab already open too.
+                if (m.appearance) this.showMeshAppearance(inProject ? vscode.Uri.file(loose!) : gameUri(mesh), m.appearance);
                 if (inProject) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(loose!), cr2wViewTypeFor(mesh));
                 else await this.openGameFile(mesh);
                 break;
