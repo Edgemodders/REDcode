@@ -2660,6 +2660,8 @@ Before (corrected 2026-12-17): the game closed, and in a terminal in the REDcode
 | Q3 | Ask again and answer **Yes** | The game starts windowed (`started: true`) |
 | Q4 | Ask whether the game is ready; then ask it to stop the game | `game_status` runs with no question. `game_stop` asks first; on **Yes** the game closes and your own window mode and size are put back |
 
+**Q1 to Q4 pass, the owner, 2026-12-17** (Claude Code 2.1.347, redcode-mcp 0.8.0 from the checkout, game 2.51): every step as expected.
+
 ### Tool annotations (#49)
 
 Built 2026-12-10 (redcode-mcp Unreleased), for EDGEchat's Codex version: every tool carries MCP annotations (`annotationsOf` in `packages/redcode-mcp/src/server.ts`). Codex runs a tool without asking when it is `readOnlyHint: true`, or `destructiveHint: false` and `openWorldHint: false`.
