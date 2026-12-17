@@ -2817,6 +2817,8 @@ Changed 2026-12-17 (the owner asked for such a button on the picked thing): it w
 | VD1 | **Opens Test: Open a Material Test**, **Dumpster with graffiti in its sector**, then **View in 3D** on the line under the view | `medium_dumpster_a.mesh` opens on `appearance_4`, with its graffiti |
 | VD2 | With that tab open, pick `default` in its list, go back to the sector and press **View in 3D** on the dumpster's row in **Selections** | The same tab comes to the front, on `appearance_4` again |
 
+**VD1 and VD2 pass, EDGEweb by script, 2026-12-17** (7ad6454): the dumpster opened on `appearance_4`, and from its row the same tab came back to it from `default`, with no new tab.
+
 ## Car paint's clear coat (#46)
 
 Built 2026-12-08 ([design](design/view.html), the #46 line): when EDGEmat's `renderMaterials` gives a material `clearcoat` above 0, REDcode's mesh, sector and animation views draw it with a lacquer over the paint (three's physical material), only where `clearcoatMap` is white. Checked by a script the same day, 7 of 7: a material without a coat stays standard; one with `clearcoat` 1, a map and roughness 0.05 gets all three; a coat above 1 is held at 1 and its roughness is 0.03 when left out; glass keeps its see-through with a coat.
@@ -2980,7 +2982,7 @@ Set-up:
 | PF4 | Open `v_sport2_quadra_type66__ext01_body_01.mesh` and pick `urban_satin_black` in the bar | Black with soft, not mirror-like, reflections |
 | PF5 | Look: PF1 beside the owner's two pictures | Yes or no: is it still "exactly like the game", the stripes too? |
 
-**PF5 passes, the owner, 2026-12-17:** the purple stripes match the game too. PF1 to PF4 not run yet, for a script.
+**PF5 passes, the owner, 2026-12-17:** the purple stripes match the game too. **PF1 to PF4 pass, EDGEweb by script, the same day** (7ad6454, REDbridge 0.24.0, EDGEmat 0f4fabf, a fresh profile and workspace): Outdoors by itself on the Avenger, the Room pick kept after closing the tab, the sneakers in Room, satin black with a broad soft sheen. The picks were made by setting the list's value, not by clicking it open. Seen: pale ragged patches inside the satin black look's trunk and cabin, for EDGEmat (its #29).
 
 REDcode's sun is not the game's: match the angle, not the light. Under **Fixed light** the band of the coat follows the camera, so turn until it crosses the same panel as in the game's picture.
 
