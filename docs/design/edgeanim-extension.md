@@ -4,104 +4,119 @@ title: EDGEanim, an extension of its own
 
 # EDGEanim, an extension of its own
 
-Agreed 2026-12-15 (the owner, with all six [recommendations](#decisions)). Nothing here is built. Work starts after REDcode 0.10.19 is out and RC25 and RC26 are finished.
+Draft 2, 2026-12-16, for the owner to read. Nothing here is built. Work starts after REDcode 0.10.19 is out.
 
-Asked by the owner on 2026-12-15: the animator is an important tool of the platform, and it should be easier to see and to reach. Today it lives inside REDcode. A modder finds it only by opening an `.anims` file or by running a command, so nobody comes across it by browsing.
+**The proposal:** a small VS Code extension, EDGEanim, with its own icon, Desk, Project, Library and Game Animations views, and store page. The animation editor stays in REDcode, unchanged. EDGEanim's views start the work and open that editor.
 
-**The proposal:** the animator moves out of REDcode into its own VS Code extension, EDGEanim, with its own store page, icon, sidebar and version. REDcode keeps a simple clip player. The two tabs work as a pair.
+**Why:** the owner asked on 2026-12-15 for the animator to be easier to see and reach. Today a modder finds it only by opening an `.anims` file or running a command. The main need is a clear place to make a new animation from a description.
 
-The animator's features are described in [Animation Timeline](animation-timeline.html), [Animation Editor](animation-editor.html) and [Animation Tools](animation-tools.html). This page only moves them.
+**What changed from draft 1** (agreed 2026-12-15): draft 1 moved the whole animator out of REDcode, and left REDcode a simple player. The owner asked on 2026-12-16 whether the editor had to move at all. It does not: the icon, the views and the store page need none of its code. So about 8,000 lines stay where they are and keep the tests they have passed.
 
-## Why it can move
-
-Read from the code on 2026-12-15:
-
-| Part | Size | How tied to REDcode |
-|---|---|---|
-| The engine, `packages/anim-core` | about 4,000 lines | Already separate. The in-game pack and redcode-mcp use it too |
-| The page: 3D view, timeline, Edit tab | about 6,900 lines | One way in, `mountAnimations(container, source)`. Outside `anim-core` it uses three small shared files: the 3D stage, the viewer controls and the material shader |
-| The VS Code side | about 1,900 lines, and 22 message handlers in `src/cr2wEditor.ts` | Most handlers go to one object, `animMaker`. The rest need REDbridge, the file's path and the body meshes |
-
-A made clip keeps its steps in its own record and has its own undo, so editing does not depend on REDcode's file editor.
+The editor's features are described in [Animation Timeline](animation-timeline.html), [Animation Editor](animation-editor.html) and [Animation Tools](animation-tools.html).
 
 ## What a modder sees
 
-**The EDGEanim icon** in the activity bar, with two views:
+The first animation takes four steps: click the EDGEanim icon, describe the animation, press **Make**, and edit the clip in the tab that opens.
 
-| View | Holds |
+### Desk
+
+The Desk is where work starts and where it continues.
+
+**New animation**, at the top:
+
+| Field | Choices |
 |---|---|
-| **Start** | New from Words, New from a Game Clip, New from a GLB, Find Workspots, and the wiki |
-| **My Clips** | The open project's made clips. Each has its exit clip and its loop or hold under it, and says when it has changes not applied |
+| **Describe it** | A text box, such as "leans on a counter and waves someone over" |
+| **For** | Man, Woman, V (man) or V (woman). It remembers the last one |
+| **Length** | 5 seconds to begin with |
+| **More** | In place, upper body only, the model, and the clip's name |
+| **Make** | Makes the clip in the open project and opens it in the animation editor |
+| **Or start from** | **A GLB File** or **A Game Clip** (opens the Game Animations view) |
 
-My Clips' right-click menu has what the animator already does: open, Make Exit Clip, Add to Library, Edit in Blender, Show Tree, and Pack and Play.
+Two things can be missing the first time. The Desk then shows the button that fixes it, in place of **Make**:
 
-**The EDGEanim tab** is today's animation view, whole: the 3D view with bodies, root motion and light, the Timeline, the Edit, Bones and Make tabs, Eyes and Shot, props, synced sets and workspots.
-
-**In REDcode**, an `.anims` file still opens, with two views: the Tree, and a simple player (a clip list, a body, root motion, play and speed). The player has an **Open in EDGEanim** button.
-
-## The two tabs as a pair
-
-The owner's idea, 2026-12-15: the buttons open the other tab, and a modder may keep the tree on one monitor and the clip on the other. It follows the sector editor's **To Tab**.
-
-| From | Button | Opens |
-|---|---|---|
-| EDGEanim's tab | **Tree** | The file in REDcode's own editor, on its Tree, beside this tab |
-| REDcode's tab | **Open in EDGEanim** | The same file in EDGEanim, on the clip selected in the tree |
-
-REDcode's tab is a normal editor, so saving, undo and moving it into its own window work as they do for any file.
-
-**They follow each other.** A clip picked in EDGEanim is selected in the tree. A clip picked in the tree plays in EDGEanim. Only a pick of another clip is passed on, so moving around inside one clip's tree leaves the 3D view alone, as in the sector editor.
-
-**Unsaved changes.** Apply rewrites the `.anims` file, so it must not run over edits waiting in the tree:
-- When the tree has unsaved edits, Apply first asks: **Save Them**, **Discard Them** or **Cancel**.
-- After an Apply, the tree reads the file again and stays on the same clip.
-- When the tree is saved, EDGEanim reads the file again. Saving a made clip's file from the tree changes the game file but not the clip's steps, so EDGEanim says the next Apply will write over it.
-
-## What moves, and what stays
-
-| Moves to EDGEanim | Stays in REDcode |
+| Missing | Button |
 |---|---|
-| The Timeline, Edit, Bones and Make tabs, Eyes, Shot and props | The Tree and Properties for `.anims` and `.workspot` |
-| Synced sets and workspots ([decision 3](#decisions)) | The simple player |
-| Exit clips, hand poses, copy and paste across clips | The Lip Sync tab, with its links each way ([decision 6](#decisions)) |
-| Generate from Words, Add a Clip from GLB, Replace a Game Clip, Find Workspots | REDbridge, the project, packing, Pack and Play, Edit in Blender and the keys, which EDGEanim uses through REDcode's API |
+| An open project | **New Project** and **Open Project**, both REDcode's |
+| The Uthana key | **Add Key**. It is saved in REDcode's shared keys, and the Desk asks once whether EDGEanim may use it |
 
-Nothing changes for:
-- **The in-game pack** (`packs/edgeanim`). It reads the open project from REDcode's state file, as today.
-- **redcode-mcp.** Its `anim_*` tools work on `anim-core` and the project's files.
-- **Clips already made.** Their records and files stay where they are, and changes not applied yet are kept in the record.
+**On the Desk**, below: the clip open in the animation editor, or the last one that was.
+- Its name, who it is for and its length.
+- Whether it has changes not applied yet.
+- Its exit clip, when it has one.
+- Buttons: **Edit** (back to its tab), **Edit in Blender**, **Add to Library** and **Pack and Play**.
+
+Apply, Undo, Exit Clip and the rest of the editing stay in the editor, so nothing has two homes.
+
+### Project
+
+The clips made in the open project, newest first. Each has its exit clip under it, and a mark when it has changes not applied. A click opens the clip in the editor. The right-click menu has Edit in Blender, Add to Library, Show in REDcode's Project view, and Reveal in File Explorer.
+
+### Library
+
+The animations in the shared EDGE Library, by its folders. **Add to Project** puts one in the open project as a made clip, and a click on that clip then opens it in the editor. REDcode's own Library view still lists them too: each tool keeps its own view of the one Library.
+
+### Game Animations
+
+A search box over the game's own clips by words, as the timeline has today, with the person's rig chosen in **For**. Each result has:
+
+| Button | Does |
+|---|---|
+| **Play** | Opens the game's clip in the animation editor, read-only |
+| **New Clip from This** | Makes a new clip in the project with the game's clip on its timeline, ready to change |
+
+The first search asks to read the game's clip names, which takes about two minutes, once per game update. The timeline's search uses the same list, so it is read once for both.
+
+Browsing the game's files by folder stays in REDcode's Game Assets.
+
+## What stays in REDcode
+
+Everything it has today:
+- The animation view for `.anims` and `.workspot`, with the Timeline, Edit, Bones and Make tabs, Eyes, Shot, props, sets and workspots.
+- The commands for making clips, and Find Workspots.
+- Lip Sync.
+- The making itself, the shared keys, packing, and Edit in Blender.
+
+So a modder with only REDcode has the whole animator, as in 0.10.18 and 0.10.19. EDGEanim adds the icon, the four views and the workspace.
+
+The in-game pack (`packs/edgeanim`), redcode-mcp's `anim_*` tools, and EDGEdirector's calls are not touched.
 
 ## How it is put together
 
 | Piece | Where | What |
 |---|---|---|
-| `packages/anim-view` (new) | This repo | The page, and the code that reads `.anims`, sets and workspots through REDbridge. Both extensions use it. REDcode leaves the editing parts out, which the page already allows |
-| `extensions/edgeanim` (new) | This repo ([decision 2](#decisions)) | The tab, the sidebar, the commands and the making of clips |
-| `extensions/redcode` | This repo | The player over `anim-view`, the buttons, and the API below |
+| `extensions/edgeanim` (new) | This repo | The icon, the four views, and the messages to REDcode |
+| `packages/anim-core` | This repo, as it is | EDGEanim bundles its readers for made clips and their records |
+| `src/library.ts` | `extensions/redcode`, as it is | EDGEanim bundles it for the Library view, as redcode-mcp does |
+| `extensions/redcode` | This repo | Three additions to its API, below |
 
-- **REDcode comes with it.** EDGEanim names REDcode in `extensionDependencies`, so VS Code installs REDcode with it and starts it first. One REDbridge serves both, the one REDcode runs.
-- **The tab is a custom editor** for `*.anims` and `*.workspot`, offered under Open With. VS Code then brings it back after a window reload. It is a read-only editor for VS Code, since Apply does the writing and the animator has its own undo.
-- **The API key** for making a clip from words comes from REDcode's shared keys. EDGEanim asks once, in its own name.
+- **REDcode comes with it.** EDGEanim names REDcode in `extensionDependencies`, so VS Code installs REDcode with it and starts it first. One REDbridge serves both.
+- **Each feature asks whether REDcode has it.** With an older REDcode, the Desk says which version is needed, with a button to update.
 
-**REDcode's API** stays version 1. What exists and what is added:
-
-| Call | State |
+| REDcode's API | State |
 |---|---|
-| `bridge`, `keys`, `project`, `pack`, `packAndPlay`, `importFile`, `editInBlender`, `openLipSync` | There today, used as they are |
-| `openFile(target, node)` | There today. It needs a way to ask for the Tree and not the player |
-| `openAnimation`, `generateAnimation` | Keep their shape and pass the work to EDGEanim. EDGEdirector calls `openAnimation`, and needs no change. Without EDGEanim, `openAnimation` opens the player, and `generateAnimation` answers that EDGEanim is needed |
-| A selection event, for a file open in REDcode | **New** |
-| A call that settles a file's unsaved edits (asks, then answers whether to go on) and one that reads it again | **New** |
+| `generateAnimation` (makes a clip from words, asks about the key, opens the clip) | There today |
+| `openAnimation`, `project`, `onDidChangeProject`, `keys`, `packAndPlay`, `editInBlender`, `revealInProject` | There today |
+| A search over the game's clips, with the question before the first read | **New call** over the code the timeline uses |
+| Making a clip from a GLB or from a game clip | **New call** over the code the Make panel and Make for V use |
+| An event for the clip shown in the animation view, and for one that was applied | **New** |
 
-**Commands.** The three Animation commands and Find Workspots become EDGEanim's. REDcode keeps the old ids hidden and passes them on, so key bindings still work.
+## Tools over REDcode's editors
 
-## For people who have REDcode now
+EDGEanim is the first tool that is only views and a workspace on top of one of REDcode's editors. The owner (2026-12-16) expects later tools to do the same, or to add their own parts to REDcode's base editors. There are four ways a file type can be covered:
 
-REDcode 0.10.18 already has the timeline, so an update must not seem to take it away.
+| Way | Example |
+|---|---|
+| REDcode's own view or editor | Every file type. The mesh view, the audio player, the tree |
+| A tool adds views and a workspace over REDcode's editor | EDGEanim over the animation view |
+| A tool adds its own parts inside REDcode's editor | EDGEbuilder's scenes in the [sector view](sector-plugins.html) (agreed, not built) |
+| A tool has its own editor | EDGEmat's setup editor |
 
-- Both are released on the same day, EDGEanim first.
-- When someone opens a made clip in the new REDcode without EDGEanim, REDcode says: "The animator is now its own extension, EDGEanim. Your clips are unchanged." with **Install EDGEanim**.
-- The changelog, the store page and the wiki say the same.
+What guides the choice:
+- **REDcode always has a view into a file type,** simple or advanced, with no other tool installed.
+- **A modder installs only what they use.** A tool that is not installed costs nothing and leaves no dead buttons in REDcode.
+- **One extension that does everything has its problems, and so does a tool for every feature.** A tool earns its own extension when it has a place to start, work that goes on over days, and people who would want it without the rest, or the rest without it.
+- **The lines may move with use.** Keeping the editor's code in one place, reached by calls, makes a later move cheaper in either direction.
 
 ## Names and stores
 
@@ -120,53 +135,48 @@ EDGEkit builds in the EDGE extensions, so it needs a request to include this one
 
 | Stage | Delivers | The modder sees |
 |---|---|---|
-| **X1** | `packages/anim-view`, taken out of REDcode | Nothing new: REDcode works as before |
-| **X2** | The EDGEanim extension: its tab, Start, My Clips and commands | EDGEanim beside REDcode, both complete |
-| **X3** | The pair: following each other, and unsaved changes | The tree and the clip in two tabs |
-| **X4** | REDcode keeps only the player, and passes the old calls on | The animator in one place |
-| **X5** | Store page, icon, README, changelog, release choice, wiki pages, the EDGEkit request, the dashboard | EDGEanim on the stores |
+| **E1** | The extension with Desk and Project, and REDcode's event for the open clip | Icon, describe, Make, edit; and made clips one click away |
+| **E2** | Library and Game Animations, and REDcode's two new calls | Every way to start: words, a GLB, the Library, the game |
+| **E3** | Store page, icon, README, changelog, release choice, wiki pages, the EDGEkit request, the dashboard | EDGEanim on the stores |
 
-Every stage leaves both extensions working, so the work can stop between any two. REDcode loses nothing until X4.
+REDcode keeps working as it does today after every stage. E1 and E2 are about two hours of this session's time, an estimate. The tests come on top.
 
-X1 to X4 are about 2 to 4 hours of this session's time, an estimate from the code read above. The tests come on top.
+It is released with the REDcode version after 0.10.19, which has the new calls.
 
 ## Tests
 
-By script (EDGEweb's session), on a copy of PhoneProbe:
+By script (EDGEweb's session), on a copy of PhoneProbe. Making from words costs credit, so the script uses the GLB and game clip starts, and stops before **Make** on words:
 
 | # | Checks |
 |---|---|
-| EA1 | With both installed: the icon, Start, and My Clips listing the project's clips with their exits and holds |
-| EA2 | Open a made clip: timeline, a move, Apply, Undo, Redo, and the same set file as REDcode writes today |
-| EA3 | Make Exit Clip, Add a Clip from GLB, Replace a Game Clip, Find Workspots and a workspot played through |
-| EA4 | The pair: a pick in each tab followed by the other, and each tab moved to its own window |
-| EA5 | Unsaved edits in the tree, then Apply: Save Them, Discard Them and Cancel each do what they say |
-| EA6 | A window reload brings back both tabs on their file |
-| EA7 | REDcode without EDGEanim: the player, the message for a made clip, and the hidden command ids |
-| EA8 | EDGEdirector's `openAnimation` call |
+| EA1 | The icon and the four views. With no project and no key, the Desk shows the buttons that fix it |
+| EA2 | New Clip from This, and A GLB File: each makes a clip, opens it in the editor, and shows it on the Desk and in Project |
+| EA3 | A change in the timeline shows as not applied on the Desk and in Project, and goes after Apply |
+| EA4 | Add to Library from the Desk, then Add to Project in another project |
+| EA5 | Game Animations: the first read and its Cancel, a search, Play |
+| EA6 | REDcode without EDGEanim: the animation view as in 0.10.19, and no trace of EDGEanim |
+| EA7 | EDGEanim with REDcode 0.10.19: it says which version it needs |
 
 By the owner:
 
 | # | Checks |
 |---|---|
-| EA9 | Look: is EDGEanim easy to find, and does the sidebar lead where you would start? |
-| EA10 | A normal piece of work on the phone clip in EDGEanim, the tree on the second monitor |
-| EA11 | One clip played in the game through the pack |
+| EA8 | From the icon, make one animation from words and change it, with no help from the docs. Look: does the Desk lead where you would start? |
+| EA9 | Pack and Play from the Desk, and the clip played in the game through the pack |
 
 ## Not in this plan
 
-- **Play in Game from the tab.** Pack and Play swaps the clip into the running game, but the clip is started from the pack's window. Starting it from the tab needs a request to the pack, as Try in Game has for spoken lines. It is a good next step after X5.
-- **A repo of its own.** See decision 2.
+- **The tree and the clip in two tabs,** for two monitors (the owner's idea, 2026-12-15). It only needs REDcode's own editor, as the sector view's **To Tab** does, so it can be built there on its own.
+- **Play in Game from the Desk.** Pack and Play swaps the clip into the running game, but the clip is started from the pack's window. Starting it from the Desk needs a request to the pack, as Try in Game has for spoken lines. It is a good next step after E3.
 
 ## Decisions
 
-All six agreed by the owner on 2026-12-15, as recommended.
+The owner agreed on 2026-12-16 to the small extension, the four views and the editor staying in REDcode. These are the details to check while reading:
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | What opens when a modder clicks an `.anims` file in REDcode? | REDcode's player for the game's clips, and EDGEanim for clips made in the project, when it is installed. REDcode's rule is that every file can be looked at without another tool |
-| 2 | Does EDGEanim get its own repo? | Not now. `anim-core`, the pack and REDcode's player would each have to be published to be shared. A repo of its own can come later |
-| 3 | Do synced sets and workspots move? | Yes. They are about how people perform together, which is the animator's work. REDcode's Tree still shows a `.workspot`, and its player still plays each clip |
-| 4 | The name in the stores | EDGEanim for Cyberpunk 2077, as REDcode's name is made |
-| 5 | When | Start after REDcode 0.10.19 is out and RC25 and RC26 are finished, so those tests end on the code they began on. Release with the REDcode version after it |
-| 6 | Does Lip Sync move too? | Not now. It works on voices and lines as much as on clips, and it keeps its links both ways. Look at it again once EDGEanim has settled |
+| 1 | Does REDcode's Make panel stay, now that the Desk has one too? | Yes. It works on the open clip (make it again, replace it), and REDcode alone must be able to make a clip |
+| 2 | Does Game Animations also browse by folder? | No. REDcode's Game Assets does, and EDGEdirector's Animations view too. EDGEanim's is for finding a clip to start from |
+| 3 | What does the Desk show when nothing is open? | Only **New animation**, so a newcomer sees one thing to do |
+| 4 | Do Find Workspots and Make for V get a place in the views? | Not at first. They stay commands in REDcode. Look again after E2 |
+| 5 | Does EDGEanim get its own repo? | Not now. It shares `anim-core` with REDcode, the pack and redcode-mcp, which would all have to be published first |
