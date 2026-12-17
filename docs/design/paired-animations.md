@@ -4,7 +4,7 @@ title: Paired animations
 
 # Paired animations
 
-Draft 1, 2026-12-17, for the owner to read. Nothing here is built.
+Agreed with the owner on 2026-12-17, with all three recommendations. Next: P1, the handshake test. Nothing here is built yet.
 
 **The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
 
