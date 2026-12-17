@@ -175,7 +175,7 @@ const PatchOpSchema = z.object({
 // archives
 tool("bridge_info", "Bridge and game status: versions, game folder, archive and file counts.", {}, (_a, b) => b.info());
 
-tool("archive_search", "Search the game archives by file name or path substring. Returns matching game paths with sizes and the archive they live in.", {
+tool("archive_search", "Search the game archives by file name or path substring. Returns matching game paths with sizes and the archive they live in. total counts every match: when it is more than the items returned, the list is cut short, so narrow the query, or page through archive_list for a whole folder.", {
   query: z.string().describe("A substring of the game path, for example 'nokota' or 'base\\\\characters\\\\garment'."),
   limit: z.number().int().min(1).max(2000).default(200),
 }, (a, b) => b.search(a.query, a.limit));

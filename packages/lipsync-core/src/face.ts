@@ -194,8 +194,12 @@ export async function headOfRig(call: BridgeCall, rig: string): Promise<HeadPart
   // any folder with a skeleton, a setup and a skin mesh is a head.
   const folder = rig.slice(0, rig.lastIndexOf("\\") + 1);
   if (!folder) return undefined;
-  const found = (await call("archive.search", { query: folder, limit: 200 })) as { items?: { name: string }[] };
-  const names = (found?.items ?? []).map((i) => i.name).filter((n) => n.toLowerCase().startsWith(folder.toLowerCase()) && !n.slice(folder.length).includes("\\"));
+  // Its one level of the archive tree: a search stops at a limit. A project's own folder is not in the game.
+  const level = (await call("archive.tree", { path: folder.slice(0, -1) }).catch((e: unknown) => {
+    if (/is not a folder/i.test(e instanceof Error ? e.message : String(e))) return undefined;
+    throw e;
+  })) as { files?: { name: string }[] } | undefined;
+  const names = [...new Set((level?.files ?? []).map((i) => i.name))];
   const setup = names.find((n) => /\.facialsetup$/i.test(n));
   const seen = new Set<string>();
   const meshes: HeadParts["meshes"] = [];

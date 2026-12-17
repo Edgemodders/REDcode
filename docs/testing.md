@@ -2762,6 +2762,20 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 
 **G-R1 by script, 2026-12-04** (EDGEweb's session, eb80c2a, REDbridge 0.21.0, no EDGEmat): **as expected.** On `exterior_-6_4_0_2` #3589 with Materials on, the tubes and clips are plain grey, lighter and darker along their sides as the view turns, not black. The note: "Materials by REDcode (EDGEmat's renderer), approximate; 2 not rendered". The frame is a flat mid-grey panel, as in G6. That is the bundled edgemat-core 0.3.2's drawing of a world multilayered material (flat grey, known since M1), so it counts as its rendered colours. Nothing marked passed: the look is the owner's.
 
+## Searches that stop at a limit
+
+2026-12-17, after EDGEquest's warning through EDGEweb: REDbridge's `archive.search` answers at most 5,000 files, with `total` for all of them. Every use in REDcode was checked.
+- **Say so already:** Search game files, Open Game File, the TweakDB lists and the Game Assets filter. The clip index, the workspot list and the record lists read page by page to the end.
+- **Did not check:** synced sets (the other `.anims` files of a folder, limit 2,000) and Lip Sync's head of a rig (limit 200). Measured over the game's 592,108 files: 0 of 4,909 animation folders are past the limit, and the one character folder past it (Songbird's, 204) lost nothing. So no game file was missed.
+- **Changed:** both read the folder's one level with `archive.tree`, which has no limit. The game keeps some files in two archives and the tree lists both, so each path is kept once. A script found the same files both ways in 79 of 79 folders, and `check-face.mjs` passes.
+- **Also fixed:** the Game Assets filter said "No game file matches" when the search was cut short before a match. Not run in VS Code.
+
+| # | Do | Expected |
+|---|---|---|
+| SL1 | Game Assets, **Filter**: `base*zzzz` | "The search stopped before it found a file matching…", not "No game file matches" |
+| SL2 | **Filter**: `*.scene` | 5,000 files, and the line says not all: the search stopped early |
+| SL3 | The Trauma Team's landing as a synced set (Opens Test's animation set) | Its members each once, as before |
+
 ## The sector view comes back after a window reload
 
 Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector view keeps its camera, its selection (up to 500 things) and **Materials**, and comes back to them. Checked in a browser harness the same day (the camera to the millimetre, the sign still selected, an asked-for selection wins). **Not run:** in VS Code. SP1 is G-R2 above. Set-up: launch config **Run REDcode with Opens Test and EDGEmat (no other extensions)**. No game.

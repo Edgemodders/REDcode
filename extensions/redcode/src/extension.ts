@@ -1485,8 +1485,10 @@ async function applyFilter(which: "assets" | "project" | "tweakdb", pattern: str
       if (filterPatterns.assets !== pattern.trim()) return; // a newer keystroke won
       view.message = r
         ? r.files.length === 0
-          ? `No game file matches "${r.filter.pattern}".`
-          : `Filter "${r.filter.pattern}": ${r.files.length.toLocaleString()} file${r.files.length === 1 ? "" : "s"}${r.total > r.files.length ? ` (the search stopped at ${r.total.toLocaleString()} hits; a narrower pattern finds the rest)` : ""}`
+          ? r.total > 0
+            ? `The search stopped before it found a file matching "${r.filter.pattern}". Give it more letters in a row.`
+            : `No game file matches "${r.filter.pattern}".`
+          : `Filter "${r.filter.pattern}": ${r.files.length.toLocaleString()} file${r.files.length === 1 ? "" : "s"}${r.total > r.files.length ? ` (not all: the search stopped early, with ${r.total.toLocaleString()} to look through; a narrower pattern finds the rest)` : ""}`
         : undefined;
     } else {
       const r = explorer.setFilter(pattern);

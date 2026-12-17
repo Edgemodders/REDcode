@@ -290,16 +290,18 @@ function noMethod(e: unknown): boolean {
   return (e as { code?: unknown })?.code === -32601 || /method not found/i.test(message);
 }
 
-/** The .anims files directly in a game folder, by REDbridge's archive search. */
+/** The .anims files directly in an .anims file's game folder (its one level of the archive tree: a search stops at a limit). */
 export async function siblingAnims(bridge: BridgeClient, gamePath: string): Promise<string[]> {
   const cut = gamePath.lastIndexOf("\\");
   const folder = cut >= 0 ? gamePath.slice(0, cut + 1) : "";
   if (!folder) return [gamePath];
-  const found = await bridge.search(folder, 2000);
-  const lower = folder.toLowerCase();
-  const out = found.items
-    .map((i) => i.name)
-    .filter((n) => n.toLowerCase().startsWith(lower) && !n.slice(folder.length).includes("\\") && n.toLowerCase().endsWith(".anims"));
+  const level = await bridge.tree(folder.slice(0, -1)).catch((e: unknown) => {
+    // A project's own folder: the game has none by that name.
+    if (/is not a folder/i.test(e instanceof Error ? e.message : String(e))) return undefined;
+    throw e;
+  });
+  // Once each: the game keeps some files in two archives, and the tree lists both.
+  const out = [...new Set((level?.files ?? []).map((i) => i.name))].filter((n) => n.toLowerCase().endsWith(".anims"));
   if (!out.some((n) => n.toLowerCase() === gamePath.toLowerCase())) out.push(gamePath);
   return out;
 }
