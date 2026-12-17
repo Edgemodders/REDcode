@@ -14,7 +14,8 @@ import * as anim from '../../../packages/anim-core/src/index';
 import { findProject } from '../../../extensions/redcode/src/project';
 import { packProject } from '../../../extensions/redcode/src/pack';
 
-const Version = '0.1.0';
+// From pack.json, by build.mjs.
+const Version = PACK_VERSION;
 
 /** The characters to start with: NPC records on the rigs anim-core makes clips for. */
 const Characters = [

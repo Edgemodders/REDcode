@@ -25,6 +25,7 @@ for (const app of pack.apps) {
     format: "esm",
     target: "node20",
     external: ["rednode"],
+    define: { PACK_VERSION: JSON.stringify(pack.version) },
     legalComments: "inline",
     logLevel: "warning",
     banner: { js: `// ${manifest.name} ${manifest.version}, built from REDcode's packs/${pack.id} (MIT). https://github.com/Edgemodders/REDcode` },
