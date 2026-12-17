@@ -2,7 +2,9 @@
 
 The source of EDGEanim's own Nexus Mods page, beside REDcode's (`nexus/` at the repo root), as EDGEbuilder keeps Remove Doors'. EDGEanim is a REDnode app in this repo (`packs/edgeanim/`, its own version in `pack.json`), released with the release workflow's **EDGEanim** choice: its own GitHub release (tag `edgeanim-v<version>`) and, with **Update Nexus Mods**, its zip, changelog and this description on the page (`npm run release:edgeanim:nexus`).
 
-**The page is https://www.nexusmods.com/cyberpunk2077/mods/40375**, made by the owner on 2026-12-02 (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/edgeanim/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
+**The page is removed (seen 2026-12-17):** the Nexus API answers "This mod has been removed by staff" for 40375. When and why is not known here; the owner can see Nexus's notice. Nothing goes to Nexus for the pack until that is settled.
+
+**The page was https://www.nexusmods.com/cyberpunk2077/mods/40375**, made by the owner on 2026-12-02 (`node ../EDGErepo/tools/nexus/nexus.mjs pull packs/edgeanim/nexus`, which records the mod id). The owner edits it on Nexus too (the video and images came that way), so pull and merge before each release.
 
 **No AI service by name on Nexus (2026-12-02):** Nexus Mods took the first page, 39316, down the day EDGEanim 0.1.0 was released there, because the description named Uthana and linked it, which Nexus counts as an advertisement. On the page, its form fields, the file's description, the Nexus changelog and the images, say "an AI text-to-motion service" and link the wiki's EDGEanim page, which names it. The app itself and the GitHub docs still name it.
 
