@@ -4,7 +4,7 @@ title: Paired animations
 
 # Paired animations
 
-Agreed with the owner on 2026-12-17, with all three recommendations. Next: P1, the handshake test. Nothing here is built yet.
+Agreed with the owner on 2026-12-17, with all three recommendations. P2's test script is built and waits for the game ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). P1 follows it, since P2 shows which way to build the handshake.
 
 **The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
 
@@ -62,6 +62,15 @@ V's finisher states in the game's scripts are a leap to the target, the attack a
 
 So the game never puts a strike in a workspot. It uses workspots only where two bodies must touch.
 
+### How the game's scripts start a pair
+
+Read in the game's decompiled scripts.
+
+- **A finisher starts with three lines:** `CreateEffectStatic(n"playFinisher", <entry>, V)`, the target set on it, and `Run()`. Knocking out or killing is separate: the entry's effector (`Effectors.PlayerFistsFinisher` is `Unconscious`) and the script's own `MarkForDeath`. So an entry of ours with no effector should do no harm (**unverified**).
+- **A weapon's tag can name its entry.** The game goes through the weapon's tags, and the first that is an entry's name is the finisher it plays. A mod's weapon could have its own finisher that way.
+- **The body dumping takedowns pair three:** V, the NPC and the container, with `PlayInDevice` and `PlayNpcInWorkspot` given the same sync name and slide time.
+- **The slide** is 0.8 s for a finisher or takedown picked from its prompt, and 0.3 s for one that starts by itself.
+
 ## What to build from that
 
 1. **A strike** is an NPC action or a V attack record, with a clip of our own in place of the game's. **Unverified:** how to give V or an NPC a new melee clip without replacing the game's. This needs its own probe.
@@ -101,12 +110,12 @@ Later: the partner track (`syncTrajectory`) in both clips, if the finisher route
 | **P2 A finisher on demand** | The same mod starts one of the game's own fist finishers | Whether script can start the game's route outside a fight |
 | **P3 A finisher of ours** | P2 with our own entry and clips, and no damage | Whether that route is open to mods |
 | **P4 Three in a row** | Three pairs, each picked by a rule as the last one ends | Whether it holds up in a fight |
-| **P5 The choice** | A real dialog choice, **Handshake**, on the NPC | How script adds one (not looked into yet) |
+| **P5 The choice** | A real dialog choice, **Handshake**, on the NPC | Part of P1 if it goes in easily: the EDGEspace jack-in spike (`JackInSpike.reds`) already puts a choice of its own in the game's dialog list from native script |
 
-P1 and P2 do not depend on each other. P3 follows P2.
+P2 goes first, since it is the smaller and decides how P1 starts its pair. P3 follows P2.
 
 ## Decisions for the owner
 
 1. **Where it lives:** EDGEanim makes the pair as plain game files, native script plays it, and any tool or mod uses it. Recommended.
 2. **Who moves:** the NPC slides and V stands still, as in the game's finishers. Recommended for handshakes and fights.
-3. **Order:** P1 and P2 first, before any of the pair mode is built. Recommended, since P2 decides how fights are played.
+3. **Order:** P2 and P1 first, before any of the pair mode is built. Recommended, since P2 decides how fights are played.

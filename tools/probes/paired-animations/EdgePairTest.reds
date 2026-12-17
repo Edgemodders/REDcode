@@ -1,0 +1,146 @@
+// P2, a finisher on demand (docs/design/paired-animations.md): starts one of the game's own finishers, V and an NPC in a
+// pair of workspots, from script and outside a fight. Look at an NPC within 4 m and press:
+//   F7  the fists finisher (the game's entry knocks the NPC out)
+//   F8  the strong arms finisher
+// It logs, in red4ext/logs (mod name EdgePairTest): the frames until each is in the workspot, how far each was moved, how
+// far apart they stand, and when each is let go. It leaves out what the game's own finisher does around the pair: no
+// leap, no fake hit, no mark for death. A test: take it out of r6/scripts afterwards. Needs Codeware, for the keys.
+module EdgePairTest
+
+public class PairTestSystem extends ScriptableSystem {
+  private let m_target: wref<NPCPuppet>;
+  private let m_frames: Int32;
+  private let m_start: Float;
+  private let m_v: Vector4;
+  private let m_npc: Vector4;
+  private let m_vIn: Bool;
+  private let m_npcIn: Bool;
+  private let m_vOut: Bool;
+  private let m_npcOut: Bool;
+  private let m_running: Bool;
+
+  private func OnAttach() -> Void {
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKeyInput");
+  }
+
+  private cb func OnKeyInput(evt: ref<KeyInputEvent>) -> Void {
+    if NotEquals(evt.GetAction(), EInputAction.IACT_Press) {
+      return;
+    }
+    if Equals(evt.GetKey(), EInputKey.IK_F7) {
+      this.Play(n"Wea_Fists");
+    }
+    if Equals(evt.GetKey(), EInputKey.IK_F8) {
+      this.Play(n"Cyb_StrongArms");
+    }
+  }
+
+  private func Say(text: String) -> Void {
+    ModLog(n"EdgePairTest", text);
+  }
+
+  private func Now() -> Float {
+    return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+  }
+
+  private func Play(entry: CName) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    if !IsDefined(player) || this.m_running {
+      return;
+    }
+    let target: ref<NPCPuppet> = GameInstance.GetTargetingSystem(game).GetLookAtObject(player, false, false) as NPCPuppet;
+    if !IsDefined(target) {
+      this.Say("no NPC in view");
+      return;
+    }
+    let distance: Float = Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition());
+    if distance > 4.0 || !ScriptedPuppet.IsActive(target) {
+      this.Say(s"not started: the NPC is \(distance) m away, or not up");
+      return;
+    }
+    let effect: ref<EffectInstance> = GameInstance.GetGameEffectSystem(game).CreateEffectStatic(n"playFinisher", entry, player);
+    if !IsDefined(effect) {
+      this.Say(s"no entry \(entry) in the finisher list");
+      return;
+    }
+    // As the game does before a finisher: the clips that fit this body.
+    let body: ref<AnimWrapperWeightSetter> = new AnimWrapperWeightSetter();
+    body.key = target.GetBodyType();
+    body.value = 1.0;
+    player.QueueEvent(body);
+    EffectData.SetVector(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.position, target.GetWorldPosition());
+    EffectData.SetEntity(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.entity, target);
+    this.m_target = target;
+    this.m_frames = 0;
+    this.m_start = this.Now();
+    this.m_v = player.GetWorldPosition();
+    this.m_npc = target.GetWorldPosition();
+    this.m_vIn = false;
+    this.m_npcIn = false;
+    this.m_vOut = false;
+    this.m_npcOut = false;
+    this.m_running = true;
+    let ran: Bool = effect.Run();
+    this.Say(s"\(entry) on \(NameToString(body.key)), \(distance) m away: run \(ran)");
+    this.Next();
+  }
+
+  private func Next() -> Void {
+    let tick: ref<PairTestTick> = new PairTestTick();
+    tick.system = this;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallbackNextFrame(tick);
+  }
+
+  public func Tick() -> Void {
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+    let spots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(this.GetGameInstance());
+    let at: Float = this.Now() - this.m_start;
+    if !IsDefined(player) || !IsDefined(this.m_target) {
+      this.Say(s"V or the NPC is gone after \(at) s");
+      this.m_running = false;
+      return;
+    }
+    this.m_frames += 1;
+    let v: Bool = spots.IsActorInWorkspot(player);
+    let npc: Bool = spots.IsActorInWorkspot(this.m_target);
+    if v && !this.m_vIn {
+      this.m_vIn = true;
+      this.Report("V in the workspot", at);
+    }
+    if npc && !this.m_npcIn {
+      this.m_npcIn = true;
+      this.Report("the NPC in the workspot", at);
+    }
+    if this.m_vIn && !v && !this.m_vOut {
+      this.m_vOut = true;
+      this.Report("V let go", at);
+    }
+    if this.m_npcIn && !npc && !this.m_npcOut {
+      this.m_npcOut = true;
+      this.Report("the NPC let go", at);
+    }
+    if this.m_vOut && this.m_npcOut || at > 12.0 {
+      this.Say(s"done after \(at) s: V in \(this.m_vIn) out \(this.m_vOut), the NPC in \(this.m_npcIn) out \(this.m_npcOut), the NPC up \(ScriptedPuppet.IsActive(this.m_target))");
+      this.m_running = false;
+      return;
+    }
+    this.Next();
+  }
+
+  private func Report(what: String, at: Float) -> Void {
+    let v: Vector4 = GetPlayer(this.GetGameInstance()).GetWorldPosition();
+    let npc: Vector4 = this.m_target.GetWorldPosition();
+    this.Say(s"\(what): frame \(this.m_frames), \(at) s; V moved \(Vector4.Distance(v, this.m_v)) m, the NPC \(Vector4.Distance(npc, this.m_npc)) m, \(Vector4.Distance(v, npc)) m apart");
+  }
+}
+
+public class PairTestTick extends DelayCallback {
+  public let system: wref<PairTestSystem>;
+
+  public func Call() -> Void {
+    if IsDefined(this.system) {
+      this.system.Tick();
+    }
+  }
+}

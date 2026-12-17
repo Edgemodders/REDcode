@@ -97,6 +97,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #11: Pack and Try through REDnode](#issue-11-pack-and-try-through-rednode) | By hand, in the game | C4 | Partly passed | On game 2.5, A and B pass (2026-10-26); steps 1 to 6 wait for Red Hot Tools on 2.5 |
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
+| [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | Not run | Built 2026-12-17; the script compiles with the game's own compiler |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3814,3 +3815,22 @@ Can lip movement made from a line's audio alone read better than the game's own 
 | 2026-11-21, the owner's PC (RTX 4090, Docker Desktop 29.9.3, driver 621.24), container 2.0 | Steps 1 to 3 **work**. The container (26.4 GB) was ready about a minute after its first start; the first try failed on its model cache (a Docker volume a non-root container can't write: `chmod 777` on it fixed that). The driver's CUDA 13.5 and Docker Desktop's WSL2 were no trouble. Four of Panam's lines (4.8 to 5.8 s), a few seconds each: **30.0 frames a second, the first frame at 0, 52 ARKit shapes and 16 tongue shapes** in columns `blendShapes.<name>`. **Against the game's own clips:** the jaw follows the game's with r 0.25 to 0.64 at no lag (within 33 ms): in time, and a different performance, not a copy. It is stronger than the game (jaw 0.54 to 0.77 against 0.27 to 0.52; `MouthPucker` up to 1.11 against the game's purse at 0.28), so the "Audio2Face" version is scaled to the game's range (0.65 overall, some poses less). **Its weak point, as feared: closed lips.** Where the game shuts the lips on a b, m or p (lips together at 1), Audio2Face often leaves `MouthClose` at 0 and only lowers the jaw. On stills of one line both look like speech; Audio2Face's mouth is more closed most of the time. **Step 4, the owner's judgement with the voice: not run** |
 | 2026-11-21, step 4 (the owner, two lines) | **"Audio2Face reads better."** Full strength is too extreme. One fault seen: on words like "you" and "go" the game's lips move outward as they should, and Audio2Face's stay where they are. **The data agrees:** where the game purses for "go" and "you" (about 0.25), that run had almost nothing (`MouthPucker` 0.06 and 0). **And that run was on the container's default model, James (a man's voice), with Claire's settings**: the model is chosen when the container starts (`NIM_MODEL_PROFILE`), not by the client's settings file. The four lines again on **Claire** and on the **newest model (`multi`, the diffusion one)**, scored against the game's clips (`tools/spikes/a2f/04-models.cjs`), averages: rounding where the game rounds, James 0.25, Claire 0.25, **newest 0.62** (the game 0.20; on "go" and "you" 0.67 against James's 0.06); closed lips where the game closes them, James 0.33, Claire 0.17, **newest 0.84**; the jaw follows the game's less (r 0.32 against 0.47 and 0.50), so it is more its own performance. The tab's versions are now one a model, scaled to the game's range (0.65, rounding kept at 0.6 of that): **Audio2Face 1, newest model**, **2, Claire**, **3, James**; full strength is gone. Each model started in 30 to 40 s. **The owner's look at the newest model: not run** |
 
+## Paired animations: a finisher on demand (P2)
+
+For [Paired animations](design/paired-animations.html): can a small native script start one of the game's own pairs, V and an NPC, outside a fight, and how clean is it? Test script: `tools/probes/paired-animations/EdgePairTest.reds`, in the game's `r6/scripts/EdgePairTest`. It needs Codeware for the keys.
+
+**Before:** REDnode is not needed. The test script is in the game already (r6\scripts\EdgePairTest). Start the game, load a save in first person, stand in the street in Night City with the weapon put away, and make a new save: the test knocks people out, and people or police nearby may turn on V.
+
+| Step | Do | Expected |
+|---|---|---|
+| P2-1 | Walk up to one person in the street and stand face to face, about 2 m apart. Put the middle of the screen on them and press F7 | V plays one of the game's fist finishers on them, and they fall down knocked out |
+| P2-2 | Keep watching as the move in P2-1 ends | The view comes back to normal and V can walk and look around at once. **Look:** Did it start and end without a pause, a jump of the view or a T pose? |
+| P2-3 | Find another person. Stand a step to one side of them and about 3 m away, put the middle of the screen on them and press F7 | The person slides and turns into place in front of V, V stays still, and the move plays as in P2-1. **Look:** Did the person's slide into place look acceptable? |
+| P2-4 | Face a third person, about 2 m away, and press F8 | The same with a Gorilla Arms finisher, even if V has no Gorilla Arms |
+| P2-5 | Say "done" in the REDcode chat. Claude reads the log | The log gives the frames until each one started, how far each was moved and how far apart they stood |
+
+**Passes when** P2-1 plays. The rest measures it. The log is in `red4ext/logs` under the mod name EdgePairTest. Take the script out of the game when P1 to P4 are done.
+
+| Run | Result |
+|---|---|
+| 2026-12-17, build only | The script compiles with the game's compiler against game 2.51's scripts and Codeware. Not run in the game |
