@@ -2964,6 +2964,8 @@ Set-up:
 | PF4 | Open `v_sport2_quadra_type66__ext01_body_01.mesh` and pick `urban_satin_black` in the bar | Black with soft, not mirror-like, reflections |
 | PF5 | Look: PF1 beside the owner's two pictures | Yes or no: is it still "exactly like the game", the stripes too? |
 
+**PF5 passes, the owner, 2026-12-17:** the purple stripes match the game too. PF1 to PF4 not run yet, for a script.
+
 REDcode's sun is not the game's: match the angle, not the light. Under **Fixed light** the band of the coat follows the camera, so turn until it crosses the same panel as in the game's picture.
 
 ## A mesh on a given look (#38)
