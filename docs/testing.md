@@ -2764,7 +2764,7 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 
 ## The sector view comes back after a window reload
 
-Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector view keeps its camera, its selection (up to 500 things) and **Materials**, and comes back to them. Checked in a browser harness the same day (the camera to the millimetre, the sign still selected, an asked-for selection wins). **Not run:** in VS Code. Set-up: launch config **Run REDcode with Opens Test and EDGEmat (no other extensions)**. No game.
+Built 2026-12-16 (996af51), from the owner's note on glass and glow: the sector view keeps its camera, its selection (up to 500 things) and **Materials**, and comes back to them. Checked in a browser harness the same day (the camera to the millimetre, the sign still selected, an asked-for selection wins). **Not run:** in VS Code. SP1 is G-R2 above. Set-up: launch config **Run REDcode with Opens Test and EDGEmat (no other extensions)**. No game.
 
 | # | Do | Expected |
 |---|---|---|
