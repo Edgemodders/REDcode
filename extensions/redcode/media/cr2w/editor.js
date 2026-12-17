@@ -427,11 +427,15 @@
     try {
       const payload = await request("meshPayload");
       const source = payload.json ? { json: payload.json } : { data: base64ToBuffer(payload.data) };
-      const appearance = pendingAppearance ?? undefined;
+      // Kept in the page's state, so a window reload comes back on the appearance shown; one asked for wins.
+      const keepLook = (look) => vscode.setState({ ...(vscode.getState() ?? {}), look });
+      const appearance = pendingAppearance ?? vscode.getState()?.look;
+      if (pendingAppearance !== null) keepLook(pendingAppearance);
       pendingAppearance = null;
       meshView = await window.REDcodeMesh.mount(grid, source, payload.dirty ? "Shows the saved file; save to see your edits" : "", {
         appearances: payload.appearances,
         appearance,
+        onAppearance: keepLook,
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
         sideWidth: payload.sideWidth,

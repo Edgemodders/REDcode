@@ -2773,8 +2773,18 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 | # | Do | Expected |
 |---|---|---|
 | SL1 | Game Assets, **Filter**: `base*zzzz` | "The search stopped before it found a file matching…", not "No game file matches" |
-| SL2 | **Filter**: `*.scene` | 5,000 files, and the line says not all: the search stopped early |
+| SL2 | **Filter**: `*.scene` | 4,628 files, and the line says not all: the search stopped early (the first 5,000 of 9,397 matches hold 372 `.scenerid` and `.scenesversions` files) |
 | SL3 | The Trauma Team's landing as a synced set (Opens Test's animation set) | Its members each once, as before |
+
+**SL1 to SL3 pass, EDGEweb by script, 2026-12-17** (320768b, REDbridge 0.24.0, EDGEmat 0f4fabf). SL2's step said 5,000, which was wrong: the filter keeps only the `.scene` files among the 5,000 matches. SL3 listed soldier_01, av and soldier_02, each once.
+
+**Found in that run:** a mesh tab (the Avenger's body, opened on `avenger_03`) came back on its first look after a restart. Changed the same day: the tab keeps the appearance it shows, as the sector view keeps its place. Not run in VS Code.
+
+| # | Do | Expected |
+|---|---|---|
+| ML1 | **Opens Test: Open a Material Test**, **Quadra Type-66 Avenger body**, then **Developer: Reload Window** | The tab comes back on `avenger_03` in its list, silver and steel blue |
+| ML2 | Pick `avenger_01` in the bar's list, then reload the window again | It comes back on `avenger_01` |
+| ML3 | **Opens Test: Open a Mesh on a Look**, `red`, close that tab, then the same command with `white` | The sneakers open on `white`: what is asked for wins |
 
 ## The sector view comes back after a window reload
 

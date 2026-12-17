@@ -43,6 +43,8 @@ export interface MountOptions {
   appearances?: { name: string; chunkMaterials: string[] }[];
   /** The appearance to show first (REDcodeApi.openMesh); the first when not given or not in the mesh. */
   appearance?: string;
+  /** The appearance shown changed: picked in the bar, or asked for by REDcodeApi.openMesh. */
+  onAppearance?: (name: string) => void;
   /** Renderable materials by name for an appearance, when EDGEmat is there. */
   materials?: (appearance: string | undefined, names: string[]) => Promise<Record<string, RenderedMaps>>;
   /** Toolbar buttons after Frame; each gets the appearance shown. Find Items is one. */
@@ -292,6 +294,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   let lookPick: HTMLSelectElement | undefined;
   const showLook = async (name: string) => {
     appearance = name;
+    options.onAppearance?.(name);
     if (lookPick) lookPick.value = name;
     if (shading === "edgemat") await loadRendered();
     paint();
