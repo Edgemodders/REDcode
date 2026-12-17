@@ -36,6 +36,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `sectors.md`: Coarser levels loads in minutes, not hours (5750b13). Overlaps from the world index (W2): the question, about a second per search, Helpers no longer matching a boxless helper by position; `assistants.md`: redcode-mcp's `world_index_status`, `world_things`, `sector_overlaps`.
   - `viewers.md` and `sectors.md`: EDGEmat's live materials, and plain grey for parts not rendered.
   - `editing.md` and `sectors.md`: Show in 3D from the tree, Back and Forward in the tree, Copy a path, and the To Tab tree after a reload.
+  - **`live-editing.md`, a shared page (the owner, 2026-12-16: modders need this loop often, so emphasize it):** written on the draft branch `redcode-wiki-next` in `../EDGEweb-wiki-next` the same day, with links from `index.md`, `first-hour.md`, `pack-install.md` and `sectors.md`. At the release: check it, set `reviewed`, and bring it to EDGEweb's `main` with the rest. Its picture, `live-editing-sign.png`, is the owner's.
   - `sectors.md` and `troubleshooting.md`: old sector copies after a game update (the notice, **Check Sector Copies**, the backup), and Show in Game opening EDGEbuilder when it is closed (2026-12-16). `animations.md`: a clip that moves no bones says why; Freeze stops on the pose the game holds.
   - `sectors.md`: Why lines wrap.
   - `other-tools.md` and the Library pages: EDGEwave's sounds in the Library view (#45, needs an EDGEwave release after 0.3.0).
