@@ -44,7 +44,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [When REDbridge stops](#when-redbridge-stops-rs1-to-rs3) | By hand or by script | Bridge | 2026-12-05 | **Passed by script** (EDGEweb): RS1 to RS3 (night of 2026-12-04; RS3 on REDbridge main 39b2d4b), with two fixes to the messages; RS-R1 and RS-R2; RS-R3 as expected but for the status bar's words, fixed; RS-R4 passes (2026-12-05) |
 | [Copy and paste across clips (TL10)](#copy-and-paste-across-clips-tl10) | Automated (`check:timeline`), script in Chrome; by hand | Animation Timeline TL10 | 2026-12-16 | **Passed**: `check:timeline` 41 of 41 and the page check; CP1 to CP9 and the retests CP-R1 to CP-R4 by script (EDGEweb, 2026-12-04), the four findings fixed; the hand's look by the owner (W7 on 2026-12-15, CP2 on 2026-12-16) |
 | [EDGEmat's live material shader (#43)](#edgemats-live-material-shader-43) | Script in Chrome; by hand with EDGEmat | REDcode #43 | 2026-12-16 | **Passed**: the script check; L1 to L5 by script (EDGEweb, 2026-12-03, EDGEmat 634e09b); L1 to L3 by the owner (2026-12-16) |
-| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-03 | **Partly run**: G1 to G6 by script (EDGEweb, 2026-12-03): as expected after EDGEmat's fix but G6's sector half (black parts), fixed; G-R1 as expected by script (EDGEweb, 2026-12-04), the looks the owner's |
+| [Glass and glow in REDcode's own views (#42)](#glass-and-glow-in-redcodes-own-views-42) | By hand, with EDGEmat main | REDcode #42 | 2026-12-16 | **Passed**: G1 to G6 and G-R1 by script (EDGEweb, 2026-12-03 and 04), the looks by the owner (2026-12-16), who notes that the tubes cast no glow round them |
 | [Animation Tools AT2](#animation-tools-at2) | By hand, in REDcode and the game | Animation Tools AT2 | 2026-11-22 | Pass (owner), steps 1 to 9 with 3b, after fixes |
 | [Animation Tools pack (AT3)](#animation-tools-pack-at3) | By hand, in the game | Animation Tools AT3 | 2026-11-22 | **Passed** 2026-11-24 (run 2, with the fixes it raised) |
 | [Clips for V (AT4)](#clips-for-v-at4-redcodes-side) | Scripts against the game; by hand | Animation Tools AT4 | 2026-12-01 | **Partly run; every required step passes** (the owner, 2026-12-01, REDnode 0.83.0): steps 1 to 8 and 10 pass; step 9 failed three ways (SIMD clips, the turned Root, V armless in the view), each fixed the same day, and the retests V-R1, V-R4, V-R6 and V-R7 pass. Not run: optional steps 6, 7, 11 and retest V-R5 |
@@ -2749,6 +2749,14 @@ Pictures for the owner: G1, G2 and G4 at Light 1×, G3 with and without the glas
 | # | Do | Expected |
 |---|---|---|
 | G-R1 | As G6's sector half, on a build with the fix: no EDGEmat, the sector, entry 3589, **Materials** on | The frame drawn with its rendered colours; the tubes and the clips plain grey and lit (they shade as the view turns), not black. The note still says "2 not rendered" |
+
+**G1 to G6 pass (the owner, 2026-12-16)**, with two observations:
+- The tubes are bright but have no halo, and light nothing round them, as neon in air would. A limit of REDcode's renderer, kept for later ([Sector materials](design/sector-materials.html#to-improve-a-glows-light)).
+- The sector view forgot its place and selection at a window reload. **Built the same day:** the tab keeps its camera, its selection (up to 500 things) and Materials, and comes back to them after a reload, a save or a revert; opening a given thing still wins. Checked in Chrome, the real view on `exterior_-6_4_0_2` over REDbridge, with the page's state kept as a tab's is: the sign selected, the view turned, reloaded: the same camera to the millimetre, the sign still selected; opened at #2035: #2035. Not run in VS Code: retest G-R2.
+
+| Retest | Do | Expected |
+|---|---|---|
+| G-R2 | In a sector view, pick a thing, turn the view, turn **Materials** on. **Developer: Reload Window** | Once it has loaded: the same view, the thing still selected, drawn with its materials |
 
 **G-R1 by script, 2026-12-04** (EDGEweb's session, eb80c2a, REDbridge 0.21.0, no EDGEmat): **as expected.** On `exterior_-6_4_0_2` #3589 with Materials on, the tubes and clips are plain grey, lighter and darker along their sides as the view turns, not black. The note: "Materials by REDcode (EDGEmat's renderer), approximate; 2 not rendered". The frame is a flat mid-grey panel, as in G6. That is the bundled edgemat-core 0.3.2's drawing of a world multilayered material (flat grey, known since M1), so it counts as its rendered colours. Nothing marked passed: the look is the owner's.
 

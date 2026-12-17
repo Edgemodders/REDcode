@@ -71,6 +71,15 @@ Built 2026-11-30, hand test pending ([testing](../testing.html#sector-materials-
 - There is no switch back to the game's look while the entry is on the Desk: take it off the Desk.
 - A project's own mesh opened in EDGEmat is edited in place, not on a Desk copy, so it is drawn from the project's file as in M1.
 
+## To improve: a glow's light
+
+Seen by the owner on 2026-12-16 on the neon sign: the tubes are bright in their own color, but the air round them does not glow as real neon's does, and nothing near them is lit. REDcode's 3D views draw a glow as a bright surface and nothing more. Two things would help, cheapest first:
+
+1. **Bloom:** bright pixels spread into a soft halo. three.js has a pass for it, with the threshold above plain lit surfaces so only glows spread, and a switch to turn it off. It goes in `packages/world-view`'s shared light, so the mesh, animation and sector views all get it.
+2. **Light on the things around:** the picked thing's glow lighting its neighbours. Costlier, and only worth it once bloom is judged.
+
+It belongs with EDGEmat's M5 step 3 (its design page, "Toward the game's look"), which matches the view's light to pictures of the game and lists the missing bloom. Not started.
+
 ## Not in this design
 
 - Changing one copy of an instanced mesh: a mutation changes the whole node, every copy with it.

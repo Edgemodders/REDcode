@@ -115,6 +115,10 @@ export interface SectorSource {
   /** The entry or entries to select at first (REDcodeApi.openSector's select). */
   /** Node data entries; an instanced mesh's copy as "<entry>.<copy>". */
   select?: number | number[] | string;
+  /** Where this tab was left (onPlace), for a window reload or a new view of the saved file; select wins over it. */
+  restore?: SectorPlace;
+  /** The camera, the selection or Materials changed: kept with the tab. */
+  onPlace?(place: SectorPlace): void;
   /** A drawn mesh's appearances, each with the material it names per submesh. */
   meshInfo?(mesh: string): Promise<PageAppearance[]>;
   /** A mesh with its materials, for the picked thing: the .glb as base64, and EDGEmat's maps by material name when it is there. */
@@ -214,6 +218,19 @@ export interface SectorView {
   refreshMaterials(change?: { mesh?: string; uniforms?: Record<string, Record<string, number | number[]>> }): void;
 }
 
+
+/** Where a sector view stands: what its tab goes back to after a window reload. */
+export interface SectorPlace {
+  position: number[];
+  target: number[];
+  /** The selected things' ids, and the current one. */
+  ids: string[];
+  current: string | null;
+  materials: boolean;
+}
+
+/** More things than this selected are not kept: the state is written with every change. */
+const KeptIds = 500;
 
 export interface RenderedThing {
   data: string;
@@ -1723,6 +1740,42 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     view.frame(ids);
   };
 
+  // Where the tab was left (the owner, 2026-12-16: a window reload lost the place and the selection).
+  const leftAt = pendingSelect === undefined && source.restore?.position?.length === 3 && source.restore.target?.length === 3 ? source.restore : undefined;
+  /** The first view: where the tab was left, else the whole sector. frame first, for the camera's near and far. */
+  const firstView = () => {
+    view.frame();
+    if (leftAt) view.camera.setPose({ position: leftAt.position, target: leftAt.target });
+  };
+  /** The selection it was left with, once everything is drawn; the camera stays where it is now. */
+  const selectBack = (place: SectorPlace) => {
+    const ids = (place.ids ?? []).filter((id) => drawnAs.has(id) || markerOf.has(id));
+    if (!ids.length) return;
+    const now = view.camera.pose;
+    select(ids, place.current);
+    view.frame(ids);
+    view.camera.setPose(now);
+    if (place.materials && source.render && !realButton.classList.contains("on")) realButton.click();
+  };
+  let kept = "";
+  const keepPlace = () => {
+    if (!loaded || !source.onPlace) return;
+    const round = (v: readonly number[]) => v.map((x) => Math.round(x * 1000) / 1000);
+    const pose = view.camera.pose;
+    const place: SectorPlace = {
+      position: round(pose.position),
+      target: round(pose.target),
+      ids: selection.length <= KeptIds ? selection : [],
+      current: picked,
+      materials: realButton.classList.contains("on"),
+    };
+    const text = JSON.stringify(place);
+    if (text === kept) return;
+    kept = text;
+    source.onPlace(place);
+  };
+  const placeTimer = setInterval(keepPlace, 1000);
+
   void load(false);
 
   return {
@@ -1742,7 +1795,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
               // The first meshes frame the view once, so it does not jump while the rest arrive.
               if (!framed) {
                 framed = true;
-                view.frame();
+                firstView();
               }
             },
             (e) => failed.push({ id: m.mesh, why: e instanceof Error ? e.message : String(e) }),
@@ -1755,7 +1808,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           view.addMarkers(m.markers);
           if (!framed && m.markers.length) {
             framed = true;
-            view.frame();
+            firstView();
           }
           return;
         case "sectorUnload": {
@@ -1823,6 +1876,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           if (!loaded) {
             loaded = true;
             if (pendingSelect !== undefined) selectEntry(pendingSelect);
+            else if (leftAt) selectBack(leftAt);
             else view.frame();
           }
           showStats();
@@ -1838,6 +1892,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     },
     dispose() {
       clearInterval(statsTimer);
+      // The place as it was a moment ago, for the view made in this one's stead (a save, a revert).
+      keepPlace();
+      clearInterval(placeTimer);
       if (volumeTimer) clearTimeout(volumeTimer);
       renderToken++;
       for (const x of realMade) x.dispose();

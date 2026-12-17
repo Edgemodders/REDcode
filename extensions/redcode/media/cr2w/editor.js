@@ -503,6 +503,9 @@
           void render(true).then(() => revealInTree(path));
         },
         select,
+        // Where this tab was left, kept in the page's state: a window reload comes back to the place and the selection.
+        restore: vscode.getState()?.sector,
+        onPlace: (place) => vscode.setState({ ...(vscode.getState() ?? {}), sector: place }),
         // The picked thing's materials (docs/design/sector-materials.md).
         meshInfo: (mesh) => request("sectorMeshInfo", { mesh }),
         render: (mesh, appearance) => request("sectorRender", { mesh, appearance }),
