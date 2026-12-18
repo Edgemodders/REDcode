@@ -64,10 +64,12 @@ try {
 
   // Hold Together and End as It Began, read back from the set the game gets.
   const shoulder = { name: "left shoulder", bone: "LeftArm", at: [-0.03, 0.06, 0.02], out: core.norm([-0.2, 0.9, 0.3]) };
-  const near = core.savePair(project, { ...core.pairsOf(project).find((p) => p.name === "throw"), place: { right: 0, forward: 0.4, up: 0, turn: 180 }, endAsBegan: 0.4, holds: [{ id: "h", by: 1, hand: "RightHand", point: shoulder, from: 0.5, to: 1.2, blend: 0.3, flat: true }] });
+  const near = core.savePair(project, { ...core.pairsOf(project).find((p) => p.name === "throw"), place: { right: 0, forward: 0.4, up: 0, turn: 180 }, endAsBegan: 0.4, marks: [{ id: "m2", name: "release", at: 1.2 }, { id: "m1", name: "grab", at: 0.5 }], holds: [{ id: "h", by: 1, hand: "RightHand", point: shoulder, from: 0.5, to: 1.2, blend: 0.3, flat: true }] });
   const before = fs.readFileSync(man.glb);
   const r3 = await core.makePairForGame(bridge, project, near, { cacheDir });
   check(r3.notes.length === 0, `a hold in reach has nothing to tell (${r3.notes.join(" ") || "none"})`);
+  const told = [...fs.readFileSync(path.join(dir, r3.script), "utf8").matchAll(/this\.Mark\(pair, n"(\w+)", ([\d.]+)/g)].map((m) => `${m[1]} ${m[2]}`);
+  check(told.slice(told.length - 3).join() === "grab 0.50,release 1.20,end 2.00" || told.join().includes("grab 0.50,release 1.20,end 2.00"), `the script tells the marks in order, and the end (${told.join(", ")})`);
   check(before.equals(fs.readFileSync(man.glb)), "the made clip itself is not changed");
   const out = path.join(cacheDir, "pair-back");
   fs.rmSync(out, { recursive: true, force: true });

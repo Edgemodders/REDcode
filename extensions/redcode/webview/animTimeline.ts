@@ -63,7 +63,7 @@ export interface TimelineHost {
   /** PS3: an item and a slot for an Equip mark (null: closed). */
   pickItem?(item?: string): Promise<{ item: string; slot: string } | null>;
   /** The pair mode (PM1): the other person, whose tracks are drawn under this clip's, to read; null on a clip alone. */
-  other?(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean; holds: { label: string; from: number; to: number; blend: number }[] } | null;
+  other?(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean; holds: { label: string; from: number; to: number; blend: number }[]; marks: { name: string; at: number }[] } | null;
   /** Their clip in its own tab, to edit. */
   openOther?(): void;
 }
@@ -720,7 +720,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     });
     // The holds between the two: full where the palm is on its place, thinner where it goes there and comes away.
     o.holds.forEach((h, i) => {
-      const y = top + OtherHead + OtherLane * (o.tracks.length + i);
+      const y = top + OtherHead + OtherLane * (o.tracks.length + (o.marks.length ? 1 : 0) + i);
       g.fillStyle = k.line;
       g.fillRect(0, y + OtherLane - 1, w, 1);
       g.fillStyle = k.cyan;
@@ -732,6 +732,25 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillStyle = k.fg;
       g.fillText(h.label, Math.max(x(h.from) + 4, 4), y + 13);
     });
+    // The marks the mod's script is told, on one lane: a flag and its name.
+    if (o.marks.length) {
+      const y = top + OtherHead + OtherLane * o.tracks.length;
+      g.fillStyle = k.line;
+      g.fillRect(0, y + OtherLane - 1, w, 1);
+      for (const m of o.marks) {
+        const px = Math.round(x(m.at));
+        g.fillStyle = k.accent;
+        g.fillRect(px, y + 2, 1.5, OtherLane - 4);
+        g.beginPath();
+        g.moveTo(px, y + 2);
+        g.lineTo(px + 7, y + 6);
+        g.lineTo(px, y + 10);
+        g.closePath();
+        g.fill();
+        g.fillStyle = k.fg;
+        g.fillText(m.name, px + 10, y + 13);
+      }
+    }
   };
 
   // ---- drawing ----
@@ -751,7 +770,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const viewRow = hasViewLane(list) ? 1 : 0;
     const rows = lanes.length + shotRow + propRow + viewRow + (steps.length ? 1 : 0);
     const other = otherLanes();
-    const h = other ? otherTop(rows) + OtherHead + OtherLane * (other.tracks.length + other.holds.length) + 1 : Ruler + LaneH * Math.max(1, rows) + 1;
+    const h = other ? otherTop(rows) + OtherHead + OtherLane * (other.tracks.length + other.holds.length + (other.marks.length ? 1 : 0)) + 1 : Ruler + LaneH * Math.max(1, rows) + 1;
     canvas.style.height = `${h}px`;
     const w = width();
     if (!fitted && w > 1 && base) {

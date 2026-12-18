@@ -212,7 +212,7 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
 
   // 3. The pair says what was made, so the list and the scripts can be made from the pairs alone.
   const now = new Date().toISOString();
-  savePair(project, { ...pair, game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}) } });
+  savePair(project, { ...pair, game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}) } });
   const l = await writePairList(bridge, project, pair.name);
   return { files: [...written, ...l.files], script: l.script!, notes };
 }
@@ -291,6 +291,11 @@ function pairScript(project: Project, pairs: FoundPair[]): string {
     const woman = other.anim.rig.toLowerCase() === Rigs.woman_base.rig.toLowerCase();
     return `    if Equals(pair, n"${p.name}") {\n      return Equals(target.GetBodyType(), n"${woman ? "WomanAverage" : "ManAverage"}") ? "" : "the pair ${p.name} is made for ${woman ? "a woman" : "a man"} of average build";\n    }\n`;
   });
+  const marks = pairs.map((p) => {
+    const v = p.clips.find((c) => c && isPlayerRig(rigFor(c.anim.rig)!))!;
+    const all = [...(p.marks ?? []).map((m) => ({ name: m.name, at: m.at })), { name: "end", at: v.anim.seconds }].sort((a, b) => a.at - b.at);
+    return `    if Equals(pair, n"${p.name}") {\n${all.map((m) => `      this.Mark(pair, n"${m.name}", ${m.at.toFixed(2)}, player, target);\n`).join("")}    }\n`;
+  });
   return `// Made by REDcode's Make for Game from the pairs of ${project.name}. It is written again each time, so keep your own code in
 // another file. It needs Codeware.
 //
@@ -299,8 +304,33 @@ function pairScript(project: Project, pairs: FoundPair[]): string {
 //   let why: String = ${cls}.Get(game).Play(n"${pairs[0].name}", target);
 // An empty answer means it started. Otherwise it says why not, in words.
 //
+// V is told each mark as the move reaches it, and "end" when it is over. In a file of your own:
+//   import ${at.name}.Pairs.*
+//   @addMethod(PlayerPuppet)
+//   protected cb func On${at.name}Pair(evt: ref<${at.name}PairMark>) -> Bool {
+//     if Equals(evt.mark, n"hit") { /* evt.pair, evt.target */ }
+//   }
+//
 // The pairs: ${pairs.map((p) => p.name).join(", ")}
 module ${at.name}.Pairs
+
+// A moment of a pair, sent to V.
+public class ${at.name}PairMark extends Event {
+  public let pair: CName;
+  public let mark: CName;
+  public let target: wref<NPCPuppet>;
+}
+
+public class ${at.name}PairMarkCall extends DelayCallback {
+  public let player: wref<PlayerPuppet>;
+  public let event: ref<${at.name}PairMark>;
+
+  public func Call() -> Void {
+    if IsDefined(this.player) {
+      this.player.QueueEvent(this.event);
+    }
+  }
+}
 
 public class ${cls} extends ScriptableSystem {
   private let m_files: array<ref<ResourceToken>>;
@@ -376,7 +406,21 @@ ${fits.join("")}    return s"there is no pair named \\(pair)";
     player.QueueEvent(body);
     EffectData.SetVector(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.position, target.GetWorldPosition());
     EffectData.SetEntity(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.entity, target);
-    return effect.Run() ? "" : "the game did not run it";
+    if !effect.Run() {
+      return "the game did not run it";
+    }
+${marks.join("")}    return "";
+  }
+
+  // Every mark is asked for at the start, and keeps to slow motion as the move does.
+  private func Mark(pair: CName, mark: CName, at: Float, player: ref<PlayerPuppet>, target: ref<NPCPuppet>) -> Void {
+    let call: ref<${at.name}PairMarkCall> = new ${at.name}PairMarkCall();
+    call.player = player;
+    call.event = new ${at.name}PairMark();
+    call.event.pair = pair;
+    call.event.mark = mark;
+    call.event.target = target;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(call, at, true);
   }
 }
 `;
@@ -390,6 +434,16 @@ function trialScript(project: Project, pair: string): string {
 // Delete this file before you share the mod; REDcode does not make it again once it is gone.
 module ${at.name}.PairsTry
 import ${at.name}.Pairs.*
+
+// Each mark on screen as the move reaches it.
+@addMethod(PlayerPuppet)
+protected cb func On${at.name}PairTrialMark(evt: ref<${at.name}PairMark>) -> Bool {
+  let shown: SimpleScreenMessage;
+  shown.isShown = true;
+  shown.duration = 1.5;
+  shown.message = NameToString(evt.pair) + ": " + NameToString(evt.mark);
+  GameInstance.GetBlackboardSystem(this.GetGame()).Get(GetAllBlackboardDefs().UI_Notifications).SetVariant(GetAllBlackboardDefs().UI_Notifications.WarningMessage, ToVariant(shown), true);
+}
 
 public class ${at.name}PairTrial extends ScriptableSystem {
   private func OnAttach() -> Void {

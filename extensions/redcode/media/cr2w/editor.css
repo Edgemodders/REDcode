@@ -401,7 +401,7 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animset .setrow.self { opacity: 0.85; }
 .animset button { margin-top: 6px; }
 .animpair { padding: 8px; overflow: auto; }
-.animpair .label { margin: 10px 0 4px; }
+.animpair .label { margin: 10px 0 4px; position: static; }
 .animpair .label:first-child { margin-top: 0; }
 .animpair .pairrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
 .animpair .pairperson { display: flex; gap: 8px; align-items: center; padding: 3px 0; white-space: nowrap; }
@@ -412,6 +412,8 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animpair button.on { color: var(--accent); border-color: var(--accent); }
 .animpair .pairholds > .label:first-child { margin-top: 14px; }
 .animpair .pairholds select { max-width: 100%; }
+.animpair .pairholds input[type=text] { width: 8em; }
+.animpair .pairholds > .label { margin-top: 14px; }
 .animpair .pairhold { border-top: 1px solid var(--line); padding: 4px 0 6px; margin-top: 6px; }
 .animpair .pairhold .pairperson { cursor: pointer; }
 .animpair .warn { color: var(--vscode-editorWarning-foreground, #cca700); margin-top: 4px; }

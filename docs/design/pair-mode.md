@@ -102,7 +102,7 @@ In the project, beside the clips:
 | **PM1 Two people** | Add a Person, placing, both timelines on one clock, `<pair>.pair.json` | The test's handshake opens as a pair and saves |
 | **PM2 Make for Game** | The files above and their checks | A pair made in the view plays in the game |
 | **PM3 Hold Together** | Holds, the reach warning, End as It Began | The handshake's hands meet in the game |
-| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks, the other bodies, the camera in the sample script | One throw on an average man, a woman and a big man |
+| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks (built), the other bodies, the camera in the sample script | One throw on an average man, a woman and a big man |
 
 Make for Game comes before Hold Together so that every later step can be seen in the game.
 
@@ -156,6 +156,25 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 - A hold keeps its place as a bone, a point in that bone's axes and the way the skin faces. Marked places of the modder's own are kept with the hold; a list of them to use again is not built.
 - The view's bodies had no heads, so Eyes did not show how much of V's view the other person's face fills (the owner found half a metre a little close in the game). Since the same day they have: the game's plain head for each build, skin and eyes, hung on the body by its face rig. V's own head is left out in Eyes. Ten places on a head and neck came with them.
 - The core is anim-core's `pairHold.ts`, which the view and Make for Game both run; the view's side is `webview/pairBodies.ts` and `webview/animHolds.ts`.
+
+### Marks as built (2026-12-18)
+
+A mark is a name and a moment: **Add Mark** in the Pair tab puts one at the time marker. They show as flags on the timeline under the other person's tracks. **Make for Game** writes them into the script, which tells V each one as the move reaches it, and `end` when it is over:
+
+```swift
+import MyMod.Pairs.*
+
+@addMethod(PlayerPuppet)
+protected cb func OnMyModPair(evt: ref<MyModPairMark>) -> Bool {
+  if Equals(evt.mark, n"hit") {
+    // evt.pair is the move, evt.target the other person: do the damage, play the sound
+  }
+}
+```
+
+- The moments are asked for when the move starts and keep to slow motion as the move does.
+- The trial key shows each mark on screen as it comes.
+- A change of marks changes the script, so the game has to be started again for it; a change of holds or places does not.
 
 ## Not in it
 

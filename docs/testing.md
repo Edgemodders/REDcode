@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | Not run | Built 2026-12-18 |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
@@ -3984,6 +3985,23 @@ Checked: the script compiles with the other mods' scripts; every workspot has it
 | 2026-12-18, the owner | **P7-1: not an answer.** "I didn't see V's hand on her shoulder and the camera was also so close I couldn't see what was happening below her shoulders." Two faults of the test: 0.36 m was nose to nose, and the script ended after one frame, before it sent the hold (read from the running game through REDnode: one frame watched, the hold never sent). Both fixed: the two stand 0.6 m apart with V's shoulders forward, the point is measured from the slot and not asked of the position provider, and the watch goes on whatever a measurement does. Retests P7-R1 to P7-R3 |
 | 2026-12-18, the owner | **P7-R1: not an answer again.** "I didn't see V's hand in the view" (both shoulders were in it). The watch ended after one frame once more, and the first reason given for it was wrong: a `DelayCallbackNextFrame` asked for from inside another one is lost, as the kick test had already shown. Every look is now asked for at the start, as there. Added: the = key, the same hold with no animation. Retests P7-R4 to P7-R7 |
 | 2026-12-18, the owner | **P7-R4 to P7-R7: it works.** "P7-R4 I saw V's right arm move by looking down in first person, but I couldn't tell where it moved to. P7-R5-P7-R7 all worked fine. V's hand was more on the neck of the NPC rather than the shoulder, but it was close." The handshake was "a little worse": V's hand "was not parallel to the NPCs hand the entire time and clipped through their arm". So the game's arm IK runs inside a paired animation, in first person, on V and on an NPC, and on both at once, and the hand follows a point that moves. Still open: the shoulder's offset (the hand sat nearer the neck), and the palm's direction, which was left free here. The script's numbers do not say how close: for the handshake it read 18.1 cm before and 17.7 cm while held, though the hand was seen to move, so a slot probably gives the arm as it was before the IK (not confirmed) |
+
+## Heads and marks in a pair (PM4)
+
+For [the pair mode](design/pair-mode.html#marks-as-built-2026-12-18): heads on the animation view's bodies, and marks the mod's script is told. Built 2026-12-18. Checked: `check:pair-game` (24, the marks in order among them), the scripts compile together with a small one written as a modder would, and the view in Chrome on V, a man's and a woman's bodies.
+
+**Before:** Close the game. In the window with E:\Modding\Cyberpunk 2077\REDcode press F5 (**Run REDcode**), open the folder C:\Users\VYRAL\Documents\PairGame, and in REDcode's Project view open source\archive\pairgame\anims\stand_v\stand_v.anims. Its two holds from the last test should still be there. The game needs Codeware; REDnode is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| M-1 | In the view list above the 3D view, change **Orbit** to **Eyes** and drag the slider to about 2 seconds | The woman has a head, and her face is in front of you as V sees it. **Look:** Is it about as close as it was in the game? |
+| M-2 | Back to **Orbit**. In the **Pair** tab scroll down to Marks. Drag the slider to about 1 second, type grab in the box and press **Add Mark**. Then the slider to about 5 seconds, type release, **Add Mark** | Two rows, grab and release, and two yellow flags with their names on the timeline under stand_woman's track |
+| M-3 | Press **Make for Game**, then **Pack and Install** in the message | The message says the mod is installed |
+| M-4 | Start the game, load your save in first person with no weapon in hand, look at a woman of average build within 4 m and press / (slash) | The two hold each other's shoulder as before. At the top of the screen, one after the other: stand_v: grab at about 1 second, stand_v: release at about 5, stand_v: end at 7. **Look:** Does grab show as the hands land, and release as they let go? |
+
+| Run | Result |
+|---|---|
+| | Not run |
 
 ## EDGEanim's own extension (E1)
 

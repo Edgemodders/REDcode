@@ -24,6 +24,15 @@ export interface PairPerson {
   rig: string;
 }
 
+/** A moment of a pair with a name (a hit, a grab), which the mod's script is told when the move reaches it. */
+export interface PairMark {
+  id: string;
+  /** Lowercase letters, digits and _: what the script gets. */
+  name: string;
+  /** Seconds from the start. */
+  at: number;
+}
+
 export interface PairRecord {
   kind: "pair";
   version: 1;
@@ -37,10 +46,11 @@ export interface PairRecord {
   holds?: PairHold[];
   /** End as It Began: both clips brought back to their first pose over their last seconds (0.4 when on). */
   endAsBegan?: number;
+  marks?: PairMark[];
   madeBy?: string;
   made?: string;
   /** Made for the game (pairGame.ts): when, and with which place, so a change since shows. */
-  game?: { made: string; place: PairPlace; holds?: PairHold[]; endAsBegan?: number };
+  game?: { made: string; place: PairPlace; holds?: PairHold[]; endAsBegan?: number; marks?: PairMark[] };
 }
 
 /** An arm's length in front, face to face. */
@@ -89,6 +99,7 @@ export function pairProblem(x: unknown): string | undefined {
   if (!p.id || !p.name || !Array.isArray(p.people) || p.people.length !== 2 || p.people.some((q) => !q?.clipId || !q.clip)) return "its two people are not both named";
   const n = p.place;
   if (!n || [n.right, n.forward, n.up, n.turn].some((v) => typeof v !== "number" || !Number.isFinite(v))) return "its place is not four numbers";
+  if (p.marks !== undefined && (!Array.isArray(p.marks) || p.marks.some((m) => !m?.id || !/^[a-z0-9_]+$/.test(m.name ?? "") || !(m.at >= 0)))) return "a mark in it cannot be read";
   if (p.holds !== undefined) {
     if (!Array.isArray(p.holds)) return "its holds are not a list";
     for (const h of p.holds) {

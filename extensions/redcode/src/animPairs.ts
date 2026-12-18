@@ -4,7 +4,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { addClip, asBridge, checkSteps, clipAsShown, holdProblem, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, stepsDiffer, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairPlace } from "../../../packages/anim-core/src/index";
+import { addClip, asBridge, checkSteps, clipAsShown, holdProblem, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, stepsDiffer, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairMark, type PairPlace } from "../../../packages/anim-core/src/index";
 import type { MakeDeps } from "./animMake";
 import type { AnimationState } from "./cr2wEditor";
 import { ProjectFolders } from "./project";
@@ -20,12 +20,13 @@ export interface PairInfo {
   place: PairPlace;
   holds?: PairHold[];
   endAsBegan?: number;
+  marks?: PairMark[];
   /** Made for the game: "current", or "changed" when a clip or the place is newer than the files. */
   game?: "current" | "changed";
 }
 
 /** What the Pair tab changes of a pair, whole: where they stand, the holds, the end. */
-export type PairShape = { place: PairPlace; holds: PairHold[]; endAsBegan: number | null };
+export type PairShape = { place: PairPlace; holds: PairHold[]; endAsBegan: number | null; marks: PairMark[] };
 
 /** The other person of a pair, for the view: the clip as its modder sees it now, and its steps for the timeline. */
 export interface PairPersonData {
@@ -91,7 +92,8 @@ export function animPairs(host: PairHost): PairApi {
     place: pair.place,
     ...(pair.holds?.length ? { holds: pair.holds } : {}),
     ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}),
-    ...(pair.game ? { game: JSON.stringify([pair.game.place, pair.game.holds ?? [], pair.game.endAsBegan ?? 0]) !== JSON.stringify([pair.place, pair.holds ?? [], pair.endAsBegan ?? 0]) || pair.clips.some((c) => (c?.edited ?? c?.made ?? "") > pair.game!.made) ? "changed" as const : "current" as const } : {}),
+    ...(pair.marks?.length ? { marks: pair.marks } : {}),
+    ...(pair.game ? { game: JSON.stringify([pair.game.place, pair.game.holds ?? [], pair.game.endAsBegan ?? 0, pair.game.marks ?? []]) !== JSON.stringify([pair.place, pair.holds ?? [], pair.endAsBegan ?? 0, pair.marks ?? []]) || pair.clips.some((c) => (c?.edited ?? c?.made ?? "") > pair.game!.made) ? "changed" as const : "current" as const } : {}),
   });
   const info = (file: string): PairInfo | null => {
     const clip = host.madeOf(file);
@@ -164,7 +166,7 @@ export function animPairs(host: PairHost): PairApi {
         const why = holdProblem(h);
         if (why) throw new Error(`A hold cannot be kept: ${why}`);
       }
-      const saved = savePair(project(), { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined });
+      const saved = savePair(project(), { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined, marks: next.marks.map((m) => ({ ...m, name: slug(m.name, "mark") })) });
       const other = saved.clips[1 - person];
       if (other) host.changed(fileOf(other));
       return infoOf(saved, person);

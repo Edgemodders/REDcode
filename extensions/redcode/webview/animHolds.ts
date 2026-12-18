@@ -1,6 +1,7 @@
 // The Holds part of the Pair tab (docs/design/pair-mode.md, PM3): a hand of either person kept on a place of the other's
 // body for a stretch of the clip. The view works them live; the pair keeps them; Make for Game writes them into the clips.
 
+import type { PairMark } from "../../../packages/anim-core/src/pairData";
 import type { HoldHand, HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
 import { el } from "./viewerKit";
 
@@ -9,6 +10,7 @@ export interface HoldsHost {
   names(): [string, string];
   holds(): PairHold[];
   endAsBegan(): number | undefined;
+  marks(): PairMark[];
   /** The named places on a person's body. */
   points(who: 0 | 1): HoldPoint[];
   /** Asks for a click on a person's body; null when it is given up. */
@@ -20,7 +22,7 @@ export interface HoldsHost {
   reach(holds: PairHold[]): { miss: number; at: number }[];
   say(message: string): void;
   /** Keeps a change of the holds or the end. */
-  change(next: { holds?: PairHold[]; endAsBegan?: number | null }): void;
+  change(next: { holds?: PairHold[]; endAsBegan?: number | null; marks?: PairMark[] }): void;
 }
 
 const HandName: Record<HoldHand, string> = { RightHand: "right hand", LeftHand: "left hand" };
@@ -160,6 +162,37 @@ export function holdsSection(host: HoldsHost): { box: HTMLElement; draw: (busy: 
     });
     const end = host.endAsBegan();
     out.push(row(check("End as It Began", "Both clips come back to their first pose over their last 0.4 s. A paired animation in the game has no blend at its end, so V's view jumps when a clip stops elsewhere", !!end, (v) => host.change({ endAsBegan: v ? 0.4 : null }))));
+    // ---- marks: moments the mod's script is told ----
+    const marksHead = el("div", "label", "Marks");
+    marksHead.title = "Moments with a name, such as a hit or a grab. In the game, your mod's script is told each one as the move reaches it, to do damage or play a sound";
+    const nameOf = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30);
+    const newName = el("input");
+    newName.type = "text";
+    newName.placeholder = "hit";
+    newName.title = "Its name, as the script gets it: hit, grab, release";
+    const put = el("button", "", "Add Mark");
+    put.title = "Adds a mark at the time marker";
+    put.disabled = busy;
+    const addMark = () => host.change({ marks: [...host.marks(), { id: `m${Date.now().toString(36)}`, name: nameOf(newName.value) || "hit", at: r2(host.now()) }].sort((a, b) => a.at - b.at) });
+    put.addEventListener("click", addMark);
+    newName.addEventListener("keydown", (e) => e.key === "Enter" && addMark());
+    out.push(marksHead, row(newName, put));
+    for (const m of host.marks()) {
+      const set = (patch: Partial<PairMark>) => host.change({ marks: host.marks().map((x) => (x.id === m.id ? { ...x, ...patch } : x)).sort((a, b) => a.at - b.at) });
+      const name = el("input");
+      name.type = "text";
+      name.value = m.name;
+      name.title = "Its name, as the script gets it";
+      name.addEventListener("change", () => (nameOf(name.value) ? set({ name: nameOf(name.value) }) : (name.value = m.name)));
+      const go = el("button", "", "Go");
+      go.title = "Puts the time marker there";
+      go.addEventListener("click", () => host.seek(m.at));
+      const gone = el("button", "", "×");
+      gone.title = "Takes this mark out (Undo brings it back)";
+      gone.disabled = busy;
+      gone.addEventListener("click", () => host.change({ marks: host.marks().filter((x) => x.id !== m.id) }));
+      out.push(row(name, number("At", "Seconds from the start", m.at, 0.05, (v) => set({ at: r2(Math.max(0, Math.min(v, host.seconds()))) }), "s"), go, gone));
+    }
     box.replaceChildren(...out);
   };
   return { box, draw };
