@@ -1,7 +1,7 @@
 // P2, a finisher on demand (docs/design/paired-animations.md): starts one of the game's own finishers, V and an NPC in a
 // pair of workspots, from script and outside a fight. Look at an NPC within 4 m and press:
 //   Up arrow  the fists finisher (the game's entry knocks the NPC out)
-//   F8        the strong arms finisher
+//   Down arrow  the strong arms finisher
 // It shows on screen, in the game's warning line, and in CET's log when CET runs: the frames until each is in the workspot, how far each was moved, how
 // far apart they stand, and when each is let go. It leaves out what the game's own finisher does around the pair: no
 // leap, no fake hit, no mark for death. A test: take it out of r6/scripts afterwards. Needs Codeware, for the keys.
@@ -30,7 +30,7 @@ public class PairTestSystem extends ScriptableSystem {
     if Equals(evt.GetKey(), EInputKey.IK_Up) {
       this.Play(n"Wea_Fists");
     }
-    if Equals(evt.GetKey(), EInputKey.IK_F8) {
+    if Equals(evt.GetKey(), EInputKey.IK_Down) {
       this.Play(n"Cyb_StrongArms");
     }
   }

@@ -3827,7 +3827,7 @@ For [Paired animations](design/paired-animations.html): can a small native scrip
 | P2-1 | Walk up to one person in the street and stand face to face, about 2 m apart. Put the middle of the screen on them and press the up arrow | V plays one of the game's fist finishers on them, and they fall down knocked out |
 | P2-2 | Keep watching as the move in P2-1 ends | The view comes back to normal and V can walk and look around at once. **Look:** Did it start and end without a pause, a jump of the view or a T pose? |
 | P2-3 | Find another person. Stand a step to one side of them and about 3 m away, put the middle of the screen on them and press the up arrow | The person slides and turns into place in front of V, V stays still, and the move plays as in P2-1. **Look:** Did the person's slide into place look acceptable? |
-| P2-4 | Face a third person, about 2 m away, and press F8 | The same with a Gorilla Arms finisher, even if V has no Gorilla Arms |
+| P2-4 | Face a third person, about 2 m away, and press the down arrow | The same with a Gorilla Arms finisher, even if V has no Gorilla Arms |
 | P2-5 | Say "done" in the REDcode chat, with what the messages at the top of the screen said | The messages gave the frames until each one started, how far each was moved and how far apart they stood |
 
 **Passes when** P2-1 plays. The rest measures it. The log is in `red4ext/logs` under the mod name EdgePairTest. Take the script out of the game when P1 to P4 are done.
@@ -3837,7 +3837,7 @@ The messages show in the game's warning line at the top of the screen, since the
 | Run | Result |
 |---|---|
 | 2026-12-17, build only | The script compiles with the game's compiler against game 2.51's scripts and Codeware. Not run in the game |
-| 2026-12-18, the owner, partly | P2-1 **passed** once (V played the fists finisher on a person in the street). F7 then did nothing: ReShade takes F7 for screenshots. F7 moved to the up arrow, a stuck run now frees itself after 15 s, and the messages show on screen (nothing reached a log). Steps from P2-1 again |
+| 2026-12-18, the owner, partly | P2-1 **passed** once (V played the fists finisher on a person in the street). F7 then did nothing: ReShade takes F7 for screenshots. F7 moved to the up arrow and F8 (the owner's EDGEbuilder key) to the down arrow, a stuck run now frees itself after 15 s, and the messages show on screen (nothing reached a log). Steps from P2-1 again |
 
 ## New strikes and a third-person kick (S1)
 
