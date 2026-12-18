@@ -99,6 +99,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
+| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | Not run | Built 2026-12-18; compiles with every script mod in the owner's game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3893,3 +3894,24 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 | 2026-12-18, the owner, retest 2 | **S1-R5 to S1-R7 pass:** the kick in the third person, the view back into V's head by itself, a second kick, and the view alone out and back. One observation: with \ (the view alone, no clip) V's whole body stands in an odd lean. That is the body with nothing animating it, as the crouch with a phone in retest 1, so the outside view always needs a clip on V. **S1 passes** |
 
 | 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |
+
+## Our own finisher entries and a handshake (P3, P1)
+
+For [Paired animations](design/paired-animations.html). P3: can a mod add a finisher entry of its own, with its own clips and no knockout? P1: a handshake, started from a dialog choice. `tools/probes/paired-animations`: `build-pair-test.mjs` makes `EdgePairTest3.archive` from the player's own game files, and `EdgePairTest.reds` (the P2 script, with Page Up, Page Down and the choice added) starts them. It needs Codeware.
+
+**What the archive holds:** the game's finisher list (`base\gameplay\strike\finisher.es`) with two entries added, `Edge_FistCopy` (the fist finisher's clips copied under our own names and files) and `Edge_Handshake` (V's handshake from the game's Mikoshi scene, and a man's from Phantom Liberty or a woman's from the Militech agent quest, each cut to 3.5 s); four workspots; and the clips. Neither entry has a knockout. The NPC's place comes from the sync offset in each workspot entry: 0.78 m in front for the fists, as the game has it; for the handshake 0.93 m in front and 0.28 m to V's right, measured from the clips' right hands (unverified that the game's right is the clips' right: P3-3 says).
+
+**Before:** REDnode is not needed. The test is in the game's folders already (r6\scripts\EdgePairTest, changed 2026-12-18, and archive\pc\mod\EdgePairTest3.archive). Restart the game so both load, load a save in first person and make a new save. Stand in the street, out of combat. Messages show at the top of the screen. The archive replaces the game's finisher list with a copy that has two entries added, so take it out after the test.
+
+| Step | Do | Expected |
+|---|---|---|
+| P3-1 | Face a person about 2 m away, put the middle of the screen on them and press Page Up | V plays the fist finisher on them, as in P2, from our own copy of its files. **Look:** Did the person stay on their feet afterwards (no knockout) and go back to what they were doing? |
+| P3-2 | Face another person about 2 m away and press Page Down | The person slides to stand in front of V, both raise their right hands and shake for about 2 s, then both let go and V can walk. **Look:** Did the two right hands meet? |
+| P3-3 | Do P3-2 again with a person of the other sex (a man if P3-2 was a woman) | The same, with that person's own handshake clip. **Look:** Did the hands meet this time too, and was the person in front of V's right hand rather than to its left? |
+| P1-1 | Walk up to a person until about 1.5 m away and look at them | A choice "Handshake" shows in the game's dialog list, under the title "EDGE test". Look away: it goes |
+| P1-2 | Look at the person again and press F (the game's choice key) | The message "Handshake chosen", then the handshake as in P3-2. **Look:** Did it start straight from the choice, with no pause? |
+| P1-3 | Walk up to a person who has their own talk choices (a vendor, or anyone with a Talk prompt) and look at them | Say what shows: their own choices, ours, or both |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, build only | 33 entries in the list, ours two of them; 5 copied fist sets, 3 handshake clips of 3.5 s; the script compiles with the game's compiler together with the other mods' scripts. Not run in the game |

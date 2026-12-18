@@ -1,0 +1,126 @@
+// P3 and P1 (docs/design/paired-animations.md): finisher entries of our own, from the player's own game files.
+//   node tools/probes/paired-animations/build-pair-test.mjs <out folder outside the repo>
+// EdgePairTest3.archive holds:
+//   base\gameplay\strike\finisher.es        the game's list with two entries added (a test: it replaces the game's file)
+//     Edge_FistCopy    the game's fist finisher copied under our own names, in our own files, with no knockout
+//     Edge_Handshake   a handshake made from the game's quest clips: V's, and an NPC's (man or woman), 3.5 s each
+//   edge_tests\pair\...                     the copied and made clips, and four workspots
+// Where the NPC stands comes from the sync offset in each workspot entry (the game's fist finisher: 0.78 m in front of V,
+// turned to face V), so our clips need no partner tracks.
+// REDBRIDGE_EXE and REDCODE_GAME_PATH, else VS Code's settings. The output holds game data: keep it out of the repo.
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+const require = createRequire(import.meta.url);
+const { startBridge } = require("../../../packages/lipsync-core/scripts/bridge.cjs");
+const ac = require("../../../packages/anim-core/dist/index.cjs");
+
+// Where the NPC stands for the handshake, from V's root: measured from the clips' right hands during the shake (both
+// hands 0.92 to 0.95 m apart forward, the NPC's 0.25 m (man) to 0.32 m (woman) to V's right of V's; 7 to 10 cm apart in height).
+const HANDSHAKE = { forward: 0.93, right: 0.28 };
+const out = path.resolve(process.argv[2] ?? "");
+if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder for the output");
+const { client } = await startBridge();
+const bridge = ac.asBridge(client);
+const cacheDir = path.join(path.dirname(out), "pair-cache");
+const project = ac.ensureProject(out, "EdgePairTest3");
+const P = "edge_tests\\pair";
+const file = (p) => path.join(project.archiveDir, ...p.split("\\"));
+const cname = (v) => ({ $type: "CName", $storage: "string", $value: v });
+const res = (p, Flags = "Default") => ({ DepotPath: { $type: "ResourcePath", $storage: "string", $value: p }, Flags });
+const json = async (p) => { const r = await client.request("cr2w.toJson", { path: p }); return JSON.parse(typeof r === "string" ? r : r.json); };
+const save = (p, doc) => client.request("cr2w.fromJson", { outFile: file(p), json: JSON.stringify(doc) });
+const fnv64 = (t) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(t)) h = BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n); return h.toString(); };
+const v = (x) => (x && typeof x === "object" && "$value" in x ? x.$value : x && x.DepotPath ? x.DepotPath.$value : x);
+const RIG = { pma: "base\\characters\\entities\\player\\player_man_skeleton.rig", pwa: "base\\characters\\entities\\player\\player_woman_skeleton.rig", ma: "base\\characters\\base_entities\\man_base\\man_base.rig", wa: "base\\characters\\base_entities\\woman_base\\woman_base.rig", mb: "base\\characters\\base_entities\\man_big\\man_big.rig" };
+
+function join(pieces, name) {
+  const f = pieces.map(([glb, from, to]) => { const fr = ac.framesOf(glb); const a = Math.round(from * fr.fps), b = Math.min(fr.count - 1, Math.round(to * fr.fps)); const g = ac.copyFrames(fr); for (const m of [g.rot, g.pos]) for (const [k, x] of m) m.set(k, x.slice(a, b + 1)); return { ...g, count: b - a + 1 }; });
+  const first = f[0], all = ac.copyFrames(first);
+  for (const m of ["rot", "pos"]) for (const [k] of all[m]) all[m].set(k, f.flatMap((x, i) => (x[m].get(k) ?? []).slice(i ? 1 : 0)));
+  const count = f.reduce((n, x, i) => n + x.count - (i ? 1 : 0), 0);
+  return { glb: ac.writeFrames({ ...all, count }, name), seconds: (count - 1) / first.fps };
+}
+const add = async (rigPath, set, clip, glb, seconds) => {
+  const rig = Object.values(ac.Rigs).find((r) => r.rig.toLowerCase() === rigPath.toLowerCase());
+  const r = await ac.addClip(bridge, project, rig, clip, glb, { seconds, license: { source: "game", note: "A test, from the game's own clips" } }, undefined, set);
+  console.log(`  ${r.set}: ${clip} ${seconds.toFixed(2)} s`);
+};
+const exported = async (set, clip) => ac.clipOf(await ac.exportGame(bridge, cacheDir, set, ".anims.glb", {}, "anims"), clip);
+
+try {
+  // 1. The fist finisher's clips under our own names, in our own files (a rename keeps the clips' data as it is).
+  const fist = {};
+  for (const k of ["pma", "pwa", "ma", "wa", "mb"]) {
+    const doc = await json(`base\\animations\\weapon\\melee_fists\\${k}_fist_finisher.anims`);
+    for (const e of doc.Data.RootChunk.animations) { const a = e.Data.animation.Data; a.name = cname(v(a.name).replace("finisher_melee_fist_", "edge_fist_")); }
+    fist[k] = `${P}\\fist_${k}.anims`;
+    await save(fist[k], doc);
+    console.log(`  ${fist[k]}: ${doc.Data.RootChunk.animations.map((e) => v(e.Data.animation.Data.name)).join(", ")}`);
+  }
+
+  // 2. The handshake: the game's quest clips, cut to 3.5 s each, from the hand coming up to the shake.
+  const VSET = "base\\animations\\player\\interactive_scene\\player_male__stand__rh_hand_shake__01.anims";
+  const MSET = "ep1\\animations\\quest\\main_quests\\q307\\q307_01_pickup\\body\\q307_01_pickup__nusa_agent.anims";
+  const WSET = "base\\animations\\quest_custom\\q003\\q003_p2_militech_agent\\animsets\\q003_militech_agent_female_average_custom_anims.anims";
+  const vs = join([[await exported(VSET, "stand__2h_on_sides__01__to__stand__rh_hand_shake__01__turn0__01"), 0, 1.5], [await exported(VSET, "stand__rh_hand_shake__01"), 0, 2.0]], "edge_handshake");
+  const ms = join([[await exported(MSET, "stand__2h_back__01__to__stand__rh_shake__01__turn0__01"), 0, 1.866], [await exported(MSET, "stand__rh_shake__01"), 0, 1.634]], "edge_handshake");
+  const ws = join([[await exported(WSET, "stand__rh_shake__01"), 0, 3.5]], "edge_handshake");
+  const shake = { pma: `${P}\\handshake_pma.anims`, ma: `${P}\\handshake_ma.anims`, wa: `${P}\\handshake_wa.anims` };
+  await add(RIG.pma, shake.pma, "edge_handshake", vs.glb, vs.seconds);
+  await add(RIG.ma, shake.ma, "edge_handshake", ms.glb, ms.seconds);
+  await add(RIG.wa, shake.wa, "edge_handshake", ws.glb, ws.seconds);
+
+  // 3. Four workspots, from the game's fist finisher pair.
+  const offset = (y, x = 0) => ({ $type: "Transform", orientation: { $type: "Quaternion", i: 0, j: 0, k: -1, r: 0 }, position: { $type: "Vector4", W: 0, X: x, Y: y, Z: 0 } });
+  const setup = (s, rig, sets) => { s.animations.cinematics = sets.map((p) => ({ $type: "animAnimSetupEntry", animSet: res(p), priority: 128, variableNames: [] })); s.animations.hash = fnv64(`${rig}|${[...sets, ...s.animations.gameplay.map((g) => v(g.animSet))].join("|")}`); s.loadingHandles = [...sets.map((p) => res(p)), ...s.loadingHandles.filter((h) => !/fist_finisher/.test(v(h)))]; };
+  const workspots = { fist: { y: 0.780353963, clip: "edge_fist_01", v: { pma: fist.pma, pwa: fist.pwa }, npc: { ma: fist.ma, wa: fist.wa, mb: fist.mb } },
+    handshake: { y: HANDSHAKE.forward, x: HANDSHAKE.right, clip: "edge_handshake", v: { pma: shake.pma, pwa: shake.pma }, npc: { ma: shake.ma, wa: shake.wa } } };
+  const vTemplate = await json("base\\gameplay\\workspots\\finisher\\player_finisher.workspot");
+  const nTemplate = await json("base\\gameplay\\workspots\\finisher\\npc_finisher.workspot");
+  for (const [name, w] of Object.entries(workspots)) {
+    const a = structuredClone(vTemplate), at = a.Data.RootChunk.workspotTree.Data, list = at.rootEntry.Data.list[0].Data;
+    list.list = [list.list[0]];
+    list.weights = [1];
+    Object.assign(list.list[0].Data, { animName: cname(w.clip), slotName: cname(w.clip), syncOffset: offset(w.y, w.x) });
+    for (const s of at.finalAnimsets) { const k = /player_man/.test(v(s.rig)) ? "pma" : /player_woman/.test(v(s.rig)) ? "pwa" : null; if (k) setup(s, v(s.rig), [w.v[k]]); }
+    await save(`${P}\\player_${name}.workspot`, a);
+    const n = structuredClone(nTemplate), nt = n.Data.RootChunk.workspotTree.Data, root = nt.rootEntry.Data;
+    const exit = root.list.find((e) => e.Data.$type === "workExitAnim");
+    Object.assign(exit.Data, { animName: cname(w.clip), slotName: cname(w.clip), syncOffset: offset(w.y, w.x) });
+    root.list = root.list.filter((e) => e.Data.$type !== "workExitAnim" || e === exit);
+    for (const s of nt.finalAnimsets) {
+      const k = { "man_base.rig": "ma", "woman_base.rig": "wa", "man_big.rig": "mb" }[v(s.rig).split("\\").pop()];
+      s.animations.cinematics = s.animations.cinematics.filter((c) => !/fist_finisher/.test(v(c.animSet)));
+      s.animations.gameplay = s.animations.gameplay.filter((c) => !/fist_finisher/.test(v(c.animSet)));
+      if (k && w.npc[k]) setup(s, v(s.rig), [w.npc[k]]);
+    }
+    await save(`${P}\\npc_${name}.workspot`, n);
+    console.log(`  ${P}\\player_${name}.workspot and npc_${name}.workspot: ${w.clip}, ${w.y} m ahead, ${w.x ?? 0} m right`);
+  }
+
+  // 4. The finisher list with our two entries: copies of the game's fists entry, its handles renumbered.
+  const es = await json("base\\gameplay\\strike\\finisher.es");
+  const effects = es.Data.RootChunk.effects;
+  const fistsEntry = effects.find((e) => v(e.tag) === "Wea_Fists");
+  let next = Math.max(...JSON.stringify(es).match(/"Handle(?:Ref)?Id":"(\d+)"/g).map((m) => +m.match(/\d+/)[0])) + 1;
+  for (const [tag, name, w] of [["Edge_FistCopy", "fist", workspots.fist], ["Edge_Handshake", "handshake", workspots.handshake]]) {
+    const map = new Map();
+    const copy = JSON.parse(JSON.stringify(fistsEntry), (k, x) => { if ((k === "HandleId" || k === "HandleRefId") && typeof x === "string") { if (!map.has(x)) map.set(x, String(next++)); return map.get(x); } return x; });
+    copy.tag = cname(tag);
+    const scenario = JSON.stringify(copy).includes("gameRegular1v1FinisherScenario");
+    if (!scenario) throw new Error("no scenario in the fists entry");
+    const walk = (o) => { if (!o || typeof o !== "object") return; if (o.$type === "gameRegular1v1FinisherScenario") { o.attackerWorkspot = res(`${P}\\player_${name}.workspot`, "Soft"); o.targetWorkspot = res(`${P}\\npc_${name}.workspot`, "Soft"); o.syncData = [{ $type: "gameFinisherSyncData", effector: { $type: "TweakDBID", $storage: "uint64", $value: "0" }, syncAnimSlotName: cname(w.clip) }]; } for (const x of Object.values(o)) walk(x); };
+    walk(copy);
+    effects.push(copy);
+  }
+  await save("base\\gameplay\\strike\\finisher.es", es);
+  const back = await client.request("cr2w.fileToJson", { file: file("base\\gameplay\\strike\\finisher.es") });
+  const tags = JSON.parse(back.json).Data.RootChunk.effects.map((e) => v(e.tag));
+  console.log(`  finisher.es: ${tags.length} entries, ours ${tags.filter((t) => /^Edge_/.test(t)).join(", ")}`);
+
+  const packed = await client.request("project.pack", { dir: project.archiveDir, outDir: path.join(out, "packed"), modName: "EdgePairTest3" });
+  console.log(packed.archive, fs.statSync(packed.archive).size, "bytes");
+} finally {
+  client.stop();
+}

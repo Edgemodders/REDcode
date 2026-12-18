@@ -2,6 +2,10 @@
 // pair of workspots, from script and outside a fight. Look at an NPC within 4 m and press:
 //   Up arrow  the fists finisher (the game's entry knocks the NPC out)
 //   Down arrow  the strong arms finisher
+// P3 and P1, with EdgePairTest3.archive (build-pair-test.mjs), which adds two entries of our own to the game's list:
+//   Page Up     Edge_FistCopy: the fist finisher copied under our own names and files, with no knockout
+//   Page Down   Edge_Handshake: a handshake made from the game's quest clips
+//   F           takes the "Handshake" choice that shows while V looks at a person within 2 m (P1)
 // It shows on screen, in the game's warning line, and in CET's log when CET runs: the frames until each is in the workspot, how far each was moved, how
 // far apart they stand, and when each is let go. It leaves out what the game's own finisher does around the pair: no
 // leap, no fake hit, no mark for death. A test: take it out of r6/scripts afterwards. Needs Codeware, for the keys.
@@ -18,9 +22,81 @@ public class PairTestSystem extends ScriptableSystem {
   private let m_vOut: Bool;
   private let m_npcOut: Bool;
   private let m_running: Bool;
+  private let m_choice: Bool;
+  private let m_listener: ref<PairTestChoice>;
 
   private func OnAttach() -> Void {
     GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKeyInput");
+    this.Watch();
+  }
+
+  // P1: every 0.2 s, the Handshake choice shows while V looks at a person within 2 m and nothing plays.
+  private func Watch() -> Void {
+    let next: ref<PairTestWatch> = new PairTestWatch();
+    next.system = this;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(next, 0.2, false);
+  }
+
+  public func Look() -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    let want: Bool = false;
+    if IsDefined(player) && !(this.m_running && this.Now() - this.m_start < 15.0) && !GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) {
+      let target: ref<NPCPuppet> = GameInstance.GetTargetingSystem(game).GetLookAtObject(player, false, false) as NPCPuppet;
+      want = IsDefined(target) && ScriptedPuppet.IsActive(target) && Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()) <= 2.0;
+    }
+    if want && !this.m_choice {
+      this.ShowChoice(player);
+    }
+    if !want && this.m_choice {
+      this.HideChoice(player);
+    }
+    this.Watch();
+  }
+
+  // As the EDGEspace jack-in spike does: one choice of our own in the game's dialog list, taken with ChoiceApply.
+  private func ShowChoice(player: ref<PlayerPuppet>) -> Void {
+    let choice: ListChoiceData;
+    choice.localizedName = "Handshake";
+    choice.inputActionName = n"None";
+    let hub: ListChoiceHubData;
+    hub.id = 5150078;
+    hub.title = "EDGE test";
+    hub.activityState = EVisualizerActivityState.Active;
+    ArrayPush(hub.choices, choice);
+    let hubs: DialogChoiceHubs;
+    ArrayPush(hubs.choiceHubs, hub);
+    let defs: ref<UIInteractionsDef> = GetAllBlackboardDefs().UIInteractions;
+    let board: ref<IBlackboard> = GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(defs);
+    board.SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true);
+    board.SetInt(defs.ActiveChoiceHubID, hub.id, true);
+    board.SetInt(defs.SelectedIndex, 0, true);
+    if !IsDefined(this.m_listener) {
+      this.m_listener = new PairTestChoice();
+      this.m_listener.system = this;
+    }
+    player.UnregisterInputListener(this.m_listener);
+    player.RegisterInputListener(this.m_listener, n"ChoiceApply");
+    this.m_choice = true;
+  }
+
+  private func HideChoice(player: ref<PlayerPuppet>) -> Void {
+    if IsDefined(player) && IsDefined(this.m_listener) {
+      player.UnregisterInputListener(this.m_listener);
+    }
+    let hubs: DialogChoiceHubs;
+    let defs: ref<UIInteractionsDef> = GetAllBlackboardDefs().UIInteractions;
+    GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(defs).SetVariant(defs.DialogChoiceHubs, ToVariant(hubs), true);
+    this.m_choice = false;
+  }
+
+  public func Chosen() -> Void {
+    if !this.m_choice {
+      return;
+    }
+    this.HideChoice(GetPlayer(this.GetGameInstance()));
+    this.Say("Handshake chosen");
+    this.Play(n"Edge_Handshake");
   }
 
   private cb func OnKeyInput(evt: ref<KeyInputEvent>) -> Void {
@@ -32,6 +108,12 @@ public class PairTestSystem extends ScriptableSystem {
     }
     if Equals(evt.GetKey(), EInputKey.IK_Down) {
       this.Play(n"Cyb_StrongArms");
+    }
+    if Equals(evt.GetKey(), EInputKey.IK_PageUp) {
+      this.Play(n"Edge_FistCopy");
+    }
+    if Equals(evt.GetKey(), EInputKey.IK_PageDown) {
+      this.Play(n"Edge_Handshake");
     }
   }
 
@@ -151,6 +233,26 @@ public class PairTestTick extends DelayCallback {
   public func Call() -> Void {
     if IsDefined(this.system) {
       this.system.Tick();
+    }
+  }
+}
+
+public class PairTestWatch extends DelayCallback {
+  public let system: wref<PairTestSystem>;
+
+  public func Call() -> Void {
+    if IsDefined(this.system) {
+      this.system.Look();
+    }
+  }
+}
+
+public class PairTestChoice extends IScriptable {
+  public let system: wref<PairTestSystem>;
+
+  protected cb func OnAction(action: ListenerAction, consumer: ListenerActionConsumer) -> Bool {
+    if Equals(ListenerAction.GetName(action), n"ChoiceApply") && ListenerAction.IsButtonJustPressed(action) && IsDefined(this.system) {
+      this.system.Chosen();
     }
   }
 }
