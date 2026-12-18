@@ -13,6 +13,9 @@ import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
+import { holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
+import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
+import type { PairPlace } from "../../../packages/anim-core/src/pairData";
 import { pairPanel, type PairPanel, type PairPerson, type PairSource } from "./animPair";
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
@@ -442,6 +445,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** The pair mode (PM1): the other person of the pair, on the same clock. */
   let pairMember: PlayingMember | undefined;
   let pair: PairPanel | undefined;
+  /** Works the pair's holds into the poses on screen (set with the Pair tab below). */
+  let applyHolds: () => number[] | null = () => null;
   const members = () => (pairMember ? [...playingSet, pairMember] : playingSet);
   /** Puts every member at the main clip's moment (or its own end, when it is shorter). */
   const syncSet = () => {
@@ -1914,7 +1919,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   if (editor) {
     // A click (not a drag) near a joint fills the form's bone, when the form has one; else it grabs the joint for the timeline.
     let down: { x: number; y: number } | null = null;
-    renderer.domElement.addEventListener("pointerdown", (e) => (down = handles?.axis || pair?.over() ? null : { x: e.clientX, y: e.clientY }));
+    renderer.domElement.addEventListener("pointerdown", (e) => (down = handles?.axis || pair?.over() || giveUp ? null : { x: e.clientX, y: e.clientY }));
     renderer.domElement.addEventListener("pointerup", (e) => {
       const from = down;
       down = null;
@@ -1986,6 +1991,21 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     ? addTab("Edit", "Edit this made clip: pin a sliding foot, key a bone, lay another clip on some bones, trim, loop. The clip as made is kept", editor.box, undefined, () => showBone(null))
     : undefined;
   // ---- the pair mode (docs/design/pair-mode.md, PM1): a second person on this clip's clock ----
+  // Hold Together (PM3): the pair's holds worked into both poses after the clips have set them.
+  let holding: { place: PairPlace; me: 0 | 1; holds: PairHold[] } | null = null;
+  let posed: { member: PlayingMember; bodies: [PosedBody, PosedBody] } | undefined;
+  const drawnBodies = (): { mine: DrawnBody; theirs: DrawnBody } | null => (pairMember ? { mine: { root: animated, space: null }, theirs: { root: pairMember.root, space: pairMember.group } } : null);
+  applyHolds = () => {
+    if (!holding || !pairMember) return null;
+    const d = drawnBodies()!;
+    if (posed?.member !== pairMember) posed = { member: pairMember, bodies: [new PosedBody(d.mine), new PosedBody(d.theirs)] };
+    const [mine, theirs] = posed.bodies;
+    const miss = holdOnScreen(holding.me === 0 ? [mine, theirs] : [theirs, mine], holding.place, holding.holds, action?.time ?? 0);
+    moveDots();
+    return miss;
+  };
+  let giveUp: (() => void) | undefined;
+  const places = new WeakMap<THREE.Object3D, HoldPoint[]>();
   if (source.pair && editInfo) {
     pair = pairPanel(source.pair, {
       scene,
@@ -2000,6 +2020,85 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         pairMember.group.matrix.fromArray(matrix);
         pairMember.group.updateMatrixWorld(true);
       },
+      hold: (p) => {
+        // The arms go back to their clips before the next holds are worked in.
+        if (holding && pairMember) {
+          holding = { ...holding, holds: [] };
+          applyHolds();
+        }
+        holding = p;
+      },
+      reach: (list) => {
+        const out = list.map((h) => ({ miss: 0, at: h.from }));
+        if (!holding || !pairMember || !action) return out;
+        const keep = action.time;
+        const was = holding;
+        holding = { ...holding, holds: list };
+        const times = new Set(list.flatMap((h) => Array.from({ length: 9 }, (_, i) => h.from + ((h.to - h.from) * i) / 8)));
+        for (const t of times) {
+          if (t > (info()?.duration ?? t)) continue;
+          action.time = t;
+          mixer.update(0);
+          syncSet();
+          applyHolds()?.forEach((m, i) => {
+            if (m > out[i].miss) out[i] = { miss: m, at: t };
+          });
+        }
+        action.time = keep;
+        mixer.update(0);
+        syncSet();
+        holding = was;
+        applyHolds();
+        return out;
+      },
+      points: (mine) => {
+        const d = drawnBodies();
+        if (!d) return [];
+        const body = mine ? d.mine : d.theirs;
+        // Found once for a body: it does not change while it is shown.
+        if (!places.has(body.root)) places.set(body.root, namedPoints(body));
+        return places.get(body.root)!;
+      },
+      mark: (mine) =>
+        new Promise<HoldPoint | null>((resolve) => {
+          giveUp?.();
+          source.say?.("Click the place on the body where the palm should lie. Esc gives up", true);
+          const end = (p: HoldPoint | null) => {
+            renderer.domElement.removeEventListener("pointerdown", down, true);
+            renderer.domElement.removeEventListener("pointerup", up, true);
+            window.removeEventListener("keydown", key, true);
+            renderer.domElement.style.cursor = "";
+            giveUp = undefined;
+            if (p) source.say?.(`Marked: ${p.name}`, true);
+            resolve(p);
+          };
+          let from: { x: number; y: number } | null = null;
+          // A drag still turns the view; only a click marks.
+          const down = (e: PointerEvent) => (from = e.button === 0 ? { x: e.clientX, y: e.clientY } : null);
+          const up = (e: PointerEvent) => {
+            const d = drawnBodies();
+            if (!from || !d || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
+            const r = renderer.domElement.getBoundingClientRect();
+            const ray = new THREE.Raycaster();
+            ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+            const hit = pointUnder((mine ? d.mine : d.theirs).root, ray);
+            if (hit) end(hit.point);
+            else source.say?.(`That click missed ${mine ? "this clip's person" : "the other person"}: click on their body, or Esc to give up`, true);
+          };
+          const key = (e: KeyboardEvent) => {
+            if (e.key === "Escape") end(null);
+          };
+          giveUp = () => end(null);
+          renderer.domElement.style.cursor = "crosshair";
+          renderer.domElement.addEventListener("pointerdown", down, true);
+          renderer.domElement.addEventListener("pointerup", up, true);
+          window.addEventListener("keydown", key, true);
+        }),
+      now: () => action?.time ?? 0,
+      seek: (t) => {
+        setPlaying(false);
+        seek(t);
+      },
       hide: () => {
         if (pairMember) disposeMember(pairMember);
         pairMember = undefined;
@@ -2012,7 +2111,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       lanes: () => timeline?.tick(),
       say: (message, plain) => source.say?.(message, plain),
     });
-    addTab("Pair", "A second person beside this one, for a handshake, a throw or a counter: both on one clock, placed from each other", pair.box, undefined, () => pair!.left());
+    addTab("Pair", "A second person beside this one, for a handshake, a throw or a counter: both on one clock, placed from each other", pair.box, undefined, () => {
+      giveUp?.();
+      pair!.left();
+    });
     // A double-click on the other person opens their clip, to edit it.
     renderer.domElement.addEventListener("dblclick", (e) => {
       if (view !== "orbit" || !pairMember || pair!.over()) return;
@@ -2831,6 +2933,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       follow();
       showTime();
     }
+    applyHolds();
     if (deformer && deformOn) deformer.update();
     if (pairMember?.deformer && deformOn) pairMember.deformer.update();
     placeItems();

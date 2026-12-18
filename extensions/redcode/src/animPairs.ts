@@ -4,7 +4,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { addClip, asBridge, checkSteps, clipAsShown, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, swapLead, type EditStep, type FoundPair, type MadeClip, type PairPlace } from "../../../packages/anim-core/src/index";
+import { addClip, asBridge, checkSteps, clipAsShown, holdProblem, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairPlace } from "../../../packages/anim-core/src/index";
 import type { MakeDeps } from "./animMake";
 import type { AnimationState } from "./cr2wEditor";
 import { ProjectFolders } from "./project";
@@ -18,9 +18,14 @@ export interface PairInfo {
   people: { name: string; rig: string; who: string; seconds: number; gone: boolean }[];
   /** Where the second stands from the leader, in the game's axes. */
   place: PairPlace;
+  holds?: PairHold[];
+  endAsBegan?: number;
   /** Made for the game: "current", or "changed" when a clip or the place is newer than the files. */
   game?: "current" | "changed";
 }
+
+/** What the Pair tab changes of a pair, whole: where they stand, the holds, the end. */
+export type PairShape = { place: PairPlace; holds: PairHold[]; endAsBegan: number | null };
 
 /** The other person of a pair, for the view: the clip as its modder sees it now, and its steps for the timeline. */
 export interface PairPersonData {
@@ -37,7 +42,7 @@ export interface PairApi {
   /** Asks who the other person is and makes the pair; null when cancelled. */
   add(file: string): Promise<PairInfo | null>;
   person(file: string): Promise<PairPersonData>;
-  place(file: string, place: PairPlace): PairInfo;
+  change(file: string, next: PairShape): PairInfo;
   /** The other person leads. */
   lead(file: string): PairInfo;
   /** The other person's clip in its own tab, from the same camera and moment. */
@@ -84,7 +89,9 @@ export function animPairs(host: PairHost): PairApi {
       return { name: c?.name ?? p.clip, rig, who: rigFor(rig)?.label ?? rig.split("\\").pop() ?? rig, seconds: c?.anim.seconds ?? 0, gone: !c };
     }),
     place: pair.place,
-    ...(pair.game ? { game: JSON.stringify(pair.game.place) !== JSON.stringify(pair.place) || pair.clips.some((c) => (c?.edited ?? c?.made ?? "") > pair.game!.made) ? "changed" as const : "current" as const } : {}),
+    ...(pair.holds?.length ? { holds: pair.holds } : {}),
+    ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}),
+    ...(pair.game ? { game: JSON.stringify([pair.game.place, pair.game.holds ?? [], pair.game.endAsBegan ?? 0]) !== JSON.stringify([pair.place, pair.holds ?? [], pair.endAsBegan ?? 0]) || pair.clips.some((c) => (c?.edited ?? c?.made ?? "") > pair.game!.made) ? "changed" as const : "current" as const } : {}),
   });
   const info = (file: string): PairInfo | null => {
     const clip = host.madeOf(file);
@@ -151,9 +158,13 @@ export function animPairs(host: PairHost): PairApi {
       const shown = await clipAsShown(asBridge(host.deps.bridge()), p, now.name, { cacheDir: host.deps.cacheDir, set: now.set });
       return { glb: shown.glb, rig: now.anim.rig, name: now.name, steps: ((shown.draft ? now.draft : now.edits) ?? []) as EditStep[], draft: shown.draft };
     },
-    place: (file, place) => {
+    change: (file, next) => {
       const { pair, person } = mine(file);
-      const saved = savePair(project(), { ...pair, place });
+      for (const h of next.holds) {
+        const why = holdProblem(h);
+        if (why) throw new Error(`A hold cannot be kept: ${why}`);
+      }
+      const saved = savePair(project(), { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined });
       const other = saved.clips[1 - person];
       if (other) host.changed(fileOf(other));
       return infoOf(saved, person);
@@ -178,7 +189,7 @@ export function animPairs(host: PairHost): PairApi {
       // The files take the clips as applied, so a change left waiting would quietly be missing from them.
       const waiting = madeClips(p).filter((c) => pair.clips.some((x) => x?.id === c.id) && Array.isArray(c.draft) && JSON.stringify(c.draft) !== JSON.stringify(c.edits ?? []));
       if (waiting.length) throw new Error(`${waiting.map((c) => c.name).join(" and ")} ${waiting.length > 1 ? "have" : "has"} changes not applied yet: Apply or Revert them first`);
-      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${pair.name} for the game` }, () => makePairForGame(asBridge(host.deps.bridge()), p, pair));
+      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${pair.name} for the game` }, () => makePairForGame(asBridge(host.deps.bridge()), p, pair, { cacheDir: host.deps.cacheDir }));
       host.deps.log.appendLine(`Pair: ${pair.name} made for the game: ${r.files.join(", ")}${r.notes.length ? ` (${r.notes.join(" ")})` : ""}`);
       host.deps.refresh();
       const script = path.join(p.dir, r.script);

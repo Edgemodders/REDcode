@@ -63,7 +63,7 @@ export interface TimelineHost {
   /** PS3: an item and a slot for an Equip mark (null: closed). */
   pickItem?(item?: string): Promise<{ item: string; slot: string } | null>;
   /** The pair mode (PM1): the other person, whose tracks are drawn under this clip's, to read; null on a clip alone. */
-  other?(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean } | null;
+  other?(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean; holds: { label: string; from: number; to: number; blend: number }[] } | null;
   /** Their clip in its own tab, to edit. */
   openOther?(): void;
 }
@@ -718,6 +718,20 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         g.globalAlpha = 1;
       }
     });
+    // The holds between the two: full where the palm is on its place, thinner where it goes there and comes away.
+    o.holds.forEach((h, i) => {
+      const y = top + OtherHead + OtherLane * (o.tracks.length + i);
+      g.fillStyle = k.line;
+      g.fillRect(0, y + OtherLane - 1, w, 1);
+      g.fillStyle = k.cyan;
+      g.globalAlpha = 0.2;
+      g.fillRect(x(h.from - h.blend), y + 8, x(h.to + h.blend) - x(h.from - h.blend), OtherLane - 16);
+      g.globalAlpha = 0.35;
+      g.fillRect(x(h.from), y + 3, Math.max(2, x(h.to) - x(h.from)), OtherLane - 6);
+      g.globalAlpha = 1;
+      g.fillStyle = k.fg;
+      g.fillText(h.label, Math.max(x(h.from) + 4, 4), y + 13);
+    });
   };
 
   // ---- drawing ----
@@ -737,7 +751,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const viewRow = hasViewLane(list) ? 1 : 0;
     const rows = lanes.length + shotRow + propRow + viewRow + (steps.length ? 1 : 0);
     const other = otherLanes();
-    const h = other ? otherTop(rows) + OtherHead + OtherLane * other.tracks.length + 1 : Ruler + LaneH * Math.max(1, rows) + 1;
+    const h = other ? otherTop(rows) + OtherHead + OtherLane * (other.tracks.length + other.holds.length) + 1 : Ruler + LaneH * Math.max(1, rows) + 1;
     canvas.style.height = `${h}px`;
     const w = width();
     if (!fitted && w > 1 && base) {

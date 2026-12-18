@@ -4,7 +4,7 @@ title: The pair mode
 
 # The pair mode in EDGEanim
 
-Agreed with the owner on 2026-12-18, with all four recommendations. PM1 and PM2 are built (2026-12-18), their hand tests not run. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
+Agreed with the owner on 2026-12-18, with all four recommendations. PM1 to PM3 are built (2026-12-18), their hand tests not run. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
 
 **The goal:** a modder makes two people move together (a throw, a counter, a handshake) in REDcode's animation view, presses one button, and gets files a native mod can play.
 
@@ -138,7 +138,24 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 - It warns when V's clip does not end on the pose it began in, and when the two clips differ by more than half a second.
 - One of the two has to be V, as the game plays such a pair from V's side.
 - The tab says when a clip or the place changed since the files were made. **Take Apart** takes the pair's game files out too.
-- Not in the script yet: contact marks and the Action Camera (PM4), and the live hand correction, which waits on P7.
+- Not in the script yet: contact marks and the Action Camera (PM4), and the live hand correction (P7 passed; it would be an extra for other body sizes, off by default).
+
+### PM3 as built (2026-12-18)
+
+| Part | As built |
+|---|---|
+| **Hold** | In the Pair tab, under Hold Together. Pick whose hand, pick the place on the other person, and press **Hold**: it holds from the time marker for a second. From, To, Blend and Twist are numbers; **Palm flat** off keeps the hand's own turn. Either person can hold, and several holds run at once |
+| Places | Nineteen named ones on each body (shoulders, upper arms, forearms, wrists, waist, chest, belly, back, neck, palms), found on the body's own skin, so each body has its own. Or **Click on the body…** and click anywhere |
+| The hand | The palm lies on the skin with the fingers running on from the arm, so the wrist bends as a wrist can |
+| Where a hold lives | In the pair, not in a clip. What it asks of an arm depends on both people's motion, so it is worked out live in the view and written into both clips by **Make for Game**. Neither clip goes stale when the other is edited |
+| Two arms that hold each other | Worked out in rounds until both settle |
+| Out of reach | The hold says by how many centimetres and when, in the tab and again when the pair is made |
+| **End as It Began** | One switch for both clips: their last 0.4 s come back to the first pose, V's camera too |
+| The timeline | A bar for each hold under the other person's tracks, to read |
+
+- A hold keeps its place as a bone, a point in that bone's axes and the way the skin faces. Marked places of the modder's own are kept with the hold; a list of them to use again is not built.
+- The view's bodies have no heads, so there are no places on a head yet.
+- The core is anim-core's `pairHold.ts`, which the view and Make for Game both run; the view's side is `webview/pairBodies.ts` and `webview/animHolds.ts`.
 
 ## Not in it
 

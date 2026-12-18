@@ -5,7 +5,7 @@
 // A hold belongs to the pair, not to a clip: what it asks of an arm depends on both people's motion and on where they
 // stand. All places are in the bones' own axes as anim-core has them (the view's, y up).
 
-import { add, copyFrames, ease, len, lerp, qbetween, qconj, qmul, qnorm, qrot, scale, skeletonOf, slerp, solveTwoBone, sub, worldAt, type Frames, type Skeleton, type V } from "./pose";
+import { add, copyFrames, cross, dot, ease, len, lerp, norm, qbetween, qconj, qmul, qnorm, qrot, scale, skeletonOf, slerp, solveTwoBone, sub, worldAt, type Frames, type Skeleton, type V } from "./pose";
 import type { PairPlace } from "./pairData";
 
 export type HoldHand = "RightHand" | "LeftHand";
@@ -39,14 +39,28 @@ export interface PairHold {
 }
 
 /** The palm in the hand bone's axes, measured on the base man's body (the woman's is within 5 mm). */
-export const Palms: Record<HoldHand, { at: V; out: V }> = {
-  RightHand: { at: [-0.067, 0.011, 0], out: [0, 1, 0] },
-  LeftHand: { at: [0.067, -0.011, 0], out: [0, -1, 0] },
+export const Palms: Record<HoldHand, { at: V; out: V; fingers: V }> = {
+  RightHand: { at: [-0.067, 0.011, 0], out: [0, 1, 0], fingers: [-1, 0, 0] },
+  LeftHand: { at: [0.067, -0.011, 0], out: [0, -1, 0], fingers: [1, 0, 0] },
 };
 const ArmOf: Record<HoldHand, [string, string, string]> = {
   RightHand: ["RightArm", "RightForeArm", "RightHand"],
   LeftHand: ["LeftArm", "LeftForeArm", "LeftHand"],
 };
+
+/**
+ * A hand lying flat where the body faces `out`: the palm on it, and the fingers running on from the arm that reaches
+ * there (`reach`, from the shoulder), a little upwards. An arm that comes straight at the body has its fingers up.
+ */
+function flatTurn(hand: HoldHand, out: V, reach: V): V {
+  const palm = Palms[hand];
+  const onSkin = (v: V) => sub(v, scale(out, dot(v, out)));
+  const way = norm(add(onSkin(norm(reach)), scale(onSkin([0, 1, 0]), 0.3)));
+  const laid = qbetween(palm.out, scale(out, -1));
+  const now = qrot(laid, palm.fingers);
+  const a = Math.atan2(dot(cross(now, way), out), dot(now, way)) / 2;
+  return qmul([out[0] * Math.sin(a), out[1] * Math.sin(a), out[2] * Math.sin(a), Math.cos(a)], laid);
+}
 
 /** How strongly a hold has its hand at a moment: 0 outside it, 1 while it holds. */
 export function holdWeight(h: PairHold, t: number): number {
@@ -81,7 +95,7 @@ const across = (place: PairPlace, from: 0 | 1, v: V, r: V): { p: V; r: V } => {
  * sixteen. It ends when no palm moves a fifth of a millimetre any more.
  * Answers, for each hold, how far the palm stays from its point (metres; 0 for one that is not holding).
  */
-export function solveHolds(bodies: [HoldBody, HoldBody], place: PairPlace, holds: PairHold[], t: number, rounds = 32): number[] {
+export function solveHolds(bodies: [HoldBody, HoldBody], place: PairPlace, holds: PairHold[], t: number, rounds = 48): number[] {
   const now = holds.map((h) => ({ h, w: holdWeight(h, t) })).filter((x) => x.w > 0 && bodies[x.h.by].f.rot.has(x.h.hand) && bodies[1 - x.h.by].f.rot.has(x.h.point.bone));
   const miss = new Map<string, number>();
   if (!now.length) return holds.map(() => 0);
@@ -89,7 +103,7 @@ export function solveHolds(bodies: [HoldBody, HoldBody], place: PairPlace, holds
   const own = now.map(({ h }) => {
     const { f, sk } = bodies[h.by];
     const w = worldAt(f, sk, 0);
-    return { bones: ArmOf[h.hand].map((b) => [b, f.rot.get(b)![0]] as const), p: w.p.get(h.hand)!, r: w.r.get(h.hand)! };
+    return { bones: ArmOf[h.hand].map((b) => [b, f.rot.get(b)![0]] as const), p: w.p.get(h.hand)!, r: w.r.get(h.hand)!, shoulder: w.p.get(ArmOf[h.hand][0])! };
   });
   const touching = now.some(({ h }) => now.some((o) => o.h.by !== h.by && ArmOf[o.h.hand].some((b) => h.point.bone === b || h.point.bone.startsWith(o.h.hand))));
   /** How far each palm is from its point as the arms stand now. */
@@ -116,10 +130,11 @@ export function solveHolds(bodies: [HoldBody, HoldBody], place: PairPlace, holds
       const skin = across(place, (1 - h.by) as 0 | 1, add(there.p.get(h.point.bone)!, qrot(br, h.point.at)), br);
       const out = qrot(skin.r, h.point.out);
       const palm = Palms[h.hand];
+      const last = own[k].bones.map(([b]) => me.f.rot.get(b)![0]);
       for (const [b, q] of own[k].bones) me.f.rot.get(b)![0] = [...q];
-      // The hand as its clip turns it, laid flat by the shortest way, then turned on the spot.
+      // The hand as its clip turns it, or laid flat; then turned on the spot.
       let turn = own[k].r;
-      if (h.flat) turn = qmul(qbetween(qrot(turn, palm.out), scale(out, -1)), turn);
+      if (h.flat) turn = flatTurn(h.hand, out, sub(skin.p, own[k].shoulder));
       if (h.twist) {
         const a = (h.twist * Math.PI) / 360;
         turn = qmul([out[0] * Math.sin(a), out[1] * Math.sin(a), out[2] * Math.sin(a), Math.cos(a)], turn);
@@ -127,6 +142,8 @@ export function solveHolds(bodies: [HoldBody, HoldBody], place: PairPlace, holds
       turn = qnorm(slerp(own[k].r, turn, w));
       const wrist = sub(skin.p, qrot(turn, palm.at));
       solveTwoBone(me.f, me.sk, ArmOf[h.hand], 0, lerp(own[k].p, wrist, w), turn);
+      // Two arms that hold each other can chase one another: when they have not settled after a while, each goes half the way.
+      if (round > 16) own[k].bones.forEach(([b], j) => (me.f.rot.get(b)![0] = qnorm(slerp(last[j], me.f.rot.get(b)![0], 0.5))));
     });
   }
   gaps().forEach((g, k) => now[k].w >= 1 && miss.set(now[k].h.id, g));

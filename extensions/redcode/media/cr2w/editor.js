@@ -632,7 +632,7 @@
                 const r = await request("animsPair", { act: "person", withBody });
                 return { ...r, glb: base64ToBuffer(r.glb), body: r.body ? { data: base64ToBuffer(r.body.data), label: r.body.label, notes: r.body.notes ?? [], parts: (r.body.parts ?? []).map(base64ToBuffer) } : undefined };
               },
-              place: (place) => request("animsPair", { act: "place", place }),
+              change: (change) => request("animsPair", { act: "change", change }),
               lead: () => request("animsPair", { act: "lead" }),
               open: (state) => request("animsPair", { act: "open", state }),
               game: () => request("animsPair", { act: "game" }, false),

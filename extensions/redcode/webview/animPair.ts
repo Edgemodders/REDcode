@@ -9,6 +9,8 @@ import { inversePlace, placeMatrix, placeOf, tidyPlace, type PairPlace } from ".
 import type { EditStep } from "./animEdit";
 import type { AnimsViewState, BodyData } from "./animViewer";
 import type { DeformGraph } from "./deformGraph";
+import { holdsSection } from "./animHolds";
+import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
 import { el } from "./viewerKit";
 
 /** The pair as the host keeps it (src/animPairs.ts PairInfo). */
@@ -18,6 +20,9 @@ export interface PairInfo {
   me: 0 | 1;
   people: { name: string; rig: string; who: string; seconds: number; gone: boolean }[];
   place: PairPlace;
+  holds?: PairHold[];
+  /** End as It Began, in seconds. */
+  endAsBegan?: number;
   /** Made for the game, and whether a clip or the place changed since. */
   game?: "current" | "changed";
 }
@@ -34,12 +39,16 @@ export interface PairPerson {
   bodyNote?: string;
 }
 
+/** What the Pair tab changes: where they stand, the holds, and the end. */
+export type PairShape = { place: PairPlace; holds: PairHold[]; endAsBegan: number | null };
+
 export interface PairSource {
   info(): Promise<PairInfo | null>;
   add(): Promise<PairInfo | null>;
   /** The other person's clip as it is now; withBody: the body's meshes too. */
   person(withBody: boolean): Promise<PairPerson>;
-  place(place: PairPlace): Promise<PairInfo>;
+  /** Where they stand, what holds and how it ends, kept in the project. */
+  change(next: PairShape): Promise<PairInfo>;
   lead(): Promise<PairInfo>;
   open(state: AnimsViewState): Promise<unknown>;
   /** Make for Game (PM2): files a native mod plays. */
@@ -60,6 +69,16 @@ export interface PairView {
   /** Moves the drawn person. */
   move(matrix: number[]): void;
   hide(): void;
+  /** The pair's holds, worked into the poses from now on; none for a pair that is gone. */
+  hold(pair: { place: PairPlace; me: 0 | 1; holds: PairHold[] } | null): void;
+  /** How far each hold's palm stays from its place, at worst, and when. */
+  reach(holds: PairHold[]): { miss: number; at: number }[];
+  /** The named places on this clip's person, or the other's. */
+  points(mine: boolean): HoldPoint[];
+  /** The next click on that person's body, or null when given up. */
+  mark(mine: boolean): Promise<HoldPoint | null>;
+  now(): number;
+  seek(t: number): void;
   /** The person's length as drawn, or undefined. */
   shownSeconds(): number | undefined;
   /** Fits the view to both. */
@@ -74,7 +93,7 @@ export interface PairPanel {
   /** Reads the pair again: at first, and when the host says it changed. */
   refresh(first?: boolean): Promise<void>;
   /** The other person for the timeline: their name, length and steps. */
-  other(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean } | null;
+  other(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean; holds: { label: string; from: number; to: number; blend: number }[] } | null;
   /** The other person's clip in its own tab. */
   open(): void;
   /** Whether the pointer is over the placing handles. */
@@ -94,8 +113,10 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   let busy = "";
   let asking = 0;
   let mode: "translate" | "rotate" | null = null;
-  /** The places before each change, for Undo. */
-  const before: PairPlace[] = [];
+  /** The pair before each change, for Undo. */
+  const before: PairShape[] = [];
+  const shapeOf = (p: PairInfo): PairShape => ({ place: p.place, holds: p.holds ?? [], endAsBegan: p.endAsBegan ?? null });
+  const showHolds = () => view.hold(pair && person ? { place: pair.place, me: pair.me, holds: pair.holds ?? [] } : null);
 
   /** The other person in this clip's space: the pair's place, or the way back when the second person's clip is open. */
   const shownPlace = (p: PairInfo) => (p.me === 0 ? p.place : inversePlace(p.place));
@@ -104,7 +125,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   // ---- the handles on the floor ----
   const stand = new THREE.Object3D();
   let handles: TransformControls | undefined;
-  let from: PairPlace | undefined;
+  let from: PairShape | undefined;
   const standAt = (m: number[]) => new THREE.Matrix4().fromArray(m).decompose(stand.position, stand.quaternion, stand.scale);
   const setMode = (to: typeof mode) => {
     mode = pair && person ? to : null;
@@ -116,8 +137,8 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
         handles.setSpace("world");
         handles.addEventListener("dragging-changed", (e) => {
           view.controls.enabled = !e.value;
-          if (e.value) from = pair?.place;
-          else if (from && pair) void keep(pair.place, from);
+          if (e.value) from = pair ? shapeOf(pair) : undefined;
+          else if (from && pair) void keep(shapeOf(pair), from);
         });
         handles.addEventListener("objectChange", () => {
           if (!pair || !handles?.dragging) return;
@@ -125,6 +146,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
           const shown = placeOf(stand.matrix.elements);
           pair = { ...pair, place: tidyPlace(pair.me === 0 ? shown : inversePlace(shown)) };
           view.move(placeMatrix(shownPlace(pair)));
+          showHolds();
           fill();
         });
       }
@@ -138,19 +160,27 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     moveButton.classList.toggle("on", mode === "translate");
     turnButton.classList.toggle("on", mode === "rotate");
   };
-  /** Keeps a place in the project, the one before it for Undo. */
-  const keep = async (place: PairPlace, was?: PairPlace) => {
+  /** Keeps a change of the pair in the project, the one before it for Undo. */
+  const keep = async (next: PairShape, was?: PairShape) => {
     if (!pair) return;
-    if (was && JSON.stringify(was) === JSON.stringify(place)) return;
+    if (was && JSON.stringify(was) === JSON.stringify(next)) return;
     if (was) before.push(was);
-    pair = { ...pair, place };
+    pair = { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined };
     view.move(placeMatrix(shownPlace(pair)));
     if (mode) standAt(placeMatrix(shownPlace(pair)));
+    showHolds();
+    view.lanes();
+    // Only what changed is drawn again, so a number being typed in keeps the cursor.
     fill();
+    holds.draw(false);
     try {
-      await api.place(place);
+      const now = await api.change(next);
+      if (pair?.id === now.id && pair.game !== now.game) {
+        pair = { ...pair, game: now.game };
+        draw();
+      }
     } catch (e) {
-      view.say(`The place was not kept: ${words(e)}`);
+      view.say(`The change was not kept: ${words(e)}`);
     }
   };
 
@@ -163,7 +193,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   };
   const moveButton = button("Move", "Move: drag the other person over the floor in the view", () => setMode(mode === "translate" ? null : "translate"));
   const turnButton = button("Turn", "Turn: drag the ring at the other person's feet to turn them", () => setMode(mode === "rotate" ? null : "rotate"));
-  const undoButton = button("Undo", "Undo the last change of place", () => {
+  const undoButton = button("Undo", "Undo the last change here: the place, a hold, or the end", () => {
     const was = before.pop();
     if (was) void keep(was);
   });
@@ -181,7 +211,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     input.addEventListener("change", () => {
       const v = Number(input.value);
       if (!pair || input.value.trim() === "" || !Number.isFinite(v)) return fill();
-      void keep(tidyPlace({ ...pair.place, [key]: v }), pair.place);
+      void keep({ ...shapeOf(pair), place: tidyPlace({ ...pair.place, [key]: v }) }, shapeOf(pair));
     });
     wrap.append(document.createTextNode(label), input, el("span", "dim", key === "turn" ? "°" : "m"));
     return { key, wrap, input };
@@ -217,6 +247,23 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     const move = (v: number[]) => new THREE.Vector3().fromArray(v).applyMatrix4(into).toArray();
     void api.open({ ...s, camera: move(s.camera), target: move(s.target), view: "orbit" }).catch((e) => view.say(words(e)));
   };
+
+  const holds = holdsSection({
+    names: () => [pair!.people[0].name, pair!.people[1].name],
+    holds: () => pair?.holds ?? [],
+    endAsBegan: () => pair?.endAsBegan,
+    points: (who) => (person ? view.points(who === pair!.me) : []),
+    mark: (who) => view.mark(who === pair!.me),
+    now: () => view.now(),
+    seek: (t) => view.seek(t),
+    seconds: () => view.seconds(),
+    reach: (list) => (person ? view.reach(list) : []),
+    change: (next) => {
+      if (!pair) return;
+      const was = shapeOf(pair);
+      void keep({ ...was, ...(next.holds ? { holds: next.holds } : {}), ...("endAsBegan" in next ? { endAsBegan: next.endAsBegan ?? null } : {}) }, was);
+    },
+  });
 
   const draw = () => {
     const out: HTMLElement[] = [el("div", "label", "Pair")];
@@ -265,6 +312,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       void doing("Swapping…", async () => {
         pair = await api.lead();
         before.length = 0;
+        showHolds();
         if (mode) setMode(mode);
       }),
     );
@@ -275,6 +323,8 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     );
     for (const b of [swap, apart]) b.disabled = !!busy;
     out.push(row(swap, apart));
+    holds.draw(!person || !!busy);
+    out.push(holds.box);
     const game = button("Make for Game", "Make for Game: writes this pair into the project as files a mod plays in the game, and a script with the call. Nothing of the game is replaced. The clips go in as applied", () =>
       void doing("Making…", async () => {
         pair = await api.game();
@@ -308,6 +358,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       person = undefined;
       before.length = 0;
       setMode(null);
+      view.hold(null);
       view.hide();
       view.lanes();
       draw();
@@ -321,11 +372,13 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       await view.show(same ? { ...got, body: undefined, bodyNote: had.bodyNote } : got, matrix);
       person = { ...got, body: undefined, bodyNote: same ? had.bodyNote : got.bodyNote };
       problem = "";
+      showHolds();
       if (first) view.frame();
     } catch (e) {
       if (mine !== asking) return;
       problem = `${other()!.name} could not be shown: ${words(e)}`;
       person = undefined;
+      view.hold(null);
       view.hide();
     }
     if (mode) setMode(mode);
@@ -339,7 +392,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     refresh,
     other: () => {
       const o = other();
-      return pair && person && o ? { name: o.name, who: o.who, seconds: view.shownSeconds() ?? o.seconds, steps: person.steps, leads: pair.me === 1 } : null;
+      return pair && person && o ? { name: o.name, who: o.who, seconds: view.shownSeconds() ?? o.seconds, steps: person.steps, leads: pair.me === 1, holds: (pair.holds ?? []).map((h) => ({ label: `${pair!.people[h.by].name}'s ${h.hand === "RightHand" ? "right" : "left"} hand on the ${h.point.name}`, from: h.from, to: h.to, blend: h.blend })) } : null;
     },
     open: openOther,
     over: () => !!mode && !!handles?.axis,

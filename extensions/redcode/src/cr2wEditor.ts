@@ -350,9 +350,9 @@ interface Request {
   /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
   pose?: string;
   side?: string;
-  /** animsPair: what to do (info, add, person, place, lead, open, game, remove), and what it needs. */
+  /** animsPair: what to do (info, add, person, change, lead, open, game, remove), and what it needs. */
   act?: string;
-  place?: import("../../../packages/anim-core/src/index").PairPlace;
+  change?: import("./animPairs").PairShape;
   state?: AnimationState;
   withBody?: boolean;
   /** animsEdit: a made clip's whole list of edit steps (docs/design/animation-editor.md, AE2). */
@@ -1431,9 +1431,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 const { body, deform, bodyNote } = m.withBody ? await this.bodyFor(undefined, p.rig) : {};
                 return reply(m.id, { ...p, glb: p.glb.toString("base64"), ...(body ? { body: bodyPayload(body) } : {}), ...(deform ? { deform } : {}), ...(bodyNote ? { bodyNote } : {}) });
               }
-              case "place":
-                if (!m.place) throw new Error("No place given");
-                return reply(m.id, pair.place(f, m.place));
+              case "change":
+                if (!m.change?.place) throw new Error("No change given");
+                return reply(m.id, pair.change(f, m.change));
               case "lead":
                 return reply(m.id, pair.lead(f));
               case "open":

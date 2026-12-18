@@ -404,6 +404,12 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animpair .pairperson.self .dim:last-child { margin-left: auto; }
 .animpair > .dim { margin-top: 6px; }
 .animpair button.on { color: var(--accent); border-color: var(--accent); }
+.animpair .pairholds select { max-width: 100%; }
+.animpair .pairhold { border-top: 1px solid var(--line); padding: 4px 0 6px; margin-top: 6px; }
+.animpair .pairhold .pairperson { cursor: pointer; }
+.animpair .warn { color: var(--vscode-editorWarning-foreground, #cca700); margin-top: 4px; }
+.animpair .pairhold .pairnumber input[type=number] { width: 4.5em; }
+.animpair .pairnumber input[type=checkbox] { width: auto; }
 .animpair .pairnumber { display: flex; gap: 4px; align-items: center; }
 .animpair .pairnumber input { width: 5.5em; }
 .animset .setnote { margin-top: 4px; white-space: normal; }

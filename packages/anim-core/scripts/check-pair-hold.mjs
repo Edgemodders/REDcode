@@ -30,7 +30,7 @@ try {
   const woman = sway(await stand("woman_base", 3), 9, 1.2);
   const place = { right: 0, forward: 0.42, up: 0, turn: 180 };
   const shoulder = { name: "left shoulder", bone: "LeftArm", at: [-0.03, 0.06, 0.02], out: core.norm([-0.2, 0.9, 0.3]) };
-  const arm = { name: "right forearm", bone: "RightForeArm", at: [-0.12, 0, 0.04], out: [0, 0, 1] };
+  const arm = { name: "right forearm", bone: "RightForeArm", at: [-0.12, -0.04, 0], out: [0, -1, 0] };
   const hold = (id, by, hand, point, more = {}) => ({ id, by, hand, point, from: 0.6, to: 2.2, blend: 0.4, flat: true, ...more });
 
   // Where a palm and a point are, worked out here on their own, in the leader's space.
@@ -54,6 +54,10 @@ try {
   check(worst(one.clips, a) < 0.001, `a palm stays on a shoulder that moves ${cm(travel)}: ${cm(worst(one.clips, a))} off at most (${cm(worst([man, woman], a))} without the hold)`);
   check(Math.min(...path3.map((x) => -x.facing)) > 0.999, "the palm lies flat on it, facing the body");
   check(one.report.holds[0].miss < 0.001, "and the report says so");
+  // The bend of the wrist: between the forearm and the fingers.
+  const bend = (f, i) => { const w = core.worldAt(f, core.skeletonOf(f.json.nodes), i); const fore = core.norm(core.sub(w.p.get("RightHand"), w.p.get("RightForeArm"))); return (Math.acos(Math.min(1, core.dot(fore, core.qrot(w.r.get("RightHand"), core.Palms.RightHand.fingers)))) * 180) / Math.PI; };
+  const bends = [18, 30, 45, 60].map((i) => bend(one.clips[0], i));
+  check(Math.max(...bends) < 60, `the wrist bends as a wrist can (${Math.max(...bends).toFixed(0)}° at most)`);
   const same = (f, g, bones, i) => bones.every((b) => f.rot.get(b)[i].every((x, k) => Math.abs(x - g.rot.get(b)[i][k]) < 1e-9));
   const arms = ["RightArm", "RightForeArm", "RightHand"];
   check([0, 5, 89].every((i) => same(one.clips[0], man, arms, i)) && !same(one.clips[0], man, arms, 40), "outside the hold and its blends the clip is as it was");
