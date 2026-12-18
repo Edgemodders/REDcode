@@ -137,7 +137,7 @@ export const libraryChanged = new vscode.EventEmitter<void>();
  * Add to Library on a made clip (REDcode issue #39): one anim item, as EDGEfab #7 agreed, so EDGEdirector lists it with
  * no project open. The same clip again updates its own item, wherever it is in the Library.
  */
-export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project: { name: string; dir: string }, context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {
+export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project: { name: string; dir: string }, context: vscode.ExtensionContext, log: vscode.OutputChannel, tool = `REDcode ${context.extension.packageJSON.version as string}`): Promise<void> {
   const info = await b.info();
   const root = await libraryRoot(info.gameDir);
   if (!root) return;
@@ -163,7 +163,7 @@ export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project:
     if (!picked) return;
   }
   const write = (how: typeof ifExists) =>
-    writeAnimAsset(clip, project, { root, folder: picked?.folder, gamePathFolders: picked?.gamePath, ifExists: how, tool: `REDcode ${context.extension.packageJSON.version as string}`, gameDir: info.gameDir });
+    writeAnimAsset(clip, project, { root, folder: picked?.folder, gamePathFolders: picked?.gamePath, ifExists: how, tool, gameDir: info.gameDir });
   const result = await write(ifExists)
     .catch(async (e: unknown) => {
       // Another animation of the same name in that folder: never written over, but one beside it is offered.

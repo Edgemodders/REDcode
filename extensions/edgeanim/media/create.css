@@ -1,0 +1,27 @@
+/* EDGEanim's Create view, in VS Code's theme. */
+:root { --line: var(--vscode-panel-border, rgba(128, 128, 128, .35)); --dim: var(--vscode-descriptionForeground); }
+body { margin: 0; padding: 8px 12px 14px; color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+p { margin: 0 0 8px; line-height: 1.45; }
+.dim { color: var(--dim); }
+label { display: block; margin: 0 0 8px; }
+label > span { display: block; margin-bottom: 3px; color: var(--dim); }
+textarea, select, input[type="text"], input[type="number"] { box-sizing: border-box; width: 100%; padding: 4px 6px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--line)); }
+select { color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground)); background: var(--vscode-dropdown-background, var(--vscode-input-background)); border-color: var(--vscode-dropdown-border, var(--line)); }
+textarea { resize: vertical; min-height: 64px; line-height: 1.4; }
+textarea:focus, select:focus, input:focus, button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+button { box-sizing: border-box; width: 100%; padding: 5px 10px; margin: 0; font: inherit; cursor: pointer; color: var(--vscode-button-foreground); background: var(--vscode-button-background); border: 1px solid var(--vscode-button-border, transparent); }
+button:hover { background: var(--vscode-button-hoverBackground); }
+button.plain { color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+button.plain:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button:disabled { opacity: .5; cursor: default; }
+.two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.or { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; color: var(--dim); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+details { margin: 0 0 8px; }
+summary { cursor: pointer; color: var(--dim); margin-bottom: 6px; }
+.check { display: flex; gap: 6px; align-items: center; }
+.check input { margin: 0; accent-color: var(--vscode-button-background); }
+.check span { display: inline; margin: 0; color: inherit; }
+.notice { padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid var(--vscode-focusBorder); }
+.spin { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

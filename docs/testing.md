@@ -4005,17 +4005,22 @@ For [the pair mode](design/pair-mode.html#marks-as-built-2026-12-18): heads on t
 
 ## EDGEanim's own extension (E1)
 
-For [EDGEanim, an extension of its own](design/edgeanim-extension.html#e1-as-built-2026-12-18): the icon, the Desk and the Project view over REDcode's animation editor. Built 2026-12-18. Checked: `extensions/edgeanim` unit checks (10), the type check, the Desk's states in Chrome, and the built extension run outside VS Code with a stand-in for it and for REDcode's API on a copy of PairGame (it lists the clips, follows the open tab, passes what Make asks, and names an older REDcode). Not checked: VS Code itself.
+For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-2026-12-18): the icon and its five views, Create, Desk, Project, Library and Animations, over REDcode's animation editor. Built 2026-12-18 and built again the same day from the owner's first look. Checked: unit checks (14); `desk-check.mjs` (18) over REDbridge and the game (from scratch for a man and for V, a copy of a game clip, a GLB, a pair into a project, the Library and back); the whole extension run outside VS Code with a stand-in for it, every command; REDcode's own editor code on a Desk clip, with no project open and with another one (edit, Undo, a waiting change, a clip made beside it, its exit clip); Create's states in Chrome. Not checked: VS Code itself.
 
-**Before:** In VS Code with REDcode 0.10.19 or later installed, run **Extensions: Install from VSIX...** (Ctrl+Shift+P) and pick E:\Modding\Cyberpunk 2077\REDcode\dist\edgeanim-0.1.0.vsix. Then open the folder C:\Users\VYRAL\Documents\PairGame. The game is not needed.
+**Before:** In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug (the list at the top of that view) and press F5. In the new window use File > Open Folder on C:\Users\VYRAL\Documents\PairGame. The game is not needed. Do every step in that new window.
 
 | Step | Do | Expected |
 |---|---|---|
-| E1-1 | Look at the activity bar, the column of icons on the left | A new icon: a small figure waving between two corner brackets. Its tooltip says EDGEanim. **Look:** Does the icon say animation to you, beside REDcode's? |
-| E1-2 | Click it | Two views. **Desk** has Describe it, For, Length and a yellow button, Make with its price (or Add Key when no key is saved). **Project** below lists five animations, stand_v and stand_woman each named with the other. **Look:** Would someone new know what to do first? |
-| E1-3 | In Project, click stand_v | It opens in the animation editor, and shows under On the Desk with Edit, Pack and Play, Add to Library and Guide |
-| E1-4 | On the Desk press **Watch the Game's** and pick V dances | V dances on a body in 3D, in the animation editor |
-| E1-5 | Only if you want to spend about $0.50 of your own credit: describe a movement, pick who it is for and press **Make** | The button counts the seconds. In about a minute the animation opens in the editor and shows on the Desk and at the top of Project |
+| E1-1 | Click the EDGEanim icon in the column of icons on the left: a small figure waving between two corner brackets | Five views: Create, Desk, Project, Library, Animations. Project lists this project's animations, stand_v and stand_woman each named with the other. **Look:** Would someone new know where to start? |
+| E1-2 | In Create, set For to V (man) and press **New** | In a few seconds new_animation shows on the Desk, and the animation editor opens on V standing still. **Look:** Does it feel like a figure ready to be posed? |
+| E1-3 | In that editor drag the slider to about 2 seconds, click V's right wrist in the 3D view, drag the hand up by its arrows, and press **Apply** | The arm follows, and Play raises it. Before Apply the Desk shows a dot and "not applied" on new_animation; after it they are gone |
+| E1-4 | Point at new_animation on the Desk and click the first icon on its row, **Add to Project** | A message says it is in PairGame and the Desk keeps its copy. Project lists it too |
+| E1-5 | On the same Desk row click the second icon, **Add to Library**, and press Enter in the list of folders | Library shows new_animation. Its row has Add to Project and Edit on the Desk |
+| E1-6 | Point at the Desk view's title and click the folder icon, **Import a GLB**. Pick C:\Users\VYRAL\Documents\PairGame\source\raw\pairgame\anims\stand_woman\stand_woman.glb, then Woman (average) | stand_woman shows on the Desk and opens in the editor, standing as in the project |
+| E1-7 | Point at the Animations view's title, click the funnel, type dance__02 female and press Enter. Click generic_female_average_work__stand__dance__02 in the list | The list is down to a few files, its folders open. The game's dance opens in the animation editor |
+| E1-8 | Point at that same row in Animations and click its pencil, **Edit a Copy on the Desk**. Pick stand__dance__02__dancing__01 | stand_dance_02_dancing_01 shows on the Desk and opens with its timeline, ready to change |
+| E1-9 | On the Desk, point at stand_woman and click the bin, then **Remove** | It is gone from the Desk, and still in Project. It is in the Windows Recycle Bin |
+| E1-10 | Only if you want to spend about $0.50 of your own credit: in Create describe a movement and press **Make** | The button says what it is doing and counts the seconds. In about a minute the animation shows on the Desk and opens |
 
 | Run | Result |
 |---|---|

@@ -56,7 +56,10 @@ export interface PairApi {
 
 export interface PairHost {
   deps: MakeDeps;
+  /** The open project, which Make for Game writes into. */
   projectDir(): string | undefined;
+  /** The project folder a file is in: the open one, or another (EDGEanim's Desk). */
+  projectOf(file: string): string | undefined;
   /** The project's made clip whose own set this file is. */
   madeOf(file: string): MadeClip | undefined;
   /** Writes a clip's waiting steps into its record now. */
@@ -67,15 +70,15 @@ export interface PairHost {
 }
 
 export function animPairs(host: PairHost): PairApi {
-  const project = () => {
-    const dir = host.projectDir();
-    if (!dir) throw new Error("Open a project first: a pair is kept in it.");
+  const project = (file: string) => {
+    const dir = host.projectOf(file);
+    if (!dir) throw new Error("This clip is in no project: a pair is kept in one.");
     return projectAt(dir);
   };
-  const fileOf = (c: MadeClip) => path.join(host.projectDir()!, ProjectFolders.archive, ...c.set.split("\\"));
+  const fileOf = (c: MadeClip) => path.join(host.projectOf(c.record)!, ProjectFolders.archive, ...c.set.split("\\"));
   const mine = (file: string): { pair: FoundPair; person: 0 | 1; clip: MadeClip } => {
     const clip = host.madeOf(file);
-    const found = clip && pairOf(project(), clip);
+    const found = clip && pairOf(project(file), clip);
     if (!clip || !found) throw new Error("This clip is in no pair");
     return { ...found, clip };
   };
@@ -97,14 +100,14 @@ export function animPairs(host: PairHost): PairApi {
   });
   const info = (file: string): PairInfo | null => {
     const clip = host.madeOf(file);
-    const found = clip && pairOf(project(), clip);
+    const found = clip && pairOf(project(file), clip);
     return found ? infoOf(found.pair, found.person) : null;
   };
 
   return {
     info,
     add: async (file) => {
-      const p = project();
+      const p = project(file);
       const m = host.madeOf(file);
       if (!m) throw new Error("Only a made clip of this project can have a second person");
       const old = info(file);
@@ -155,7 +158,7 @@ export function animPairs(host: PairHost): PairApi {
       if (!other) throw new Error(`${pair.people[1 - person].clip} is not in the project any more`);
       checkSteps(other.name, other.edits, other.draft);
       host.settle(fileOf(other));
-      const p = project();
+      const p = project(file);
       const now = madeClips(p).find((c) => c.id === other.id) ?? other;
       const shown = await clipAsShown(asBridge(host.deps.bridge()), p, now.name, { cacheDir: host.deps.cacheDir, set: now.set });
       return { glb: shown.glb, rig: now.anim.rig, name: now.name, steps: ((shown.draft ? now.draft : now.edits) ?? []) as EditStep[], draft: stepsDiffer(now.draft, now.edits, now.anim.seconds) };
@@ -166,14 +169,14 @@ export function animPairs(host: PairHost): PairApi {
         const why = holdProblem(h);
         if (why) throw new Error(`A hold cannot be kept: ${why}`);
       }
-      const saved = savePair(project(), { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined, marks: next.marks.map((m) => ({ ...m, name: slug(m.name, "mark") })) });
+      const saved = savePair(project(file), { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined, marks: next.marks.map((m) => ({ ...m, name: slug(m.name, "mark") })) });
       const other = saved.clips[1 - person];
       if (other) host.changed(fileOf(other));
       return infoOf(saved, person);
     },
     lead: (file) => {
       const { pair, person } = mine(file);
-      const saved = savePair(project(), { ...swapLead(pair), file: pair.file });
+      const saved = savePair(project(file), { ...swapLead(pair), file: pair.file });
       const other = saved.clips[person];
       if (other) host.changed(fileOf(other));
       return infoOf(saved, (1 - person) as 0 | 1);
@@ -185,8 +188,9 @@ export function animPairs(host: PairHost): PairApi {
       await host.open(fileOf(other), other.name, state ? { ...state, clip: other.name } : undefined);
     },
     game: async (file) => {
+      if (host.projectOf(file) !== host.projectDir()) throw new Error("Put this pair in your mod's project first (Add to Project on the Desk): its files for the game go there");
       const { pair, person } = mine(file);
-      const p = project();
+      const p = project(file);
       for (const c of pair.clips) if (c) host.settle(fileOf(c));
       // The files take the clips as applied, so a change left waiting would quietly be missing from them.
       const waiting = madeClips(p).filter((c) => pair.clips.some((x) => x?.id === c.id) && stepsDiffer(c.draft, c.edits, c.anim.seconds));
@@ -208,7 +212,7 @@ export function animPairs(host: PairHost): PairApi {
       const go = await vscode.window.showWarningMessage(`Take the pair ${pair.name} apart?`, { modal: true, detail: `Both clips stay in the project. Where they stand from each other (${path.basename(pair.file)}) is deleted${pair.game ? ", and so are its files for the game" : ""}.` }, "Take Apart");
       if (go !== "Take Apart") return false;
       removePair(pair);
-      if (pair.game) await removePairForGame(asBridge(host.deps.bridge()), project(), pair.name);
+      if (pair.game) await removePairForGame(asBridge(host.deps.bridge()), project(file), pair.name);
       host.deps.refresh();
       tell(pair);
       return true;

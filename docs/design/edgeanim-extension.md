@@ -4,7 +4,7 @@ title: EDGEanim, an extension of its own
 
 # EDGEanim, an extension of its own
 
-Draft 2 of 2026-12-16, agreed by the owner on 2026-12-18 with all five recommendations, and moved ahead of the pair mode's last stage: another modder had not known that REDcode has an animation tool at all. **E1 is built** (2026-12-18), its test not run.
+Draft 2 of 2026-12-16, agreed by the owner on 2026-12-18 with all five recommendations, and moved ahead of the pair mode's last stage: another modder had not known that REDcode has an animation tool at all. **E1 and E2 are built** (2026-12-18), with the views changed after the owner's first look ([as built](#as-built-2026-12-18)); the test is not run.
 
 **The proposal:** a small VS Code extension, EDGEanim, with its own icon, Desk, Project, Library and Game Animations views, and store page. The animation editor stays in REDcode, unchanged. EDGEanim's views start the work and open that editor.
 
@@ -139,18 +139,30 @@ EDGEkit builds in the EDGE extensions, so it needs a request to include this one
 | **E2** | Library and Game Animations, and REDcode's two new calls | Every way to start: words, a GLB, the Library, the game |
 | **E3** | Store page, icon, README, changelog, release choice, wiki pages, the EDGEkit request, the dashboard | EDGEanim on the stores |
 
-### E1 as built (2026-12-18)
+### As built (2026-12-18)
 
-| Part | As built |
+E1 was built first as a Desk form and a Project list. The owner looked at it the same day and asked for the views every EDGE tool has, so it was built again, and it now covers E2 as well. The views above describe the plan; this is what is there:
+
+| View | What it holds |
 |---|---|
-| REDcode | **Nothing was added to it.** EDGEanim follows the tab in front and the clips' own records, so the event in the plan is not needed, and it works with REDcode 0.10.16 and later, the released 0.10.19 among them |
-| **Desk** | As planned: Describe it, For, Length, More, and Make with its price on it. Without a project or a key it shows the button that fixes that in place of Make. A refused key and an older REDcode have their own words |
-| Start free | **From a GLB File**, and **Watch the Game's**: six of the game's animations to pick from, or Game Assets for the rest. Making a clip from one is E2 |
-| **On the Desk** | Edit, Pack and Play, Add to Library, Guide. Edit in Blender stays in the editor's Edit tab |
-| **Project** | Every made clip, the last changed first, an exit clip under its clip, the two of a pair named, and a dot on one with changes not applied |
-| Commands | EDGEanim: New Animation, Open an Animation, Watch a Game Animation, Animation from a GLB File. They show in the command palette for anyone who types "animation" |
+| **Create** | **New**: a figure standing still, for the body and length picked, opens in the animation editor to pose and animate. Or from words: **Describe it**, **More**, and **Make** with its price. Without a key it shows **Add Key** there. New needs no key and no project |
+| **Desk** | What is being worked on, outside any mod, kept across restarts. Everything made or imported lands here and opens. On a row: **Add to Project**, **Add to Library**, **Remove** (to the Recycle Bin). On the view: **Import a GLB**. The Desk keeps its copy after Add to Project, as the other tools' Desks do |
+| **Project** | The open mod's animations, the last changed first, an exit clip under its clip, the two of a pair named, and a dot on one with changes not applied. On a row: **Add to Library** |
+| **Library** | The EDGE Library's animations, in the modder's folders. A click watches one. On a row: **Add to Project** and **Edit on the Desk** |
+| **Animations** | Only the game's own `.anims` files (14,016), by folder, with a filter. A click opens one in the editor. On a row: **Edit a Copy on the Desk**, for the bodies REDcode can make clips for (an average man or woman, and V) |
 
-`npm run edgeanim:package` writes `dist/edgeanim-<version>.vsix`. The launch config **Run REDcode and EDGEanim** runs both from the checkout.
+- **A pair goes together:** Add to Project on one of two people takes the other, and their pair.
+- **The Desk is a project folder of its own,** `%LOCALAPPDATA%\EDGEanim\desk`, so a clip there is the same files as in a mod. REDcode's editor now edits a made clip in any project folder (`REDcodeApi.editsAnyClip`), and what is made in its view lands beside it. Make for Game, which writes a mod's script, still asks for the pair to be in the open project.
+- **It needs the REDcode after 0.10.19** for that. With an older one, Create says so.
+- **Nothing else was added to REDcode.** The making, copying and Library code is `anim-core` and `library.ts`, bundled. The planned search over clip names is not here: the timeline's search has it, and Animations filters by file name.
+
+| Commands | |
+|---|---|
+| **EDGEanim: New Animation** | Shows Create |
+| **EDGEanim: New Animation from Scratch** | Asks for the body, and opens the figure |
+| **EDGEanim: Import a GLB**, **Open an Animation**, **Filter** | As in the views |
+
+`npm run edgeanim:package` writes `dist/edgeanim-<version>.vsix`. The launch config **Run REDcode and EDGEanim** runs both from the checkout. Checks: `npm test` in `extensions/edgeanim` (14), and `node scripts/desk-check.mjs` (18) over REDbridge and the game.
 
 REDcode keeps working as it does today after every stage. E1 and E2 are about two hours of this session's time, an estimate. The tests come on top.
 
@@ -189,7 +201,7 @@ The owner agreed on 2026-12-16 to the small extension, the four views and the ed
 | # | Question | Recommendation |
 |---|---|---|
 | 1 | Does REDcode's Make panel stay, now that the Desk has one too? | Yes. It works on the open clip (make it again, replace it), and REDcode alone must be able to make a clip |
-| 2 | Does Game Animations also browse by folder? | No. REDcode's Game Assets does, and EDGEdirector's Animations view too. EDGEanim's is for finding a clip to start from |
+| 2 | Does Game Animations also browse by folder? | Yes since 2026-12-18, the owner's choice. It was: no. REDcode's Game Assets does, and EDGEdirector's Animations view too. EDGEanim's is for finding a clip to start from |
 | 3 | What does the Desk show when nothing is open? | Only **New animation**, so a newcomer sees one thing to do |
 | 4 | Do Find Workspots and Make for V get a place in the views? | Not at first. They stay commands in REDcode. Look again after E2 |
 | 5 | Does EDGEanim get its own repo? | Not now. It shares `anim-core` with REDcode, the pack and redcode-mcp, which would all have to be published first |

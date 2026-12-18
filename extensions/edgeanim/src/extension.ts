@@ -1,50 +1,151 @@
-// EDGEanim (docs/design/edgeanim-extension.md, E1): an icon, a Desk that starts an animation from words, and the open
-// project's made clips. The animation editor is REDcode's; this extension starts the work and opens it there.
+// EDGEanim (docs/design/edgeanim-extension.md): an icon with five views over REDcode's animation editor. Create starts an
+// animation, the Desk holds what is being worked on, Project has the open mod's, Library the EDGE Library's, and
+// Animations the game's own. Every one of them opens in REDcode's editor.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { clipOfFile, clipRows, type ClipRow } from "./clips";
-import { Desk } from "./desk";
+import { libraryItems, readLibraryRoot, type LibraryItem } from "../../redcode/src/library";
+import { addClipToLibrary, libraryChanged } from "../../redcode/src/libraryCommand";
+import { projectAt } from "../../../packages/anim-core/src/index";
+import { clipOfFile, clipRows, Rigs, type ClipRow } from "./clips";
+import { Create } from "./create";
+import { filtered, gameAnims, treeOf, type Folder, type GameFile } from "./games";
 import { redcode, type RedcodeApi } from "./redcode";
+import * as work from "./work";
 
 const Wiki = "https://edgemodders.ai/wiki/redcode/animations.html";
-const set = (...p: string[]) => p.join("\\");
+const LibraryWiki = "https://edgemodders.ai/wiki/library.html";
 
-/** A few of the game's animations worth a look, for someone who has never opened one: game paths and clip names only. */
-const GameClips: { label: string; description: string; file: string; clip: string }[] = [
-  { label: "A man looks around", description: "a street idle", file: set("base", "animations", "npc", "generic_characters", "male_average", "interactive_scene", "generic_male_average__stand__2h_on_sides__01.anims"), clip: "stand__2h_on_sides__01__look_around__01" },
-  { label: "Facepalm", description: "a gesture", file: set("base", "animations", "npc", "generic_characters", "male_average", "interactive_scene", "generic_male_average__stand__2h_on_sides__01.anims"), clip: "stand__2h_on_sides__01__facepalm__broad__01" },
-  { label: "A woman stands and waits", description: "a street idle", file: set("base", "animations", "npc", "generic_characters", "female_average", "interactive_scene", "generic_female_average__stand__2h_on_sides__02.anims"), clip: "stand__2h_on_sides__02" },
-  { label: "V waves", description: "V's own body", file: set("base", "animations", "player", "interactive_scene", "player_male__stand__2h_on_sides.anims"), clip: "stand__2h_on_sides__01__rh_hi__01" },
-  { label: "V dances", description: "V's own body", file: set("base", "animations", "player", "interactive_scene", "player_male__stand__2h_on_sides.anims"), clip: "player__stand__dance__01" },
-  { label: "V's fist finisher", description: "a takedown, V's half", file: set("base", "animations", "weapon", "melee_fists", "pma_fist_finisher.anims"), clip: "finisher_melee_fist_01" },
-];
+const setContext = (key: string, value: unknown) => void vscode.commands.executeCommand("setContext", key, value);
 
+/** Clips of one project folder: the Desk's, or the open project's. */
 class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
-  constructor(private readonly rows: () => ClipRow[]) {}
-  refresh(): void {
+  rows: ClipRow[] = [];
+  constructor(private readonly where: "desk" | "project") {}
+
+  show(rows: ClipRow[]): void {
+    this.rows = rows;
     this.changed.fire();
   }
   getChildren(of?: ClipRow): ClipRow[] {
-    const rows = this.rows();
     // An exit clip sits under the clip it plays backwards, when that one is there.
-    if (of) return rows.filter((r) => r.exitOf === of.name);
-    return rows.filter((r) => !r.exitOf || !rows.some((x) => x.name === r.exitOf));
+    if (of) return this.rows.filter((r) => r.exitOf === of.name);
+    return this.rows.filter((r) => !r.exitOf || !this.rows.some((x) => x.name === r.exitOf));
   }
   getParent(r: ClipRow): ClipRow | undefined {
-    return r.exitOf ? this.rows().find((x) => x.name === r.exitOf) : undefined;
+    return r.exitOf ? this.rows.find((x) => x.name === r.exitOf) : undefined;
   }
   getTreeItem(r: ClipRow): vscode.TreeItem {
     const item = new vscode.TreeItem(r.name, this.getChildren(r).length ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
-    item.id = r.id;
-    item.contextValue = "clip";
+    item.id = `${this.where}:${r.id}`;
+    item.contextValue = this.where;
     item.description = [r.who, `${r.seconds.toFixed(1)} s`, r.pairedWith ? `with ${r.pairedWith}` : "", r.unapplied ? "not applied" : ""].filter(Boolean).join(", ");
     item.iconPath = new vscode.ThemeIcon(r.unapplied ? "circle-filled" : r.pairedWith ? "organization" : "person");
-    item.tooltip = [r.name, `${r.who}, ${r.seconds.toFixed(2)} s`, r.prompt ? `"${r.prompt}"` : r.from, r.pairedWith ? `Moves together with ${r.pairedWith}` : "", r.unapplied ? "It has changes not applied yet: open it and press Apply" : "", "Click to edit it"].filter(Boolean).join("\n");
+    item.tooltip = [
+      r.name,
+      `${r.who}, ${r.seconds.toFixed(2)} s`,
+      r.prompt ? `"${r.prompt}"` : r.from,
+      r.pairedWith ? `Moves together with ${r.pairedWith}` : "",
+      r.unapplied ? "It has changes not applied yet: open it and press Apply" : "",
+      "Click to edit it",
+    ]
+      .filter(Boolean)
+      .join("\n");
     item.command = { command: "edgeanim.edit", title: "Edit", arguments: [r] };
     return item;
+  }
+}
+
+type LibraryNode = { kind: "folder"; rel: string } | { kind: "item"; item: LibraryItem };
+
+/** The EDGE Library's animations, in the folders the modder keeps them in. */
+class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
+  private readonly changed = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.changed.event;
+  private items: { item: LibraryItem; rel: string }[] = [];
+
+  refresh(): void {
+    const root = readLibraryRoot();
+    const relOf = (item: LibraryItem) => path.relative(root!, path.dirname(item.dir)).split(path.sep).join("/");
+    try {
+      this.items = root
+        ? libraryItems(root)
+            .filter((i) => i.kind === "anim")
+            .map((item) => ({ item, rel: relOf(item) }))
+        : [];
+    } catch {
+      this.items = [];
+    }
+    setContext("edgeanim.library", !root ? "none" : this.items.length ? "items" : "empty");
+    this.changed.fire();
+  }
+  getChildren(of?: LibraryNode): LibraryNode[] {
+    if (of?.kind === "item") return [];
+    const at = of?.rel ?? "";
+    const folders = new Set<string>();
+    const here: LibraryItem[] = [];
+    for (const { item, rel } of this.items) {
+      if (rel === at) here.push(item);
+      else if (!at || rel.startsWith(`${at}/`)) folders.add([at, rel.slice(at ? at.length + 1 : 0).split("/")[0]].filter(Boolean).join("/"));
+    }
+    return [...[...folders].sort().map((rel): LibraryNode => ({ kind: "folder", rel })), ...here.sort((a, b) => a.name.localeCompare(b.name)).map((item): LibraryNode => ({ kind: "item", item }))];
+  }
+  getTreeItem(n: LibraryNode): vscode.TreeItem {
+    if (n.kind === "folder") {
+      const t = new vscode.TreeItem(n.rel.split("/").pop()!, vscode.TreeItemCollapsibleState.Expanded);
+      t.id = `folder:${n.rel}`;
+      t.iconPath = vscode.ThemeIcon.Folder;
+      t.contextValue = "libfolder";
+      return t;
+    }
+    const clip = work.inLibrary(n.item.dir);
+    const who = clip && Object.values(Rigs).find((r) => r.rig.toLowerCase() === clip.anim.rig.toLowerCase())?.label;
+    const t = new vscode.TreeItem(n.item.name, vscode.TreeItemCollapsibleState.None);
+    t.id = `item:${n.item.dir}`;
+    t.description = [who, clip && `${clip.anim.seconds.toFixed(1)} s`].filter(Boolean).join(", ");
+    t.iconPath = new vscode.ThemeIcon("person");
+    t.contextValue = "libitem";
+    t.tooltip = [`${n.item.name}${n.item.version !== undefined ? `, version ${n.item.version}` : ""}`, n.item.tool ? `Added by ${n.item.tool}` : "", "Click to watch it. Edit on the Desk makes a copy to change"].filter(Boolean).join("\n");
+    t.command = { command: "edgeanim.library.watch", title: "Watch", arguments: [n] };
+    return t;
+  }
+}
+
+/** The game's own animation files, by folder. */
+class GameTree implements vscode.TreeDataProvider<Folder | GameFile> {
+  private readonly changed = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.changed.event;
+  private tree: Folder | undefined;
+  private open = false;
+
+  show(paths: string[] | undefined, open: boolean): void {
+    this.tree = paths && treeOf(paths);
+    this.open = open;
+    this.changed.fire();
+  }
+  getChildren(of?: Folder | GameFile): (Folder | GameFile)[] {
+    const f = of ?? this.tree;
+    return f?.kind === "folder" ? [...f.folders, ...f.files] : [];
+  }
+  getTreeItem(n: Folder | GameFile): vscode.TreeItem {
+    if (n.kind === "folder") {
+      const t = new vscode.TreeItem(n.label, this.open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      // Filtered, the same folder is another row: unfolded, where the whole tree's was not.
+      t.id = `${this.open ? "f" : "a"}:${n.path}`;
+      t.iconPath = vscode.ThemeIcon.Folder;
+      t.description = n.count.toLocaleString();
+      t.tooltip = n.path;
+      t.contextValue = "gamefolder";
+      return t;
+    }
+    const t = new vscode.TreeItem(n.label, vscode.TreeItemCollapsibleState.None);
+    t.iconPath = new vscode.ThemeIcon("play-circle");
+    t.tooltip = `${n.path}\nClick to open it in the animation editor`;
+    t.contextValue = "gamefile";
+    t.command = { command: "edgeanim.game.open", title: "Open", arguments: [n] };
+    return t;
   }
 }
 
@@ -52,123 +153,300 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const log = vscode.window.createOutputChannel("EDGEanim");
   let api: RedcodeApi | undefined;
   let why = "";
-  let rows: ClipRow[] = [];
-  /** The clip in the animation editor, or the last one that was, by its id. */
-  let current = context.workspaceState.get<string>("edgeanim.clip");
-
   const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
-  const guarded =
-    <A extends unknown[]>(run: (...a: A) => unknown) =>
-    async (...a: A) => {
-      try {
-        await run(...a);
-      } catch (e) {
-        log.appendLine(words(e));
-        void vscode.window.showErrorMessage(`EDGEanim: ${words(e)}`);
-      }
-    };
+  const fail = (e: unknown) => {
+    if (/^cancelled$/i.test(words(e))) return;
+    log.appendLine(words(e));
+    void vscode.window.showErrorMessage(`EDGEanim: ${words(e)}`);
+  };
   const need = (): RedcodeApi => {
     if (!api) throw new Error(why || "REDcode is still starting");
     return api;
   };
-  const read = () => {
-    const dir = api?.project()?.dir;
+  const bridge = () => {
+    const b = need().bridge();
+    if (!b?.running) throw new Error("REDbridge is not running. Run REDcode: Restart REDbridge");
+    return b;
+  };
+  const projectDir = () => api?.project()?.dir;
+  const busy = <T>(title: string, run: () => Promise<T>) => vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `EDGEanim: ${title}` }, run);
+
+  // ---- the views ----
+  const desk = new ClipsTree("desk");
+  const project = new ClipsTree("project");
+  const library = new LibraryTree();
+  const game = new GameTree();
+  const deskView = vscode.window.createTreeView("edgeanim.desk", { treeDataProvider: desk });
+  const projectView = vscode.window.createTreeView("edgeanim.project", { treeDataProvider: project });
+  const libraryView = vscode.window.createTreeView("edgeanim.library", { treeDataProvider: library });
+  const gameView = vscode.window.createTreeView("edgeanim.game", { treeDataProvider: game, showCollapseAll: true });
+
+  const read = (dir: string | undefined): ClipRow[] => {
     try {
-      rows = dir ? clipRows(dir) : [];
+      return dir ? clipRows(dir) : [];
     } catch (e) {
-      log.appendLine(`The project's clips could not be read: ${words(e)}`);
-      rows = [];
+      log.appendLine(`The animations in ${dir} could not be read: ${words(e)}`);
+      return [];
     }
-    void vscode.commands.executeCommand("setContext", "edgeanim.project", !!dir);
-    tree.refresh();
-    void desk.refresh();
   };
-  const tree = new ClipsTree(() => rows);
-  const view = vscode.window.createTreeView("edgeanim.clips", { treeDataProvider: tree });
-
-  const edit = async (r: ClipRow) => {
-    await need().openAnimation!(r.file, r.name);
+  const readAll = () => {
+    desk.show(read(work.desk().dir));
+    const dir = projectDir();
+    project.show(read(dir));
+    setContext("edgeanim.hasProject", !!dir);
   };
-  const desk = new Desk(context, {
-    redcode: () => ({ api, why }),
-    clip: () => rows.find((r) => r.id === current),
-    log,
-    edit,
-    made: (file) => {
-      read();
-      current = clipOfFile(rows, file)?.id ?? current;
-    },
-  });
-
-  /** The animation editor's tab in front: its clip is the one on the Desk. */
+  /** The animation editor's tab in front: its row is picked in the view it belongs to. */
   const follow = () => {
     const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
     const uri = input instanceof vscode.TabInputCustom ? input.uri : undefined;
     if (uri?.scheme !== "file" || !/\.anims$/i.test(uri.path)) return;
-    const clip = clipOfFile(rows, uri.fsPath);
-    if (!clip || clip.id === current) return;
-    current = clip.id;
-    void context.workspaceState.update("edgeanim.clip", current);
-    void desk.refresh();
-    if (view.visible) void view.reveal(clip, { select: true, focus: false }).then(undefined, () => undefined);
+    for (const [tree, view] of [
+      [desk, deskView],
+      [project, projectView],
+    ] as const) {
+      const row = clipOfFile(tree.rows, uri.fsPath);
+      if (row && view.visible) void view.reveal(row, { select: true, focus: false }).then(undefined, () => undefined);
+    }
+  };
+  const open = (file: string, name?: string) => need().openAnimation!(file, name);
+  /** Something new on the Desk: listed and opened. */
+  const landed = async (m: work.Made) => {
+    readAll();
+    // What every import does is for the log; the rest is worth a message.
+    for (const n of m.notes) log.appendLine(`${m.name}: ${n}`);
+    const notes = m.notes.filter((n) => !n.startsWith("Fallback frames"));
+    if (notes.length || m.cost !== undefined) void vscode.window.showInformationMessage([`${m.name} is on the Desk${m.cost !== undefined ? ` (about $${m.cost.toFixed(2)})` : ""}.`, ...notes].join(" "));
+    await open(m.file, m.name);
+  };
+  const create = new Create(context, {
+    redcode: () => ({ api, why }),
+    scratch: (o) => work.fromScratch(bridge(), o),
+    words: (o) => work.fromWords(bridge(), o),
+    made: landed,
+    fail,
+  });
+
+  // ---- what the rows do ----
+  const home = (r: ClipRow) => {
+    if (clipOfFile(desk.rows, r.file)) return work.desk();
+    const dir = projectDir();
+    if (!dir) throw new Error("Its project is not open any more");
+    return projectAt(dir);
+  };
+  const pickRig = async () => {
+    const pick = await vscode.window.showQuickPick(
+      Object.values(Rigs).map((r) => ({ label: r.label, id: r.id })),
+      { title: "EDGEanim: whose body is it for", placeHolder: "People in the street, or V" },
+    );
+    return pick?.id;
+  };
+  const newOne = async () => {
+    const b = bridge();
+    const rig = await pickRig();
+    if (rig) await landed(await busy("getting a figure ready", () => work.fromScratch(b, { rig, seconds: 5 })));
+  };
+  const importGlb = async () => {
+    const b = bridge();
+    const files = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { "glTF binary": ["glb"] }, openLabel: "Import", title: "A .glb with an animation on the game's skeleton" });
+    if (!files?.[0]) return;
+    const rig = await pickRig();
+    if (!rig) return;
+    await landed(await busy(`importing ${path.basename(files[0].fsPath)}`, () => work.fromGlb(b, { rig, file: files[0].fsPath })));
+  };
+  const addToProject = async (r: ClipRow) => {
+    need();
+    const dir = projectDir();
+    if (!dir) {
+      const go = await vscode.window.showInformationMessage("EDGEanim: open a project first, for the animation to go into.", "New Project", "Open Folder");
+      if (go) await vscode.commands.executeCommand(go === "New Project" ? "redcode.newProject" : "vscode.openFolder");
+      return;
+    }
+    if (r.unapplied) {
+      const go = await vscode.window.showWarningMessage(`${r.name} has changes you have not applied.`, { modal: true, detail: "The project gets it as it was last applied, with the changes waiting in it. To put them in, open it and press Apply first." }, "Add It Anyway");
+      if (!go) return;
+    }
+    const there = work.clashes(work.desk(), r.id, dir);
+    if (there.length) {
+      const names = (l: typeof there) => l.map((x) => x.name).join(" and ");
+      const another = there.filter((x) => !x.same);
+      const said = another.length ? `The project has another animation named ${names(another)}.` : `${names(there)} ${there.length > 1 ? "are" : "is"} in the project already.`;
+      const go = await vscode.window.showWarningMessage(said, { modal: true, detail: "Replace puts the Desk's in its place. What you changed in the project's copy is lost." }, "Replace");
+      if (!go) return;
+    }
+    const done = work.carry(work.desk(), r.id, dir, there.length > 0);
+    readAll();
+    const next = await vscode.window.showInformationMessage(`${done.names.join(" and ")} ${done.names.length > 1 ? "are" : "is"} in ${need().project()?.name}. The Desk keeps its copy.`, "Open the Project's");
+    if (next) await open(done.file, r.name);
+  };
+  const addToLibrary = async (r: ClipRow) => {
+    const b = bridge() as unknown as Parameters<typeof addClipToLibrary>[0];
+    const p = home(r);
+    await addClipToLibrary(b, work.forLibrary(p, r.id) as Parameters<typeof addClipToLibrary>[1], { name: p.name, dir: p.dir }, context, log, `REDcode ${need().version}`);
+  };
+  const remove = async (r: ClipRow) => {
+    const go = await vscode.window.showWarningMessage(`Remove ${r.name} from the Desk?`, { modal: true, detail: `It goes to the Recycle Bin.${r.pairedWith ? ` ${r.pairedWith} stays on the Desk, on its own.` : ""} A copy in a project or the Library stays.` }, "Remove");
+    if (!go) return;
+    const uri = vscode.Uri.file(r.file).toString().toLowerCase();
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.toString().toLowerCase() === uri);
+    if (tabs.length && !(await vscode.window.tabGroups.close(tabs))) return;
+    for (const f of work.partsOf(work.desk(), r.id)) await vscode.workspace.fs.delete(vscode.Uri.file(f), { recursive: true, useTrash: true });
+    readAll();
+  };
+  const toDesk = async (n: LibraryNode) => {
+    if (n.kind !== "item") return;
+    need();
+    const c = work.libraryToDesk(n.item.dir);
+    readAll();
+    await open(c.file, c.name);
+    if (c.already) void vscode.window.showInformationMessage(`${c.name} was on the Desk already, so that one is open. For a fresh copy, remove it from the Desk first.`);
+  };
+  const watchItem = (n: LibraryNode) => {
+    if (n.kind !== "item") return;
+    const clip = work.inLibrary(n.item.dir);
+    if (!clip) throw new Error(`${n.item.name} has no animation in it that EDGEanim can read`);
+    return open(path.join(n.item.dir, "source", "archive", ...clip.set.split("\\")), clip.name);
+  };
+  const copyFromGame = async (f: GameFile) => {
+    const b = bridge();
+    const set = await busy(`reading ${f.label}`, () => work.gameClips(b, f.path));
+    if (!set.rig) throw new Error(`that one is for ${set.rigPath.split("\\").pop() || "a body REDcode does not know"}. Copies to edit are for an average man or woman, or V, for now. You can still watch it`);
+    const clips = set.clips.map((c) => ({ label: c.name, description: `${c.duration.toFixed(2)} s` }));
+    if (!clips.length) throw new Error(`${f.label} has no animations in it`);
+    const pick = clips.length === 1 ? clips[0] : await vscode.window.showQuickPick(clips, { title: "EDGEanim: edit a copy of which animation", placeHolder: `${clips.length} in ${f.label}`, matchOnDescription: true });
+    if (!pick) return;
+    await landed(await busy(`copying ${pick.label} to the Desk`, () => work.fromGame(b, { rig: set.rig!, set: f.path, clip: pick.label })));
+  };
+
+  // ---- the game's files, read once REDbridge answers ----
+  let paths: string[] | undefined;
+  let filter = "";
+  const showGame = () => {
+    const l = paths && filtered(paths, filter);
+    game.show(l, !!filter && (l?.length ?? 0) <= 400);
+    gameView.message = filter && l ? `${l.length.toLocaleString()} of ${paths!.length.toLocaleString()} files match "${filter}"` : undefined;
+    setContext("edgeanim.filtered", !!filter);
+  };
+  let reading: Promise<void> | undefined;
+  const readGame = () =>
+    (reading ??= (async () => {
+      const b = api?.bridge();
+      if (!b?.running) return;
+      await vscode.window.withProgress({ location: { viewId: "edgeanim.game" } }, async () => {
+        const l = await gameAnims(b);
+        // No game folder set: REDbridge has nothing to list. The view offers Set Game Folder.
+        if (l.length) paths = l;
+      });
+      log.appendLine(`The game has ${paths?.length ?? 0} animation files`);
+      setContext("edgeanim.hasGame", !!paths);
+      showGame();
+    })()
+      .catch((e) => log.appendLine(`The game's animations could not be listed: ${words(e)}`))
+      .finally(() => (reading = undefined)));
+  const askFilter = async () => {
+    const typed = await vscode.window.showInputBox({ title: "EDGEanim: filter the game's animations", prompt: "Parts of a path, in any order. Empty shows all", placeHolder: "melee fists", value: filter });
+    if (typed === undefined) return;
+    filter = typed.trim();
+    showGame();
   };
 
   // The clips' records change as the editor works: read again a moment after the last change.
-  let watcher: vscode.FileSystemWatcher | undefined;
+  const watchers: vscode.Disposable[] = [];
   let soon: ReturnType<typeof setTimeout> | undefined;
   const later = () => {
     clearTimeout(soon);
     soon = setTimeout(() => {
-      read();
+      readAll();
       follow();
     }, 300);
   };
   const watch = () => {
-    watcher?.dispose();
-    const dir = api?.project()?.dir;
-    watcher = dir ? vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), "source/raw/**/*.{edgefab,pair}.json")) : undefined;
-    for (const e of [watcher?.onDidChange, watcher?.onDidCreate, watcher?.onDidDelete]) e?.(later);
+    watchers.splice(0).forEach((w) => w.dispose());
+    for (const dir of [work.desk().dir, projectDir()]) {
+      if (!dir) continue;
+      const w = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(dir), "source/raw/**/*.{edgefab,pair}.json"));
+      watchers.push(w);
+      for (const e of [w.onDidChange, w.onDidCreate, w.onDidDelete]) e(later);
+    }
   };
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const on = (id: string, run: (...a: any[]) => unknown) =>
+    vscode.commands.registerCommand(id, async (...a) => {
+      try {
+        await run(...a);
+      } catch (e) {
+        fail(e);
+      }
+    });
   context.subscriptions.push(
     log,
-    view,
-    desk,
-    { dispose: () => (clearTimeout(soon), watcher?.dispose()) },
-    vscode.window.registerWebviewViewProvider("edgeanim.desk", desk, { webviewOptions: { retainContextWhenHidden: true } }),
+    deskView,
+    projectView,
+    libraryView,
+    gameView,
+    { dispose: () => (clearTimeout(soon), watchers.forEach((w) => w.dispose())) },
+    vscode.window.registerWebviewViewProvider("edgeanim.create", create, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.tabGroups.onDidChangeTabs(follow),
     vscode.window.tabGroups.onDidChangeTabGroups(follow),
-    vscode.commands.registerCommand("edgeanim.open", guarded(() => desk.focus())),
-    vscode.commands.registerCommand("edgeanim.refresh", () => read()),
-    vscode.commands.registerCommand("edgeanim.wiki", () => vscode.env.openExternal(vscode.Uri.parse(Wiki))),
-    vscode.commands.registerCommand("edgeanim.edit", guarded((r?: ClipRow) => r && edit(r))),
-    vscode.commands.registerCommand(
-      "edgeanim.openClip",
-      guarded(async () => {
-        need();
-        if (!rows.length) return void vscode.window.showInformationMessage("EDGEanim: this project has no animations yet. Make one on the Desk.");
-        const pick = await vscode.window.showQuickPick(rows.map((r) => ({ label: r.name, description: `${r.who}, ${r.seconds.toFixed(1)} s`, detail: r.prompt, r })), { title: "Open an Animation", matchOnDetail: true });
-        if (pick) await edit(pick.r);
-      }),
-    ),
-    vscode.commands.registerCommand(
-      "edgeanim.watchGame",
-      guarded(async () => {
-        const a = need();
-        const all: vscode.QuickPickItem & { file?: string; clip?: string } = { label: "$(search) Find another in Game Assets…", description: "type .anims, then click a file" };
-        const pick = await vscode.window.showQuickPick<typeof all>([...GameClips, all], { title: "Watch a Game Animation", placeHolder: "It plays on a body in REDcode's animation editor" });
-        if (!pick) return;
-        if (pick.file) return a.openAnimation!(pick.file, pick.clip);
-        await vscode.commands.executeCommand("redcode.assets.focus");
-        await vscode.commands.executeCommand("redcode.filterAssets");
-      }),
-    ),
-    vscode.commands.registerCommand("edgeanim.fromGlb", guarded(() => (need(), vscode.commands.executeCommand("redcode.anims.addClip")))),
-    vscode.commands.registerCommand("edgeanim.addToLibrary", guarded((r?: ClipRow) => r && vscode.commands.executeCommand("redcode.addToLibrary", { kind: "file", file: r.file }))),
-    vscode.commands.registerCommand("edgeanim.showInProject", guarded((r?: ClipRow) => r && need().revealInProject?.(r.file))),
-    vscode.commands.registerCommand("edgeanim.reveal", guarded((r?: ClipRow) => r && vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(r.file)))),
+    // Written to the Library from here: both tools' Library views show it at once.
+    libraryChanged.event(() => {
+      library.refresh();
+      void vscode.commands.executeCommand("redcode.library.refresh");
+    }),
+    libraryView.onDidChangeVisibility((e) => e.visible && library.refresh()),
+    gameView.onDidChangeVisibility((e) => e.visible && !paths && void readGame()),
+    on("edgeanim.open", () => create.focus()),
+    on("edgeanim.new", newOne),
+    on("edgeanim.importGlb", importGlb),
+    on("edgeanim.openClip", async () => {
+      const mod = need().project()?.name ?? "Project";
+      const all = [...desk.rows.map((r) => ({ r, at: "Desk" })), ...project.rows.map((r) => ({ r, at: mod }))];
+      if (!all.length) return void vscode.window.showInformationMessage("EDGEanim: no animations yet. Start one in Create.");
+      const pick = await vscode.window.showQuickPick(
+        all.map(({ r, at }) => ({ label: r.name, description: `${at}, ${r.who}, ${r.seconds.toFixed(1)} s`, detail: r.prompt, r })),
+        { title: "EDGEanim: open an animation", matchOnDetail: true, matchOnDescription: true },
+      );
+      if (pick) await open(pick.r.file, pick.r.name);
+    }),
+    on("edgeanim.edit", (r?: ClipRow) => r && open(r.file, r.name)),
+    on("edgeanim.addToProject", (r?: ClipRow) => r && addToProject(r)),
+    on("edgeanim.addToLibrary", (r?: ClipRow) => r && addToLibrary(r)),
+    on("edgeanim.remove", (r?: ClipRow) => r && remove(r)),
+    on("edgeanim.showInProject", (r?: ClipRow) => r && need().revealInProject?.(r.file)),
+    on("edgeanim.reveal", (n?: ClipRow | LibraryNode) => n && vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file("kind" in n ? (n.kind === "item" ? n.item.dir : path.join(readLibraryRoot() ?? "", n.rel)) : n.file))),
+    on("edgeanim.refresh", () => {
+      readAll();
+      library.refresh();
+    }),
+    on("edgeanim.library.watch", (n?: LibraryNode) => n && watchItem(n)),
+    on("edgeanim.library.edit", (n?: LibraryNode) => n && toDesk(n)),
+    on("edgeanim.library.addToProject", async (n?: LibraryNode) => {
+      if (n?.kind !== "item") return;
+      await vscode.commands.executeCommand("redcode.library.addToProject", { kind: "item", item: n.item });
+      readAll();
+    }),
+    on("edgeanim.library.setUp", async () => {
+      await vscode.commands.executeCommand("redcode.library.setUp");
+      library.refresh();
+    }),
+    on("edgeanim.library.refreshProject", async () => {
+      await vscode.commands.executeCommand("redcode.library.refreshProject");
+      readAll();
+    }),
+    on("edgeanim.game.open", (f?: GameFile) => f && open(f.path)),
+    on("edgeanim.game.copy", (f?: GameFile) => f && copyFromGame(f)),
+    on("edgeanim.game.copyPath", (f?: GameFile) => f && vscode.env.clipboard.writeText(f.path)),
+    on("edgeanim.game.filter", askFilter),
+    on("edgeanim.game.clear", () => {
+      filter = "";
+      showGame();
+    }),
+    on("edgeanim.wiki", () => vscode.env.openExternal(vscode.Uri.parse(Wiki))),
+    on("edgeanim.wiki.library", () => vscode.env.openExternal(vscode.Uri.parse(LibraryWiki))),
   );
 
+  readAll();
+  library.refresh();
   const r = await redcode();
   if ("why" in r) {
     why = r.why;
@@ -179,12 +457,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     context.subscriptions.push(
       api.onDidChangeProject(() => {
         watch();
-        read();
+        readAll();
       }),
-      api.keys!.onDidChange((service) => service === "uthana" && void desk.refresh()),
+      api.keys!.onDidChange((service) => service === "uthana" && void create.refresh()),
     );
   }
   watch();
-  read();
+  readAll();
   follow();
+  void create.refresh();
+  // REDbridge may still be starting: ask a few times. Later, opening the view asks again.
+  for (let i = 0; i < 20 && api && !paths; i++) {
+    await readGame();
+    if (!paths) await new Promise((done) => setTimeout(done, 1500));
+  }
 }

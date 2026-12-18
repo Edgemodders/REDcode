@@ -6,6 +6,8 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 **New**
 - EDGEanim's own icon in the activity bar, over REDcode's animation editor.
-- The Desk: describe a movement, pick who it is for and how long, and press Make. It says the price first, and shows what is missing (a project, a key) with the button that fixes it. Or start free, from a GLB file or by watching one of the game's own animations.
-- On the Desk: the animation you are working on, with Edit, Pack and Play, and Add to Library.
-- Project: every animation in the open project, its exit clip under it, the two of a pair named, and a dot on one with changes not applied yet.
+- **Create**: press New for a figure standing still, ready to pose and animate, for a man, a woman or V. Or describe a movement and press Make, which says its price first.
+- **Desk**: what you are working on, kept outside any mod until you are ready. Add to Project, Add to Library and Remove are on each animation, and Import a GLB on the view.
+- **Project**: every animation in the open mod, its exit clip under it, the two of a pair named, and a dot on one with changes not applied yet.
+- **Library**: the animations in your EDGE Library, to watch, add to a project or edit on the Desk.
+- **Animations**: the game's own animation files, by folder and with a filter. Click one to watch it, or edit a copy on the Desk.

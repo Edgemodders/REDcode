@@ -376,12 +376,12 @@ export interface AnimationState {
 export interface AnimMaker {
   /** The pair mode (docs/design/pair-mode.md, PM1): a second person for a made clip. */
   pair: import("./animPairs").PairApi;
-  /** Why making is not offered for a file on this rig, or undefined when it is. */
-  why(rig: string): string | undefined;
+  /** Why making is not offered for a file on this rig, or undefined when it is. A made clip's file makes beside it. */
+  why(rig: string, file?: string): string | undefined;
   /** Who a new clip can be for (anim-core's rigs, the NPCs' and V's), by id and label, and a rig's id or game path. */
   rigs(): { id: string; label: string; rig: string }[];
-  /** Makes the clip, reports each stage, and opens the result. */
-  run(req: import("./animMake").MakeRequest, onStage: (stage: string, detail?: string) => void): Promise<import("./animMake").MakeResult>;
+  /** Makes the clip, reports each stage, and opens the result: in the open project, or beside the made clip of a file given. */
+  run(req: import("./animMake").MakeRequest, onStage: (stage: string, detail?: string) => void, file?: string): Promise<import("./animMake").MakeResult>;
   /** The clip names of the project's made clip whose own set this file is, or undefined (then a replace makes it again). */
   madeClipOf(file: string): string | undefined;
   /** Throws anim-core's ClipTooNewError when that made clip has steps a newer REDcode wrote. */
@@ -1324,7 +1324,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             }
             const { body, deform, bodyNote } = await this.animsBody(document, rig);
             // Making clips (AT2): offered on the rigs anim-core knows, with a project open.
-            const makeWhy = this.animMaker ? this.animMaker.why(rig) : "Making clips is not available";
+            const makeWhy = this.animMaker ? this.animMaker.why(rig, document.gamePath ? undefined : document.uri.fsPath) : "Making clips is not available";
             const madeClip = document.gamePath ? undefined : this.animMaker?.madeClipOf(document.uri.fsPath);
             return reply(m.id, {
               make: {
@@ -1402,6 +1402,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 replace,
               },
               (stage, detail) => post({ type: "animsMakeStage", stage, detail }),
+              document.gamePath ? undefined : document.uri.fsPath,
             );
             return reply(m.id, result);
           }

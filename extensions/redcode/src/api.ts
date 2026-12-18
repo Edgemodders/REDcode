@@ -195,6 +195,12 @@ export interface REDcodeApi {
    * call and EDGEdirector need. Since 0.10.19 (W1): check that the member is there before calling it.
    */
   makeLine(options: MakeLineOptions): Promise<WrittenLine>;
+  /**
+   * The animation editor edits a made clip in any project folder (a .cpmodproj with source/raw and source/archive under
+   * it), not only in the open project, so a tool can keep clips on a Desk of its own: openAnimation opens one with its
+   * timeline. Since 0.10.20; not there in an older REDcode, where such a clip only plays.
+   */
+  readonly editsAnyClip: true;
 }
 
 export type { MakeLineOptions, WrittenLine };
@@ -370,5 +376,6 @@ export function createApi(host: ApiHost): REDcodeApi {
     generateAnimation: host.generateAnimation,
     openLipSync: host.openLipSync,
     makeLine: host.makeLine,
+    editsAnyClip: true,
   };
 }

@@ -1,7 +1,7 @@
 {
   "name": "edgeanim",
   "displayName": "EDGEanim for Cyberpunk 2077",
-  "description": "Make, edit and preview animations for Cyberpunk 2077 mods: the game's own animations on a body in 3D, clips from words or a GLB, a timeline, and two people moving together. Works over REDcode.",
+  "description": "Make, edit and preview animations for Cyberpunk 2077 mods: start from scratch, from words, from a GLB or from the game's own, on a body in 3D with a timeline, and two people moving together. Works over REDcode.",
   "version": "0.1.0",
   "publisher": "edgemodders",
   "license": "MIT",
@@ -39,12 +39,15 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
+    "onView:edgeanim.create",
     "onView:edgeanim.desk",
-    "onView:edgeanim.clips",
+    "onView:edgeanim.project",
+    "onView:edgeanim.library",
+    "onView:edgeanim.game",
     "onCommand:edgeanim.open",
-    "onCommand:edgeanim.openClip",
-    "onCommand:edgeanim.watchGame",
-    "onCommand:edgeanim.fromGlb"
+    "onCommand:edgeanim.new",
+    "onCommand:edgeanim.importGlb",
+    "onCommand:edgeanim.openClip"
   ],
   "contributes": {
     "viewsContainers": {
@@ -60,25 +63,61 @@
       "edgeanim": [
         {
           "type": "webview",
+          "id": "edgeanim.create",
+          "name": "Create"
+        },
+        {
           "id": "edgeanim.desk",
           "name": "Desk"
         },
         {
-          "id": "edgeanim.clips",
+          "id": "edgeanim.project",
           "name": "Project"
+        },
+        {
+          "id": "edgeanim.library",
+          "name": "Library"
+        },
+        {
+          "id": "edgeanim.game",
+          "name": "Animations"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "edgeanim.clips",
-        "contents": "The animations you make are kept in a project, and none is open.\n[New Project](command:redcode.newProject)\n[Open Folder](command:vscode.openFolder)",
-        "when": "!edgeanim.project"
+        "view": "edgeanim.desk",
+        "contents": "What you are working on is kept here, outside any mod. Start one in Create above, or import a .glb.\n[Import a GLB...](command:edgeanim.importGlb)"
       },
       {
-        "view": "edgeanim.clips",
-        "contents": "This project has no animations yet. Make the first one on the Desk above.",
-        "when": "edgeanim.project"
+        "view": "edgeanim.project",
+        "contents": "No project is open. Add to Project puts an animation from the Desk in your mod.\n[New Project](command:redcode.newProject)\n[Open Folder](command:vscode.openFolder)",
+        "when": "!edgeanim.hasProject"
+      },
+      {
+        "view": "edgeanim.project",
+        "contents": "No animations in this project yet. Add to Project on the Desk puts one here.",
+        "when": "edgeanim.hasProject"
+      },
+      {
+        "view": "edgeanim.library",
+        "contents": "The EDGE Library is one folder of assets that every EDGE tool shares. Add to Library on an animation puts it there.\n[Set Up the Library...](command:edgeanim.library.setUp)",
+        "when": "edgeanim.library == none"
+      },
+      {
+        "view": "edgeanim.library",
+        "contents": "No animations in the Library yet. Add to Library on an animation puts one here.",
+        "when": "edgeanim.library == empty"
+      },
+      {
+        "view": "edgeanim.game",
+        "contents": "The game's own animations show here once REDcode knows where the game is.\n[Set Game Folder](command:redcode.setGameFolder)\n[Restart REDbridge](command:redcode.restartBridge)",
+        "when": "!edgeanim.hasGame"
+      },
+      {
+        "view": "edgeanim.game",
+        "contents": "No animation file matches.\n[Change the Filter](command:edgeanim.game.filter)\n[Show All](command:edgeanim.game.clear)",
+        "when": "edgeanim.hasGame && edgeanim.filtered"
       }
     ],
     "commands": [
@@ -88,35 +127,45 @@
         "category": "EDGEanim"
       },
       {
+        "command": "edgeanim.new",
+        "title": "New Animation from Scratch...",
+        "category": "EDGEanim",
+        "icon": "$(add)"
+      },
+      {
+        "command": "edgeanim.importGlb",
+        "title": "Import a GLB...",
+        "category": "EDGEanim",
+        "icon": "$(folder-opened)"
+      },
+      {
         "command": "edgeanim.openClip",
         "title": "Open an Animation...",
         "category": "EDGEanim"
       },
       {
-        "command": "edgeanim.watchGame",
-        "title": "Watch a Game Animation...",
-        "category": "EDGEanim"
-      },
-      {
-        "command": "edgeanim.fromGlb",
-        "title": "Animation from a GLB File...",
-        "category": "EDGEanim"
-      },
-      {
-        "command": "edgeanim.refresh",
-        "title": "Refresh",
-        "category": "EDGEanim",
-        "icon": "$(refresh)"
-      },
-      {
         "command": "edgeanim.edit",
         "title": "Edit",
-        "category": "EDGEanim"
+        "category": "EDGEanim",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "edgeanim.addToProject",
+        "title": "Add to Project",
+        "category": "EDGEanim",
+        "icon": "$(new-file)"
       },
       {
         "command": "edgeanim.addToLibrary",
         "title": "Add to Library...",
-        "category": "EDGEanim"
+        "category": "EDGEanim",
+        "icon": "$(library)"
+      },
+      {
+        "command": "edgeanim.remove",
+        "title": "Remove from the Desk",
+        "category": "EDGEanim",
+        "icon": "$(trash)"
       },
       {
         "command": "edgeanim.showInProject",
@@ -129,58 +178,265 @@
         "category": "EDGEanim"
       },
       {
+        "command": "edgeanim.refresh",
+        "title": "Refresh",
+        "category": "EDGEanim",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "edgeanim.library.watch",
+        "title": "Watch",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.library.edit",
+        "title": "Edit on the Desk",
+        "category": "EDGEanim",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "edgeanim.library.addToProject",
+        "title": "Add to Project",
+        "category": "EDGEanim",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "edgeanim.library.setUp",
+        "title": "Set Up the Library...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.library.refreshProject",
+        "title": "Refresh Project from Library",
+        "category": "EDGEanim",
+        "icon": "$(sync)"
+      },
+      {
+        "command": "edgeanim.game.open",
+        "title": "Open",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.game.copy",
+        "title": "Edit a Copy on the Desk...",
+        "category": "EDGEanim",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "edgeanim.game.copyPath",
+        "title": "Copy Path",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.game.filter",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgeanim.game.clear",
+        "title": "Clear the Filter",
+        "category": "EDGEanim",
+        "icon": "$(clear-all)"
+      },
+      {
         "command": "edgeanim.wiki",
         "title": "Open Animations in the Wiki",
         "category": "EDGEanim",
-        "icon": "$(question)"
+        "icon": "$(book)"
+      },
+      {
+        "command": "edgeanim.wiki.library",
+        "title": "Open the Library in the Wiki",
+        "category": "EDGEanim",
+        "icon": "$(book)"
       }
     ],
     "menus": {
       "view/title": [
         {
           "command": "edgeanim.wiki",
+          "when": "view == edgeanim.create",
+          "group": "navigation@9"
+        },
+        {
+          "command": "edgeanim.importGlb",
           "when": "view == edgeanim.desk",
-          "group": "navigation"
+          "group": "navigation@1"
         },
         {
           "command": "edgeanim.refresh",
-          "when": "view == edgeanim.clips",
-          "group": "navigation"
+          "when": "view == edgeanim.desk",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgeanim.wiki",
+          "when": "view == edgeanim.desk",
+          "group": "navigation@9"
+        },
+        {
+          "command": "edgeanim.refresh",
+          "when": "view == edgeanim.project",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgeanim.library.refreshProject",
+          "when": "view == edgeanim.library && edgeanim.hasProject && edgeanim.library == items",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgeanim.refresh",
+          "when": "view == edgeanim.library",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgeanim.wiki.library",
+          "when": "view == edgeanim.library",
+          "group": "navigation@9"
+        },
+        {
+          "command": "edgeanim.game.filter",
+          "when": "view == edgeanim.game && edgeanim.hasGame",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgeanim.game.clear",
+          "when": "view == edgeanim.game && edgeanim.filtered",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
         {
+          "command": "edgeanim.addToProject",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "inline@1"
+        },
+        {
+          "command": "edgeanim.addToLibrary",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "inline@2"
+        },
+        {
+          "command": "edgeanim.remove",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "inline@3"
+        },
+        {
           "command": "edgeanim.edit",
-          "when": "view == edgeanim.clips && viewItem == clip",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "1@1"
+        },
+        {
+          "command": "edgeanim.addToProject",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "2@1"
+        },
+        {
+          "command": "edgeanim.addToLibrary",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "2@2"
+        },
+        {
+          "command": "edgeanim.reveal",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "3@1"
+        },
+        {
+          "command": "edgeanim.remove",
+          "when": "view == edgeanim.desk && viewItem == desk",
+          "group": "4@1"
+        },
+        {
+          "command": "edgeanim.addToLibrary",
+          "when": "view == edgeanim.project && viewItem == project",
+          "group": "inline@1"
+        },
+        {
+          "command": "edgeanim.edit",
+          "when": "view == edgeanim.project && viewItem == project",
           "group": "1@1"
         },
         {
           "command": "edgeanim.addToLibrary",
-          "when": "view == edgeanim.clips && viewItem == clip",
+          "when": "view == edgeanim.project && viewItem == project",
           "group": "2@1"
         },
         {
           "command": "edgeanim.showInProject",
-          "when": "view == edgeanim.clips && viewItem == clip",
+          "when": "view == edgeanim.project && viewItem == project",
           "group": "3@1"
         },
         {
           "command": "edgeanim.reveal",
-          "when": "view == edgeanim.clips && viewItem == clip",
+          "when": "view == edgeanim.project && viewItem == project",
           "group": "3@2"
+        },
+        {
+          "command": "edgeanim.library.addToProject",
+          "when": "view == edgeanim.library && viewItem == libitem",
+          "group": "inline@1"
+        },
+        {
+          "command": "edgeanim.library.edit",
+          "when": "view == edgeanim.library && viewItem == libitem",
+          "group": "inline@2"
+        },
+        {
+          "command": "edgeanim.library.watch",
+          "when": "view == edgeanim.library && viewItem == libitem",
+          "group": "1@1"
+        },
+        {
+          "command": "edgeanim.library.edit",
+          "when": "view == edgeanim.library && viewItem == libitem",
+          "group": "1@2"
+        },
+        {
+          "command": "edgeanim.library.addToProject",
+          "when": "view == edgeanim.library && viewItem == libitem",
+          "group": "2@1"
+        },
+        {
+          "command": "edgeanim.reveal",
+          "when": "view == edgeanim.library && viewItem =~ /^lib/",
+          "group": "3@1"
+        },
+        {
+          "command": "edgeanim.game.copy",
+          "when": "view == edgeanim.game && viewItem == gamefile",
+          "group": "inline@1"
+        },
+        {
+          "command": "edgeanim.game.open",
+          "when": "view == edgeanim.game && viewItem == gamefile",
+          "group": "1@1"
+        },
+        {
+          "command": "edgeanim.game.copy",
+          "when": "view == edgeanim.game && viewItem == gamefile",
+          "group": "1@2"
+        },
+        {
+          "command": "edgeanim.game.copyPath",
+          "when": "view == edgeanim.game && viewItem == gamefile",
+          "group": "2@1"
         }
       ],
       "commandPalette": [
-        {
-          "command": "edgeanim.openClip",
-          "when": "edgeanim.project"
-        },
         {
           "command": "edgeanim.edit",
           "when": "false"
         },
         {
+          "command": "edgeanim.addToProject",
+          "when": "false"
+        },
+        {
           "command": "edgeanim.addToLibrary",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.remove",
           "when": "false"
         },
         {
@@ -193,6 +449,42 @@
         },
         {
           "command": "edgeanim.refresh",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.library.watch",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.library.edit",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.library.addToProject",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.library.refreshProject",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.game.open",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.game.copy",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.game.copyPath",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.game.clear",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.wiki.library",
           "when": "false"
         }
       ]

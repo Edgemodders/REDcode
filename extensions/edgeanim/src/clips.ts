@@ -33,7 +33,7 @@ const origin = (c: MadeClip): string => {
   if (c.exitOf) return `${c.exitOf.clip} backwards`;
   if (typeof s.prompt === "string") return "from words";
   if (s.source === "glb") return "from a GLB";
-  if (s.source === "standing") return "standing still";
+  if (s.source === "standing") return "from scratch";
   return s.source || s.pieces ? "from the game" : "";
 };
 
@@ -71,5 +71,4 @@ export const clipOfFile = (rows: ClipRow[], file: string): ClipRow | undefined =
 };
 
 /** What words cost, by model: the service's prices on 2026-11-22, charged only for a finished clip. */
-export { cost, Models } from "../../../packages/anim-core/src/uthana";
-export { Rigs } from "../../../packages/anim-core/src/index";
+export { cost, Models, Rigs } from "../../../packages/anim-core/src/index";

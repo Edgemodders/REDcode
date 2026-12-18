@@ -5,4 +5,6 @@ tsconfig.json
 node_modules/**
 dist/**/*.map
 dist/clips.js
+dist/games.js
+dist/work.js
 *.vsix

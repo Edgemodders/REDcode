@@ -202,9 +202,28 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     ),
   );
 
+  /**
+   * The project folder a clip's file is in: the open project, or any other folder with a .cpmodproj above it. So a clip
+   * on EDGEanim's Desk, which no open project has, is edited as one in a project is.
+   */
+  const projectOf = (file: string): string | undefined => {
+    const open = host.projectDir();
+    const full = path.resolve(file);
+    if (open && full.toLowerCase().startsWith(path.resolve(open).toLowerCase() + path.sep)) return open;
+    for (let d = path.dirname(full); path.dirname(d) !== d; d = path.dirname(d)) {
+      if (path.basename(d).toLowerCase() !== "source") continue;
+      const dir = path.dirname(d);
+      try {
+        if (fs.readdirSync(dir).some((f) => f.toLowerCase().endsWith(".cpmodproj"))) return dir;
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
+  };
   /** The project's made clip whose own set this file is. */
   const madeOf = (file: string) => {
-    const dir = host.projectDir();
+    const dir = projectOf(file);
     if (!dir) return undefined;
     const want = path.resolve(file).toLowerCase();
     const archive = path.join(dir, ProjectFolders.archive);
@@ -213,7 +232,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   /** The pair mode (PM1): a clip changed, so the open view of the person it is paired with draws it again. */
   const tellPartner = (file: string) => {
     const m = madeOf(file);
-    const dir = host.projectDir();
+    const dir = projectOf(file);
     if (!m || !dir) return;
     const found = pairOf(projectAt(dir), m);
     const other = found?.pair.clips[1 - found.person];
@@ -263,7 +282,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     // The skeleton's joints only, in the rig's order: the file's other nodes (Armature, the meshes) are no bones.
     const joints = (glb.json.skins?.[0]?.joints ?? []).map((i) => glb.json.nodes[i]?.name ?? "").filter(Boolean);
     const contacts = footContacts(glb);
-    const dir = host.projectDir()!;
+    const dir = projectOf(file)!;
     return {
       clip: m.name,
       seconds: m.anim.seconds,
@@ -292,7 +311,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const writeDraft = (key: string, file: string, steps: EditStep[] | null) => {
     drafts.delete(key);
     const m = madeOf(file);
-    const dir = host.projectDir();
+    const dir = projectOf(file);
     if (!m || !dir) return;
     try {
       // Back to what is applied (an Undo): nothing waits.
@@ -331,7 +350,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     dropDraft(file);
     const m = madeOf(file);
     if (!m) throw new Error("This file is not a made clip's own set: only made clips can be edited here for now");
-    const dir = host.projectDir()!;
+    const dir = projectOf(file)!;
     const before = (m.edits ?? []) as EditStep[];
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Editing ${m.name}` }, () =>
       editClip(asBridge(host.deps.bridge()), projectAt(dir), m.name, steps, { cacheDir: host.deps.cacheDir, set: m.set }),
@@ -364,7 +383,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
    */
   const makeExit = async (m: MadeClip): Promise<{ clip: string } | null> => {
     if (making) throw new Error("Another clip is being made; wait for it to finish.");
-    const dir = host.projectDir()!;
+    const dir = projectOf(m.record)!;
     const project = projectAt(dir);
     const bridge = asBridge(host.deps.bridge());
     const once = (overwriteEdited: boolean) =>
@@ -395,11 +414,13 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     );
     return { clip: r.name };
   };
+  /** Where a clip made in this file's view goes: beside a made clip (EDGEanim's Desk stays the Desk), else the open project. */
+  const makesIn = (file?: string): string | undefined => (file && madeOf(file) ? projectOf(file) : host.projectDir());
   const maker: AnimMaker = {
-    pair: animPairs({ deps: host.deps, projectDir: () => host.projectDir(), madeOf, settle, open: (file, clip, state) => host.open(file, clip, state), changed: (file) => host.pairChanged(file) }),
-    why: (rig) => (!host.projectDir() ? "Open a project first: made clips go into it." : makeRig(rig).why),
+    pair: animPairs({ deps: host.deps, projectDir: () => host.projectDir(), projectOf, madeOf, settle, open: (file, clip, state) => host.open(file, clip, state), changed: (file) => host.pairChanged(file) }),
+    why: (rig, file) => (!makesIn(file) ? "Open a project first: made clips go into it." : makeRig(rig).why),
     rigs: () => Object.values(Rigs).map((r) => ({ id: r.id, label: r.label, rig: r.rig })),
-    run: async (req, onStage) => {
+    run: async (req, onStage, file) => {
       if (making) throw new Error("Another clip is being made; wait for it to finish.");
       making = true;
       try {
@@ -407,7 +428,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
         const r = await vscode.window.withProgress(
           { location: vscode.ProgressLocation.Notification, title: req.action === "generate" ? "Generating with Uthana" : "Making the clip" },
           (progress) =>
-            makeClip(host.deps, req, (stage, detail) => {
+            makeClip(makesIn(file) === host.projectDir() ? host.deps : { ...host.deps, projectDir: () => makesIn(file)! }, req, (stage, detail) => {
               progress.report({ message: StageText[stage] });
               onStage(stage, detail);
             }),
@@ -428,7 +449,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     clipBytes: async (file, source) => {
       const m = madeOf(file);
       if (!m) throw new Error("This file is not a made clip's own set");
-      const bytes = await editSourceGlb(asBridge(host.deps.bridge()), projectAt(host.projectDir()!), m.name, source, { cacheDir: host.deps.cacheDir, set: m.set });
+      const bytes = await editSourceGlb(asBridge(host.deps.bridge()), projectAt(projectOf(file)!), m.name, source, { cacheDir: host.deps.cacheDir, set: m.set });
       return bytes.toString("base64");
     },
     // TL10: a hand pose from the game's own clips, on this made clip's body (the woman's for woman_base and V's female skeleton).
@@ -452,7 +473,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       if (!m) throw new Error("This file is not a made clip's own set");
       const rig = rigFor(m.anim.rig);
       if (!rig) throw new Error(`${m.name} is on ${m.anim.rig}; only clips on the base man's and woman's rigs and V's open in Blender`);
-      const dir = host.projectDir()!;
+      const dir = projectOf(file)!;
       const bridge = asBridge(host.deps.bridge());
       // The clip as it plays now, on the base body, for Blender (decision 7 of docs/design/animation-timeline.md).
       const glb = path.join(path.dirname(m.glb), `${m.name}.blender.glb`);

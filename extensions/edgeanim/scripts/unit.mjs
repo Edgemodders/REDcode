@@ -1,10 +1,11 @@
-// What the Project view and the Desk read, in a throwaway project: no VS Code, no REDbridge, no game.
+// What the views read, in a throwaway project: no VS Code, no REDbridge, no game.
 //   node esbuild.mjs && node scripts/unit.mjs
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { createRequire } from "node:module";
 const { clipRows, clipOfFile, Models, cost, Rigs } = createRequire(import.meta.url)("../dist/clips.js");
+const { filtered, treeOf } = createRequire(import.meta.url)("../dist/games.js");
 let failed = 0;
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -39,7 +40,18 @@ try {
   const p = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const shown = JSON.stringify({ d: p.description, n: p.displayName, k: p.keywords, c: p.contributes.commands });
   check(!/uthana|elevenlabs|openai|gemini|tripo|claude/i.test(shown), "the store text and the commands name no service");
-  check(p.contributes.commands.every((c) => fs.readFileSync(new URL("../src/extension.ts", import.meta.url), "utf8").includes(`"${c.command}"`)), "every command is there");
+  const source = fs.readFileSync(new URL("../src/extension.ts", import.meta.url), "utf8");
+  const own = new Set(p.contributes.commands.map((c) => c.command));
+  check([...own].every((c) => source.includes(`"${c}"`)), "every command is there");
+  check(p.contributes.views.edgeanim.every((v) => source.includes(`"${v.id}"`)) && p.contributes.views.edgeanim.map((v) => v.name).join() === "Create,Desk,Project,Library,Animations", "and every view, in the EDGE order");
+  const used = Object.values(p.contributes.menus).flat().map((m) => m.command);
+  const linked = p.contributes.viewsWelcome.flatMap((w) => [...w.contents.matchAll(/command:([\w.]+)/g)].map((m) => m[1]));
+  check([...used, ...linked].filter((c) => c.startsWith("edgeanim.")).every((c) => own.has(c)), "every button has its command");
+
+  const paths = ["base\\animations\\ui\\male\\a.anims", "base\\animations\\ui\\male\\b.anims", "base\\animations\\npc\\melee\\fists.anims", "ep1\\x\\y\\z.anims"];
+  const tree = treeOf(paths);
+  check(tree.count === 4 && tree.folders.map((f) => f.label).join() === "base\\animations,ep1\\x\\y" && tree.folders[0].folders.map((f) => `${f.label} ${f.count}`).join() === "npc\\melee 1,ui\\male 2", "the game's files by folder, a folder with only a folder in it drawn as one");
+  check(filtered(paths, "FISTS npc").length === 1 && filtered(paths, " ").length === 4 && treeOf([]).count === 0, "filtered by words in any order");
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }
