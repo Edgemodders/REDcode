@@ -3,7 +3,7 @@
 // EdgePairTest3.archive holds:
 //   base\gameplay\strike\finisher.es        the game's list with two entries added (a test: it replaces the game's file)
 //     Edge_FistCopy    the game's fist finisher copied under our own names, in our own files, with no knockout
-//     Edge_Handshake   a handshake made from the game's quest clips: V's, and an NPC's (man or woman), 3.5 s each
+//     Edge_Handshake   a handshake made from the game's quest clips: V's, and an NPC's (man or woman), about 5 s each
 //   edge_tests\pair\...                     the copied and made clips, and four workspots
 // Where the NPC stands comes from the sync offset in each workspot entry (the game's fist finisher: 0.78 m in front of V,
 // turned to face V), so our clips need no partner tracks.
@@ -43,6 +43,28 @@ function join(pieces, name) {
   const count = f.reduce((n, x, i) => n + x.count - (i ? 1 : 0), 0);
   return { glb: ac.writeFrames({ ...all, count }, name), seconds: (count - 1) / first.fps };
 }
+const mix = (a, b, u) => {
+  const s = a.length === 4 && a.reduce((n, x, k) => n + x * b[k], 0) < 0 ? -1 : 1;
+  const v = a.map((x, k) => x * (1 - u) + s * b[k] * u);
+  const l = a.length === 4 ? Math.hypot(...v) : 1;
+  return v.map((x) => x / l);
+};
+/**
+ * Hand up, shake, and hand down by the same way: the intro, the shake, and the intro backwards, crossed over a third of
+ * a second. A finisher has no blend at its end, so a clip that stops away from its first pose makes V's view jump in one
+ * frame (14 cm and 22 degrees here: the flash the owner saw); the game's own end exactly where they began.
+ */
+function upAndBack(intro, shake, seconds, name) {
+  const a = ac.framesOf(intro), b = ac.framesOf(shake), up = a.count - 1, hold = Math.round(seconds * b.fps), cross = 10;
+  const all = ac.copyFrames(a);
+  for (const m of ["rot", "pos"]) for (const [k, x] of a[m]) {
+    const y = b[m].get(k) ?? x;
+    const back = [...x].reverse().map((v, i) => (i < cross ? mix(y[Math.min(y.length - 1, hold + i)], v, (i + 1) / (cross + 1)) : v));
+    all[m].set(k, [...x.slice(0, up), ...y.slice(0, hold), ...back]);
+  }
+  const count = up + hold + a.count;
+  return { glb: ac.writeFrames({ ...all, count }, name), seconds: (count - 1) / a.fps };
+}
 const add = async (rigPath, set, clip, glb, seconds) => {
   const rig = Object.values(ac.Rigs).find((r) => r.rig.toLowerCase() === rigPath.toLowerCase());
   const r = await ac.addClip(bridge, project, rig, clip, glb, { seconds, license: { source: "game", note: "A test, from the game's own clips" } }, undefined, set);
@@ -61,13 +83,13 @@ try {
     console.log(`  ${fist[k]}: ${doc.Data.RootChunk.animations.map((e) => v(e.Data.animation.Data.name)).join(", ")}`);
   }
 
-  // 2. The handshake: the game's quest clips, cut to 3.5 s each, from the hand coming up to the shake.
+  // 2. The handshake: the game's quest clips, the hand up, a shake, and down again (the woman's has no hand coming up).
   const VSET = "base\\animations\\player\\interactive_scene\\player_male__stand__rh_hand_shake__01.anims";
   const MSET = "ep1\\animations\\quest\\main_quests\\q307\\q307_01_pickup\\body\\q307_01_pickup__nusa_agent.anims";
   const WSET = "base\\animations\\quest_custom\\q003\\q003_p2_militech_agent\\animsets\\q003_militech_agent_female_average_custom_anims.anims";
-  const vs = join([[await exported(VSET, "stand__2h_on_sides__01__to__stand__rh_hand_shake__01__turn0__01"), 0, 1.5], [await exported(VSET, "stand__rh_hand_shake__01"), 0, 2.0]], "edge_handshake");
-  const ms = join([[await exported(MSET, "stand__2h_back__01__to__stand__rh_shake__01__turn0__01"), 0, 1.866], [await exported(MSET, "stand__rh_shake__01"), 0, 1.634]], "edge_handshake");
-  const ws = join([[await exported(WSET, "stand__rh_shake__01"), 0, 3.5]], "edge_handshake");
+  const vs = upAndBack(await exported(VSET, "stand__2h_on_sides__01__to__stand__rh_hand_shake__01__turn0__01"), await exported(VSET, "stand__rh_hand_shake__01"), 2.0, "edge_handshake");
+  const ms = upAndBack(await exported(MSET, "stand__2h_back__01__to__stand__rh_shake__01__turn0__01"), await exported(MSET, "stand__rh_shake__01"), 1.634, "edge_handshake");
+  const ws = join([[await exported(WSET, "stand__rh_shake__01"), 0, 5.0]], "edge_handshake");
   const shake = { pma: `${P}\\handshake_pma.anims`, ma: `${P}\\handshake_ma.anims`, wa: `${P}\\handshake_wa.anims` };
   await add(RIG.pma, shake.pma, "edge_handshake", vs.glb, vs.seconds);
   await add(RIG.ma, shake.ma, "edge_handshake", ms.glb, ms.seconds);

@@ -99,7 +99,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
-| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3, after a crash was fixed); P1's choice showed but was not tried, retest P1-R5 to R7 |
+| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3, after a crash was fixed); a flash at the handshake's end fixed, retest P3-R1; P1 (the dialog choice) dropped |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3928,6 +3928,19 @@ For [Paired animations](design/paired-animations.html). P3: can a mod add a fini
 | P1-R5 | Walk up to a person in the street until about 1.5 m away and put the middle of the screen on them | A choice with the word "Handshake" under the title "EDGE test", in the small list the game uses for Talk. It stays steady, and goes when you look away. **Look:** Does the choice say Handshake, with no blinking? |
 | P1-R6 | Look at the person again and press F (the game's key for a choice) | The message "Handshake chosen" at the top of the screen, then the handshake. **Look:** Did the handshake start straight from the choice, with no pause? |
 | P1-R7 | Walk up to a person with talk choices of their own, such as a street vendor, and look at them | Say what shows: their own choices, ours, or both |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, the owner, P1-R5 | The choice says **Talk**: the game's own, which every person has. So our Handshake choice never showed, and P1-1 failed as first recorded, its cause not found. **P1 is dropped (the owner):** the tests are about animations, and nothing in the mod changes that dialog. The choice is out of the script (it is in git, 221fe06). P1-R6 and P1-R7 not run |
+| 2026-12-18, the owner, an observation | At the end of the handshake there is a slight flash of the screen before the person goes back to their routine |
+
+**The flash (2026-12-18):** our clip stopped in the middle of the shake. V's view was 14 cm and 22 degrees from where the clip began, and V's hand 77 cm, and a finisher has no blend at its end, so the view jumped back in one frame. The game's fist finishers end exactly where they begin (0 cm, 0 degrees). The handshake now does too: V and the man lower the hand by the way it came up (5.0 s and 5.4 s). Measured on the new clip: 0 cm, 0 degrees.
+
+**Retest (P3-R1). Before:** Close the game, wait about 10 seconds and start it again, so the new archive and script load (archive\pc\mod\EdgePairTest3.archive and r6\scripts\EdgePairTest, 2026-12-18). Load a save in first person, out of combat, in a street with people, and make a new save. REDnode is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| P3-R1 | Face a person about 2 m away, put the middle of the screen on them and press Page Down. Watch the end of the handshake | Both raise their hands, shake for about 2 s and lower their hands again (5 s in all), and V can walk. **Look:** Did the handshake end with no flash or jump of the view? |
 
 ## The Action Camera (AC1)
 

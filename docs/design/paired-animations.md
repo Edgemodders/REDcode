@@ -4,7 +4,7 @@ title: Paired animations
 
 # Paired animations
 
-Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). S1 (new strikes and the kick seen from outside) passed on 2026-12-18 too, after two fixes to the view's return. P3 (finisher entries of our own, with our own clips and no knockout, a handshake among them) passed on 2026-12-18: the game's fast route is open to mods. P1 (starting the handshake from a dialog choice) waits on a retest ([testing](../testing.html#our-own-finisher-entries-and-a-handshake-p3-p1)).
+Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). S1 (new strikes and the kick seen from outside) passed on 2026-12-18 too, after two fixes to the view's return. P3 (finisher entries of our own, with our own clips and no knockout, a handshake among them) passed on 2026-12-18: the game's fast route is open to mods. P1 (starting the handshake from a dialog choice) was dropped the same day: our choice never showed, and the mod does not need it ([testing](../testing.html#our-own-finisher-entries-and-a-handshake-p3-p1)).
 
 **The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
 
@@ -74,6 +74,10 @@ Read in the game's decompiled scripts.
 ### A workspot's loading handles
 
 Each rig's entry in a workspot's `finalAnimsets` lists its animation sets twice: in `animations` (`gameplay`, then `cinematics`) and in `loadingHandles`. The two must match, one handle for each set in that order. With one handle too few the game reads past the list and crashes (P3-1, 2026-12-18). EDGEanim's pair mode must check this before it saves.
+
+### A pair ends where it began
+
+The game's finishers have no blend at their end. They need none: V's first-person view and hands are in exactly the same place in the last frame as in the first. A clip that stops anywhere else makes the view jump in one frame, which shows as a flash (the test's handshake, 2026-12-18: 14 cm and 22 degrees). So the pair mode ends V's clip on its first pose, or adds a blend there, and warns when the two differ.
 
 ### Where the partner stands
 
