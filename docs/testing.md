@@ -98,7 +98,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
-| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | Not run | Built 2026-12-17; compiles with every script mod in the owner's game |
+| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Partly run**: S1-1 and S1-2 pass; S1-3 and S1-4 failed, fixes made, retest S1-R1 to R4 |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3860,5 +3860,20 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 
 | Run | Result |
 |---|---|
-| 2026-12-18 | F6 moved to the left arrow (the owner uses F6 elsewhere). Not run yet |
+| 2026-12-18 | F6 moved to the left arrow (the owner uses F6 elsewhere) |
+| 2026-12-18, the owner, run 1 | **S1-1 and S1-2 pass**: our swing played with the style on, and the game's punches came back with it off. **S1-3 failed**: the owner saw no kick after [. **S1-4 failed in part**: V showed whole, with a head, and kicked, but the view did not come back. S1-5 to S1-7 not run |
+
+**Fixes after run 1 (2026-12-18):**
+- **The view:** the camera no longer asks for high priority, and its object is removed once the view has blended back, with a new one made for the next time. That is how REDnode's V acting test gave the view back when it worked (2026-11-29).
+- **The kick as a strike:** unknown yet whether the attack never started or played with the legs out of sight. A second after [, the screen now says whether an attack started, and the request is dropped if not.
+
+**Retest (S1-R1 to R4):**
+
+| Step | Do | Expected |
+|---|---|---|
+| S1-R1 | Load a save from before run 1, so V's view is V's own. Press the left arrow: V's fists come up | The message "style on" at the top of the screen |
+| S1-R2 | Press [ (left bracket), then look down at V's feet | One of two messages: "the kick sent as a strike", or "no attack started within a second of [". **Look:** say which message, and whether V's leg moved |
+| S1-R3 | Press ] (right bracket) | The view pulls back, V kicks, and the view comes back into V's head. **Look:** did the view come back by itself? |
+| S1-R4 | Press ] again, then \ (backslash) | The same kick works a second time, and \ moves the view out for 3 s and back. **Look:** did both come back smoothly? |
+
 | 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |

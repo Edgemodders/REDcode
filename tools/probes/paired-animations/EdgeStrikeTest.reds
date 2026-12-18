@@ -43,6 +43,9 @@ public class StrikeTestSystem extends ScriptableSystem {
         this.kickNext = true;
         this.m_asked = this.Now();
         this.Say("the kick asked for as a strike");
+        let check: ref<StrikeTestKickCheck> = new StrikeTestKickCheck();
+        check.system = this;
+        GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(check, 1.0, false);
         break;
       case EInputKey.IK_RightBracket:
         this.Outside(true);
@@ -87,9 +90,17 @@ public class StrikeTestSystem extends ScriptableSystem {
     this.Say(s"style \(this.m_style ? "on" : "off") for V's body (\(this.Body()))");
   }
 
+  // A second after [: no attack started, so the request goes.
+  public func KickCheck() -> Void {
+    if this.kickNext {
+      this.kickNext = false;
+      this.Say("no attack started within a second of [: are V's fists up (left arrow)?");
+    }
+  }
+
   // The kick as a strike: called when the attack state sends its numbers to V's animations.
   public func Sent(kicked: Bool, number: Int32) -> Void {
-    this.Say(kicked ? s"the kick sent as a strike, \(this.Now() - this.m_asked) s after the key" : s"a strike sent, number \(number)");
+    this.Say(kicked ? s"the kick sent as a strike, \(this.Now() - this.m_asked) s after the key: look down to see the legs" : s"a strike sent, number \(number)");
   }
 
   private func Device(player: ref<PlayerPuppet>) -> ref<GameObject> {
@@ -164,7 +175,6 @@ public class StrikeTestSystem extends ScriptableSystem {
       // One frame after the object moved to V's feet, so the view does not start from where it was.
       player.QueueEvent(new ActivateTPPRepresentationEvent());
       camera.SetFOV(GameInstance.GetCameraSystem(game).GetActiveCameraFOV());
-      camera.SetIsHighPriority(true);
       camera.Activate(0.2, false);
       if this.m_kick {
         spots.PlayInDeviceSimple(GameInstance.GetDynamicEntitySystem().GetEntity(this.m_device) as GameObject, player, false, n"edge_workspot", n"", n"", 0.0, WorkspotSlidingBehaviour.DontPlayAtResourcePosition, null);
@@ -188,10 +198,25 @@ public class StrikeTestSystem extends ScriptableSystem {
         spots.StopInDevice(player);
       }
       this.Say(s"done after \(at) s: V was in the kick \(this.m_in), still in it at the end \(inSpot), moved \(Vector4.Distance(player.GetWorldPosition(), this.m_at)) m");
+      // As the camera test that worked did: the camera's object goes once the view is back, and a new one is made
+      // at V's feet for the next time.
+      GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_device);
+      this.m_device = new EntityID();
+      this.Device(player);
       this.m_busy = false;
       return;
     }
     this.Next();
+  }
+}
+
+public class StrikeTestKickCheck extends DelayCallback {
+  public let system: wref<StrikeTestSystem>;
+
+  public func Call() -> Void {
+    if IsDefined(this.system) {
+      this.system.KickCheck();
+    }
   }
 }
 
