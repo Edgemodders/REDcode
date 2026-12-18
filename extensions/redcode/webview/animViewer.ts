@@ -13,6 +13,7 @@ import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
+import { pairPanel, type PairPanel, type PairPerson, type PairSource } from "./animPair";
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
@@ -167,6 +168,8 @@ export interface AnimsSource {
   edit?: EditApi;
   /** Where a view stood before it was built again (a rebuild from the Edit panel): its camera, clip, moment and speed. */
   restore?: AnimsViewState;
+  /** The pair mode (docs/design/pair-mode.md, PM1): a second person beside a made clip. */
+  pair?: PairSource;
   /** A lip sync set (docs/design/lipsync.md): opens the Lip Sync editor at the shown clip's line. */
   lipSync?: (clip: string | undefined) => void;
   /** Copy and paste across clips (TL10): the copy kept by the host, so a paste in another tab finds it. */
@@ -335,6 +338,10 @@ export interface AnimsView {
   showAnimation(name: string, options?: { playSet?: boolean }): void;
   /** A stage of a make the Make panel started, from the host. */
   makeStage?(stage: string, detail?: string): void;
+  /** The pair mode: the other person or their place changed in another tab. */
+  pairChanged?(): void;
+  /** Goes to this clip, moment and camera (from a pair's other person). */
+  goTo?(state: AnimsViewState): void;
   /** Use in Timeline from another tab: a game clip onto this page's timeline, at its time marker, on a new track. */
   addGameClip?(set: string, clip: string): void;
 }
@@ -356,6 +363,8 @@ interface PlayingMember {
   meshes: THREE.Object3D[];
   material: THREE.Material;
   root: THREE.Object3D;
+  /** Its muscle and twist helpers (a pair's other person). */
+  deformer?: Deformer;
 }
 
 const seconds = (t: number) => `${t.toFixed(2)} s`;
@@ -430,10 +439,14 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   }
   /** A3: the other members of a synced set while it plays, each on its own rig, placed, on the main clip's clock. */
   let playingSet: PlayingMember[] = [];
+  /** The pair mode (PM1): the other person of the pair, on the same clock. */
+  let pairMember: PlayingMember | undefined;
+  let pair: PairPanel | undefined;
+  const members = () => (pairMember ? [...playingSet, pairMember] : playingSet);
   /** Puts every member at the main clip's moment (or its own end, when it is shorter). */
   const syncSet = () => {
     const t = action?.time ?? 0;
-    for (const m of playingSet) {
+    for (const m of members()) {
       m.action.time = Math.min(t, m.duration);
       m.mixer.update(0);
     }
@@ -507,7 +520,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const box = new THREE.Box3();
     for (const b of framed.length ? framed : bones) box.expandByPoint(b.getWorldPosition(at));
     // A playing set is framed whole: every member's joints, but for their helper joints.
-    for (const m of playingSet) {
+    for (const m of members()) {
       m.group.updateMatrixWorld(true);
       for (const b of m.framed) box.expandByPoint(b.getWorldPosition(at));
     }
@@ -521,7 +534,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     let box = poseBox();
     const a = info();
     // In place, or with a set playing (which stays where it is), the whole animation is framed.
-    if (action && a && (!rootMotion || playingSet.length > 0) && a.duration > 0) {
+    if (action && a && (!rootMotion || members().length > 0) && a.duration > 0) {
       const keep = action.time;
       for (let k = 0; k <= 8; k++) {
         action.time = (a.duration * k) / 8;
@@ -559,7 +572,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   let span = 1;
   // With root motion the grid stays where it is and spans more, so the rig's travel shows against it.
-  const sizeGrid = () => grid.scale.setScalar(rootMotion && playingSet.length === 0 ? Math.max(span, 50) : span);
+  const sizeGrid = () => grid.scale.setScalar(rootMotion && members().length === 0 ? Math.max(span, 50) : span);
 
   // With root motion on, the camera keeps to the body: it moves by as much as Hips moved. Root would not
   // do: it stays on the ground while a body drops from the AV (3.1 m below the hips at the start), so the
@@ -568,7 +581,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   let followed: THREE.Vector3 | undefined;
   const follow = () => {
     // A set stays where it is: the view frames all of it instead of following one member.
-    if (!rootBone || !rootMotion || playingSet.length > 0) {
+    if (!rootBone || !rootMotion || members().length > 0) {
       followed = undefined;
       return;
     }
@@ -714,7 +727,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     bonesShown = on;
     lines.visible = on;
     dots.visible = on;
-    for (const m of playingSet) m.lines.visible = on || m.meshes.length === 0;
+    for (const m of members()) m.lines.visible = on || m.meshes.length === 0;
     if (onlyChosen) applyOnly();
   };
   const bonesButton = toggle("Bones", "Show the bones and joints", !bodyRoot, showBones);
@@ -728,7 +741,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       toggle("Body", "Show the body", true, (on) => {
         bodyShown = on;
         meshes.forEach((m) => (m.visible = on));
-        for (const p of playingSet) p.meshes.forEach((m) => (m.visible = on));
+        for (const p of members()) p.meshes.forEach((m) => (m.visible = on));
       }),
       bonesButton,
     );
@@ -737,6 +750,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         toggle("Muscles", `The body's muscle and twist helpers moved by its deformation graph (${deformer.nodes} nodes), as the game moves them. Off: the plain skinning, where a hard-turned shoulder folds`, true, (on) => {
           deformOn = on;
           if (!on) deformer!.reset();
+          if (!on) pairMember?.deformer?.reset();
         }),
       );
     }
@@ -1802,6 +1816,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         buildClipIndex: source.buildClipIndex,
         openGameClip: source.openGameClip,
         pickItem: source.pickItem,
+        // PM1: the other person's tracks, under this clip's, to read.
+        other: () => pair?.other() ?? null,
+        openOther: () => pair?.open(),
       }
     : undefined;
   if (timelineHost) {
@@ -1897,7 +1914,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   if (editor) {
     // A click (not a drag) near a joint fills the form's bone, when the form has one; else it grabs the joint for the timeline.
     let down: { x: number; y: number } | null = null;
-    renderer.domElement.addEventListener("pointerdown", (e) => (down = handles?.axis ? null : { x: e.clientX, y: e.clientY }));
+    renderer.domElement.addEventListener("pointerdown", (e) => (down = handles?.axis || pair?.over() ? null : { x: e.clientX, y: e.clientY }));
     renderer.domElement.addEventListener("pointerup", (e) => {
       const from = down;
       down = null;
@@ -1968,6 +1985,57 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const editTab = editor
     ? addTab("Edit", "Edit this made clip: pin a sliding foot, key a bone, lay another clip on some bones, trim, loop. The clip as made is kept", editor.box, undefined, () => showBone(null))
     : undefined;
+  // ---- the pair mode (docs/design/pair-mode.md, PM1): a second person on this clip's clock ----
+  if (source.pair && editInfo) {
+    pair = pairPanel(source.pair, {
+      scene,
+      camera,
+      dom: renderer.domElement,
+      controls,
+      seconds: () => info()?.duration ?? 0,
+      state: () => viewState(),
+      show: showPair,
+      move: (matrix) => {
+        if (!pairMember) return;
+        pairMember.group.matrix.fromArray(matrix);
+        pairMember.group.updateMatrixWorld(true);
+      },
+      hide: () => {
+        if (pairMember) disposeMember(pairMember);
+        pairMember = undefined;
+        sizeGrid();
+      },
+      shownSeconds: () => pairMember?.duration,
+      frame: () => {
+        if (view === "orbit") frame();
+      },
+      lanes: () => timeline?.tick(),
+      say: (message, plain) => source.say?.(message, plain),
+    });
+    addTab("Pair", "A second person beside this one, for a handshake, a throw or a counter: both on one clock, placed from each other", pair.box, undefined, () => pair!.left());
+    // A double-click on the other person opens their clip, to edit it.
+    renderer.domElement.addEventListener("dblclick", (e) => {
+      if (view !== "orbit" || !pairMember || pair!.over()) return;
+      const r = renderer.domElement.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+      // The bounds kept by a skinned mesh are of the pose it was first asked in: worked out again for this one.
+      const fresh = (o: THREE.Object3D) => {
+        const s = o as THREE.SkinnedMesh;
+        if (s.isSkinnedMesh) s.boundingSphere = s.boundingBox = null as never;
+      };
+      pairMember.meshes.forEach(fresh);
+      const theirs = ray.intersectObjects(pairMember.meshes, false)[0];
+      if (!theirs) return;
+      const own: THREE.Object3D[] = [];
+      bodyRoot?.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) own.push(o);
+      });
+      own.forEach(fresh);
+      const mine = ray.intersectObjects(own, false)[0];
+      if (!mine || theirs.distance < mine.distance) pair!.open();
+    });
+  }
   const animsTab = addTab("Animations", "The clips in this file", animPane);
   // ---- the Bones tab (the owner, 2026-11-26): every bone by name, filtered; a click selects it in the view ----
   // A collapsible tree as REDcode's other trees, a filter with its clear button, and Add Clip under the list.
@@ -2599,7 +2667,48 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
 
   async function loadMember(index: number, matrix: number[]): Promise<PlayingMember> {
     const data = await source.set!.member(index);
-    const colour = colourOf(index);
+    return buildMember(data, matrix, { index, colour: colourOf(index), name: setMembers[index]?.role ?? "", duration: setMembers[index]?.duration });
+  }
+
+  /** The pair's other person drawn: with a body (or for the first time) built, else their clip put on the one drawn. */
+  async function showPair(person: PairPerson, matrix: number[]): Promise<void> {
+    if (!person.body && pairMember) {
+      const clip = (await loader.parseAsync(person.glb, "")).animations[0];
+      if (!clip) throw new Error("the clip holds no keys");
+      asGameShowsCamera(clip);
+      const m = pairMember;
+      if (!m) return;
+      m.mixer.stopAllAction();
+      m.mixer.uncacheClip(m.action.getClip());
+      m.action = m.mixer.clipAction(clip);
+      m.action.setLoop(THREE.LoopOnce, 1);
+      m.action.clampWhenFinished = true;
+      m.action.play();
+      m.duration = clip.duration;
+      m.group.matrix.fromArray(matrix);
+      m.group.updateMatrixWorld(true);
+    } else {
+      const made = await buildMember({ skeleton: person.glb, clip: person.glb, body: person.body }, matrix, { index: -1, colour: MemberColours[0], name: person.name });
+      if (person.deform && person.body) {
+        const own = new Set<string>();
+        (await loader.parseAsync(person.glb, "")).scene.traverse((o) => {
+          if ((o as THREE.Bone).isBone) own.add(o.name);
+        });
+        try {
+          made.deformer = createDeformer(made.root, person.deform, own);
+        } catch (e) {
+          console.log("deformation graph failed", e instanceof Error ? e.message : String(e));
+        }
+      }
+      if (pairMember) disposeMember(pairMember);
+      pairMember = made;
+      sizeGrid();
+    }
+    syncSet();
+  }
+
+  async function buildMember(data: { skeleton: ArrayBuffer; clip: ArrayBuffer; body?: BodyData }, matrix: number[], who: { index: number; colour: number; name: string; duration?: number }): Promise<PlayingMember> {
+    const { index, colour } = who;
     const material = new THREE.MeshStandardMaterial({ color: new THREE.Color(colour).lerp(new THREE.Color(0x9aa3b5), 0.55), roughness: 0.75, metalness: 0 });
     const skeleton = (await loader.parseAsync(data.skeleton, "")).scene;
     let memberBody: THREE.Object3D | undefined;
@@ -2636,7 +2745,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     memberLines.visible = bonesShown || meshes.length === 0;
     scene.add(memberLines);
     const clip = (await loader.parseAsync(data.clip, "")).animations[0];
-    if (!clip) throw new Error(`${setMembers[index]?.role}: the export holds no keys for it`);
+    if (!clip) throw new Error(`${who.name}: the export holds no keys for it`);
     asGameShowsCamera(clip);
     const memberMixer = new THREE.AnimationMixer(memberRoot);
     const memberAction = memberMixer.clipAction(clip);
@@ -2644,7 +2753,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     memberAction.clampWhenFinished = true;
     memberAction.play();
     const framedBones = memberBones.filter((b) => !HelperJoints.has(b.name.toLowerCase()));
-    return { index, group, mixer: memberMixer, action: memberAction, duration: setMembers[index]?.duration ?? clip.duration, framed: framedBones.length ? framedBones : memberBones, lines: memberLines, meshes, material, root: memberRoot };
+    return { index, group, mixer: memberMixer, action: memberAction, duration: who.duration ?? clip.duration, framed: framedBones.length ? framedBones : memberBones, lines: memberLines, meshes, material, root: memberRoot };
   }
 
   function disposeMember(m: PlayingMember): void {
@@ -2662,6 +2771,19 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     playingSet = [];
     sizeGrid();
     renderSetBox();
+  }
+
+  function viewState(): AnimsViewState {
+    return {
+      clip: info()?.name,
+      time: action?.time ?? 0,
+      speed,
+      // In Eyes the orbit camera kept aside is the one to come back to.
+      camera: (view === "eyes" && orbitKept ? orbitKept.position : camera.position).toArray(),
+      target: (view === "eyes" && orbitKept ? orbitKept.target : controls.target).toArray(),
+      view,
+      fov: eyeFov,
+    };
   }
 
   const showAnimation = (name: string, options?: { playSet?: boolean }) => {
@@ -2710,6 +2832,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       showTime();
     }
     if (deformer && deformOn) deformer.update();
+    if (pairMember?.deformer && deformOn) pairMember.deformer.update();
     placeItems();
     placeEyeMarker();
     placeHandles();
@@ -2750,6 +2873,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // A workspot opens on its walk's first clip: its entry, not a reaction's idle.
     if (source.animations.length > 0) void pick(source.workspot?.through[0] ?? 0);
   }
+  // The pair's other person comes after the clip itself; the first time, the view is fitted to both.
+  void pair?.refresh(!kept);
 
   return {
     dispose: () => {
@@ -2757,6 +2882,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       timeline?.dispose();
       handles?.dispose();
       stopSet();
+      pair?.dispose();
+      if (pairMember) disposeMember(pairMember);
+      pairMember = undefined;
       observer.disconnect();
       controls.dispose();
       mixer.stopAllAction();
@@ -2777,16 +2905,18 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       timeline.box.hidden = false;
       timeline.addAnimation({ game: { set, clip } });
     },
-    state: () => ({
-      clip: info()?.name,
-      time: action?.time ?? 0,
-      speed,
-      // In Eyes the orbit camera kept aside is the one to come back to.
-      camera: (view === "eyes" && orbitKept ? orbitKept.position : camera.position).toArray(),
-      target: (view === "eyes" && orbitKept ? orbitKept.target : controls.target).toArray(),
-      view,
-      fov: eyeFov,
-    }),
+    state: viewState,
+    pairChanged: () => void pair?.refresh(),
+    goTo: (s) => {
+      const i = source.animations.findIndex((a) => a.name === s.clip);
+      setView("orbit");
+      camera.position.fromArray(s.camera);
+      controls.target.fromArray(s.target);
+      controls.update();
+      setPlaying(false);
+      if (i < 0 || i === current) seek(s.time);
+      else void pick(i, s.time);
+    },
   };
 }
 

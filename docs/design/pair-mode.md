@@ -4,7 +4,7 @@ title: The pair mode
 
 # The pair mode in EDGEanim
 
-Agreed with the owner on 2026-12-18, with all four recommendations. PM1 is being built. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
+Agreed with the owner on 2026-12-18, with all four recommendations. PM1 is built (2026-12-18), its hand test not run. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
 
 **The goal:** a modder makes two people move together (a throw, a counter, a handshake) in REDcode's animation view, presses one button, and gets files a native mod can play.
 
@@ -75,6 +75,20 @@ In the project, beside the clips:
 Make for Game comes before Hold Together so that every later step can be seen in the game.
 
 Each stage ends with a test in the game.
+
+### PM1 as built (2026-12-18)
+
+| Part | As built |
+|---|---|
+| **Add a Person** | In a new **Pair** tab on a made clip. It asks who: a man, a woman or V (man or woman) standing still, with a new clip as long as this one, or a made clip of the project that is in no pair yet. The big man waits for PM4, as REDcode cannot make clips on his rig yet |
+| Who leads | V, when only one of them is V. **Swap Lead** turns it round, and nobody moves in the view |
+| Placing | **Move** drags over the floor, **Turn** turns, **Undo** takes back the last change. The four numbers are always the second person's place from the leader, in the game's axes, as a workspot's offset is. Each change is kept at once |
+| The timeline | The other person's tracks are drawn under this clip's, to read. Each person is edited in their own clip's tab: a click on the name there, **Edit** in the Pair tab or a double-click on the person opens it, seen from the same place at the same moment |
+| Changes across tabs | Steps not applied yet show on the person in the other tab too, a moment after each change |
+| Two lengths | The open clip's length is the clock. A shorter partner holds its last pose, and the tab says when the partner is longer |
+| What is saved | `source/raw/<mod>/pairs/<pair>.pair.json`: the two clips by id, the leader first, and the place. **Take Apart** deletes only that file |
+
+The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half in `src/animPairs.ts`, the tab in `webview/animPair.ts`. Checked in Chrome with the game test's handshake as two made clips: at 0.93 m ahead and 0.28 m to the side the hands meet as they did in the game.
 
 ## Not in it
 

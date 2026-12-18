@@ -129,6 +129,9 @@
     } else if (m.type === "timelineAddGameClip") {
       // Use in Timeline from another tab: the clip goes on this page's timeline at its time marker.
       meshView?.addGameClip?.(m.set, m.clip);
+    } else if (m.type === "animsPairChanged") {
+      // The pair mode: the other person's clip or place changed in another tab.
+      meshView?.pairChanged?.();
     } else if (m.type === "showAnimation") {
       // The host asks for an animation (REDcodeApi.openAnimation); before the view is up, it waits for it.
       if (sidebar) return;
@@ -139,10 +142,13 @@
         disposeMesh();
         void render(true);
       } else if (meshView?.showAnimation && mode === "anims") {
-        if (m.name) meshView.showAnimation(m.name, { playSet: !!m.playSet });
+        // From a pair's other person: the same place and moment, not the clip from its start.
+        if (m.state && meshView.goTo) meshView.goTo(m.state);
+        else if (m.name) meshView.showAnimation(m.name, { playSet: !!m.playSet });
       } else {
         pendingAnimation = m.name ?? null;
         pendingPlaySet = !!m.playSet;
+        if (m.state) keptAnimState = m.state;
         // Another entity while the tree shows: the kept view is on the old body, so it is built again.
         if (m.rebody) disposeMesh();
         if (!opening && home === "anims" && mode !== "anims") { mode = "anims"; void render(true); }
@@ -617,6 +623,21 @@
         restore: (() => { const k = keptAnimState; keptAnimState = null; return k ?? undefined; })(),
         // AE2: a made clip's edit steps (docs/design/animation-editor.md).
         edit: { info: () => request("animsEditInfo"), clip: async (source) => base64ToBuffer(await request("animsEditClip", { source: source ?? null })), apply: (steps) => request("animsEdit", { steps }), draft: (steps) => vscode.postMessage({ type: "animsEditDraft", steps }), undo: () => request("animsEditUndo"), redo: () => request("animsEditRedo"), blender: () => request("animsBlender"), exit: () => request("animsExit", {}, false), handPose: (pose, side) => request("animsHandPose", { pose, side }) },
+        // PM1: a second person for a made clip (docs/design/pair-mode.md).
+        pair: payload.make?.made
+          ? {
+              info: () => request("animsPair", { act: "info" }),
+              add: () => request("animsPair", { act: "add" }, false),
+              person: async (withBody) => {
+                const r = await request("animsPair", { act: "person", withBody });
+                return { ...r, glb: base64ToBuffer(r.glb), body: r.body ? { data: base64ToBuffer(r.body.data), label: r.body.label, notes: r.body.notes ?? [], parts: (r.body.parts ?? []).map(base64ToBuffer) } : undefined };
+              },
+              place: (place) => request("animsPair", { act: "place", place }),
+              lead: () => request("animsPair", { act: "lead" }),
+              open: (state) => request("animsPair", { act: "open", state }),
+              remove: () => request("animsPair", { act: "remove" }, false),
+            }
+          : undefined,
         // A lip sync set: its character's lines in the Lip Sync editor, at the shown clip's line.
         lipSync: payload.lipSync ? (clip) => request("animsLipSync", { clip }).catch((e) => status(e.message, "error")) : undefined,
         note: payload.dirty ? "Shows the saved file; save to see your edits" : "",

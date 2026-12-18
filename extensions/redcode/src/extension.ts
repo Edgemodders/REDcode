@@ -31,7 +31,7 @@ import {
   writeUpdateMarker,
 } from "./bridgeUpdater";
 import { registerSectorGame } from "./sectorGame";
-import { Cr2wEditorProvider, Cr2wPropertiesView, Cr2wViewType, cr2wViewTypeFor, opensInCr2wEditor } from "./cr2wEditor";
+import { type AnimationState, Cr2wEditorProvider, Cr2wPropertiesView, Cr2wViewType, cr2wViewTypeFor, opensInCr2wEditor } from "./cr2wEditor";
 import { GameFileSystem, gameUri } from "./gameFs";
 import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
@@ -355,10 +355,11 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       refresh: () => explorer.refresh(),
     },
     projectDir: () => project?.dir,
-    open: (file, clip) => openAnimationInEditor(file, clip),
+    open: (file, clip, state) => openAnimationInEditor(file, clip, undefined, state),
     keyFor: async (caller) => (await keys?.api.get("uthana", caller)) ?? (await keys?.api.ask("uthana", caller)),
     blender: (o) => editAnimationInBlender(o),
     reload: (file) => cr2w.reloadFromDisk(vscode.Uri.file(file)),
+    pairChanged: (file) => cr2w.pairChanged(vscode.Uri.file(file)),
   });
   cr2w.animMaker = anims.maker;
   cr2w.animCacheDir = path.join(storage.fsPath, "cache", "anim");
@@ -1097,7 +1098,7 @@ async function openMeshInEditor(target: string, options?: { appearance?: string 
 }
 
 /** REDcodeApi.openAnimation: an .anims file on its animations, at one animation when given, on an entity when given. */
-async function openAnimationInEditor(target: string, animationName?: string, options?: AnimationOptions): Promise<void> {
+async function openAnimationInEditor(target: string, animationName?: string, options?: AnimationOptions, state?: AnimationState): Promise<void> {
   const uri = /^[a-z][\w+.-]+:/i.test(target) ? vscode.Uri.parse(target) : path.isAbsolute(target) ? vscode.Uri.file(target) : gameUri(target);
   if (!/\.anims$/i.test(uri.path)) throw new Error(`openAnimation takes an .anims file, not ${target}`);
   if (options?.entity !== undefined && (typeof options.entity !== "string" || !/\.ent$/i.test(options.entity))) throw new Error(`openAnimation's entity takes a .ent file, not ${options.entity}`);
@@ -1106,7 +1107,7 @@ async function openAnimationInEditor(target: string, animationName?: string, opt
     if (typeof e?.entity !== "string" || !/\.ent$/i.test(e.entity)) throw new Error(`openAnimation's entities.${role} takes a .ent file, not ${e?.entity}`);
   }
   const set = options?.set ? { ...(options.entities ? { entities: options.entities } : {}) } : undefined;
-  if (animationName || body || set) cr2wEditor.showAnimation(uri, animationName, body, set);
+  if (animationName || body || set) cr2wEditor.showAnimation(uri, animationName, body, set, state);
   await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
 }
 

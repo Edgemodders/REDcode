@@ -4,9 +4,10 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
-import type { AnimMaker } from "./cr2wEditor";
+import type { AnimationState, AnimMaker } from "./cr2wEditor";
+import { animPairs } from "./animPairs";
 import { gamePathOfUri } from "./gameFs";
 import { ProjectFolders } from "./project";
 
@@ -14,14 +15,16 @@ export interface AnimCommandsHost {
   deps: MakeDeps;
   /** The open project's folder, or undefined. */
   projectDir(): string | undefined;
-  /** Opens an .anims at a clip in the animation view. */
-  open(file: string, clip: string): Promise<void>;
+  /** Opens an .anims at a clip in the animation view, from a camera and moment when given. */
+  open(file: string, clip: string, state?: AnimationState): Promise<void>;
   /** A key for another tool, asking the modder (REDcodeApi.keys). */
   keyFor(caller: string): Promise<string | undefined>;
   /** Opens a .glb in Blender with the animation script and calls onSave after each save Blender exports (AE5). */
   blender(o: { glb: string; label: string; onSave: () => Promise<void> }): Promise<boolean>;
   /** Reads an open .anims again from disk, its view rebuilt in place. */
   reload(file: string): Promise<void>;
+  /** The pair mode (PM1): the pair of the clip in this file changed, so its open view reads it again. */
+  pairChanged(file: string): void;
 }
 
 /** A made clip's edits for the animation view's Edit panel (AE2). */
@@ -207,6 +210,15 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     const archive = path.join(dir, ProjectFolders.archive);
     return madeClips(projectAt(dir)).find((m) => path.join(archive, ...m.set.split("\\")).toLowerCase() === want);
   };
+  /** The pair mode (PM1): a clip changed, so the open view of the person it is paired with draws it again. */
+  const tellPartner = (file: string) => {
+    const m = madeOf(file);
+    const dir = host.projectDir();
+    if (!m || !dir) return;
+    const found = pairOf(projectAt(dir), m);
+    const other = found?.pair.clips[1 - found.person];
+    if (other) host.pairChanged(path.join(dir, ProjectFolders.archive, ...other.set.split("\\")));
+  };
   /** One make at a time, from any animation view: two at once would write the same project together. */
   let making = false;
 
@@ -284,9 +296,18 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     if (!m || !dir) return;
     try {
       saveDraft(projectAt(dir), m.name, steps, m.set);
+      tellPartner(file);
     } catch (e) {
       host.deps.log.appendLine(`Animation Editor: ${m.name}'s unapplied steps were not kept: ${e instanceof Error ? e.message : String(e)}`);
     }
+  };
+  /** A change waiting to be written is written now. */
+  const settle = (file: string) => {
+    const key = path.resolve(file).toLowerCase();
+    const waiting = drafts.get(key);
+    if (!waiting) return;
+    clearTimeout(waiting.timer);
+    writeDraft(key, waiting.file, waiting.steps);
   };
   /** A change waiting to be written is dropped: Apply, Undo and Redo clear the draft themselves. */
   const dropDraft = (file: string) => {
@@ -323,6 +344,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     }
     host.deps.log.appendLine(`Animation Editor: ${m.name}, ${steps.length} step(s): ${r.report.steps.map((x) => x.did).join("; ") || "as made"}`);
     host.deps.refresh();
+    tellPartner(file);
     rebuilt = { file: path.resolve(file).toLowerCase(), at: Date.now() };
     // Its exit clip plays the clip as it was: offered again, not made behind the modder's back.
     const exits = m.exitOf ? [] : exitsOf(projectAt(dir), m.name);
@@ -373,6 +395,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     return { clip: r.name };
   };
   const maker: AnimMaker = {
+    pair: animPairs({ deps: host.deps, projectDir: () => host.projectDir(), madeOf, settle, open: (file, clip, state) => host.open(file, clip, state), changed: (file) => host.pairChanged(file) }),
     why: (rig) => (!host.projectDir() ? "Open a project first: made clips go into it." : makeRig(rig).why),
     rigs: () => Object.values(Rigs).map((r) => ({ id: r.id, label: r.label, rig: r.rig })),
     run: async (req, onStage) => {
@@ -452,6 +475,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
           host.deps.log.appendLine(`Animation Editor: ${m.name} from Blender, ${r.report.seconds.toFixed(2)} s; its steps folded in`);
           host.deps.refresh();
           await host.reload(file);
+          tellPartner(file);
         },
       });
     },
@@ -464,12 +488,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       if (!m0) throw new Error("This file is not a made clip's own set");
       if (m0.exitOf) throw new Error(`${m0.name} is the exit of ${m0.exitOf.clip}: make the exit from that clip`);
       // A change on its way into the record is written first, so the check below sees it.
-      const key = path.resolve(file).toLowerCase();
-      const waiting = drafts.get(key);
-      if (waiting) {
-        clearTimeout(waiting.timer);
-        writeDraft(key, waiting.file, waiting.steps);
-      }
+      settle(file);
       const m = madeOf(file)!;
       if (Array.isArray(m.draft) && JSON.stringify(m.draft) !== JSON.stringify(m.edits ?? [])) throw new Error(`${m.name} has changes not applied yet: Apply or Revert them first (the exit plays the clip as applied)`);
       return makeExit(m);

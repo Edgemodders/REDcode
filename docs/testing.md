@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3959,6 +3960,27 @@ For [the Action Camera](design/animation-timeline.html#the-action-camera-the-own
 | AC-4 | Click the first diamond. In the bar, set Glide in to 0.6 and Glide out to 0, then Play again | A slower glide out, starting at about 0 s; at 1.2 s the view cuts straight back into her eyes |
 | AC-5 | Press Apply, then open source\raw\animprobed\anims\wave_vw\wave_vw.edgefab.json | An actionCamera field: glideIn 0.6, glideOut 0, two keys at 0.4 and 1.2 whose positions have a negative Y (behind V) and a Z of about 1.5 (head height) |
 | AC-6 | Undo until the lane is gone and Apply, or Remove the Action Camera from the lane's right-click menu and Apply | The record has no actionCamera any more |
+
+## Two people in the view (PM1)
+
+For [the pair mode](design/pair-mode.html#pm1-as-built-2026-12-18): a second person beside a made clip, on one clock, placed and kept in the project. Built 2026-12-18. Checked: anim-core's `check:pair` (21, with REDbridge), both type checks, the build, the unit checks (106), and the view in Chrome over the real REDbridge with the real host code (VS Code stubbed). Not checked there: the tabs themselves, so PM-4 to PM-6 matter most. Needs VS Code only, REDbridge 0.24.0, nothing spent.
+
+**Before:** Open E:\Modding\Cyberpunk 2077\REDcode in VS Code, pick **Run REDcode** in the Run and Debug view and press F5. In the new window use File > Open Folder on C:\Users\VYRAL\Documents\PairProbe (a small test project with two made clips, handshake_v and handshake_man; a copy does as well). To start again, delete source\raw\pairprobe\pairs and any clip ending in _partner.
+
+| Step | Do | Expected |
+|---|---|---|
+| PM-1 | In REDcode's Project view open source\archive\pairprobe\anims\handshake_v\handshake_v.anims. Click the **Pair** tab on the right, then **Add a Person**, and pick handshake_man at the bottom of the list | A second, sand-colored man faces V a metre away. The Pair tab lists both, handshake_v leading. His track shows under V's on the timeline |
+| PM-2 | In the Pair tab type 0.93 in Ahead and 0.28 in Side, then press Play under the view | Both move on one clock. **Look:** Do their right hands meet, within about 10 cm, around 2.5 s? |
+| PM-3 | Press **Move** and drag the green square at the man's feet; press **Turn** and drag the green ring; press **Undo** twice | He follows the drags over the floor and turns on the spot, the numbers changing with him; after the two Undos they say 0.93, 0.28, 0, 180 again |
+| PM-4 | Pause at about 2.5 s. On the timeline click the name handshake_man | His clip opens in its own tab at the same moment, seen from the same spot: the same picture, now with him grey and V sand-colored |
+| PM-5 | In handshake_man's tab, on the timeline, pick Move in Add…, on the right hand, and turn the hand clearly. Do not press Apply. Wait a second and go back to handshake_v's tab | His hand is turned here too, and the Pair tab says he has changes not applied yet |
+| PM-6 | Close both tabs, run **Developer: Reload Window**, and open handshake_v.anims again | Both are there, in the same place |
+| PM-7 | In the Pair tab press **Swap Lead**, then press it again | The man is listed first as leading, and nobody moves in the view; then V leads again |
+| PM-8 | Press **Take Apart** and confirm. Then **Add a Person**, pick **Woman (average)** and keep the name it offers | V is alone; then a woman stands still facing V, and the project has a new clip handshake_v_partner, 5 s long |
+
+| Run | Result |
+|---|---|
+| | Not run |
 
 ## A list of pairs of our own (P6)
 

@@ -350,14 +350,32 @@ interface Request {
   /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
   pose?: string;
   side?: string;
+  /** animsPair: what to do (info, add, person, place, lead, open, remove), and what it needs. */
+  act?: string;
+  place?: import("../../../packages/anim-core/src/index").PairPlace;
+  state?: AnimationState;
+  withBody?: boolean;
   /** animsEdit: a made clip's whole list of edit steps (docs/design/animation-editor.md, AE2). */
   steps?: import("../../../packages/anim-core/src/index").EditStep[];
   /** animsMake: what to make (docs/design/animation-tools.md, AT2); replace is the clip the view shows, by name. */
   make?: { action: "generate" | "glb"; prompt?: string; length?: number; model?: string; inPlace?: boolean; upperBodyOnly?: boolean; asWritten?: boolean; name?: string; replace?: string; for?: string };
 }
 
+/** Where an animation view stands (webview/animViewer.ts AnimsViewState): handed to the tab of a pair's other person. */
+export interface AnimationState {
+  clip?: string;
+  time: number;
+  speed: number;
+  camera: number[];
+  target: number[];
+  view?: "orbit" | "eyes" | "shot";
+  fov?: number;
+}
+
 /** Making clips in the animation view: the extension's side (src/animMake.ts), set by extension.ts. */
 export interface AnimMaker {
+  /** The pair mode (docs/design/pair-mode.md, PM1): a second person for a made clip. */
+  pair: import("./animPairs").PairApi;
   /** Why making is not offered for a file on this rig, or undefined when it is. */
   why(rig: string): string | undefined;
   /** Who a new clip can be for (anim-core's rigs, the NPCs' and V's), by id and label, and a rig's id or game path. */
@@ -436,6 +454,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   private readonly pendingRows = new Map<string, number>();
   private readonly pendingNodes = new Map<string, string>();
   private readonly pendingAnimations = new Map<string, string>();
+  /** Where the animation view opens, by URI: a pair's other person, seen from the same place. */
+  private readonly pendingStates = new Map<string, AnimationState>();
   /** The entity each .anims plays on, by URI, once REDcodeApi.openAnimation gave one: kept while REDcode runs. */
   private readonly animationBodies = new Map<string, AnimationBody>();
   /** The entities a synced set's members play on, by URI and then role (REDcodeApi.openAnimation's entities). */
@@ -631,7 +651,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * Goes to an animation of an .anims file, by name, and plays it on an entity when body is given: the
    * open pages of the document do, or the editor page does when it opens. For REDcodeApi.openAnimation.
    */
-  showAnimation(uri: vscode.Uri, name?: string, body?: AnimationBody, set?: { entities?: Record<string, AnimationBody> }): void {
+  showAnimation(uri: vscode.Uri, name?: string, body?: AnimationBody, set?: { entities?: Record<string, AnimationBody> }, state?: AnimationState): void {
     const key = uri.toString();
     const old = this.animationBodies.get(key);
     const rebody = !!body && (old?.entity !== body.entity || old?.appearance !== body.appearance);
@@ -642,9 +662,16 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     if (pages.length === 0) {
       if (name) this.pendingAnimations.set(key, name);
       if (set) this.pendingSets.add(key);
+      if (state) this.pendingStates.set(key, state);
       return;
     }
-    for (const w of pages) void w.postMessage({ type: "showAnimation", name, rebody, playSet: !!set });
+    for (const w of pages) void w.postMessage({ type: "showAnimation", name, rebody, playSet: !!set, state });
+  }
+
+  /** The pair of the clip in this file changed (its place, or the other person's clip): its open view reads it again. */
+  pairChanged(uri: vscode.Uri): void {
+    const document = this.documents.get(uri.toString());
+    for (const w of document ? (this.pages.get(document) ?? []) : []) void w.postMessage({ type: "animsPairChanged" });
   }
 
   /**
@@ -1121,7 +1148,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (animation !== undefined) {
               this.pendingAnimations.delete(key);
               const playSet = this.pendingSets.delete(key);
-              post({ type: "showAnimation", name: animation, playSet });
+              const state = this.pendingStates.get(key);
+              this.pendingStates.delete(key);
+              post({ type: "showAnimation", name: animation, playSet, state });
             }
             return;
           }
@@ -1384,6 +1413,38 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             // The Edit tab's and the timeline's unapplied steps, kept in the clip's record so a closed tab loses nothing.
             if (this.animMaker && !document.gamePath) this.animMaker.draft(document.uri.fsPath, m.steps ?? null);
             return;
+          case "animsPair": {
+            // The Pair tab (docs/design/pair-mode.md, PM1): a second person for a project's made clip.
+            const pair = this.animMaker?.pair;
+            const f = document.uri.fsPath;
+            if (!pair || document.gamePath || !this.animMaker?.madeClipOf(f)) {
+              if (m.act === "info") return reply(m.id, null);
+              throw new Error("Only a project's made clip can have a second person");
+            }
+            switch (m.act) {
+              case "info":
+                return reply(m.id, pair.info(f));
+              case "add":
+                return reply(m.id, await pair.add(f));
+              case "person": {
+                const p = await pair.person(f);
+                const { body, deform, bodyNote } = m.withBody ? await this.bodyFor(undefined, p.rig) : {};
+                return reply(m.id, { ...p, glb: p.glb.toString("base64"), ...(body ? { body: bodyPayload(body) } : {}), ...(deform ? { deform } : {}), ...(bodyNote ? { bodyNote } : {}) });
+              }
+              case "place":
+                if (!m.place) throw new Error("No place given");
+                return reply(m.id, pair.place(f, m.place));
+              case "lead":
+                return reply(m.id, pair.lead(f));
+              case "open":
+                await pair.open(f, m.state);
+                return reply(m.id, {});
+              case "remove":
+                return reply(m.id, await pair.remove(f));
+              default:
+                throw new Error(`animsPair cannot ${String(m.act)}`);
+            }
+          }
           case "animsEditClip":
             if (!this.animMaker || document.gamePath) throw new Error("Only a project's made clip has a timeline");
             return reply(m.id, await this.animMaker.clipBytes(document.uri.fsPath, m.source ?? undefined));

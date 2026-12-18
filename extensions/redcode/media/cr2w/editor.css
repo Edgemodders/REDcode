@@ -394,6 +394,18 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animset .setrow .why { overflow: hidden; text-overflow: ellipsis; }
 .animset .setrow.self { opacity: 0.85; }
 .animset button { margin-top: 6px; }
+.animpair { padding: 8px; overflow: auto; }
+.animpair .label { margin: 10px 0 4px; }
+.animpair .label:first-child { margin-top: 0; }
+.animpair .pairrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.animpair .pairperson { display: flex; gap: 8px; align-items: center; padding: 3px 0; white-space: nowrap; }
+.animpair .pairperson .name { overflow: hidden; text-overflow: ellipsis; }
+.animpair .pairperson button { margin-left: auto; }
+.animpair .pairperson.self .dim:last-child { margin-left: auto; }
+.animpair > .dim { margin-top: 6px; }
+.animpair button.on { color: var(--accent); border-color: var(--accent); }
+.animpair .pairnumber { display: flex; gap: 4px; align-items: center; }
+.animpair .pairnumber input { width: 5.5em; }
 .animset .setnote { margin-top: 4px; white-space: normal; }
 
 /* Checkboxes as the browser draws them, blue, as in the other EDGE tools (the owner, 2026-11-25): a theme's

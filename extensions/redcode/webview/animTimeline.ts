@@ -62,6 +62,10 @@ export interface TimelineHost {
   openGameClip?(set: string, clip: string): Promise<unknown>;
   /** PS3: an item and a slot for an Equip mark (null: closed). */
   pickItem?(item?: string): Promise<{ item: string; slot: string } | null>;
+  /** The pair mode (PM1): the other person, whose tracks are drawn under this clip's, to read; null on a clip alone. */
+  other?(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean } | null;
+  /** Their clip in its own tab, to edit. */
+  openOther?(): void;
 }
 
 /** PS3's Props lane: a mark that puts an item in a slot (equip) or takes one out (unequip). */
@@ -167,6 +171,9 @@ const Fps = 30;
 const Ruler = 18;
 const LaneH = 32;
 const Edge = 6;
+/** The other person of a pair under the lanes: their heading, and their tracks' thinner lanes. */
+const OtherHead = 18;
+const OtherLane = 20;
 const Transitions: Transition[] = ["smooth", "linear", "in", "out", "overshoot", "hold"];
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const r4 = (v: number[]) => v.map((x) => Math.round(x * 10000) / 10000);
@@ -640,6 +647,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (!hit) return "";
     if (hit.kind === "end") return "The clip's end: drag it to make the clip longer or shorter";
     if (hit.kind === "jump") return `The pose jumps at ${s2(hit.t)}: click to put a blend there`;
+    if (hit.kind === "other") return hit.head ? "Edit this person: opens their clip in its own tab, seen from the same place at the same moment" : "The other person's tracks, to read: click their name to edit them";
     if (hit.kind === "ruler") return "Click or drag to move the time marker; Shift+drag marks a range (I and O at the marker)";
     if (hit.kind !== "block" && hit.kind !== "key") return "";
     const list = display();
@@ -673,6 +681,45 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const scrollY = () => lanesBox.scrollTop;
   const laneAt = (y: number) => (y - scrollY() < Ruler ? -1 : Math.floor((y - Ruler) / LaneH));
 
+  // ---- the pair's other person (PM1), read only ----
+  /** Their tracks as their own timeline has them: the clip as made when nothing else plays. */
+  const otherLanes = () => {
+    const o = host.other?.();
+    if (!o) return null;
+    const tracks = lanesOf(o.steps);
+    const steps = o.steps.some((s) => s.step === "anim") ? o.steps : [{ step: "anim", track: Math.min(1, ...tracks.map((t) => t.track)) - 1, start: 0, length: o.seconds, clip: "base" } as EditStep, ...o.steps];
+    return { ...o, steps, tracks: lanesOf(steps), after: legacy(o.steps).length };
+  };
+  const otherTop = (rows: number) => Ruler + LaneH * Math.max(1, rows) + 4;
+  const drawOther = (g: CanvasRenderingContext2D, k: ReturnType<typeof colours>, o: NonNullable<ReturnType<typeof otherLanes>>, top: number, w: number) => {
+    g.fillStyle = k.shade;
+    g.fillRect(0, top, w, OtherHead);
+    g.fillStyle = k.fg;
+    g.fillText(`${o.name}  ·  ${o.who}${o.leads ? ", leads" : ""}${o.after ? `  ·  ${o.after} more step${o.after === 1 ? "" : "s"}` : ""}  ·  click to edit`, 4, top + 12);
+    o.tracks.forEach((lane, i) => {
+      const y = top + OtherHead + OtherLane * i;
+      g.fillStyle = k.line;
+      g.fillRect(0, y + OtherLane - 1, w, 1);
+      for (const { s } of blocksOf(o.steps).filter((b) => b.s.track === lane.track)) {
+        // Their clips' own lengths are not read here: a block with none runs to their clip's end.
+        const length = (s.length ?? Math.max(0.1, o.seconds - s.start)) * timesOf(s);
+        const x0 = x(s.start);
+        const x1 = Math.max(x0 + 3, x(s.start + length));
+        g.globalAlpha = lane.off ? 0.12 : 0.3;
+        g.fillStyle = k.dim;
+        g.fillRect(x0, y + 3, x1 - x0, OtherLane - 6);
+        g.globalAlpha = lane.off ? 0.35 : 1;
+        g.save();
+        g.beginPath();
+        g.rect(x0, y, x1 - x0, OtherLane);
+        g.clip();
+        g.fillText(s.step === "anim" ? (s.clip && s.clip !== "base" ? sourceName(s.clip) : "as made") : s.step === "blend" ? "" : isCam(s) ? camLabel(s) : moveOnText(s.on), Math.max(x0 + 4, 4), y + 13);
+        g.restore();
+        g.globalAlpha = 1;
+      }
+    });
+  };
+
   // ---- drawing ----
   /** Everything: the lanes, their checkboxes and the selected block's bar. */
   const redraw = () => {
@@ -689,7 +736,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const propRow = hasPropLane(list) ? 1 : 0;
     const viewRow = hasViewLane(list) ? 1 : 0;
     const rows = lanes.length + shotRow + propRow + viewRow + (steps.length ? 1 : 0);
-    const h = Ruler + LaneH * Math.max(1, rows) + 1;
+    const other = otherLanes();
+    const h = other ? otherTop(rows) + OtherHead + OtherLane * other.tracks.length + 1 : Ruler + LaneH * Math.max(1, rows) + 1;
     canvas.style.height = `${h}px`;
     const w = width();
     if (!fitted && w > 1 && base) {
@@ -840,6 +888,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         else if (s.step === "loop") g.fillText("⟲ loop", Math.max(4, x(resultSeconds) - 44), top + LaneH - 7);
       }
     }
+    if (other) drawOther(g, k, other, otherTop(rows), w);
     // The end line and the playhead through the lanes.
     const end = clipEnd(list);
     g.fillStyle = k.dim;
@@ -2229,6 +2278,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "key"; index: number; key: number; track: number }
     | { kind: "step"; index: number }
     | { kind: "shot"; key: number }
+    /** The pair's other person: their heading, or their tracks. */
+    | { kind: "other"; head: boolean }
     /** The Props lane: a mark (its place in the step list) or -1, and the time under the pointer. */
     | { kind: "prop"; index: number; t: number }
     /** The View lane: a key (by time) or -1. */
@@ -2244,6 +2295,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       if (j !== undefined && ry > Ruler - 10) return { kind: "jump", t: j };
       return { kind: "ruler" };
     }
+    const under = otherTop(lanes.length + (hasShotLane(list) ? 1 : 0) + (hasPropLane(list) ? 1 : 0) + (hasViewLane(list) ? 1 : 0) + (legacy(list).length ? 1 : 0));
+    if (py >= under && host.other?.()) return { kind: "other", head: py < under + OtherHead };
     const li = laneAt(py);
     if (li === lanes.length && hasShotLane(list)) return { kind: "shot", key: shotSorted(list).findIndex((k) => Math.abs(px - x(k.at)) < 7) };
     const shotRow = hasShotLane(list) ? 1 : 0;
@@ -2344,6 +2397,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const py = e.clientY - r.top;
     const hit = hitAt(px, py);
     if (!hit) return;
+    if (hit.kind === "other") {
+      if (hit.head) host.openOther?.();
+      else host.say(`${host.other?.()?.name ?? "The other person"}'s tracks: click their name to edit them in their own tab`, true);
+      return;
+    }
     if (hit.kind !== "shot") selShot = -1;
     if (hit.kind !== "prop") selProp = -1;
     if (hit.kind !== "view") selView = -1;
@@ -2484,7 +2542,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // Empty track space takes the track (grab), as a clip's body takes the clip; on the ruler, the time marker can be
       // dragged (the owner, 2026-11-26).
       const onMarker = hit?.kind === "ruler" && Math.abs(px - x(host.now())) <= 5;
-      canvas.style.cursor = !hit ? "default" : onMarker ? "grab" : hit.kind === "block" ? (hit.part === "body" ? "grab" : "ew-resize") : hit.kind === "lane" ? "grab" : hit.kind === "end" || hit.kind === "key" ? "ew-resize" : hit.kind === "jump" ? "pointer" : "default";
+      canvas.style.cursor = !hit ? "default" : onMarker ? "grab" : hit.kind === "block" ? (hit.part === "body" ? "grab" : "ew-resize") : hit.kind === "lane" ? "grab" : hit.kind === "end" || hit.kind === "key" ? "ew-resize" : hit.kind === "jump" || (hit.kind === "other" && hit.head) ? "pointer" : "default";
       // What the pointer is over, in a tooltip: a block's clip, set and times (the owner, 2026-12-05).
       const tip = tipFor(hit);
       if (canvas.title !== tip) canvas.title = tip;
