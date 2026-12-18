@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3960,6 +3961,24 @@ For [the Action Camera](design/animation-timeline.html#the-action-camera-the-own
 | AC-4 | Click the first diamond. In the bar, set Glide in to 0.6 and Glide out to 0, then Play again | A slower glide out, starting at about 0 s; at 1.2 s the view cuts straight back into her eyes |
 | AC-5 | Press Apply, then open source\raw\animprobed\anims\wave_vw\wave_vw.edgefab.json | An actionCamera field: glideIn 0.6, glideOut 0, two keys at 0.4 and 1.2 whose positions have a negative Y (behind V) and a Z of about 1.5 (head height) |
 | AC-6 | Undo until the lane is gone and Apply, or Remove the Action Camera from the lane's right-click menu and Apply | The record has no actionCamera any more |
+
+## Hands held on another body (P7)
+
+For [Hold points](design/pair-mode.html#hold-points-marked-places-on-a-body-agreed-2026-12-18) of the pair mode. Can the game's own arm IK keep a hand on another person while a paired animation plays, when both move and when both hold? The script sends `IKTargetAddEvent` to `ikRightArm` with a slot of the other body and an offset as its target, as climbing does for a ledge. A new pair, `Edge_Hold`, has both people stand 0.36 m apart and sway at the waist (a shoulder moves up to 7 cm each way); no hand reaches in the clips, so a hand on a shoulder is the IK's work. The script measures each palm's distance from its point and shows it at the end. REDnode's IK spike (its `docs/world.md`) asks the same of two spawned people.
+
+Checked: the script compiles with the other mods' scripts; every workspot has its loading handles; by the clips' own numbers each palm can reach its point through the whole sway (0.43 to 0.59 m needed, 0.62 to 0.66 m of arm).
+
+**Before:** The test is installed (archive\pc\mod\EdgePairTest3.archive and r6\scripts\EdgePairTest, built 2026-12-18, 14:45). Close the game if it is running, and start it again. REDnode is not needed. Load a save in first person, out of combat and with no weapon in hand, in a street with people, and make a new save: this moves V's arm in a way not tried before.
+
+| Step | Do | Expected |
+|---|---|---|
+| P7-1 | Walk up to a person of average build, about 2 m away, put the middle of the screen on them and press End | The person stands very close in front of V and both sway gently from the waist for 7 seconds. From about 1 second, V's right hand goes to the person's left shoulder (on the right of the screen), and it goes back at about 5.5 seconds. At the end a line at the top of the screen starts with "V's hand:" and stays for 20 seconds. Please send a screenshot of that line. **Look:** Does V's hand go to the shoulder and stay on it while the person sways? |
+| P7-2 | Face another person of average build, about 2 m away, and press Delete | The same, and at the same time their right hand comes to V's left shoulder (the left edge of the screen; look down and left to see it). The line at the end has a part for "V's hand" and one for "their hand". Please send a screenshot of it. **Look:** Do both hands go to a shoulder and stay there, with no shaking? |
+| P7-3 | Face a third person of average build, about 2 m away, and press Insert | The handshake from before, but from about 1.7 to 3.4 seconds V's hand is sent to their palm. The line at the end starts with "V's hand:". Please send a screenshot of it. **Look:** Do the hands meet better than in the earlier handshakes (Page Down plays the old one, to compare)? |
+
+| Run | Result |
+|---|---|
+| | Not run |
 
 ## Two people in the view (PM1)
 

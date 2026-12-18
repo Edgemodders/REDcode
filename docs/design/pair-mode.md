@@ -45,9 +45,9 @@ Today a pin keeps a hand at a fixed spot. Hold Together keeps it at a spot on th
 
 **Other body sizes:** the same pair on a big man starts from the same motion by its rotations, and Hold Together then brings the hands back to the right spot. So a pair is edited once, and each body needs only a look and small fixes.
 
-### Hold points: marked places on a body (proposed 2026-12-18)
+### Hold points: marked places on a body (agreed 2026-12-18)
 
-The owner raised this on 2026-12-18: to grab or grapple, a hand needs a place on the other body to attach to, such as the arm or the shoulder. Not agreed yet, and nothing is built.
+The owner raised this on 2026-12-18: to grab or grapple, a hand needs a place on the other body to attach to, such as the arm or the shoulder. Agreed the same day; nothing is built yet but the test P7.
 
 **What the game has** (read from its files and scripts on 2026-12-18, not tried in the game):
 
@@ -56,7 +56,7 @@ The owner raised this on 2026-12-18: to grab or grapple, a hand needs a place on
 | The average man, the average woman and the big man have the same named spots: head, chest, hips, upper arms, forearms, hands, legs, feet and both sides | The slot components of `man_base.ent`, `woman_base.ent` and `man_big.ent`. V's first person body has fewer, with no forearms or sides |
 | The game pins V's hands to a ledge while climbing, by arm IK | `IKTargetAddEvent` on `ikLeftArm` and `ikRightArm`, in `locomotionTransitions.swift`. Both chains are in V's `player_base.animgraph` |
 | The target of that IK can be a named spot on another person, with an offset, and it can blend in and out | `IPositionProvider.CreateSlotPositionProvider(entity, slot, offset)`, `SetEntityOrientationTarget`, and the request's weights and transitions |
-| Whether NPCs have the same arm chains is unknown | REDbridge could not read `humanoid.animgraph` |
+| NPCs have the same two arm chains. Whether they run while a workspot plays is not known | `humanoid.animgraph`, read by the REDnode session (REDnode's `docs/world.md`, Hand IK on another body) |
 
 **The proposal:** a hold point is a name, one of the game's spots, and an offset from it with a direction for the palm: "right shoulder, top", "left wrist", "collar". REDcode comes with a set for each body, and a modder adds their own by clicking on the body in the view. A point is marked for each body size, because the surface of a big man's shoulder is further from the bone.
 
@@ -75,7 +75,7 @@ The same point then serves twice:
 
 So the clip carries the holds, in both directions, and the live part is only a small correction for another body size. A hold is kept as who holds, with which hand, which point, from when to when, and the blends; a pair can have several at once, from either person.
 
-**P7, the game test that decides the second part:** three cases with `IKTargetAddEvent`: V's hand on the shoulder of a person who moves, that person's hand on V's shoulder at the same time, and the handshake with one hand driven. Questions: does it work inside a paired animation and in first person, does the hand keep up or trail a moving spot, and does it work on an NPC's arms? If it does not, the first part stands alone.
+**P7, the game test that decides the second part:** three cases with `IKTargetAddEvent`: V's hand on the shoulder of a person who moves, that person's hand on V's shoulder at the same time, and the handshake with one hand driven. It is built ([Hands held on another body](../testing.html#hands-held-on-another-body-p7)), not run. Questions: does it work inside a paired animation and in first person, does the hand keep up or trail a moving spot, and does it work on an NPC's arms? If it does not, the first part stands alone.
 
 ## What is saved
 
