@@ -103,7 +103,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Make for Game (PM2)](#make-for-game-pm2) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
-| [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | Not run | Built 2026-12-18 |
+| [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3982,7 +3982,7 @@ Checked: the script compiles with the other mods' scripts; every workspot has it
 |---|---|
 | 2026-12-18, the owner | **P7-1: not an answer.** "I didn't see V's hand on her shoulder and the camera was also so close I couldn't see what was happening below her shoulders." Two faults of the test: 0.36 m was nose to nose, and the script ended after one frame, before it sent the hold (read from the running game through REDnode: one frame watched, the hold never sent). Both fixed: the two stand 0.6 m apart with V's shoulders forward, the point is measured from the slot and not asked of the position provider, and the watch goes on whatever a measurement does. Retests P7-R1 to P7-R3 |
 | 2026-12-18, the owner | **P7-R1: not an answer again.** "I didn't see V's hand in the view" (both shoulders were in it). The watch ended after one frame once more, and the first reason given for it was wrong: a `DelayCallbackNextFrame` asked for from inside another one is lost, as the kick test had already shown. Every look is now asked for at the start, as there. Added: the = key, the same hold with no animation. Retests P7-R4 to P7-R7 |
-| P7-R4 to P7-R7 | Not run |
+| 2026-12-18, the owner | **P7-R4 to P7-R7: it works.** "P7-R4 I saw V's right arm move by looking down in first person, but I couldn't tell where it moved to. P7-R5-P7-R7 all worked fine. V's hand was more on the neck of the NPC rather than the shoulder, but it was close." The handshake was "a little worse": V's hand "was not parallel to the NPCs hand the entire time and clipped through their arm". So the game's arm IK runs inside a paired animation, in first person, on V and on an NPC, and on both at once, and the hand follows a point that moves. Still open: the shoulder's offset (the hand sat nearer the neck), and the palm's direction, which was left free here. The script's numbers do not say how close: for the handshake it read 18.1 cm before and 17.7 cm while held, though the hand was seen to move, so a slot probably gives the arm as it was before the IK (not confirmed) |
 
 ## Make for Game (PM2)
 
