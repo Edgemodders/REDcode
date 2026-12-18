@@ -130,13 +130,7 @@ Throws and finishers can use the same view.
 
 ## The pair mode in EDGEanim
 
-1. **Add a Person** in the animation view: V or an NPC, on their own body and rig, on the same clock.
-2. Drag the second person into place. Distance, side and facing are numbers too.
-3. Each person has their own tracks on the one timeline.
-4. **Hold Together:** pin one person's hand to the other's for a stretch. Today a pin holds a hand to a spot, not to another person.
-5. Save writes both clips, the pair's placement and a record that names them.
-
-Later: the partner track (`syncTrajectory`) in both clips, if the finisher route needs it.
+Its own page: [The pair mode](pair-mode.html), draft 1 of 2026-12-18.
 
 ## Tests
 
@@ -147,6 +141,7 @@ Later: the partner track (`syncTrajectory`) in both clips, if the finisher route
 | **P3 A finisher of ours** | P2 with our own entry and clips, and no damage | Whether that route is open to mods |
 | **P4 Three in a row** | Three pairs, each picked by a rule as the last one ends | Whether it holds up in a fight |
 | **P5 The choice** | A real dialog choice, **Handshake**, on the NPC | Part of P1 if it goes in easily: the EDGEspace jack-in spike (`JackInSpike.reds`) already puts a choice of its own in the game's dialog list from native script |
+| **P6 A list of our own** | P3's entries in a file of the mod's, started with `CreateEffect` and a reference Codeware fills | Whether a mod needs to replace the game's `finisher.es` at all. Two mods that replace it clash |
 
 P2 goes first, since it is the smaller and decides how P1 starts its pair. P3 follows P2.
 

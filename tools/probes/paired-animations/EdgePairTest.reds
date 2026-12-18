@@ -2,7 +2,8 @@
 // pair of workspots, from script and outside a fight. Look at an NPC within 4 m and press:
 //   Up arrow  the fists finisher (the game's entry knocks the NPC out)
 //   Down arrow  the strong arms finisher
-// P3 and P1, with EdgePairTest3.archive (build-pair-test.mjs), which adds two entries of our own to the game's list:
+// P3 and P6, with EdgePairTest3.archive (build-pair-test.mjs), from a list of our own (edge_tests\pair\edge_pairs.es), so no
+// file of the game is replaced. The list and its workspots are loaded ahead of time:
 //   Page Up     Edge_FistCopy: the fist finisher copied under our own names and files, with no knockout
 //   Page Down   Edge_Handshake: a handshake made from the game's quest clips
 // It shows on screen, in the game's warning line, and in CET's log when CET runs: the frames until each is in the workspot, how far each was moved, how
@@ -21,9 +22,52 @@ public class PairTestSystem extends ScriptableSystem {
   private let m_vOut: Bool;
   private let m_npcOut: Bool;
   private let m_running: Bool;
+  private let m_files: array<ref<ResourceToken>>;
+  private let m_why: String;
 
   private func OnAttach() -> Void {
     GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKeyInput");
+    this.Load();
+  }
+
+  // Our list and its four workspots, held in memory so that a move can start at once.
+  private func Load() -> Void {
+    let depot: ref<ResourceDepot> = GameInstance.GetResourceDepot();
+    ArrayClear(this.m_files);
+    ArrayPush(this.m_files, depot.LoadResource(r"edge_tests\\pair\\edge_pairs.es"));
+    ArrayPush(this.m_files, depot.LoadResource(r"edge_tests\\pair\\player_fist.workspot"));
+    ArrayPush(this.m_files, depot.LoadResource(r"edge_tests\\pair\\npc_fist.workspot"));
+    ArrayPush(this.m_files, depot.LoadResource(r"edge_tests\\pair\\player_handshake.workspot"));
+    ArrayPush(this.m_files, depot.LoadResource(r"edge_tests\\pair\\npc_handshake.workspot"));
+  }
+
+  private func Loaded() -> Bool {
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_files) {
+      if !IsDefined(this.m_files[i]) || !this.m_files[i].IsLoaded() {
+        this.m_why = s"file \(i + 1) of \(ArraySize(this.m_files)) is not loaded (failed \(IsDefined(this.m_files[i]) && this.m_files[i].IsFailed())): press again in a second";
+        this.Load();
+        return false;
+      }
+      i += 1;
+    }
+    return ArraySize(this.m_files) > 0;
+  }
+
+  // One of our entries from our own list; any other from the game's.
+  private func Effect(entry: CName, player: ref<PlayerPuppet>) -> ref<EffectInstance> {
+    this.m_why = "no such entry in the list";
+    let system: ref<EffectSystem> = GameInstance.GetGameEffectSystem(this.GetGameInstance());
+    if Equals(entry, n"Edge_FistCopy") || Equals(entry, n"Edge_Handshake") {
+      if !this.Loaded() {
+        return null;
+      }
+      let own: EffectRef;
+      own.set = ResourceRef.FromPath(r"edge_tests\\pair\\edge_pairs.es");
+      own.tag = entry;
+      return system.CreateEffect(own, player);
+    }
+    return system.CreateEffectStatic(n"playFinisher", entry, player);
   }
 
   private cb func OnKeyInput(evt: ref<KeyInputEvent>) -> Void {
@@ -84,9 +128,9 @@ public class PairTestSystem extends ScriptableSystem {
       this.Say(s"no handshake clip for this person's build (\(build)): try another person");
       return;
     }
-    let effect: ref<EffectInstance> = GameInstance.GetGameEffectSystem(game).CreateEffectStatic(n"playFinisher", entry, player);
+    let effect: ref<EffectInstance> = this.Effect(entry, player);
     if !IsDefined(effect) {
-      this.Say(s"no entry \(entry) in the finisher list");
+      this.Say(s"\(entry) did not start: \(this.m_why)");
       return;
     }
     // As the game does before a finisher: the clips that fit this body.

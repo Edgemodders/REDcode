@@ -70,6 +70,8 @@ nav:
     url: /design/edgeanim-extension.html
   - title: Paired animations
     url: /design/paired-animations.html
+  - title: The pair mode
+    url: /design/pair-mode.html
   - title: Bodies
     url: /design/bodies.html
   - title: The Speaking Scene

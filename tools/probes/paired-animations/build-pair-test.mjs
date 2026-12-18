@@ -1,7 +1,7 @@
 // P3 and P1 (docs/design/paired-animations.md): finisher entries of our own, from the player's own game files.
 //   node tools/probes/paired-animations/build-pair-test.mjs <out folder outside the repo>
 // EdgePairTest3.archive holds:
-//   base\gameplay\strike\finisher.es        the game's list with two entries added (a test: it replaces the game's file)
+//   edge_tests\pair\edge_pairs.es          a finisher list of our own with two entries; no file of the game is replaced
 //     Edge_FistCopy    the game's fist finisher copied under our own names, in our own files, with no knockout
 //     Edge_Handshake   a handshake made from the game's quest clips: V's, and an NPC's (man or woman), about 5 s each
 //   edge_tests\pair\...                     the copied and made clips, and four workspots
@@ -140,10 +140,11 @@ try {
     console.log(`  ${P}\\player_${name}.workspot and npc_${name}.workspot: ${w.clip}, ${w.y} m ahead, ${w.x ?? 0} m right`);
   }
 
-  // 4. The finisher list with our two entries: copies of the game's fists entry, its handles renumbered.
+  // 4. A finisher list of our own: two copies of the game's fists entry, their handles renumbered (P3 had them in a copy of
+  // the game's whole list, which replaced its file).
   const es = await json("base\\gameplay\\strike\\finisher.es");
-  const effects = es.Data.RootChunk.effects;
-  const fistsEntry = effects.find((e) => v(e.tag) === "Wea_Fists");
+  const effects = [];
+  const fistsEntry = es.Data.RootChunk.effects.find((e) => v(e.tag) === "Wea_Fists");
   let next = Math.max(...JSON.stringify(es).match(/"Handle(?:Ref)?Id":"(\d+)"/g).map((m) => +m.match(/\d+/)[0])) + 1;
   for (const [tag, name, w] of [["Edge_FistCopy", "fist", workspots.fist], ["Edge_Handshake", "handshake", workspots.handshake]]) {
     const map = new Map();
@@ -155,10 +156,12 @@ try {
     walk(copy);
     effects.push(copy);
   }
-  await save("base\\gameplay\\strike\\finisher.es", es);
-  const back = await client.request("cr2w.fileToJson", { file: file("base\\gameplay\\strike\\finisher.es") });
+  es.Data.RootChunk.effects = effects;
+  const LIST = `${P}\\edge_pairs.es`;
+  await save(LIST, es);
+  const back = await client.request("cr2w.fileToJson", { file: file(LIST) });
   const tags = JSON.parse(back.json).Data.RootChunk.effects.map((e) => v(e.tag));
-  console.log(`  finisher.es: ${tags.length} entries, ours ${tags.filter((t) => /^Edge_/.test(t)).join(", ")}`);
+  console.log(`  ${LIST}: ${tags.join(", ")}`);
 
   const packed = await client.request("project.pack", { dir: project.archiveDir, outDir: path.join(out, "packed"), modName: "EdgePairTest3" });
   console.log(packed.archive, fs.statSync(packed.archive).size, "bytes");

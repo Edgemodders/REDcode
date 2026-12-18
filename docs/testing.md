@@ -100,6 +100,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
+| [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | Not run | Built 2026-12-18; compiles with every script mod in the owner's game |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3958,3 +3959,19 @@ For [the Action Camera](design/animation-timeline.html#the-action-camera-the-own
 | AC-4 | Click the first diamond. In the bar, set Glide in to 0.6 and Glide out to 0, then Play again | A slower glide out, starting at about 0 s; at 1.2 s the view cuts straight back into her eyes |
 | AC-5 | Press Apply, then open source\raw\animprobed\anims\wave_vw\wave_vw.edgefab.json | An actionCamera field: glideIn 0.6, glideOut 0, two keys at 0.4 and 1.2 whose positions have a negative Y (behind V) and a Z of about 1.5 (head height) |
 | AC-6 | Undo until the lane is gone and Apply, or Remove the Action Camera from the lane's right-click menu and Apply | The record has no actionCamera any more |
+
+## A list of pairs of our own (P6)
+
+For [Paired animations](design/paired-animations.html) and [The pair mode](design/pair-mode.html). P3 put our entries in a copy of the game's finisher list, `base\gameplay\strike\finisher.es`. Two mods that each do that clash. Can a mod keep its pairs in a file of its own? `EdgePairTest3.archive` now holds `edge_tests\pair\edge_pairs.es` with our two entries, and no file of the game. The script starts them with the game's `CreateEffect`, which takes a reference to a list; Codeware lets a script fill that reference (`EffectRef.set` and `tag`). It also loads the list and its four workspots when the save loads, so a move need not wait for a file.
+
+**Before:** Close the game, wait about 10 seconds and start it again, so the new archive and script load (archive\pc\mod\EdgePairTest3.archive and r6\scripts\EdgePairTest, 2026-12-18). Load a save in first person, out of combat, in a street with people, and make a new save: this starts a move in a way not tried before. REDnode is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| P6-1 | Face a person about 2 m away, put the middle of the screen on them and press Page Down | The handshake, as before. If a message at the top of the screen says a file is not loaded, wait a second and press again |
+| P6-2 | Face another person about 2 m away and press Page Up | The fist finisher with no knockout, as before. **Look:** Did both moves start at once, with no pause or T pose? |
+| P6-3 | Face a third person about 2 m away and press the up arrow | The game's own fist finisher, and the person is knocked out: the game's list is whole again |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, build only | The archive holds 13 files, all under `edge_tests\pair`; the list has our two entries; the script compiles together with the other mods' scripts. Not run in the game |
