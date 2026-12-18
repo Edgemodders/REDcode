@@ -99,7 +99,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
-| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3, after a crash was fixed); a flash at the handshake's end fixed, retest P3-R1; P1 (the dialog choice) dropped |
+| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3941,6 +3941,10 @@ For [Paired animations](design/paired-animations.html). P3: can a mod add a fini
 | Step | Do | Expected |
 |---|---|---|
 | P3-R1 | Face a person about 2 m away, put the middle of the screen on them and press Page Down. Watch the end of the handshake | Both raise their hands, shake for about 2 s and lower their hands again (5 s in all), and V can walk. **Look:** Did the handshake end with no flash or jump of the view? |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, the owner | **P3-R1 passes:** "It works with no flash now." |
 
 ## The Action Camera (AC1)
 
