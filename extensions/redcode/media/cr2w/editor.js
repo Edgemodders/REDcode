@@ -157,6 +157,7 @@
       void flush(m.id);
     } else if (m.type === "error") {
       $("file").textContent = "Could not open the file";
+      openDone();
       status(m.error, "error");
       $("grid").replaceChildren(el("div", "error", m.error));
     }
@@ -205,6 +206,21 @@
   }
 
   // ---- document ----------------------------------------------------------------------------
+  /**
+   * Opening a file waits for REDbridge, a few seconds when it has just started: after a moment the page says so (the
+   * owner, 2026-12-18: a tab stood still with nothing on it). The first drawing takes the note away.
+   */
+  let openNote = null;
+  const openTimer = sidebar ? 0 : setTimeout(() => {
+    openNote = waitNote("Opening the file…");
+    $("grid").replaceChildren(openNote);
+  }, 300);
+  const openDone = () => {
+    clearTimeout(openTimer);
+    openNote?.remove();
+    openNote = null;
+  };
+
   async function onDocument(m) {
     info = m.info;
     columnWidths = m.columns && typeof m.columns === "object" ? { ...m.columns } : {};
@@ -308,6 +324,7 @@
 
   /** Draws the main pane for the current mode. */
   async function render(force = false) {
+    openDone();
     document.body.classList.toggle("table-mode", mode === "table");
     document.body.classList.toggle("atlas-mode", mode === "atlas");
     document.body.classList.toggle("mesh-mode", mode === "mesh" || mode === "anims" || mode === "sector");

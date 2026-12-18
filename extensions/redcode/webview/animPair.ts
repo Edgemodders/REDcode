@@ -85,6 +85,8 @@ export interface PairView {
   frame(): void;
   /** The other person's steps changed, for the timeline's read-only lanes. */
   lanes(): void;
+  /** What the view waits on, over the stage with a spinner; null takes it away. */
+  busy(text: string | null): void;
   say(message: string, plain?: boolean): void;
 }
 
@@ -367,8 +369,10 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     const matrix = placeMatrix(shownPlace(pair));
     try {
       const same = !!had && hadId === pair.id && had.rig === other()!.rig;
+      if (!same) view.busy(`Loading ${other()!.name}…`);
       const got = await api.person(!same);
       if (mine !== asking) return;
+      if (!same) view.busy(`Loading ${other()!.name}…`);
       await view.show(same ? { ...got, body: undefined, bodyNote: had.bodyNote } : got, matrix);
       person = { ...got, body: undefined, bodyNote: same ? had.bodyNote : got.bodyNote };
       problem = "";
@@ -381,6 +385,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       view.hold(null);
       view.hide();
     }
+    view.busy(null);
     if (mode) setMode(mode);
     view.lanes();
     draw();

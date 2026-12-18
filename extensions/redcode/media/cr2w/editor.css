@@ -282,6 +282,8 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshstage { position: relative; min-height: 0; border: 1px solid var(--line); overflow: hidden; }
 .meshstage canvas { display: block; }
 .meshstage .note { padding: 24px; color: var(--dim); }
+.meshstage .stagewait { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 14px; line-height: normal; color: var(--vscode-foreground); background: color-mix(in srgb, var(--vscode-editor-background) 85%, transparent); border: 1px solid var(--line); pointer-events: none; }
+.meshstage .stagewait .makespin { width: 14px; height: 14px; color: var(--accent); }
 .meshside { overflow: auto; border: 1px solid var(--line); }
 .meshside .part { display: flex; gap: 6px; align-items: center; padding: 2px 8px; cursor: pointer; font-size: 12px; white-space: nowrap; }
 .meshside .part:hover { background: var(--vscode-list-hoverBackground); }

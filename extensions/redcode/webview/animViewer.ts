@@ -380,8 +380,24 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const bar = el("div", "toolbar");
   const stage = el("div", "meshstage");
   const side = el("div", "meshside animside");
-  const note = el("div", "note", "Loading the rig…");
-  stage.appendChild(note);
+  // What the view waits on, over the stage with a spinner until its first clip shows (the owner, 2026-12-18: a few
+  // seconds of stillness with nothing to say it was loading), and again while a second person comes in.
+  const note = el("div", "note stagewait");
+  note.setAttribute("role", "status");
+  const noteText = el("span", "", "");
+  const waits = new Map<string, string>();
+  const busy = (text: string | null, what = "clip") => {
+    if (text === null) waits.delete(what);
+    else waits.set(what, text);
+    const now = [...waits.values()][0];
+    if (!now) return note.remove();
+    noteText.textContent = now;
+    note.replaceChildren(el("span", "makespin"), noteText);
+    if (!note.isConnected) stage.appendChild(note);
+  };
+  /** The page draws what it was told before the next heavy step holds it. */
+  const drawn = () => new Promise<void>((resolve) => setTimeout(resolve, 30));
+  busy("Loading the rig…");
   const body = el("div", "meshbody");
   body.append(stage, side);
   sideSplitter(body, side, source.sideWidth, source.onSideWidth);
@@ -401,7 +417,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   try {
     root = (await loader.parseAsync(source.skeleton, "")).scene;
   } catch (e) {
-    note.textContent = `Could not read the rig: ${e instanceof Error ? e.message : String(e)}`;
+    note.className = "note";
+    note.replaceChildren(document.createTextNode(`Could not read the rig: ${e instanceof Error ? e.message : String(e)}`));
     return { dispose: () => renderer.dispose(), refreshMaterials: () => undefined, showAnimation: () => undefined };
   }
   // A body, when there is one, is what the clips move: its bones carry the same names as the rig's.
@@ -409,6 +426,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   let bodyError = "";
   const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa3b5, roughness: 0.75, metalness: 0 });
   if (source.body) {
+    busy("Loading the body…");
+    await drawn();
     try {
       bodyRoot = await bodyScene(loader, source.body);
       // Exported without materials: one plain material, and no culling by the bind pose's bounds, which
@@ -456,8 +475,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       m.mixer.update(0);
     }
   };
-  note.remove();
   stage.appendChild(renderer.domElement);
+  busy(source.edit ? "Getting the editor ready…" : "Getting the clip ready…");
+  await drawn();
   // An environment for reflections, tone mapping and the modder's light (REDcode issue #31).
   const lighting = createStage(renderer, scene, source.light);
   scene.add(animated);
@@ -2109,6 +2129,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         if (view === "orbit") frame();
       },
       lanes: () => timeline?.tick(),
+      busy: (text) => busy(text, "pair"),
       say: (message, plain) => source.say?.(message, plain),
     });
     addTab("Pair", "A second person beside this one, for a handshake, a throw or a counter: both on one clock, placed from each other", pair.box, undefined, () => {
@@ -2568,6 +2589,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         // The file's length, not the last key's time: a still channel has one key, at any time.
         if (a.duration > 0) clip.duration = a.duration;
       } catch (e) {
+        if (mine === asking) busy(null);
         if (mine === asking) time.textContent = `Could not read it: ${e instanceof Error ? e.message : String(e)}`;
         return;
       }
@@ -2581,6 +2603,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       }
     }
     if (mine !== asking) return;
+    busy(null);
     action?.stop();
     ended = false;
     action = mixer.clipAction(clip);
@@ -2976,6 +2999,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // A workspot opens on its walk's first clip: its entry, not a reaction's idle.
     if (source.animations.length > 0) void pick(source.workspot?.through[0] ?? 0);
   }
+  if (source.animations.length === 0) busy(null);
   // The pair's other person comes after the clip itself; the first time, the view is fitted to both.
   void pair?.refresh(!kept);
 
