@@ -4,7 +4,7 @@ title: Paired animations
 
 # Paired animations
 
-Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). S1 (new strikes and the kick seen from outside) passed on 2026-12-18 too, after two fixes to the view's return. P3 (our own finisher entries) and P1 (the handshake from a dialog choice) are built and wait for the game ([testing](../testing.html#our-own-finisher-entries-and-a-handshake-p3-p1)).
+Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). S1 (new strikes and the kick seen from outside) passed on 2026-12-18 too, after two fixes to the view's return. P3 (finisher entries of our own, with our own clips and no knockout, a handshake among them) passed on 2026-12-18: the game's fast route is open to mods. P1 (starting the handshake from a dialog choice) waits on a retest ([testing](../testing.html#our-own-finisher-entries-and-a-handshake-p3-p1)).
 
 **The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
 
@@ -77,7 +77,7 @@ Each rig's entry in a workspot's `finalAnimsets` lists its animation sets twice:
 
 ### Where the partner stands
 
-Read from the fist finisher's two workspots: each entry has a **sync offset**, the partner's place and turn from the one who leads (the fist finisher: 0.78 m in front, turned to face V). So a pair of our own needs no partner tracks in its clips: the offset places the partner, and the clips are made for that offset. EDGEanim's pair mode saves it with the pair.
+Read from the fist finisher's two workspots: each entry has a **sync offset**, the partner's place and turn from the one who leads (the fist finisher: 0.78 m in front, turned to face V). So a pair of our own needs no partner tracks in its clips: the offset places the partner, and the clips are made for that offset. EDGEanim's pair mode saves it with the pair. The test's handshake put the hands about 10 cm off by measurement, and the owner saw them not quite meet: **Hold Together** in the pair mode is what closes that gap.
 
 ## What to build from that
 
