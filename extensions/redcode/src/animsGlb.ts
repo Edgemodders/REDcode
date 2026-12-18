@@ -98,6 +98,7 @@ const BS = "\\";
 const gamePathOf = (...parts: string[]) => parts.join(BS);
 const ManBase = gamePathOf("base", "characters", "base_entities", "man_base");
 const WomanBase = gamePathOf("base", "characters", "base_entities", "woman_base");
+const ManBig = gamePathOf("base", "characters", "base_entities", "man_big");
 const Bodies = gamePathOf("base", "characters", "common", "base_bodies");
 const Player = gamePathOf("base", "characters", "entities", "player");
 const PlayerBodies = gamePathOf("base", "characters", "common", "player_base_bodies");
@@ -107,6 +108,8 @@ export interface BaseBody {
   mesh: string;
   /** More meshes on the same rigs, drawn with it: V's arms, a mesh of their own beside the torso and legs. */
   parts?: string[];
+  /** Its head's meshes, which need the rig that has the face joints too. */
+  head?: { meshes: string[]; rig: string };
   rigs: string[];
   label: string;
 }
@@ -119,12 +122,37 @@ export interface BaseBody {
  * man's and a woman's clips.
  */
 export function baseBodyFor(rig: string): BaseBody | undefined {
+  const body = bodyFor(rig);
+  return body && { ...body, ...(BaseHeads[body.build] ? { head: headOf(body.build) } : {}) };
+}
+
+/**
+ * The game's plain heads, one for each build, skin and eyes, and the rig that has their face joints: so V's view shows how
+ * much of it another person's face fills (the owner, 2026-12-18), and a hand can be held on a head. The face joints all
+ * hang from Head, by face_root_JNT.
+ */
+const BaseHeads: Record<string, { files: string[]; rig: string[] }> = {
+  ma: { files: ["h0_000_ma_c__basehead", "he_000_ma_c__basehead"], rig: ["ma", "h0_000_ma_c__basehead", "h0_000_ma_c__basehead_skeleton.rig"] },
+  wa: { files: ["h0_000_wa__basehead", "he_000_wa__basehead"], rig: ["wa", "h0_000_wa_c__basehead", "h0_000_wa_c__basehead_skeleton.rig"] },
+  mb: { files: ["h0_000_mb_c__basehead", "he_000_mb_c__basehead"], rig: ["mb", "h0_000_mb_c__basehead", "h0_000_mb_c__basehead_skeleton.rig"] },
+  pma: { files: ["h0_000_pma_c__basehead", "he_000_pma_c__basehead"], rig: ["player_base_heads", "player_man_average", "h0_000_pma_c__basehead", "h0_000_pma_c__basehead_skeleton.rig"] },
+  pwa: { files: ["h0_000_pwa_c__basehead", "he_000_pwa_c__basehead"], rig: ["pwa", "h0_000_pwa_c__basehead", "h0_000_pwa_c__basehead_skeleton.rig"] },
+};
+const headOf = (build: string): { meshes: string[]; rig: string } => {
+  const heads = gamePathOf("base", "characters", "head");
+  return { meshes: BaseHeads[build].files.map((f) => gamePathOf(heads, build, `h0_000_${build}_c__basehead`, `${f}.mesh`)), rig: gamePathOf(heads, ...BaseHeads[build].rig) };
+};
+
+function bodyFor(rig: string): (BaseBody & { build: string }) | undefined {
   const r = rig.toLowerCase();
   if (r === gamePathOf(ManBase, "man_base.rig")) {
-    return { mesh: gamePathOf(Bodies, "man_average", "t0_000_ma_base__full.mesh"), rigs: [rig, gamePathOf(ManBase, "deformations_rigs", "man_base_deformations.rig")], label: "Base male body" };
+    return { mesh: gamePathOf(Bodies, "man_average", "t0_000_ma_base__full.mesh"), rigs: [rig, gamePathOf(ManBase, "deformations_rigs", "man_base_deformations.rig")], label: "Base male body", build: "ma" };
   }
   if (r === gamePathOf(WomanBase, "woman_base.rig")) {
-    return { mesh: gamePathOf(Bodies, "woman_average", "t0_000_wa_base__full.mesh"), rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")], label: "Base female body" };
+    return { mesh: gamePathOf(Bodies, "woman_average", "t0_000_wa_base__full.mesh"), rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")], label: "Base female body", build: "wa" };
+  }
+  if (r === gamePathOf(ManBig, "man_big.rig")) {
+    return { mesh: gamePathOf(Bodies, "man_big", "t0_000_mb_base__full.mesh"), rigs: [rig, gamePathOf(ManBig, "deformations_rigs", "man_big_deformations.rig")], label: "Base big male body", build: "mb" };
   }
   // V's skeletons (Probe E, 2026-11-29): V's bodies skin to the NPC deformations rigs beside them (268 joints).
   // V's arms are meshes of their own, the left and the right as the game's a0_000_p*a_base__full.ent has them: the
@@ -135,6 +163,7 @@ export function baseBodyFor(rig: string): BaseBody | undefined {
       parts: ["l", "r"].map((s) => gamePathOf(PlayerBodies, "player_man_average", "arms_hq", `a0_000_pma_base_hq__${s}.mesh`)),
       rigs: [rig, gamePathOf(ManBase, "deformations_rigs", "man_base_deformations.rig")],
       label: "V's male body",
+      build: "pma",
     };
   }
   if (r === gamePathOf(Player, "player_woman_skeleton.rig")) {
@@ -143,6 +172,7 @@ export function baseBodyFor(rig: string): BaseBody | undefined {
       parts: ["l", "r"].map((s) => gamePathOf(PlayerBodies, "player_female_average", "arms_hq", `a0_000_pwa_base_hq__${s}.mesh`)),
       rigs: [rig, gamePathOf(WomanBase, "deformations_rigs", "woman_base_deformations.rig")],
       label: "V's female body",
+      build: "pwa",
     };
   }
   return undefined;
@@ -171,9 +201,10 @@ export async function baseBodyGlb(bridge: BridgeClient, cacheRoot: string, body:
   const parts: string[] = [];
   const notes: string[] = [];
   let cached = r.cached;
-  for (const part of body.parts ?? []) {
+  const pieces = [...(body.parts ?? []).map((mesh) => ({ mesh, rigs: body.rigs, variant: "rigged" })), ...(body.head?.meshes ?? []).map((mesh) => ({ mesh, rigs: [...body.rigs, body.head!.rig], variant: "rigged-head" }))];
+  for (const { mesh: part, rigs, variant } of pieces) {
     try {
-      const p = await cachedExport(bridge, cacheRoot, { gamePath: part }, ".glb", { rigs: body.rigs, meshMaterials: false }, "glTF", "rigged");
+      const p = await cachedExport(bridge, cacheRoot, { gamePath: part }, ".glb", { rigs, meshMaterials: false }, "glTF", variant);
       parts.push(p.file);
       cached &&= p.cached;
     } catch (err) {

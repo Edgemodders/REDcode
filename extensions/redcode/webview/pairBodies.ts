@@ -106,6 +106,10 @@ const Named: { name: string; bone: string; to?: string; along?: number; dir: (si
   { name: "side of the neck", bone: "Neck", dir: (s) => [s, 0.15, 0], on: /Neck|Head|Spine3|Shoulder/, sides: true },
   { name: "waist", bone: "Spine1", dir: (s) => [s, 0, 0], on: /Spine|Hips/, sides: true },
   { name: "back of the neck", bone: "Neck", dir: () => [0, 0.15, 1], on: /Neck|Head|Spine3|Shoulder/ },
+  { name: "side of the head", bone: "Head", dir: (s) => [s, 0.35, 0], on: /Head|Neck/, sides: true },
+  { name: "jaw", bone: "Head", dir: (s) => [s, -0.12, -0.9], on: /Head|Neck/, sides: true },
+  { name: "back of the head", bone: "Head", dir: () => [0, 0.4, 1], on: /Head|Neck/ },
+  { name: "forehead", bone: "Head", dir: () => [0, 0.75, -1], on: /Head|Neck/ },
   { name: "chest", bone: "Spine3", dir: () => [0, 0, -1], on: /Spine|Shoulder/ },
   { name: "belly", bone: "Spine", dir: () => [0, 0, -1], on: /Spine|Hips/ },
   { name: "upper back", bone: "Spine3", dir: () => [0, 0, 1], on: /Spine|Shoulder/ },
@@ -156,6 +160,21 @@ const inBone = (name: string, bone: THREE.Bone, at: THREE.Vector3, out: THREE.Ve
   return { name, bone: bone.name, at: r4(bone.worldToLocal(at.clone())), out: n.toArray() };
 };
 
+/**
+ * Puts every joint of these meshes where it was when they were skinned, a head's face joints too (three.js's own
+ * Skeleton.pose() takes those for roots, as they are no bones here), and answers how they stood.
+ */
+function bindPose(meshes: THREE.SkinnedMesh[]): { b: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3; s: THREE.Vector3 }[] {
+  const bind = new Map<THREE.Object3D, THREE.Matrix4>();
+  for (const m of meshes) m.skeleton.bones.forEach((b, i) => !bind.has(b) && bind.set(b, m.skeleton.boneInverses[i].clone().invert()));
+  const was = [...bind.keys()].map((b) => ({ b, q: b.quaternion.clone(), p: b.position.clone(), s: b.scale.clone() }));
+  for (const [b, world] of bind) {
+    const up = b.parent && bind.get(b.parent);
+    (up ? up.clone().invert().multiply(world) : world.clone()).decompose(b.position, b.quaternion, b.scale);
+  }
+  return was;
+}
+
 /** The named places a body has, by name. A body with no mesh has only its palms. */
 export function namedPoints(drawn: DrawnBody): HoldPoint[] {
   const out: HoldPoint[] = [];
@@ -164,21 +183,25 @@ export function namedPoints(drawn: DrawnBody): HoldPoint[] {
   const meshes = skinned(drawn.root);
   if (meshes.length) {
     // In the pose the mesh was made in, so a place does not depend on the moment it is asked for.
-    const was = [...bones.values()].map((b) => ({ b, q: b.quaternion.clone(), p: b.position.clone(), s: b.scale.clone() }));
-    for (const m of meshes) m.skeleton.pose();
+    const was = bindPose(meshes);
     drawn.root.updateMatrixWorld(true);
     const turn = drawn.space ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(drawn.space.matrixWorld)) : new THREE.Quaternion();
     for (const spec of Named) {
       for (const side of spec.sides ? ["Left", "Right"] : [""]) {
-        const bone = bones.get(side && !/Neck|Spine/.test(spec.bone) ? side + spec.bone : spec.bone);
+        const bone = bones.get(side && !/Neck|Spine|Head/.test(spec.bone) ? side + spec.bone : spec.bone);
         if (!bone) continue;
         const from = bone.getWorldPosition(new THREE.Vector3());
         const to = spec.to ? bones.get(side + spec.to) : undefined;
         if (to) from.lerp(to.getWorldPosition(new THREE.Vector3()), spec.along ?? 0.5);
-        const dir = new THREE.Vector3(...spec.dir(side === "Left" ? -1 : 1)).normalize().applyQuaternion(turn);
-        // From outside in, so the skin comes first and not what lies between it and the bone.
-        const ray = new THREE.Raycaster(from.clone().addScaledVector(dir, 0.45), dir.clone().negate(), 0, 0.45);
-        const hit = hits(drawn.root, ray).find((h) => spec.on.test(h.bone.name) && (!side || !/^(Left|Right)/.test(h.bone.name) || h.bone.name.startsWith(side)));
+        // From outside in, so the skin comes first and not what lies between it and the bone. Where a ray slips through
+        // the seam between two meshes (the neck), one a little higher or lower finds the skin.
+        const cast = (tilt: number) => {
+          const [x, y, z] = spec.dir(side === "Left" ? -1 : 1);
+          const dir = new THREE.Vector3(x, y + tilt, z).normalize().applyQuaternion(turn);
+          return hits(drawn.root, new THREE.Raycaster(from.clone().addScaledVector(dir, 0.45), dir.clone().negate(), 0, 0.45));
+        };
+        const good = (h: ReturnType<typeof cast>[number]) => spec.on.test(h.bone.name) && (!side || !/Arm|Hand/.test(h.bone.name) || h.bone.name.startsWith(side));
+        const hit = [0, 0.12, -0.12, 0.25, -0.25].map((tilt) => cast(tilt).find(good)).find(Boolean);
         if (hit) out.push(inBone(side ? `${side.toLowerCase()} ${spec.name}` : spec.name, bone, hit.at, hit.out));
       }
     }

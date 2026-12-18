@@ -57,7 +57,9 @@ export interface BodyData {
 
 /**
  * The body's scene with its parts' skinned meshes moved into it and bound to the body's bones by name, so the
- * clip and the deformation graph move them too. A part that cannot be read is left out.
+ * clip and the deformation graph move them too. A part that cannot be read is left out. A part's own joints that the
+ * body lacks (a head's face) come along under the body's bone they hang from, as plain objects: they follow it, and the
+ * lists and lines of the rig's bones do not show them.
  */
 async function bodyScene(loader: GLTFLoader, body: BodyData): Promise<THREE.Object3D> {
   const scene = (await loader.parseAsync(body.data, "")).scene;
@@ -81,6 +83,12 @@ async function bodyScene(loader: GLTFLoader, body: BodyData): Promise<THREE.Obje
     part.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh);
     });
+    const joints = new Set(meshes.flatMap((m) => m.skeleton.bones));
+    for (const b of joints) {
+      const under = b.parent && !bones.has(b.name) ? bones.get(b.parent.name) : undefined;
+      if (under && b.parent !== under) under.add(b);
+    }
+    for (const b of joints) if (!bones.has(b.name)) (b as { isBone: boolean }).isBone = false;
     for (const mesh of meshes) {
       const skeleton = new THREE.Skeleton(mesh.skeleton.bones.map((b) => bones.get(b.name) ?? b), mesh.skeleton.boneInverses);
       mesh.removeFromParent();
@@ -425,6 +433,14 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   let bodyRoot: THREE.Object3D | undefined;
   let bodyError = "";
   const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa3b5, roughness: 0.75, metalness: 0 });
+  /** A base head's eyes, pale and shiny, so a face has eyes and not holes. */
+  const eyeMaterial = new THREE.MeshStandardMaterial({ color: 0xd9dee8, roughness: 0.2, metalness: 0 });
+  const isEye = (o: THREE.Object3D) => /^he_/i.test(o.name) || /^he_/i.test(o.parent?.name ?? "");
+  /** The eyes' other layers (the shadow of the lids, the wet line), which need their own see-through materials. */
+  const isEyeShell = (o: THREE.Object3D) => isEye(o) && !/submesh_00/i.test(`${o.name} ${o.parent?.name ?? ""}`);
+  const isHead = (o: THREE.Object3D) => /^h[0e]_/i.test(o.name) || /^h[0e]_/i.test(o.parent?.name ?? "");
+  /** This body's own head, left out in Eyes: V does not see it from inside. */
+  const ownHead: THREE.Object3D[] = [];
   if (source.body) {
     busy("Loading the body…");
     await drawn();
@@ -435,9 +451,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       bodyRoot.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
-        mesh.material = bodyMaterial;
+        mesh.material = isEye(mesh) ? eyeMaterial : bodyMaterial;
         mesh.frustumCulled = false;
+        if (isHead(mesh)) ownHead.push(mesh);
       });
+      const shells: THREE.Object3D[] = [];
+      bodyRoot.traverse((o) => (o as THREE.Mesh).isMesh && isEyeShell(o) && shells.push(o));
+      shells.forEach((o) => o.removeFromParent());
     } catch (e) {
       bodyError = `Could not read the body: ${e instanceof Error ? e.message : String(e)}`;
     }
@@ -765,7 +785,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     bar.append(
       toggle("Body", "Show the body", true, (on) => {
         bodyShown = on;
-        meshes.forEach((m) => (m.visible = on));
+        meshes.forEach((m) => (m.visible = on && !(view === "eyes" && ownHead.includes(m))));
         for (const p of members()) p.meshes.forEach((m) => (m.visible = on));
       }),
       bonesButton,
@@ -1209,6 +1229,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
     view = to;
     viewPick.value = to;
+    ownHead.forEach((o) => (o.visible = bodyShown && to !== "eyes"));
     fovBox.hidden = eyeFrame.hidden = to !== "eyes";
     keyShotButton.hidden = !timeline || to !== "orbit";
     timeline?.showShotLane(to === "shot");
@@ -2845,10 +2866,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       }
     }
     const meshes: THREE.Object3D[] = [];
+    const shells: THREE.Object3D[] = [];
+    memberBody?.traverse((o) => (o as THREE.Mesh).isMesh && isEyeShell(o) && shells.push(o));
+    shells.forEach((o) => o.removeFromParent());
     memberBody?.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.material = material;
+      mesh.material = isEye(mesh) ? eyeMaterial : material;
       mesh.frustumCulled = false;
       mesh.visible = bodyShown;
       meshes.push(mesh);
@@ -3020,6 +3044,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       dotGeometry.dispose();
       dotMaterial.dispose();
       bodyMaterial.dispose();
+      eyeMaterial.dispose();
       bodyRoot?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       lines.dispose();
       grid.dispose();

@@ -102,7 +102,7 @@ In the project, beside the clips:
 | **PM1 Two people** | Add a Person, placing, both timelines on one clock, `<pair>.pair.json` | The test's handshake opens as a pair and saves |
 | **PM2 Make for Game** | The files above and their checks | A pair made in the view plays in the game |
 | **PM3 Hold Together** | Holds, the reach warning, End as It Began | The handshake's hands meet in the game |
-| **PM4 Bodies and marks** | The other bodies, contact marks, the camera in the sample script | One throw on an average man, a woman and a big man |
+| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks, the other bodies, the camera in the sample script | One throw on an average man, a woman and a big man |
 
 Make for Game comes before Hold Together so that every later step can be seen in the game.
 
@@ -154,7 +154,7 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 | The timeline | A bar for each hold under the other person's tracks, to read |
 
 - A hold keeps its place as a bone, a point in that bone's axes and the way the skin faces. Marked places of the modder's own are kept with the hold; a list of them to use again is not built.
-- The view's bodies have no heads, so there are no places on a head yet, and Eyes does not show how much of V's view the other person's face fills (the owner found half a metre a little close in the game).
+- The view's bodies had no heads, so Eyes did not show how much of V's view the other person's face fills (the owner found half a metre a little close in the game). Since the same day they have: the game's plain head for each build, skin and eyes, hung on the body by its face rig. V's own head is left out in Eyes. Ten places on a head and neck came with them.
 - The core is anim-core's `pairHold.ts`, which the view and Make for Game both run; the view's side is `webview/pairBodies.ts` and `webview/animHolds.ts`.
 
 ## Not in it

@@ -34,6 +34,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
 - **For the next release's wiki** (emptied 2026-12-17 after 0.10.19): add each change a modder would notice, with the pages it touches, as it lands on main.
   - `assistants.md` and `sectors.md` (#53, with REDbridge 0.25.0's release): worked examples for `sector_find`, `sector_entries` and `sector_build` (a street lamp with a collision box, a copied light and bench, a moved car and a removed bin, one copy of an instanced fence taken out). Raise `redcode.minBridgeVersion` with that release if REDcode itself uses the new fields.
   - `animations.md` (and `animations-timeline.png`'s caption): the Shot lane and view are the **Action Camera** now (AC1, 2026-12-18): Key Camera, the glides out of V's eyes and back in the bar, the camera kept in the clip's record for the game.
+  - `animations.md`: the base bodies have heads now (the page says they have none).
   - `animations.md`: the **Pair** tab (PM1 and PM2, 2026-12-18): Add a Person, placing, both people on one clock, Make for Game, calling the pair from a script, Hold Together and End as It Began.
   - When EDGEmat's version after 0.3.4 is out: `viewers.md`, `sectors.md` and `index.md` stop saying "EDGEmat's next version" for car paint, decals, hair, glass, glow and live materials. The same for EDGEwave after 0.3.0 and its sounds in the Library view (`other-tools.md`).
 
