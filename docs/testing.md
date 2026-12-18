@@ -98,7 +98,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
-| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
+| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | Not run | Built 2026-12-17; compiles with every script mod in the owner's game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3860,5 +3860,4 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 
 | Run | Result |
 |---|---|
-| 2026-12-18, the owner | **Pass, every step**, run in the same sitting as P2. The owner: "It all played well and I didn't notice anything that needs changing right now." So a style with a switch gives V new strikes with nothing replaced, a key of the mod's own starts a chosen move, and the kick plays with the view pulled out and back. No numbers were taken |
 | 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |

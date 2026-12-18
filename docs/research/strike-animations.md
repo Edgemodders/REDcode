@@ -4,7 +4,7 @@ title: New strike animations (research)
 
 # New strike animations for V and NPCs
 
-Research for the owner, 2026-12-17, for the martial arts mod ([Paired animations](../design/paired-animations.html)). Read from game 2.51's files and its decompiled scripts, and from ArchiveXL's source. **Tried in the game on 2026-12-18:** [S1](../testing.html#new-strikes-and-a-third-person-kick-s1) passed every step: a style with a switch, a move started by a key of the mod's own, and a kick seen from outside. The rest of this page is still read from the files.
+Research for the owner, 2026-12-17, for the martial arts mod ([Paired animations](../design/paired-animations.html)). Read from game 2.51's files and its decompiled scripts, and from ArchiveXL's source. **Nothing here has been tried in the game.** The test is built and waits: [S1](../testing.html#new-strikes-and-a-third-person-kick-s1).
 
 ## Short answer
 
