@@ -1,6 +1,6 @@
 // S1, new strikes for V and a kick in the third person (docs/research/strike-animations.md). With EdgeStrikeTest.archive and
 // its .xl from build-strike-test.mjs, and fists up:
-//   F6              the style on or off (the switch edge_style; it also puts V's fists up): the first two attacks of a
+//   Left arrow      the style on or off (the switch edge_style; it also puts V's fists up): the first two attacks of a
 //                   combo become a two-handed swing and a kick of ours
 //   [               starts the kick as a strike, with no attack button
 //   ]               the kick as a workspot, the view pulled back behind V and back into V's head
@@ -36,7 +36,7 @@ public class StrikeTestSystem extends ScriptableSystem {
       return;
     }
     switch evt.GetKey() {
-      case EInputKey.IK_F6:
+      case EInputKey.IK_Left:
         this.Style();
         break;
       case EInputKey.IK_LeftBracket:

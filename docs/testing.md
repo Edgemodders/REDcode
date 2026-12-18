@@ -3848,9 +3848,9 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 
 | Step | Do | Expected |
 |---|---|---|
-| S1-1 | Press F6. V's fists come up. Click the attack button twice, hitting the air | The first attack is a two-handed sword swing with empty hands, not a punch. The second is the kick clip. **Look:** Did the first attack look like a swing of an invisible sword? |
-| S1-2 | Press F6 again, then click the attack button twice | V punches as in the normal game. **Look:** Were both attacks the game's normal punches? |
-| S1-3 | Press F6 to turn the style on again. With the fists up and no attack button, press [ (left bracket) | The kick starts by itself. Look down a little as it plays. **Look:** Did V's leg kick, or did only the arms move? |
+| S1-1 | Press the left arrow. V's fists come up. Click the attack button twice, hitting the air | The first attack is a two-handed sword swing with empty hands, not a punch. The second is the kick clip. **Look:** Did the first attack look like a swing of an invisible sword? |
+| S1-2 | Press the left arrow again, then click the attack button twice | V punches as in the normal game. **Look:** Were both attacks the game's normal punches? |
+| S1-3 | Press the left arrow to turn the style on again. With the fists up and no attack button, press [ (left bracket) | The kick starts by itself. Look down a little as it plays. **Look:** Did V's leg kick, or did only the arms move? |
 | S1-4 | Press ] (right bracket) | The view pulls back behind V, V kicks once, and the view goes back into V's head. It takes about a second and a half. **Look:** Did you see V's whole body with a head, kicking? |
 | S1-5 | Press ] (right bracket) again and watch only the camera | Out and back in are short glides, not cuts, and V can walk and look around straight after. **Look:** Were both camera moves smooth, with no flash of the inside of V's head? |
 | S1-6 | Press \ (backslash) | The view pulls back for 3 seconds with no kick, then goes back in. V stands as usual |
@@ -3860,4 +3860,5 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 
 | Run | Result |
 |---|---|
+| 2026-12-18 | F6 moved to the left arrow (the owner uses F6 elsewhere). Not run yet |
 | 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |
