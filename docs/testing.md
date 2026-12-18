@@ -3998,6 +3998,9 @@ For [the pair mode](design/pair-mode.html#pm2-as-built-2026-12-18): a pair made 
 | G2-4 | Press **Make for Game** at the bottom of the tab. In the message that comes up press **Pack and Install** (and deploy in EDGEdeck if it asks) | The tab says Made beside the button. A message says the mod is installed |
 | G2-5 | Start the game, load a save in first person, out of combat, in a street with people, and make a new save. Look at a woman of average build within 4 m and press / (slash) | She steps in front of V, and the two hold each other's shoulder as in REDcode, for about 4 seconds. At the top of the screen: stand_v. **Look:** Do the hands sit in the same place as in REDcode, and stay there? |
 | G2-6 | Look at a man within 4 m and press / | Nothing moves, and the top of the screen says: stand_v did not start: the pair stand_v is made for a woman of average build |
+| G2-R1 | Close the game. Close the REDcode test window, press F5 again, and open stand_v.anims in C:\Users\VYRAL\Documents\PairGame. In the **Pair** tab press **Make for Game**, then **Pack and Install** in the message | Both holds are still there. The message says the mod is installed |
+| G2-R2 | Start the game, load the new save, look at a woman of average build within 4 m and press / (slash) | As G2-5: she steps in front of V, and the two hold each other's shoulder for about 4 seconds. **Look:** Do the hands sit in the same place as in REDcode, and stay there? |
+| G2-R3 | Look at a man within 4 m and press / | As G2-6: nothing moves, and the message says the pair is made for a woman of average build |
 
 Afterwards: **REDcode: Uninstall** takes it out of the game.
 
@@ -4005,7 +4008,8 @@ Afterwards: **REDcode: Uninstall** takes it out of the game.
 |---|---|
 | 2026-12-18, the owner | G2-1, while running: "when I clicked the anim and the animator tab opened, there was a stillness for a few seconds while it was loading and no loading indicator on screen." Fixed the same day: the page says Opening the file… while REDbridge answers, and the view names each step with a spinner until its clip shows, and while the second person loads |
 | 2026-12-18, the owner | While running, two more: the Pair tab's lists and number boxes were the browser's white ones, and "I pressed "Hold" and then CTRL+Z to undo it and it didn't undo. Because I accidentally hit Hold twice." Fixed the same day: every list and box takes the editor's theme; Ctrl+Z and Ctrl+Y undo and redo in the pair when it was touched last (with a Redo button), and a second press of Hold on the same place adds nothing |
-| G2-1 to G2-6 | Not finished |
+| 2026-12-18, the owner | **G2-1 to G2-4 pass** ("Everything worked up until G2-5"). G2-5: "it says the animation was made for a woman of average build, even though I stand in front of one in the game." The script asked for her gender, which the game leaves at None for people in the street (read from the running game: two women and a man, all None); their build says it, `WomanAverage` and `ManAverage`. Fixed the same day; retests G2-R1 to G2-R3 |
+| G2-R1 to G2-R3 | Not run |
 
 ## Two people in the view (PM1)
 

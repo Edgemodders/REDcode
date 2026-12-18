@@ -284,10 +284,12 @@ function pairScript(project: Project, pairs: FoundPair[]): string {
   const at = pairGamePaths(project);
   const cls = `${at.name}PairSystem`;
   const files = [at.list, ...pairs.flatMap((p) => ["v", "other"].map((w) => `${at.folder}${BS}${p.name}${BS}${w}.workspot`))];
+  // A person's build by the name the game gives it. Their gender is not set on people in the street (read in the game,
+  // 2026-12-18: None for all of them), so it cannot be asked.
   const fits = pairs.map((p) => {
     const other = p.clips.find((c) => c && !isPlayerRig(rigFor(c.anim.rig)!))!;
     const woman = other.anim.rig.toLowerCase() === Rigs.woman_base.rig.toLowerCase();
-    return `    if Equals(pair, n"${p.name}") {\n      return this.Average(target) && Equals(target.GetResolvedGenderName(), n"${woman ? "Female" : "Male"}") ? "" : "the pair ${p.name} is made for ${woman ? "a woman" : "a man"} of average build";\n    }\n`;
+    return `    if Equals(pair, n"${p.name}") {\n      return Equals(target.GetBodyType(), n"${woman ? "WomanAverage" : "ManAverage"}") ? "" : "the pair ${p.name} is made for ${woman ? "a woman" : "a man"} of average build";\n    }\n`;
   });
   return `// Made by REDcode's Make for Game from the pairs of ${project.name}. It is written again each time, so keep your own code in
 // another file. It needs Codeware.
@@ -332,11 +334,6 @@ ${files.map((f) => `    ArrayPush(this.m_files, depot.LoadResource(r"${inScript(
       i += 1;
     }
     return ArraySize(this.m_files) > 0;
-  }
-
-  private func Average(target: ref<NPCPuppet>) -> Bool {
-    let build: String = StrLower(NameToString(target.GetBodyType()));
-    return !StrContains(build, "big") && !StrContains(build, "fat") && !StrContains(build, "massive") && !StrContains(build, "child");
   }
 
   // Empty when the pair has a clip for this person's body, else why not.

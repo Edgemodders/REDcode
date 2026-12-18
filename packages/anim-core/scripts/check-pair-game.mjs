@@ -60,7 +60,7 @@ try {
   const ids = [...JSON.stringify(list).matchAll(/"HandleId":"(\d+)"/g)].map((m) => m[1]);
   check(new Set(ids).size === ids.length, `no two entries share a handle (${ids.length})`);
   const script = fs.readFileSync(path.join(dir, r2.script), "utf8");
-  check(/n"hug"\) \{\s+return [^\n]+n"Female"/.test(script) && /n"throw"\) \{\s+return [^\n]+n"Male"/.test(script), "the script knows whose body each pair is for");
+  check(/n"hug"\) \{\s+return [^\n]+n"WomanAverage"/.test(script) && /n"throw"\) \{\s+return [^\n]+n"ManAverage"/.test(script), "the script knows whose body each pair is for");
 
   // Hold Together and End as It Began, read back from the set the game gets.
   const shoulder = { name: "left shoulder", bone: "LeftArm", at: [-0.03, 0.06, 0.02], out: core.norm([-0.2, 0.9, 0.3]) };

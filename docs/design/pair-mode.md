@@ -131,7 +131,7 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 | `source/archive/<mod>/pairs/<pair>/v.anims`, `other.anims` | The two clips, both under the pair's name, since the game starts them by one name |
 | `v.workspot`, `other.workspot` in the same folder | Made from the game's own finisher workspots, with the pair's place and the loading handles made again and read back |
 | `source/archive/<mod>/pairs/<mod>.es` | The mod's list, one entry for each pair made |
-| `source/resources/r6/scripts/<Mod>/<Mod>Pairs.reds` | The script. One call, `<Mod>PairSystem.Get(game).Play(n"<pair>", target)`, answers with nothing when it started, else why not. It holds the files in memory, and checks the other person's build and sex |
+| `source/resources/r6/scripts/<Mod>/<Mod>Pairs.reds` | The script. One call, `<Mod>PairSystem.Get(game).Play(n"<pair>", target)`, answers with nothing when it started, else why not. It holds the files in memory, and checks the other person's build by the game's name for it (`ManAverage`, `WomanAverage`) |
 | `<Mod>PairsTry.reds` beside it | A trial key: look at someone and press / to play the pair made last. Once deleted, it is not made again |
 
 - V as a man and V as a woman both work from one clip, as their skeletons share their bones. The other person is the one body the pair was made for, until PM4.
