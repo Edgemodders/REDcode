@@ -83,6 +83,10 @@ The game's finishers have no blend at their end. They need none: V's first-perso
 
 Read from the fist finisher's two workspots: each entry has a **sync offset**, the partner's place and turn from the one who leads (the fist finisher: 0.78 m in front, turned to face V). So a pair of our own needs no partner tracks in its clips: the offset places the partner, and the clips are made for that offset. EDGEanim's pair mode saves it with the pair. The test's handshake put the hands about 10 cm off by measurement, and the owner saw them not quite meet: **Hold Together** in the pair mode is what closes that gap.
 
+### A mod's own list
+
+Passed in the game on 2026-12-18 ([P6](../testing.html#a-list-of-pairs-of-our-own-p6)). A mod keeps its entries in an `.es` file of its own and replaces nothing. The script fills an `EffectRef` (`set`: `ResourceRef.FromPath` with the mod's file; `tag`: the entry), and calls `CreateEffect` in place of `CreateEffectStatic`. Those two fields are open to script through Codeware, so such a mod needs Codeware. `ResourceDepot.LoadResource` loads the list and its workspots when the save loads.
+
 ## What to build from that
 
 1. **A strike** is an NPC action or a V attack record, with a clip of our own in place of the game's. A mod can add its own strikes without replacing the game's, through an animation set with a switch: [New strike animations](../research/strike-animations.html) (**not yet tried in the game**, probe S1).

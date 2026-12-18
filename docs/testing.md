@@ -100,7 +100,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
-| [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | Not run | Built 2026-12-18; compiles with every script mod in the owner's game |
+| [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3974,4 +3974,5 @@ For [Paired animations](design/paired-animations.html) and [The pair mode](desig
 
 | Run | Result |
 |---|---|
+| 2026-12-18, the owner | **Pass, every step:** "Each one worked as written. I saw no issues." So a mod keeps its pairs in a file of its own, replaces nothing of the game's, and can load them ahead of time |
 | 2026-12-18, build only | The archive holds 13 files, all under `edge_tests\pair`; the list has our two entries; the script compiles together with the other mods' scripts. Not run in the game |

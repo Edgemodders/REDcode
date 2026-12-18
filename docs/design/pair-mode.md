@@ -15,6 +15,7 @@ Draft 1, 2026-12-18, for the owner to read. Nothing here is built. It turns the 
 | Found (2026-12-18, in the game) | What the pair mode does about it |
 |---|---|
 | A mod can add its own pair, with its own clips and no knockout | **Make for Game** writes a pair in that shape |
+| A mod can keep its pairs in a file of its own, loaded ahead of time | **Make for Game** writes that file, and the sample script loads it |
 | The partner is placed by one offset from V | The place set in the view is saved as that offset |
 | The game loads one file for each animation set listed. One short, and it crashes | Checked before anything is saved |
 | V's clip must end on the pose it began with, or the screen flashes | A warning, and **End as It Began** to fix it |
@@ -59,7 +60,7 @@ In the project, beside the clips:
 |---|---|
 | The clips | One animation set for each body |
 | Two workspots | V's and the partner's, checked against the rules above |
-| The mod's own list of pairs (`.es`) | One entry for each pair. It replaces no file of the game, if test P6 passes |
+| The mod's own list of pairs (`.es`) | One entry for each pair. It replaces no file of the game (P6, passed) |
 | A sample script | One call that plays a pair on a target, with the contact marks and the camera. It needs Codeware, not REDnode |
 
 ## Stages
