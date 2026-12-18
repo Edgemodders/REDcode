@@ -45,6 +45,28 @@ Today a pin keeps a hand at a fixed spot. Hold Together keeps it at a spot on th
 
 **Other body sizes:** the same pair on a big man starts from the same motion by its rotations, and Hold Together then brings the hands back to the right spot. So a pair is edited once, and each body needs only a look and small fixes.
 
+### Hold points: marked places on a body (proposed 2026-12-18)
+
+The owner raised this on 2026-12-18: to grab or grapple, a hand needs a place on the other body to attach to, such as the arm or the shoulder. Not agreed yet, and nothing is built.
+
+**What the game has** (read from its files and scripts on 2026-12-18, not tried in the game):
+
+| Found | Where |
+|---|---|
+| The average man, the average woman and the big man have the same named spots: head, chest, hips, upper arms, forearms, hands, legs, feet and both sides | The slot components of `man_base.ent`, `woman_base.ent` and `man_big.ent`. V's first person body has fewer, with no forearms or sides |
+| The game pins V's hands to a ledge while climbing, by arm IK | `IKTargetAddEvent` on `ikLeftArm` and `ikRightArm`, in `locomotionTransitions.swift`. Both chains are in V's `player_base.animgraph` |
+| The target of that IK can be a named spot on another person, with an offset, and it can blend in and out | `IPositionProvider.CreateSlotPositionProvider(entity, slot, offset)`, `SetEntityOrientationTarget`, and the request's weights and transitions |
+| Whether NPCs have the same arm chains is unknown | REDbridge could not read `humanoid.animgraph` |
+
+**The proposal:** a hold point is a name, one of the game's spots, and an offset from it with a direction for the palm: "right shoulder, top", "left wrist", "collar". REDcode comes with a set for each body, and a modder adds their own by clicking on the body in the view. A point is marked for each body size, because the surface of a big man's shoulder is further from the bone.
+
+The same point then serves twice:
+
+1. **In the clip:** Hold Together bends the arm to the point and writes it into the keys. This works without any game IK.
+2. **In the game:** Make for Game writes the point into the sample script, which asks the game's own arm IK to keep the hand there. That would correct the last centimetres for any body size and placing.
+
+**P7, the game test that decides the second part:** the handshake again, with V's right hand sent to the other person's hand by `IKTargetAddEvent`. Questions: does it work inside a paired animation and in first person, does the hand follow a moving spot, and does it work on an NPC's arms too? If it does not, the first part stands alone.
+
 ## What is saved
 
 In the project, beside the clips:
