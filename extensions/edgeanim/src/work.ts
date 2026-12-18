@@ -132,8 +132,11 @@ export function forLibrary(p: anim.Project, id: string): { name: string; rawDir:
   return { name: c.name, rawDir: f.raw, archiveDir: f.archive, rel: `anim_${c.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}/anims/${c.name}`, record: JSON.parse(fs.readFileSync(c.record, "utf8")) };
 }
 
-/** A Library item's clip, from the folder the item is. */
-export const inLibrary = (itemDir: string): anim.MadeClip | undefined => anim.madeClips({ dir: itemDir, name: "Library", archiveDir: path.join(itemDir, "source", "archive"), rawDir: path.join(itemDir, "source", "raw") })[0];
+/** A Library item's clip, from the folder the item is; none when its .anims is not there to play. */
+export const inLibrary = (itemDir: string): anim.MadeClip | undefined => {
+  const p: anim.Project = { dir: itemDir, name: "Library", archiveDir: path.join(itemDir, "source", "archive"), rawDir: path.join(itemDir, "source", "raw") };
+  return anim.madeClips(p).find((c) => fs.existsSync(fileOf(p, c.set)));
+};
 
 /** A Library item's clip on the Desk; one that is there already is left as it is, with its changes. */
 export function libraryToDesk(itemDir: string): { file: string; name: string; already: boolean } {

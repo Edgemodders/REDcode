@@ -109,6 +109,13 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
     t.contextValue = "libitem";
     t.tooltip = [`${n.item.name}${n.item.version !== undefined ? `, version ${n.item.version}` : ""}`, n.item.tool ? `Added by ${n.item.tool}` : "", "Click to watch it. Edit on the Desk makes a copy to change"].filter(Boolean).join("\n");
     t.command = { command: "edgeanim.library.watch", title: "Watch", arguments: [n] };
+    if (!clip) {
+      // An item that is only its asset.json, or whose files another tool keeps in a way of its own: shown for what it is.
+      t.description = "no animation file";
+      t.iconPath = new vscode.ThemeIcon("warning");
+      t.contextValue = "libempty";
+      t.tooltip = `${n.item.name}\nIts folder in the Library has no animation file, so there is nothing to play`;
+    }
     return t;
   }
 }
@@ -300,10 +307,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await open(c.file, c.name);
     if (c.already) void vscode.window.showInformationMessage(`${c.name} was on the Desk already, so that one is open. For a fresh copy, remove it from the Desk first.`);
   };
-  const watchItem = (n: LibraryNode) => {
+  const watchItem = async (n: LibraryNode) => {
     if (n.kind !== "item") return;
     const clip = work.inLibrary(n.item.dir);
-    if (!clip) throw new Error(`${n.item.name} has no animation in it that EDGEanim can read`);
+    if (!clip) {
+      const go = await vscode.window.showInformationMessage(`${n.item.name} has nothing to play: its folder in the Library has no animation file.`, "Show the Folder");
+      if (go) await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(path.join(n.item.dir, "asset.json")));
+      return;
+    }
     return open(path.join(n.item.dir, "source", "archive", ...clip.set.split("\\")), clip.name);
   };
   const copyFromGame = async (f: GameFile) => {

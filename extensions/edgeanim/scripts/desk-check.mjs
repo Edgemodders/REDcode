@@ -88,6 +88,10 @@ try {
   fs.cpSync(lib.archiveDir, path.join(item, "source", "archive", ...lib.rel.split("/")), { recursive: true });
   fs.cpSync(lib.rawDir, path.join(item, "source", "raw", ...lib.rel.split("/")), { recursive: true });
   check(work.inLibrary(item)?.name === "my_move", "a Library item's animation is found");
+  const bare = path.join(tmp, "Library", "Sample.anim.asset");
+  fs.mkdirSync(bare, { recursive: true });
+  fs.writeFileSync(path.join(bare, "asset.json"), JSON.stringify({ format: 1, kind: "anim", name: "Sample" }));
+  check(work.inLibrary(bare) === undefined, "an item with no files in it has no animation");
   check(work.libraryToDesk(item).already, "one already on the Desk stays as it is");
   const was = id("my_move");
   for (const f of work.partsOf(work.desk(), was)) fs.rmSync(f, { recursive: true });
