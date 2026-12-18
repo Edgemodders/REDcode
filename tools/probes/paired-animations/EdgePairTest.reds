@@ -5,7 +5,7 @@
 // P3 and P1, with EdgePairTest3.archive (build-pair-test.mjs), which adds two entries of our own to the game's list:
 //   Page Up     Edge_FistCopy: the fist finisher copied under our own names and files, with no knockout
 //   Page Down   Edge_Handshake: a handshake made from the game's quest clips
-//   F           takes the "Handshake" choice that shows while V looks at a person within 2.5 m (P1)
+//   F           takes the "Handshake" choice that shows while V looks at a person within 2 m (P1)
 // It shows on screen, in the game's warning line, and in CET's log when CET runs: the frames until each is in the workspot, how far each was moved, how
 // far apart they stand, and when each is let go. It leaves out what the game's own finisher does around the pair: no
 // leap, no fake hit, no mark for death. A test: take it out of r6/scripts afterwards. Needs Codeware, for the keys.
@@ -23,59 +23,27 @@ public class PairTestSystem extends ScriptableSystem {
   private let m_npcOut: Bool;
   private let m_running: Bool;
   private let m_choice: Bool;
-  private let m_watch: Int32;
-  private let m_looked: Bool;
   private let m_listener: ref<PairTestChoice>;
 
   private func OnAttach() -> Void {
     GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKeyInput");
-  }
-
-  // The look check starts here: a delay asked for in OnAttach, before V is in the world, seems never to come (P1-1).
-  private func OnPlayerAttach(request: ref<PlayerAttachRequest>) -> Void {
-    this.m_watch += 1;
-    this.m_looked = false;
-    this.m_choice = false;
     this.Watch();
   }
 
-  // P1: every 0.2 s, the Handshake choice shows while V looks at a person within 2.5 m and nothing plays.
+  // P1: every 0.2 s, the Handshake choice shows while V looks at a person within 2 m and nothing plays.
   private func Watch() -> Void {
     let next: ref<PairTestWatch> = new PairTestWatch();
     next.system = this;
-    next.watch = this.m_watch;
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(next, 0.2, false);
   }
 
-  public func Look(watch: Int32) -> Void {
-    if watch != this.m_watch {
-      return;
-    }
-    if !this.m_looked {
-      this.m_looked = true;
-      this.Say("the look check for the Handshake choice has started");
-    }
+  public func Look() -> Void {
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game);
     let want: Bool = false;
     if IsDefined(player) && !(this.m_running && this.Now() - this.m_start < 15.0) && !GameInstance.GetWorkspotSystem(game).IsActorInWorkspot(player) {
       let target: ref<NPCPuppet> = GameInstance.GetTargetingSystem(game).GetLookAtObject(player, false, false) as NPCPuppet;
-      want = IsDefined(target) && ScriptedPuppet.IsActive(target) && Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()) <= 2.5;
-    }
-    // The choices on screen now: the game's own are never written over, and ours is put back when the game cleared it.
-    let defs: ref<UIInteractionsDef> = GetAllBlackboardDefs().UIInteractions;
-    let hubs: DialogChoiceHubs = FromVariant<DialogChoiceHubs>(GameInstance.GetBlackboardSystem(game).Get(defs).GetVariant(defs.DialogChoiceHubs));
-    let ours: Bool = ArraySize(hubs.choiceHubs) == 1 && hubs.choiceHubs[0].id == 5150078;
-    if ArraySize(hubs.choiceHubs) > 0 && !ours {
-      if this.m_choice && IsDefined(player) && IsDefined(this.m_listener) {
-        player.UnregisterInputListener(this.m_listener);
-      }
-      this.m_choice = false;
-      this.Watch();
-      return;
-    }
-    if this.m_choice && !ours {
-      this.m_choice = false;
+      want = IsDefined(target) && ScriptedPuppet.IsActive(target) && Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()) <= 2.0;
     }
     if want && !this.m_choice {
       this.ShowChoice(player);
@@ -277,11 +245,10 @@ public class PairTestTick extends DelayCallback {
 
 public class PairTestWatch extends DelayCallback {
   public let system: wref<PairTestSystem>;
-  public let watch: Int32;
 
   public func Call() -> Void {
     if IsDefined(this.system) {
-      this.system.Look(this.watch);
+      this.system.Look();
     }
   }
 }

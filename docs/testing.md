@@ -99,7 +99,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
-| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3, after a crash was fixed); P1's choice did not show, fixed, retest P1-R1 to R4 |
+| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3, after a crash was fixed); P1's choice showed but was not tried, retest P1-R5 to R7 |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3919,14 +3919,15 @@ For [Paired animations](design/paired-animations.html). P3: can a mod add a fini
 | 2026-12-18, the owner, run 1 | **P3-1 crashed the game** (Page Up; nothing played). The dump: an access violation in the game's workspot code, reading the second item of a list of one. **Cause:** our workspots named two animation sets for V's bodies but had one `loadingHandles` item; the game takes one per entry, `gameplay` first, then `cinematics`. The handshake's had the same fault. **Fixed:** the builder replaces the fist finisher's entry where it stands, makes the handles again from the entries, and stops when a written workspot's two lists differ. Also: our entries name a harmless real effector (`Effectors.HitReactionTBHCooldown`) where they had none, since all 31 of the game's name one, and the handshake refuses a person whose build has no clip. Not run again yet |
 | 2026-12-18, build only | 33 entries in the list, ours two of them; 5 copied fist sets, 3 handshake clips of 3.5 s; the script compiles with the game's compiler together with the other mods' scripts. Not run in the game |
 
-**Retest (P1-R1 to R4). Before:** Restart the game once so the changed script loads (r6\scripts\EdgePairTest, 2026-12-18), load a save in first person, out of combat, in a street with people. REDnode is not needed. EdgePairTest3.archive stays in archive\pc\mod until this test is done. Messages show at the top of the screen. P3-1 to P3-3 passed.
+**After run 2 (the owner, 2026-12-18): P1-1's result was a misreading, and the change made for it is taken back.** A choice had shown in run 2, in the small list the game uses for Talk; the owner was expecting the larger quest dialog and so did not try it. The change (the look check started in `OnPlayerAttach`, the choice put back whenever the list did not hold it) made the choice blink: it was drawn again at every check. So the cause given in run 2's row was wrong, and `EdgePairTest.reds` is the version of run 2 again. Not settled: whether what showed in run 2 was our choice or the person's own Talk, which P1-R5 asks.
+
+**Retest (P1-R5 to R7). Before:** Restart the game once so the earlier script loads again (r6\scripts\EdgePairTest, put back 2026-12-18), load a save in first person, out of combat, in a street with people. REDnode is not needed. EdgePairTest3.archive stays in archive\pc\mod until this test is done. P3-1 to P3-3 passed.
 
 | Step | Do | Expected |
 |---|---|---|
-| P1-R1 | Wait a few seconds after the save has loaded | The message "the look check for the Handshake choice has started" shows at the top of the screen for 8 seconds. If it does not, stop here and say so |
-| P1-R2 | Walk up to a person in the street until about 1.5 m away and put the middle of the screen on them | A choice "Handshake" under the title "EDGE test" in the game's dialog list. Look away: it goes |
-| P1-R3 | Look at the person again and press F (the game's key for a choice) | The message "Handshake chosen", then the handshake. **Look:** Did the handshake start straight from the choice, with no pause? |
-| P1-R4 | Walk up to a person with talk choices of their own, such as a street vendor, and look at them | Their own choices show, and ours does not cover them |
+| P1-R5 | Walk up to a person in the street until about 1.5 m away and put the middle of the screen on them | A choice with the word "Handshake" under the title "EDGE test", in the small list the game uses for Talk. It stays steady, and goes when you look away. **Look:** Does the choice say Handshake, with no blinking? |
+| P1-R6 | Look at the person again and press F (the game's key for a choice) | The message "Handshake chosen" at the top of the screen, then the handshake. **Look:** Did the handshake start straight from the choice, with no pause? |
+| P1-R7 | Walk up to a person with talk choices of their own, such as a street vendor, and look at them | Say what shows: their own choices, ours, or both |
 
 ## The Action Camera (AC1)
 
