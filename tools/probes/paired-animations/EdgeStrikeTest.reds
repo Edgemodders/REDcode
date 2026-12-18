@@ -5,6 +5,7 @@
 //   [               starts the kick as a strike, with no attack button
 //   ]               the kick as a workspot, the view pulled back behind V and back into V's head
 //   \               only the view: back for 3 seconds, then in again
+//   Right arrow     gives V back by hand: the view, the body and the workspot, if a run is left hanging
 // It shows on screen, in the game's warning line, and in CET's log when CET runs. A test: take it out afterwards. Needs Codeware (the keys, and
 // the object at V's feet that carries the camera) and ArchiveXL.
 module EdgeStrikeTest
@@ -19,8 +20,9 @@ public class StrikeTestSystem extends ScriptableSystem {
   private let m_frames: Int32;
   private let m_in: Bool;
   private let m_kick: Bool;
-  private let m_returning: Bool;
-  private let m_bodyOff: Bool;
+  private let m_run: Int32;
+  private let m_camera: ref<CameraComponent>;
+  private let m_deviceObject: ref<GameObject>;
   private let m_at: Vector4;
 
   public static func Get(game: GameInstance) -> ref<StrikeTestSystem> {
@@ -52,6 +54,9 @@ public class StrikeTestSystem extends ScriptableSystem {
         break;
       case EInputKey.IK_Backslash:
         this.Outside(false);
+        break;
+      case EInputKey.IK_Right:
+        this.Finish("V given back by hand");
         break;
       default:
         break;
@@ -138,19 +143,91 @@ public class StrikeTestSystem extends ScriptableSystem {
       this.Say(s"not ready: the camera's object \(IsDefined(device)), its camera \(IsDefined(camera)). Press again in a second");
       return;
     }
+    this.m_run += 1;
     this.m_busy = true;
     this.m_kick = kick;
     this.m_in = false;
-    this.m_returning = false;
-    this.m_bodyOff = false;
     this.m_frames = 0;
     this.m_start = this.Now();
     this.m_at = player.GetWorldPosition();
+    this.m_camera = camera;
+    this.m_deviceObject = device;
     let turn: EulerAngles;
     turn.Yaw = Vector4.ToRotation(player.GetWorldForward()).Yaw;
     GameInstance.GetTeleportationFacility(game).Teleport(device, this.m_at, turn);
     this.Say(kick ? "the kick in the third person" : "the view only");
+    // Every step is timed now, so nothing waits on the frame check below.
+    let length: Float = kick ? 1.3 : 3.0;
+    this.Later(1, 0.05);
+    this.Later(2, length - 0.25);
+    this.Later(3, length);
+    this.Later(4, length + 0.4);
     this.Next();
+  }
+
+  private func Later(stage: Int32, seconds: Float) -> Void {
+    let step: ref<StrikeTestStage> = new StrikeTestStage();
+    step.system = this;
+    step.stage = stage;
+    step.run = this.m_run;
+    GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallback(step, seconds, false);
+  }
+
+  public func Stage(stage: Int32, run: Int32) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    if run != this.m_run || !this.m_busy || !IsDefined(player) {
+      return;
+    }
+    switch stage {
+      case 1:
+        // The object is at V's feet by now, so the view does not start from where it was.
+        player.QueueEvent(new ActivateTPPRepresentationEvent());
+        this.m_camera.SetFOV(GameInstance.GetCameraSystem(game).GetActiveCameraFOV());
+        this.m_camera.Activate(0.2, false);
+        if this.m_kick {
+          GameInstance.GetWorkspotSystem(game).PlayInDeviceSimple(this.m_deviceObject, player, false, n"edge_workspot", n"", n"", 0.0, WorkspotSlidingBehaviour.DontPlayAtResourcePosition, null);
+        }
+        break;
+      case 2:
+        this.m_camera.Deactivate(0.25, false);
+        break;
+      case 3:
+        player.QueueEvent(new DeactivateTPPRepresentationEvent());
+        break;
+      case 4:
+        this.Finish(s"done after \(this.Now() - this.m_start) s: V was in the kick \(this.m_in)");
+        break;
+      default:
+        break;
+    }
+  }
+
+  // The end of a run, or the right arrow: the view and V's body back, V out of the workspot, the camera's object gone
+  // and a new one made for the next time (as REDnode's camera test that worked did, 2026-11-29).
+  public func Finish(text: String) -> Void {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
+    }
+    let spots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(game);
+    let still: Bool = spots.IsActorInWorkspot(player);
+    if still {
+      spots.StopInDevice(player);
+    }
+    if IsDefined(this.m_camera) {
+      this.m_camera.Deactivate(0.0, false);
+    }
+    player.QueueEvent(new DeactivateTPPRepresentationEvent());
+    this.Say(s"\(text); still in a workspot \(still), moved \(Vector4.Distance(player.GetWorldPosition(), this.m_at)) m");
+    this.m_busy = false;
+    this.m_run += 1;
+    this.m_camera = null;
+    this.m_deviceObject = null;
+    GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_device);
+    this.m_device = new EntityID();
+    this.Device(player);
   }
 
   private func Next() -> Void {
@@ -159,54 +236,30 @@ public class StrikeTestSystem extends ScriptableSystem {
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallbackNextFrame(tick);
   }
 
+  // Only reports: the frame V was in the kick.
   public func Tick() -> Void {
-    let game: GameInstance = this.GetGameInstance();
-    let player: ref<PlayerPuppet> = GetPlayer(game);
-    let camera: ref<CameraComponent> = this.Camera();
-    if !IsDefined(player) || !IsDefined(camera) {
-      this.m_busy = false;
+    let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
+    if !this.m_busy || !IsDefined(player) || this.m_frames > 600 {
       return;
     }
-    let spots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(game);
-    let at: Float = this.Now() - this.m_start;
-    let length: Float = this.m_kick ? 1.3 : 3.0;
     this.m_frames += 1;
-    if this.m_frames == 1 {
-      // One frame after the object moved to V's feet, so the view does not start from where it was.
-      player.QueueEvent(new ActivateTPPRepresentationEvent());
-      camera.SetFOV(GameInstance.GetCameraSystem(game).GetActiveCameraFOV());
-      camera.Activate(0.2, false);
-      if this.m_kick {
-        spots.PlayInDeviceSimple(GameInstance.GetDynamicEntitySystem().GetEntity(this.m_device) as GameObject, player, false, n"edge_workspot", n"", n"", 0.0, WorkspotSlidingBehaviour.DontPlayAtResourcePosition, null);
-      }
-    }
-    let inSpot: Bool = spots.IsActorInWorkspot(player);
-    if inSpot && !this.m_in {
+    if !this.m_in && GameInstance.GetWorkspotSystem(this.GetGameInstance()).IsActorInWorkspot(player) {
       this.m_in = true;
-      this.Say(s"V in the kick: frame \(this.m_frames), \(at) s");
-    }
-    if at > length - 0.25 && !this.m_returning {
-      this.m_returning = true;
-      camera.Deactivate(0.25, false);
-    }
-    if at > length - 0.02 && !this.m_bodyOff {
-      this.m_bodyOff = true;
-      player.QueueEvent(new DeactivateTPPRepresentationEvent());
-    }
-    if at > length + 0.4 {
-      if inSpot {
-        spots.StopInDevice(player);
-      }
-      this.Say(s"done after \(at) s: V was in the kick \(this.m_in), still in it at the end \(inSpot), moved \(Vector4.Distance(player.GetWorldPosition(), this.m_at)) m");
-      // As the camera test that worked did: the camera's object goes once the view is back, and a new one is made
-      // at V's feet for the next time.
-      GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_device);
-      this.m_device = new EntityID();
-      this.Device(player);
-      this.m_busy = false;
-      return;
+      this.Say(s"V in the kick: frame \(this.m_frames), \(this.Now() - this.m_start) s");
     }
     this.Next();
+  }
+}
+
+public class StrikeTestStage extends DelayCallback {
+  public let system: wref<StrikeTestSystem>;
+  public let stage: Int32;
+  public let run: Int32;
+
+  public func Call() -> Void {
+    if IsDefined(this.system) {
+      this.system.Stage(this.stage, this.run);
+    }
   }
 }
 

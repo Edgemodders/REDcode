@@ -98,7 +98,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
-| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Partly run**: S1-1 and S1-2 pass; S1-3 and S1-4 failed, fixes made, retest S1-R1 to R4 |
+| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Partly run**: S1-1 and S1-2 pass; S1-3 answered (the strike layer does not move V's legs); the view's return failed twice, fixed again, retest S1-R5 to R7 |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3875,5 +3875,17 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 | S1-R2 | Press [ (left bracket), then look down at V's feet | One of two messages: "the kick sent as a strike", or "no attack started within a second of [". **Look:** say which message, and whether V's leg moved |
 | S1-R3 | Press ] (right bracket) | The view pulls back, V kicks, and the view comes back into V's head. **Look:** did the view come back by itself? |
 | S1-R4 | Press ] again, then \ (backslash) | The same kick works a second time, and \ moves the view out for 3 s and back. **Look:** did both come back smoothly? |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, the owner, retest 1 | **S1-R2 answered:** the message was "the kick sent as a strike" and a sound played, but V's legs did not move while the owner looked down in first person. So the strike layer moves V's upper body only: kicks are workspots, seen from outside. **S1-R3 failed:** V kicked in the third person, then stood crouched holding a phone to her ear, and the view stayed outside. Not run: S1-R4 |
+
+**Why, and the fix (2026-12-18):** the workspot plays the kick once and then holds V with nothing to play (it has no exit), so the script must take V out. The frame-by-frame check that did that, and also turned the view and the body back, stopped before the end, most likely on losing the camera's object. Now each step is timed when the run starts and holds the camera itself: the view back at 1.05 s, the body off at 1.3 s, V out of the workspot and the camera's object removed at 1.7 s. The right arrow does all of it by hand.
+
+| Step | Do | Expected |
+|---|---|---|
+| S1-R5 | Load a save from before the test, restart the game so the new script loads, press the left arrow, then ] (right bracket) | The view pulls back, V kicks, the view comes back into V's head and V can walk. **Look:** did the view come back by itself? |
+| S1-R6 | Press ] again, then \ (backslash) | The kick works a second time; \ moves the view out for 3 s and back. **Look:** did both come back smoothly? |
+| S1-R7 | Only if a run is left hanging: press the right arrow | The view, V's body and V's control come back at once |
 
 | 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |

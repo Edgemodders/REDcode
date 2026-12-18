@@ -12,7 +12,7 @@ Research for the owner, 2026-12-17, for the martial arts mod ([Paired animations
 
 **Your own buttons can pick the move.** The script that starts an attack sends two numbers, the attack type and the number in the combo. A mod can send its own.
 
-**One limit to test first: kicks.** The game's strikes for V move only the arms and a little of the camera. Whether a strike clip can move V's legs is unknown.
+**Kicks are not strikes.** Tried in the game on 2026-12-18 (S1-R2): our kick started as a strike, with its sound, but V's legs did not move in first person. The strike layer moves V's upper body only, so kicks, knees and sweeps play as workspots, seen from outside ([The view for kicks](../design/paired-animations.html#the-view-for-kicks)).
 
 ## How V's strike is chosen
 
