@@ -75,7 +75,7 @@ The same point then serves twice:
 
 So the clip carries the holds, in both directions, and the live part is only a small correction for another body size. A hold is kept as who holds, with which hand, which point, from when to when, and the blends; a pair can have several at once, from either person.
 
-**P7, the game test that decides the second part:** three cases with `IKTargetAddEvent`: V's hand on the shoulder of a person who moves, that person's hand on V's shoulder at the same time, and the handshake with one hand driven. It is built ([Hands held on another body](../testing.html#hands-held-on-another-body-p7)), not run. Questions: does it work inside a paired animation and in first person, does the hand keep up or trail a moving spot, and does it work on an NPC's arms? If it does not, the first part stands alone.
+**P7, the game test that decides the second part:** three cases with `IKTargetAddEvent`: V's hand on the shoulder of a person who moves, that person's hand on V's shoulder at the same time, and the handshake with one hand driven. It is built ([Hands held on another body](../testing.html#hands-held-on-another-body-p7)), its first run stopped on a fault of the test, so it is run again. Questions: does it work inside a paired animation and in first person, does the hand keep up or trail a moving spot, and does it work on an NPC's arms? If it does not, the first part stands alone.
 
 ## What is saved
 

@@ -20,7 +20,7 @@ const ac = require("../../../packages/anim-core/dist/index.cjs");
 const HANDSHAKE = { forward: 0.93, right: 0.28 };
 // Every entry of the game's names a real effector (the knockout), so ours does too: a short cooldown on a hit reaction.
 // P7, hands on shoulders: how far ahead of V the other person stands, close enough for V's palm to reach the front of a shoulder.
-const HOLD = { forward: 0.36, right: 0 };
+const HOLD = { forward: 0.6, right: 0 };
 const HARMLESS = "Effectors.HitReactionTBHCooldown";
 const out = path.resolve(process.argv[2] ?? "");
 if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder for the output");
@@ -113,10 +113,16 @@ try {
   await add(RIG.wa, shake.wa, "edge_handshake", ws.glb, ws.seconds);
 
   // 2b. P7's pair: both stand and sway at the waist, the other person by 8 degrees (a shoulder moves about 7 cm each way), V
-  // by 3, and end on their first pose. No hand reaches: only the game's arm IK can put one on a shoulder.
-  const hold = { pma: `${P}\\hold_pma.anims`, pwa: `${P}\\hold_pwa.anims`, ma: `${P}\\hold_ma.anims`, wa: `${P}\\hold_wa.anims` };
-  for (const [k, id, degrees] of [["pma", "player_man", 3], ["pwa", "player_woman", 3], ["ma", "man_base", 8], ["wa", "woman_base", 8]]) {
-    const s = sway(await ac.referenceClip(bridge, cacheDir, ac.Rigs[id]), degrees, 7, 3.5, "edge_hold");
+  // by 2, and end on their first pose. No hand reaches: only the game's arm IK can put one on a shoulder. V stands as in the
+  // shake, shoulders forward of the camera's usual place, but with the right arm down as at the handshake's start, so the
+  // two can be far enough apart for V to see the hand (P7-1: 0.36 m was nose to nose).
+  const hold = { pma: `${P}\\hold_pma.anims`, ma: `${P}\\hold_ma.anims`, wa: `${P}\\hold_wa.anims` };
+  const shaking = ac.framesOf(ac.readGlb(vs.glb)), mid = Math.round(2.5 * shaking.fps), v0 = ac.copyFrames(shaking);
+  const arm = /^Right(Shoulder|Arm|ForeArm|Hand|InHand.*|HandEnd)|^WeaponRight$/;
+  for (const m of ["rot", "pos"]) for (const [k, x] of shaking[m]) v0[m].set(k, x.map(() => x[arm.test(k) ? 0 : mid]));
+  const vPose = ac.applyControlRig(v0, await ac.controlRigFor(bridge, cacheDir, ac.Rigs.player_man), undefined, { ownCamera: true });
+  for (const [k, pose, degrees] of [["pma", ac.readGlb(ac.writeFrames(vPose, "edge_hold")), 2], ["ma", await ac.referenceClip(bridge, cacheDir, ac.Rigs.man_base), 8], ["wa", await ac.referenceClip(bridge, cacheDir, ac.Rigs.woman_base), 8]]) {
+    const s = sway(pose, degrees, 7, 3.5, "edge_hold");
     await add(RIG[k], hold[k], "edge_hold", s.glb, s.seconds);
   }
 
@@ -142,7 +148,7 @@ try {
   };
   const workspots = { fist: { y: 0.780353963, clip: "edge_fist_01", v: { pma: fist.pma, pwa: fist.pwa }, npc: { ma: fist.ma, wa: fist.wa, mb: fist.mb } },
     handshake: { y: HANDSHAKE.forward, x: HANDSHAKE.right, clip: "edge_handshake", v: { pma: shake.pma, pwa: shake.pma }, npc: { ma: shake.ma, wa: shake.wa } },
-    hold: { y: HOLD.forward, x: HOLD.right, clip: "edge_hold", v: { pma: hold.pma, pwa: hold.pwa }, npc: { ma: hold.ma, wa: hold.wa } } };
+    hold: { y: HOLD.forward, x: HOLD.right, clip: "edge_hold", v: { pma: hold.pma, pwa: hold.pma }, npc: { ma: hold.ma, wa: hold.wa } } };
   const vTemplate = await json("base\\gameplay\\workspots\\finisher\\player_finisher.workspot");
   const nTemplate = await json("base\\gameplay\\workspots\\finisher\\npc_finisher.workspot");
   for (const [name, w] of Object.entries(workspots)) {

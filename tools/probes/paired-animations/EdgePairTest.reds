@@ -31,6 +31,7 @@ public class PairTestSystem extends ScriptableSystem {
   private let m_why: String;
   private let m_holds: array<ref<PairHold>>;
   private let m_fresh: Bool;
+  private let m_entry: CName;
 
   private func OnAttach() -> Void {
     GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKeyInput");
@@ -118,16 +119,20 @@ public class PairTestSystem extends ScriptableSystem {
     let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
     let hold: ref<PairHold> = new PairHold();
     hold.m_who = byV ? "V's hand" : "their hand";
+    hold.m_slot = slot;
+    hold.m_offset = offset;
     hold.m_from = from;
     hold.m_to = to;
     if byV {
       hold.m_owner = player;
       hold.m_hand = player.FindComponentByName(n"ItemAttachmentSlots") as SlotComponent;
-      hold.m_provider = IPositionProvider.CreateSlotPositionProvider(this.m_target, slot, offset);
+      hold.m_other = this.m_target;
+      hold.m_body = this.m_target.GetSlotComponent();
     } else {
       hold.m_owner = this.m_target;
       hold.m_hand = this.m_target.GetSlotComponent();
-      hold.m_provider = IPositionProvider.CreateSlotPositionProvider(player, slot, offset);
+      hold.m_other = player;
+      hold.m_body = player.FindComponentByName(n"ItemAttachmentSlots") as SlotComponent;
     }
     ArrayPush(this.m_holds, hold);
   }
@@ -196,6 +201,7 @@ public class PairTestSystem extends ScriptableSystem {
     this.m_npcOut = false;
     this.m_running = true;
     this.m_fresh = true;
+    this.m_entry = entry;
     ArrayClear(this.m_holds);
     let ran: Bool = effect.Run();
     this.Say(s"\(entry) on \(NameToString(body.key)), \(distance) m away: run \(ran)");
@@ -206,6 +212,10 @@ public class PairTestSystem extends ScriptableSystem {
     let tick: ref<PairTestTick> = new PairTestTick();
     tick.system = this;
     GameInstance.GetDelaySystem(this.GetGameInstance()).DelayCallbackNextFrame(tick);
+  }
+
+  public func Running() -> Bool {
+    return this.m_running;
   }
 
   public func Tick() -> Void {
@@ -219,6 +229,8 @@ public class PairTestSystem extends ScriptableSystem {
       return;
     }
     this.m_frames += 1;
+    // Asked for first, so that nothing below can end the watch.
+    this.Next();
     let v: Bool = spots.IsActorInWorkspot(player);
     let npc: Bool = spots.IsActorInWorkspot(this.m_target);
     if v && !this.m_vIn {
@@ -237,25 +249,26 @@ public class PairTestSystem extends ScriptableSystem {
       this.m_npcOut = true;
       this.Report("the NPC let go", at);
     }
-    let held: String = "";
     let i: Int32 = 0;
     while i < ArraySize(this.m_holds) {
-      this.m_holds[i].Tick(at);
-      held += this.m_holds[i].Told();
+      this.m_holds[i].Watch(at);
       i += 1;
     }
     if this.m_vOut && this.m_npcOut || at > 12.0 {
+      this.m_running = false;
       this.LetGo();
-      if NotEquals(held, "") {
+      if ArraySize(this.m_holds) > 0 {
+        let held: String = "";
+        i = 0;
+        while i < ArraySize(this.m_holds) {
+          held = held + this.m_holds[i].Told();
+          i += 1;
+        }
         this.Say(held);
-        this.m_running = false;
         return;
       }
       this.Say(s"done after \(at) s: V in \(this.m_vIn) out \(this.m_vOut), the NPC in \(this.m_npcIn) out \(this.m_npcOut), the NPC up \(ScriptedPuppet.IsActive(this.m_target))");
-      this.m_running = false;
-      return;
     }
-    this.Next();
   }
 
   private func LetGo() -> Void {
@@ -267,6 +280,9 @@ public class PairTestSystem extends ScriptableSystem {
   }
 
   private func Report(what: String, at: Float) -> Void {
+    if ArraySize(this.m_holds) > 0 || Equals(this.m_entry, n"Edge_Hold") {
+      return;
+    }
     let v: Vector4 = GetPlayer(this.GetGameInstance()).GetWorldPosition();
     let npc: Vector4 = this.m_target.GetWorldPosition();
     this.Say(s"\(what): frame \(this.m_frames), \(at) s; V moved \(Vector4.Distance(v, this.m_v)) m, the NPC \(Vector4.Distance(npc, this.m_npc)) m, \(Vector4.Distance(v, npc)) m apart");
@@ -274,66 +290,99 @@ public class PairTestSystem extends ScriptableSystem {
 }
 
 // A palm kept on a point of another body by the game's arm IK, as climbing keeps V's hands on a ledge, and how well it did.
+// The point is measured from the slot itself: asking the position provider for it ended the script (P7-1, 2026-12-18).
 public class PairHold extends IScriptable {
   public let m_who: String;
   public let m_owner: wref<GameObject>;
+  public let m_other: wref<GameObject>;
   public let m_hand: ref<SlotComponent>;
-  public let m_provider: ref<IPositionProvider>;
+  public let m_body: ref<SlotComponent>;
+  public let m_slot: CName;
+  public let m_offset: Vector3;
   public let m_from: Float;
   public let m_to: Float;
   private let m_event: ref<IKTargetAddEvent>;
   private let m_on: Bool;
   private let m_done: Bool;
+  private let m_stage: Int32;
   private let m_before: Float;
+  private let m_gap: Float;
   private let m_sum: Float;
   private let m_worst: Float;
   private let m_count: Int32;
+  private let m_lost: Int32;
   private let m_first: Vector4;
   private let m_moved: Float;
-  private let m_lost: Int32;
 
-  // How far the palm is from its point now, in metres; below zero when either cannot be read.
-  private func Gap(out point: Vector4) -> Float {
-    let wrist: WorldTransform;
-    if !IsDefined(this.m_hand) || !IsDefined(this.m_provider) || !this.m_hand.GetSlotTransform(n"RightHand", wrist) || !this.m_provider.CalculatePosition(point) {
-      return -1.0;
+  private func Place(slots: ref<SlotComponent>, slot: CName, offset: Vector3) -> Vector4 {
+    let at: WorldTransform;
+    let none: Vector4;
+    if !IsDefined(slots) {
+      return none;
     }
-    // Where the game's own setting for the right arm puts the palm, from the wrist.
-    let palm: Vector4 = WorldPosition.ToVector4(WorldTransform.TransformPoint(wrist, new Vector4(-0.09, -0.025, 0.015, 1.0)));
-    return Vector4.Distance(palm, point);
+    if !slots.GetSlotTransform(slot, at) {
+      return none;
+    }
+    return WorldPosition.ToVector4(WorldTransform.TransformPoint(at, new Vector4(offset.X, offset.Y, offset.Z, 1.0)));
   }
 
-  public func Tick(at: Float) -> Void {
-    let point: Vector4;
-    let gap: Float = this.Gap(point);
-    if !this.m_on && !this.m_done && at >= this.m_from {
-      this.m_on = true;
-      this.m_before = gap;
+  private func Measure() -> Bool {
+    // Where the game's own setting for the right arm puts the palm, from the wrist.
+    let palm: Vector4 = this.Place(this.m_hand, n"RightHand", new Vector3(-0.09, -0.025, 0.015));
+    let point: Vector4 = this.Place(this.m_body, this.m_slot, this.m_offset);
+    if Vector4.IsZero(palm) || Vector4.IsZero(point) {
+      this.m_gap = -1.0;
+      return false;
+    }
+    this.m_gap = Vector4.Distance(palm, point);
+    if this.m_on {
+      this.m_moved = MaxF(this.m_moved, Vector4.Distance(point, this.m_first));
+    } else {
       this.m_first = point;
-      this.m_event = new IKTargetAddEvent();
-      this.m_event.bodyPart = n"ikRightArm";
-      this.m_event.SetPositionProvider(this.m_provider);
-      this.m_event.request.weightPosition = 1.0;
-      this.m_event.request.weightOrientation = 0.0;
-      this.m_event.request.transitionIn = 0.4;
-      this.m_event.request.transitionOut = 0.4;
-      this.m_owner.QueueEvent(this.m_event);
+    }
+    return true;
+  }
+
+  public func Send() -> Void {
+    this.m_event = new IKTargetAddEvent();
+    this.m_event.bodyPart = n"ikRightArm";
+    this.m_event.SetPositionProvider(IPositionProvider.CreateSlotPositionProvider(this.m_other, this.m_slot, this.m_offset));
+    this.m_event.request.weightPosition = 1.0;
+    this.m_event.request.weightOrientation = 0.0;
+    this.m_event.request.transitionIn = 0.4;
+    this.m_event.request.transitionOut = 0.4;
+    this.m_owner.QueueEvent(this.m_event);
+  }
+
+  public func Watch(at: Float) -> Void {
+    if this.m_done || at < this.m_from {
       return;
     }
-    if this.m_on && at >= this.m_to {
+    if !this.m_on {
+      this.m_stage = 1;
+      this.Measure();
+      this.m_before = this.m_gap;
+      this.m_on = true;
+      this.m_stage = 2;
+      this.Send();
+      this.m_stage = 3;
+      return;
+    }
+    if at >= this.m_to {
+      this.m_stage = 5;
       this.LetGo();
       return;
     }
     // Once it has blended in.
-    if this.m_on && at >= this.m_from + 0.6 {
-      if gap < 0.0 {
+    if at >= this.m_from + 0.6 {
+      this.m_stage = 4;
+      if !this.Measure() {
         this.m_lost += 1;
         return;
       }
       this.m_count += 1;
-      this.m_sum += gap;
-      this.m_worst = MaxF(this.m_worst, gap);
-      this.m_moved = MaxF(this.m_moved, Vector4.Distance(point, this.m_first));
+      this.m_sum += this.m_gap;
+      this.m_worst = MaxF(this.m_worst, this.m_gap);
     }
   }
 
@@ -351,9 +400,9 @@ public class PairHold extends IScriptable {
 
   public func Told() -> String {
     if this.m_count == 0 {
-      return s"\(this.m_who): not measured (hand \(IsDefined(this.m_hand)), point \(IsDefined(this.m_provider)), \(this.m_lost) frames unread). ";
+      return this.m_who + ": not measured (stage " + IntToString(this.m_stage) + ", " + IntToString(this.m_lost) + " unread). ";
     }
-    return s"\(this.m_who): \(this.Cm(this.m_before)) from its point before, \(this.Cm(this.m_sum / Cast<Float>(this.m_count))) while held, \(this.Cm(this.m_worst)) at worst; the point moved \(this.Cm(this.m_moved)). ";
+    return this.m_who + ": " + this.Cm(this.m_before) + " from its point before, " + this.Cm(this.m_sum / Cast<Float>(this.m_count)) + " while held, " + this.Cm(this.m_worst) + " at worst; the point moved " + this.Cm(this.m_moved) + ". ";
   }
 }
 
@@ -361,7 +410,7 @@ public class PairTestTick extends DelayCallback {
   public let system: wref<PairTestSystem>;
 
   public func Call() -> Void {
-    if IsDefined(this.system) {
+    if IsDefined(this.system) && this.system.Running() {
       this.system.Tick();
     }
   }
