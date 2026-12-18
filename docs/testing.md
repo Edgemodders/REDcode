@@ -98,7 +98,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Issue #16: EDGEmat colors repeat past the UV square](#issue-16-edgemat-colors-repeat-past-the-uv-square) | By hand | C5 | 2026-10-26 | Pass |
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
-| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Partly run**: S1-1 and S1-2 pass; S1-3 answered (the strike layer does not move V's legs); the view's return failed twice, fixed again, retest S1-R5 to R7 |
+| [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3887,5 +3887,9 @@ For [New strike animations](research/strike-animations.html) and [Paired animati
 | S1-R5 | Load a save from before the test, restart the game so the new script loads, press the left arrow, then ] (right bracket) | The view pulls back, V kicks, the view comes back into V's head and V can walk. **Look:** did the view come back by itself? |
 | S1-R6 | Press ] again, then \ (backslash) | The kick works a second time; \ moves the view out for 3 s and back. **Look:** did both come back smoothly? |
 | S1-R7 | Only if a run is left hanging: press the right arrow | The view, V's body and V's control come back at once |
+
+| Run | Result |
+|---|---|
+| 2026-12-18, the owner, retest 2 | **S1-R5 to S1-R7 pass:** the kick in the third person, the view back into V's head by itself, a second kick, and the view alone out and back. One observation: with \ (the view alone, no clip) V's whole body stands in an odd lean. That is the body with nothing animating it, as the crouch with a phone in retest 1, so the outside view always needs a clip on V. **S1 passes** |
 
 | 2026-12-17, build only | The archive holds 10 files; the kick moves the legs and the hips on V's skeleton (right thigh 0.58, hips 0.46 in the turn's numbers) and the swing only the arms. The script compiles with the game's compiler together with the 23 script files of the other mods in the game. Not run in the game |

@@ -4,7 +4,7 @@ title: Paired animations
 
 # Paired animations
 
-Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). S1 (new strikes and the kick seen from outside) is built and not run yet. Next: P3, a finisher entry of our own with no knockout, and P1, the handshake.
+Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). S1 (new strikes and the kick seen from outside) passed on 2026-12-18 too, after two fixes to the view's return. Next: P3, a finisher entry of our own with no knockout, and P1, the handshake.
 
 **The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
 
@@ -96,7 +96,7 @@ What EDGEanim makes is the same for both: two clips and two workspots.
 
 The owner's idea (2026-12-17): when a kick drops V's head a lot, the view pulls back into the third person, shows V kick, and goes back into V's head at the end.
 
-**What is proven:** on 2026-11-29 a camera on an object of our own showed V from outside, with V's whole body and head, while V played a clip. Turning both off gave first person back. That ran through REDnode (its `docs/world.md`, V as an actor: test results). The same calls are in the game's own script language, so a native mod can use them.
+**What is proven:** S1 played a kick this way in the game on 2026-12-18: out, the kick, and back into V's head by itself. Before it, on 2026-11-29 a camera on an object of our own showed V from outside, with V's whole body and head, while V played a clip. Turning both off gave first person back. That ran through REDnode (its `docs/world.md`, V as an actor: test results). The same calls are in the game's own script language, so a native mod can use them.
 
 | Part | How |
 |---|---|
@@ -109,6 +109,8 @@ The owner's idea (2026-12-17): when a kick drops V's head a lot, the view pulls 
 **To solve after the test**
 - **A wall behind V:** check the way back first, and come in closer or pick the other shoulder.
 - **The head as the view goes through it:** switch the whole body off just before the view arrives, or come in over the shoulder.
+- **Always with a clip:** V's whole body with nothing animating it stands in an odd pose (a lean, or a crouch with a phone at the ear, seen in S1). So the outside view goes with a clip, and a workspot is ended by the script, since one with no exit holds V after its last clip.
+- **Time it at the start:** S1's first version turned the view back from a check run every frame, which stopped early. Each step is now timed when the kick starts.
 - **The first time:** V's whole body may need a moment to load. A mod can switch it on once, out of sight, before the fight.
 - **In EDGEanim:** a camera path drawn with the kick, saved with the clip. The Animation Timeline has a Camera track for V's own eyes; this would be a second camera.
 
