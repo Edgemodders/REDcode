@@ -5,7 +5,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { applyEdits, framesOf, writeFrames, type EditReport, type EditStep } from "./edit";
-import { viewLookAt, type LayerSource, type TimelineStep } from "./timeline";
+import { actionCameraOf, viewLookAt, type ActionCamera, type LayerSource, type TimelineStep } from "./timeline";
 import { clipOf, readGlb, writeGlb, type Glb } from "./glb";
 import { fitClip, type FitOptions, type FitReport } from "./fit";
 import { applyControlRig, controlRigJson, controlRigOf, learnControlRig, type ControlRig } from "./controls";
@@ -321,6 +321,11 @@ export interface AnimRecord {
   edited?: string;
   edits?: unknown[];
   /**
+   * The Action Camera on Apply (REDcode's own field): where a mod's camera stands and looks while the clip plays, in the
+   * game's axes from the clip's root at its start, and its glides out of V's eyes and back (timeline.ts actionCameraOf).
+   */
+  actionCamera?: ActionCamera;
+  /**
    * Steps changed in REDcode's Edit tab or timeline and not applied yet (REDcode's own field): kept as they change,
    * so closing the tab loses nothing; Apply, Undo and Redo clear it. The clip still plays `edits`.
    */
@@ -634,6 +639,9 @@ export async function editClip(
     delete record.edited;
     delete record.edits;
   }
+  const actionCamera = actionCameraOf(steps);
+  if (actionCamera) record.actionCamera = actionCamera;
+  else delete record.actionCamera;
   fs.writeFileSync(clipFile, glb);
   fs.writeFileSync(path.join(dir, `${clip}.edgefab.json`), JSON.stringify(record, null, 2));
   if (!edited) fs.rmSync(baseFile, { force: true });

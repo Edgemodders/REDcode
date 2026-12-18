@@ -10,7 +10,7 @@
 
 import { framesOfData, parseGlb } from "../../../packages/anim-core/src/clipData";
 import type { Frames } from "../../../packages/anim-core/src/pose";
-import { evaluateTimeline, rigProfile, type LayerSource, type MoveKey, type RigProfile, type ShotKey, type TimelineStep, type Transition } from "../../../packages/anim-core/src/timeline";
+import { ActionCameraDefaults, evaluateTimeline, rigProfile, type LayerSource, type MoveKey, type RigProfile, type ShotKey, type TimelineStep, type Transition } from "../../../packages/anim-core/src/timeline";
 import { skeletonOf } from "../../../packages/anim-core/src/pose";
 import { moveOnText, sourceName, type EditInfo, type EditStep } from "./animEdit";
 import { el } from "./viewerKit";
@@ -132,12 +132,14 @@ export interface TimelinePanel {
   pastePose(turns: Record<string, number[]>): void;
   /** Paste a motion: an animation block of the source from `from`, `length` long, on these bones, at the time marker, kept inside the clip: the length it was cut to, if cut. */
   pasteMotion(source: LayerSource, from: number, length: number, bones: string[]): number | undefined;
-  /** PS2's Shot camera: its keys, by time (none: no Shot step). */
+  /** The Action Camera (PS2's Shot): its keys, by time (none: no Shot step). */
   shotKeys(): ShotKey[];
   /** A Shot key at the time marker with this camera, in place of one within a frame of it (one Undo). */
   keyShot(camera: Omit<ShotKey, "at">): void;
   /** The Shot lane shown even with no keys (the view is in Shot), or only when there are keys. */
   showShotLane(on: boolean): void;
+  /** The Action Camera's glides out of V's eyes before its first key and back after its last, in seconds. */
+  shotGlides(): { glideIn: number; glideOut: number };
   /** PS3: the Props lane's marks, by time: the view hangs each Equip's item on its slot's bone until the slot's next mark. */
   props(): PropMark[];
   /** PS4: the View step as the timeline has it now (applied or not), or undefined. */
@@ -318,7 +320,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const legacy = (list: EditStep[]) => list.map((s, index) => ({ s, index })).filter((x) => !isTimeline(x.s));
   const endStep = (list: EditStep[]) => list.find((s): s is Extract<TimelineStep, { step: "end" }> => s.step === "end");
-  // ---- PS2's Shot camera: a lane of its own under the tracks, keys only, for watching (never in the clip) ----
+  // ---- The Action Camera (PS2's Shot until 2026-12-18): a lane of its own under the tracks, keys only, no frame of the
+  // clip changed; Apply keeps it in the record for the game, with its glides out of V's eyes and back ----
   const shotStep = (list: EditStep[]) => list.find((s): s is Extract<TimelineStep, { step: "shot" }> => s.step === "shot");
   /** The view is in Shot: the lane shows even before its first key. */
   let shotLaneWanted = false;
@@ -749,7 +752,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillRect(0, top + LaneH - 1, w, 1);
       g.fillStyle = selShot >= 0 ? k.accent : k.dim;
       const keys = shotSorted(list);
-      g.fillText(keys.length ? "Shot camera (for watching only)" : "Shot camera: in Orbit, place the view and press Key Shot", 4, top + 10);
+      const sh = shotStep(list);
+      g.fillText(keys.length ? `Action Camera (glide in ${s2(sh?.glideIn ?? ActionCameraDefaults.glideIn)}, out ${s2(sh?.glideOut ?? ActionCameraDefaults.glideOut)})` : "Action Camera: in Orbit, place the view and press Key Camera", 4, top + 10);
       keys.forEach((key, i) => {
         g.strokeStyle = g.fillStyle = i === selShot ? k.accent : k.dim;
         diamond(g, x(key.at), top + LaneH / 2 + 4, 5, true);
@@ -1303,6 +1307,25 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (loopBlock) loopIt.classList.add("on");
     bar.append(el("span", "label", "Timeline"), addMenu(), apply, undo, redo, fitButton, prev, loopIt, next);
     const s = sel ? list[sel.index] : undefined;
+    const shot = shotStep(list);
+    if (!s && selShot >= 0 && shot) {
+      const glide = (which: "glideIn" | "glideOut", v: number) => {
+        const l = working();
+        const sh = shotStep(l);
+        if (!sh) return;
+        sh[which] = Math.min(3, Math.max(0, r3(v)));
+        commit(l);
+      };
+      bar.append(
+        el("span", "trackname", "Action Camera"),
+        label("Glide in"),
+        num(shot.glideIn ?? ActionCameraDefaults.glideIn, "Seconds the view takes to glide out of V's eyes to the first key, ending at it (0: it cuts)", (v) => glide("glideIn", v)),
+        label("Glide out"),
+        num(shot.glideOut ?? ActionCameraDefaults.glideOut, "Seconds the view takes to glide from the last key back into V's eyes, starting at it (0: it cuts)", (v) => glide("glideOut", v)),
+        label(`Key ${selShot + 1} of ${shot.keys.length}: Apply keeps the camera in the clip's record for the game`),
+      );
+      return;
+    }
     if (!s) {
       bar.append(label(grabbedBone ? `Grabbed ${grabbedBone}` : "Click a block, or a joint in the view to pose it"));
       if (grabbedBone) bar.append(...grabButtons());
@@ -1966,15 +1989,15 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     menu.style.top = `${Math.max(4, Math.min(ev.clientY, window.innerHeight - Math.min(r.height, room) - 4))}px`;
     menu.style.left = `${Math.max(4, Math.min(ev.clientX, window.innerWidth - r.width - 4))}px`;
   };
-  /** The Shot lane's menu: its key's, and the whole camera's. */
+  /** The Action Camera lane's menu: its key's, and the whole camera's. */
   const openShotMenu = (ev: MouseEvent, key: number) => {
     const item = newMenu();
-    item("Delete Shot Key", () => deleteShotKey(key), key < 0);
-    item("Remove the Shot Camera", () => {
+    item("Delete Camera Key", () => deleteShotKey(key), key < 0);
+    item("Remove the Action Camera", () => {
       const list = working().filter((s) => s.step !== "shot");
       selShot = -1;
       commit(list);
-      host.say("The Shot camera's keys are gone (Undo puts them back)", true);
+      host.say("The Action Camera's keys are gone (Undo puts them back)", true);
     }, !shotStep(display()));
     placeMenu(ev);
   };
@@ -1987,7 +2010,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     shot.keys = shot.keys.filter((x) => x.at !== k.at);
     selShot = -1;
     commit(shot.keys.length ? list : list.filter((s) => s.step !== "shot"));
-    host.say(`Shot key at ${s2(k.at)} deleted (${shot.keys.length} left)`, true);
+    host.say(`Camera key at ${s2(k.at)} deleted (${shot.keys.length} left)`, true);
   };
   /** PS3: an Equip mark at t, its item and slot picked in VS Code (change: that mark's item and slot instead). */
   const equipAt = async (t: number, change?: number) => {
@@ -2994,7 +3017,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       shot.keys = [...shot.keys.filter((k) => Math.abs(k.at - at) >= 1 / Fps - 1e-6), { at, ...camera }].sort((a, b) => a.at - b.at);
       selShot = shot.keys.findIndex((k) => k.at === at);
       commit(list);
-      host.say(`Shot key at ${s2(at)} (${shot.keys.length} in all): the Shot view moves between them`, true);
+      host.say(`Camera key at ${s2(at)} (${shot.keys.length} in all): the Action Camera view moves between them`, true);
+    },
+    shotGlides: () => {
+      const sh = shotStep(display());
+      return { glideIn: sh?.glideIn ?? ActionCameraDefaults.glideIn, glideOut: sh?.glideOut ?? ActionCameraDefaults.glideOut };
     },
     showShotLane: (on) => {
       if (shotLaneWanted === on) return;

@@ -315,6 +315,19 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(left < 1e-4, `and nothing on the bones not copied: LeftArm, which the source moves, stays the base's (${left.toExponential(1)}°)`);
 }
 
+// 14b. The Action Camera for the game: the view's axes turned into the game's, keys by time, the glides' defaults.
+{
+  const none = core.actionCameraOf([{ step: "anim", track: 0, start: 0, length: 1 }]);
+  check(none === undefined, "no Action Camera without a Shot step");
+  const cam = core.actionCameraOf([{ step: "shot", keys: [{ at: 1.2, position: [0.8, 1.55, 2.4], target: [0, 1.1, -0.3], fov: 70 }, { at: 0.4, position: [1, 1.5, 2], target: [0, 1, 0] }] }]);
+  check(cam?.keys[0].at === 0.4 && cam.keys[1].at === 1.2, "keys come out by time");
+  check(JSON.stringify(cam?.keys[1].position) === JSON.stringify([0.8, -2.4, 1.55]), `behind V is the game's -Y and up its Z (${JSON.stringify(cam?.keys[1].position)})`);
+  check(JSON.stringify(cam?.keys[1].target) === JSON.stringify([0, 0.3, 1.1]), `in front of V is the game's +Y (${JSON.stringify(cam?.keys[1].target)})`);
+  check(cam?.glideIn === core.ActionCameraDefaults.glideIn && cam.glideOut === core.ActionCameraDefaults.glideOut && cam.keys[1].fov === 70 && cam.keys[0].fov === undefined, "the glides' defaults, and a key's own field of view");
+  const set = core.actionCameraOf([{ step: "shot", keys: [{ at: 0, position: [0, 1, 1], target: [0, 1, 0] }], glideIn: 0, glideOut: 0.5 }]);
+  check(set?.glideIn === 0 && set.glideOut === 0.5, "glides set on the step are kept, 0 included");
+}
+
 // 15. The timeline runs in a page: its bundle for the browser needs nothing from Node.
 {
   const here = path.dirname(fileURLToPath(import.meta.url));

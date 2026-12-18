@@ -113,10 +113,12 @@ export type TimelineStep =
   /** The clip's end, when the end marker was dragged; else the end of the last block. */
   | { step: "end"; at: number }
   /**
-   * PS2's Shot: a camera of REDcode's own, keyed on its own lane, to watch the clip from outside. Kept in the record,
-   * never written into the clip: it changes no frame.
+   * The Action Camera (the owner's name, 2026-12-18; it was PS2's Shot): a camera of REDcode's own, keyed on its own
+   * lane, that sees the clip from outside. It changes no frame. For the game, it glides out of V's eyes glideIn seconds
+   * before its first key and back into them glideOut seconds after its last (ActionCameraDefaults when not set), and
+   * Apply keeps it in the clip's record as actionCameraOf gives it, for a mod's script to play.
    */
-  | { step: "shot"; keys: ShotKey[] }
+  | { step: "shot"; keys: ShotKey[]; glideIn?: number; glideOut?: number }
   /**
    * PS3's Props lane: an item put in a slot (equip, a TweakDB item, with slot) or taken out of one (unequip, the
    * slot), at a time. It changes no frame; written into the clip as the game's animAnimEvent_WorkspotItem events
@@ -161,6 +163,32 @@ export interface ShotKey {
   target: [number, number, number];
   fov?: number;
 }
+
+/** The Action Camera's glides when the step has none, in seconds: S1's kick in the game (2026-12-18). */
+export const ActionCameraDefaults = { glideIn: 0.2, glideOut: 0.25 };
+
+/** The Action Camera as a mod plays it: the game's axes (X right, Y forward, Z up, metres) from the clip's root at its start. */
+export interface ActionCamera {
+  glideIn: number;
+  glideOut: number;
+  keys: { at: number; position: [number, number, number]; target: [number, number, number]; fov?: number }[];
+}
+
+/**
+ * The Action Camera for the game, from the timeline's steps; undefined with no keys. The view's axes are glTF's (y up,
+ * the clip's front along -z), so the game's (x, y, z) is the view's (x, -z, y).
+ */
+export function actionCameraOf(steps: { step: string }[]): ActionCamera | undefined {
+  const shot = steps.find((s): s is Extract<TimelineStep, { step: "shot" }> => s.step === "shot");
+  if (!shot?.keys?.length) return undefined;
+  const game = (v: [number, number, number]): [number, number, number] => [round(v[0]), round(-v[2]), round(v[1])];
+  return {
+    glideIn: shot.glideIn ?? ActionCameraDefaults.glideIn,
+    glideOut: shot.glideOut ?? ActionCameraDefaults.glideOut,
+    keys: [...shot.keys].sort((a, b) => a.at - b.at).map((k) => ({ at: k.at, position: game(k.position), target: game(k.target), ...(k.fov !== undefined ? { fov: k.fov } : {}) })),
+  };
+}
+const round = (n: number) => Math.round(n * 10000) / 10000 || 0;
 
 export const TimelineSteps = ["anim", "move", "blend", "track", "line", "end", "shot", "prop", "view"] as const;
 export const isTimelineStep = (s: { step: string }): s is TimelineStep => (TimelineSteps as readonly string[]).includes(s.step);

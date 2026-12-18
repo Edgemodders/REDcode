@@ -954,12 +954,15 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     eyeRayGeometry.computeBoundingSphere();
   };
   /**
-   * Each frame in Shot: the camera between the Shot lane's keys at the playhead (eased in and out between two), held
-   * at the first before it and the last after it. With no keys it stays where Orbit left it.
+   * Each frame in the Action Camera view: the camera between the lane's keys at the playhead (eased in and out between
+   * two), held at the first before it and the last after it. On a clip on V's skeleton it is V's own view until the
+   * glide in before the first key, and V's own view again after the glide out past the last, as the game will show it.
+   * With no keys it stays where Orbit left it.
    */
   const shotFrom = new THREE.Vector3();
   const shotTo = new THREE.Vector3();
   const shotB = new THREE.Vector3();
+  const eyeVec = new THREE.Vector3();
   const placeShot = () => {
     const keys = timeline?.shotKeys() ?? [];
     if (!keys.length) return;
@@ -973,7 +976,26 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const u = u0 * u0 * (3 - 2 * u0);
     shotFrom.fromArray(a.position).lerp(shotB.fromArray(b.position), u);
     shotTo.fromArray(a.target).lerp(shotB.fromArray(b.target), u);
-    const fov = (a.fov ?? orbitKept?.fov ?? 45) + ((b.fov ?? orbitKept?.fov ?? 45) - (a.fov ?? orbitKept?.fov ?? 45)) * u;
+    let fov = (a.fov ?? orbitKept?.fov ?? 45) + ((b.fov ?? orbitKept?.fov ?? 45) - (a.fov ?? orbitKept?.fov ?? 45)) * u;
+    // The glides: from V's eyes into the first key, and from the last key back into them.
+    const glides = timeline?.shotGlides();
+    if (glides && eyeAim && eyeTarget) {
+      const first = keys[0].at;
+      const last = keys[keys.length - 1].at;
+      const w0 = t >= first ? 1 : glides.glideIn > 0 ? Math.min(1, Math.max(0, (t - (first - glides.glideIn)) / glides.glideIn)) : 0;
+      const w1 = t <= last ? 1 : glides.glideOut > 0 ? Math.min(1, Math.max(0, 1 - (t - last) / glides.glideOut)) : 0;
+      const w = Math.min(w0, w1);
+      if (w < 1) {
+        if (headBone) headBone.scale.copy(headKeep);
+        animated.updateMatrixWorld(true);
+        eyePose();
+        const s = w * w * (3 - 2 * w);
+        // shotFrom and shotTo hold the keys' camera; the eyes' is eyeFrom and eyeTo.
+        shotFrom.lerpVectors(eyeFrom, eyeVec.copy(shotFrom), s);
+        shotTo.lerpVectors(eyeTo, eyeVec.copy(shotTo), s);
+        fov = eyeFovV() + (fov - eyeFovV()) * s;
+      }
+    }
     const near = orbitKept?.near ?? camera.near;
     if (Math.abs(camera.fov - fov) > 1e-4 || camera.near !== near) {
       camera.fov = fov;
@@ -1101,7 +1123,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const viewPick = el("select", "animview") as HTMLSelectElement;
   viewPick.title =
-    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Shot: a camera of your own, keyed on the timeline's Shot lane (Key Shot in Orbit), for watching only";
+    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Action Camera: a camera of your own, keyed on the timeline's Action Camera lane (Key Camera in Orbit), gliding out of V's eyes and back as the game will show it; Apply keeps it in the clip's record for the game";
   const addViewOption = (value: string, label: string) => {
     const o = el("option", "", label) as HTMLOptionElement;
     o.value = value;
@@ -1151,12 +1173,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     fovBox.hidden = eyeFrame.hidden = to !== "eyes";
     keyShotButton.hidden = !timeline || to !== "orbit";
     timeline?.showShotLane(to === "shot");
-    if (to === "shot" && !timeline?.shotKeys().length) source.say?.("No Shot keys yet: in Orbit, place the view, then Key Shot at each moment", true);
+    if (to === "shot" && !timeline?.shotKeys().length) source.say?.("No Action Camera keys yet: in Orbit, place the view, then Key Camera at each moment", true);
   };
   viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes" | "shot"));
   /** Key Shot (in Orbit, on a clip with a timeline): the camera as it is now, a key on the Shot lane at the playhead. */
-  const keyShotButton = el("button", "", "Key Shot") as HTMLButtonElement;
-  keyShotButton.title = "A key of the Shot camera at the playhead, from the view as it is now (the Shot view moves between the keys; for watching only, never in the clip)";
+  const keyShotButton = el("button", "", "Key Camera") as HTMLButtonElement;
+  keyShotButton.title = "A key of the Action Camera at the playhead, from the view as it is now: the Action Camera view moves between the keys, and Apply keeps the camera in the clip's record for the game";
   keyShotButton.hidden = true;
   keyShotButton.addEventListener("click", () => {
     const r = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 10000) / 10000) as [number, number, number];
@@ -1787,7 +1809,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     source.timelineHere?.();
     container.insertBefore(timeline.box, transport);
     // PS2's Shot: a view of its own, keyed on the timeline's Shot lane by Key Shot in Orbit.
-    addViewOption("shot", "Shot");
+    addViewOption("shot", "Action Camera");
     keyShotButton.hidden = view !== "orbit";
     if (!viewPick.isConnected) bar.append(viewPick, fovBox);
     bar.append(keyShotButton);
