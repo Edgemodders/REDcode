@@ -18,6 +18,10 @@ footer { border-bottom: 0; border-top: 1px solid var(--line); font-size: 12px; m
 .name { color: var(--accent); font-weight: 600; }
 .meta, .dim { color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
 .spacer { flex: 1; }
+/* Every dropdown and box in the editor's theme. :where() weighs nothing, so a panel's own rule always wins, and a new
+   panel that has none is not left with the browser's white ones (the owner, 2026-12-18, the Pair tab). */
+:where(select, textarea, input:not([type]), input[type="text"], input[type="number"], input[type="search"]) { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 2px 6px; font: inherit; font-size: 12px; }
+:where(body.vscode-dark, body.vscode-high-contrast) :where(select, input[type="number"]) { color-scheme: dark; }
 button { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--line); padding: 2px 9px; cursor: pointer; font: inherit; }
 button:hover { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; }
@@ -406,6 +410,7 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animpair .pairperson.self .dim:last-child { margin-left: auto; }
 .animpair > .dim { margin-top: 6px; }
 .animpair button.on { color: var(--accent); border-color: var(--accent); }
+.animpair .pairholds > .label:first-child { margin-top: 14px; }
 .animpair .pairholds select { max-width: 100%; }
 .animpair .pairhold { border-top: 1px solid var(--line); padding: 4px 0 6px; margin-top: 6px; }
 .animpair .pairhold .pairperson { cursor: pointer; }
