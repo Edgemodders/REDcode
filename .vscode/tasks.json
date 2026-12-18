@@ -8,6 +8,19 @@
       "path": "extensions/redcode",
       "problemMatcher": [],
       "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "build edgeanim",
+      "type": "npm",
+      "script": "build",
+      "path": "extensions/edgeanim",
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    },
+    {
+      "label": "build redcode and edgeanim",
+      "dependsOn": ["build redcode", "build edgeanim"],
+      "problemMatcher": []
     }
   ]
 }

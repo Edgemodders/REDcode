@@ -1,0 +1,213 @@
+{
+  "name": "edgeanim",
+  "displayName": "EDGEanim for Cyberpunk 2077",
+  "description": "Make, edit and preview animations for Cyberpunk 2077 mods: the game's own animations on a body in 3D, clips from words or a GLB, a timeline, and two people moving together. Works over REDcode.",
+  "version": "0.1.0",
+  "publisher": "edgemodders",
+  "license": "MIT",
+  "preview": true,
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#0b0d12",
+    "theme": "dark"
+  },
+  "homepage": "https://edgemodders.ai/wiki/redcode/animations.html",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Edgemodders/REDcode",
+    "directory": "extensions/edgeanim"
+  },
+  "bugs": {
+    "url": "https://github.com/Edgemodders/REDcode/issues"
+  },
+  "engines": {
+    "vscode": "^1.70.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "cyberpunk 2077",
+    "animation",
+    "animator",
+    "modding",
+    "redengine"
+  ],
+  "extensionDependencies": [
+    "edgemodders.redcode-cyberpunk"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:edgeanim.desk",
+    "onView:edgeanim.clips",
+    "onCommand:edgeanim.open",
+    "onCommand:edgeanim.openClip",
+    "onCommand:edgeanim.watchGame",
+    "onCommand:edgeanim.fromGlb"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "edgeanim",
+          "title": "EDGEanim",
+          "icon": "images/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "edgeanim": [
+        {
+          "type": "webview",
+          "id": "edgeanim.desk",
+          "name": "Desk"
+        },
+        {
+          "id": "edgeanim.clips",
+          "name": "Project"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "edgeanim.clips",
+        "contents": "The animations you make are kept in a project, and none is open.\n[New Project](command:redcode.newProject)\n[Open Folder](command:vscode.openFolder)",
+        "when": "!edgeanim.project"
+      },
+      {
+        "view": "edgeanim.clips",
+        "contents": "This project has no animations yet. Make the first one on the Desk above.",
+        "when": "edgeanim.project"
+      }
+    ],
+    "commands": [
+      {
+        "command": "edgeanim.open",
+        "title": "New Animation",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.openClip",
+        "title": "Open an Animation...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.watchGame",
+        "title": "Watch a Game Animation...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.fromGlb",
+        "title": "Animation from a GLB File...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.refresh",
+        "title": "Refresh",
+        "category": "EDGEanim",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "edgeanim.edit",
+        "title": "Edit",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.addToLibrary",
+        "title": "Add to Library...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.showInProject",
+        "title": "Show in REDcode's Project View",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.reveal",
+        "title": "Reveal in File Explorer",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.wiki",
+        "title": "Open Animations in the Wiki",
+        "category": "EDGEanim",
+        "icon": "$(question)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "edgeanim.wiki",
+          "when": "view == edgeanim.desk",
+          "group": "navigation"
+        },
+        {
+          "command": "edgeanim.refresh",
+          "when": "view == edgeanim.clips",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "edgeanim.edit",
+          "when": "view == edgeanim.clips && viewItem == clip",
+          "group": "1@1"
+        },
+        {
+          "command": "edgeanim.addToLibrary",
+          "when": "view == edgeanim.clips && viewItem == clip",
+          "group": "2@1"
+        },
+        {
+          "command": "edgeanim.showInProject",
+          "when": "view == edgeanim.clips && viewItem == clip",
+          "group": "3@1"
+        },
+        {
+          "command": "edgeanim.reveal",
+          "when": "view == edgeanim.clips && viewItem == clip",
+          "group": "3@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "edgeanim.openClip",
+          "when": "edgeanim.project"
+        },
+        {
+          "command": "edgeanim.edit",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.addToLibrary",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.showInProject",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.reveal",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.refresh",
+          "when": "false"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "node esbuild.mjs",
+    "build": "node esbuild.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/unit.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "1.70.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9.3"
+  }
+}

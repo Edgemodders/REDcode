@@ -4,7 +4,7 @@ title: EDGEanim, an extension of its own
 
 # EDGEanim, an extension of its own
 
-Draft 2, 2026-12-16, for the owner to read. Nothing here is built. Work starts after REDcode 0.10.19 is out.
+Draft 2 of 2026-12-16, agreed by the owner on 2026-12-18 with all five recommendations, and moved ahead of the pair mode's last stage: another modder had not known that REDcode has an animation tool at all. **E1 is built** (2026-12-18), its test not run.
 
 **The proposal:** a small VS Code extension, EDGEanim, with its own icon, Desk, Project, Library and Game Animations views, and store page. The animation editor stays in REDcode, unchanged. EDGEanim's views start the work and open that editor.
 
@@ -138,6 +138,19 @@ EDGEkit builds in the EDGE extensions, so it needs a request to include this one
 | **E1** | The extension with Desk and Project, and REDcode's event for the open clip | Icon, describe, Make, edit; and made clips one click away |
 | **E2** | Library and Game Animations, and REDcode's two new calls | Every way to start: words, a GLB, the Library, the game |
 | **E3** | Store page, icon, README, changelog, release choice, wiki pages, the EDGEkit request, the dashboard | EDGEanim on the stores |
+
+### E1 as built (2026-12-18)
+
+| Part | As built |
+|---|---|
+| REDcode | **Nothing was added to it.** EDGEanim follows the tab in front and the clips' own records, so the event in the plan is not needed, and it works with REDcode 0.10.16 and later, the released 0.10.19 among them |
+| **Desk** | As planned: Describe it, For, Length, More, and Make with its price on it. Without a project or a key it shows the button that fixes that in place of Make. A refused key and an older REDcode have their own words |
+| Start free | **From a GLB File**, and **Watch the Game's**: six of the game's animations to pick from, or Game Assets for the rest. Making a clip from one is E2 |
+| **On the Desk** | Edit, Pack and Play, Add to Library, Guide. Edit in Blender stays in the editor's Edit tab |
+| **Project** | Every made clip, the last changed first, an exit clip under its clip, the two of a pair named, and a dot on one with changes not applied |
+| Commands | EDGEanim: New Animation, Open an Animation, Watch a Game Animation, Animation from a GLB File. They show in the command palette for anyone who types "animation" |
+
+`npm run edgeanim:package` writes `dist/edgeanim-<version>.vsix`. The launch config **Run REDcode and EDGEanim** runs both from the checkout.
 
 REDcode keeps working as it does today after every stage. E1 and E2 are about two hours of this session's time, an estimate. The tests come on top.
 

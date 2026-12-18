@@ -22,6 +22,17 @@
       "preLaunchTask": "build redcode"
     },
     {
+      "name": "Run REDcode and EDGEanim",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/redcode",
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/edgeanim"
+      ],
+      "outFiles": ["${workspaceFolder}/extensions/redcode/dist/**/*.js", "${workspaceFolder}/extensions/edgeanim/dist/**/*.js"],
+      "preLaunchTask": "build redcode and edgeanim"
+    },
+    {
       "name": "Run REDcode with Opens Test (no other extensions)",
       "type": "extensionHost",
       "request": "launch",

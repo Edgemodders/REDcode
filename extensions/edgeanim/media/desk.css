@@ -1,0 +1,38 @@
+/* EDGEanim's Desk, in VS Code's theme. */
+:root { --line: var(--vscode-panel-border, rgba(128, 128, 128, .35)); --dim: var(--vscode-descriptionForeground); }
+body { margin: 0; padding: 8px 12px 16px; color: var(--vscode-foreground); font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+h2 { margin: 14px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--vscode-sideBarSectionHeader-foreground, var(--dim)); }
+h2:first-child { margin-top: 2px; }
+p { margin: 0 0 8px; line-height: 1.45; }
+.dim { color: var(--dim); }
+label { display: block; margin: 0 0 8px; }
+label > span { display: block; margin-bottom: 3px; color: var(--dim); }
+textarea, select, input[type="text"] { box-sizing: border-box; width: 100%; padding: 4px 6px; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--vscode-input-border, var(--line)); }
+select { color: var(--vscode-dropdown-foreground, var(--vscode-input-foreground)); background: var(--vscode-dropdown-background, var(--vscode-input-background)); border-color: var(--vscode-dropdown-border, var(--line)); }
+textarea { resize: vertical; min-height: 64px; line-height: 1.4; }
+textarea:focus, select:focus, input:focus, button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+button { box-sizing: border-box; width: 100%; padding: 5px 10px; margin: 0 0 6px; font: inherit; cursor: pointer; color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); border: 1px solid var(--vscode-button-border, transparent); }
+button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+button.main { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+button.main:hover { background: var(--vscode-button-hoverBackground); }
+button:disabled { opacity: .5; cursor: default; }
+button.link { width: auto; padding: 0; margin: 0; color: var(--vscode-textLink-foreground); background: none; border: 0; text-align: left; }
+button.link:hover { text-decoration: underline; background: none; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pair button { margin-bottom: 0; }
+.pair + .pair { margin-top: 6px; }
+details { margin: 0 0 8px; }
+summary { cursor: pointer; color: var(--dim); margin-bottom: 6px; }
+.check { display: flex; gap: 6px; align-items: center; }
+.check input { margin: 0; accent-color: var(--vscode-button-background); }
+.check span { display: inline; margin: 0; color: inherit; }
+.notice { padding: 8px 10px; margin: 0 0 10px; border: 1px solid var(--line); border-left: 3px solid var(--vscode-focusBorder); }
+.notice p:last-of-type { margin-bottom: 8px; }
+.notice button:last-child { margin-bottom: 0; }
+.clip { padding: 8px 10px; border: 1px solid var(--line); }
+.clip .name { font-weight: 600; overflow-wrap: anywhere; }
+.clip .words { font-style: italic; }
+.clip .warn { color: var(--vscode-editorWarning-foreground); }
+.clip div + .pair { margin-top: 8px; }
+.spin { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -1px; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

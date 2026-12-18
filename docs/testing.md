@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | Not run | Built 2026-12-18 |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
@@ -3983,6 +3984,24 @@ Checked: the script compiles with the other mods' scripts; every workspot has it
 | 2026-12-18, the owner | **P7-1: not an answer.** "I didn't see V's hand on her shoulder and the camera was also so close I couldn't see what was happening below her shoulders." Two faults of the test: 0.36 m was nose to nose, and the script ended after one frame, before it sent the hold (read from the running game through REDnode: one frame watched, the hold never sent). Both fixed: the two stand 0.6 m apart with V's shoulders forward, the point is measured from the slot and not asked of the position provider, and the watch goes on whatever a measurement does. Retests P7-R1 to P7-R3 |
 | 2026-12-18, the owner | **P7-R1: not an answer again.** "I didn't see V's hand in the view" (both shoulders were in it). The watch ended after one frame once more, and the first reason given for it was wrong: a `DelayCallbackNextFrame` asked for from inside another one is lost, as the kick test had already shown. Every look is now asked for at the start, as there. Added: the = key, the same hold with no animation. Retests P7-R4 to P7-R7 |
 | 2026-12-18, the owner | **P7-R4 to P7-R7: it works.** "P7-R4 I saw V's right arm move by looking down in first person, but I couldn't tell where it moved to. P7-R5-P7-R7 all worked fine. V's hand was more on the neck of the NPC rather than the shoulder, but it was close." The handshake was "a little worse": V's hand "was not parallel to the NPCs hand the entire time and clipped through their arm". So the game's arm IK runs inside a paired animation, in first person, on V and on an NPC, and on both at once, and the hand follows a point that moves. Still open: the shoulder's offset (the hand sat nearer the neck), and the palm's direction, which was left free here. The script's numbers do not say how close: for the handshake it read 18.1 cm before and 17.7 cm while held, though the hand was seen to move, so a slot probably gives the arm as it was before the IK (not confirmed) |
+
+## EDGEanim's own extension (E1)
+
+For [EDGEanim, an extension of its own](design/edgeanim-extension.html#e1-as-built-2026-12-18): the icon, the Desk and the Project view over REDcode's animation editor. Built 2026-12-18. Checked: `extensions/edgeanim` unit checks (10), the type check, the Desk's states in Chrome, and the built extension run outside VS Code with a stand-in for it and for REDcode's API on a copy of PairGame (it lists the clips, follows the open tab, passes what Make asks, and names an older REDcode). Not checked: VS Code itself.
+
+**Before:** In VS Code with REDcode 0.10.19 or later installed, run **Extensions: Install from VSIX...** (Ctrl+Shift+P) and pick E:\Modding\Cyberpunk 2077\REDcode\dist\edgeanim-0.1.0.vsix. Then open the folder C:\Users\VYRAL\Documents\PairGame. The game is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| E1-1 | Look at the activity bar, the column of icons on the left | A new icon: a small figure waving between two corner brackets. Its tooltip says EDGEanim. **Look:** Does the icon say animation to you, beside REDcode's? |
+| E1-2 | Click it | Two views. **Desk** has Describe it, For, Length and a yellow button, Make with its price (or Add Key when no key is saved). **Project** below lists five animations, stand_v and stand_woman each named with the other. **Look:** Would someone new know what to do first? |
+| E1-3 | In Project, click stand_v | It opens in the animation editor, and shows under On the Desk with Edit, Pack and Play, Add to Library and Guide |
+| E1-4 | On the Desk press **Watch the Game's** and pick V dances | V dances on a body in 3D, in the animation editor |
+| E1-5 | Only if you want to spend about $0.50 of your own credit: describe a movement, pick who it is for and press **Make** | The button counts the seconds. In about a minute the animation opens in the editor and shows on the Desk and at the top of Project |
+
+| Run | Result |
+|---|---|
+| | Not run |
 
 ## Make for Game and Hold Together (PM2, PM3)
 
