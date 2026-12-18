@@ -4,7 +4,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { addClip, asBridge, checkSteps, clipAsShown, holdProblem, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairPlace } from "../../../packages/anim-core/src/index";
+import { addClip, asBridge, checkSteps, clipAsShown, holdProblem, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, stepsDiffer, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairPlace } from "../../../packages/anim-core/src/index";
 import type { MakeDeps } from "./animMake";
 import type { AnimationState } from "./cr2wEditor";
 import { ProjectFolders } from "./project";
@@ -156,7 +156,7 @@ export function animPairs(host: PairHost): PairApi {
       const p = project();
       const now = madeClips(p).find((c) => c.id === other.id) ?? other;
       const shown = await clipAsShown(asBridge(host.deps.bridge()), p, now.name, { cacheDir: host.deps.cacheDir, set: now.set });
-      return { glb: shown.glb, rig: now.anim.rig, name: now.name, steps: ((shown.draft ? now.draft : now.edits) ?? []) as EditStep[], draft: shown.draft };
+      return { glb: shown.glb, rig: now.anim.rig, name: now.name, steps: ((shown.draft ? now.draft : now.edits) ?? []) as EditStep[], draft: stepsDiffer(now.draft, now.edits, now.anim.seconds) };
     },
     change: (file, next) => {
       const { pair, person } = mine(file);
@@ -187,7 +187,7 @@ export function animPairs(host: PairHost): PairApi {
       const p = project();
       for (const c of pair.clips) if (c) host.settle(fileOf(c));
       // The files take the clips as applied, so a change left waiting would quietly be missing from them.
-      const waiting = madeClips(p).filter((c) => pair.clips.some((x) => x?.id === c.id) && Array.isArray(c.draft) && JSON.stringify(c.draft) !== JSON.stringify(c.edits ?? []));
+      const waiting = madeClips(p).filter((c) => pair.clips.some((x) => x?.id === c.id) && stepsDiffer(c.draft, c.edits, c.anim.seconds));
       if (waiting.length) throw new Error(`${waiting.map((c) => c.name).join(" and ")} ${waiting.length > 1 ? "have" : "has"} changes not applied yet: Apply or Revert them first`);
       const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${pair.name} for the game` }, () => makePairForGame(asBridge(host.deps.bridge()), p, pair, { cacheDir: host.deps.cacheDir }));
       host.deps.log.appendLine(`Pair: ${pair.name} made for the game: ${r.files.join(", ")}${r.notes.length ? ` (${r.notes.join(" ")})` : ""}`);

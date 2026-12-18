@@ -46,6 +46,21 @@ export function unknownSteps(steps: unknown): string[] {
   return [...new Set(names.filter((x) => !EditStepNames.includes(x)))];
 }
 
+/**
+ * Whether unapplied steps ask for anything the applied ones do not. The timeline writes the clip as made as a block of
+ * its own once it is touched, so an Undo back to a clip with no steps leaves that one block: the same clip, no change.
+ */
+export function stepsDiffer(draft: unknown, applied: unknown, seconds: number): boolean {
+  const plain = (x: unknown): EditStep[] => {
+    const list = (Array.isArray(x) ? x : []) as EditStep[];
+    const only = list.length === 1 ? (list[0] as Record<string, unknown>) : undefined;
+    const extra = only && Object.keys(only).some((k) => !["step", "track", "start", "length", "clip", "from"].includes(k));
+    if (only?.step !== "anim" || extra || (only.clip ?? "base") !== "base" || only.start !== 0 || ((only.from as number) ?? 0) !== 0) return list;
+    return only.length === undefined || Math.abs((only.length as number) - seconds) < 0.02 ? [] : list;
+  };
+  return Array.isArray(draft) && JSON.stringify(plain(draft)) !== JSON.stringify(plain(applied));
+}
+
 /** Thrown for a clip whose steps this version cannot read: a newer REDcode made or edited it. */
 export class ClipTooNewError extends Error {
   constructor(

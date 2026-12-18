@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimationState, AnimMaker } from "./cr2wEditor";
 import { animPairs } from "./animPairs";
@@ -295,7 +295,8 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     const dir = host.projectDir();
     if (!m || !dir) return;
     try {
-      saveDraft(projectAt(dir), m.name, steps, m.set);
+      // Back to what is applied (an Undo): nothing waits.
+      saveDraft(projectAt(dir), m.name, steps && stepsDiffer(steps, m.edits, m.anim.seconds) ? steps : null, m.set);
       tellPartner(file);
     } catch (e) {
       host.deps.log.appendLine(`Animation Editor: ${m.name}'s unapplied steps were not kept: ${e instanceof Error ? e.message : String(e)}`);
@@ -490,7 +491,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       // A change on its way into the record is written first, so the check below sees it.
       settle(file);
       const m = madeOf(file)!;
-      if (Array.isArray(m.draft) && JSON.stringify(m.draft) !== JSON.stringify(m.edits ?? [])) throw new Error(`${m.name} has changes not applied yet: Apply or Revert them first (the exit plays the clip as applied)`);
+      if (stepsDiffer(m.draft, m.edits, m.anim.seconds)) throw new Error(`${m.name} has changes not applied yet: Apply or Revert them first (the exit plays the clip as applied)`);
       return makeExit(m);
     },
   };

@@ -35,6 +35,13 @@ const apply = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[r + 4] * y + m
   check(core.turnOf(-180) === 180 && core.turnOf(540) === 180 && core.turnOf(-90) === -90, "turns are kept between -180 and 180");
 }
 
+// A draft that says nothing new is no change.
+{
+  const base = { step: "anim", track: 0, start: 0, length: 7, clip: "base" };
+  check(!core.stepsDiffer([base], undefined, 7) && !core.stepsDiffer([base], [], 7) && !core.stepsDiffer(undefined, [], 7) && !core.stepsDiffer([base], [base], 7), "the clip as made as one block is no change");
+  check(core.stepsDiffer([{ ...base, length: 5 }], [], 7) && core.stepsDiffer([{ ...base, loop: true }], [], 7) && core.stepsDiffer([{ step: "trim", to: 3 }], [], 7) && core.stepsDiffer([], [{ step: "trim", to: 3 }], 7), "a cut, a loop, a step added or taken out is one");
+}
+
 // 2. The records, in a throwaway project with two made clips' records.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anim-core-pair-"));
 try {
