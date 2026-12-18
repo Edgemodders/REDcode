@@ -4,7 +4,7 @@ title: The pair mode
 
 # The pair mode in EDGEanim
 
-Agreed with the owner on 2026-12-18, with all four recommendations. PM1 is built (2026-12-18), its hand test not run. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
+Agreed with the owner on 2026-12-18, with all four recommendations. PM1 and PM2 are built (2026-12-18), their hand tests not run. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
 
 **The goal:** a modder makes two people move together (a throw, a counter, a handshake) in REDcode's animation view, presses one button, and gets files a native mod can play.
 
@@ -121,6 +121,24 @@ Each stage ends with a test in the game.
 | What is saved | `source/raw/<mod>/pairs/<pair>.pair.json`: the two clips by id, the leader first, and the place. **Take Apart** deletes only that file |
 
 The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half in `src/animPairs.ts`, the tab in `webview/animPair.ts`. Checked in Chrome with the game test's handshake as two made clips: at 0.93 m ahead and 0.28 m to the side the hands meet as they did in the game.
+
+### PM2 as built (2026-12-18)
+
+**Make for Game** is a button in the Pair tab. It takes both clips as applied, and refuses while either has changes not applied. Everything goes into the project, and then **Pack and Install** is offered.
+
+| File | What it is |
+|---|---|
+| `source/archive/<mod>/pairs/<pair>/v.anims`, `other.anims` | The two clips, both under the pair's name, since the game starts them by one name |
+| `v.workspot`, `other.workspot` in the same folder | Made from the game's own finisher workspots, with the pair's place and the loading handles made again and read back |
+| `source/archive/<mod>/pairs/<mod>.es` | The mod's list, one entry for each pair made |
+| `source/resources/r6/scripts/<Mod>/<Mod>Pairs.reds` | The script. One call, `<Mod>PairSystem.Get(game).Play(n"<pair>", target)`, answers with nothing when it started, else why not. It holds the files in memory, and checks the other person's build and sex |
+| `<Mod>PairsTry.reds` beside it | A trial key: look at someone and press / to play the pair made last. Once deleted, it is not made again |
+
+- V as a man and V as a woman both work from one clip, as their skeletons share their bones. The other person is the one body the pair was made for, until PM4.
+- It warns when V's clip does not end on the pose it began in, and when the two clips differ by more than half a second.
+- One of the two has to be V, as the game plays such a pair from V's side.
+- The tab says when a clip or the place changed since the files were made. **Take Apart** takes the pair's game files out too.
+- Not in the script yet: contact marks and the Action Camera (PM4), and the live hand correction, which waits on P7.
 
 ## Not in it
 

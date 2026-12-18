@@ -1,0 +1,85 @@
+// Make for Game (REDcode's pair mode, PM2) against the game, in a throwaway project: what it writes and what it refuses.
+//   npm run build && node scripts/check-pair-game.mjs <REDbridge.exe> <game folder> [folder to keep the project in]
+import { createRequire } from "node:module";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import * as core from "../dist/index.mjs";
+
+const [exe, game, keep] = process.argv.slice(2);
+if (!exe || !game) throw new Error("Give REDbridge.exe and the game folder");
+let failed = 0;
+const check = (ok, what) => {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failed++;
+};
+const text = (x) => (typeof x === "string" ? x : (x?.$value ?? x?.DepotPath?.$value));
+const { BridgeClient } = createRequire(new URL("../../../extensions/redcode/package.json", import.meta.url))("./dist/bridgeClient.js");
+const client = new BridgeClient({ exe, gamePath: game });
+client.start();
+const dir = keep ?? fs.mkdtempSync(path.join(os.tmpdir(), "anim-core-pair-game-"));
+try {
+  const bridge = core.asBridge(client);
+  const cacheDir = path.join(os.tmpdir(), "anim-core-check-pair");
+  const project = core.ensureProject(dir, "Pair Game Check");
+  const json = async (p) => JSON.parse((await client.request("cr2w.fileToJson", { file: path.join(project.archiveDir, ...p.split("\\")) })).json).Data.RootChunk;
+  const stand = async (rig, name, seconds) => {
+    const s = await core.standingGlb(bridge, cacheDir, core.Rigs[rig], seconds, name);
+    await core.addClip(bridge, project, core.Rigs[rig], name, s.glb, { seconds: s.seconds });
+    return core.madeClips(project).find((c) => c.name === name);
+  };
+  const v = await stand("player_woman", "throw_v", 2);
+  const man = await stand("man_base", "throw_man", 2);
+  const woman = await stand("woman_base", "hug_woman", 3);
+
+  const pair = core.newPair(project, "throw", v, man, { right: 0.28, forward: 0.93, up: 0, turn: 170 });
+  const r = await core.makePairForGame(bridge, project, pair);
+  check(r.notes.length === 0, `nothing to warn about on two still clips (${r.notes.join(" ") || "none"})`);
+  const base = "pair_game_check\\pairs";
+  check(r.files.length === 7 && r.files.every((f) => fs.existsSync(path.join(dir, f))), `seven files: ${r.files.map((f) => path.basename(f)).join(", ")}`);
+  for (const who of ["v", "other"]) {
+    const names = (await json(`${base}\\throw\\${who}.anims`)).animations.map((e) => text(e.Data.animation.Data.name));
+    check(names.includes("throw") && !names.includes("throw_v") && !names.includes("throw_man"), `${who}.anims plays under the pair's name (${names.join(", ")})`);
+    const tree = (await json(`${base}\\throw\\${who}.workspot`)).workspotTree.Data;
+    const own = tree.finalAnimsets.filter((s) => [...s.animations.gameplay, ...s.animations.cinematics].some((e) => text(e.animSet) === `${base}\\throw\\${who}.anims`)).map((s) => text(s.rig).split("\\").pop());
+    check(own.join() === (who === "v" ? "player_man_skeleton.rig,player_woman_skeleton.rig" : "man_base.rig"), `${who}.workspot has the clip for ${own.join(" and ")}`);
+    check(!JSON.stringify(tree).includes("fist_finisher"), `${who}.workspot keeps nothing of the fist finisher's clips`);
+    const at = JSON.stringify(tree).match(/"syncOffset":(\{.*?\}\})/g) ?? [];
+    check(at.length > 0 && JSON.stringify(tree).includes('"X":0.28') && JSON.stringify(tree).includes('"Y":0.93'), `${who}.workspot has the pair's place`);
+  }
+  let list = await json(`${base}\\pair_game_check.es`);
+  check(list.effects.map((e) => text(e.tag)).join() === "throw", "the list holds the pair");
+
+  // A second pair, the woman leading: the list keeps both, and the place is turned to V's side.
+  const v2 = await stand("player_man", "hug_v", 2);
+  const second = core.savePair(project, core.swapLead(core.newPair(project, "hug", v2, woman, { right: 0, forward: 0.5, up: 0, turn: 180 })));
+  const r2 = await core.makePairForGame(bridge, project, { ...second, file: core.pairsOf(project).find((p) => p.name === "hug").file });
+  check(/differ by 1\.0 s/.test(r2.notes.join()), `two lengths are told (${r2.notes.join(" ")})`);
+  list = await json(`${base}\\pair_game_check.es`);
+  check(list.effects.map((e) => text(e.tag)).sort().join() === "hug,throw", "the list holds both pairs");
+  const ids = [...JSON.stringify(list).matchAll(/"HandleId":"(\d+)"/g)].map((m) => m[1]);
+  check(new Set(ids).size === ids.length, `no two entries share a handle (${ids.length})`);
+  const script = fs.readFileSync(path.join(dir, r2.script), "utf8");
+  check(/n"hug"\) \{\s+return [^\n]+n"Female"/.test(script) && /n"throw"\) \{\s+return [^\n]+n"Male"/.test(script), "the script knows whose body each pair is for");
+
+  // What it refuses, and taking a pair out.
+  const two = core.newPair(project, "both_v", v, v2);
+  let why = "";
+  try { await core.makePairForGame(bridge, project, two); } catch (e) { why = e.message; }
+  check(/both clips are V's/.test(why), `two Vs are refused (${why})`);
+  why = "";
+  try { await core.makePairForGame(bridge, project, core.newPair(project, "no_v", man, woman)); } catch (e) { why = e.message; }
+  check(/neither of the two is V/.test(why), `no V is refused (${why})`);
+  const trial = path.join(dir, r.files.find((f) => f.endsWith("Try.reds")));
+  fs.rmSync(trial);
+  core.removePair(core.pairsOf(project).find((p) => p.name === "hug"));
+  await core.removePairForGame(bridge, project, "hug");
+  list = await json(`${base}\\pair_game_check.es`);
+  check(list.effects.length === 1 && !fs.existsSync(path.join(project.archiveDir, "pair_game_check", "pairs", "hug")), "a pair taken out leaves the list and its folder");
+  check(!fs.existsSync(trial), "a trial key the modder deleted stays gone");
+} finally {
+  client.stop();
+  if (!keep) fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log(failed ? `${failed} failed` : "all passed");
+process.exit(failed ? 1 : 0);

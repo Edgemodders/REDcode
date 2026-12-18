@@ -4,7 +4,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { addClip, asBridge, checkSteps, clipAsShown, isPlayerRig, madeClips, newPair, pairOf, projectAt, recordOf, removePair, rigFor, Rigs, savePair, slug, standingGlb, swapLead, type EditStep, type FoundPair, type MadeClip, type PairPlace } from "../../../packages/anim-core/src/index";
+import { addClip, asBridge, checkSteps, clipAsShown, isPlayerRig, madeClips, makePairForGame, newPair, pairOf, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, swapLead, type EditStep, type FoundPair, type MadeClip, type PairPlace } from "../../../packages/anim-core/src/index";
 import type { MakeDeps } from "./animMake";
 import type { AnimationState } from "./cr2wEditor";
 import { ProjectFolders } from "./project";
@@ -18,6 +18,8 @@ export interface PairInfo {
   people: { name: string; rig: string; who: string; seconds: number; gone: boolean }[];
   /** Where the second stands from the leader, in the game's axes. */
   place: PairPlace;
+  /** Made for the game: "current", or "changed" when a clip or the place is newer than the files. */
+  game?: "current" | "changed";
 }
 
 /** The other person of a pair, for the view: the clip as its modder sees it now, and its steps for the timeline. */
@@ -40,6 +42,8 @@ export interface PairApi {
   lead(file: string): PairInfo;
   /** The other person's clip in its own tab, from the same camera and moment. */
   open(file: string, state?: AnimationState): Promise<void>;
+  /** Make for Game (PM2): the pair's files, the mod's list and its script; what to do next is offered. */
+  game(file: string): Promise<PairInfo>;
   /** Takes the pair apart, on the modder's word; both clips stay. False when cancelled. */
   remove(file: string): Promise<boolean>;
 }
@@ -80,6 +84,7 @@ export function animPairs(host: PairHost): PairApi {
       return { name: c?.name ?? p.clip, rig, who: rigFor(rig)?.label ?? rig.split("\\").pop() ?? rig, seconds: c?.anim.seconds ?? 0, gone: !c };
     }),
     place: pair.place,
+    ...(pair.game ? { game: JSON.stringify(pair.game.place) !== JSON.stringify(pair.place) || pair.clips.some((c) => (c?.edited ?? c?.made ?? "") > pair.game!.made) ? "changed" as const : "current" as const } : {}),
   });
   const info = (file: string): PairInfo | null => {
     const clip = host.madeOf(file);
@@ -166,11 +171,31 @@ export function animPairs(host: PairHost): PairApi {
       if (!other) throw new Error(`${pair.people[1 - person].clip} is not in the project any more`);
       await host.open(fileOf(other), other.name, state ? { ...state, clip: other.name } : undefined);
     },
+    game: async (file) => {
+      const { pair, person } = mine(file);
+      const p = project();
+      for (const c of pair.clips) if (c) host.settle(fileOf(c));
+      // The files take the clips as applied, so a change left waiting would quietly be missing from them.
+      const waiting = madeClips(p).filter((c) => pair.clips.some((x) => x?.id === c.id) && Array.isArray(c.draft) && JSON.stringify(c.draft) !== JSON.stringify(c.edits ?? []));
+      if (waiting.length) throw new Error(`${waiting.map((c) => c.name).join(" and ")} ${waiting.length > 1 ? "have" : "has"} changes not applied yet: Apply or Revert them first`);
+      const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${pair.name} for the game` }, () => makePairForGame(asBridge(host.deps.bridge()), p, pair));
+      host.deps.log.appendLine(`Pair: ${pair.name} made for the game: ${r.files.join(", ")}${r.notes.length ? ` (${r.notes.join(" ")})` : ""}`);
+      host.deps.refresh();
+      const script = path.join(p.dir, r.script);
+      const say = r.notes.length ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
+      void say(`Made ${pair.name} for the game, with a script that plays it (it needs Codeware). ${r.notes.join(" ")}`.trim(), "Pack and Install", "Open Script").then(async (go) => {
+        if (go === "Pack and Install") await vscode.commands.executeCommand("redcode.packAndInstall");
+        else if (go === "Open Script") await vscode.window.showTextDocument(vscode.Uri.file(script));
+      });
+      const now = pairOf(p, pair.clips[person]!, pair.id);
+      return infoOf(now?.pair ?? pair, person);
+    },
     remove: async (file) => {
       const { pair } = mine(file);
-      const go = await vscode.window.showWarningMessage(`Take the pair ${pair.name} apart?`, { modal: true, detail: `Both clips stay in the project. Where they stand from each other (${path.basename(pair.file)}) is deleted.` }, "Take Apart");
+      const go = await vscode.window.showWarningMessage(`Take the pair ${pair.name} apart?`, { modal: true, detail: `Both clips stay in the project. Where they stand from each other (${path.basename(pair.file)}) is deleted${pair.game ? ", and so are its files for the game" : ""}.` }, "Take Apart");
       if (go !== "Take Apart") return false;
       removePair(pair);
+      if (pair.game) await removePairForGame(asBridge(host.deps.bridge()), project(), pair.name);
       host.deps.refresh();
       tell(pair);
       return true;

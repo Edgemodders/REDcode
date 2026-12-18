@@ -635,6 +635,7 @@
               place: (place) => request("animsPair", { act: "place", place }),
               lead: () => request("animsPair", { act: "lead" }),
               open: (state) => request("animsPair", { act: "open", state }),
+              game: () => request("animsPair", { act: "game" }, false),
               remove: () => request("animsPair", { act: "remove" }, false),
             }
           : undefined,

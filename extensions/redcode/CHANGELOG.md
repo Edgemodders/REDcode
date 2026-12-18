@@ -6,7 +6,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 - The Action Camera: the animation view's Shot lane is now a camera for the game. It glides out of V's eyes before its first key and back after its last, with the glide times set in the timeline's bar, and the Action Camera view plays it as the game will. Apply keeps it in the clip's record, in the game's axes, for a mod's script to play.
-- Two people in the animation view: on a made clip, the new **Pair** tab's Add a Person puts a second person beside the first, standing still with a new clip to edit or with another made clip of the project. Both play on one clock, and their tracks show together on the timeline. Drag them into place over the floor, turn them, or type the distance, side and facing. The pair is kept in the project, beside its two clips.
+- Two people in the animation view: on a made clip, the new **Pair** tab's Add a Person puts a second person beside the first, standing still with a new clip to edit or with another made clip of the project. Both play on one clock, and their tracks show together on the timeline. Drag them into place over the floor, turn them, or type the distance, side and facing. The pair is kept in the project, beside its two clips. **Make for Game** writes it as files a mod plays, with a script that starts it with one call; nothing of the game is replaced, and playing it needs Codeware.
 
 ## 0.10.19 (2026-12-17)
 

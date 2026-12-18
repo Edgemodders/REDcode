@@ -18,6 +18,8 @@ export interface PairInfo {
   me: 0 | 1;
   people: { name: string; rig: string; who: string; seconds: number; gone: boolean }[];
   place: PairPlace;
+  /** Made for the game, and whether a clip or the place changed since. */
+  game?: "current" | "changed";
 }
 
 export interface PairPerson {
@@ -40,6 +42,8 @@ export interface PairSource {
   place(place: PairPlace): Promise<PairInfo>;
   lead(): Promise<PairInfo>;
   open(state: AnimsViewState): Promise<unknown>;
+  /** Make for Game (PM2): files a native mod plays. */
+  game(): Promise<PairInfo>;
   remove(): Promise<boolean>;
 }
 
@@ -271,6 +275,14 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     );
     for (const b of [swap, apart]) b.disabled = !!busy;
     out.push(row(swap, apart));
+    const game = button("Make for Game", "Make for Game: writes this pair into the project as files a mod plays in the game, and a script with the call. Nothing of the game is replaced. The clips go in as applied", () =>
+      void doing("Making…", async () => {
+        pair = await api.game();
+      }),
+    );
+    game.disabled = !person || !!busy;
+    const made = el("span", "dim", pair.game === "changed" ? "Changed since it was made" : pair.game ? "Made" : "");
+    out.push(el("div", "label", "Game"), row(game, made));
     if (busy) out.push(el("div", "dim", busy));
     box.replaceChildren(...out);
     fill();

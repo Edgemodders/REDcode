@@ -1,0 +1,388 @@
+// Make for Game (REDcode's docs/design/pair-mode.md, PM2): a pair as files a native mod plays, with nothing of the
+// game's replaced. Under source\archive\<mod>\pairs\: for each pair a folder with the two people's clips (under one name,
+// the pair's) and their two workspots, and one list of the mod's pairs, <mod>.es. Under source\resources\r6\scripts\: a
+// script with one call that plays a pair, and another that tries it out with a key.
+//
+// The workspots and the list are made from the game's own fist finisher, read from the modder's game as they are made.
+// What the game asks of them was found in the game (docs/design/paired-animations.md, P3 and P6, 2026-12-18).
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { framesOf } from "./edit";
+import { isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project } from "./game";
+import { readGlb } from "./glb";
+import { pairsOf, savePair, type FoundPair } from "./pair";
+import { inversePlace, type PairPlace } from "./pairData";
+import { qconj, qmul, skeletonOf, sub, len, worldAt } from "./pose";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const BS = "\\";
+const PlayerWorkspot = ["base", "gameplay", "workspots", "finisher", "player_finisher.workspot"].join(BS);
+const OtherWorkspot = ["base", "gameplay", "workspots", "finisher", "npc_finisher.workspot"].join(BS);
+const GameList = ["base", "gameplay", "strike", "finisher.es"].join(BS);
+/** The game's entries each name an effector (the knockout) to run on the other person; this one only starts a short cooldown. */
+const Harmless = "Effectors.HitReactionTBHCooldown";
+
+const cname = (value: string) => ({ $type: "CName", $storage: "string", $value: value });
+const ref = (value: string, Flags = "Default") => ({ DepotPath: { $type: "ResourcePath", $storage: "string", $value: value }, Flags });
+const text = (x: any): string => (typeof x === "string" ? x : (x?.$value ?? x?.DepotPath?.$value ?? ""));
+const copyOf = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+function fnv64(s: string): string {
+  let h = 0xcbf29ce484222325n;
+  for (const b of Buffer.from(s)) h = BigInt.asUintN(64, (h ^ BigInt(b)) * 0x100000001b3n);
+  return h.toString();
+}
+
+export interface PairGameReport {
+  /** Every file written, relative to the project's folder. */
+  files: string[];
+  /** The script with the call, relative to the project's folder. */
+  script: string;
+  /** What to know before playing it, in plain words: none when all is well. */
+  notes: string[];
+}
+
+/** How far a clip's last pose is from its first: V's view jumps by it at the end, as a paired animation has no blend out. */
+export function endJump(glb: Buffer): { cm: number; degrees: number } {
+  const f = framesOf(readGlb(glb));
+  const sk = skeletonOf(readGlb(glb).json.nodes);
+  const a = worldAt(f, sk, 0);
+  const b = worldAt(f, sk, f.count - 1);
+  let cm = 0;
+  let degrees = 0;
+  for (const bone of ["Head", "Hips", "LeftHand", "RightHand"]) {
+    const [pa, pb, ra, rb] = [a.p.get(bone), b.p.get(bone), a.r.get(bone), b.r.get(bone)];
+    if (!pa || !pb || !ra || !rb) continue;
+    cm = Math.max(cm, len(sub(pa, pb)) * 100);
+    degrees = Math.max(degrees, (2 * Math.acos(Math.min(1, Math.abs(qmul(rb, qconj(ra))[3]))) * 180) / Math.PI);
+  }
+  return { cm, degrees };
+}
+
+/** A pair's place as a workspot keeps it: from V's root, in the game's axes. */
+const offsetOf = (p: PairPlace) => {
+  const a = (p.turn * Math.PI) / 360;
+  return {
+    $type: "Transform",
+    orientation: { $type: "Quaternion", i: 0, j: 0, k: Math.round(Math.sin(a) * 1e6) / 1e6 || 0, r: Math.round(Math.cos(a) * 1e6) / 1e6 || 0 },
+    position: { $type: "Vector4", W: 0, X: p.right, Y: p.forward, Z: p.up },
+  };
+};
+
+/** Where a project's pairs go for the game. */
+export function pairGamePaths(project: Project): { folder: string; list: string; scripts: string; name: string } {
+  const mod = slug(project.name, "mod");
+  const words = project.name.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, " ").trim().split(/\s+/);
+  const joined = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+  const name = /^[A-Za-z]/.test(joined) ? joined : `Mod${joined}`;
+  return { folder: `${mod}${BS}pairs`, list: `${mod}${BS}pairs${BS}${mod}.es`, scripts: path.join(project.dir, "source", "resources", "r6", "scripts", name), name };
+}
+
+/** Why a pair cannot be made for the game as it is, in plain words, or undefined. */
+export function pairGameProblem(pair: FoundPair): string | undefined {
+  const [a, b] = pair.clips;
+  if (!a || !b) return `${pair.people[a ? 1 : 0].clip} is not in the project any more`;
+  const players = [a, b].filter((c) => rigFor(c.anim.rig) && isPlayerRig(rigFor(c.anim.rig)!));
+  if (players.length === 0) return "neither of the two is V: the game plays a pair like this from V's side, so one clip has to be V's";
+  if (players.length === 2) return "both clips are V's: the other person needs a clip of their own, on a man or a woman";
+  return undefined;
+}
+
+/**
+ * Makes a pair's files for the game: its clips and workspots, then the mod's list and scripts for every pair made so far.
+ * The clips go in as applied. Everything is checked before the list names it.
+ */
+export async function makePairForGame(bridge: Bridge, project: Project, pair: FoundPair): Promise<PairGameReport> {
+  const problem = pairGameProblem(pair);
+  if (problem) throw new Error(`${pair.name} cannot be made for the game: ${problem}`);
+  const clips = pair.clips as [MadeClip, MadeClip];
+  const vAt = isPlayerRig(rigFor(clips[0].anim.rig)!) ? 0 : 1;
+  const [v, other] = [clips[vAt], clips[1 - vAt]];
+  const place = vAt === 0 ? pair.place : inversePlace(pair.place);
+  const notes: string[] = [];
+
+  const jump = endJump(fs.readFileSync(v.glb));
+  if (jump.cm > 1 || jump.degrees > 3) notes.push(`V's view will jump at the end: ${v.name} stops ${jump.cm.toFixed(0)} cm and ${jump.degrees.toFixed(0)}° from the pose it began in. End it on its first pose.`);
+  const apart = Math.abs(v.anim.seconds - other.anim.seconds);
+  if (apart > 0.5) notes.push(`The two clips differ by ${apart.toFixed(1)} s, so one person is let go before the other.`);
+
+  const at = pairGamePaths(project);
+  const folder = `${at.folder}${BS}${pair.name}`;
+  const onDisk = (p: string) => path.join(project.archiveDir, ...p.split(BS));
+  const json = async (p: string) => {
+    const r = await bridge.request<any>("cr2w.toJson", { path: p });
+    return JSON.parse(typeof r === "string" ? r : r.json);
+  };
+  const back = async (p: string) => JSON.parse((await bridge.request<{ json: string }>("cr2w.fileToJson", { file: onDisk(p) })).json);
+  const written: string[] = [];
+  const save = async (p: string, doc: unknown) => {
+    fs.mkdirSync(path.dirname(onDisk(p)), { recursive: true });
+    await bridge.request("cr2w.fromJson", { outFile: onDisk(p), json: JSON.stringify(doc) });
+    written.push(path.join("source", "archive", ...p.split(BS)));
+  };
+
+  // 1. The clips, both under the pair's name: the game starts the two by one slot name.
+  const sets = { v: `${folder}${BS}v.anims`, other: `${folder}${BS}other.anims` };
+  for (const [clip, set] of [[v, sets.v], [other, sets.other]] as const) {
+    const doc = await back(clip.set);
+    const own = (doc.Data.RootChunk.animations as any[]).find((e) => text(e.Data.animation.Data.name) === clip.name);
+    if (!own) throw new Error(`${clip.set} holds no clip named ${clip.name}: Apply it again`);
+    own.Data.animation.Data.name = cname(pair.name);
+    await save(set, doc);
+  }
+
+  // 2. The workspots. The game takes one loading handle for each animation entry, the gameplay ones first, then the
+  // cinematics; one short and it crashes. So the handles are always made again from the entries.
+  const setUp = (s: any, set: string | undefined) => {
+    const a = s.animations;
+    for (const k of ["gameplay", "cinematics"]) a[k] = (a[k] as any[]).flatMap((e) => (!/fist_finisher/.test(text(e.animSet)) ? [e] : set ? [{ ...e, animSet: ref(set) }] : []));
+    const paths = [...a.gameplay, ...a.cinematics].map((e) => text(e.animSet));
+    if (set && !paths.includes(set)) throw new Error(`${set} found no entry to go into for ${text(s.rig)}: the game's workspot is not the shape REDcode knows`);
+    a.hash = fnv64(`${text(s.rig)}|${paths.join("|")}`);
+    s.loadingHandles = paths.map((p) => ref(p));
+  };
+  const entry = { animName: cname(pair.name), slotName: cname(pair.name), syncOffset: offsetOf(place) };
+  const spots = { v: `${folder}${BS}v.workspot`, other: `${folder}${BS}other.workspot` };
+  const players = [Rigs.player_man.rig, Rigs.player_woman.rig].map((r) => r.toLowerCase());
+  {
+    const doc = copyOf(await json(PlayerWorkspot));
+    const tree = doc.Data.RootChunk.workspotTree.Data;
+    const list = tree.rootEntry.Data.list[0].Data;
+    list.list = [list.list[0]];
+    list.weights = [1];
+    Object.assign(list.list[0].Data, copyOf(entry));
+    // V's two skeletons share their bones, so one clip serves V as a man and as a woman.
+    for (const s of tree.finalAnimsets) if (players.includes(text(s.rig).toLowerCase())) setUp(s, sets.v);
+    await save(spots.v, doc);
+  }
+  {
+    const doc = copyOf(await json(OtherWorkspot));
+    const tree = doc.Data.RootChunk.workspotTree.Data;
+    const root = tree.rootEntry.Data;
+    const exit = (root.list as any[]).find((e) => e.Data.$type === "workExitAnim");
+    if (!exit) throw new Error("the game's workspot for the other person is not the shape REDcode knows");
+    Object.assign(exit.Data, copyOf(entry));
+    root.list = (root.list as any[]).filter((e) => e.Data.$type !== "workExitAnim" || e === exit);
+    for (const s of tree.finalAnimsets) if (!players.includes(text(s.rig).toLowerCase())) setUp(s, text(s.rig).toLowerCase() === other.anim.rig.toLowerCase() ? sets.other : undefined);
+    await save(spots.other, doc);
+  }
+  for (const spot of [spots.v, spots.other]) {
+    for (const s of (await back(spot)).Data.RootChunk.workspotTree.Data.finalAnimsets as any[]) {
+      const want = [...s.animations.gameplay, ...s.animations.cinematics].map((e: any) => text(e.animSet));
+      if (JSON.stringify(want) !== JSON.stringify((s.loadingHandles as any[]).map(text))) throw new Error(`${spot}: ${want.length} animation sets but ${s.loadingHandles.length} loading handles for ${text(s.rig)}, which crashes the game. Nothing was added to the list`);
+    }
+  }
+
+  // 3. The pair says what was made, so the list and the scripts can be made from the pairs alone.
+  const now = new Date().toISOString();
+  savePair(project, { ...pair, game: { made: now, place: pair.place } });
+  const l = await writePairList(bridge, project, pair.name);
+  return { files: [...written, ...l.files], script: l.script!, notes };
+}
+
+/** A pair's files for the game taken out, and the mod's list and scripts made again without it. */
+export async function removePairForGame(bridge: Bridge, project: Project, name: string): Promise<void> {
+  const at = pairGamePaths(project);
+  fs.rmSync(path.join(project.archiveDir, ...at.folder.split(BS), name), { recursive: true, force: true });
+  await writePairList(bridge, project);
+}
+
+/** The mod's list of pairs and its scripts, from the pairs made for the game; with none left, they go. */
+async function writePairList(bridge: Bridge, project: Project, latest?: string): Promise<{ files: string[]; script?: string }> {
+  const at = pairGamePaths(project);
+  const listFile = path.join(project.archiveDir, ...at.list.split(BS));
+  const script = path.join(at.scripts, `${at.name}Pairs.reds`);
+  const trial = path.join(at.scripts, `${at.name}PairsTry.reds`);
+  const pairs = pairsOf(project).filter((p) => p.game && p.clips.every(Boolean));
+  if (!pairs.length) {
+    for (const f of [listFile, script, trial]) fs.rmSync(f, { force: true });
+    return { files: [] };
+  }
+  const r = await bridge.request<any>("cr2w.toJson", { path: GameList });
+  const doc = JSON.parse(typeof r === "string" ? r : r.json);
+  const fists = (doc.Data.RootChunk.effects as any[]).find((e) => text(e.tag) === "Wea_Fists");
+  if (!fists) throw new Error("the game's list of finishers has no fists entry to start from");
+  let next = Math.max(...[...JSON.stringify(doc).matchAll(/"Handle(?:Ref)?Id":"(\d+)"/g)].map((m) => Number(m[1]))) + 1;
+  doc.Data.RootChunk.effects = pairs.map((p) => {
+    // Each entry with handles of its own.
+    const ids = new Map<string, string>();
+    const copy = JSON.parse(JSON.stringify(fists), (k, x) => {
+      if ((k !== "HandleId" && k !== "HandleRefId") || typeof x !== "string") return x;
+      if (!ids.has(x)) ids.set(x, String(next++));
+      return ids.get(x);
+    });
+    copy.tag = cname(p.name);
+    let found = 0;
+    const walk = (o: any) => {
+      if (!o || typeof o !== "object") return;
+      if (o.$type === "gameRegular1v1FinisherScenario") {
+        found++;
+        o.attackerWorkspot = ref(`${at.folder}${BS}${p.name}${BS}v.workspot`, "Soft");
+        o.targetWorkspot = ref(`${at.folder}${BS}${p.name}${BS}other.workspot`, "Soft");
+        o.syncData = [{ $type: "gameFinisherSyncData", effector: { $type: "TweakDBID", $storage: "string", $value: Harmless }, syncAnimSlotName: cname(p.name) }];
+      }
+      for (const x of Object.values(o)) walk(x);
+    };
+    walk(copy);
+    if (!found) throw new Error("the game's fists entry is not the shape REDcode knows");
+    return copy;
+  });
+  fs.mkdirSync(path.dirname(listFile), { recursive: true });
+  await bridge.request("cr2w.fromJson", { outFile: listFile, json: JSON.stringify(doc) });
+
+  // The trial key goes with the first pair made; once the modder deletes it, it stays gone.
+  const first = !fs.existsSync(script);
+  fs.mkdirSync(at.scripts, { recursive: true });
+  fs.writeFileSync(script, pairScript(project, pairs));
+  const withTrial = first || fs.existsSync(trial);
+  if (withTrial) fs.writeFileSync(trial, trialScript(project, latest ?? pairs[0].name));
+  const rel = (f: string) => path.relative(project.dir, f);
+  return { files: [rel(listFile), rel(script), ...(withTrial ? [rel(trial)] : [])], script: rel(script) };
+}
+
+const inScript = (p: string) => p.split(BS).join("\\\\");
+
+/** The script with the call: rewritten by each Make for Game, so a modder's own code goes in a file of its own. */
+function pairScript(project: Project, pairs: FoundPair[]): string {
+  const at = pairGamePaths(project);
+  const cls = `${at.name}PairSystem`;
+  const files = [at.list, ...pairs.flatMap((p) => ["v", "other"].map((w) => `${at.folder}${BS}${p.name}${BS}${w}.workspot`))];
+  const fits = pairs.map((p) => {
+    const other = p.clips.find((c) => c && !isPlayerRig(rigFor(c.anim.rig)!))!;
+    const woman = other.anim.rig.toLowerCase() === Rigs.woman_base.rig.toLowerCase();
+    return `    if Equals(pair, n"${p.name}") {\n      return this.Average(target) && Equals(target.GetResolvedGenderName(), n"${woman ? "Female" : "Male"}") ? "" : "the pair ${p.name} is made for ${woman ? "a woman" : "a man"} of average build";\n    }\n`;
+  });
+  return `// Made by REDcode's Make for Game from the pairs of ${project.name}. It is written again each time, so keep your own code in
+// another file. It needs Codeware.
+//
+// To play a pair with someone V is close to:
+//   import ${at.name}.Pairs.*
+//   let why: String = ${cls}.Get(game).Play(n"${pairs[0].name}", target);
+// An empty answer means it started. Otherwise it says why not, in words.
+//
+// The pairs: ${pairs.map((p) => p.name).join(", ")}
+module ${at.name}.Pairs
+
+public class ${cls} extends ScriptableSystem {
+  private let m_files: array<ref<ResourceToken>>;
+
+  public final static func Get(game: GameInstance) -> ref<${cls}> {
+    return GameInstance.GetScriptableSystemsContainer(game).Get(n"${at.name}.Pairs.${cls}") as ${cls};
+  }
+
+  private func OnAttach() -> Void {
+    this.Load();
+  }
+
+  // The list and the workspots are held in memory, so a pair starts at once.
+  private func Load() -> Void {
+    let depot: ref<ResourceDepot> = GameInstance.GetResourceDepot();
+    ArrayClear(this.m_files);
+${files.map((f) => `    ArrayPush(this.m_files, depot.LoadResource(r"${inScript(f)}"));`).join("\n")}
+  }
+
+  // Whether every file is in memory. One that failed is asked for again.
+  public func Ready() -> Bool {
+    let i: Int32 = 0;
+    while i < ArraySize(this.m_files) {
+      if !IsDefined(this.m_files[i]) || this.m_files[i].IsFailed() {
+        this.Load();
+        return false;
+      }
+      if !this.m_files[i].IsLoaded() {
+        return false;
+      }
+      i += 1;
+    }
+    return ArraySize(this.m_files) > 0;
+  }
+
+  private func Average(target: ref<NPCPuppet>) -> Bool {
+    let build: String = StrLower(NameToString(target.GetBodyType()));
+    return !StrContains(build, "big") && !StrContains(build, "fat") && !StrContains(build, "massive") && !StrContains(build, "child");
+  }
+
+  // Empty when the pair has a clip for this person's body, else why not.
+  public func Fits(pair: CName, target: ref<NPCPuppet>) -> String {
+${fits.join("")}    return s"there is no pair named \\(pair)";
+  }
+
+  // Plays a pair: V stands still, and the other person is moved to their place. Empty when it started, else why not.
+  public func Play(pair: CName, target: ref<NPCPuppet>) -> String {
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    if !IsDefined(player) || !IsDefined(target) {
+      return "there is nobody to play it with";
+    }
+    if !ScriptedPuppet.IsActive(target) {
+      return "the other person is down";
+    }
+    let why: String = this.Fits(pair, target);
+    if NotEquals(why, "") {
+      return why;
+    }
+    let spots: ref<WorkspotGameSystem> = GameInstance.GetWorkspotSystem(game);
+    if spots.IsActorInWorkspot(player) {
+      return "V is in another animation";
+    }
+    if !this.Ready() {
+      return "its files are still loading";
+    }
+    let entry: EffectRef;
+    entry.set = ResourceRef.FromPath(r"${inScript(at.list)}");
+    entry.tag = pair;
+    let effect: ref<EffectInstance> = GameInstance.GetGameEffectSystem(game).CreateEffect(entry, player);
+    if !IsDefined(effect) {
+      return "the game did not find it in the list";
+    }
+    // As the game does before a finisher: the clips that fit this body.
+    let body: ref<AnimWrapperWeightSetter> = new AnimWrapperWeightSetter();
+    body.key = target.GetBodyType();
+    body.value = 1.0;
+    player.QueueEvent(body);
+    EffectData.SetVector(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.position, target.GetWorldPosition());
+    EffectData.SetEntity(effect.GetSharedData(), GetAllBlackboardDefs().EffectSharedData.entity, target);
+    return effect.Run() ? "" : "the game did not run it";
+  }
+}
+`;
+}
+
+/** The trial: one key that plays the pair made last with the person in the middle of the screen. */
+function trialScript(project: Project, pair: string): string {
+  const at = pairGamePaths(project);
+  const cls = `${at.name}PairSystem`;
+  return `// A trial key for the pairs of ${project.name}, made by REDcode's Make for Game: look at someone within 4 m and press / (slash).
+// Delete this file before you share the mod; REDcode does not make it again once it is gone.
+module ${at.name}.PairsTry
+import ${at.name}.Pairs.*
+
+public class ${at.name}PairTrial extends ScriptableSystem {
+  private func OnAttach() -> Void {
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKeyInput");
+  }
+
+  private cb func OnKeyInput(evt: ref<KeyInputEvent>) -> Void {
+    if NotEquals(evt.GetAction(), EInputAction.IACT_Press) || NotEquals(evt.GetKey(), EInputKey.IK_Slash) {
+      return;
+    }
+    let game: GameInstance = this.GetGameInstance();
+    let player: ref<PlayerPuppet> = GetPlayer(game);
+    if !IsDefined(player) {
+      return;
+    }
+    let target: ref<NPCPuppet> = GameInstance.GetTargetingSystem(game).GetLookAtObject(player, false, false) as NPCPuppet;
+    let why: String = "look at someone within 4 m";
+    if IsDefined(target) && Vector4.Distance(player.GetWorldPosition(), target.GetWorldPosition()) < 4.0 {
+      why = ${cls}.Get(game).Play(n"${pair}", target);
+    }
+    let shown: SimpleScreenMessage;
+    shown.isShown = true;
+    shown.duration = 5.0;
+    shown.message = Equals(why, "") ? "${pair}" : "${pair} did not start: " + why;
+    GameInstance.GetBlackboardSystem(game).Get(GetAllBlackboardDefs().UI_Notifications).SetVariant(GetAllBlackboardDefs().UI_Notifications.WarningMessage, ToVariant(shown), true);
+  }
+}
+`;
+}

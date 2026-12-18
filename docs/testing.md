@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [Make for Game (PM2)](#make-for-game-pm2) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -3975,6 +3976,24 @@ Checked: the script compiles with the other mods' scripts; every workspot has it
 | P7-1 | Walk up to a person of average build, about 2 m away, put the middle of the screen on them and press End | The person stands very close in front of V and both sway gently from the waist for 7 seconds. From about 1 second, V's right hand goes to the person's left shoulder (on the right of the screen), and it goes back at about 5.5 seconds. At the end a line at the top of the screen starts with "V's hand:" and stays for 20 seconds. Please send a screenshot of that line. **Look:** Does V's hand go to the shoulder and stay on it while the person sways? |
 | P7-2 | Face another person of average build, about 2 m away, and press Delete | The same, and at the same time their right hand comes to V's left shoulder (the left edge of the screen; look down and left to see it). The line at the end has a part for "V's hand" and one for "their hand". Please send a screenshot of it. **Look:** Do both hands go to a shoulder and stay there, with no shaking? |
 | P7-3 | Face a third person of average build, about 2 m away, and press Insert | The handshake from before, but from about 1.7 to 3.4 seconds V's hand is sent to their palm. The line at the end starts with "V's hand:". Please send a screenshot of it. **Look:** Do the hands meet better than in the earlier handshakes (Page Down plays the old one, to compare)? |
+
+| Run | Result |
+|---|---|
+| | Not run |
+
+## Make for Game (PM2)
+
+For [the pair mode](design/pair-mode.html#pm2-as-built-2026-12-18): a pair made in the animation view, played in the game by the script REDcode writes. Built 2026-12-18. Checked: anim-core's `check:pair-game` (19, against the game's files: the clips' name, the workspots' clips, places and loading handles, the list with two pairs, what is refused, a pair taken out), both scripts compile with the game's compiler, and the made handshake's workspots and list entry match those that passed in the game (P6) in every value but names, paths and the woman's clip, which this pair does not have. The button was tried in Chrome with the real host code.
+
+**Before:** Close the game. In VS Code, open E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode** in Run and Debug and press F5. In the new window use File > Open Folder on C:\Users\VYRAL\Documents\PairGame (a small test project with the two handshake clips). The game needs Codeware; REDnode is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| G2-1 | In REDcode's Project view open source\archive\pairgame\anims\handshake_v\handshake_v.anims. Click the **Pair** tab on the right, **Add a Person**, and pick handshake_man at the bottom of the list. Type 0.93 in Ahead and 0.28 in Side. Press **Make for Game**, and in the message that comes up press **Pack and Install** (and deploy in EDGEdeck if it asks) | The Pair tab says Made. The message says the pair was made, with a script that plays it, and then that the mod is installed |
+| G2-2 | Start the game, load a save in first person, out of combat, in a street with people, and make a new save. Look at a man of average build within 4 m and press / (slash) | The handshake, as with Page Down in the earlier test. At the top of the screen: handshake_v. **Look:** Does it play as smoothly as the Page Down one? |
+| G2-3 | Look at a woman within 4 m and press / | Nothing moves, and the top of the screen says: handshake_v did not start: the pair handshake_v is made for a man of average build |
+
+Afterwards: **REDcode: Uninstall** takes it out of the game.
 
 | Run | Result |
 |---|---|

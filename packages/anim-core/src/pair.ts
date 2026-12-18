@@ -63,6 +63,7 @@ export function savePair(project: Project, pair: PairRecord & { file?: string })
     place: tidyPlace(pair.place),
     ...(pair.madeBy ? { madeBy: pair.madeBy } : {}),
     ...(pair.made ? { made: pair.made } : {}),
+    ...(pair.game ? { game: pair.game } : {}),
   };
   const file = pair.file ?? path.join(pairsDir(project), `${pair.name}.pair.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });

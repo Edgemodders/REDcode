@@ -33,6 +33,8 @@ export interface PairRecord {
   place: PairPlace;
   madeBy?: string;
   made?: string;
+  /** Made for the game (pairGame.ts): when, and with which place, so a change since shows. */
+  game?: { made: string; place: PairPlace };
 }
 
 /** An arm's length in front, face to face. */

@@ -350,7 +350,7 @@ interface Request {
   /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
   pose?: string;
   side?: string;
-  /** animsPair: what to do (info, add, person, place, lead, open, remove), and what it needs. */
+  /** animsPair: what to do (info, add, person, place, lead, open, game, remove), and what it needs. */
   act?: string;
   place?: import("../../../packages/anim-core/src/index").PairPlace;
   state?: AnimationState;
@@ -1439,6 +1439,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               case "open":
                 await pair.open(f, m.state);
                 return reply(m.id, {});
+              case "game":
+                return reply(m.id, await pair.game(f));
               case "remove":
                 return reply(m.id, await pair.remove(f));
               default:
