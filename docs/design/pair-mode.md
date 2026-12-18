@@ -39,7 +39,7 @@ Agreed with the owner on 2026-12-18, with all four recommendations. PM1 is built
 Today a pin keeps a hand at a fixed spot. Hold Together keeps it at a spot on the other person, which moves.
 
 1. The leader moves as their clip says.
-2. The follower's arm bends so that their hand stays on the leader. The hand's turn can be kept or follow too.
+2. The holding arm bends so that the hand stays on the other person. Either person can hold, and both can at once (see Hold points). The hand's turn can be kept or follow too.
 3. It blends in and out, like a pin.
 4. When the arm cannot reach, the view says by how many centimetres and at what time. The modder moves the person closer or shortens the stretch.
 
@@ -63,9 +63,19 @@ The owner raised this on 2026-12-18: to grab or grapple, a hand needs a place on
 The same point then serves twice:
 
 1. **In the clip:** Hold Together bends the arm to the point and writes it into the keys. This works without any game IK.
-2. **In the game:** Make for Game writes the point into the sample script, which asks the game's own arm IK to keep the hand there. That would correct the last centimetres for any body size and placing.
+2. **In the game:** Make for Game writes the point into the sample script, which asks the game's own arm IK to keep the hand there. That would correct the last centimetres for another body size.
 
-**P7, the game test that decides the second part:** the handshake again, with V's right hand sent to the other person's hand by `IKTargetAddEvent`. Questions: does it work inside a paired animation and in first person, does the hand follow a moving spot, and does it work on an NPC's arms too? If it does not, the first part stands alone.
+**Both move, and both can hold** (the owner, 2026-12-18). A ledge stays still for V's hands; another person does not. They sway, and their own hands may be on V at the same time. So:
+
+| Case | In the clip | In the game, live |
+|---|---|---|
+| A hand on someone who moves | Exact. Both motions are known, so the arm is worked out on every frame against where the point is on that frame | The hand follows the point, perhaps one frame late (not known) |
+| Each holds the other's shoulder, chest or neck | Exact. Bending an arm does not move the body it hangs from, so the two holds do not affect each other | The same, if both people's arms can be driven |
+| Each holds the other's arm, or a handshake | The two arms affect each other, so they are worked out together in a few rounds until both hands sit. For one shared grip, one hand leads and the other follows | Likely to shake or drift: each hand would chase the other. One hand is driven, never both |
+
+So the clip carries the holds, in both directions, and the live part is only a small correction for another body size. A hold is kept as who holds, with which hand, which point, from when to when, and the blends; a pair can have several at once, from either person.
+
+**P7, the game test that decides the second part:** three cases with `IKTargetAddEvent`: V's hand on the shoulder of a person who moves, that person's hand on V's shoulder at the same time, and the handshake with one hand driven. Questions: does it work inside a paired animation and in first person, does the hand keep up or trail a moving spot, and does it work on an NPC's arms? If it does not, the first part stands alone.
 
 ## What is saved
 
