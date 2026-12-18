@@ -16,3 +16,5 @@ export * from "./controls";
 export * from "./events";
 export * from "./camera";
 export * from "./handPoses";
+export * from "./pairData";
+export * from "./pair";

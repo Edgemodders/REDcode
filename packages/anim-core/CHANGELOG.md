@@ -6,6 +6,7 @@ What changed in each release of `@edgemodders/anim-core`. Changes are grouped as
 
 **New**
 
+- **Pairs** (REDcode's pair mode): `pairData.ts` (no Node imports) has the record (`PairRecord`: two made clips, the leader first, and the other's `PairPlace` in the game's axes) and its placing (`placeMatrix`, `placeOf`, `inversePlace`, `swapLead`). `pair.ts` keeps them in `source\raw\<mod>\pairs\<name>.pair.json`: `newPair`, `pairsOf`, `pairOf`, `savePair`, `removePair`, and `standingGlb`, a person standing still to start from. `clipAsShown` gives a made clip with its unapplied steps. `check:pair` covers them.
 - **Clips too new for this version:** `unknownSteps(steps)` names the steps a list holds that this version doesn't know (`EditStepNames`), and `checkSteps(clip, ...lists)` throws `ClipTooNewError` for them. `applyEdits` checks first, so a record a newer REDcode wrote is refused by name instead of being half read. `check:draft` covers it.
 - **Exit clips:** `makeExitClip(bridge, project, clip, { cacheDir })` makes `<clip>_out`, the made clip as applied played backwards. That is every track, blend, mark and the Camera track together, and up to its loop or freeze. Its prop marks are reversed (`reversedProps`), and its record names the clip (`exitOf`) and keeps its camera (`ownCamera`, which `applyControlRig` takes as `ViewOptions.ownCamera`). `exitsOf(project, clip)` finds a clip's exits. `check:exit` checks it against REDbridge.
 

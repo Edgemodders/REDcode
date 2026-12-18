@@ -45,6 +45,7 @@
     "check:hands": "node scripts/check-hand-poses.mjs",
     "check:events": "node scripts/check-events.mjs",
     "check:view": "node scripts/check-view.mjs",
-    "check:exit": "node scripts/check-exit.mjs"
+    "check:exit": "node scripts/check-exit.mjs",
+    "check:pair": "node scripts/check-pair.mjs"
   }
 }

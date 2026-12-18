@@ -528,6 +528,32 @@ export async function editSourceGlb(bridge: Bridge, project: Project, clip: stri
   throw new Error(`${clip}: its .glb is missing (${clipFile})`);
 }
 
+/** The steps run on a clip as made, before any loop is cut: the motion a clip plays. */
+async function stepsOn(bridge: Bridge, project: Project, rig: Rig, base: Buffer, steps: EditStep[], clip: string, cacheDir: string, ownCamera: boolean): Promise<{ whole: Buffer; report: EditReport }> {
+  const layer = (src: LayerSource) => layerGlb(bridge, project, src, cacheDir);
+  const { glb, report } = await applyEdits(readGlb(base), steps, { layer, name: clip });
+  // On V, the steps moved the body: the control bones follow it again. Marks and track names move nothing.
+  const view = steps.find((x): x is ViewStep => x.step === "view");
+  const moves = steps.some((x) => x.step !== "prop" && x.step !== "track");
+  return { whole: moves ? await withControls(bridge, cacheDir, rig, glb, clip, view, cameraPlan(steps), ownCamera) : glb, report };
+}
+
+/**
+ * A made clip as its modder sees it now: with the steps not applied yet when there are any, else as applied. For the
+ * other person of a pair (pair.ts), whose own tab may hold changes. Nothing is written.
+ */
+export async function clipAsShown(bridge: Bridge, project: Project, clip: string, options: { cacheDir: string; set?: string }): Promise<{ glb: Buffer; draft: boolean }> {
+  const set = options.set ?? addedSet(project, clip);
+  const r = recordOf(project, clip, set);
+  if (!r) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
+  const file = path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.glb`);
+  const rig = rigFor(r.anim.rig);
+  if (!Array.isArray(r.draft) || !rig) return { glb: fs.readFileSync(file), draft: false };
+  const base = await editSourceGlb(bridge, project, clip, undefined, options);
+  if (!r.draft.length) return { glb: base, draft: true };
+  return { glb: (await stepsOn(bridge, project, rig, base, r.draft as EditStep[], clip, options.cacheDir, !!r.ownCamera)).whole, draft: true };
+}
+
 /** A clip's last frame held still for `seconds` (a frozen clip's hold, `<name>_loop`): every frame the same pose. */
 export function stillPose(glb: Buffer, seconds: number, name: string): Buffer {
   const f = framesOf(readGlb(glb));
@@ -563,13 +589,7 @@ export async function editClip(
     if (!fs.existsSync(clipFile)) throw new Error(`${clip}: its .glb is missing (${clipFile})`);
     fs.copyFileSync(clipFile, baseFile);
   }
-  const layer = (src: LayerSource) => layerGlb(bridge, project, src, options.cacheDir);
-  const edited0 = await applyEdits(readGlb(fs.readFileSync(baseFile)), steps, { layer, name: clip });
-  const { report } = edited0;
-  // On V, the steps moved the body: the control bones follow it again. Marks and track names move nothing.
-  const view = steps.find((x): x is ViewStep => x.step === "view");
-  const moves = steps.some((x) => x.step !== "prop" && x.step !== "track");
-  const whole = moves ? await withControls(bridge, options.cacheDir, rig, edited0.glb, clip, view, cameraPlan(steps), !!old.ownCamera) : edited0.glb;
+  const { whole, report } = await stepsOn(bridge, project, rig, fs.readFileSync(baseFile), steps, clip, options.cacheDir, !!old.ownCamera);
   // The loop (a block marked loop): the clip ends with that block, and the block is a clip of its own in the same set,
   // which a workspot repeats after this one. Nothing after it plays.
   const round = (s: number) => Math.round(s * 1000) / 1000;
