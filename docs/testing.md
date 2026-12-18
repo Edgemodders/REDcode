@@ -4003,7 +4003,8 @@ Afterwards: **REDcode: Uninstall** takes it out of the game.
 
 | Run | Result |
 |---|---|
-| | Not run |
+| 2026-12-18, the owner | G2-1, while running: "when I clicked the anim and the animator tab opened, there was a stillness for a few seconds while it was loading and no loading indicator on screen." Fixed the same day: the page says Opening the file… while REDbridge answers, and the view names each step with a spinner until its clip shows, and while the second person loads |
+| G2-1 to G2-6 | Not finished |
 
 ## Two people in the view (PM1)
 

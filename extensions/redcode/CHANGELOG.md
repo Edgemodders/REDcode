@@ -8,6 +8,9 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - The Action Camera: the animation view's Shot lane is now a camera for the game. It glides out of V's eyes before its first key and back after its last, with the glide times set in the timeline's bar, and the Action Camera view plays it as the game will. Apply keeps it in the clip's record, in the game's axes, for a mod's script to play.
 - Two people in the animation view: on a made clip, the new **Pair** tab's Add a Person puts a second person beside the first, standing still with a new clip to edit or with another made clip of the project. Both play on one clock, and their tracks show together on the timeline. Drag them into place over the floor, turn them, or type the distance, side and facing. The pair is kept in the project, beside its two clips. **Make for Game** writes it as files a mod plays, with a script that starts it with one call; nothing of the game is replaced, and playing it needs Codeware. **Hold Together** keeps a hand of either person on the other's body while both move: pick the hand and a place (shoulder, wrist, chest, palm and more, or click anywhere on the body), and it is worked into both clips. **End as It Began** stops V's view from jumping at the end.
 
+**Fixed**
+- Opening a file, and the animation view getting ready, could show nothing for a few seconds. Both now say what they are waiting on, with a spinner.
+
 ## 0.10.19 (2026-12-17)
 
 Workspots and V's own camera in the animation view, with props, hand poses, freezes and exit clips; made lines an NPC speaks in the game; the world index; car paint, decals and hair in the 3D views; and old sector copies found after a game update. Needs REDbridge 0.24.0, which REDcode offers to download. EDGEmat's live materials, car paint, decals and hair need an EDGEmat after 0.3.4. EDGEanim 0.2.0 for REDnode, the in-game half of the animations, is released beside it.
