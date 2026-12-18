@@ -18,6 +18,8 @@ const ac = require("../../../packages/anim-core/dist/index.cjs");
 // Where the NPC stands for the handshake, from V's root: measured from the clips' right hands during the shake (both
 // hands 0.92 to 0.95 m apart forward, the NPC's 0.25 m (man) to 0.32 m (woman) to V's right of V's; 7 to 10 cm apart in height).
 const HANDSHAKE = { forward: 0.93, right: 0.28 };
+// Every entry of the game's names a real effector (the knockout), so ours does too: a short cooldown on a hit reaction.
+const HARMLESS = "Effectors.HitReactionTBHCooldown";
 const out = path.resolve(process.argv[2] ?? "");
 if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder for the output");
 const { client } = await startBridge();
@@ -73,7 +75,24 @@ try {
 
   // 3. Four workspots, from the game's fist finisher pair.
   const offset = (y, x = 0) => ({ $type: "Transform", orientation: { $type: "Quaternion", i: 0, j: 0, k: -1, r: 0 }, position: { $type: "Vector4", W: 0, X: x, Y: y, Z: 0 } });
-  const setup = (s, rig, sets) => { s.animations.cinematics = sets.map((p) => ({ $type: "animAnimSetupEntry", animSet: res(p), priority: 128, variableNames: [] })); s.animations.hash = fnv64(`${rig}|${[...sets, ...s.animations.gameplay.map((g) => v(g.animSet))].join("|")}`); s.loadingHandles = [...sets.map((p) => res(p)), ...s.loadingHandles.filter((h) => !/fist_finisher/.test(v(h)))]; };
+  // The game takes one loading handle per animation entry, the gameplay ones first, then the cinematics: one short and it
+  // reads past the list and crashes (P3-1, 2026-12-18). So the fist finisher's entry is replaced where it stands, and the
+  // handles are made again from the entries.
+  const setup = (s, set) => {
+    const a = s.animations;
+    for (const k of ["gameplay", "cinematics"]) a[k] = a[k].flatMap((e) => (!/fist_finisher/.test(v(e.animSet)) ? [e] : set ? [{ ...e, animSet: res(set) }] : []));
+    const paths = [...a.gameplay, ...a.cinematics].map((e) => v(e.animSet));
+    a.hash = fnv64(`${v(s.rig)}|${paths.join("|")}`);
+    s.loadingHandles = paths.map((p) => res(p));
+    if (set && !paths.includes(set)) throw new Error(`${set} is in no entry of ${v(s.rig)}`);
+  };
+  const checked = async (p) => {
+    const doc = JSON.parse((await client.request("cr2w.fileToJson", { file: file(p) })).json);
+    for (const s of doc.Data.RootChunk.workspotTree.Data.finalAnimsets) {
+      const want = [...s.animations.gameplay, ...s.animations.cinematics].map((e) => v(e.animSet)), got = s.loadingHandles.map(v);
+      if (JSON.stringify(want) !== JSON.stringify(got)) throw new Error(`${p}, ${v(s.rig)}: ${want.length} animation entries, ${got.length} loading handles`);
+    }
+  };
   const workspots = { fist: { y: 0.780353963, clip: "edge_fist_01", v: { pma: fist.pma, pwa: fist.pwa }, npc: { ma: fist.ma, wa: fist.wa, mb: fist.mb } },
     handshake: { y: HANDSHAKE.forward, x: HANDSHAKE.right, clip: "edge_handshake", v: { pma: shake.pma, pwa: shake.pma }, npc: { ma: shake.ma, wa: shake.wa } } };
   const vTemplate = await json("base\\gameplay\\workspots\\finisher\\player_finisher.workspot");
@@ -83,19 +102,19 @@ try {
     list.list = [list.list[0]];
     list.weights = [1];
     Object.assign(list.list[0].Data, { animName: cname(w.clip), slotName: cname(w.clip), syncOffset: offset(w.y, w.x) });
-    for (const s of at.finalAnimsets) { const k = /player_man/.test(v(s.rig)) ? "pma" : /player_woman/.test(v(s.rig)) ? "pwa" : null; if (k) setup(s, v(s.rig), [w.v[k]]); }
+    for (const s of at.finalAnimsets) { const k = /player_man/.test(v(s.rig)) ? "pma" : /player_woman/.test(v(s.rig)) ? "pwa" : null; if (k) setup(s, w.v[k]); }
     await save(`${P}\\player_${name}.workspot`, a);
+    await checked(`${P}\\player_${name}.workspot`);
     const n = structuredClone(nTemplate), nt = n.Data.RootChunk.workspotTree.Data, root = nt.rootEntry.Data;
     const exit = root.list.find((e) => e.Data.$type === "workExitAnim");
     Object.assign(exit.Data, { animName: cname(w.clip), slotName: cname(w.clip), syncOffset: offset(w.y, w.x) });
     root.list = root.list.filter((e) => e.Data.$type !== "workExitAnim" || e === exit);
     for (const s of nt.finalAnimsets) {
       const k = { "man_base.rig": "ma", "woman_base.rig": "wa", "man_big.rig": "mb" }[v(s.rig).split("\\").pop()];
-      s.animations.cinematics = s.animations.cinematics.filter((c) => !/fist_finisher/.test(v(c.animSet)));
-      s.animations.gameplay = s.animations.gameplay.filter((c) => !/fist_finisher/.test(v(c.animSet)));
-      if (k && w.npc[k]) setup(s, v(s.rig), [w.npc[k]]);
+      setup(s, k && w.npc[k]);
     }
     await save(`${P}\\npc_${name}.workspot`, n);
+    await checked(`${P}\\npc_${name}.workspot`);
     console.log(`  ${P}\\player_${name}.workspot and npc_${name}.workspot: ${w.clip}, ${w.y} m ahead, ${w.x ?? 0} m right`);
   }
 
@@ -110,7 +129,7 @@ try {
     copy.tag = cname(tag);
     const scenario = JSON.stringify(copy).includes("gameRegular1v1FinisherScenario");
     if (!scenario) throw new Error("no scenario in the fists entry");
-    const walk = (o) => { if (!o || typeof o !== "object") return; if (o.$type === "gameRegular1v1FinisherScenario") { o.attackerWorkspot = res(`${P}\\player_${name}.workspot`, "Soft"); o.targetWorkspot = res(`${P}\\npc_${name}.workspot`, "Soft"); o.syncData = [{ $type: "gameFinisherSyncData", effector: { $type: "TweakDBID", $storage: "uint64", $value: "0" }, syncAnimSlotName: cname(w.clip) }]; } for (const x of Object.values(o)) walk(x); };
+    const walk = (o) => { if (!o || typeof o !== "object") return; if (o.$type === "gameRegular1v1FinisherScenario") { o.attackerWorkspot = res(`${P}\\player_${name}.workspot`, "Soft"); o.targetWorkspot = res(`${P}\\npc_${name}.workspot`, "Soft"); o.syncData = [{ $type: "gameFinisherSyncData", effector: { $type: "TweakDBID", $storage: "string", $value: HARMLESS }, syncAnimSlotName: cname(w.clip) }]; } for (const x of Object.values(o)) walk(x); };
     walk(copy);
     effects.push(copy);
   }

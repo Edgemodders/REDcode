@@ -71,6 +71,10 @@ Read in the game's decompiled scripts.
 - **The body dumping takedowns pair three:** V, the NPC and the container, with `PlayInDevice` and `PlayNpcInWorkspot` given the same sync name and slide time.
 - **The slide** is 0.8 s for a finisher or takedown picked from its prompt, and 0.3 s for one that starts by itself.
 
+### A workspot's loading handles
+
+Each rig's entry in a workspot's `finalAnimsets` lists its animation sets twice: in `animations` (`gameplay`, then `cinematics`) and in `loadingHandles`. The two must match, one handle for each set in that order. With one handle too few the game reads past the list and crashes (P3-1, 2026-12-18). EDGEanim's pair mode must check this before it saves.
+
 ### Where the partner stands
 
 Read from the fist finisher's two workspots: each entry has a **sync offset**, the partner's place and turn from the one who leads (the fist finisher: 0.78 m in front, turned to face V). So a pair of our own needs no partner tracks in its clips: the offset places the partner, and the clips are made for that offset. EDGEanim's pair mode saves it with the pair.

@@ -99,7 +99,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Release 0.10.5: requests #2, #13, #14, #15, #18 and deployMod](#release-0105-requests-2-13-14-15-18-and-edgedecks-deploymod) | By hand | C5 | 2026-10-29 | Pass, steps 1 to 11 |
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
-| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | Not run | Built 2026-12-18; compiles with every script mod in the owner's game |
+| [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **Failed at P3-1** (the game crashed); cause found and fixed, every step to run again |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -3902,7 +3902,7 @@ For [Paired animations](design/paired-animations.html). P3: can a mod add a fini
 
 **What the archive holds:** the game's finisher list (`base\gameplay\strike\finisher.es`) with two entries added, `Edge_FistCopy` (the fist finisher's clips copied under our own names and files) and `Edge_Handshake` (V's handshake from the game's Mikoshi scene, and a man's from Phantom Liberty or a woman's from the Militech agent quest, each cut to 3.5 s); four workspots; and the clips. Neither entry has a knockout. The NPC's place comes from the sync offset in each workspot entry: 0.78 m in front for the fists, as the game has it; for the handshake 0.93 m in front and 0.28 m to V's right, measured from the clips' right hands (unverified that the game's right is the clips' right: P3-3 says).
 
-**Before:** REDnode is not needed. The test is in the game's folders already (r6\scripts\EdgePairTest, changed 2026-12-18, and archive\pc\mod\EdgePairTest3.archive). Restart the game so both load, load a save in first person and make a new save. Stand in the street, out of combat. Messages show at the top of the screen. The archive replaces the game's finisher list with a copy that has two entries added, so take it out after the test.
+**Before:** REDnode is not needed. The test is in the game's folders already (r6\scripts\EdgePairTest, changed 2026-12-18, and archive\pc\mod\EdgePairTest3.archive). Restart the game so both load, load a save in first person and make a new save. Stand in the street, out of combat. Messages show at the top of the screen. The archive replaces the game's finisher list with a copy that has two entries added, so take it out after the test. **Rebuilt 2026-12-18 after a crash at P3-1: make a new save first, and stop and say so if the game crashes again.**
 
 | Step | Do | Expected |
 |---|---|---|
@@ -3915,6 +3915,7 @@ For [Paired animations](design/paired-animations.html). P3: can a mod add a fini
 
 | Run | Result |
 |---|---|
+| 2026-12-18, the owner, run 1 | **P3-1 crashed the game** (Page Up; nothing played). The dump: an access violation in the game's workspot code, reading the second item of a list of one. **Cause:** our workspots named two animation sets for V's bodies but had one `loadingHandles` item; the game takes one per entry, `gameplay` first, then `cinematics`. The handshake's had the same fault. **Fixed:** the builder replaces the fist finisher's entry where it stands, makes the handles again from the entries, and stops when a written workspot's two lists differ. Also: our entries name a harmless real effector (`Effectors.HitReactionTBHCooldown`) where they had none, since all 31 of the game's name one, and the handshake refuses a person whose build has no clip. Not run again yet |
 | 2026-12-18, build only | 33 entries in the list, ours two of them; 5 copied fist sets, 3 handshake clips of 3.5 s; the script compiles with the game's compiler together with the other mods' scripts. Not run in the game |
 
 ## The Action Camera (AC1)

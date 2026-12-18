@@ -151,6 +151,12 @@ public class PairTestSystem extends ScriptableSystem {
       this.Say(s"not started: the NPC is \(distance) m away, or not up");
       return;
     }
+    // The handshake has clips for an average man and woman only.
+    let build: String = StrLower(NameToString(target.GetBodyType()));
+    if Equals(entry, n"Edge_Handshake") && (StrContains(build, "big") || StrContains(build, "fat") || StrContains(build, "massive") || StrContains(build, "child")) {
+      this.Say(s"no handshake clip for this person's build (\(build)): try another person");
+      return;
+    }
     let effect: ref<EffectInstance> = GameInstance.GetGameEffectSystem(game).CreateEffectStatic(n"playFinisher", entry, player);
     if !IsDefined(effect) {
       this.Say(s"no entry \(entry) in the finisher list");
