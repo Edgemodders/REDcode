@@ -4,7 +4,7 @@ title: Paired animations
 
 # Paired animations
 
-Agreed with the owner on 2026-12-17, with all three recommendations. P2's test script is built and waits for the game ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). P1 follows it, since P2 shows which way to build the handshake.
+Agreed with the owner on 2026-12-17, with all three recommendations. P2 (a finisher of the game's started from a native script) and S1 (new strikes and the kick seen from outside) passed in the game on 2026-12-18 ([testing](../testing.html#paired-animations-a-finisher-on-demand-p2)). Next: P3, a finisher entry of our own with no knockout, and P1, the handshake.
 
 **The goal:** two people play clips made for each other (a handshake, a throw, a counter), started by a script at any moment, with no pause or hitch. Each slides and blends into the starting pose, and V gets the normal camera back at the end. The first use is a handshake. The use that sets the limits is the owner's martial arts mod, where rules pick the next move during a fight. That mod is native game script (redscript), not a REDnode mod (the owner, 2026-12-17), so a pair must play with no REDnode installed.
 
@@ -96,7 +96,7 @@ What EDGEanim makes is the same for both: two clips and two workspots.
 
 The owner's idea (2026-12-17): when a kick drops V's head a lot, the view pulls back into the third person, shows V kick, and goes back into V's head at the end.
 
-**What is proven:** on 2026-11-29 a camera on an object of our own showed V from outside, with V's whole body and head, while V played a clip. Turning both off gave first person back. That ran through REDnode (its `docs/world.md`, V as an actor: test results). The same calls are in the game's own script language, so a native mod can use them.
+**What is proven:** S1 played a kick this way in the game on 2026-12-18 (the owner: it played well). Before it, on 2026-11-29 a camera on an object of our own showed V from outside, with V's whole body and head, while V played a clip. Turning both off gave first person back. That ran through REDnode (its `docs/world.md`, V as an actor: test results). The same calls are in the game's own script language, so a native mod can use them.
 
 | Part | How |
 |---|---|
