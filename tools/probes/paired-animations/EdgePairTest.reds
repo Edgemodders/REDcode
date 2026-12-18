@@ -1,8 +1,8 @@
 // P2, a finisher on demand (docs/design/paired-animations.md): starts one of the game's own finishers, V and an NPC in a
 // pair of workspots, from script and outside a fight. Look at an NPC within 4 m and press:
-//   F7  the fists finisher (the game's entry knocks the NPC out)
-//   F8  the strong arms finisher
-// It logs, in red4ext/logs (mod name EdgePairTest): the frames until each is in the workspot, how far each was moved, how
+//   Up arrow  the fists finisher (the game's entry knocks the NPC out)
+//   F8        the strong arms finisher
+// It shows on screen, in the game's warning line, and in CET's log when CET runs: the frames until each is in the workspot, how far each was moved, how
 // far apart they stand, and when each is let go. It leaves out what the game's own finisher does around the pair: no
 // leap, no fake hit, no mark for death. A test: take it out of r6/scripts afterwards. Needs Codeware, for the keys.
 module EdgePairTest
@@ -27,7 +27,7 @@ public class PairTestSystem extends ScriptableSystem {
     if NotEquals(evt.GetAction(), EInputAction.IACT_Press) {
       return;
     }
-    if Equals(evt.GetKey(), EInputKey.IK_F7) {
+    if Equals(evt.GetKey(), EInputKey.IK_Up) {
       this.Play(n"Wea_Fists");
     }
     if Equals(evt.GetKey(), EInputKey.IK_F8) {
@@ -37,6 +37,12 @@ public class PairTestSystem extends ScriptableSystem {
 
   private func Say(text: String) -> Void {
     ModLog(n"EdgePairTest", text);
+    // ModLog reaches only CET's log; the game's own warning line shows it on screen too.
+    let shown: SimpleScreenMessage;
+    shown.isShown = true;
+    shown.duration = 8.0;
+    shown.message = "EdgePairTest: " + text;
+    GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_Notifications).SetVariant(GetAllBlackboardDefs().UI_Notifications.WarningMessage, ToVariant(shown), true);
   }
 
   private func Now() -> Float {
@@ -46,7 +52,11 @@ public class PairTestSystem extends ScriptableSystem {
   private func Play(entry: CName) -> Void {
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game);
-    if !IsDefined(player) || this.m_running {
+    if !IsDefined(player) {
+      return;
+    }
+    if this.m_running && this.Now() - this.m_start < 15.0 {
+      this.Say("still watching the last one");
       return;
     }
     let target: ref<NPCPuppet> = GameInstance.GetTargetingSystem(game).GetLookAtObject(player, false, false) as NPCPuppet;

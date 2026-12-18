@@ -5,7 +5,7 @@
 //   [               starts the kick as a strike, with no attack button
 //   ]               the kick as a workspot, the view pulled back behind V and back into V's head
 //   \               only the view: back for 3 seconds, then in again
-// It logs to red4ext/logs under the mod name EdgeStrikeTest. A test: take it out afterwards. Needs Codeware (the keys, and
+// It shows on screen, in the game's warning line, and in CET's log when CET runs. A test: take it out afterwards. Needs Codeware (the keys, and
 // the object at V's feet that carries the camera) and ArchiveXL.
 module EdgeStrikeTest
 
@@ -57,6 +57,12 @@ public class StrikeTestSystem extends ScriptableSystem {
 
   public func Say(text: String) -> Void {
     ModLog(n"EdgeStrikeTest", text);
+    // ModLog reaches only CET's log; the game's own warning line shows it on screen too.
+    let shown: SimpleScreenMessage;
+    shown.isShown = true;
+    shown.duration = 8.0;
+    shown.message = "EdgeStrikeTest: " + text;
+    GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_Notifications).SetVariant(GetAllBlackboardDefs().UI_Notifications.WarningMessage, ToVariant(shown), true);
   }
 
   private func Now() -> Float {
@@ -112,7 +118,7 @@ public class StrikeTestSystem extends ScriptableSystem {
   private func Outside(kick: Bool) -> Void {
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game);
-    if this.m_busy {
+    if this.m_busy && this.Now() - this.m_start < 10.0 {
       return;
     }
     let device: ref<GameObject> = this.Device(player);
