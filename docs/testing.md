@@ -4004,6 +4004,7 @@ Afterwards: **REDcode: Uninstall** takes it out of the game.
 | Run | Result |
 |---|---|
 | 2026-12-18, the owner | G2-1, while running: "when I clicked the anim and the animator tab opened, there was a stillness for a few seconds while it was loading and no loading indicator on screen." Fixed the same day: the page says Opening the file… while REDbridge answers, and the view names each step with a spinner until its clip shows, and while the second person loads |
+| 2026-12-18, the owner | While running, two more: the Pair tab's lists and number boxes were the browser's white ones, and "I pressed "Hold" and then CTRL+Z to undo it and it didn't undo. Because I accidentally hit Hold twice." Fixed the same day: every list and box takes the editor's theme; Ctrl+Z and Ctrl+Y undo and redo in the pair when it was touched last (with a Redo button), and a second press of Hold on the same place adds nothing |
 | G2-1 to G2-6 | Not finished |
 
 ## Two people in the view (PM1)

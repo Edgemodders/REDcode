@@ -18,7 +18,8 @@ export interface HoldsHost {
   seconds(): number;
   /** How far each hold's palm stays from its place over its stretch, at worst, and when. */
   reach(holds: PairHold[]): { miss: number; at: number }[];
-  /** Shows these without keeping them, while a number is changed. */
+  say(message: string): void;
+  /** Keeps a change of the holds or the end. */
   change(next: { holds?: PairHold[]; endAsBegan?: number | null }): void;
 }
 
@@ -107,7 +108,11 @@ export function holdsSection(host: HoldsHost): { box: HTMLElement; draw: (busy: 
         point = got;
       }
       if (!point) return;
+      const named = point.name;
       const from = r2(Math.min(host.now(), Math.max(0, host.seconds() - 0.2)));
+      // Pressed twice: the hand is there already.
+      const there = host.holds().find((x) => x.by === by && x.hand === hand && x.point.name === named && x.point.bone === point!.bone && from >= x.from - 1e-6 && from <= x.to);
+      if (there && place !== Marked) return host.say(`${names[by]}'s ${HandName[hand]} is already on the ${named} at this moment. Change From and To to hold longer`);
       const h: PairHold = { id: `h${Date.now().toString(36)}`, by, hand, point, from, to: r2(Math.min(host.seconds(), from + 1)), blend: 0.3, flat: true };
       host.change({ holds: [...host.holds(), h] });
     };
@@ -147,6 +152,8 @@ export function holdsSection(host: HoldsHost): { box: HTMLElement; draw: (busy: 
           number("Twist", "Degrees: turns the hand on the spot, so the fingers point another way", h.twist ?? 0, 5, (v) => set({ twist: v || undefined }), "°"),
         ),
       );
+      const clash = holds.find((x) => x.id !== h.id && x.by === h.by && x.hand === h.hand && x.from < h.to && x.to > h.from);
+      if (clash) line.append(el("div", "warn", `The same hand is on the ${clash.point.name} in that time too: it can only be in one place.`));
       const r = reach[i];
       if (r && r.miss > 0.005) line.append(el("div", "warn", `${(r.miss * 100).toFixed(0)} cm out of reach at ${r.at.toFixed(2)} s: stand them closer, or shorten it.`));
       out.push(line);

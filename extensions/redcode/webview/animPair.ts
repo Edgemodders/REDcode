@@ -117,6 +117,12 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   let mode: "translate" | "rotate" | null = null;
   /** The pair before each change, for Undo. */
   const before: PairShape[] = [];
+  /** What each Undo took away, for Redo; a new change clears it. */
+  const after: PairShape[] = [];
+  /** The modder's last touch was on the pair (this tab, or its handles): Ctrl+Z is the pair's, not the timeline's. */
+  let touched = false;
+  /** A number is being typed and not entered yet: Ctrl+Z is the box's own. */
+  let typing = false;
   const shapeOf = (p: PairInfo): PairShape => ({ place: p.place, holds: p.holds ?? [], endAsBegan: p.endAsBegan ?? null });
   const showHolds = () => view.hold(pair && person ? { place: pair.place, me: pair.me, holds: pair.holds ?? [] } : null);
 
@@ -166,7 +172,11 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   const keep = async (next: PairShape, was?: PairShape) => {
     if (!pair) return;
     if (was && JSON.stringify(was) === JSON.stringify(next)) return;
-    if (was) before.push(was);
+    if (was) {
+      before.push(was);
+      after.length = 0;
+      touched = true;
+    }
     pair = { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined };
     view.move(placeMatrix(shownPlace(pair)));
     if (mode) standAt(placeMatrix(shownPlace(pair)));
@@ -195,10 +205,16 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   };
   const moveButton = button("Move", "Move: drag the other person over the floor in the view", () => setMode(mode === "translate" ? null : "translate"));
   const turnButton = button("Turn", "Turn: drag the ring at the other person's feet to turn them", () => setMode(mode === "rotate" ? null : "rotate"));
-  const undoButton = button("Undo", "Undo the last change here: the place, a hold, or the end", () => {
-    const was = before.pop();
-    if (was) void keep(was);
-  });
+  /** Moves one change from one list to the other and shows the pair as it was then. */
+  const travel = (from: PairShape[], to: PairShape[], said: string) => {
+    const next = from.pop();
+    if (!next || !pair) return;
+    to.push(shapeOf(pair));
+    void keep(next);
+    view.say(`${said} (${before.length} more to undo)`, true);
+  };
+  const undoButton = button("Undo", "Undo the last change here: the place, a hold, or the end (Ctrl+Z)", () => travel(before, after, "Undone"));
+  const redoButton = button("Redo", "Redo what was undone (Ctrl+Y)", () => travel(after, before, "Redone"));
   const numbers = (Object.entries({
     forward: ["Ahead", "Metres ahead of the leader; below zero, behind them", 0.01],
     right: ["Side", "Metres to the leader's right; below zero, to their left", 0.01],
@@ -222,6 +238,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     if (!pair) return;
     for (const n of numbers) if (document.activeElement !== n.input || handles?.dragging) n.input.value = String(pair.place[n.key]);
     undoButton.disabled = before.length === 0;
+    redoButton.disabled = after.length === 0;
   };
   const row = (...kids: HTMLElement[]) => {
     const r = el("div", "pairrow");
@@ -260,6 +277,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     seek: (t) => view.seek(t),
     seconds: () => view.seconds(),
     reach: (list) => (person ? view.reach(list) : []),
+    say: (message) => view.say(message, true),
     change: (next) => {
       if (!pair) return;
       const was = shapeOf(pair);
@@ -301,7 +319,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     const what = other()!;
     moveButton.title = `Move: drag ${what.name} over the floor in the view`;
     turnButton.title = `Turn: drag the ring at ${what.name}'s feet to turn them`;
-    out.push(head, row(...numbers.slice(0, 2).map((n) => n.wrap)), row(...numbers.slice(2).map((n) => n.wrap)), row(moveButton, turnButton, undoButton));
+    out.push(head, row(...numbers.slice(0, 2).map((n) => n.wrap)), row(...numbers.slice(2).map((n) => n.wrap)), row(moveButton, turnButton, undoButton, redoButton));
     const theirs = view.shownSeconds();
     const mine = view.seconds();
     if (theirs !== undefined && Math.abs(theirs - mine) > 0.04) {
@@ -313,7 +331,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     const swap = button("Swap Lead", `${second.name} leads instead, for a move done to V. Nobody moves in the view; the place is kept from the new leader`, () =>
       void doing("Swapping…", async () => {
         pair = await api.lead();
-        before.length = 0;
+        before.length = after.length = 0;
         showHolds();
         if (mode) setMode(mode);
       }),
@@ -358,7 +376,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     if (!pair || other()!.gone) {
       problem = pair ? `${other()!.name} is not in the project any more.` : "";
       person = undefined;
-      before.length = 0;
+      before.length = after.length = 0;
       setMode(null);
       view.hold(null);
       view.hide();
@@ -392,6 +410,30 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   };
   draw();
 
+  // ---- Ctrl+Z and Ctrl+Y ----
+  // Caught before the timeline and VS Code see them. A press on Hold draws the buttons again, so nothing in the tab has
+  // the keyboard then: what counts is where the modder pressed last (the owner, 2026-12-18: Ctrl+Z did not undo a Hold).
+  const pressed = (e: PointerEvent) => {
+    if (handles?.axis) return;
+    touched = box.contains(e.target as Node);
+  };
+  const key = (e: KeyboardEvent) => {
+    if (!touched || box.hidden || !pair || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const redo = k === "y" || (k === "z" && e.shiftKey);
+    if ((k !== "z" && !redo) || typing) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (redo) travel(after, before, "Redone");
+    else if (before.length) travel(before, after, "Undone");
+    else view.say("Nothing more to undo in the pair", true);
+  };
+  box.addEventListener("input", (e) => (typing = (e.target as HTMLInputElement).type === "number"));
+  box.addEventListener("change", () => (typing = false));
+  box.addEventListener("focusout", () => (typing = false));
+  window.addEventListener("pointerdown", pressed, true);
+  window.addEventListener("keydown", key, true);
+
   return {
     box,
     refresh,
@@ -403,6 +445,8 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     over: () => !!mode && !!handles?.axis,
     left: () => setMode(null),
     dispose: () => {
+      window.removeEventListener("pointerdown", pressed, true);
+      window.removeEventListener("keydown", key, true);
       handles?.detach();
       handles?.dispose();
     },
