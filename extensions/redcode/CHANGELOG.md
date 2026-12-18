@@ -4,6 +4,9 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 ## Unreleased
 
+**New**
+- The Action Camera: the animation view's Shot lane is now a camera for the game. It glides out of V's eyes before its first key and back after its last, with the glide times set in the timeline's bar, and the Action Camera view plays it as the game will. Apply keeps it in the clip's record, in the game's axes, for a mod's script to play.
+
 ## 0.10.19 (2026-12-17)
 
 Workspots and V's own camera in the animation view, with props, hand poses, freezes and exit clips; made lines an NPC speaks in the game; the world index; car paint, decals and hair in the 3D views; and old sector copies found after a game update. Needs REDbridge 0.24.0, which REDcode offers to download. EDGEmat's live materials, car paint, decals and hair need an EDGEmat after 0.3.4. EDGEanim 0.2.0 for REDnode, the in-game half of the animations, is released beside it.

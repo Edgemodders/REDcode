@@ -508,6 +508,21 @@ So the screen is 6.95 cm wide and 12.57 cm tall. It faces −X, its top is towar
 - Whether the game also reads V's arm and leg IK controls in a workspot (REDnode's open question, and AT4's).
 - REDnode's test saw a clip written on V's skeleton tear the mesh. AT4 makes V's clips on the NPC rig with V's control bones added, and its hand test (Clips for V) has not run, so which of the two the game needs is open.
 
+## The Action Camera (the owner, 2026-12-18)
+
+For kicks and other whole-body moves that drop V's head, the view pulls back into the third person and goes back into V's head at the end ([Paired animations](paired-animations.html#the-view-for-kicks); S1 played one in the game on 2026-12-18). The owner named it the Action Camera and asked for it as a lane of the timeline.
+
+**AC1 as built (2026-12-18):** PS2's Shot lane became it, keeping its keys and their data (`step: "shot"`), so clips keyed before keep their camera.
+
+| Part | What |
+|---|---|
+| The lane | **Action Camera** under the tracks. In Orbit, **Key Camera** (was Key Shot) keys the view at the time marker |
+| The glides | `glideIn` and `glideOut` on the step, in seconds (0.2 and 0.25 when not set, S1's values): out of V's eyes, ending at the first key, and back into them, starting at the last. Pick a key: the bar has **Glide in** and **Glide out** |
+| The view | **Action Camera** (was Shot). On a clip on V's skeleton it shows V's own view until the glide in, and again after the glide out, as the game will |
+| For the game | Apply writes `actionCamera` into the clip's record (`<name>.edgefab.json`): the glides and the keys in the game's axes (X right, Y forward, Z up, metres) from the clip's root at its start, from anim-core's `actionCameraOf` |
+
+**Not yet:** a mod's script that plays `actionCamera` (S1 had its camera fixed in its file; the next test reads the record), the check for a wall behind V, and a camera that follows V when the clip moves V far. On a clip not on V's skeleton there are no eyes to glide from, so the view holds the first key before it and the last after it.
+
 ## Decisions
 
 | # | Question | Agreed |

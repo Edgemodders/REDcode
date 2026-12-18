@@ -116,7 +116,7 @@ The owner's idea (2026-12-17): when a kick drops V's head a lot, the view pulls 
 - **Always with a clip:** V's whole body with nothing animating it stands in an odd pose (a lean, or a crouch with a phone at the ear, seen in S1). So the outside view goes with a clip, and a workspot is ended by the script, since one with no exit holds V after its last clip.
 - **Time it at the start:** S1's first version turned the view back from a check run every frame, which stopped early. Each step is now timed when the kick starts.
 - **The first time:** V's whole body may need a moment to load. A mod can switch it on once, out of sight, before the fight.
-- **In EDGEanim:** a camera path drawn with the kick, saved with the clip. The Animation Timeline has a Camera track for V's own eyes; this would be a second camera.
+- **In EDGEanim: the Action Camera** (the owner's name, 2026-12-18), a lane of the Animation Timeline, built as AC1 the same day ([the design](animation-timeline.html#the-action-camera-the-owner-2026-12-18)): keys drawn with the kick, the glides out of V's eyes and back, and the camera kept in the clip's record for the game.
 
 Throws and finishers can use the same view.
 

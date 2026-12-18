@@ -100,6 +100,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Paired animations: a finisher on demand (P2)](#paired-animations-a-finisher-on-demand-p2) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step, after the keys moved to the arrows) |
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | Not run | Built 2026-12-18; compiles with every script mod in the owner's game |
+| [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3915,3 +3916,16 @@ For [Paired animations](design/paired-animations.html). P3: can a mod add a fini
 | Run | Result |
 |---|---|
 | 2026-12-18, build only | 33 entries in the list, ours two of them; 5 copied fist sets, 3 handshake clips of 3.5 s; the script compiles with the game's compiler together with the other mods' scripts. Not run in the game |
+
+## The Action Camera (AC1)
+
+For [the Action Camera](design/animation-timeline.html#the-action-camera-the-owner-2026-12-18): the Shot lane as a camera for the game, gliding out of V's eyes and back, kept in the clip's record. Built 40d9d88 (2026-12-18). Checked: anim-core's `check:timeline` (six new checks: `actionCameraOf` keys by time, the game's axes, the glides' defaults), both type checks, the build and the unit checks (106). Needs VS Code only (F5 with **Run REDcode**, or a vsix of 40d9d88 or later), REDbridge 0.24.0, nothing spent.
+
+| Step | Do | Expected |
+|---|---|---|
+| AC-1 | In a copy of AnimProbeD (C:\Users\VYRAL\Documents\AnimProbeD), open the made clip wave_vw (source\archive\animprobed\anims\wave_vw) in the animation view and open its timeline. Leave the view on Orbit | The bar under the view has Key Camera; no Action Camera lane yet |
+| AC-2 | Put the time marker at 0.4 s, turn the view to look at V from behind her right shoulder, press Key Camera. Then the marker at 1.2 s, the view from her left, Key Camera | An Action Camera lane under the tracks with two diamonds, its name saying glide in 0.20, out 0.25 |
+| AC-3 | Pick Action Camera in the view list and press Play | V's own view (her eyes) at first, a glide out to the first key ending at 0.4 s, the move to the second, and from 1.2 s a glide back into her eyes. **Look:** Did the view start and end in V's eyes, with smooth glides between? |
+| AC-4 | Click the first diamond. In the bar, set Glide in to 0.6 and Glide out to 0, then Play again | A slower glide out, starting at about 0 s; at 1.2 s the view cuts straight back into her eyes |
+| AC-5 | Press Apply, then open source\raw\animprobed\anims\wave_vw\wave_vw.edgefab.json | An actionCamera field: glideIn 0.6, glideOut 0, two keys at 0.4 and 1.2 whose positions have a negative Y (behind V) and a Z of about 1.5 (head height) |
+| AC-6 | Undo until the lane is gone and Apply, or Remove the Action Camera from the lane's right-click menu and Apply | The record has no actionCamera any more |
