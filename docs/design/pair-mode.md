@@ -4,7 +4,7 @@ title: The pair mode
 
 # The pair mode in EDGEanim
 
-Agreed with the owner on 2026-12-18, with all four recommendations. PM1 to PM3 are built (2026-12-18), their hand tests not run. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
+Agreed with the owner on 2026-12-18, with all four recommendations. PM1 to PM3 are built, and PM2 and PM3 passed in the game on 2026-12-18 (the owner); PM1's own test by script is not run yet. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
 
 **The goal:** a modder makes two people move together (a throw, a counter, a handshake) in REDcode's animation view, presses one button, and gets files a native mod can play.
 
@@ -154,7 +154,7 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 | The timeline | A bar for each hold under the other person's tracks, to read |
 
 - A hold keeps its place as a bone, a point in that bone's axes and the way the skin faces. Marked places of the modder's own are kept with the hold; a list of them to use again is not built.
-- The view's bodies have no heads, so there are no places on a head yet.
+- The view's bodies have no heads, so there are no places on a head yet, and Eyes does not show how much of V's view the other person's face fills (the owner found half a metre a little close in the game).
 - The core is anim-core's `pairHold.ts`, which the view and Make for Game both run; the view's side is `webview/pairBodies.ts` and `webview/animHolds.ts`.
 
 ## Not in it

@@ -102,7 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
-| [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
+| [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -4009,7 +4009,7 @@ Afterwards: **REDcode: Uninstall** takes it out of the game.
 | 2026-12-18, the owner | G2-1, while running: "when I clicked the anim and the animator tab opened, there was a stillness for a few seconds while it was loading and no loading indicator on screen." Fixed the same day: the page says Opening the file… while REDbridge answers, and the view names each step with a spinner until its clip shows, and while the second person loads |
 | 2026-12-18, the owner | While running, two more: the Pair tab's lists and number boxes were the browser's white ones, and "I pressed "Hold" and then CTRL+Z to undo it and it didn't undo. Because I accidentally hit Hold twice." Fixed the same day: every list and box takes the editor's theme; Ctrl+Z and Ctrl+Y undo and redo in the pair when it was touched last (with a Redo button), and a second press of Hold on the same place adds nothing |
 | 2026-12-18, the owner | **G2-1 to G2-4 pass** ("Everything worked up until G2-5"). G2-5: "it says the animation was made for a woman of average build, even though I stand in front of one in the game." The script asked for her gender, which the game leaves at None for people in the street (read from the running game: two women and a man, all None); their build says it, `WomanAverage` and `ManAverage`. Fixed the same day; retests G2-R1 to G2-R3 |
-| G2-R1 to G2-R3 | Not run |
+| 2026-12-18, the owner | **G2-R1 to G2-R3 pass:** "G2-R1-R3 all work. The camera was a little close for G2-R2 but I could still tell the NPC's arm raised up." The scripts needed a restart of the game; Pack and Play had swapped the archive only, and said so. At half a metre V's view is filled by the other person's face, which REDcode's Eyes does not show, as its bodies have no heads |
 
 ## Two people in the view (PM1)
 
