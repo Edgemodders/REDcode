@@ -61,6 +61,8 @@ export function savePair(project: Project, pair: PairRecord & { file?: string })
     name: pair.name,
     people,
     place: tidyPlace(pair.place),
+    ...(pair.holds?.length ? { holds: pair.holds } : {}),
+    ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}),
     ...(pair.madeBy ? { madeBy: pair.madeBy } : {}),
     ...(pair.made ? { made: pair.made } : {}),
     ...(pair.game ? { game: pair.game } : {}),

@@ -421,7 +421,8 @@ export interface ImportResult {
 /** Where a clip's sources go: <raw>/<set>.sources/<clip>.glb (the motion as it came) and <clip>.json (where from). */
 const sourceDir = (project: Project, set: string) => path.join(project.rawDir, ...`${set}.sources`.split(BS));
 
-async function importClip(bridge: Bridge, project: Project, set: string, clip: string, glb: Buffer, start: { rig?: string; template?: string }, source?: { motion?: Buffer; record?: Record<string, unknown> }): Promise<ImportResult> {
+/** A clip's keys into a set: a new set on the rig, or one that is there, its other clips and this clip's events kept. */
+export async function importClip(bridge: Bridge, project: Project, set: string, clip: string, glb: Buffer, start: { rig?: string; template?: string }, source?: { motion?: Buffer; record?: Record<string, unknown> }): Promise<ImportResult> {
   const rawGlb = path.join(project.rawDir, ...`${set}.glb`.split(BS));
   fs.mkdirSync(path.dirname(rawGlb), { recursive: true });
   fs.writeFileSync(rawGlb, glb);

@@ -6,6 +6,8 @@
 // offset is the same thing. The view's axes are glTF's (y up, the front along -z), so the game's (x, y, z) is the
 // view's (x, z, -y) and the turn keeps its sign.
 
+import { holdProblem, type PairHold } from "./pairHold";
+
 export interface PairPlace {
   right: number;
   forward: number;
@@ -31,10 +33,14 @@ export interface PairRecord {
   /** The leader first (V's hands lead in a finisher), then the person placed from them. */
   people: [PairPerson, PairPerson];
   place: PairPlace;
+  /** Hands kept on the other person (pairHold.ts), worked into the clips by Make for Game. */
+  holds?: PairHold[];
+  /** End as It Began: both clips brought back to their first pose over their last seconds (0.4 when on). */
+  endAsBegan?: number;
   madeBy?: string;
   made?: string;
   /** Made for the game (pairGame.ts): when, and with which place, so a change since shows. */
-  game?: { made: string; place: PairPlace };
+  game?: { made: string; place: PairPlace; holds?: PairHold[]; endAsBegan?: number };
 }
 
 /** An arm's length in front, face to face. */
@@ -72,7 +78,7 @@ export function inversePlace(p: PairPlace): PairPlace {
 
 /** The same pair with the other person leading: the two change places and the place is turned round. */
 export function swapLead(pair: PairRecord): PairRecord {
-  return { ...pair, people: [pair.people[1], pair.people[0]], place: tidyPlace(inversePlace(pair.place)) };
+  return { ...pair, people: [pair.people[1], pair.people[0]], place: tidyPlace(inversePlace(pair.place)), ...(pair.holds ? { holds: pair.holds.map((h) => ({ ...h, by: (1 - h.by) as 0 | 1 })) } : {}) };
 }
 
 /** Whether this is a pair record this version reads; a text says why not. */
@@ -83,5 +89,12 @@ export function pairProblem(x: unknown): string | undefined {
   if (!p.id || !p.name || !Array.isArray(p.people) || p.people.length !== 2 || p.people.some((q) => !q?.clipId || !q.clip)) return "its two people are not both named";
   const n = p.place;
   if (!n || [n.right, n.forward, n.up, n.turn].some((v) => typeof v !== "number" || !Number.isFinite(v))) return "its place is not four numbers";
+  if (p.holds !== undefined) {
+    if (!Array.isArray(p.holds)) return "its holds are not a list";
+    for (const h of p.holds) {
+      const why = holdProblem(h);
+      if (why) return `a hold in it cannot be read: ${why}`;
+    }
+  }
   return undefined;
 }

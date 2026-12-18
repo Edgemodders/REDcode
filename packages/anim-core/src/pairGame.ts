@@ -8,12 +8,14 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { framesOf } from "./edit";
-import { isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project } from "./game";
+import { applyControlRig } from "./controls";
+import { framesOf, writeFrames } from "./edit";
+import { controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project } from "./game";
 import { readGlb } from "./glb";
 import { pairsOf, savePair, type FoundPair } from "./pair";
 import { inversePlace, type PairPlace } from "./pairData";
-import { qconj, qmul, skeletonOf, sub, len, worldAt } from "./pose";
+import { bakeHolds, endAsBegan } from "./pairHold";
+import { copyFrames, qconj, qmul, skeletonOf, sub, len, worldAt, type Frames } from "./pose";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const BS = "\\";
@@ -60,6 +62,20 @@ export function endJump(glb: Buffer): { cm: number; degrees: number } {
   return { cm, degrees };
 }
 
+/** On V, the control bones of the arms follow the arms again; V's camera and the rest stay as the clip has them. */
+async function armControls(bridge: Bridge, cacheDir: string, v: MadeClip, f: Frames): Promise<Frames> {
+  const controls = await controlRigFor(bridge, cacheDir, rigFor(v.anim.rig)!);
+  if (!controls) return f;
+  const ruled = applyControlRig(f, controls, undefined, { ownCamera: true });
+  const out = copyFrames(f);
+  for (const { bone } of controls.rules) {
+    if (!/arm|hand|elbow|wrist/i.test(bone) || /camera/i.test(bone)) continue;
+    if (ruled.rot.has(bone)) out.rot.set(bone, ruled.rot.get(bone)!);
+    if (ruled.pos.has(bone)) out.pos.set(bone, ruled.pos.get(bone)!);
+  }
+  return out;
+}
+
 /** A pair's place as a workspot keeps it: from V's root, in the game's axes. */
 const offsetOf = (p: PairPlace) => {
   const a = (p.turn * Math.PI) / 360;
@@ -93,7 +109,7 @@ export function pairGameProblem(pair: FoundPair): string | undefined {
  * Makes a pair's files for the game: its clips and workspots, then the mod's list and scripts for every pair made so far.
  * The clips go in as applied. Everything is checked before the list names it.
  */
-export async function makePairForGame(bridge: Bridge, project: Project, pair: FoundPair): Promise<PairGameReport> {
+export async function makePairForGame(bridge: Bridge, project: Project, pair: FoundPair, options: { cacheDir: string }): Promise<PairGameReport> {
   const problem = pairGameProblem(pair);
   if (problem) throw new Error(`${pair.name} cannot be made for the game: ${problem}`);
   const clips = pair.clips as [MadeClip, MadeClip];
@@ -102,8 +118,26 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   const place = vAt === 0 ? pair.place : inversePlace(pair.place);
   const notes: string[] = [];
 
-  const jump = endJump(fs.readFileSync(v.glb));
-  if (jump.cm > 1 || jump.degrees > 3) notes.push(`V's view will jump at the end: ${v.name} stops ${jump.cm.toFixed(0)} cm and ${jump.degrees.toFixed(0)}° from the pose it began in. End it on its first pose.`);
+  // Hold Together and End as It Began are the pair's, worked into both clips here; the made clips stay as they are.
+  const glbs: Buffer[] = clips.map((c) => fs.readFileSync(c.glb));
+  const holds = pair.holds ?? [];
+  const worked = holds.length > 0 || !!pair.endAsBegan;
+  if (worked) {
+    let frames = clips.map((_, i) => framesOf(readGlb(glbs[i]))) as [Frames, Frames];
+    if (holds.length) {
+      const baked = bakeHolds(frames, pair.place, holds);
+      frames = baked.clips;
+      for (const h of baked.report.holds) {
+        const hold = holds.find((x) => x.id === h.id)!;
+        if (h.miss > 0.01) notes.push(`${clips[hold.by].name}'s ${hold.hand === "RightHand" ? "right" : "left"} hand stays ${(h.miss * 100).toFixed(0)} cm short of the ${hold.point.name} at ${h.at.toFixed(2)} s: stand them closer, or shorten the hold.`);
+      }
+    }
+    if (pair.endAsBegan) frames = frames.map((f) => endAsBegan(f, pair.endAsBegan!)) as [Frames, Frames];
+    frames[vAt] = await armControls(bridge, options.cacheDir, v, frames[vAt]);
+    frames.forEach((f, i) => (glbs[i] = writeFrames(f, pair.name)));
+  }
+  const jump = endJump(glbs[vAt]);
+  if (jump.cm > 1 || jump.degrees > 3) notes.push(`V's view will jump at the end: ${v.name} stops ${jump.cm.toFixed(0)} cm and ${jump.degrees.toFixed(0)}° from the pose it began in. Turn on End as It Began.`);
   const apart = Math.abs(v.anim.seconds - other.anim.seconds);
   if (apart > 0.5) notes.push(`The two clips differ by ${apart.toFixed(1)} s, so one person is let go before the other.`);
 
@@ -130,6 +164,8 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
     if (!own) throw new Error(`${clip.set} holds no clip named ${clip.name}: Apply it again`);
     own.Data.animation.Data.name = cname(pair.name);
     await save(set, doc);
+    // The worked keys go into the clip now there, so its events (a prop in the hand) stay.
+    if (worked) await importClip(bridge, project, set, pair.name, glbs[clip === v ? vAt : 1 - vAt], {});
   }
 
   // 2. The workspots. The game takes one loading handle for each animation entry, the gameplay ones first, then the
@@ -176,7 +212,7 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
 
   // 3. The pair says what was made, so the list and the scripts can be made from the pairs alone.
   const now = new Date().toISOString();
-  savePair(project, { ...pair, game: { made: now, place: pair.place } });
+  savePair(project, { ...pair, game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}) } });
   const l = await writePairList(bridge, project, pair.name);
   return { files: [...written, ...l.files], script: l.script!, notes };
 }
