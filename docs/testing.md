@@ -104,7 +104,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
 | [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
-| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | Not run | Built 2026-12-18 |
+| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | Partly run: E1-1 passes (the owner), E1-2 to E1-10 open |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
@@ -4045,7 +4045,7 @@ For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-
 
 | Run | Result |
 |---|---|
-| | Not run |
+| 2026-12-18, the owner | **E1-1 passes** ("The new EDGEanim layout looks really good"). E1-2 to E1-10 not reported. Found on the way: a Library item with no animation file in it (EDGEdirector's old test, Sample wave) answered with an error when clicked; it now says it has no animation file (c1a8f0b) |
 
 ## Make for Game and Hold Together (PM2, PM3)
 
