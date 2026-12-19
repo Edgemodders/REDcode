@@ -34,6 +34,7 @@ const origin = (c: MadeClip): string => {
   if (typeof s.prompt === "string") return "from words";
   if (s.source === "glb") return "from a GLB";
   if (s.source === "standing") return "from scratch";
+  if (s.source === "body") return `${String(s.clip)} on another body`;
   return s.source || s.pieces ? "from the game" : "";
 };
 
@@ -44,7 +45,8 @@ export function clipRows(projectDir: string): ClipRow[] {
   const pairs = pairsOf(project);
   return clips
     .map((c): ClipRow => {
-      const pair = pairs.find((p) => p.clips.some((x) => x?.id === c.id));
+      // Several when the same move is there for other bodies.
+      const others = pairs.filter((p) => p.clips.some((x) => x?.id === c.id)).flatMap((p) => p.clips.filter((x) => x && x.id !== c.id).map((x) => x!.name));
       const prompt = (c.source as Record<string, unknown> | undefined)?.prompt;
       return {
         id: c.id,
@@ -58,7 +60,7 @@ export function clipRows(projectDir: string): ClipRow[] {
         ...(typeof prompt === "string" ? { prompt } : {}),
         ...(c.exitOf ? { exitOf: c.exitOf.clip } : {}),
         exits: exitsOf(project, c.name).map((x) => x.name),
-        ...(pair ? { pairedWith: pair.clips.find((x) => x && x.id !== c.id)?.name } : {}),
+        ...(others.length ? { pairedWith: others.join(" and ") } : {}),
       };
     })
     .sort((a, b) => b.changed.localeCompare(a.changed) || a.name.localeCompare(b.name));

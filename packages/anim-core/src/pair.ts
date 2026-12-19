@@ -5,7 +5,8 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { framesOf, writeFrames } from "./edit";
-import { madeClips, referenceClip, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
+import { clipForBody } from "./body";
+import { madeClips, referenceClip, rigFor, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { PairPlaceStart, pairProblem, tidyPlace, type PairPerson, type PairPlace, type PairRecord } from "./pairData";
 
 export interface FoundPair extends PairRecord {
@@ -64,6 +65,7 @@ export function savePair(project: Project, pair: PairRecord & { file?: string })
     ...(pair.holds?.length ? { holds: pair.holds } : {}),
     ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}),
     ...(pair.marks?.length ? { marks: pair.marks } : {}),
+    ...(pair.of ? { of: pair.of } : {}),
     ...(pair.madeBy ? { madeBy: pair.madeBy } : {}),
     ...(pair.made ? { made: pair.made } : {}),
     ...(pair.game ? { game: pair.game } : {}),
@@ -84,9 +86,50 @@ export function newPair(project: Project, name: string, lead: MadeClip, other: M
   return savePair(project, { kind: "pair", version: 1, id: crypto.randomUUID(), name: free, people: [personOf(lead), personOf(other)], place, madeBy: "REDcode", made: new Date().toISOString() });
 }
 
-/** A pair's record out of the project. Its clips stay. */
-export function removePair(pair: { file: string }): void {
+/** A pair's record out of the project. Its clips stay, and the same move on other bodies: the first of those leads the rest. */
+export function removePair(pair: { file: string; id?: string }, project?: Project): void {
   fs.rmSync(pair.file, { force: true });
+  if (!project || !pair.id) return;
+  const left = pairsOf(project).filter((p) => p.of === pair.id);
+  left.forEach((p, i) => savePair(project, { ...p, of: i ? left[0].id : undefined }));
+}
+
+/** A pair and the same move on other bodies, the first made first. */
+export function bodiesOf(project: Project, pair: PairRecord): FoundPair[] {
+  const all = pairsOf(project);
+  const first = all.find((p) => p.id === pair.of) ?? all.find((p) => p.id === pair.id);
+  if (!first) return [];
+  return [first, ...all.filter((p) => p.of === first.id && p.id !== first.id)];
+}
+
+/** Which of the two has another body in a copy of the pair: the one who is not V, else the one who is placed. */
+export function changesBody(pair: FoundPair): 0 | 1 {
+  const v = pair.clips.map((c) => !!rigFor(c?.anim.rig ?? "")?.madeOn);
+  return v[1] && !v[0] ? 0 : 1;
+}
+
+/**
+ * The same move with the other person on another body (PM4): their clip on that body, the place, holds, end and marks as
+ * the pair has them. A hold on a named place waits for the view, which knows where this body's skin is.
+ */
+export async function pairOnBody(bridge: Bridge, project: Project, pair: FoundPair, rig: Rig, options: { cacheDir: string }): Promise<{ pair: FoundPair; notes: string[] }> {
+  const family = bodiesOf(project, pair);
+  const who = changesBody(pair);
+  const from = family[0].clips[who] ?? pair.clips[who];
+  const lead = pair.clips[1 - who];
+  if (!from || !lead) throw new Error(`${pair.people[from ? 1 - who : who].clip} is not in the project any more`);
+  if (family.some((p) => p.clips[changesBody(p)]?.anim.rig.toLowerCase() === rig.rig.toLowerCase())) throw new Error(`${family[0].name} has a ${rig.label} already`);
+  const end = { man_base: "man", woman_base: "woman", man_big: "big", player_man: "v", player_woman: "v" }[rig.id];
+  // stand_man on the big man is stand_big, not stand_man_big.
+  const base = from.name.replace(/_(man|woman|big)$/, "");
+  const taken = new Set(madeClips(project).map((c) => c.name));
+  let name = slug(`${base}_${end}`);
+  for (let n = 2; taken.has(name); n++) name = slug(`${base}_${end}_${n}`);
+  const made = await clipForBody(bridge, project, from, rig, name, options);
+  const people: [MadeClip, MadeClip] = who === 1 ? [lead, made.clip] : [made.clip, lead];
+  const fresh = newPair(project, `${family[0].name}_${end}`, people[0], people[1], pair.place);
+  const saved = savePair(project, { ...fresh, of: family[0].id, holds: pair.holds, endAsBegan: pair.endAsBegan, marks: pair.marks });
+  return { pair: saved, notes: made.notes };
 }
 
 /** A person standing still for `seconds`, on the rig: its reference clip's first frame, to start a partner from. */

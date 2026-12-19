@@ -48,6 +48,7 @@
     "check:exit": "node scripts/check-exit.mjs",
     "check:pair": "node scripts/check-pair.mjs",
     "check:pair-game": "node scripts/check-pair-game.mjs",
-    "check:pair-hold": "node scripts/check-pair-hold.mjs"
+    "check:pair-hold": "node scripts/check-pair-hold.mjs",
+    "check:pair-body": "node scripts/check-pair-body.mjs"
   }
 }

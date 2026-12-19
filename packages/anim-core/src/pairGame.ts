@@ -10,9 +10,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { applyControlRig } from "./controls";
 import { framesOf, writeFrames } from "./edit";
-import { controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project } from "./game";
+import { controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { readGlb } from "./glb";
-import { pairsOf, savePair, type FoundPair } from "./pair";
+import { bodiesOf, pairsOf, savePair, type FoundPair } from "./pair";
 import { inversePlace, type PairPlace } from "./pairData";
 import { bakeHolds, endAsBegan } from "./pairHold";
 import { copyFrames, qconj, qmul, skeletonOf, sub, len, worldAt, type Frames } from "./pose";
@@ -217,6 +217,25 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   return { files: [...written, ...l.files], script: l.script!, notes };
 }
 
+/** A pair and the same move on its other bodies, all made for the game: the script plays the one that fits the person. */
+export async function makeBodiesForGame(bridge: Bridge, project: Project, pair: FoundPair, options: { cacheDir: string }): Promise<PairGameReport> {
+  const all = bodiesOf(project, pair);
+  for (const p of all) {
+    const problem = pairGameProblem(p);
+    if (problem) throw new Error(`${p.name} cannot be made for the game: ${problem}`);
+  }
+  const files = new Set<string>();
+  const notes: string[] = [];
+  let script = "";
+  for (const p of all) {
+    const r = await makePairForGame(bridge, project, p, options);
+    r.files.forEach((f) => files.add(f));
+    notes.push(...r.notes.map((n) => (all.length > 1 ? `${p.name}: ${n}` : n)));
+    script = r.script;
+  }
+  return { files: [...files], script, notes };
+}
+
 /** A pair's files for the game taken out, and the mod's list and scripts made again without it. */
 export async function removePairForGame(bridge: Bridge, project: Project, name: string): Promise<void> {
   const at = pairGamePaths(project);
@@ -272,10 +291,36 @@ async function writePairList(bridge: Bridge, project: Project, latest?: string):
   fs.mkdirSync(at.scripts, { recursive: true });
   fs.writeFileSync(script, pairScript(project, pairs));
   const withTrial = first || fs.existsSync(trial);
-  if (withTrial) fs.writeFileSync(trial, trialScript(project, latest ?? pairs[0].name));
+  const last = pairs.find((p) => p.name === latest) ?? pairs[0];
+  if (withTrial) fs.writeFileSync(trial, trialScript(project, familiesOf(pairs).find((f) => f.pairs.includes(last))!.name));
   const rel = (f: string) => path.relative(project.dir, f);
   return { files: [rel(listFile), rel(script), ...(withTrial ? [rel(trial)] : [])], script: rel(script) };
 }
+
+/** The pairs by the name a script plays: a move, and the same move on other bodies. */
+function familiesOf(pairs: FoundPair[]): { name: string; pairs: FoundPair[] }[] {
+  const out = new Map<string, { name: string; pairs: FoundPair[] }>();
+  for (const p of pairs) {
+    const first = pairs.find((x) => x.id === p.of) ?? p;
+    const f = out.get(first.id) ?? { name: first.name, pairs: [] };
+    // The pair the others were made from comes first.
+    if (p === first) f.pairs.unshift(p);
+    else f.pairs.push(p);
+    out.set(first.id, f);
+  }
+  return [...out.values()];
+}
+
+/** The game's name for each rig's build (its program's own list), and how to say it. */
+const Builds: Partial<Record<Rig["id"], { name: string; said: string }>> = {
+  man_base: { name: "ManAverage", said: "a man of average build" },
+  woman_base: { name: "WomanAverage", said: "a woman of average build" },
+  man_big: { name: "ManBig", said: "a big man" },
+};
+const buildOf = (p: FoundPair) => {
+  const rig = rigFor(p.clips.find((c) => c && !isPlayerRig(rigFor(c.anim.rig)!))!.anim.rig)!;
+  return Builds[rig.id]!;
+};
 
 const inScript = (p: string) => p.split(BS).join("\\\\");
 
@@ -286,22 +331,20 @@ function pairScript(project: Project, pairs: FoundPair[]): string {
   const files = [at.list, ...pairs.flatMap((p) => ["v", "other"].map((w) => `${at.folder}${BS}${p.name}${BS}${w}.workspot`))];
   // A person's build by the name the game gives it. Their gender is not set on people in the street (read in the game,
   // 2026-12-18: None for all of them), so it cannot be asked.
-  const fits = pairs.map((p) => {
-    const other = p.clips.find((c) => c && !isPlayerRig(rigFor(c.anim.rig)!))!;
-    const woman = other.anim.rig.toLowerCase() === Rigs.woman_base.rig.toLowerCase();
-    return `    if Equals(pair, n"${p.name}") {\n      return Equals(target.GetBodyType(), n"${woman ? "WomanAverage" : "ManAverage"}") ? "" : "the pair ${p.name} is made for ${woman ? "a woman" : "a man"} of average build";\n    }\n`;
-  });
+  const families = familiesOf(pairs);
+  const entries = families.map((f) => `    if Equals(pair, n"${f.name}") {\n${f.pairs.map((p) => `      if Equals(body, n"${buildOf(p).name}") { return n"${p.name}"; }\n`).join("")}    }\n`);
+  const fits = families.map((f) => `    if Equals(pair, n"${f.name}") {\n      return NotEquals(this.Entry(pair, target), n"") ? "" : "the pair ${f.name} is made for ${f.pairs.map((p) => buildOf(p).said).join(" or ")}";\n    }\n`);
   const marks = pairs.map((p) => {
     const v = p.clips.find((c) => c && isPlayerRig(rigFor(c.anim.rig)!))!;
     const all = [...(p.marks ?? []).map((m) => ({ name: m.name, at: m.at })), { name: "end", at: v.anim.seconds }].sort((a, b) => a.at - b.at);
-    return `    if Equals(pair, n"${p.name}") {\n${all.map((m) => `      this.Mark(pair, n"${m.name}", ${m.at.toFixed(2)}, player, target);\n`).join("")}    }\n`;
+    return `    if Equals(entry, n"${p.name}") {\n${all.map((m) => `      this.Mark(pair, n"${m.name}", ${m.at.toFixed(2)}, player, target);\n`).join("")}    }\n`;
   });
   return `// Made by REDcode's Make for Game from the pairs of ${project.name}. It is written again each time, so keep your own code in
 // another file. It needs Codeware.
 //
 // To play a pair with someone V is close to:
 //   import ${at.name}.Pairs.*
-//   let why: String = ${cls}.Get(game).Play(n"${pairs[0].name}", target);
+//   let why: String = ${cls}.Get(game).Play(n"${families[0].name}", target);
 // An empty answer means it started. Otherwise it says why not, in words.
 //
 // V is told each mark as the move reaches it, and "end" when it is over. In a file of your own:
@@ -311,7 +354,7 @@ function pairScript(project: Project, pairs: FoundPair[]): string {
 //     if Equals(evt.mark, n"hit") { /* evt.pair, evt.target */ }
 //   }
 //
-// The pairs: ${pairs.map((p) => p.name).join(", ")}
+// The pairs, and who each is for: ${families.map((f) => `${f.name} (${f.pairs.map((p) => buildOf(p).said).join(", ")})`).join("; ")}
 module ${at.name}.Pairs
 
 // A moment of a pair, sent to V.
@@ -366,6 +409,12 @@ ${files.map((f) => `    ArrayPush(this.m_files, depot.LoadResource(r"${inScript(
     return ArraySize(this.m_files) > 0;
   }
 
+  // The pair's entry for this person's body, or nothing when it has none.
+  private func Entry(pair: CName, target: ref<NPCPuppet>) -> CName {
+    let body: CName = target.GetBodyType();
+${entries.join("")}    return n"";
+  }
+
   // Empty when the pair has a clip for this person's body, else why not.
   public func Fits(pair: CName, target: ref<NPCPuppet>) -> String {
 ${fits.join("")}    return s"there is no pair named \\(pair)";
@@ -392,10 +441,11 @@ ${fits.join("")}    return s"there is no pair named \\(pair)";
     if !this.Ready() {
       return "its files are still loading";
     }
-    let entry: EffectRef;
-    entry.set = ResourceRef.FromPath(r"${inScript(at.list)}");
-    entry.tag = pair;
-    let effect: ref<EffectInstance> = GameInstance.GetGameEffectSystem(game).CreateEffect(entry, player);
+    let entry: CName = this.Entry(pair, target);
+    let inList: EffectRef;
+    inList.set = ResourceRef.FromPath(r"${inScript(at.list)}");
+    inList.tag = entry;
+    let effect: ref<EffectInstance> = GameInstance.GetGameEffectSystem(game).CreateEffect(inList, player);
     if !IsDefined(effect) {
       return "the game did not find it in the list";
     }

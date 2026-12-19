@@ -91,13 +91,7 @@ const clipIn = (p: anim.Project, id: string): anim.MadeClip => {
   return c;
 };
 
-/** A clip and, when it is one of two people, the other and the pair. */
-function together(p: anim.Project, id: string): { clips: anim.MadeClip[]; pair?: anim.FoundPair } {
-  const clip = clipIn(p, id);
-  const found = anim.pairOf(p, clip);
-  const other = found?.pair.clips[1 - found.person];
-  return found && other ? { clips: [clip, other], pair: found.pair } : { clips: [clip] };
-}
+const together = (p: anim.Project, id: string) => anim.together(p, clipIn(p, id));
 
 /** What putting a clip in a project would write over: the names there already, the same animation or another. */
 export function clashes(from: anim.Project, id: string, projectDir: string): { name: string; same: boolean }[] {
@@ -108,12 +102,12 @@ export function clashes(from: anim.Project, id: string, projectDir: string): { n
   });
 }
 
-/** A clip from one project folder into another, the other person of its pair with it. Answers the clip as it is there. */
+/** A clip from one project folder into another, the other person of its pair with it, on every body. Answers the clip as it is there. */
 export function carry(from: anim.Project, id: string, projectDir: string, replace: boolean): { file: string; names: string[] } {
   const to = anim.projectAt(projectDir);
   const all = together(from, id);
   const there = all.clips.map((c) => anim.copyClip(from, c, to, { replace }));
-  if (all.pair) anim.copyPair(from, all.pair, to);
+  for (const pair of all.pairs) anim.copyPair(from, pair, to);
   return { file: fileOf(to, there[0].set), names: there.map((c) => c.name) };
 }
 
@@ -121,8 +115,8 @@ export function carry(from: anim.Project, id: string, projectDir: string, replac
 export function partsOf(p: anim.Project, id: string): string[] {
   const c = clipIn(p, id);
   const f = anim.clipFolders(p, c);
-  const pair = anim.pairOf(p, c)?.pair.file;
-  return [f.raw, f.archive, ...(pair ? [pair] : [])].filter((x) => fs.existsSync(x));
+  const pairs = anim.pairsOf(p).filter((x) => x.clips.some((y) => y?.id === c.id)).map((x) => x.file);
+  return [f.raw, f.archive, ...pairs].filter((x) => fs.existsSync(x));
 }
 
 /** A clip as the Library takes it, under a folder of its own: two mods that take it never share a game path by chance. */

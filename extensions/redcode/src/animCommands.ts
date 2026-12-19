@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimationState, AnimMaker } from "./cr2wEditor";
 import { animPairs } from "./animPairs";
@@ -234,9 +234,11 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     const m = madeOf(file);
     const dir = projectOf(file);
     if (!m || !dir) return;
-    const found = pairOf(projectAt(dir), m);
-    const other = found?.pair.clips[1 - found.person];
-    if (other) host.pairChanged(path.join(dir, ProjectFolders.archive, ...other.set.split("\\")));
+    // Everyone it is paired with: the same move can be there for several bodies.
+    for (const p of pairsOf(projectAt(dir))) {
+      if (!p.clips.some((c) => c?.id === m.id)) continue;
+      for (const other of p.clips) if (other && other.id !== m.id) host.pairChanged(path.join(dir, ProjectFolders.archive, ...other.set.split("\\")));
+    }
   };
   /** One make at a time, from any animation view: two at once would write the same project together. */
   let making = false;
@@ -417,7 +419,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   /** Where a clip made in this file's view goes: beside a made clip (EDGEanim's Desk stays the Desk), else the open project. */
   const makesIn = (file?: string): string | undefined => (file && madeOf(file) ? projectOf(file) : host.projectDir());
   const maker: AnimMaker = {
-    pair: animPairs({ deps: host.deps, projectDir: () => host.projectDir(), projectOf, madeOf, settle, open: (file, clip, state) => host.open(file, clip, state), changed: (file) => host.pairChanged(file) }),
+    pair: animPairs({ deps: host.deps, projectDir: () => host.projectDir(), projectOf, madeOf, settle, open: (file, clip, state) => host.open(file, clip, state), changed: (file) => host.pairChanged(file), reload: (file) => host.reload(file) }),
     why: (rig, file) => (!makesIn(file) ? "Open a project first: made clips go into it." : makeRig(rig).why),
     rigs: () => Object.values(Rigs).map((r) => ({ id: r.id, label: r.label, rig: r.rig })),
     run: async (req, onStage, file) => {

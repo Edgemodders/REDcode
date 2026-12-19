@@ -652,6 +652,8 @@
               change: (change) => request("animsPair", { act: "change", change }),
               lead: () => request("animsPair", { act: "lead" }),
               open: (state) => request("animsPair", { act: "open", state }),
+              body: (pair) => request("animsPair", { act: "body", pair }, false),
+              match: () => request("animsPair", { act: "match" }, false),
               game: () => request("animsPair", { act: "game" }, false),
               remove: () => request("animsPair", { act: "remove" }, false),
             }

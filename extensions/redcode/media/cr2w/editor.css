@@ -404,6 +404,8 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animpair .label { margin: 10px 0 4px; position: static; }
 .animpair .label:first-child { margin-top: 0; }
 .animpair .pairrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.animpair .pairbody { flex-wrap: nowrap; }
+.animpair .pairbody select { flex: 1; min-width: 0; }
 .animpair .pairperson { display: flex; gap: 8px; align-items: center; padding: 3px 0; white-space: nowrap; }
 .animpair .pairperson .name { overflow: hidden; text-overflow: ellipsis; }
 .animpair .pairperson button { margin-left: auto; }

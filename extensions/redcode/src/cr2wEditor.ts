@@ -350,9 +350,11 @@ interface Request {
   /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
   pose?: string;
   side?: string;
-  /** animsPair: what to do (info, add, person, change, lead, open, game, remove), and what it needs. */
+  /** animsPair: what to do (info, add, person, change, lead, open, body, match, game, remove), and what it needs. */
   act?: string;
   change?: import("./animPairs").PairShape;
+  /** animsPair body: the pair that has this move on the body asked for; without it, a new body is asked for. */
+  pair?: string;
   state?: AnimationState;
   withBody?: boolean;
   /** animsEdit: a made clip's whole list of edit steps (docs/design/animation-editor.md, AE2). */
@@ -1440,6 +1442,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               case "open":
                 await pair.open(f, m.state);
                 return reply(m.id, {});
+              case "body":
+                return reply(m.id, await pair.body(f, m.pair));
+              case "match":
+                return reply(m.id, await pair.match(f));
               case "game":
                 return reply(m.id, await pair.game(f));
               case "remove":

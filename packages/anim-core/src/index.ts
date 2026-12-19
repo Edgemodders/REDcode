@@ -21,3 +21,4 @@ export * from "./pair";
 export * from "./pairGame";
 export * from "./pairHold";
 export * from "./carry";
+export * from "./body";

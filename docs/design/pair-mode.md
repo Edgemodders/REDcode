@@ -102,7 +102,7 @@ In the project, beside the clips:
 | **PM1 Two people** | Add a Person, placing, both timelines on one clock, `<pair>.pair.json` | The test's handshake opens as a pair and saves |
 | **PM2 Make for Game** | The files above and their checks | A pair made in the view plays in the game |
 | **PM3 Hold Together** | Holds, the reach warning, End as It Began | The handshake's hands meet in the game |
-| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks (built), the other bodies, the camera in the sample script | One throw on an average man, a woman and a big man |
+| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks (built), the other bodies (built), the camera in the sample script | One throw on an average man, a woman and a big man |
 
 Make for Game comes before Hold Together so that every later step can be seen in the game.
 
@@ -112,7 +112,7 @@ Each stage ends with a test in the game.
 
 | Part | As built |
 |---|---|
-| **Add a Person** | In a new **Pair** tab on a made clip. It asks who: a man, a woman or V (man or woman) standing still, with a new clip as long as this one, or a made clip of the project that is in no pair yet. The big man waits for PM4, as REDcode cannot make clips on his rig yet |
+| **Add a Person** | In a new **Pair** tab on a made clip. It asks who: a man, a woman or V (man or woman) standing still, with a new clip as long as this one, or a made clip of the project that is in no pair yet. The big man is there since PM4 |
 | Who leads | V, when only one of them is V. **Swap Lead** turns it round, and nobody moves in the view |
 | Placing | **Move** drags over the floor, **Turn** turns, **Undo** takes back the last change. The four numbers are always the second person's place from the leader, in the game's axes, as a workspot's offset is. Each change is kept at once |
 | The timeline | The other person's tracks are drawn under this clip's, to read. Each person is edited in their own clip's tab: a click on the name there, **Edit** in the Pair tab or a double-click on the person opens it, seen from the same place at the same moment |
@@ -134,7 +134,7 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 | `source/resources/r6/scripts/<Mod>/<Mod>Pairs.reds` | The script. One call, `<Mod>PairSystem.Get(game).Play(n"<pair>", target)`, answers with nothing when it started, else why not. It holds the files in memory, and checks the other person's build by the game's name for it (`ManAverage`, `WomanAverage`) |
 | `<Mod>PairsTry.reds` beside it | A trial key: look at someone and press / to play the pair made last. Once deleted, it is not made again |
 
-- V as a man and V as a woman both work from one clip, as their skeletons share their bones. The other person is the one body the pair was made for, until PM4.
+- V as a man and V as a woman both work from one clip, as their skeletons share their bones. The other person is on each body the pair was made for ([Bodies](#bodies-as-built-2026-12-18)).
 - It warns when V's clip does not end on the pose it began in, and when the two clips differ by more than half a second.
 - One of the two has to be V, as the game plays such a pair from V's side.
 - The tab says when a clip or the place changed since the files were made. **Take Apart** takes the pair's game files out too.
@@ -175,6 +175,25 @@ protected cb func OnMyModPair(evt: ref<MyModPairMark>) -> Bool {
 - The moments are asked for when the move starts and keep to slow motion as the move does.
 - The trial key shows each mark on screen as it comes.
 - A change of marks changes the script, so the game has to be started again for it; a change of holds or places does not.
+
+### Bodies as built (2026-12-18)
+
+**The big man** joins the average man, the average woman and V wherever REDcode makes a clip: New and Make in EDGEanim, the Make panel, a GLB, a game clip, Add a Person.
+
+**Add a Body**, under **With** in the Pair tab, gives a pair the same move with someone of another build. It makes a clip for that body from the other person's clip, and brings the place, the holds, End as It Began and the marks along. The list beside it picks which body the view shows.
+
+| Part | As built |
+|---|---|
+| The motion | The feet stand where they stood and the body goes where it went. The arms, legs and head point the way they pointed, and the fingers curl the same. The bone lengths, the height of the hips and the set of the back and shoulders are the new body's own |
+| Holds | A hold on a named place moves to that place on the new body's skin. One marked by a click keeps its distance from the bone, so look at it. The palm is deeper on a bigger hand |
+| What is shared | V's clip. A change to it is in the move with everyone. The place, holds and marks are each body's own from then on, for the small fixes |
+| **Match** | When the first person's clip is applied again, the tab says which body is behind, and Match fits the new motion to it. That clip's own changes are kept and done again on top |
+| **Make for Game** | Makes every body at once. A script still plays one name, and the person's build picks the clip: `ManAverage`, `WomanAverage` or `ManBig` |
+| What is saved | Each body is a pair file of its own, with `of` naming the first one |
+
+Checks: `check:pair-body` in anim-core, against the game's files. `ManBig` is in the game's own program beside the other two names, but no one has played it on a big man yet.
+
+The man's and woman's clips were measured on the big man: the feet stay within 0.1 mm and the forearms point the same way exactly.
 
 ## Not in it
 

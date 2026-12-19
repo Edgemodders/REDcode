@@ -329,10 +329,10 @@ tool("game_stop", "Close Cyberpunk 2077: asks its window to close and, when it h
 
 const animCache = path.join(process.env.LOCALAPPDATA ?? os.tmpdir(), "REDcode", "mcp-cache", "anim");
 const RigSchema = z
-  .enum(["man_base", "woman_base", "player_man", "player_woman"])
+  .enum(["man_base", "woman_base", "man_big", "player_man", "player_woman"])
   .optional()
   .describe(
-    "Who the clip is for: man_base (default) or woman_base, the base man's and woman's rigs the game's NPC clips use, or player_man or player_woman, V's skeletons. NPC clips do not play on V: a V clip is made on the NPC rig of the same body (no second Uthana upload) and given V's control bones (IK targets, the first person camera's aim) from its body.",
+    "Who the clip is for: man_base (default), woman_base or man_big, the average man's, the average woman's and the big man's rigs the game's NPC clips use, or player_man or player_woman, V's skeletons. NPC clips do not play on V: a V clip is made on the NPC rig of the same body (no second Uthana upload) and given V's control bones (IK targets, the first person camera's aim) from its body.",
   );
 const ProjectSchema = z.string().describe("The WolvenKit project's folder (the one with the .cpmodproj).");
 
@@ -433,7 +433,7 @@ tool("anim_replace_clip", "Replace one of the game's own clips with a made one, 
   const rigPath = info.items?.[0]?.rig;
   if (!rigPath) throw new Error(`${a.set}: ${info.items?.[0]?.error ?? "not an animation set in the game"}`);
   const rig = anim.rigFor(rigPath);
-  if (!rig) throw new Error(`${a.set} is on ${rigPath}; made clips go on man_base, woman_base or V's skeletons for now`);
+  if (!rig) throw new Error(`${a.set} is on ${rigPath}; made clips go on man_base, woman_base, man_big or V's skeletons for now`);
   if (a.prompt) {
     const key = await uthanaKey(b);
     const r = await anim.generate({ bridge, uthana: anim.uthana(key), key, rig, project, cacheDir: animCache, prompt: a.prompt, length: a.length, model: a.model, inPlace: a.inPlace, replace: { set: a.set, clip: a.clip } });

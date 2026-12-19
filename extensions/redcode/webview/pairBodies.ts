@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { PairPlace } from "../../../packages/anim-core/src/pairData";
-import { Palms, solveHolds, type HoldBody, type HoldHand, type HoldPoint, type PairHold } from "../../../packages/anim-core/src/pairHold";
+import { palmAt, Palms, solveHolds, type HoldBody, type HoldHand, type HoldPoint, type PairHold } from "../../../packages/anim-core/src/pairHold";
 import type { Frames, Skeleton } from "../../../packages/anim-core/src/pose";
 
 /** A body as drawn: what its bones hang from, and the space its person stands in (the scene, or the other's group). */
@@ -212,7 +212,7 @@ export function namedPoints(drawn: DrawnBody): HoldPoint[] {
     }
     drawn.root.updateMatrixWorld(true);
   }
-  for (const hand of ["LeftHand", "RightHand"] as HoldHand[]) if (bones.has(hand)) out.push({ name: `${hand === "LeftHand" ? "left" : "right"} palm`, bone: hand, at: Palms[hand].at, out: Palms[hand].out });
+  for (const hand of ["LeftHand", "RightHand"] as HoldHand[]) if (bones.has(hand)) out.push({ name: `${hand === "LeftHand" ? "left" : "right"} palm`, bone: hand, at: palmAt(hand, bones.get(`${hand}Middle1`)?.position.toArray()), out: Palms[hand].out });
   return out;
 }
 

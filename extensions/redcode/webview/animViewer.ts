@@ -2039,6 +2039,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   applyHolds = () => {
     if (!holding || !pairMember) return null;
     const d = drawnBodies()!;
+    // Someone else beside this clip's person (another body): their arms are given back first, else they stay as the last hold
+    // left them, since the mixer does not write a value it wrote before.
+    if (posed && posed.member !== pairMember) posed.bodies[0].read();
     if (posed?.member !== pairMember) posed = { member: pairMember, bodies: [new PosedBody(d.mine), new PosedBody(d.theirs)] };
     const [mine, theirs] = posed.bodies;
     const miss = holdOnScreen(holding.me === 0 ? [mine, theirs] : [theirs, mine], holding.place, holding.holds, action?.time ?? 0);

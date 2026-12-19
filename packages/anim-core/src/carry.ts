@@ -4,7 +4,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { addedSet, madeClips, recordOf, type MadeClip, type Project } from "./game";
-import { pairsOf, savePair, type FoundPair } from "./pair";
+import { bodiesOf, pairsOf, savePair, type FoundPair } from "./pair";
 
 const onDisk = (root: string, set: string) => path.dirname(path.join(root, ...set.split("\\")));
 
@@ -29,6 +29,14 @@ export function copyClip(from: Project, clip: MadeClip, to: Project, options: { 
     fs.cpSync(here[k], there[k], { recursive: true });
   }
   return madeClips(to).find((c) => c.id === clip.id)!;
+}
+
+/** A clip and all that moves with it: the other person, and the same move on other bodies. */
+export function together(project: Project, clip: MadeClip): { clips: MadeClip[]; pairs: FoundPair[] } {
+  const mine = pairsOf(project).filter((p) => p.clips.some((c) => c?.id === clip.id));
+  const pairs = new Map(mine.flatMap((p) => bodiesOf(project, p)).map((p) => [p.id, p]));
+  const clips = new Map([clip, ...[...pairs.values()].flatMap((p) => p.clips.filter((c): c is MadeClip => !!c))].map((c) => [c.id, c]));
+  return { clips: [...clips.values()], pairs: [...pairs.values()] };
 }
 
 /** A pair's record into the project its two clips were copied to; what was made of it for the game stays behind. */

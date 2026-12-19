@@ -81,7 +81,7 @@ export function makeRig(rigPath: string): { rig?: anim.Rig; why?: string } {
   const rig = anim.rigFor(rigPath);
   if (rig) return { rig };
   const name = rigPath.split("\\").pop() || "this file's rig";
-  return { why: `Clips are made on the base man's and woman's rigs (man_base, woman_base) and V's skeletons for now, not on ${name}.` };
+  return { why: `Clips are made for an average man or woman, a big man and V for now (man_base, woman_base, man_big and V's skeletons), not on ${name}.` };
 }
 
 /** Closes every editor tab on a file; false when one was not closed (its unsaved changes kept). */

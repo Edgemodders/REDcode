@@ -26,6 +26,14 @@ export interface PairInfo {
   marks?: PairMark[];
   /** Made for the game, and whether a clip or the place changed since. */
   game?: "current" | "changed";
+  /** The same move on each body it has, which person changes, and whether there is a body left to add. */
+  bodies: { id: string; label: string; clip: string }[];
+  changes: 0 | 1;
+  more: boolean;
+  /** This body's clip came from this one, which was applied since. */
+  behind?: string;
+  /** Just made for this body: holds on named places go onto its skin. */
+  refit?: boolean;
 }
 
 export interface PairPerson {
@@ -52,6 +60,10 @@ export interface PairSource {
   change(next: PairShape): Promise<PairInfo>;
   lead(): Promise<PairInfo>;
   open(state: AnimsViewState): Promise<unknown>;
+  /** The same move with the other person on another body, by its id; without one, a new body is asked for. */
+  body(id?: string): Promise<PairInfo | null>;
+  /** The other person's clip made again from the one it came from. */
+  match(): Promise<PairInfo>;
   /** Make for Game (PM2): files a native mod plays. */
   game(): Promise<PairInfo>;
   remove(): Promise<boolean>;
@@ -314,6 +326,36 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       }
       out.push(line);
     });
+    // The same move with the other person on another body: which one is shown, and a new one.
+    const changing = pair.people[pair.changes];
+    const go = (id?: string) =>
+      void doing(id ? "Loading…" : "Making…", async () => {
+        const to = await api.body(id);
+        if (!to) return;
+        before.length = after.length = 0;
+        await refresh();
+      });
+    const bodyPick = el("select");
+    bodyPick.title = `Who ${pair.people[1 - pair.changes].name} does this with. Each body has a clip, a place and holds of its own, and a mod plays the one that fits`;
+    for (const b of pair.bodies) bodyPick.append(new Option(b.label, b.id, false, b.id === pair.id));
+    bodyPick.value = pair.id;
+    bodyPick.disabled = pair.bodies.length < 2 || !!busy;
+    bodyPick.addEventListener("change", () => go(bodyPick.value));
+    const addBody = button("Add a Body", `Add a Body: the same move with a man, a woman or a big man. ${changing.name}'s motion is fitted to them, and the place, holds and marks come along`, () => go());
+    addBody.disabled = !pair.more || !!busy;
+    const bodyRow = row(bodyPick, addBody);
+    bodyRow.classList.add("pairbody");
+    out.push(el("div", "label", "With"), bodyRow);
+    if (pair.behind) {
+      const match = button("Match", `Match: fits ${pair.behind}'s motion to this body again. Changes made to ${changing.name} itself are kept, and done again on top`, () =>
+        void doing("Matching…", async () => {
+          await api.match();
+          await refresh();
+        }),
+      );
+      match.disabled = !!busy;
+      out.push(el("div", "dim", `${pair.behind} changed since ${changing.name} was made from it.`), row(match));
+    }
     const [lead, second] = pair.people;
     const head = el("div", "label", `${second.name}'s place`);
     head.title = `Where ${second.name} stands from ${lead.name}. Kept in the project as you change it`;
@@ -360,6 +402,15 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     fill();
   };
 
+  /** A new body: a hold on a named place goes where that place is on this body's skin. One marked by a click stays as it is. */
+  const settle = async (p: PairInfo) => {
+    const holds = (p.holds ?? []).map((h) => {
+      const there = 1 - h.by === p.changes ? view.points(p.changes === p.me).find((x) => x.name === h.point.name && x.bone === h.point.bone) : undefined;
+      return there ? { ...h, point: there } : h;
+    });
+    const got = await api.change({ ...shapeOf(p), holds });
+    if (pair?.id === got.id) pair = got;
+  };
   const refresh = async (first = false): Promise<void> => {
     const mine = ++asking;
     const had = person;
@@ -396,6 +447,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       await view.show(same ? { ...got, body: undefined, bodyNote: had.bodyNote } : got, matrix);
       person = { ...got, body: undefined, bodyNote: same ? had.bodyNote : got.bodyNote };
       problem = "";
+      if (pair.refit) await settle(pair);
       showHolds();
       if (first) view.frame();
     } catch (e) {

@@ -47,6 +47,8 @@ export interface PairRecord {
   /** End as It Began: both clips brought back to their first pose over their last seconds (0.4 when on). */
   endAsBegan?: number;
   marks?: PairMark[];
+  /** The same move with the other person on another body (PM4): the id of the pair it was made from, whose name a script plays. */
+  of?: string;
   madeBy?: string;
   made?: string;
   /** Made for the game (pairGame.ts): when, and with which place, so a change since shows. */

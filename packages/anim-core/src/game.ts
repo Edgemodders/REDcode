@@ -36,7 +36,7 @@ const at = (...parts: string[]) => parts.join(BS);
 
 /** A rig made clips can go on: its base body and a standing idle clip on it, the reference for the fit. */
 export interface Rig {
-  id: "man_base" | "woman_base" | "player_man" | "player_woman";
+  id: "man_base" | "woman_base" | "man_big" | "player_man" | "player_woman";
   label: string;
   /**
    * For V's skeletons: the NPC rig a motion is made on (Uthana's stand-in), whose 72 bones V's skeleton has; the
@@ -68,6 +68,16 @@ export const Rigs: Record<Rig["id"], Rig> = {
     body: at("base", "characters", "common", "base_bodies", "woman_average", "t0_000_wa_base__full.mesh"),
     referenceSet: at("base", "animations", "npc", "generic_characters", "female_average", "interactive_scene", "generic_female_average__stand__2h_on_sides__02.anims"),
     // Her __01 set has only variations (warm-ups, exercises); __02 is one plain standing idle.
+    referenceClip: "stand__2h_on_sides__02",
+  },
+  // PM4 (2026-12-18): the same 72 nodes as man_base by name, longer and broader. His __02 is one plain standing idle.
+  man_big: {
+    id: "man_big",
+    label: "Big man",
+    rig: at("base", "characters", "base_entities", "man_big", "man_big.rig"),
+    deformations: at("base", "characters", "base_entities", "man_big", "deformations_rigs", "man_big_deformations.rig"),
+    body: at("base", "characters", "common", "base_bodies", "man_big", "t0_000_mb_base__full.mesh"),
+    referenceSet: at("base", "animations", "npc", "generic_characters", "male_big", "interactive_scene", "generic_male_big__stand__2h_on_sides__02.anims"),
     referenceClip: "stand__2h_on_sides__02",
   },
   // V (Probe E, 2026-11-29): V's skeletons, 153 nodes, the NPC rig's 72 within 1 cm and 81 control bones. The
