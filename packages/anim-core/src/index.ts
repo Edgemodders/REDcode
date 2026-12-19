@@ -19,6 +19,7 @@ export * from "./handPoses";
 export * from "./pairData";
 export * from "./pair";
 export * from "./pairGame";
+export * from "./pairCamera";
 export * from "./pairHold";
 export * from "./carry";
 export * from "./body";

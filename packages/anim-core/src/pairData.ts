@@ -7,6 +7,7 @@
 // view's (x, z, -y) and the turn keeps its sign.
 
 import { holdProblem, type PairHold } from "./pairHold";
+import type { ActionCamera } from "./timeline";
 
 export interface PairPlace {
   right: number;
@@ -52,7 +53,7 @@ export interface PairRecord {
   madeBy?: string;
   made?: string;
   /** Made for the game (pairGame.ts): when, and with which place, so a change since shows. */
-  game?: { made: string; place: PairPlace; holds?: PairHold[]; endAsBegan?: number; marks?: PairMark[] };
+  game?: { made: string; place: PairPlace; holds?: PairHold[]; endAsBegan?: number; marks?: PairMark[]; /** V's Action Camera as it was then. */ camera?: ActionCamera };
 }
 
 /** An arm's length in front, face to face. */

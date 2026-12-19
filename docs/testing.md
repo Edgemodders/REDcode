@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | Not run | Built 2026-12-18 |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
@@ -3985,6 +3986,26 @@ Checked: the script compiles with the other mods' scripts; every workspot has it
 | 2026-12-18, the owner | **P7-1: not an answer.** "I didn't see V's hand on her shoulder and the camera was also so close I couldn't see what was happening below her shoulders." Two faults of the test: 0.36 m was nose to nose, and the script ended after one frame, before it sent the hold (read from the running game through REDnode: one frame watched, the hold never sent). Both fixed: the two stand 0.6 m apart with V's shoulders forward, the point is measured from the slot and not asked of the position provider, and the watch goes on whatever a measurement does. Retests P7-R1 to P7-R3 |
 | 2026-12-18, the owner | **P7-R1: not an answer again.** "I didn't see V's hand in the view" (both shoulders were in it). The watch ended after one frame once more, and the first reason given for it was wrong: a `DelayCallbackNextFrame` asked for from inside another one is lost, as the kick test had already shown. Every look is now asked for at the start, as there. Added: the = key, the same hold with no animation. Retests P7-R4 to P7-R7 |
 | 2026-12-18, the owner | **P7-R4 to P7-R7: it works.** "P7-R4 I saw V's right arm move by looking down in first person, but I couldn't tell where it moved to. P7-R5-P7-R7 all worked fine. V's hand was more on the neck of the NPC rather than the shoulder, but it was close." The handshake was "a little worse": V's hand "was not parallel to the NPCs hand the entire time and clipped through their arm". So the game's arm IK runs inside a paired animation, in first person, on V and on an NPC, and on both at once, and the hand follows a point that moves. Still open: the shoulder's offset (the hand sat nearer the neck), and the palm's direction, which was left free here. The script's numbers do not say how close: for the handshake it read 18.1 cm before and 17.7 cm while held, though the hand was seen to move, so a slot probably gives the arm as it was before the IK (not confirmed) |
+
+## The big man and the camera in a pair (PM4)
+
+For [bodies](design/pair-mode.html#bodies-as-built-2026-12-18) and [the Action Camera in the script](design/pair-mode.html#the-action-camera-in-the-script-as-built-2026-12-18). Built 2026-12-18. Checked: `check:pair-body` (the feet, the arms, the pair's bodies, Match, the script's choice, carrying them whole) and `check:pair-game` with the camera, against the game's files; the scripts compile with the game's compiler; Add a Body, the body list, Match and Make for Game in Chrome with the real host code. Not checked: the game's name for the big man's build as a person in the street has it, and a camera that moves between keys.
+
+**Before:** Run Heads and marks first if it is still open: it uses the same project. Close the game. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug and press F5. In the new window use File > Open Folder on C:\Users\VYRAL\Documents\PairGame. The game needs Codeware, and REDnode for B-6.
+
+| Step | Do | Expected |
+|---|---|---|
+| B-1 | Click the EDGEanim icon on the left and click stand_v in Project. In the editor click the **Pair** tab on the right. Under With, press **Add a Body** and pick Big man | In a few seconds the big man stands in her place, and the list beside the button says Big man. Press Play: his hand goes to V's shoulder and V's to his. **Look:** Does he stand and hold as a big man would? |
+| B-2 | Drag the slider under the view to about 1 second. Turn the view to see both from the side, and press **Key Camera** at the top. Then the slider to about 4.5 seconds, the view from the other side, and **Key Camera** again. Press **Apply** above the timeline | An Action Camera lane under the tracks with two diamonds |
+| B-3 | Pick Action Camera in the view list at the top (it says Orbit) and press Play | V's eyes first, out to the first key, across to the second, and back into V's eyes |
+| B-4 | Back to Orbit. In the Pair tab scroll down and press **Make for Game**, then **Pack and Install** in the message (and deploy in EDGEdeck if it asks) | The message says it was made for a woman and a big man |
+| B-5 | Start the game, load a save in first person with no weapon in hand, look at a woman of average build within 4 m and press / (slash) | The two hold each other's shoulder, and the view goes out of V's eyes, across, and back as in B-3. Afterwards V can walk and look around. **Look:** Was the camera smooth between its two places? |
+| B-6 | Stand where there is room in front of V and tell Claude "big man". Allow it in the game when it asks | A big man stands 3 m in front of V. **Look:** Is he the big build? |
+| B-7 | Go within 4 m of him, look at him and press / | The same move with him, at his own height, with the camera. At the top of the screen: stand_v. **Look:** Do the hands sit on the shoulders as in REDcode? |
+
+| Run | Result |
+|---|---|
+| | Not run |
 
 ## Heads and marks in a pair (PM4)
 

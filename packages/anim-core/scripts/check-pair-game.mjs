@@ -88,6 +88,16 @@ try {
   check(core.len(core.sub(palm, skin)) < 0.005, `in the game's own file the palm is on V's shoulder (${(core.len(core.sub(palm, skin)) * 100).toFixed(2)} cm off)`);
   check((await json(`${base}\\throw\\other.anims`)).animations.length === 1, "and the set still holds the one clip");
 
+  // The Action Camera keyed on V's clip: a camera object, and its keys in the script.
+  check(!script.includes("CameraTick") && !fs.existsSync(path.join(project.archiveDir, "pair_game_check", "pairs", "camera.ent")), "no Action Camera, none of it in the script");
+  await core.editClip(bridge, project, "throw_v", [{ step: "shot", keys: [{ at: 0.4, position: [0.8, 1.55, 2.4], target: [0, 1.2, -0.5], fov: 50.5 }, { at: 1.5, position: [-1, 1.4, 1.5], target: [0, 1.1, -0.5] }], glideIn: 0.2, glideOut: 0.25 }], { cacheDir });
+  const r4 = await core.makePairForGame(bridge, project, core.pairsOf(project).find((p) => p.name === "throw"), { cacheDir });
+  const filmed = fs.readFileSync(path.join(dir, r4.script), "utf8");
+  check(/Equals\(entry, n"throw"\) \{\s+this\.m_glideIn = 0\.20;\s+this\.m_glideOut = 0\.25;\s+this\.CameraKey\(0\.40, new Vector4\(0\.800, -2\.400, 1\.550, 0\.0\), new Vector4\(0\.000, 0\.500, 1\.200, 0\.0\), 80\.0\);\s+this\.CameraKey\(1\.50,/.test(filmed), "its keys in the script, in the game's axes and field of view");
+  const eye = await json(`${base}\\camera.ent`);
+  check(eye.components.map((c) => (c.Data ?? c).$type).join() === "gameCameraComponent" && eye.compiledData.Data.Chunks.length === 2 && r4.files.some((f) => f.endsWith("camera.ent")), "and a camera on an object of the mod's own");
+  if (keep) fs.writeFileSync(path.join(dir, "filmed.reds"), filmed);
+
   // What it refuses, and taking a pair out.
   const two = core.newPair(project, "both_v", v, v2);
   let why = "";

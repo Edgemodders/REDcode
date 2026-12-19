@@ -13,6 +13,7 @@ import { framesOf, writeFrames } from "./edit";
 import { controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { readGlb } from "./glb";
 import { bodiesOf, pairsOf, savePair, type FoundPair } from "./pair";
+import { cameraObject, cameraScript } from "./pairCamera";
 import { inversePlace, type PairPlace } from "./pairData";
 import { bakeHolds, endAsBegan } from "./pairHold";
 import { copyFrames, qconj, qmul, skeletonOf, sub, len, worldAt, type Frames } from "./pose";
@@ -95,6 +96,8 @@ export function pairGamePaths(project: Project): { folder: string; list: string;
   return { folder: `${mod}${BS}pairs`, list: `${mod}${BS}pairs${BS}${mod}.es`, scripts: path.join(project.dir, "source", "resources", "r6", "scripts", name), name };
 }
 
+const cameraPath = (at: { folder: string }) => `${at.folder}${BS}camera.ent`;
+
 /** Why a pair cannot be made for the game as it is, in plain words, or undefined. */
 export function pairGameProblem(pair: FoundPair): string | undefined {
   const [a, b] = pair.clips;
@@ -140,6 +143,8 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   if (jump.cm > 1 || jump.degrees > 3) notes.push(`V's view will jump at the end: ${v.name} stops ${jump.cm.toFixed(0)} cm and ${jump.degrees.toFixed(0)}° from the pose it began in. Turn on End as It Began.`);
   const apart = Math.abs(v.anim.seconds - other.anim.seconds);
   if (apart > 0.5) notes.push(`The two clips differ by ${apart.toFixed(1)} s, so one person is let go before the other.`);
+
+  if (!v.actionCamera && other.actionCamera) notes.push(`${other.name} has an Action Camera, but the game plays V's: key it in ${v.name} instead.`);
 
   const at = pairGamePaths(project);
   const folder = `${at.folder}${BS}${pair.name}`;
@@ -212,7 +217,7 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
 
   // 3. The pair says what was made, so the list and the scripts can be made from the pairs alone.
   const now = new Date().toISOString();
-  savePair(project, { ...pair, game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}) } });
+  savePair(project, { ...pair, game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}), ...(v.actionCamera?.keys.length ? { camera: v.actionCamera } : {}) } });
   const l = await writePairList(bridge, project, pair.name);
   return { files: [...written, ...l.files], script: l.script!, notes };
 }
@@ -250,6 +255,9 @@ async function writePairList(bridge: Bridge, project: Project, latest?: string):
   const script = path.join(at.scripts, `${at.name}Pairs.reds`);
   const trial = path.join(at.scripts, `${at.name}PairsTry.reds`);
   const pairs = pairsOf(project).filter((p) => p.game && p.clips.every(Boolean));
+  const cameraFile = path.join(project.archiveDir, ...cameraPath(at).split(BS));
+  const filmed = pairs.some((p) => p.game?.camera);
+  if (!filmed) fs.rmSync(cameraFile, { force: true });
   if (!pairs.length) {
     for (const f of [listFile, script, trial]) fs.rmSync(f, { force: true });
     return { files: [] };
@@ -286,6 +294,8 @@ async function writePairList(bridge: Bridge, project: Project, latest?: string):
   fs.mkdirSync(path.dirname(listFile), { recursive: true });
   await bridge.request("cr2w.fromJson", { outFile: listFile, json: JSON.stringify(doc) });
 
+  if (filmed) await bridge.request("cr2w.fromJson", { outFile: cameraFile, json: JSON.stringify(await cameraObject(bridge)) });
+
   // The trial key goes with the first pair made; once the modder deletes it, it stays gone.
   const first = !fs.existsSync(script);
   fs.mkdirSync(at.scripts, { recursive: true });
@@ -294,7 +304,7 @@ async function writePairList(bridge: Bridge, project: Project, latest?: string):
   const last = pairs.find((p) => p.name === latest) ?? pairs[0];
   if (withTrial) fs.writeFileSync(trial, trialScript(project, familiesOf(pairs).find((f) => f.pairs.includes(last))!.name));
   const rel = (f: string) => path.relative(project.dir, f);
-  return { files: [rel(listFile), rel(script), ...(withTrial ? [rel(trial)] : [])], script: rel(script) };
+  return { files: [rel(listFile), ...(filmed ? [rel(cameraFile)] : []), rel(script), ...(withTrial ? [rel(trial)] : [])], script: rel(script) };
 }
 
 /** The pairs by the name a script plays: a move, and the same move on other bodies. */
@@ -328,7 +338,9 @@ const inScript = (p: string) => p.split(BS).join("\\\\");
 function pairScript(project: Project, pairs: FoundPair[]): string {
   const at = pairGamePaths(project);
   const cls = `${at.name}PairSystem`;
-  const files = [at.list, ...pairs.flatMap((p) => ["v", "other"].map((w) => `${at.folder}${BS}${p.name}${BS}${w}.workspot`))];
+  const cameras = pairs.flatMap((p) => (p.game?.camera ? [{ entry: p.name, camera: p.game.camera }] : []));
+  const camera = cameras.length ? cameraScript(at.name, cameraPath(at), cameras) : undefined;
+  const files = [at.list, ...(camera ? [cameraPath(at)] : []), ...pairs.flatMap((p) => ["v", "other"].map((w) => `${at.folder}${BS}${p.name}${BS}${w}.workspot`))];
   // A person's build by the name the game gives it. Their gender is not set on people in the street (read in the game,
   // 2026-12-18: None for all of them), so it cannot be asked.
   const families = familiesOf(pairs);
@@ -375,9 +387,9 @@ public class ${at.name}PairMarkCall extends DelayCallback {
   }
 }
 
-public class ${cls} extends ScriptableSystem {
+${camera ? `${camera.classes.slice(1)}\n` : ""}public class ${cls} extends ScriptableSystem {
   private let m_files: array<ref<ResourceToken>>;
-
+${camera?.fields ?? ""}
   public final static func Get(game: GameInstance) -> ref<${cls}> {
     return GameInstance.GetScriptableSystemsContainer(game).Get(n"${at.name}.Pairs.${cls}") as ${cls};
   }
@@ -421,7 +433,7 @@ ${fits.join("")}    return s"there is no pair named \\(pair)";
   }
 
   // Plays a pair: V stands still, and the other person is moved to their place. Empty when it started, else why not.
-  public func Play(pair: CName, target: ref<NPCPuppet>) -> String {
+${camera ? "  // With an Action Camera the view goes out of V's eyes as it was keyed; inFirstPerson leaves it in them.\n" : ""}  public func Play(pair: CName, target: ref<NPCPuppet>${camera ? ", opt inFirstPerson: Bool" : ""}) -> String {
     let game: GameInstance = this.GetGameInstance();
     let player: ref<PlayerPuppet> = GetPlayer(game);
     if !IsDefined(player) || !IsDefined(target) {
@@ -459,9 +471,9 @@ ${fits.join("")}    return s"there is no pair named \\(pair)";
     if !effect.Run() {
       return "the game did not run it";
     }
-${marks.join("")}    return "";
+${marks.join("")}${camera ? "    if !inFirstPerson {\n      this.StartCamera(entry, player);\n    }\n" : ""}    return "";
   }
-
+${camera?.methods ?? ""}
   // Every mark is asked for at the start, and keeps to slow motion as the move does.
   private func Mark(pair: CName, mark: CName, at: Float, player: ref<PlayerPuppet>, target: ref<NPCPuppet>) -> Void {
     let call: ref<${at.name}PairMarkCall> = new ${at.name}PairMarkCall();

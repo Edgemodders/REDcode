@@ -389,7 +389,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     out.push(row(swap, apart));
     holds.draw(!person || !!busy);
     out.push(holds.box);
-    const game = button("Make for Game", "Make for Game: writes this pair into the project as files a mod plays in the game, and a script with the call. Nothing of the game is replaced. The clips go in as applied", () =>
+    const game = button("Make for Game", "Make for Game: writes this pair into the project as files a mod plays in the game, and a script with the call. Nothing of the game is replaced. The clips go in as applied, on every body, with the Action Camera of V's clip", () =>
       void doing("Making…", async () => {
         pair = await api.game();
       }),

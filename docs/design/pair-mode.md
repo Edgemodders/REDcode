@@ -102,7 +102,7 @@ In the project, beside the clips:
 | **PM1 Two people** | Add a Person, placing, both timelines on one clock, `<pair>.pair.json` | The test's handshake opens as a pair and saves |
 | **PM2 Make for Game** | The files above and their checks | A pair made in the view plays in the game |
 | **PM3 Hold Together** | Holds, the reach warning, End as It Began | The handshake's hands meet in the game |
-| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks (built), the other bodies (built), the camera in the sample script | One throw on an average man, a woman and a big man |
+| **PM4 Bodies and marks** | In this order (the owner, 2026-12-18): heads on the view's bodies (built), contact marks (built), the other bodies (built), the camera in the sample script (built) | One throw on an average man, a woman and a big man |
 
 Make for Game comes before Hold Together so that every later step can be seen in the game.
 
@@ -138,7 +138,7 @@ The core is in anim-core (`pairData.ts`, `pair.ts`, `check:pair`), the host half
 - It warns when V's clip does not end on the pose it began in, and when the two clips differ by more than half a second.
 - One of the two has to be V, as the game plays such a pair from V's side.
 - The tab says when a clip or the place changed since the files were made. **Take Apart** takes the pair's game files out too.
-- Not in the script yet: contact marks and the Action Camera (PM4), and the live hand correction (P7 passed; it would be an extra for other body sizes, off by default).
+- [Marks](#marks-as-built-2026-12-18) and the [Action Camera](#the-action-camera-in-the-script-as-built-2026-12-18) came with PM4. Not in the script: the live hand correction (P7 passed; it would be an extra for other body sizes, off by default).
 
 ### PM3 as built (2026-12-18)
 
@@ -194,6 +194,22 @@ protected cb func OnMyModPair(evt: ref<MyModPairMark>) -> Bool {
 Checks: `check:pair-body` in anim-core, against the game's files. `ManBig` is in the game's own program beside the other two names, but no one has played it on a big man yet.
 
 The man's and woman's clips were measured on the big man: the feet stay within 0.1 mm and the forearms point the same way exactly.
+
+### The Action Camera in the script, as built (2026-12-18)
+
+The [Action Camera](animation-timeline.html#the-action-camera-the-owner-2026-12-18) keyed on V's clip goes into the game with the pair. Make for Game writes its keys into the script, and the view leaves V's eyes and comes back as it does in the view's Action Camera.
+
+| Part | As built |
+|---|---|
+| The camera | A camera on an empty object of the mod's own, `<mod>/pairs/camera.ent`, put at V's feet as the pair starts and taken away after it |
+| Between keys | Place, aim and field of view go from key to key as in REDcode. The view's field of view is top to bottom, the game's is across, so it is turned over |
+| V's body | Shown whole while the view is outside, as the game does for its own outside views |
+| For a mod | `Play(pair, target, true)` keeps a pair in first person. `StopCamera()` ends the camera early and gives V their eyes back |
+| With no camera keyed | The script has none of it |
+
+It is V's clip that counts. When only the other person's clip has an Action Camera, Make for Game says so. A pair on several bodies uses the same camera for all of them.
+
+S1 showed in the game that the view goes out and back this way with a camera that stands still. A camera that moves between keys has not been tried there.
 
 ## Not in it
 
