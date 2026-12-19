@@ -320,7 +320,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const copyFromGame = async (f: GameFile) => {
     const b = bridge();
     const set = await busy(`reading ${f.label}`, () => work.gameClips(b, f.path));
-    if (!set.rig) throw new Error(`that one is for ${set.rigPath.split("\\").pop() || "a body REDcode does not know"}. Copies to edit are for an average man or woman, or V, for now. You can still watch it`);
+    if (!set.rig) throw new Error(`that one is for ${set.rigPath.split("\\").pop() || "a body REDcode does not know"}. Copies to edit are for an average man or woman, a big man, or V, for now. You can still watch it`);
     const clips = set.clips.map((c) => ({ label: c.name, description: `${c.duration.toFixed(2)} s` }));
     if (!clips.length) throw new Error(`${f.label} has no animations in it`);
     const pick = clips.length === 1 ? clips[0] : await vscode.window.showQuickPick(clips, { title: "EDGEanim: edit a copy of which animation", placeHolder: `${clips.length} in ${f.label}`, matchOnDescription: true });
@@ -446,6 +446,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
     on("edgeanim.game.open", (f?: GameFile) => f && open(f.path)),
     on("edgeanim.game.copy", (f?: GameFile) => f && copyFromGame(f)),
+    // REDcode's animation view asks for this on a game clip (Edit a Copy).
+    on("edgeanim.copyGameClip", async (set?: string, clip?: string) => {
+      if (!set || !clip) return;
+      const b = bridge();
+      const info = await work.gameClips(b, set);
+      if (!info.rig) throw new Error(`that one is for ${info.rigPath.split("\\").pop()}. Copies to edit are for an average man or woman, a big man, or V, for now`);
+      await landed(await busy(`copying ${clip} to the Desk`, () => work.fromGame(b, { rig: info.rig!, set, clip })));
+    }),
     on("edgeanim.game.copyPath", (f?: GameFile) => f && vscode.env.clipboard.writeText(f.path)),
     on("edgeanim.game.filter", askFilter),
     on("edgeanim.game.clear", () => {

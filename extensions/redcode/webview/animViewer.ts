@@ -13,7 +13,7 @@ import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
-import { holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
+import { boneUnder, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
 import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
 import type { PairPlace } from "../../../packages/anim-core/src/pairData";
 import { pairPanel, type PairPanel, type PairPerson, type PairSource } from "./animPair";
@@ -192,6 +192,8 @@ export interface AnimsSource {
    * for V in the project, each game clip a block on its timeline. Without it, no button.
    */
   makeForV?: (clip: string | undefined) => Promise<unknown>;
+  /** A clip that cannot be edited here, the game's: a copy of it to edit, or why there can be none (a body REDcode makes no clips for). */
+  copy?: { why?: string; title: string; run(clip: string | undefined): Promise<unknown> };
 }
 
 /** A workspot as the animation view shows it (docs/design/animation-timeline.md, the phone scene's plan, PS0). */
@@ -484,6 +486,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** The pair mode (PM1): the other person of the pair, on the same clock. */
   let pairMember: PlayingMember | undefined;
   let pair: PairPanel | undefined;
+  /** Marking a place for a hold (the next click on a body): ends it. */
+  let giveUp: (() => void) | undefined;
   /** Works the pair's holds into the poses on screen (set with the Pair tab below). */
   let applyHolds: () => number[] | null = () => null;
   const members = () => (pairMember ? [...playingSet, pairMember] : playingSet);
@@ -1486,6 +1490,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const b = name ? bones.find((x) => x.name === name) : undefined;
     if (b) b.add(marker);
   };
+  /** The bone the Edit tab's form names: marked only while that tab is open (else a yellow dot sat on a foot for no reason seen). */
+  let editBone: string | null = null;
+  let editOpen = false;
   let timeline: TimelinePanel | undefined;
   const editor = editInfo && source.edit
     ? editPanel(source.edit, editInfo, {
@@ -1495,7 +1502,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
           setPlaying(false);
           seek(t);
         },
-        showBone,
+        showBone: (name) => {
+          editBone = name;
+          if (!name || editOpen) showBone(name);
+        },
         say: (message: string) => source.say?.(message),
         // A step clicked in the Edit tab: its block selected on the timeline.
         select: (index: number) => timeline?.select(index),
@@ -1957,39 +1967,150 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     });
     bar.insertBefore(timelineButton, bar.firstChild);
   }
-  if (editor) {
-    // A click (not a drag) near a joint fills the form's bone, when the form has one; else it grabs the joint for the timeline.
-    let down: { x: number; y: number } | null = null;
-    renderer.domElement.addEventListener("pointerdown", (e) => (down = handles?.axis || pair?.over() || giveUp ? null : { x: e.clientX, y: e.clientY }));
-    renderer.domElement.addEventListener("pointerup", (e) => {
-      const from = down;
-      down = null;
-      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
-      const forForm = editor.wantsBone();
-      // TL10: Ctrl+click on a joint adds it to the chosen bones, or takes it out, as in the Bones tab.
-      const choosing = e.ctrlKey || e.metaKey;
-      if (!choosing && !forForm && (!timeline || timeline.box.hidden)) return;
-      const r = renderer.domElement.getBoundingClientRect();
-      const grabbing = !!timeline && !timeline.box.hidden;
-      let best: { name: string; d: number } | null = null;
-      let chain: { name: string; d: number } | null = null;
-      for (const b of framed.length ? framed : bones) {
-        // Choosing takes the rig's bones only: the nearest of those, not a helper joint over it.
-        if (choosing && !clipBone(b.name)) continue;
-        const p = b.getWorldPosition(new THREE.Vector3()).project(camera);
-        if (p.z > 1) continue;
-        const d = Math.hypot(((p.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - p.y) / 2) * r.height - (e.clientY - r.top));
-        if (d < 14 && (!best || d < best.d)) best = { name: b.name, d };
-        if (d < 14 && timeline?.isChain(b.name) && (!chain || d < chain.d)) chain = { name: b.name, d };
-      }
-      // A hand or a foot among the joints there wins over the helper joints crowded round a wrist or an ankle.
-      if (chain) best = chain;
-      if (!best) return;
-      if (choosing) return toggleChosen(best.name);
-      // Both: the form's bone, and the timeline's handles on it.
-      if (forForm) editor.pickBone(best.name, grabbing);
-      if (grabbing) timeline!.grab(best.name);
+  // ---- picking a bone in the view: the joint under the pointer, else the part of the body (a modder and the owner,
+  // 2026-12-19: a click that missed a joint by a little did nothing, and the joints are hidden under the body) ----
+  const rayFrom = (e: PointerEvent): THREE.Raycaster => {
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
+    return ray;
+  };
+  /** Bones that mean the one they hang from to someone who clicks on a body: the foot, the head, the hand. */
+  const Minor = /Heel$|Eye$|^Weapon|InHand/;
+  const bodySeen = () => !!bodyRoot && bodyShown && !onlyChosen;
+  /**
+   * The bone a click here takes, always one a clip moves: never a muscle's or a twist's helper joint. On the body it is the
+   * part clicked, a hand or a foot when its joint is near; with the joints shown, or beside the body, the nearest joint.
+   */
+  const boneAt = (e: PointerEvent): string | null => {
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = rayFrom(e);
+    const skin = bodySeen() ? boneUnder(bodyRoot!, ray) : null;
+    // The other person of a pair, when they stand in front: their clip is edited in its own tab.
+    if (pairMember?.meshes.length) {
+      const theirs = boneUnder(pairMember.root, ray);
+      if (theirs && (!skin || theirs.distance < skin.distance)) return null;
+    }
+    let best: { name: string; d: number } | null = null;
+    let chain: { name: string; d: number } | null = null;
+    for (const b of framed.length ? framed : bones) {
+      if (!clipBone(b.name) || (!bonesShown && Minor.test(b.name))) continue;
+      const w = b.getWorldPosition(new THREE.Vector3());
+      // A joint well behind the skin under the pointer is another part of the body.
+      if (skin && w.distanceTo(camera.position) > skin.distance + 0.2) continue;
+      const p = w.project(camera);
+      if (p.z > 1) continue;
+      const d = Math.hypot(((p.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - p.y) / 2) * r.height - (e.clientY - r.top));
+      if (d < 14 && (!best || d < best.d)) best = { name: b.name, d };
+      if (d < 14 && timeline?.isChain(b.name) && (!chain || d < chain.d)) chain = { name: b.name, d };
+    }
+    // A hand or a foot among the joints there wins over the helper joints crowded round a wrist or an ankle.
+    if (chain) return (chain as { name: string }).name;
+    if (best && (!skin || bonesShown)) return (best as { name: string }).name;
+    let b: THREE.Object3D | null = skin?.bone ?? null;
+    while (b && !((b as THREE.Bone).isBone && clipBone(b.name) && !Minor.test(b.name))) b = b.parent;
+    return b?.name ?? null;
+  };
+  // Under the pointer: the joint a click would take lights up, with its name beside it.
+  const hoverDot = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3)), new THREE.PointsMaterial({ color: 0xfcee0a, size: 11, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.9 }));
+  hoverDot.frustumCulled = false;
+  hoverDot.renderOrder = 4;
+  const hoverName = el("div", "animhover");
+  hoverName.hidden = true;
+  stage.appendChild(hoverName);
+  let hovered: string | null = null;
+  const showHover = (name: string | null, e?: PointerEvent) => {
+    if (name !== hovered) {
+      hovered = name;
+      hoverDot.removeFromParent();
+      const b = name ? bones.find((x) => x.name === name) : undefined;
+      if (b) b.add(hoverDot);
+      hoverName.textContent = name ?? "";
+      hoverName.hidden = !name;
+      renderer.domElement.style.cursor = name ? "pointer" : "";
+    }
+    if (name && e) {
+      const r = stage.getBoundingClientRect();
+      hoverName.style.left = `${e.clientX - r.left + 14}px`;
+      hoverName.style.top = `${e.clientY - r.top + 14}px`;
+    }
+  };
+  /** A workspot and Eyes have nothing to grab; marking a hold's place has a cursor of its own. */
+  const picks = () => !giveUp && view !== "eyes" && !source.workspot;
+  let hoverAsked: PointerEvent | null = null;
+  renderer.domElement.addEventListener("pointermove", (e) => {
+    const first = !hoverAsked;
+    hoverAsked = e;
+    if (!first) return;
+    requestAnimationFrame(() => {
+      const at = hoverAsked;
+      hoverAsked = null;
+      if (!at || !picks()) return hovered ? showHover(null) : undefined;
+      // Turning the view, or on the handles of a bone or of the other person.
+      if (at.buttons || handles?.axis || handles?.dragging || pair?.over()) return showHover(null);
+      showHover(boneAt(at), at);
     });
+  });
+  renderer.domElement.addEventListener("pointerleave", () => showHover(null));
+  let down: { x: number; y: number } | null = null;
+  renderer.domElement.addEventListener("pointerdown", (e) => (down = e.button !== 0 || handles?.axis || pair?.over() || !picks() ? null : { x: e.clientX, y: e.clientY }));
+  // A click, not a drag: it fills the Edit form's bone when the form has one, and grabs the bone for the timeline.
+  renderer.domElement.addEventListener("pointerup", (e) => {
+    const from = down;
+    down = null;
+    if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
+    // TL10: Ctrl+click on a joint adds it to the chosen bones, or takes it out, as in the Bones tab.
+    const choosing = e.ctrlKey || e.metaKey;
+    const name = boneAt(e);
+    if (!name) return;
+    if (choosing) return toggleChosen(name);
+    if (!editor) return viewOnly(name);
+    const forForm = editor.wantsBone();
+    const grabbing = !!timeline && !timeline.box.hidden;
+    if (forForm) editor.pickBone(name, grabbing);
+    if (grabbing) timeline!.grab(name);
+    else if (!forForm) source.say?.(`Press Timeline, top left, to pose ${name}`, true);
+  });
+  // A clip that is not the modder's own: what a click would have done, why it does not, and the way there.
+  const viewNote = el("div", "animviewonly");
+  viewNote.hidden = true;
+  stage.appendChild(viewNote);
+  let copying = false;
+  const copyClip = async (button: HTMLButtonElement) => {
+    if (copying) return;
+    copying = true;
+    button.disabled = true;
+    try {
+      await source.copy!.run(source.animations[current]?.name);
+      viewNote.hidden = true;
+    } catch (e) {
+      source.say?.(e instanceof Error ? e.message : String(e));
+    } finally {
+      copying = false;
+      button.disabled = false;
+    }
+  };
+  const viewOnly = (name: string) => {
+    showBone(name);
+    const close = el("button", "animviewclose", "×");
+    close.title = "Close";
+    close.addEventListener("click", () => (viewNote.hidden = true));
+    const text = el("span", "", source.copy?.why ?? (source.copy ? "This animation is view-only. To move its bones, edit a copy." : "This animation is view-only here: only one made in REDcode or EDGEanim can be posed."));
+    const kids: HTMLElement[] = [text];
+    if (source.copy && !source.copy.why) {
+      const copy = el("button", "", "Edit a Copy");
+      copy.title = source.copy.title;
+      copy.addEventListener("click", () => void copyClip(copy));
+      kids.push(copy);
+    }
+    viewNote.replaceChildren(...kids, close);
+    viewNote.hidden = false;
+  };
+  if (source.copy && !source.copy.why) {
+    const copy = el("button", "", "Edit a Copy");
+    copy.title = source.copy.title;
+    copy.addEventListener("click", () => void copyClip(copy));
+    bar.prepend(copy);
   }
   // The side column's tabs (the owner, 2026-11-25): Clip, Edit and Animations, each with the column's whole height,
   // where the Make and Edit panels above the list squeezed each other and the list.
@@ -2006,6 +2127,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       x.button.classList.toggle("on", x === t);
     }
     currentTab = t;
+    const edit = !!editor && t.pane === editor.box;
+    if (edit && !editOpen && editBone) showBone(editBone);
+    editOpen = edit;
   };
   const addTab = (label: string, title: string, pane: HTMLElement, shown?: () => void, left?: () => void): SideTab => {
     const button = el("button", "sidetab", label) as HTMLButtonElement;
@@ -2048,7 +2172,6 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     moveDots();
     return miss;
   };
-  let giveUp: (() => void) | undefined;
   const places = new WeakMap<THREE.Object3D, HoldPoint[]>();
   if (source.pair && editInfo) {
     pair = pairPanel(source.pair, {

@@ -10,8 +10,11 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - The bodies in the animation view have heads, so **Eyes** shows another person's face as V sees it.
 - The big man: make clips for him as for an average man or woman, in every place that asks who a clip is for. In the Pair tab, **Add a Body** makes the same move with someone of another build, with its place, holds and marks, and **Make for Game** writes them all: your mod's script plays one name, and the person's build picks the clip.
 - The animation editor edits a made clip in any project folder, not only the open project's. EDGEanim's Desk uses it.
+- Click any part of a body in the animation view to pose it. The bone under the pointer lights up with its name first. Before, only a click right on a joint worked, and the joints are hidden under the body.
+- **Edit a Copy** on a game animation: a copy of your own to change, on EDGEanim's Desk when you have it, else in your project. Clicking the body of a game animation says it is view-only and offers the copy.
 
 **Fixed**
+- A yellow dot sat on a foot in the animation view while the Edit tab was closed.
 - Opening a file, and the animation view getting ready, could show nothing for a few seconds. Both now say what they are waiting on, with a spinner.
 
 ## 0.10.19 (2026-12-17)

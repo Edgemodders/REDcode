@@ -100,6 +100,9 @@ function archiveRootOf(file: string): string | undefined {
   return dir === undefined ? undefined : path.join(dir, ProjectFolders.archive);
 }
 
+/** EDGEanim, with the command that takes a game clip to its Desk. */
+const edgeanimHere = () => (vscode.extensions.getExtension("edgemodders.edgeanim")?.packageJSON as { contributes?: { commands?: { command: string }[] } } | undefined)?.contributes?.commands?.some((c) => c.command === "edgeanim.copyGameClip") ?? false;
+
 /** The game path of a file under a project's source/archive (base\...), or undefined. */
 function archiveGamePathOf(file: string): string | undefined {
   const dir = projectDirOf(file);
@@ -458,6 +461,11 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   private readonly pendingAnimations = new Map<string, string>();
   /** Where the animation view opens, by URI: a pair's other person, seen from the same place. */
   private readonly pendingStates = new Map<string, AnimationState>();
+  /** Edit a Copy on a clip of the game's: what it does here, or why it cannot. */
+  private copyOffer(rig: string): { why?: string; title: string } {
+    const title = edgeanimHere() ? "Edit a Copy: puts a copy of this animation on EDGEanim's Desk, with a timeline, and opens it" : "Edit a Copy: makes a copy of this animation in your project, with a timeline, and opens it";
+    return Object.values(AnimRigs).some((r) => r.rig.toLowerCase() === rig.toLowerCase()) ? { title } : { title, why: `This animation is view-only, and no copy can be made of it: it is for ${rig.split("\\").pop() || "a body of its own"}. Copies are for an average man or woman, a big man, or V` };
+  }
   /** The entity each .anims plays on, by URI, once REDcodeApi.openAnimation gave one: kept while REDcode runs. */
   private readonly animationBodies = new Map<string, AnimationBody>();
   /** The entities a synced set's members play on, by URI and then role (REDcodeApi.openAnimation's entities). */
@@ -1338,6 +1346,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 rig: this.animMaker?.rigs().find((x) => x.rig === rig.toLowerCase())?.id,
               },
               lipSync: !!this.lipSync?.isSet(this.lipSyncSetOf(document) ?? ""),
+              // A clip that is not the modder's own cannot be posed here: a copy of it can.
+              ...(document.gamePath ? { copy: this.copyOffer(rig) } : {}),
               // PS1: Make for V, on a game clip on the man's or woman's base rig or V's own skeleton (not a made clip's own set).
               makeForV: !madeClip && Object.values(AnimRigs).some((r) => r.madeOn && [r.rig, AnimRigs[r.madeOn].rig].some((x) => x.toLowerCase() === rig.toLowerCase())),
               skeleton: animsSkeleton(anims).toString("base64"),
@@ -1948,6 +1958,22 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (!gamePath) return reply(m.id, { members: [], why: "A set is found by the file's game folder: open the game's file, or a copy under the project's Archive folder" });
             setList = await listSet(this.requireBridge(), gamePath, m.clip ?? "");
             return reply(m.id, { members: setList.map((x) => ({ role: x.role, file: x.file, name: x.file.split("\\").pop(), clip: x.clip, rig: x.rig, duration: x.duration, alternatives: x.alternatives, active: x.active, self: x.self, buffer: x.buffer })) });
+          }
+          case "animsEditCopy": {
+            // The clip shown as a clip of the modder's own, on the same body: on EDGEanim's Desk when it is here, else in the project.
+            if (!this.animMaker) throw new Error("Making clips is not available");
+            const set = document.gamePath;
+            const clip = typeof m.clip === "string" ? m.clip : undefined;
+            if (!set || !clip) throw new Error("Pick an animation in the list first");
+            if (edgeanimHere()) {
+              await vscode.commands.executeCommand("edgeanim.copyGameClip", set, clip);
+              return reply(m.id, {});
+            }
+            const rig = await this.animsRig(document);
+            const why = this.animMaker.why(rig);
+            if (why) throw new Error(why);
+            const r = await this.animMaker.run({ action: "game", rig, pieces: [{ set, clip }] }, () => undefined);
+            return reply(m.id, { clip: r.clip });
           }
           case "animsMakeForV": {
             // PS1, Make for V: game clips as a new clip for V in the project, each a block on its timeline, joined by blends.

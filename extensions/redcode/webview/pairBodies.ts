@@ -218,6 +218,12 @@ export function namedPoints(drawn: DrawnBody): HoldPoint[] {
 
 const Plain: Record<string, string> = { Arm: "upper arm", ForeArm: "forearm", Hand: "hand", Shoulder: "shoulder", UpLeg: "thigh", Leg: "shin", Foot: "foot", Hips: "hips", Spine: "belly", Spine1: "waist", Spine2: "ribs", Spine3: "chest", Neck: "neck", Head: "head" };
 
+/** The bone that moves the part of a body under a ray, and how far off it is. */
+export function boneUnder(root: THREE.Object3D, ray: THREE.Raycaster): { bone: THREE.Bone; distance: number } | null {
+  const h = hits(root, ray)[0];
+  return h ? { bone: h.bone, distance: h.distance } : null;
+}
+
 /** The place of a body's skin under a ray from the camera. */
 export function pointUnder(root: THREE.Object3D, ray: THREE.Raycaster): { point: HoldPoint; distance: number; at: THREE.Vector3 } | null {
   const h = hits(root, ray)[0];

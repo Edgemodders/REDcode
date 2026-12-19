@@ -47,6 +47,7 @@
     "onCommand:edgeanim.open",
     "onCommand:edgeanim.new",
     "onCommand:edgeanim.importGlb",
+    "onCommand:edgeanim.copyGameClip",
     "onCommand:edgeanim.openClip"
   ],
   "contributes": {
@@ -221,6 +222,11 @@
         "title": "Edit a Copy on the Desk...",
         "category": "EDGEanim",
         "icon": "$(edit)"
+      },
+      {
+        "command": "edgeanim.copyGameClip",
+        "title": "Copy a Game Animation to the Desk",
+        "category": "EDGEanim"
       },
       {
         "command": "edgeanim.game.copyPath",
@@ -473,6 +479,10 @@
         },
         {
           "command": "edgeanim.game.copy",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.copyGameClip",
           "when": "false"
         },
         {

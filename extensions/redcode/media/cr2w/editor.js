@@ -678,6 +678,8 @@
         },
         playSet,
         // PS1: Make for V, the clip shown (or a workspot's walk; the host asks which) as a new clip for V.
+        // A game clip is view-only: a copy of it to edit, on EDGEanim's Desk or in the open project.
+        copy: payload.copy ? { why: payload.copy.why, title: payload.copy.title, run: (clip) => request("animsEditCopy", { clip: clip ?? null }, false) } : undefined,
         makeForV: payload.makeForV ? (clip) => request("animsMakeForV", { clip: clip ?? null }, false) : undefined,
         // PS0: a workspot's entry tree, the bodies it can play on (V's fitted), and its walk as the game plays it.
         workspot: payload.workspot

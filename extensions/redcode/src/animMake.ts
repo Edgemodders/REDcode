@@ -130,7 +130,7 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
         (req.action === "generate"
           ? anim.clipNameFor(req.prompt ?? "")
           : req.action === "game"
-            ? `${(req.pieces?.[0]?.clip ?? "clip").slice(0, 40)}_v`
+            ? `${(req.pieces?.[0]?.clip ?? "clip").slice(0, 40)}${rig.madeOn ? "_v" : ""}`
             : path.basename(file ?? "clip").replace(/\.(anims\.)?glb$/i, "")),
     );
     const old = anim.recordOf(project, name);

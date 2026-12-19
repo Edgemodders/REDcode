@@ -37,6 +37,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `animations.md`: the base bodies have heads now (the page says they have none).
   - `animations.md`: the **Pair** tab (PM1 and PM2, 2026-12-18): Add a Person, placing, both people on one clock, Make for Game, calling the pair from a script, Hold Together and End as It Began, Marks, Add a Body (the big man) and the Action Camera in the game.
   - Wherever a page lists who a clip is for: the big man too.
+  - `animations.md`: click any part of the body to pose it (the bone lights up first), and **Edit a Copy** on a game animation.
   - EDGEanim's own extension, once it is released: its icon and five views (Create, Desk, Project, Library, Animations).
   - When EDGEmat's version after 0.3.4 is out: `viewers.md`, `sectors.md` and `index.md` stop saying "EDGEmat's next version" for car paint, decals, hair, glass, glow and live materials. The same for EDGEwave after 0.3.0 and its sounds in the Library view (`other-tools.md`).
 

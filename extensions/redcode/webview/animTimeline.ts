@@ -1409,7 +1409,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       return;
     }
     if (!s) {
-      bar.append(label(grabbedBone ? `Grabbed ${grabbedBone}` : "Click a block, or a joint in the view to pose it"));
+      bar.append(label(grabbedBone ? `Grabbed ${grabbedBone}` : "Click a block, or a part of the body to pose it"));
       if (grabbedBone) bar.append(...grabButtons());
       else if (selLane !== null && lanesOf(display()).some((l) => l.track === selLane)) {
         const lane = selLane;
