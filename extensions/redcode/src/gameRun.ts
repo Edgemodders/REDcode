@@ -32,14 +32,18 @@ function readJson<T>(file: string): T | undefined {
   }
 }
 
-/** The running game's process id, or undefined. */
-export function gamePid(): Promise<number | undefined> {
+/** The running game's process ids: two while a start hands over to another process. */
+export function gamePids(): Promise<number[]> {
   return new Promise((resolve) => {
     execFile("tasklist", ["/FI", `IMAGENAME eq ${GameExe}`, "/NH", "/FO", "CSV"], { windowsHide: true }, (err, stdout) => {
-      const m = err ? null : /^"cyberpunk2077\.exe","(\d+)"/im.exec(stdout);
-      resolve(m ? Number(m[1]) : undefined);
+      resolve(err ? [] : [...stdout.matchAll(/^"cyberpunk2077\.exe","(\d+)"/gim)].map((m) => Number(m[1])));
     });
   });
+}
+
+/** The running game's process id, or undefined. */
+export async function gamePid(): Promise<number | undefined> {
+  return (await gamePids())[0];
 }
 
 // ---- the player's own window mode and size, to put back after a start made outside VS Code ----
@@ -53,11 +57,16 @@ export function keepRestore(restore: DisplayRestore): void {
   if (!readJson<DisplayRestore>(restoreFile())) writeWhole(restoreFile(), restore);
 }
 
+/** The player's own values while a start made outside VS Code has not been put back. */
+export function keptRestore(): DisplayRestore | undefined {
+  const restore = readJson<DisplayRestore>(restoreFile());
+  return restore?.file && restore.windowMode && restore.resolution ? restore : undefined;
+}
+
 /** Puts the kept values back into the game's settings file. Call only when the game is not running. */
 export function finishRestore(): DisplayRestore | undefined {
-  const restore = readJson<DisplayRestore>(restoreFile());
-  if (!restore?.file || !restore.windowMode || !restore.resolution) return undefined;
-  if (!restoreDisplay(restore)) return undefined;
+  const restore = keptRestore();
+  if (!restore || !restoreDisplay(restore)) return undefined;
   fs.rmSync(restoreFile(), { force: true });
   return restore;
 }
@@ -134,6 +143,120 @@ export function watchTabRequests(run: () => void, focused: () => boolean): { dis
     // No watch: a request then goes unanswered and the caller starts the game without a tab.
   }
   return { dispose: () => watcher?.close() };
+}
+
+// ---- one window's game tab at a time ----
+
+const ClaimEveryMs = 5000;
+const ClaimDeadMs = 20000;
+
+interface TabClaim {
+  id: string;
+  /** The extension host's process. */
+  pid: number;
+  at: number;
+  /** The docked game's process while it does not answer: this window ending then leaves it cut. */
+  game?: number;
+}
+
+export interface GameTabClaim {
+  release(): void;
+  /** Notes the docked game's process while it does not answer; undefined once it does. */
+  silent(game: number | undefined): void;
+}
+
+function tabClaimFile(): string {
+  return path.join(stateDir(), "game-tab-window.json");
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+const holds = (c: TabClaim | undefined): c is TabClaim => !!c?.id && Math.abs(Date.now() - c.at) < ClaimDeadMs && alive(c.pid);
+
+/** Whether a window's game tab has the game now, this one's included. */
+export function tabTaken(): boolean {
+  return holds(readJson<TabClaim>(tabClaimFile()));
+}
+
+/** A game that did not answer when the VS Code window that had it in a tab ended: its window is still cut. */
+export function leftGame(): { id: string; game: number } | undefined {
+  const c = readJson<TabClaim>(tabClaimFile());
+  // By the process alone: after the PC slept, a window that still runs has an old claim too.
+  return c?.id && c.game && !alive(c.pid) ? { id: c.id, game: c.game } : undefined;
+}
+
+/**
+ * Takes the game for this window's tab, until release(): two windows that dock it pull it back and forth between their
+ * tabs. Undefined while another window has it. lost: another window took it, after this one said nothing for 20 seconds.
+ */
+export function claimTab(lost: () => void): GameTabClaim | undefined {
+  const file = tabClaimFile();
+  const id = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  let game: number | undefined;
+  const claim = (): TabClaim => ({ id, pid: process.pid, at: Date.now(), game });
+  try {
+    fs.mkdirSync(stateDir(), { recursive: true });
+    if (fs.existsSync(file)) {
+      if (tabTaken()) return undefined;
+      // Moved away, not deleted: when another window took the dead one over just now, this is its claim, and goes back.
+      const dead = `${file}.${process.pid}.dead`;
+      fs.renameSync(file, dead);
+      if (holds(readJson<TabClaim>(dead))) {
+        fs.renameSync(dead, file);
+        return undefined;
+      }
+      fs.rmSync(dead, { force: true });
+    }
+    // Made new and whole, or not at all: the first window wins.
+    const mine = `${file}.${process.pid}.new`;
+    fs.writeFileSync(mine, JSON.stringify(claim()));
+    try {
+      fs.linkSync(mine, file);
+    } finally {
+      fs.rmSync(mine, { force: true });
+    }
+  } catch {
+    if (tabTaken()) return undefined;
+    // The folder cannot be written: the tab works, without the claim.
+    return { release: () => undefined, silent: () => undefined };
+  }
+  const timer = setInterval(() => {
+    try {
+      const now = readJson<TabClaim>(file);
+      if (now && now.id !== id && holds(now)) {
+        clearInterval(timer);
+        lost();
+      } else writeWhole(file, claim());
+    } catch {
+      // Read by another window just then: the next one is in 5 seconds.
+    }
+  }, ClaimEveryMs);
+  timer.unref();
+  return {
+    release: () => {
+      clearInterval(timer);
+      try {
+        if (readJson<TabClaim>(file)?.id === id) fs.rmSync(file, { force: true });
+      } catch {
+        // It is dead by itself 20 seconds from now.
+      }
+    },
+    silent: (pid) => {
+      game = pid;
+      try {
+        if (readJson<TabClaim>(file)?.id === id) writeWhole(file, claim());
+      } catch {
+        // The next refresh writes it.
+      }
+    },
+  };
 }
 
 // ---- start, stop, status ----

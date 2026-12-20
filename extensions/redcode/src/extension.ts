@@ -37,7 +37,7 @@ import { GameFileSystem, gameUri } from "./gameFs";
 import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
 import { askRedmod } from "./redmodAsk";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
-import { registerGameView } from "./gameView";
+import { pauseGameTab, registerGameView } from "./gameView";
 import { callArchivesReload, installedNote, looseNote, looseNotInGame, readRednodeMcp, summarize, type ReloadResult } from "./hotSwap";
 import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
 import { compileFilter } from "./treeFilter";
@@ -333,6 +333,11 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
         const config = vscode.workspace.getConfiguration("redcode");
         const exe = resolveBridgeExe(context, config.get<string>("bridgePath", ""));
         return exe ? new BridgeClient({ exe, dotnetRoot: config.get<string>("dotnetRoot", "") || undefined, windows: true }) : undefined;
+      },
+      updating: () => {
+        if (updating) return true;
+        const exe = resolveBridgeExe(context, vscode.workspace.getConfiguration("redcode").get<string>("bridgePath", ""));
+        return !!exe && updateInProgress(exe);
       },
     },
     shipCommand,
@@ -2138,6 +2143,7 @@ async function updateBridge(context: vscode.ExtensionContext, forceRelease: bool
         if (checkout) {
           report("stopping the bridge");
           await stopBridgeAndWait();
+          await pauseGameTab(() => report("waiting for the game to answer, up to a minute"));
           stopped = true;
           // Every VS Code window runs its own bridge; any other one on this exe holds the files the build replaces.
           // The marker tells the windows whose bridges stop that an update is running, so they wait and restart.
@@ -2174,6 +2180,7 @@ async function updateBridge(context: vscode.ExtensionContext, forceRelease: bool
           return;
         }
         await stopBridgeAndWait();
+        await pauseGameTab(() => report("waiting for the game to answer, up to a minute"));
         stopped = true;
         updateStatus("$(sync~spin) REDcode: installing bridge", release.url);
         const installed = await installRelease(release, managedDir(storage.fsPath, release.version), appendLine, report);

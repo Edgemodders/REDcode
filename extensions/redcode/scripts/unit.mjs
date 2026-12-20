@@ -1611,6 +1611,103 @@ await check("game run: the player's values are kept once and put back", () => {
   }
 });
 
+await check("game tab: one window has the game at a time", async () => {
+  const before = process.env.LOCALAPPDATA;
+  process.env.LOCALAPPDATA = path.join(tmp, "localappdata-claim");
+  try {
+    const gr = require("../dist/gameRun.js");
+    const file = path.join(process.env.LOCALAPPDATA, "REDcode", "game-tab-window.json");
+    const put = (pid, at) => fs.writeFileSync(file, JSON.stringify({ id: "other", pid, at }));
+    const read = () => JSON.parse(fs.readFileSync(file, "utf8"));
+    assert.equal(gr.tabTaken(), false);
+    const first = gr.claimTab(() => {});
+    assert.equal(read().pid, process.pid);
+    assert.equal(gr.tabTaken(), true);
+    assert.equal(gr.claimTab(() => {}), undefined, "a second window");
+    first.silent(77);
+    assert.equal(read().game, 77, "a game that does not answer is noted at once");
+    assert.equal(gr.leftGame(), undefined, "but not left while its window runs");
+    first.silent(undefined);
+    assert.equal("game" in read(), false);
+    first.release();
+    assert.equal(fs.existsSync(file), false);
+    first.silent(77);
+    assert.equal(fs.existsSync(file), false, "a claim given up writes nothing");
+    const leave = (pid, game, at = Date.now()) => fs.writeFileSync(file, JSON.stringify({ id: "gone", pid, at, game }));
+    leave(2 ** 30 + 2, 77);
+    assert.deepEqual(gr.leftGame(), { id: "gone", game: 77 }, "left by a window that has ended");
+    leave(2 ** 30 + 2);
+    assert.equal(gr.leftGame(), undefined, "a game that answered is left whole");
+    leave(process.ppid, 77, Date.now() - 60000);
+    assert.equal(gr.leftGame(), undefined, "a window that runs but was asleep still has it");
+    put(process.ppid, Date.now() - 5000);
+    assert.equal(gr.claimTab(() => {}), undefined, "another window's, alive");
+    put(process.ppid, Date.now() - 21000);
+    const old = gr.claimTab(() => {});
+    assert.equal(read().pid, process.pid, "one that said nothing for 20 seconds is dead");
+    put(process.ppid, Date.now());
+    old.release();
+    assert.equal(read().id, "other", "another window's claim is not taken away");
+    put(2 ** 30 + 2, Date.now());
+    let lost = 0;
+    const next = gr.claimTab(() => lost++);
+    assert.equal(read().pid, process.pid, "one whose process is gone is dead");
+    const at = read().at;
+    await new Promise((r) => setTimeout(r, 5300));
+    assert.ok(read().at > at, "kept alive every 5 seconds");
+    put(process.ppid, Date.now());
+    await new Promise((r) => setTimeout(r, 5000));
+    assert.equal(lost, 1, "and said when another window has it");
+    next.release();
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ["game-tab-window.json"], "nothing is left beside it");
+  } finally {
+    if (before === undefined) delete process.env.LOCALAPPDATA;
+    else process.env.LOCALAPPDATA = before;
+  }
+});
+await check("bridge install: the same version again loses nothing when it fails or is in use", async () => {
+  const { build } = await import("esbuild");
+  const out = path.join(tmp, "bridgeUpdater.cjs");
+  await build({ entryPoints: [path.join(import.meta.dirname, "../src/bridgeUpdater.ts")], outfile: out, bundle: true, platform: "node", format: "cjs", logLevel: "error" });
+  const { installRelease } = require(out);
+  const dir = path.join(tmp, "bridge", "1.0.0");
+  const exe = path.join(dir, "REDbridge.exe");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "a.dll"), "a");
+  fs.writeFileSync(exe, "old");
+  const release = { version: "1.0.0", tag: "v1.0.0", url: "", asset: { name: "x-win-x64.zip", url: "data:application/zip,nothing", size: 7 } };
+  const install = () => installRelease(release, dir, () => {}, () => {});
+  const whole = (what) => {
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["REDbridge.exe", "a.dll"], what);
+    assert.deepEqual(fs.readdirSync(path.dirname(dir)), ["1.0.0"], what);
+  };
+  await assert.rejects(install(), /unpack|contain/);
+  whole("after a download that does not unpack");
+  if (process.platform !== "win32") return;
+  // A program that runs from the folder, as another window's REDbridge does.
+  fs.copyFileSync(process.execPath, exe);
+  const { execFileSync, spawn } = await import("node:child_process");
+  const other = spawn(exe, ["-e", "setTimeout(() => {}, 30000)"], { stdio: "ignore", windowsHide: true });
+  await new Promise((r, no) => (other.once("spawn", r), other.once("error", no)));
+  try {
+    await assert.rejects(install(), /in use/);
+    whole("while it runs");
+  } finally {
+    const gone = new Promise((r) => other.once("exit", r));
+    other.kill();
+    await gone;
+  }
+  // And a good one takes its place whole.
+  const made = path.join(tmp, "made");
+  fs.mkdirSync(made);
+  fs.writeFileSync(path.join(made, "REDbridge.exe"), "new");
+  execFileSync(path.join(process.env.SystemRoot, "System32", "tar.exe"), ["-acf", "made.zip", "REDbridge.exe"], { cwd: made, windowsHide: true });
+  release.asset.url = `data:application/zip;base64,${fs.readFileSync(path.join(made, "made.zip")).toString("base64")}`;
+  assert.equal(await install(), exe);
+  assert.equal(fs.readFileSync(exe, "utf8"), "new");
+  assert.deepEqual(fs.readdirSync(dir), ["REDbridge.exe"]);
+});
+
 // ---- sector scripts (docs/design/sector-scripts.md) ----
 const sn = require("../dist/sectorNodes.js");
 const ss = require("../dist/sectorScripts.js");

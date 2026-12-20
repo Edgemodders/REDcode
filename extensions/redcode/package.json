@@ -1797,7 +1797,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p webview/tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test": "node scripts/unit.mjs && node scripts/game-tab.mjs",
+    "test": "node scripts/unit.mjs && node scripts/game-tab.mjs && node scripts/game-dock.mjs",
     "check:anims": "node scripts/anim-edits.mjs",
     "check:wiki": "node scripts/wiki-check.mjs",
     "release:check": "node scripts/check-bridge-release.mjs"
