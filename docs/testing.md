@@ -106,7 +106,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | 2026-12-20 | Passed by script (EDGEweb) but CA-5's Look and CA-4, the owner's |
 | [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: B-1 to B-4 by script (EDGEweb); B-5 to B-7 in the game open |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: M-1 and M-2 by script (EDGEweb); M-3 and M-4 in the game open |
-| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | Passed (E1-1 the owner, E1-2 to E1-9 by EDGEweb's script) but E1-2's Look; E1-10 is optional, it spends credit |
+| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | **Passed** (the owner, E1-1 and E1-2's Look; E1-2 to E1-9 by EDGEweb's script); E1-10 is optional, it spends credit, and was not reported |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-20 | Passed by script (EDGEweb) but PM-2's Look, the owner's |
@@ -4100,6 +4100,7 @@ For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-
 | 2026-12-18, the owner | **E1-1 passes** ("The new EDGEanim layout looks really good"). E1-2 to E1-10 not reported. Found on the way: a Library item with no animation file in it (EDGEdirector's old test, Sample wave) answered with an error when clicked; it now says it has no animation file (c1a8f0b) |
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **E1-2 to E1-9 as expected**, E1-2's Look the owner's; E1-10 not run, it spends credit. Fixed after it: Remove on a drive with no Recycle Bin failed (it now asks whether to delete for good), and the Clip tab said a figure from scratch was made with Uthana |
 | 2026-12-20, EDGEweb's recheck of Remove with no Recycle Bin (4d38726) | It asks whether to delete for good, and Cancel keeps the animation. Fixed after it: Cancel also left its tab closed (it opens again now), and Create was too short for its New button in a small window (it starts taller) |
+| 2026-12-20, the owner, on the laptop (main, by F5) | **E1-2 passes** ("Sitting 1 worked"). E1-10, optional, not reported. With that the test passes |
 
 ## Make for Game and Hold Together (PM2, PM3)
 
