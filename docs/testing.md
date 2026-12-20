@@ -104,7 +104,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | 2026-12-20 | Passed by script (EDGEweb) but AC-3's Look, the owner's |
 | [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | 2026-12-20 | Passed by script (EDGEweb) but CA-5's Look and CA-4, the owner's |
-| [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: B-1 to B-4 by script (EDGEweb); B-5 to B-7 in the game open |
+| [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | **Passed** (the owner, B-1 to B-7, after one fix to the camera; B-1 to B-4 by EDGEweb's script too) |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | **Passed** (the owner, M-1 to M-4; M-1 and M-2 by EDGEweb's script too) |
 | [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | **Passed** (the owner, E1-1 and E1-2's Look; E1-2 to E1-9 by EDGEweb's script); E1-10 is optional, it spends credit, and was not reported |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
@@ -4076,6 +4076,7 @@ For [bodies](design/pair-mode.html#bodies-as-built-2026-12-18) and [the Action C
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **B-1 to B-3 as expected, and B-4 as far as Make for Game** ("for a woman and a big man"); B-1's Look the owner's. Open: Pack and Install, and B-5 to B-7 in the game |
 | 2026-12-20, the owner, on the dev PC (19d72c1) | **B-1 to B-4 pass. B-5 fails:** the view went somewhere dark and came back, and the woman in front of V loaded her textures again. Measured in the running game: the camera went to the world's origin, under the city, as the game takes its place as the world's and the script gave it V's own; and its field of view was turned into the one across, which the game does not use. Both put right the same day, with a finer clock (in a long save it moved 32 times a second) and a later removal of the camera's object. Two readers followed the new script from the owner's own keys: within 0.22 cm and 0.18 degrees of the Action view. Retest: B-4 again with the new build, then B-5 to B-7 |
+| 2026-12-20, the owner, on the dev PC (2f666f9) | **B-4 to B-7 pass** ("B-5 to B-7 all worked"): the camera beside V and smooth, with the woman and with the big man; the game read his build as ManBig. With that the test passes |
 
 ## Heads and marks in a pair (PM4)
 

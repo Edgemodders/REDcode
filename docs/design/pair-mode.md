@@ -191,7 +191,7 @@ protected cb func OnMyModPair(evt: ref<MyModPairMark>) -> Bool {
 | **Make for Game** | Makes every body at once. A script still plays one name, and the person's build picks the clip: `ManAverage`, `WomanAverage` or `ManBig` |
 | What is saved | Each body is a pair file of its own, with `of` naming the first one |
 
-Checks: `check:pair-body` in anim-core, against the game's files. `ManBig` is in the game's own program beside the other two names, but no one has played it on a big man yet.
+Checks: `check:pair-body` in anim-core, against the game's files. `ManBig` is in the game's own program beside the other two names, and a big man played it in the game on 2026-12-20 (the owner, B-7).
 
 The man's and woman's clips were measured on the big man: the feet stay within 0.1 mm and the forearms point the same way exactly.
 
@@ -210,7 +210,7 @@ The [Action Camera](animation-timeline.html#the-action-camera-the-owner-2026-12-
 
 It is V's clip that counts. When only the other person's clip has an Action Camera, Make for Game says so. A pair on several bodies uses the same camera for all of them.
 
-S1 showed in the game that the view goes out and back this way with a camera that stands still. The first run of one that moves between keys (the owner, 2026-12-20) filmed from the world's origin, under the city: the place went over as V's own, and the field of view was turned into the one across. Both were measured in the running game the same day and put right.
+S1 showed in the game that the view goes out and back this way with a camera that stands still. The first run of one that moves between keys (the owner, 2026-12-20) filmed from the world's origin, under the city: the place went over as V's own, and the field of view was turned into the one across. Both were measured in the running game the same day and put right. With that, the camera moving between keys passed in the game (the owner, B-5 to B-7), with an average woman and a big man.
 
 ## Not in it
 
