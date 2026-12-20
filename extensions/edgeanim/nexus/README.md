@@ -15,7 +15,7 @@ The source of the page of EDGEanim's VS Code extension: [mod 41800](https://www.
 
 | Field | Value |
 |---|---|
-| Mod name | Animation Editor, as the owner set it |
+| Mod name | Animation Editor: what people search for (the owner, 2026-12-20). Keep it; the banner and the text carry the name EDGEanim |
 | Category | Modders Resources and Tutorials |
 | Brief overview | An animation editor for Cyberpunk 2077 mods, in VS Code: the game's bodies in 3D, a timeline, posing by clicking the body, the game's own animations, and two people moving together. Works over REDcode. Not a game mod. (255 characters at most; this is 217) |
 | Requirements | REDcode for Cyberpunk 2077 (mod 35421), with the note "0.10.20 or later" |
