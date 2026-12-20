@@ -202,14 +202,15 @@ The [Action Camera](animation-timeline.html#the-action-camera-the-owner-2026-12-
 | Part | As built |
 |---|---|
 | The camera | A camera on an empty object of the mod's own, `<mod>/pairs/camera.ent`, put at V's feet as the pair starts and taken away after it |
-| Between keys | Place, aim and field of view go from key to key as in REDcode. The view's field of view is top to bottom, the game's is across, so it is turned over |
+| Between keys | Place, aim and field of view go from key to key as in REDcode. Both fields of view are top to bottom, so the number goes over as it is (V's 80 in the settings is side to side and reads 51). The camera has no parent in its object, so the game takes its place and turn as the world's: the script works each one out from where V stood and faced at the start |
+| Its clock | Time since the start, taken away before it becomes a Float: in a save with many hours the game's own clock keeps only 32 moments a second in one |
 | V's body | Shown whole while the view is outside, as the game does for its own outside views |
-| For a mod | `Play(pair, target, true)` keeps a pair in first person. `StopCamera()` ends the camera early and gives V their eyes back |
+| For a mod | `Play(pair, target, true)` keeps a pair in first person. `StopCamera()` ends the camera early and gives V their eyes back (not tried in the game yet). For ground that stands still: on a moving lift the camera stays where V was |
 | With no camera keyed | The script has none of it |
 
 It is V's clip that counts. When only the other person's clip has an Action Camera, Make for Game says so. A pair on several bodies uses the same camera for all of them.
 
-S1 showed in the game that the view goes out and back this way with a camera that stands still. A camera that moves between keys has not been tried there.
+S1 showed in the game that the view goes out and back this way with a camera that stands still. The first run of one that moves between keys (the owner, 2026-12-20) filmed from the world's origin, under the city: the place went over as V's own, and the field of view was turned into the one across. Both were measured in the running game the same day and put right.
 
 ## Not in it
 

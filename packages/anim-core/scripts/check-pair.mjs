@@ -136,7 +136,7 @@ try {
   };
   record("throw_man", { made: at(1) });
   const t = core.newPair(project, "throw", clip("throw_v"), clip("throw_man"));
-  const save = (game) => core.savePair(project, { ...core.pairsOf(project)[0], game });
+  const save = (game) => core.savePair(project, { ...core.pairsOf(project)[0], game: { script: core.PairScript, ...game } });
   save({ made: at(3), place: t.place });
   const changed = () => core.pairGameChanged(core.pairsOf(project)[0]);
   check(!changed(), "made after its clips: current");
@@ -164,13 +164,14 @@ try {
   carry();
   const there = () => core.pairsOf(to)[0];
   check(!there().game, "what the Desk made for the game stays behind");
-  core.savePair(to, { ...there(), game: { made: at(9), place: there().place } });
+  core.savePair(to, { ...there(), game: { made: at(9), script: core.PairScript, place: there().place } });
   check(!core.pairGameChanged(there()), "the project makes it for the game");
+  check(core.pairGameChanged({ ...there(), game: { ...there().game, script: core.PairScript - 1 } }) && core.pairGameChanged({ ...there(), game: { ...there().game, script: undefined } }), "made by an older REDcode, whose script was put right since: changed");
   carry();
   check(!!there().game && core.pairGameChanged(there()) && core.pairsOf(to).length === 1, "carried again it keeps what the project made, as changed");
   // A pair only the project has: its clip replaced by the Desk's, whose last change can be older than the pair's files.
   const inMod = (n) => core.madeClips(to).find((c) => c.name === n);
-  const own = core.savePair(to, { ...core.newPair(to, "own", inMod("throw_v"), inMod("throw_man")), game: { made: at(9), place: there().place } });
+  const own = core.savePair(to, { ...core.newPair(to, "own", inMod("throw_v"), inMod("throw_man")), game: { made: at(9), script: core.PairScript, place: there().place } });
   const ownNow = () => core.pairsOf(to).find((p) => p.id === own.id);
   check(!core.pairGameChanged(ownNow()), "a pair of the project's own is made for the game");
   carry();
