@@ -61,7 +61,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector materials (M1)](#sector-materials-m1) | By hand | C5 | 2026-11-21 | Pass (owner), all 10 steps; the fix's retest R1 to R3 passed 2026-11-22 |
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
-| [Run Game in Tab over REDbridge](#run-game-in-tab-over-redbridge) | By hand, in the game | 0.10.20 (#58) | 2026-12-20 | **Passed** (owner), GT-1 to GT-10 and GT-R1 |
+| [Run Game in Tab over REDbridge](#run-game-in-tab-over-redbridge) | By hand, in the game | 0.10.20 (#58) | 2026-12-20 | **Passed** (owner), GT-1 to GT-10 and GT-R1; GT-R3 to GT-R5 after the review's fixes |
 | [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 pass (2026-11-29); the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
 | [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; retests R3, R4 and R6 pass (R5 failed, fixed for R6) |
 | [The game tools ask first (#44)](#the-game-tools-ask-first-44) | By hand, with a Claude session | Game tests | 2026-12-04 | Not run (checked by an MCP client only) |
@@ -2458,7 +2458,7 @@ For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the des
 | GT-R1 | Start the game the way you normally do and wait in its main menu or with a save loaded. Press Alt+Tab to go to the F5 window, so the game is behind VS Code. Run REDcode: Run Game in Tab (or EDGEfx's Game Tab button), and do not touch the game | Within about ten seconds the game is in the tab by itself, at a size that fits it, with no Alt+Tab and no click. VS Code keeps the keyboard |
 | GT-R2 | On the laptop, with the game closed, run REDcode: Run Game in Tab and leave the tab open for at least 90 seconds | The game's window goes into the tab. If it does not, the line at the tab's bottom says why: a script error, a game still closing, or a game that has closed |
 
-**After the review's fixes** (2026-12-20, fe4bf16; the docking code changed: one window at a time, a game that does not answer let go whole, the player's own size). Checked: `npm test` (the tab, and the docking over a faked REDbridge, `scripts/game-dock.mjs`) and `dock-check.mjs` over a real one (18). By hand, RC51, not run:
+**After the review's fixes** (2026-12-20, fe4bf16; the docking code changed: one window at a time, a game that does not answer let go whole, the player's own size). Checked: `npm test` (the tab, and the docking over a faked REDbridge, `scripts/game-dock.mjs`) and `dock-check.mjs` over a real one (18). By hand, RC51, **passed** the same day:
 
 | Retest | Do | Expected |
 |---|---|---|
@@ -2469,6 +2469,7 @@ For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the des
 | Run | Result |
 |---|---|
 | 2026-12-20, this session with the owner, 2196aab | **GT-R3 passes**: with the game in the owner's tab, EDGEkit with the same build said the sentence, and the game's place, size and owner did not change over ten seconds. Before it, the owner's other VS Code window, with the installed 0.10.19, had taken the game as well: its log shows it put back 80 times, and its closing set the game to full size in the F5 window's tab. That is the fault this closes, once both windows have the new version |
+| 2026-12-20, the owner, 2196aab | **GT-R4 and GT-R5 pass** ("both work"): back in the tab right after Undock, and a window of its own after Reload Window |
 
 Found on the laptop (2026-12-20): the tab waited for a window that never came. After the game's update to 2.51, `r6/cache/modded` still held REDmod's files from before it, `-modded` loaded them, and the game stopped on `Missing native class 'RenderScriptInterface'`. REDmod's deploy said `Needs deployment: false` until the folder was moved away. REDcode now warns before such a start, and the tab says what the game's logs say (`src/gameStart.ts`). Checked by `npm test` only; GT-R2: EDGEfx's test of the same tab, from a closed game, passed on the laptop that day (its Sitting 16).
 
