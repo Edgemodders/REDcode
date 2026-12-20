@@ -3143,7 +3143,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       shot.keys = [...shot.keys.filter((k) => Math.abs(k.at - at) >= 1 / Fps - 1e-6), { at, ...camera }].sort((a, b) => a.at - b.at);
       selShot = shot.keys.findIndex((k) => k.at === at);
       commit(list);
-      host.say(`Camera key at ${s2(at)} (${shot.keys.length} in all): the Action Camera view moves between them`, true);
+      host.say(`Camera key at ${s2(at)} (${shot.keys.length} in all): the Action view moves between them`, true);
     },
     shotGlides: () => {
       const sh = shotStep(display());

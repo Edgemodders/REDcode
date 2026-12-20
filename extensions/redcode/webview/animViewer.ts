@@ -1210,7 +1210,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const viewPick = el("select", "animview") as HTMLSelectElement;
   viewPick.title =
-    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Action Camera: a camera of your own, keyed on the timeline's Action Camera lane (Key Camera in Orbit), gliding out of V's eyes and back as the game will show it; Apply keeps it in the clip's record for the game";
+    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Action: the Action Camera, one of your own, keyed on the timeline's Action Camera lane (Key Camera in Orbit), gliding out of V's eyes and back as the game will show it; Apply keeps it in the clip's record for the game";
   const addViewOption = (value: string, label: string) => {
     const o = el("option", "", label) as HTMLOptionElement;
     o.value = value;
@@ -1267,7 +1267,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes" | "shot"));
   /** Key Shot (in Orbit, on a clip with a timeline): the camera as it is now, a key on the Shot lane at the playhead. */
   const keyShotButton = el("button", "", "Key Camera") as HTMLButtonElement;
-  keyShotButton.title = "A key of the Action Camera at the playhead, from the view as it is now: the Action Camera view moves between the keys, and Apply keeps the camera in the clip's record for the game";
+  keyShotButton.title = "A key of the Action Camera at the playhead, from the view as it is now: the Action view moves between the keys, and Apply keeps the camera in the clip's record for the game";
   keyShotButton.hidden = true;
   keyShotButton.addEventListener("click", () => {
     const r = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 10000) / 10000) as [number, number, number];
@@ -1907,7 +1907,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     source.timelineHere?.();
     container.insertBefore(timeline.box, transport);
     // PS2's Shot: a view of its own, keyed on the timeline's Shot lane by Key Shot in Orbit.
-    addViewOption("shot", "Action Camera");
+    addViewOption("shot", "Action");
     keyShotButton.hidden = view !== "orbit";
     if (!viewPick.isConnected) bar.append(viewPick, fovBox);
     bar.append(keyShotButton);
