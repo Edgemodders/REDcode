@@ -187,6 +187,18 @@ Video-to-motion on AI-made footage is **unverified**: no published test was foun
 
 **Can REDbridge's import take the result?** Yes, if: the GLB's clips target only the rig's bone names, keys are linear or step, each clip has WolvenKit's extras (copied from a game clip, or written with defaults), and the target is an existing set, a template, or a new set on a game rig (`rig` parameter). Then `project.import` writes the `.anims`. Whether the game plays it is the open question of Probe A.
 
+### An FBX on Unreal's skeleton (probe, 2026-12-20)
+
+`tools/probes/fbx-import` puts an FBX's motion on the game's people, two actors of one recording as a pair. Blender reads the file in the background (`sample.py`, checked with 5.3.1) and `retarget.mjs` does the rest with anim-core.
+
+| What | Found |
+|---|---|
+| The test | Two files, one actor each, on Unreal's Quinn skeleton (88 bones, 193 frames at 30 fps), made V (woman) and an average man |
+| The fit | Leg lengths 1.03 and 0.99 of the mannequin's, so places carry over; a foot out of reach by 4.5 cm at worst |
+| In the animation view | Poses and spacing match a render of the original |
+| In the recording itself | Feet slide, and the bodies pass into each other at moments; both come along |
+| For the game | Both end over a metre from where they began, and V's body goes back to its start when a pair ends. Not played in the game yet |
+
 ## 7. Gaps and risks
 
 | Gap | Why it matters | What it means for the plan |
