@@ -2310,9 +2310,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       giveUp?.();
       pair!.left();
     });
-    // A double-click on the other person opens their clip, to edit it.
+    // A double-click on the other person opens their clip, to edit it. With Body off they are not there to click: a ray
+    // meets hidden meshes too, and two quick clicks on a joint here would open their tab.
     renderer.domElement.addEventListener("dblclick", (e) => {
-      if (view !== "orbit" || !pairMember || pair!.over()) return;
+      if (view !== "orbit" || !pairMember || !bodyShown || pair!.over()) return;
       const r = renderer.domElement.getBoundingClientRect();
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
