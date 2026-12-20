@@ -134,8 +134,10 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   const after: PairShape[] = [];
   /** The modder's last touch was on the pair (this tab, or its handles): Ctrl+Z is the pair's, not the timeline's. */
   let touched = false;
-  /** A number is being typed and not entered yet: Ctrl+Z is the box's own. */
-  let typing = false;
+  /** The box a number or a name is being typed in and not entered yet: while it has the keyboard, Ctrl+Z is its own. */
+  let typing: Element | null = null;
+  /** Counts the changes made here, so an answer asked for before one is not taken for the pair as it is now. */
+  let changes = 0;
   const shapeOf = (p: PairInfo): PairShape => ({ place: p.place, holds: p.holds ?? [], endAsBegan: p.endAsBegan ?? null, marks: p.marks ?? [] });
   const showHolds = () => view.hold(pair && person ? { place: pair.place, me: pair.me, holds: pair.holds ?? [] } : null);
 
@@ -190,6 +192,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       after.length = 0;
       touched = true;
     }
+    changes++;
     pair = { ...pair, place: next.place, holds: next.holds, endAsBegan: next.endAsBegan ?? undefined, marks: next.marks };
     view.move(placeMatrix(shownPlace(pair)));
     if (mode) standAt(placeMatrix(shownPlace(pair)));
@@ -417,7 +420,11 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     const hadId = pair?.id;
     let next: PairInfo | null;
     try {
-      next = await api.info();
+      let asked: number;
+      do {
+        asked = changes;
+        next = await api.info();
+      } while (asked !== changes && mine === asking);
     } catch (e) {
       problem = words(e);
       next = null;
@@ -425,6 +432,8 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     if (mine !== asking) return;
     // A place being dragged here wins over what another tab says.
     if (handles?.dragging) return;
+    // Changed in the other person's tab: Undo here puts the whole pair back, and what it holds is from before that.
+    if (pair && next && JSON.stringify([pair.id, pair.me, shapeOf(pair)]) !== JSON.stringify([next.id, next.me, shapeOf(next)])) before.length = after.length = 0;
     pair = next;
     if (!pair || other()!.gone) {
       problem = pair ? `${other()!.name} is not in the project any more.` : "";
@@ -433,18 +442,26 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       setMode(null);
       view.hold(null);
       view.hide();
+      // They may have been loading still: that refresh stops without a word, as this one is newer.
+      view.busy(null);
       view.lanes();
       draw();
       return;
     }
-    const matrix = placeMatrix(shownPlace(pair));
     try {
       const same = !!had && hadId === pair.id && had.rig === other()!.rig;
       if (!same) view.busy(`Loading ${other()!.name}…`);
       const got = await api.person(!same);
       if (mine !== asking) return;
       if (!same) view.busy(`Loading ${other()!.name}…`);
-      await view.show(same ? { ...got, body: undefined, bodyNote: had.bodyNote } : got, matrix);
+      await view.show(same ? { ...got, body: undefined, bodyNote: had.bodyNote } : got, placeMatrix(shownPlace(pair)));
+      if (mine !== asking) {
+        // Taken apart while they were being drawn: there was nobody to hide yet.
+        if (!pair || other()!.gone) view.hide();
+        return;
+      }
+      // They may have been moved while they were being drawn.
+      view.move(placeMatrix(shownPlace(pair)));
       person = { ...got, body: undefined, bodyNote: same ? had.bodyNote : got.bodyNote };
       problem = "";
       if (pair.refit) await settle(pair);
@@ -475,16 +492,19 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     if (!touched || box.hidden || !pair || !(e.ctrlKey || e.metaKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     const redo = k === "y" || (k === "z" && e.shiftKey);
-    if ((k !== "z" && !redo) || typing) return;
+    if ((k !== "z" && !redo) || (typing && typing === document.activeElement)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (redo) travel(after, before, "Redone");
     else if (before.length) travel(before, after, "Undone");
     else view.say("Nothing more to undo in the pair", true);
   };
-  box.addEventListener("input", (e) => (typing = (e.target as HTMLInputElement).type === "number"));
-  box.addEventListener("change", () => (typing = false));
-  box.addEventListener("focusout", () => (typing = false));
+  box.addEventListener("input", (e) => {
+    const t = e.target as HTMLInputElement;
+    typing = t.type === "number" || t.type === "text" ? t : null;
+  });
+  box.addEventListener("change", () => (typing = null));
+  box.addEventListener("focusout", () => (typing = null));
   window.addEventListener("pointerdown", pressed, true);
   window.addEventListener("keydown", key, true);
 

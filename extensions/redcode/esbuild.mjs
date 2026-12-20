@@ -80,6 +80,10 @@ const sectorNodesBuild = { ...client, entryPoints: ["src/sectorNodes.ts"], outfi
 // The world view's host half (packages/world-view), for scripts/unit.mjs and harnesses.
 const worldViewHost = { ...client, entryPoints: ["../../packages/world-view/src/host.ts"], outfile: "dist/worldViewHost.js" };
 
+// The animation view's Pair tab and its choice of joint, for scripts/unit.mjs.
+const animPair = { ...client, entryPoints: ["webview/animPair.ts"], outfile: "dist/animPair.js" };
+const bonePick = { ...client, entryPoints: ["webview/bonePick.ts"], outfile: "dist/bonePick.js" };
+
 // The 3D mesh viewer for the webviews, three.js included, as one browser script.
 const meshViewer = {
   entryPoints: ["webview/meshViewer.ts"],
@@ -101,7 +105,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));
