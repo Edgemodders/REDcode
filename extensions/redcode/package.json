@@ -351,12 +351,12 @@
           "name": "Project"
         },
         {
-          "id": "redcode.assets",
-          "name": "Game Assets"
-        },
-        {
           "id": "redcode.library",
           "name": "Library"
+        },
+        {
+          "id": "redcode.assets",
+          "name": "Game Assets"
         },
         {
           "id": "redcode.tweakdb",

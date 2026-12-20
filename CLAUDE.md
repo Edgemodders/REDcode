@@ -38,6 +38,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `animations.md`: the base bodies have heads now (the page says they have none).
   - `animations.md`: the **Pair** tab (PM1 and PM2, 2026-12-18): Add a Person, placing, both people on one clock, Make for Game, calling the pair from a script, Hold Together and End as It Began, Marks, Add a Body (the big man) and the Action Camera in the game.
   - Wherever a page lists who a clip is for: the big man too.
+  - `index.md`, `game-assets.md` and any page that lists the sidebar's views, with their pictures: **Library** is above **Game Assets** now.
   - `animations.md`: click any part of the body to pose it (the bone lights up first), and **Edit a Copy** on a game animation.
   - `assistants.md`: **Connect an Assistant (MCP)...** on the Project view's "..." menu, beside the npm command.
   - EDGEanim's own extension, once it is released: its icon and five views (Create, Desk, Project, Library, Animations).

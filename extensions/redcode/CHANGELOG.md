@@ -16,6 +16,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Edit a Copy** on a game animation: a copy of your own to change, on EDGEanim's Desk when you have it, else in your project. Clicking the body of a game animation says it is view-only and offers the copy.
 
 **Changed**
+- The **Library** view is now above **Game Assets** in the sidebar, right under Project. If you have moved REDcode's views yourself, your order stays.
 - Buttons answer the same way in every EDGE tool: yellow when you point at them, and a short flash when you click.
 
 **Fixed**
