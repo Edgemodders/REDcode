@@ -103,7 +103,7 @@ The owner ran all eight steps on 2026-11-23 and they pass (`docs/testing.md`, Ru
 
 ## Over REDbridge (2026-12-20)
 
-Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodders/REDcode/issues/58)); hand test partly run (`docs/testing.md`, Run Game in Tab over REDbridge). Where this section and the one above differ, this one holds.
+Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodders/REDcode/issues/58)); hand test passed by the owner the same day (`docs/testing.md`, Run Game in Tab over REDbridge). Where this section and the one above differ, this one holds.
 
 - **The helper is REDbridge** (`window.find`, `dock`, `undock`, `reclip`; 0.24.0 has them all), so the command is in every Windows install, and the script and its setting `redcode.gameView.helper` are out of use. `src/gameDock.ts` does the docking, with no VS Code imports; `src/gameView.ts` is the tab.
 - **A REDbridge of its own**, started with `--windows` when the tab opens and ended with it. The main one stays without the flag, since other extensions hold it, and a game that does not answer cannot hold it up.
