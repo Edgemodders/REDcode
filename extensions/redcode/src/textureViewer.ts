@@ -6,6 +6,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { buttonInline } from "./buttons";
 import type { BridgeClient } from "./bridgeClient";
 
 export const TextureViewType = "redcode.texture";
@@ -190,8 +191,7 @@ header { display: flex; align-items: center; gap: 14px; padding: 6px 12px; borde
 header .name { color: var(--accent); font-weight: 600; }
 header .meta { opacity: .7; overflow: hidden; text-overflow: ellipsis; }
 header .spacer { flex: 1; }
-header button { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-panel-border, #555); padding: 2px 9px; cursor: pointer; font: inherit; }
-header button.on { border-color: var(--accent); color: var(--accent); }
+button { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--vscode-panel-border, #555); padding: 2px 9px; cursor: pointer; font: inherit; }
 main { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; background-color: #161616; background-image: conic-gradient(#232323 25%, #161616 0 50%, #232323 0 75%, #161616 0); background-size: 16px 16px; }
 main.fit img { max-width: calc(100% - 24px); max-height: calc(100% - 24px); object-fit: contain; }
 main.pixel img { image-rendering: pixelated; }
@@ -200,6 +200,7 @@ img { display: block; }
 .message h2 { color: var(--accent); font-weight: 600; margin: 0 0 8px; }
 .message p { opacity: .8; margin: 0; }
 </style>
+${buttonInline(n)}
 </head>
 <body>
 ${body}

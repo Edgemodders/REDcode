@@ -468,6 +468,12 @@
         "icon": "$(new-folder)"
       },
       {
+        "command": "redcode.connectAssistant",
+        "title": "Connect an Assistant (MCP)...",
+        "category": "REDcode",
+        "icon": "$(plug)"
+      },
+      {
         "command": "redcode.pack",
         "title": "Pack",
         "category": "REDcode",
@@ -1119,6 +1125,11 @@
           "command": "redcode.keys.forgetPermissions",
           "when": "view == redcode.keys",
           "group": "1_keys@1"
+        },
+        {
+          "command": "redcode.connectAssistant",
+          "when": "view == redcode.project",
+          "group": "z_assistant@1"
         }
       ],
       "view/item/context": [

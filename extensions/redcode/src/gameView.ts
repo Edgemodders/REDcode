@@ -10,6 +10,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { buttonInline } from "./buttons";
 import { fitsTab, pickResolution, restoreDisplay, setWindowed, userSettingsFile, WindowModes, type DisplayRestore } from "./gameDisplay";
 import { finishRestore, watchTabRequests } from "./gameRun";
 import { gameEnv, launchTarget } from "./install";
@@ -83,12 +84,12 @@ function page(title: string, releaseKey: string, nonce: string): string {
   body { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; background: #000; color: var(--vscode-descriptionForeground); font: var(--vscode-font-size) var(--vscode-font-family); user-select: none; }
   #bar { display: flex; gap: 12px; align-items: center; padding: 6px 10px; }
   #status { color: var(--vscode-foreground); }
-  button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 0; padding: 3px 10px; cursor: pointer; font: inherit; }
-  button:hover { background: var(--vscode-button-secondaryHoverBackground); }
+  button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid transparent; padding: 2px 9px; cursor: pointer; font: inherit; }
   select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border, transparent); font: inherit; padding: 2px 4px; }
   select:disabled { opacity: 0.5; }
   kbd { border: 1px solid var(--vscode-widget-border, #555); border-radius: 3px; padding: 0 4px; }
 </style>
+${buttonInline(nonce)}
 </head>
 <body>
 <div id="bar">

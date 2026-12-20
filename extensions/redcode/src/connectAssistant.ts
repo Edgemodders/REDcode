@@ -1,0 +1,83 @@
+// "Connect an Assistant (MCP)..." on the Project view's "..." menu (the owner, 2026-12-19, for every EDGE tool with an MCP
+// server; the menu follows EDGEmat's and EDGEfx's): registers REDcode's server with Claude Code, or copies the command or a
+// JSON entry for other clients. Nothing is connected before the modder picks it here.
+
+import { exec, execFile } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import * as vscode from "vscode";
+import { assistantDir, claudeLine, claudeSpots, installServer, jsonEntry, serverIn, type ServerEntry } from "./assistant";
+
+const bundled = (context: vscode.ExtensionContext) => path.join(context.extensionPath, "dist", "mcp");
+const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** After a REDcode update: the copy an assistant runs is brought up to date, when there is one. */
+export function refreshAssistantServer(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
+  try {
+    if (!fs.existsSync(serverIn(assistantDir())) || !fs.existsSync(serverIn(bundled(context)))) return;
+    const n = installServer(bundled(context), assistantDir());
+    if (n) log.appendLine(`Assistants: the MCP server in ${assistantDir()} brought up to date (${n} files)`);
+  } catch (e) {
+    log.appendLine(`Assistants: the MCP server in ${assistantDir()} could not be brought up to date: ${words(e)}`);
+  }
+}
+
+/** Node 20 or later on the PATH to run the server with; else the editor's own program as Node. */
+const runner = () =>
+  new Promise<{ command: string; env: Record<string, string> }>((resolve) =>
+    execFile("node", ["--version"], { windowsHide: true, timeout: 10000 }, (err, out) => {
+      const major = Number(/^v(\d+)/.exec(String(out).trim())?.[1] ?? 0);
+      resolve(!err && major >= 20 ? { command: "node", env: {} } : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } });
+    }),
+  );
+const shell = (line: string) => new Promise<{ ok: boolean; out: string }>((resolve) => exec(line, { windowsHide: true, timeout: 60000 }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+
+/** The server finds REDbridge and the game in VS Code's own settings; from another editor it is told. */
+function paths(): Record<string, string> {
+  if (vscode.env.appName === "Visual Studio Code") return {};
+  const s = vscode.workspace.getConfiguration("redcode");
+  const [exe, game] = [s.get<string>("bridgePath", ""), s.get<string>("gamePath", "")];
+  return { ...(exe ? { REDBRIDGE_EXE: exe } : {}), ...(game ? { REDCODE_GAME_PATH: game } : {}) };
+}
+
+export async function connectAssistant(context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {
+  const file = serverIn(assistantDir());
+  if (!fs.existsSync(serverIn(bundled(context)))) throw new Error("the MCP server is missing from this REDcode. Reinstall REDcode, then try again");
+  type Pick = vscode.QuickPickItem & { action: "claude" | "copy" | "json" | "reveal" };
+  const picks: Pick[] = [
+    { label: "$(plug) Connect Claude Code", description: "claude mcp add redcode ...", detail: "Registers REDcode for every Claude Code session, replacing an older registration. The EDGE plugin for Claude Code has these tools already.", action: "claude" },
+    { label: "$(terminal) Copy the Claude Code command", description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy" },
+    { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server's entry for a client's MCP settings file.", action: "json" },
+    { label: "$(folder-opened) Reveal in File Explorer", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
+  ];
+  const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder: "An assistant can then read the game's files and work in your project with REDcode's tools" });
+  if (!picked) return;
+  installServer(bundled(context), assistantDir());
+  if (picked.action === "reveal") return void (await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file)));
+
+  const run = await runner();
+  const entry: ServerEntry = { command: run.command, args: [file], env: { ...run.env, ...paths() } };
+  const line = claudeLine(entry);
+  if (picked.action === "json") {
+    await vscode.env.clipboard.writeText(jsonEntry(entry));
+    return void vscode.window.showInformationMessage("Copied the JSON entry for REDcode's server.");
+  }
+  if (picked.action === "copy") {
+    await vscode.env.clipboard.writeText(line);
+    return void vscode.window.showInformationMessage("Copied. Paste it in a terminal, then start a new Claude Code session.");
+  }
+
+  const added = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Connecting REDcode to Claude Code" }, async () => {
+    let claude = "claude";
+    if (!(await shell("claude --version")).ok) claude = claudeSpots().filter((p) => fs.existsSync(p)).map((p) => `"${p}"`)[0] ?? claude;
+    await shell(`${claude} mcp remove --scope user redcode`);
+    return shell(line.replace(/^claude/, () => claude));
+  });
+  log.appendLine(`Assistants: ${line}`);
+  log.appendLine(`Assistants: ${added.out}`);
+  if (added.ok) return void vscode.window.showInformationMessage("REDcode is connected to Claude Code. Start a new Claude Code session, in your project's folder, and ask it to find a game file.");
+  const missing = /not recognized|not found|ENOENT/i.test(added.out);
+  const go = await vscode.window.showWarningMessage(missing ? "REDcode: Claude Code's claude command was not found. Copy the command, and run it where Claude Code works?" : `REDcode: Claude Code did not take the server: ${added.out.split(/\r?\n/)[0]}`, "Copy the Command", "Show Log");
+  if (go === "Copy the Command") await vscode.env.clipboard.writeText(line);
+  else if (go) log.show();
+}

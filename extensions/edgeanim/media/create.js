@@ -27,7 +27,7 @@
     s.value = String(value);
     return s;
   };
-  const notice = (text, label, type, title) => el("div", { className: "notice" }, el("p", {}, text), el("button", { title, on: { click: () => send(type) } }, label));
+  const notice = (text, label, type, title) => el("div", { className: "notice" }, el("p", {}, text), el("button", { className: "main", title, on: { click: () => send(type) } }, label));
   const ask = (type, more = {}) => send(type, { rig: form.rig, seconds: Number(form.seconds) || 5, name: form.name, ...more });
 
   const draw = () => {
@@ -52,7 +52,7 @@
         field("Seconds", length, "How long it is. You can change it later"),
       ),
       field("Name", name, "Lowercase letters, digits and _"),
-      el("button", { id: "new", disabled: busy, title: "A figure standing still opens in the animation editor, for you to pose and animate. Free", on: { click: () => ask("new") } }, ...fresh),
+      el("button", { id: "new", className: "main", disabled: busy, title: "A figure standing still opens in the animation editor, for you to pose and animate. Free", on: { click: () => ask("new") } }, ...fresh),
       el("div", { className: "or" }, "or from words"),
     ];
 
@@ -77,7 +77,7 @@
       const range = asked !== seconds ? `. It makes ${model.min} to ${model.max} whole seconds, so this one is ${asked}` : "";
       const make = state.making === "words" ? [el("span", { className: "spin" }), el("span", { id: "time" }, "Making…")] : [`Make ${asked} s, about $${model.costs[asked].toFixed(2)}`];
       const go = () => ask("words", { prompt: form.prompt, seconds: asked, model: model.id, inPlace: form.inPlace, upperBodyOnly: form.upperBodyOnly });
-      out.push(el("button", { id: "make", className: "plain", title: `Makes it and puts it on the Desk. The service charges only for a finished animation${range}`, on: { click: go } }, ...make));
+      out.push(el("button", { id: "make", title: `Makes it and puts it on the Desk. The service charges only for a finished animation${range}`, on: { click: go } }, ...make));
     }
     page.replaceChildren(...out);
     ready();

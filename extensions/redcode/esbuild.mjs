@@ -1,5 +1,6 @@
 // Bundles the extension (CommonJS, VS Code's module loader) and the bridge client on its own
 // (for the smoke test and other Node tools). `node esbuild.mjs --watch` rebuilds on change.
+import { execFileSync } from "node:child_process";
 import * as esbuild from "esbuild";
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
@@ -40,6 +41,8 @@ const exportCache = { ...client, entryPoints: ["src/exportCache.ts"], outfile: "
 const library = { ...client, entryPoints: ["src/library.ts"], outfile: "dist/library.js" };
 // The key store's calls (REDcode issue #33), for scripts/unit.mjs.
 const keysStore = { ...client, entryPoints: ["src/keys.ts"], outfile: "dist/keys.js" };
+// The MCP server put in its place for assistants, for scripts/unit.mjs.
+const assistant = { ...client, entryPoints: ["src/assistant.ts"], outfile: "dist/assistant.js" };
 const opens = { ...client, entryPoints: ["src/opens.ts"], outfile: "dist/opens.js" };
 // Values REDbridge cannot walk into, as nodes (the CR2W editor), for scripts/unit.mjs.
 const cr2wValues = { ...client, entryPoints: ["src/cr2wValues.ts"], outfile: "dist/cr2wValues.js" };
@@ -94,10 +97,15 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameRun, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameRun, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));
 } else {
   await Promise.all(builds.map((b) => esbuild.build(b)));
+  // The MCP server for assistants (Connect an Assistant): redcode-mcp's own build, as it goes to npm.
+  const mcp = path.resolve("..", "..", "packages", "redcode-mcp");
+  execFileSync(process.execPath, ["esbuild.mjs"], { cwd: mcp, stdio: "inherit" });
+  fs.rmSync("dist/mcp", { recursive: true, force: true });
+  for (const f of ["server.cjs", "scriptRunner.cjs", "scripts", "ThirdPartyNotices.txt"]) fs.cpSync(path.join(mcp, "dist", f), path.join("dist", "mcp", f), { recursive: true });
 }

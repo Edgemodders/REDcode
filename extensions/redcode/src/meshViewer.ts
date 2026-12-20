@@ -8,6 +8,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { buttonLinks } from "./buttons";
 import { meshPayload } from "./meshExport";
 
 export const MeshViewType = "redcode.mesh";
@@ -119,6 +120,7 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${panel.webview.cspSource} data: blob:; style-src ${panel.webview.cspSource}; script-src 'nonce-${nonce}'; connect-src data: blob:;">
 <link rel="stylesheet" href="${style}">
+${buttonLinks(panel.webview, nonce)}
 <title>${escapeHtml(title())}</title>
 </head>
 <body class="mesh-mode meshfile">

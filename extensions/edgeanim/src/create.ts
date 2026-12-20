@@ -62,7 +62,7 @@ export class Create implements vscode.WebviewViewProvider {
     const nonce = [...Array(24)].map(() => Math.floor(Math.random() * 36).toString(36)).join("");
     view.webview.html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${view.webview.cspSource}; script-src 'nonce-${nonce}'">
-<link rel="stylesheet" href="${uri("create.css")}"></head><body><main id="create"></main><script nonce="${nonce}" src="${uri("create.js")}"></script></body></html>`;
+<link rel="stylesheet" href="${uri("create.css")}"><link rel="stylesheet" href="${uri("buttons.css")}"><script nonce="${nonce}" src="${uri("buttons.js")}"></script></head><body><main id="create"></main><script nonce="${nonce}" src="${uri("create.js")}"></script></body></html>`;
     view.webview.onDidReceiveMessage((m: Ask) => void this.on(m).catch((e) => this.host.fail(e)));
     view.onDidDispose(() => (this.view = undefined));
   }

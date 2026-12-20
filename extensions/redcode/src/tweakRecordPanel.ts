@@ -3,6 +3,7 @@
 // file. See docs/design/view.md, V3.
 
 import * as vscode from "vscode";
+import { buttonLinks } from "./buttons";
 import type { TweakClaim } from "./opens";
 import type { TweakClaims, TweakDb } from "./tweakView";
 import { shortType } from "./tweakYaml";
@@ -84,6 +85,7 @@ export class TweakRecordPanel {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${asset("cr2w", "editor.css")}">
 <link rel="stylesheet" href="${asset("tweakdb", "record.css")}">
+${buttonLinks(webview, nonce)}
 <title>TweakDB</title>
 </head>
 <body>

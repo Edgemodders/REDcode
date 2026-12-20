@@ -292,7 +292,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
     // Added steps change nothing until Apply: said in the accent colour, with Apply lit (the owner's AE2 run).
     const pending = dirty() && !busy;
     status.classList.toggle("editpending", pending);
-    apply.classList.toggle("editready", pending);
+    apply.classList.toggle("main", pending);
     if (pending) {
       // What changed since Apply, not every step (EDGEweb's D1): steps added or changed, and steps taken out.
       const before = (JSON.parse(applied) as EditStep[]).map((s) => JSON.stringify(s));

@@ -2,6 +2,8 @@
 // It only draws what the extension sends (src/lipsyncTab.ts) and asks for more; it reads nothing itself.
 // The script uses no template literals, so it can sit in one here.
 
+import { buttonInline } from "./buttons";
+
 /** `headScript` is the head viewer's script (media/lipsync/head.js) as a webview address; without it the
  *  tab shows the mouth sketch only. */
 export function lipsyncHtml(cspSource: string, headScript?: string): string {
@@ -22,10 +24,8 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
   .dim { color: var(--dim); }
   .grow { flex: 1; }
-  button { font: inherit; color: var(--vscode-button-foreground, #fff); background: var(--vscode-button-background, #0e639c); border: 0; padding: 4px 12px; cursor: pointer; border-radius: 2px; }
-  button:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
-  button.quiet { color: var(--vscode-foreground); background: transparent; border: 1px solid var(--line); }
-  button:disabled { opacity: .5; cursor: default; }
+  button { font: inherit; color: var(--vscode-foreground); background: transparent; border: 1px solid var(--line); padding: 3px 11px; cursor: pointer; border-radius: 2px; }
+  button.main { color: var(--vscode-button-foreground, #fff); background: var(--vscode-button-background, #0e639c); border-color: transparent; }
   main { flex: 1; display: flex; min-height: 0; }
   aside { width: 38%; max-width: 460px; min-width: 240px; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   aside .top { padding: 8px 10px; border-bottom: 1px solid var(--line); }
@@ -53,7 +53,6 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   #sayNote.bad { color: var(--vscode-errorForeground, #f48771); }
   #versions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; color: var(--dim); font-size: 12px; }
   #versions button { padding: 2px 10px; }
-  #versions button.on { color: var(--vscode-button-foreground, #fff); background: var(--vscode-button-background, #0e639c); border-color: transparent; }
   #lineActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
   #lineNote { font-size: 12px; }
   #lineNote.bad { color: var(--vscode-errorForeground, #f48771); }
@@ -65,10 +64,8 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   .bar label.vol { gap: 6px; cursor: default; }
   #volume { width: 90px; accent-color: var(--accent); cursor: pointer; }
   .transport { display: inline-flex; gap: 2px; }
-  button.icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0; color: var(--vscode-foreground); background: transparent; border: 1px solid var(--line); }
-  button.icon:hover { background: var(--vscode-toolbar-hoverBackground, rgba(128,128,128,.2)); }
-  button.icon.main { width: 38px; color: var(--vscode-button-foreground, #fff); background: var(--vscode-button-background, #0e639c); border-color: transparent; }
-  button.icon.main:hover { background: var(--vscode-button-hoverBackground, #1177bb); }
+  button.icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0; }
+  button.icon.main { width: 38px; }
   button.icon svg { display: block; }
   button.icon span { display: inline-flex; }
   #time { font-variant-numeric: tabular-nums; min-width: 12em; color: var(--dim); }
@@ -100,25 +97,26 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   #empty { color: var(--dim); padding: 30px 0; max-width: 46em; }
   [hidden] { display: none !important; }
 </style>
+${buttonInline(nonce)}
 </head>
 <body>
 <header>
   <h1 id="name">Lip Sync</h1>
   <span class="dim" id="tag"></span>
   <span class="grow"></span>
-  <button class="quiet" id="change" title="Pick another character by voice tag">Change Character</button>
+  <button id="change" title="Pick another character by voice tag">Change Character</button>
 </header>
 <main>
   <aside>
     <div class="top"><input type="text" id="filter" placeholder="Find a scene: a quest (mq306), voice sets (vset_) ..." spellcheck="false"></div>
     <div id="scenes"><div id="madeBox" class="scene" hidden></div><div id="gameBox"></div></div>
-    <div class="foot"><button class="quiet" id="more" hidden>Show More Scenes</button><span id="status"></span></div>
+    <div class="foot"><button id="more" hidden>Show More Scenes</button><span id="status"></span></div>
   </aside>
   <section>
     <div id="newLine">
       <input type="text" id="say" placeholder="Type a new line for this character, then press Enter" spellcheck="true">
-      <button id="speak" title="EDGEwave speaks the line in this character's voice (ElevenLabs, your key), and the lip sync is made from it">Speak</button>
-      <button class="quiet" id="again" hidden title="The same words, spoken again">New Take</button>
+      <button class="main" id="speak" title="EDGEwave speaks the line in this character's voice (ElevenLabs, your key), and the lip sync is made from it">Speak</button>
+      <button id="again" hidden title="The same words, spoken again">New Take</button>
       <span class="dim" id="sayNote"></span>
     </div>
     <div id="empty">Pick a line on the left to hear it and see its lip sync: every part of the face the game's clip moves for that line, as curves under the voice. Lip sync is kept per line and per character, not per head, so one clip plays on any head.</div>
@@ -127,8 +125,8 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
       <div id="meta"></div>
       <div id="versions" hidden></div>
       <div id="lineActions" hidden>
-        <button id="addLine" title="Writes this take into the open project as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle">Add to Project</button>
-        <button id="tryLine" title="A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)">Try in Game</button>
+        <button class="main" id="addLine" title="Writes this take into the open project as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle">Add to Project</button>
+        <button class="main" id="tryLine" title="A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)">Try in Game</button>
         <span class="dim" id="lineNote"></span>
       </div>
       <div class="bar">
@@ -484,7 +482,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       if (!vbox.hidden) {
         vbox.appendChild(document.createTextNode("Takes: "));
         m.takes.forEach(function (t) {
-          var b = document.createElement("button"); b.className = t.id === m.id ? "quiet on" : "quiet"; b.textContent = t.label;
+          var b = document.createElement("button"); b.className = t.id === m.id ? "on" : ""; b.textContent = t.label;
           b.onclick = function () { stop(); host.postMessage({ type: "openMade", id: t.id }); };
           vbox.appendChild(b);
         });
@@ -519,7 +517,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       var all = [{ name: "The game's", clip: state.clip }].concat(m.versions);
       var box = $("versions"); box.innerHTML = "Lip sync: "; box.hidden = false;
       all.forEach(function (v, i) {
-        var b = document.createElement("button"); b.className = i ? "quiet" : "quiet on"; b.textContent = v.name;
+        var b = document.createElement("button"); b.className = i ? "" : "on"; b.textContent = v.name;
         b.onclick = function () {
           Array.prototype.forEach.call(box.querySelectorAll("button"), function (x) { x.classList.remove("on"); });
           b.classList.add("on"); state.clip = v.clip; draw(); showTracks();

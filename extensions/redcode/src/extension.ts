@@ -31,6 +31,7 @@ import {
   writeUpdateMarker,
 } from "./bridgeUpdater";
 import { registerSectorGame } from "./sectorGame";
+import { connectAssistant, refreshAssistantServer } from "./connectAssistant";
 import { type AnimationState, Cr2wEditorProvider, Cr2wPropertiesView, Cr2wViewType, cr2wViewTypeFor, opensInCr2wEditor } from "./cr2wEditor";
 import { GameFileSystem, gameUri } from "./gameFs";
 import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
@@ -252,6 +253,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.openTexture", (node: AssetNode) => withBridge((b) => openTexture(b, node))),
     vscode.commands.registerCommand("redcode.openGameFileAsJson", () => withBridge(openGameFileAsJson)),
     vscode.commands.registerCommand("redcode.searchGameFiles", () => withBridge(searchGameFiles)),
+    vscode.commands.registerCommand("redcode.connectAssistant", () => connectAssistant(context, log).catch((e: unknown) => vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`))),
     // The phone scene's PS0: the game's workspots by words, each opened on the animation view.
     vscode.commands.registerCommand("redcode.findWorkspots", (words?: unknown) => withBridge(() => cr2w.findWorkspots(typeof words === "string" ? words : ""))),
     vscode.commands.registerCommand("redcode.openAssetAsJson", (node: AssetNode) => withBridge((b) => openAssetAsJson(b, node))),
@@ -318,6 +320,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       }
     }),
   );
+  refreshAssistantServer(context, log);
   registerGameView({ context, log, gameFolder }, extensionDir, shipCommand);
   // The sector view and the game, both ways (docs/design/sector-layers.md L4, docs/design/sector-tools.md L1).
   cr2wEditor.sectorGame = registerSectorGame(context, {

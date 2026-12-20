@@ -6,6 +6,7 @@
 //
 // Uses dist/hotSwap.js, dist/exportCache.js, dist/library.js, dist/opens.js and dist/animsGlb.js, which the build writes.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import { createRequire } from "node:module";
@@ -2261,6 +2262,38 @@ await check("world index: built from sector.find and sector.nodes, goes on after
   const fresh = await wv.buildWorldIndex(bridge, { gameDir: game, root, rebuild: true });
   assert.equal(fresh.readNow, 3);
   assert.equal(fresh.things, 6);
+});
+
+// ---- Connect an Assistant, and the EDGE tools' button states ----
+
+await check("the MCP server ships whole, goes to its place once, and only what changed goes again", () => {
+  const a = require("../dist/assistant.js");
+  const from = fileURLToPath(new URL("../dist/mcp", import.meta.url));
+  for (const f of ["server.cjs", "scriptRunner.cjs", "scripts", "ThirdPartyNotices.txt"]) assert.ok(fs.existsSync(path.join(from, f)), f);
+  const to = path.join(tmp, "REDcode mcp");
+  const all = a.installServer(from, to);
+  assert.ok(all > 3 && fs.existsSync(a.serverIn(to)));
+  assert.equal(a.installServer(from, to), 0);
+  fs.writeFileSync(a.serverIn(to), "an older one");
+  assert.equal(a.installServer(from, to), 1);
+  assert.ok(fs.readFileSync(a.serverIn(to)).equals(fs.readFileSync(path.join(from, "server.cjs"))));
+  const entry = { command: "node", args: [a.serverIn(to)], env: { REDCODE_GAME_PATH: "E:\\Games\\Cyberpunk 2077" } };
+  assert.equal(a.claudeLine(entry), `claude mcp add --scope user redcode -e "REDCODE_GAME_PATH=E:\\Games\\Cyberpunk 2077" -- "node" "${a.serverIn(to)}"`);
+  assert.deepEqual(JSON.parse(a.jsonEntry({ ...entry, env: {} })), { redcode: { command: "node", args: entry.args } });
+});
+
+await check("the button states are EDGEfx's file, the same in EDGEanim, on every page with a button", () => {
+  const here = (f) => fileURLToPath(new URL(`../${f}`, import.meta.url));
+  // A newer one is taken whole from EDGEfx, and this told its name.
+  const sum = (f) => createHash("sha256").update(fs.readFileSync(here(f))).digest("hex");
+  assert.equal(sum("media/buttons.css"), "9b632e9efaab53bfb45316c8f7eaadb42724a43827a58fa91cfc5264d4bfa55a");
+  for (const f of ["buttons.css", "buttons.js"]) assert.equal(sum(`media/${f}`), sum(`../edgeanim/media/${f}`));
+  for (const f of fs.readdirSync(here("src")).filter((x) => x.endsWith(".ts"))) {
+    const text = fs.readFileSync(here(`src/${f}`), "utf8");
+    if (/<(!doctype html|!DOCTYPE html)>/.test(text)) assert.match(text, /\$\{button(Links|Inline)\(/, f);
+  }
+  // A transition would smear the flash.
+  for (const f of ["media/cr2w/editor.css", "media/audio/player.css", "media/tweakdb/record.css", "src/lipsyncPage.ts", "../edgeanim/media/create.css"]) assert.doesNotMatch(fs.readFileSync(here(f), "utf8"), /^\s*[^\n{]*button[^\n{]*\{[^}]*transition/m, f);
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

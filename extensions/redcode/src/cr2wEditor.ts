@@ -4,6 +4,7 @@
 // document keeps the forward operations since the last save, so a backup is that log and a bridge
 // restart is survived by reopening the file and replaying it.
 
+import { buttonLinks } from "./buttons";
 import { readNode, type Cr2wNode } from "./cr2wValues";
 import { nodeIndexOf, propChanges, sharedProps, type PropsNode } from "./sectorProps";
 import { entryLinks, placementsOf } from "./sectorNodes";
@@ -759,7 +760,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
 
   /** What a page may load: the editor's media and the converted PNGs. */
   get resourceRoots(): vscode.Uri[] {
-    return [this.media, vscode.Uri.joinPath(this.context.extensionUri, "media", "mesh"), this.textures.root];
+    return [vscode.Uri.joinPath(this.context.extensionUri, "media"), this.textures.root];
   }
 
   /**
@@ -2443,6 +2444,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: blob:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}'; font-src ${webview.cspSource}; connect-src data: blob:;">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="${style}">
+${buttonLinks(webview, nonce)}
 <title>CR2W</title>
 </head>
 <body${sidebar ? ` data-mode="${pageMode}"` : ""}>

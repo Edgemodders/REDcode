@@ -102,6 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | Not run | Built 2026-12-19; scriptable, no game |
 | [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
 | [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | Partly run: E1-1 passes (the owner), E1-2 to E1-10 open |
@@ -3986,6 +3987,24 @@ Checked: the script compiles with the other mods' scripts; every workspot has it
 | 2026-12-18, the owner | **P7-1: not an answer.** "I didn't see V's hand on her shoulder and the camera was also so close I couldn't see what was happening below her shoulders." Two faults of the test: 0.36 m was nose to nose, and the script ended after one frame, before it sent the hold (read from the running game through REDnode: one frame watched, the hold never sent). Both fixed: the two stand 0.6 m apart with V's shoulders forward, the point is measured from the slot and not asked of the position provider, and the watch goes on whatever a measurement does. Retests P7-R1 to P7-R3 |
 | 2026-12-18, the owner | **P7-R1: not an answer again.** "I didn't see V's hand in the view" (both shoulders were in it). The watch ended after one frame once more, and the first reason given for it was wrong: a `DelayCallbackNextFrame` asked for from inside another one is lost, as the kick test had already shown. Every look is now asked for at the start, as there. Added: the = key, the same hold with no animation. Retests P7-R4 to P7-R7 |
 | 2026-12-18, the owner | **P7-R4 to P7-R7: it works.** "P7-R4 I saw V's right arm move by looking down in first person, but I couldn't tell where it moved to. P7-R5-P7-R7 all worked fine. V's hand was more on the neck of the NPC rather than the shoulder, but it was close." The handshake was "a little worse": V's hand "was not parallel to the NPCs hand the entire time and clipped through their arm". So the game's arm IK runs inside a paired animation, in first person, on V and on an NPC, and on both at once, and the hand follows a point that moves. Still open: the shoulder's offset (the hand sat nearer the neck), and the palm's direction, which was left free here. The script's numbers do not say how close: for the handshake it read 18.1 cm before and 17.7 cm while held, though the hand was seen to move, so a slot probably gives the arm as it was before the IK (not confirmed) |
+
+## Connect an Assistant, and how buttons answer
+
+Two of the owner's asks for every EDGE tool, passed on by EDGEweb on 2026-12-19 and built the same day. **Connect an Assistant (MCP)...** gives an assistant REDcode's MCP server, which now ships inside the extension (`src/assistant.ts`, `src/connectAssistant.ts`). The button states are EDGEfx's `media/buttons.css`, taken as it is, with a flash on each click (`media/buttons.js`). Checked: unit checks (the server goes to its place whole and only what changed goes again; the command line; EDGEfx's file byte for byte and on every page with a button); the placed server answers with its 72 tools and finds REDbridge and the game; the states and the flash in Chrome in a dark and a light theme, also on a button that its own click draws again. Not checked: VS Code itself.
+
+**Before:** Run REDcode from the checkout with any project open. The game is not needed. A script must not press Connect Claude Code on the owner's own profile: it changes their Claude Code settings.
+
+| Step | Do | Expected |
+|---|---|---|
+| CA-1 | Open the "..." menu at the top of REDcode's Project view | It has Connect an Assistant (MCP)..., in a group of its own at the end |
+| CA-2 | Pick it, then **Copy the Claude Code command**, and paste it in a text editor | One line: `claude mcp add --scope user redcode`, then Node and a `server.cjs` in `%LOCALAPPDATA%\REDcode\mcp`. That file is there |
+| CA-3 | Pick it again, then **Copy a JSON entry** | An entry named redcode with the same file |
+| CA-4 | Only if you use Claude Code: pick it again, then **Connect Claude Code**. Start a new Claude Code session and ask it for REDcode's bridge info | A message says REDcode is connected. The session answers with your game folder |
+| CA-5 | Open an .anims file. Point at a button above the 3D view, then click Bones twice | The button turns yellow when pointed at, and flashes at each click. **Look:** Do REDcode's buttons answer as EDGEfx's do? |
+
+| Run | Result |
+|---|---|
+| | Not run |
 
 ## The big man and the camera in a pair (PM4)
 

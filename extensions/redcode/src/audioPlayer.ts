@@ -6,6 +6,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { buttonLinks } from "./buttons";
 import { audioFormat, opusSound, opusToWav, parseOpusInfo, wemOggFor, type OpusIndex } from "./audio";
 import type { BridgeClient } from "./bridgeClient";
 import type { ExportSource } from "./exportCache";
@@ -210,6 +211,7 @@ export class AudioPlayer implements vscode.CustomReadonlyEditorProvider {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${asset("cr2w", "editor.css")}">
 <link rel="stylesheet" href="${asset("audio", "player.css")}">
+${buttonLinks(webview, nonce)}
 <title>${name}</title>
 </head>
 <body>

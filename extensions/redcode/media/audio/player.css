@@ -6,7 +6,6 @@ body.sounds-mode .wave { height: 96px; }
 .wave .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--dim); pointer-events: none; padding: 0 16px; text-align: center; }
 .wave .note[hidden] { display: none; }
 .player .toolbar { border-bottom: 0; flex-wrap: wrap; }
-.player .toolbar button.on { border-color: var(--accent); color: var(--accent); }
 #time { font-family: var(--mono); font-size: 12px; }
 #info, #playing { font-family: var(--mono); font-size: 12px; }
 #playing { color: var(--accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

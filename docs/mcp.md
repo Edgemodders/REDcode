@@ -6,6 +6,10 @@ The package lives at `packages/redcode-mcp` and is MIT: it spawns REDbridge and 
 
 ## Setup
 
+**From REDcode** (since the release after 0.10.19): **Connect an Assistant (MCP)...** in the Project view's "..." menu. It registers the server with Claude Code, or copies the command or a JSON entry for another client. The server ships inside the extension and is copied to `%LOCALAPPDATA%\REDcode\mcp`, where REDcode keeps it up to date. Nothing is registered before you pick it there. With the EDGE plugin for Claude Code the tools are there already.
+
+**From npm:**
+
 ```
 claude mcp add redcode -- npx -y @edgemodders/redcode-mcp
 ```

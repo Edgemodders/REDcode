@@ -23,9 +23,8 @@ footer { border-bottom: 0; border-top: 1px solid var(--line); font-size: 12px; m
 :where(select, textarea, input:not([type]), input[type="text"], input[type="number"], input[type="search"]) { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 2px 6px; font: inherit; font-size: 12px; }
 :where(body.vscode-dark, body.vscode-high-contrast) :where(select, input[type="number"]) { color-scheme: dark; }
 button { background: transparent; color: var(--vscode-foreground); border: 1px solid var(--line); padding: 2px 9px; cursor: pointer; font: inherit; }
-button:hover { border-color: var(--accent); color: var(--accent); }
-button:disabled { opacity: .4; cursor: default; }
-button.link { border: 0; color: var(--cyan); padding: 0 6px; }
+/* How a button answers (pointed at, pressed, on, off) is buttons.css, which every page loads after this one. */
+button.link { border-color: transparent; color: var(--cyan); padding: 0 5px; }
 button.link:hover { text-decoration: underline; }
 button.icon { padding: 0 6px; }
 button.more { margin: 8px 0; }
@@ -144,7 +143,6 @@ body.atlas-mode #parts { display: block; }
 .part .name { flex: 1; overflow: hidden; text-overflow: ellipsis; color: inherit; font-weight: 500; }
 .part .size { color: var(--dim); font-family: var(--mono); font-size: 11px; }
 .toolbar select { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 2px 6px; font: inherit; font-size: 12px; max-width: 50%; }
-.toolbar button.on { border-color: var(--accent); color: var(--accent); }
 .stage { position: relative; display: inline-block; max-width: 100%; margin: 8px 0; line-height: 0; background-color: #161616; background-image: conic-gradient(#232323 25%, #161616 0 50%, #232323 0 75%, #161616 0); background-size: 16px 16px; }
 .stage.fit img { max-width: 100%; height: auto; }
 .stage.pixel img { image-rendering: pixelated; }
@@ -194,12 +192,10 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .meshview > .toolbar { flex-wrap: wrap; }
 .meshview .toolbar select { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 2px 6px; font: inherit; font-size: 12px; }
-.meshview .toolbar button.on { border-color: var(--accent); color: var(--accent); }
 .meshview .camerabar { gap: 14px; padding: 4px 0; }
 .meshview .camerabar .camgroup { display: inline-flex; gap: 4px; align-items: center; }
 .meshview .camerabar .camgroup > .dim { margin-right: 2px; }
 .meshview .camerabar button.cam { min-width: 26px; touch-action: none; user-select: none; }
-.meshview .camerabar button.cam:active { border-color: var(--accent); color: var(--accent); }
 .meshview .camerahelp { font-size: 12px; padding: 4px 0; }
 .meshview .camerahelp[hidden] { display: none; }
 .sectorside { display: flex; flex-direction: column; }
@@ -229,14 +225,13 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .laystate button { font-size: 11px; padding: 0 5px; border-radius: 0; margin-left: -1px; }
 .sectorside .laystate button:first-child { border-radius: 2px 0 0 2px; margin-left: 0; }
 .sectorside .laystate button:last-child { border-radius: 0 2px 2px 0; }
-.sectorside .laystate button.on { border-color: var(--accent); color: var(--accent); position: relative; }
+.sectorside .laystate button.on { position: relative; }
 .sectorside .laystate button.on:first-child { border-color: var(--line); color: var(--vscode-foreground); background: var(--vscode-list-hoverBackground, rgba(128,128,128,.15)); }
 .sectorside .ovrow button.icon { display: inline-flex; align-items: center; padding: 1px 2px; line-height: 0; flex: none; }
 .sectorside .ovrow button.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .sectorside .ovrow { cursor: pointer; }
 .sectorside .ovcontrols, .sectorside .ovarea { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 6px; font-size: 12px; border-bottom: 1px solid var(--line); }
 .sectorside .ovarea[hidden] { display: none; }
-.sectorside .ovcontrols button.on { border-color: var(--accent); color: var(--accent); }
 .sectorside .ovcheck { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 .sectorside .ovnum { width: 4.5em; }
 .sectorside .ovarea .ovnum { width: 5.5em; }
@@ -252,7 +247,6 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .selhead .selcount { flex: 1; min-width: 4em; font-weight: 500; white-space: nowrap; }
 .sectorside .selhead button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 2px 3px; line-height: 0; }
 .sectorside .selhead button.icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.sectorside .selhead button.icon.on { border-color: var(--accent); color: var(--accent); }
 .sectorside .selhead button[hidden] { display: none; }
 .sectorside .selrows { overflow: auto; flex: 1; min-height: 0; }
 /* The Properties tab: what the selection shares, a row per property. */
@@ -333,7 +327,6 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .bonerow.chosen { background: color-mix(in srgb, #fcee0a 10%, transparent); }
 .bonechoose { flex: none; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 8px; border-top: 1px solid var(--line); }
 .bonechoose button:disabled { opacity: .45; cursor: default; }
-.bonechoose button.on { border-color: var(--accent); color: var(--accent); }
 .bonechoose .bonegroups { font-size: 12px; padding: 1px 2px; color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background); border: 1px solid var(--vscode-dropdown-border, var(--line)); border-radius: 2px; }
 .bonechoose .bonecount { margin-left: auto; font-size: 12px; }
 .animtransport { flex-wrap: nowrap; padding-top: 6px; }
@@ -343,13 +336,12 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshstage .animhover { position: absolute; z-index: 2; padding: 1px 6px; font: 12px var(--mono); line-height: 16px; color: var(--accent); background: color-mix(in srgb, var(--vscode-editor-background) 88%, transparent); border: 1px solid var(--line); pointer-events: none; white-space: nowrap; }
 .meshstage .animviewonly { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 10px; align-items: center; max-width: 90%; padding: 5px 6px 5px 10px; font-size: 12px; line-height: 1.4; background: color-mix(in srgb, var(--vscode-editor-background) 92%, transparent); border: 1px solid var(--accent); }
 .meshstage .animviewonly button { white-space: nowrap; }
-.meshstage .animviewonly .animviewclose { border: 0; background: none; padding: 0 4px; }
+.meshstage .animviewonly .animviewclose { border-color: transparent; padding: 0 4px; }
 .meshstage .animhover[hidden], .meshstage .animviewonly[hidden] { display: none; }
 /* Eyes: the game's 16:9 picture, what lies outside it dimmed. */
 .meshstage .animeyeframe { position: absolute; pointer-events: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .55); outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); z-index: 1; }
 .meshstage .animeyeframe[hidden] { display: none; }
 .meshstage .animgrab .animgrabname { color: var(--accent); margin-right: 4px; font-family: var(--mono); }
-.meshstage .animgrab button.on { border-color: var(--accent); color: var(--accent); }
 .meshstage .animgrab .animcurl { display: inline-flex; gap: 4px; align-items: center; margin: 0 4px; }
 .meshstage .animgrab .animcurl input { width: 90px; accent-color: var(--accent); }
 .meshstage .animgrab .animcurl input[type="checkbox"] { width: auto; margin: 0; }
@@ -360,7 +352,6 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .animscrub { flex: 1; min-width: 80px; accent-color: var(--accent); }
 /* The range chip (TL10): cyan as the range on the timeline's ruler. */
 .animtransport button.animrange { flex: none; white-space: nowrap; padding: 1px 8px; color: var(--cyan); background: rgba(25, 243, 255, .12); border: 1px solid var(--cyan); border-radius: 10px; }
-.animtransport button.animrange:hover { background: rgba(25, 243, 255, .22); }
 .animtransport button.animrange[hidden] { display: none; }
 .animtime { white-space: nowrap; min-width: 11em; text-align: right; }
 .animrig { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -391,7 +382,7 @@ input.animfov[hidden] { display: none; }
 .animedit .editform { display: flex; flex-direction: column; gap: 6px; }
 .animedit .makerow[hidden] { display: none; }
 .animedit .makestatus.editpending { color: var(--accent); }
-.animedit button.editready { background: var(--accent); color: #000; border-color: var(--accent); }
+.animedit button.main { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: transparent; }
 
 /* the .glb/.gltf viewer page */
 body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0; }
@@ -416,7 +407,6 @@ body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0;
 .animpair .pairperson button { margin-left: auto; }
 .animpair .pairperson.self .dim:last-child { margin-left: auto; }
 .animpair > .dim { margin-top: 6px; }
-.animpair button.on { color: var(--accent); border-color: var(--accent); }
 .animpair .pairholds > .label:first-child { margin-top: 14px; }
 .animpair .pairholds select { max-width: 100%; }
 .animpair .pairholds input[type=text] { width: 8em; }
@@ -466,7 +456,6 @@ input[type="checkbox"]:disabled { cursor: default; }
 .animtimeline .tlbar input { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 1px 4px; font: inherit; font-size: 12px; }
 .animtimeline .tlbar input.editnum { width: 60px; }
 .animtimeline .tlbar select { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 1px 4px; font: inherit; font-size: 12px; }
-.animtimeline .tlbar button.on { border-color: var(--accent); color: var(--accent); }
 .animtimeline .tllanes { display: flex; align-items: flex-start; height: 150px; overflow-y: auto; overflow-x: hidden; margin: 0 8px; border: 1px solid var(--line); scrollbar-gutter: stable; }
 .animtimeline .tllanes::-webkit-scrollbar { width: 10px; }
 .animtimeline .tllanes::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background, rgba(121,121,121,.4)); }
@@ -510,4 +499,4 @@ input[type="checkbox"]:disabled { cursor: default; }
 .sectorlinks .linkbtn { padding: 0 6px; font-size: 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .treemenu { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 180px; padding: 3px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .treemenu button { text-align: left; border: 0; padding: 3px 10px; background: none; color: var(--vscode-menu-foreground, var(--vscode-foreground)); }
-.treemenu button:hover { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); }
+.treemenu button:hover:not(:disabled) { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); }
