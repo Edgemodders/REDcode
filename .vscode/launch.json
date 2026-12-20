@@ -33,6 +33,18 @@
       "preLaunchTask": "build redcode and edgeanim"
     },
     {
+      // EDGEfx's clone beside this one, as its own session last built it (npm run build there).
+      "name": "Run REDcode and EDGEfx",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/extensions/redcode",
+        "--extensionDevelopmentPath=${workspaceFolder}/../EDGEfx"
+      ],
+      "outFiles": ["${workspaceFolder}/extensions/redcode/dist/**/*.js", "${workspaceFolder}/../EDGEfx/dist/**/*.js"],
+      "preLaunchTask": "build redcode"
+    },
+    {
       "name": "Run REDcode with Opens Test (no other extensions)",
       "type": "extensionHost",
       "request": "launch",

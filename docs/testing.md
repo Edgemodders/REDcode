@@ -2433,7 +2433,7 @@ Use a test project. Have a small PNG ready, an icon for example.
 
 For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the design](design/game-view.html#over-redbridge-2026-12-20). Built 2026-12-20: the tab now uses REDbridge's `window.*` in place of the helper script, so a released REDcode has the command. The earlier passes below were on the script. Checked: `npm test` (the tab and `REDcodeApi.gameTab` with VS Code, the game and the docking faked, 20 checks), and `tools/probes/game-view/dock-check.mjs` (the docking over a real REDbridge 0.24.0 on two stand-in windows, 16 checks). **Not tried:** the real game, and a tab in VS Code.
 
-**Before:** Close the game. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode** in Run and Debug and press F5. No project is needed in the new window. The game needs REDnode for GT-4, GT-7 and GT-8 (the sizes).
+**Before:** Close the game. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEfx** in Run and Debug and press F5. That window has this REDcode and EDGEfx 0.0.33, so EDGEfx's own Game Tab test can follow in it. No project is needed in it. The game needs REDnode for GT-4, GT-7 and GT-8 (the sizes).
 
 | Step | Do | Expected |
 |---|---|---|
