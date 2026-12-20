@@ -2462,9 +2462,13 @@ For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the des
 
 | Retest | Do | Expected |
 |---|---|---|
-| GT-R3 | Run REDcode: Run Game in Tab in the F5 window and wait until the game is in it. Then open a second window from it with File > New Window, and run REDcode: Run Game in Tab there | The second window's tab says: The game is in a tab of another VS Code window. Close that tab first, then run this again. The game stays still in the first window |
+| GT-R3 | Run REDcode: Run Game in Tab in the F5 window and wait until the game is in it. Then Claude opens EDGEkit with the same build as a second window (VS Code opens only one F5 window for an extension, and File > New Window has the installed REDcode) and runs REDcode: Run Game in Tab there | The second window's tab says: The game is in a tab of another VS Code window. Close that tab first, then run this again. The game stays still in the first window |
 | GT-R4 | In the first window press Undock, and at once run REDcode: Run Game in Tab again there | The game goes back into the tab and stays at a size that fits it. It does not jump to full screen a second later |
 | GT-R5 | With the game in the tab and its main menu showing, press Ctrl+Shift+P in that window and run Developer: Reload Window | The game becomes an ordinary window with its title bar at once. VS Code comes back, and the game still answers |
+
+| Run | Result |
+|---|---|
+| 2026-12-20, this session with the owner, 2196aab | **GT-R3 passes**: with the game in the owner's tab, EDGEkit with the same build said the sentence, and the game's place, size and owner did not change over ten seconds. Before it, the owner's other VS Code window, with the installed 0.10.19, had taken the game as well: its log shows it put back 80 times, and its closing set the game to full size in the F5 window's tab. That is the fault this closes, once both windows have the new version |
 
 Found on the laptop (2026-12-20): the tab waited for a window that never came. After the game's update to 2.51, `r6/cache/modded` still held REDmod's files from before it, `-modded` loaded them, and the game stopped on `Missing native class 'RenderScriptInterface'`. REDmod's deploy said `Needs deployment: false` until the folder was moved away. REDcode now warns before such a start, and the tab says what the game's logs say (`src/gameStart.ts`). Checked by `npm test` only; GT-R2: EDGEfx's test of the same tab, from a closed game, passed on the laptop that day (its Sitting 16).
 
