@@ -20,6 +20,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - Buttons answer the same way in every EDGE tool: yellow when you point at them, and a short flash when you click.
 
 **Fixed**
+- With `redcode.pack.redmod` on, Run Game and Run Game in Tab warn when REDmod's files in the game are older than the game itself, as after a game update. The game could stop on a script error before its window appeared.
 - The Clip tab said a clip made from the game's animations was made with Uthana, from words.
 - A yellow dot sat on a foot in the animation view while the Edit tab was closed.
 - Opening a file, and the animation view getting ready, could show nothing for a few seconds. Both now say what they are waiting on, with a spinner.

@@ -2455,6 +2455,9 @@ For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the des
 | Retest | Do | Expected |
 |---|---|---|
 | GT-R1 | Start the game the way you normally do and wait in its main menu or with a save loaded. Press Alt+Tab to go to the F5 window, so the game is behind VS Code. Run REDcode: Run Game in Tab (or EDGEfx's Game Tab button), and do not touch the game | Within about ten seconds the game is in the tab by itself, at a size that fits it, with no Alt+Tab and no click. VS Code keeps the keyboard |
+| GT-R2 | On the laptop, with the game closed, run REDcode: Run Game in Tab and leave the tab open for at least 90 seconds | The game's window goes into the tab. If it does not, the line at the tab's bottom says why: a script error, a game still closing, or a game that has closed |
+
+Found on the laptop (2026-12-20): the tab waited for a window that never came. After the game's update to 2.51, `r6/cache/modded` still held REDmod's files from before it, `-modded` loaded them, and the game stopped on `Missing native class 'RenderScriptInterface'`. REDmod's deploy said `Needs deployment: false` until the folder was moved away. REDcode now warns before such a start, and the tab says what the game's logs say (`src/gameStart.ts`). Checked by `npm test` only; GT-R2 is not run.
 
 ## Run Game in Tab (G2, REDcode's side)
 

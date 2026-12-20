@@ -12,8 +12,10 @@ import type { BridgeClient } from "./bridgeClient";
 import { fitsTab, pickResolution, restoreDisplay, setWindowed, userSettingsFile, WindowModes, type DisplayRestore } from "./gameDisplay";
 import { GameDock } from "./gameDock";
 import { finishRestore, watchTabRequests } from "./gameRun";
+import { readStart } from "./gameStart";
 import { gameEnv, launchTarget } from "./install";
 import { requestDisplay, type LiveDisplay } from "./rednodeService";
+import { askRedmod } from "./redmodAsk";
 
 const RestoreKey = "redcode.gameView.restore";
 const GameExe = "Cyberpunk2077.exe";
@@ -210,9 +212,22 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
 
   // The game: start it windowed at a size that fits, or take it as it runs.
   const wasRunning = await gameRunning();
+  /** When this tab started the game; 0 for one that already ran. */
+  let startedAt = 0;
   if (wasRunning) {
     status("The game is already running: docking it…");
   } else {
+    let redmod = config.get<boolean>("pack.redmod", false);
+    if (redmod) {
+      const answer = await askRedmod(gamePath, () => status("REDmod's files are older than the game. Answer REDcode's question to go on."));
+      if (mine.ended) return;
+      if (answer === "cancel") {
+        mine.done = true;
+        status("Not started: REDmod's files are older than the game.");
+        return;
+      }
+      redmod = answer === "with";
+    }
     const resolution = pickResolution(tab, config.get<string>("gameView.resolution", "auto"));
     const pending = deps.context.globalState.get<DisplayRestore>(RestoreKey);
     const restore = setWindowed(resolution);
@@ -223,13 +238,14 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
     } else {
       status("The game's settings file was not found or has another shape: starting the game as it is…");
     }
-    const target = launchTarget(gamePath, "exe", config.get<boolean>("pack.redmod", false));
+    const target = launchTarget(gamePath, "exe", redmod);
     if (target.kind !== "exe" || !fs.existsSync(target.exe)) {
       mine.done = true;
       status(`The game's exe was not found under ${gamePath}.`);
       return;
     }
     deps.log.appendLine(`Game in tab: ${target.exe} ${target.args.join(" ")}`);
+    startedAt = Date.now();
     const child = spawn(target.exe, target.args, { cwd: path.dirname(target.exe), detached: true, stdio: "ignore", env: gameEnv() });
     child.on("error", (e) => status(`Could not start the game: ${e.message}`));
     child.unref();
@@ -305,6 +321,29 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
     return size && width && height ? { width, height } : undefined;
   };
 
+  // While there is no window: the logs say why, and the process says whether the game is still there at all.
+  let stopped = "";
+  let missing = 0;
+  const waiting = async (seconds: number): Promise<void> => {
+    const runs = await gameRunning();
+    if (mine.ended || mine.done || !looking) return;
+    const start = readStart(gamePath, startedAt);
+    if (start.scriptError) stopped = `The game stopped on a script error: ${start.scriptError}.`;
+    // Missing twice, five seconds apart: a start may hand over to another process.
+    missing = runs ? 0 : missing + 1;
+    if (missing >= 2) {
+      mine.done = true;
+      status(stopped || (start.closing || !startedAt ? "The game has closed. Run Game in Tab again to start it." : "The game closed before its window appeared."));
+      void mine.dock?.stop();
+      void restoreWhenGameEnds(deps);
+      return;
+    }
+    if (stopped) return status(`${stopped} Close the game, then check your script mods and REDmod's files.`);
+    status(start.closing ? `The game is still closing… ${seconds} s` : `Waiting for the game's window… ${seconds} s`);
+  };
+  /** Until the game is on the tab, or docking is over: a late answer of waiting() says nothing. */
+  let looking = true;
+
   const dock = new GameDock({
     bridge: () => {
       const b = deps.bridge();
@@ -320,8 +359,9 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
       if (mine.ended) return;
       switch (e.event) {
         case "waiting":
-          return status(`Waiting for the game's window… ${e.seconds} s`);
+          return void waiting(e.seconds);
         case "docked":
+          looking = false;
           if (!e.releaseKey) status(`Another program holds ${releaseKey}. Alt+Tab leaves the game.`);
           else status(e.cut ? `The game is ${e.width}x${e.height}, bigger than this tab: a part of it shows.` : "Click the game to play.");
           void askDisplay();
@@ -341,7 +381,7 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
           return;
         case "failed":
           mine.done = true;
-          status(e.why);
+          status(stopped || e.why);
           void restoreWhenGameEnds(deps);
       }
     },

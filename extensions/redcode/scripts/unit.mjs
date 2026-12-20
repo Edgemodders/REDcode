@@ -1560,6 +1560,38 @@ await check("game display: the size for a tab", () => {
   assert.equal(gd.fitsTab("1920x1080", { width: 2031, height: 1079 }), false);
   assert.equal(gd.fitsTab("1920x1080", { width: 1920, height: 1080 }), true);
 });
+await check("game start: REDmod files older than the game's, a script error, and a game still closing", () => {
+  const gs = require("../dist/gameStart.js");
+  const game = path.join(tmp, "game-start");
+  const put = (rel, text, time) => {
+    const f = path.join(game, rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, text);
+    if (time) fs.utimesSync(f, time, time);
+  };
+  const old = new Date(2026, 10, 1);
+  const patched = new Date(2026, 11, 10);
+  assert.deepEqual(gs.staleRedmod(game), [], "no game folder");
+  for (const n of ["final.redscripts", "tweakdb.bin", "tweakdb_ep1.bin"]) put(`r6/cache/${n}`, "", patched);
+  assert.deepEqual(gs.staleRedmod(game), [], "nothing built by REDmod");
+  put("r6/cache/modded/final.redscripts", "", old);
+  put("r6/cache/modded/tweakdb.bin", "", new Date(2026, 11, 11));
+  put("r6/cache/modded/tweakdb_ep1.bin", "", patched);
+  assert.deepEqual(gs.staleRedmod(game), ["final.redscripts"], "only the older one");
+
+  assert.deepEqual(gs.readStart(game), { closing: false }, "no logs");
+  const error = "[2026-12-20 09:56:24.271] [error   ] [ 25464] [RED4ext] Script validation error: Missing native class 'RenderScriptInterface'\r\n";
+  const quitting = "[2026-12-20 09:57:00.000] [info    ] [ 1] [REDnode] Overlay: the game is quitting: the host was ended\n";
+  put("red4ext/logs/red4ext-2026-12-20-09-56-13.log", error);
+  put("red4ext/logs/rednode-mods.log", quitting);
+  assert.deepEqual(gs.readStart(game), { scriptError: "Missing native class 'RenderScriptInterface'", closing: false });
+  assert.equal(gs.readStart(game, new Date(2026, 11, 20, 9, 56, 13, 900).getTime()).scriptError, "Missing native class 'RenderScriptInterface'", "a start in the same second");
+  assert.deepEqual(gs.readStart(game, new Date(2026, 11, 20, 10, 2).getTime()), { closing: false }, "an earlier start's log is not this one's");
+  put("red4ext/logs/rednode-2026-12-20-09-56-21.log", quitting);
+  assert.equal(gs.readStart(game).closing, true);
+  put("red4ext/logs/red4ext-2026-12-20-10-02-01.log", "fine");
+  assert.deepEqual(gs.readStart(game), { closing: false }, "the newest start only, with REDnode's log of the same run");
+});
 await check("game run: the player's values are kept once and put back", () => {
   const local = path.join(tmp, "localappdata-run");
   const before = process.env.LOCALAPPDATA;

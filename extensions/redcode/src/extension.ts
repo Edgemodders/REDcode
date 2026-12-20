@@ -35,6 +35,7 @@ import { connectAssistant, refreshAssistantServer } from "./connectAssistant";
 import { type AnimationState, Cr2wEditorProvider, Cr2wPropertiesView, Cr2wViewType, cr2wViewTypeFor, opensInCr2wEditor } from "./cr2wEditor";
 import { GameFileSystem, gameUri } from "./gameFs";
 import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
+import { askRedmod } from "./redmodAsk";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
 import { registerGameView } from "./gameView";
 import { callArchivesReload, installedNote, looseNote, looseNotInGame, readRednodeMcp, summarize, type ReloadResult } from "./hotSwap";
@@ -1280,7 +1281,13 @@ async function runGameCommand(): Promise<void> {
   const gamePath = gameFolder();
   const config = vscode.workspace.getConfiguration("redcode");
   const how = config.get<"auto" | "steam" | "exe">("launch", "auto");
-  const target = launchTarget(gamePath, how, config.get<boolean>("pack.redmod", false));
+  let redmod = config.get<boolean>("pack.redmod", false);
+  if (redmod) {
+    const answer = await askRedmod(gamePath);
+    if (answer === "cancel") return;
+    redmod = answer === "with";
+  }
+  const target = launchTarget(gamePath, how, redmod);
   if (target.kind === "steam") {
     log.appendLine(`Run game: ${target.url}`);
     await vscode.env.openExternal(vscode.Uri.parse(target.url));

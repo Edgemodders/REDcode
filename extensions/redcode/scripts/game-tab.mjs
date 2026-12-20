@@ -26,7 +26,9 @@ const fakes = {
   "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } } };`,
   "./gameDisplay": `module.exports = { WindowModes: ["Windowed"], userSettingsFile: () => "settings", fitsTab: (r) => r !== "3840x2160", pickResolution: () => "1280x720", setWindowed: (r) => { globalThis.fake.windowed.push(r); return { file: "settings", windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 9 } }; }, restoreDisplay: () => { globalThis.fake.restored++; return true; } };`,
   "./gameRun": `module.exports = { finishRestore: () => undefined, watchTabRequests: () => ({ dispose() {} }) };`,
-  "./install": `module.exports = { gameEnv: () => ({}), launchTarget: (g) => ({ kind: "exe", exe: ${JSON.stringify(process.execPath)}, args: [] }) };`,
+  "./gameStart": `module.exports = { readStart: (g, since) => { globalThis.fake.since = since; return globalThis.fake.start; } };`,
+  "./redmodAsk": `module.exports = { askRedmod: async (g, asking) => { asking?.(); return globalThis.fake.redmod; } };`,
+  "./install": `module.exports = { gameEnv: () => ({}), launchTarget: (g, how, modded) => ({ kind: "exe", exe: ${JSON.stringify(process.execPath)}, args: modded ? ["-modded"] : [] }) };`,
   "./rednodeService": `module.exports = { requestDisplay: async (a) => { const f = globalThis.fake; f.asked.push(a); if (a.windowMode) f.display = [a.windowMode, a.resolution]; return { windowMode: f.display[0], windowModes: ["Windowed", "BorderlessWindowed"], resolution: f.display[1], resolutions: ["1280x720", "1920x1080"] }; } };`,
 };
 // The page reads the shared button style from media, beside dist.
@@ -48,7 +50,7 @@ const panels = [];
 const commands = {};
 const state = new Map();
 const fake = (globalThis.fake = {
-  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [],
+  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [], start: { closing: false }, redmod: "with", config: {},
   vscode: {
     ViewColumn: { Active: -1, Beside: -2 },
     window: {
@@ -63,7 +65,7 @@ const fake = (globalThis.fake = {
         return p;
       },
     },
-    workspace: { getConfiguration: () => ({ get: (_k, d) => d }) },
+    workspace: { getConfiguration: () => ({ get: (k, d) => globalThis.fake.config[k] ?? d }) },
     commands: { registerCommand: (id, f) => ((commands[id] = f), { dispose() {} }), executeCommand: async () => undefined },
   },
 });
@@ -99,7 +101,9 @@ ok("the docking knows the tab", d?.calls[0] === "start" && a.webview.html.includ
 await tab.open();
 ok("an open tab is only brought forward", panels.length === 1 && a.revealed === 1);
 
+fake.running = true;
 d.o.on({ event: "waiting", seconds: 5 });
+await tick();
 ok("waiting", /5 s/.test(said(a)));
 d.o.on({ event: "docked", width: 1280, height: 720, cut: false, releaseKey: true });
 await tick();
@@ -122,6 +126,7 @@ a.on.message({ type: "size", width: 1600, height: 960, bar: 60 });
 await tick(600);
 ok("a changed tab fits again", d.calls.at(-1) === "refit" && d.o.bottom() === 60);
 
+fake.running = false;
 d.o.on({ event: "lost" });
 await tick();
 ok("the game closed: said, and the player's settings are back", said(a) === "The game has closed." && fake.restored === 1 && state.size === 0);
@@ -154,6 +159,55 @@ last.o.on({ event: "docked", width: 1280, height: 720, cut: false, releaseKey: t
 await tick();
 ok("and it is not asked again once docked", fake.asked.length === 2 && c.posted.some((m) => m.type === "sizes"));
 c.on.message({ type: "stop" });
+
+// A game with no window: why, from its logs, and when it has gone.
+const open = async () => {
+  await tab.open();
+  const p = panels.at(-1);
+  p.on.message({ type: "size", width: 1600, height: 940, bar: 40 });
+  await tick(40);
+  return { p, dock: fake.docks.at(-1) };
+};
+const wait = async (t, seconds) => (t.dock.o.on({ event: "waiting", seconds }), await tick());
+fake.running = false;
+state.clear();
+let t = await open();
+fake.running = true;
+fake.start = { scriptError: "Missing native class 'X'", closing: false };
+await wait(t, 5);
+ok("a script error is said in the tab", /script error: Missing native class 'X'\. Close the game/.test(said(t.p)) && fake.since > 0);
+fake.running = false;
+await wait(t, 10);
+ok("missing once is not yet closed", t.dock.calls.at(-1) !== "stop");
+await wait(t, 15);
+ok("a game that has gone ends the wait, with its error still said", said(t.p) === "The game stopped on a script error: Missing native class 'X'." && t.dock.calls.at(-1) === "stop" && state.size === 0);
+fake.start = { closing: true };
+fake.running = true;
+fake.display = ["Windowed", "1280x720"];
+t = await open();
+ok("the next run opens a fresh tab", panels.at(-1) === t.p && t.dock.calls[0] === "start");
+await wait(t, 5);
+ok("a game on its way out says so", /still closing/.test(said(t.p)) && fake.since === 0);
+fake.running = false;
+await wait(t, 10);
+await wait(t, 15);
+ok("and then that it has closed", /has closed\. Run Game in Tab again/.test(said(t.p)));
+fake.start = { closing: false };
+fake.config["pack.redmod"] = true;
+fake.redmod = "cancel";
+const before = fake.spawned.length;
+await tab.open();
+panels.at(-1).on.message({ type: "size", width: 1600, height: 940, bar: 40 });
+await tick(40);
+ok("old REDmod files, cancelled: nothing starts", fake.spawned.length === before && /^Not started/.test(said(panels.at(-1))));
+fake.redmod = "without";
+t = await open();
+ok("started without REDmod", fake.spawned.length === before + 1 && fake.spawned.at(-1)[1].length === 0);
+t.p.on.message({ type: "stop" });
+fake.redmod = "with";
+t = await open();
+ok("started with REDmod", fake.spawned.at(-1)[1].join() === "-modded");
+t.p.on.message({ type: "stop" });
 
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(failed ? `${failed} failed` : "game tab: all passed");

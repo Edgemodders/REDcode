@@ -64,6 +64,8 @@ const gameDisplay = { ...client, entryPoints: ["src/gameDisplay.ts"], outfile: "
 const gameDock = { ...client, entryPoints: ["src/gameDock.ts"], outfile: "dist/gameDock.js" };
 // Start, stop and status of the game for the MCP server, for scripts/unit.mjs.
 const gameRun = { ...client, entryPoints: ["src/gameRun.ts"], outfile: "dist/gameRun.js" };
+// Why a start of the game shows no window, for scripts/unit.mjs.
+const gameStart = { ...client, entryPoints: ["src/gameStart.ts"], outfile: "dist/gameStart.js" };
 const rednodeService = { ...client, entryPoints: ["src/rednodeService.ts"], outfile: "dist/rednodeService.js" };
 // Open Sector Here's choice of sector, for scripts/unit.mjs.
 const sectorHere = { ...client, entryPoints: ["src/sectorHere.ts"], outfile: "dist/sectorHere.js" };
@@ -99,7 +101,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));
