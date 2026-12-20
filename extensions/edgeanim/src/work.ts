@@ -30,11 +30,7 @@ const rigOf = (id: string): anim.Rig => {
   return r;
 };
 /** A name nothing on the Desk has. */
-export function freeName(p: anim.Project, wanted: string): string {
-  const base = anim.slug(wanted, "animation");
-  if (!anim.recordOf(p, base)) return base;
-  for (let i = 2; ; i++) if (!anim.recordOf(p, `${base}_${i}`)) return `${base}_${i}`;
-}
+export const freeName = (p: anim.Project, wanted: string): string => anim.freeName(wanted, (n) => !!anim.recordOf(p, n), "", "animation");
 
 /** A figure standing still, to pose and animate from nothing. */
 export async function fromScratch(bridge: anim.Bridge, o: { rig: string; seconds: number; name?: string }): Promise<Made> {
@@ -102,7 +98,10 @@ export function clashes(from: anim.Project, id: string, projectDir: string): { n
   });
 }
 
-/** A clip from one project folder into another, the other person of its pair with it, on every body. Answers the clip as it is there. */
+/**
+ * A clip from one project folder into another, with the other person of its pair, on every body, and the animations their
+ * timelines play. Answers the clip as it is there.
+ */
 export function carry(from: anim.Project, id: string, projectDir: string, replace: boolean): { file: string; names: string[] } {
   const to = anim.projectAt(projectDir);
   const all = together(from, id);
@@ -119,11 +118,14 @@ export function partsOf(p: anim.Project, id: string): string[] {
   return [f.raw, f.archive, ...pairs].filter((x) => fs.existsSync(x));
 }
 
-/** A clip as the Library takes it, under a folder of its own: two mods that take it never share a game path by chance. */
-export function forLibrary(p: anim.Project, id: string): { name: string; rawDir: string; archiveDir: string; rel: string; record: Record<string, unknown> & { kind: "anim"; id: string; name?: string; anim: Record<string, unknown> } } {
+/**
+ * A clip as the Library takes it, under a folder of its own: two mods that take it never share a game path by chance. An
+ * item holds one clip: `needs` names the others its timeline plays, which have to be there too for it to be changed.
+ */
+export function forLibrary(p: anim.Project, id: string): { name: string; rawDir: string; archiveDir: string; rel: string; needs: string[]; record: Record<string, unknown> & { kind: "anim"; id: string; name?: string; anim: Record<string, unknown> } } {
   const c = clipIn(p, id);
   const f = anim.clipFolders(p, c);
-  return { name: c.name, rawDir: f.raw, archiveDir: f.archive, rel: `anim_${c.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}/anims/${c.name}`, record: JSON.parse(fs.readFileSync(c.record, "utf8")) };
+  return { name: c.name, rawDir: f.raw, archiveDir: f.archive, rel: `anim_${c.id.replace(/[^a-z0-9]/gi, "").slice(0, 8).toLowerCase()}/anims/${c.name}`, needs: anim.madeUsed(c), record: JSON.parse(fs.readFileSync(c.record, "utf8")) };
 }
 
 /** A Library item's clip, from the folder the item is; none when its .anims is not there to play. */
@@ -132,15 +134,18 @@ export const inLibrary = (itemDir: string): anim.MadeClip | undefined => {
   return anim.madeClips(p).find((c) => fs.existsSync(fileOf(p, c.set)));
 };
 
-/** A Library item's clip on the Desk; one that is there already is left as it is, with its changes. */
-export function libraryToDesk(itemDir: string): { file: string; name: string; already: boolean } {
+/**
+ * A Library item's clip on the Desk; one that is there already is left as it is, with its changes. `needs` names the
+ * animations its timeline plays that the Desk does not have: without them it plays, but cannot be changed.
+ */
+export function libraryToDesk(itemDir: string): { file: string; name: string; already: boolean; needs: string[] } {
   const p = desk();
   const clip = inLibrary(itemDir);
   if (!clip) throw new Error("This Library item has no animation in it that EDGEanim can read");
   const there = anim.madeClips(p).find((c) => c.id === clip.id);
-  if (there) return { file: fileOf(p, there.set), name: there.name, already: true };
+  if (there) return { file: fileOf(p, there.set), name: there.name, already: true, needs: anim.clipsMissing(p, there) };
   if (anim.recordOf(p, clip.name)) throw new Error(`The Desk has another animation named ${clip.name}: take it off the Desk first`);
   const from: anim.Project = { dir: itemDir, name: "Library", archiveDir: path.join(itemDir, "source", "archive"), rawDir: path.join(itemDir, "source", "raw") };
   const c = anim.copyClip(from, clip, p);
-  return { file: fileOf(p, c.set), name: c.name, already: false };
+  return { file: fileOf(p, c.set), name: c.name, already: false, needs: anim.clipsMissing(p, c) };
 }

@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, orAsBefore, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimationState, AnimMaker } from "./cr2wEditor";
 import { animPairs } from "./animPairs";
@@ -253,7 +253,9 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     const dir = path.join(host.deps.cacheDir, "anim-edit", m.id.replace(/[^\w.-]+/g, "_"));
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${m.name}.${Date.now()}.base.glb`);
-    fs.copyFileSync(path.join(path.dirname(m.glb), `${m.name}.base.glb`), file);
+    // With no steps, as right after a Blender save, the clip itself is its starting point and there is no .base.glb.
+    const base = path.join(path.dirname(m.glb), `${m.name}.base.glb`);
+    fs.copyFileSync(fs.existsSync(base) ? base : m.glb, file);
     return file;
   };
   /** Moves one state from one list to the other: the clip as it is now goes onto `to`, and `from`'s last is put back. */
@@ -267,8 +269,17 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     if (list.length > 30) list.shift();
     to.set(m.id, list);
     // Across a Blender save the starting point changes too: it goes back first, then its steps.
-    if (last.base) fs.copyFileSync(last.base, path.join(path.dirname(m.glb), `${m.name}.base.glb`));
-    return applySteps(file, last.steps, false);
+    try {
+      return await orAsBefore(projectAt(projectOf(file)!), m.name, m.set, () => {
+        if (last.base) fs.copyFileSync(last.base, path.join(path.dirname(m.glb), `${m.name}.base.glb`));
+        return applySteps(file, last.steps, false);
+      });
+    } catch (e) {
+      // The clip is as it was, so the same Undo or Redo can be asked for again.
+      list.pop();
+      from.get(m.id)?.push(last);
+      throw e;
+    }
   };
   /** The file rebuilt last and when: its tab, opening again, shows the Edit panel where the modder left it. */
   let rebuilt: { file: string; at: number } | undefined;

@@ -2,7 +2,7 @@
 // imports, so scripts/unit.mjs runs it.
 
 import * as path from "node:path";
-import { exitsOf, madeClips, pairsOf, projectAt, rigFor, stepsDiffer, type MadeClip } from "../../../packages/anim-core/src/index";
+import { changedAt, exitsOf, madeClips, pairsOf, projectAt, rigFor, stepsDiffer, type MadeClip } from "../../../packages/anim-core/src/index";
 
 export interface ClipRow {
   id: string;
@@ -55,7 +55,7 @@ export function clipRows(projectDir: string): ClipRow[] {
         seconds: c.anim.seconds,
         file: path.join(project.archiveDir, ...c.set.split("\\")),
         unapplied: stepsDiffer(c.draft, c.edits, c.anim.seconds),
-        changed: c.edited ?? c.made ?? "",
+        changed: changedAt(c),
         from: origin(c),
         ...(typeof prompt === "string" ? { prompt } : {}),
         ...(c.exitOf ? { exitOf: c.exitOf.clip } : {}),
