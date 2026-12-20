@@ -42,6 +42,30 @@ const apply = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[r + 4] * y + m
   check(core.stepsDiffer([{ ...base, length: 5 }], [], 7) && core.stepsDiffer([{ ...base, loop: true }], [], 7) && core.stepsDiffer([{ step: "trim", to: 3 }], [], 7) && core.stepsDiffer([], [{ step: "trim", to: 3 }], 7), "a cut, a loop, a step added or taken out is one");
 }
 
+// A name with an end fits in 40 characters and is another one for every number, however long the name is.
+{
+  const long = "stand_2h_on_sides_01_to_stand_rh_phone_0";
+  for (const length of [40, 39, 38, 31, 30, 5]) {
+    const name = long.slice(0, length).replace(/_+$/, "");
+    const has = new Set([name]);
+    for (const end of ["partner", "big", "out", "v", ""]) {
+      for (let i = 0; i < 12; i++) {
+        let asked = 0;
+        const free = core.freeName(name, (n) => {
+          // Stops a loop that would never end.
+          if (++asked > 50) throw new Error(`no free name for ${name} with ${end}`);
+          return has.has(n);
+        }, end);
+        if (has.has(free) || free.length > 40 || free !== core.slug(free) || !free.includes(end)) check(false, `${free} for ${name} with ${end}`);
+        has.add(free);
+      }
+    }
+    check(has.size === 61, `${name.length} characters: 60 names of their own, such as ${[...has].slice(1, 3).join(", ")}`);
+  }
+  check(core.freeName("wave", (n) => n === "wave_partner", "partner") === "wave_partner_2" && core.freeName("wave", () => false) === "wave", "a short name is kept whole");
+  check(core.exitNameOf("wave") === "wave_out" && core.exitNameOf(long) === "stand_2h_on_sides_01_to_stand_rh_pho_out", `an exit clip's name fits too (${core.exitNameOf(long)})`);
+}
+
 // 2. The records, in a throwaway project with two made clips' records.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anim-core-pair-"));
 try {
@@ -76,6 +100,91 @@ try {
   let self = "";
   try { core.newPair(project, "x", v, v); } catch (e) { self = e.message; }
   check(/itself/.test(self), "a clip is not paired with itself");
+
+  // The same move on several bodies: still one move when the first one's file is gone.
+  fake("throw_big", core.Rigs.man_big.rig);
+  fake("throw_woman", core.Rigs.woman_base.rig);
+  const clip = (n) => core.madeClips(project).find((c) => c.name === n);
+  const first = core.newPair(project, "throw", clip("throw_v"), clip("throw_man"));
+  const on = (n) => core.savePair(project, { ...core.newPair(project, "throw", clip("throw_v"), clip(n), undefined, n.slice(6)), of: first.id });
+  const [big, woman] = [on("throw_big"), on("throw_woman")];
+  const names = (p) => core.bodiesOf(project, p).map((x) => x.name).join();
+  check([first, big, woman].every((p) => names(p) === "throw,throw_big,throw_woman"), `three bodies, one move (${names(woman)})`);
+  fs.rmSync(first.file);
+  check(names(big) === "throw_big,throw_woman" && names(woman) === names(big), `the first one's file deleted: the next leads the rest (${names(woman)})`);
+  const again = core.savePair(project, { ...core.newPair(project, "throw", clip("throw_v"), clip("throw_man")), of: core.bodiesOf(project, woman)[0].id });
+  check([again, big, woman].every((p) => names(p) === "throw_big,throw,throw_woman"), `and a body added then is one of them (${names(again)})`);
+  core.removePair(core.pairsOf(project).find((p) => p.id === big.id), project);
+  check(names(woman).split(",").length === 2 && names(again) === names(woman), `with that one taken apart the two stay together (${names(woman)})`);
+  const all = core.together(project, clip("throw_v"));
+  check(all.pairs.length === 2 && all.clips.length === 3, "and V's clip goes with both");
+  for (const p of core.pairsOf(project)) core.removePair(p);
+
+  // Who changes body, when neither is V and the lead was swapped in one of the two.
+  const a = core.newPair(project, "hug", clip("throw_woman"), clip("throw_man"));
+  core.savePair(project, { ...core.swapLead(core.newPair(project, "hug", clip("throw_woman"), clip("throw_big"), undefined, "big")), of: a.id });
+  const family = core.bodiesOf(project, a);
+  check(family.map((p) => p.clips[core.changesBody(p, family)].name).join() === "throw_man,throw_big", "without V, the one who changes is the one the pairs do not share");
+  for (const p of core.pairsOf(project)) core.removePair(p);
+
+  // When the files for the game are old: every rebuild counts, also one that leaves no steps.
+  const at = (n) => `2026-12-20T0${n}:00:00.000Z`;
+  const record = (n, more) => {
+    const file = clip(n).record;
+    const { applied: _a, edited: _e, ...r } = JSON.parse(fs.readFileSync(file, "utf8"));
+    fs.writeFileSync(file, JSON.stringify({ ...r, ...more }));
+  };
+  record("throw_man", { made: at(1) });
+  const t = core.newPair(project, "throw", clip("throw_v"), clip("throw_man"));
+  const save = (game) => core.savePair(project, { ...core.pairsOf(project)[0], game });
+  save({ made: at(3), place: t.place });
+  const changed = () => core.pairGameChanged(core.pairsOf(project)[0]);
+  check(!changed(), "made after its clips: current");
+  record("throw_man", { made: at(1), edited: at(4) });
+  check(changed(), "a clip applied by an older REDcode since: changed");
+  record("throw_man", { made: at(1), applied: at(4) });
+  check(changed(), "a clip built with no steps since (an Undo, a save from Blender): changed");
+  const body = { ...clip("throw_big"), source: { source: "body", id: "id-throw_man", applied: at(1) } };
+  check(core.bodySourceChanged(project, body)?.name === "throw_man" && !core.bodySourceChanged(project, { ...body, source: { ...body.source, applied: at(4) } }), "and the clip on another body is behind it");
+
+  // Carried again: the project's own files for the game stay listed, and show as changed.
+  const to = core.ensureProject(path.join(dir, "mod"), "Mod");
+  const carry = () => {
+    const x = core.together(project, clip("throw_v"));
+    for (const c of x.clips) {
+      fs.mkdirSync(core.clipFolders(project, c).archive, { recursive: true });
+      core.copyClip(project, c, to, { replace: true });
+    }
+    for (const p of x.pairs) core.copyPair(project, p, to);
+    return x;
+  };
+  carry();
+  const there = () => core.pairsOf(to)[0];
+  check(!there().game, "what the Desk made for the game stays behind");
+  core.savePair(to, { ...there(), game: { made: at(9), place: there().place } });
+  check(!core.pairGameChanged(there()), "the project makes it for the game");
+  carry();
+  check(!!there().game && core.pairGameChanged(there()) && core.pairsOf(to).length === 1, "carried again it keeps what the project made, as changed");
+
+  // The clips a timeline plays go along, applied or waiting, and what those play in turn.
+  for (const n of ["nod", "bow", "sway", "other"]) fake(n, core.Rigs.man_base.rig);
+  record("throw_man", { edits: [{ step: "anim", track: 0, start: 0, clip: { made: "nod" } }, { step: "anim", track: 0, start: 1, clip: "base" }, { step: "layer", source: { game: { set: "x.anims", clip: "y" } } }], draft: [{ step: "layer", source: { made: "sway" } }] });
+  record("nod", { edits: [{ step: "anim", track: 0, start: 0, clip: { made: "bow" } }, { step: "anim", track: 0, start: 1, clip: { made: "gone" } }] });
+  record("bow", { edits: [{ step: "anim", track: 0, start: 0, clip: { made: "nod" } }] });
+  const went = carry().clips.map((c) => c.name);
+  check(went[0] === "throw_v" && went.slice().sort().join() === "bow,nod,sway,throw_man,throw_v", `with the clips its steps play (${went.join(", ")})`);
+  check(core.clipsMissing(project, clip("throw_man")).join() === "gone" && core.clipsMissing(to, core.madeClips(to).find((c) => c.name === "bow")).join() === "gone", "a clip that is not there is named");
+
+  // A rebuild that fails leaves the clip as it was.
+  const m = clip("nod");
+  const before = fs.readFileSync(m.record, "utf8");
+  let failedWith = "";
+  await core.orAsBefore(project, "nod", m.set, async () => {
+    fs.writeFileSync(m.record, "{}");
+    fs.writeFileSync(m.glb.replace(/\.glb$/, ".base.glb"), "new");
+    throw new Error("REDbridge stopped");
+  }).catch((e) => (failedWith = e.message));
+  check(failedWith === "REDbridge stopped" && fs.readFileSync(m.record, "utf8") === before && !fs.existsSync(m.glb.replace(/\.glb$/, ".base.glb")), "a rebuild that fails puts the clip's files back");
 
   // 3. With REDbridge: a partner standing still, and a clip with unapplied steps.
   const [exe, game] = process.argv.slice(2);

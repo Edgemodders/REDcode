@@ -97,6 +97,22 @@ try {
   const eye = await json(`${base}\\camera.ent`);
   check(eye.components.map((c) => (c.Data ?? c).$type).join() === "gameCameraComponent" && eye.compiledData.Data.Chunks.length === 2 && r4.files.some((f) => f.endsWith("camera.ent")), "and a camera on an object of the mod's own");
   if (keep) fs.writeFileSync(path.join(dir, "filmed.reds"), filmed);
+  // Keyed by REDcode 0.10.19, which kept the camera in the steps only.
+  const vRecord = core.madeClips(project).find((c) => c.name === "throw_v").record;
+  const { actionCamera: _camera, ...older } = JSON.parse(fs.readFileSync(vRecord, "utf8"));
+  fs.writeFileSync(vRecord, JSON.stringify(older));
+  // While it runs, the pair is changed in a tab: the change stays, and the pair shows as changed.
+  const throwNow = () => core.pairsOf(project).find((p) => p.name === "throw");
+  const slow = { request: async (method, params) => {
+    if (method === "cr2w.fromJson" && throwNow().place.forward !== 0.85) core.savePair(project, { ...throwNow(), place: { ...throwNow().place, forward: 0.85 } });
+    return bridge.request(method, params);
+  } };
+  const r5 = await core.makePairForGame(slow, project, throwNow(), { cacheDir });
+  check(fs.readFileSync(path.join(dir, r5.script), "utf8").includes("this.CameraKey(0.40,"), "a camera keyed by an older REDcode is in the script too");
+  check(throwNow().place.forward === 0.85 && throwNow().game.place.forward === 0.4 && core.pairGameChanged(throwNow()), "a change made while it ran is kept, and shows as changed");
+  await core.makePairForGame(bridge, project, throwNow(), { cacheDir });
+  check(!core.pairGameChanged(throwNow()), "made again it is current");
+  check(/writes it again, so to change the key/.test(fs.readFileSync(path.join(dir, r.files.find((f) => f.endsWith("Try.reds"))), "utf8")), "the trial key's script says it is written again");
 
   // What it refuses, and taking a pair out.
   const two = core.newPair(project, "both_v", v, v2);

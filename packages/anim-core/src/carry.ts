@@ -31,18 +31,49 @@ export function copyClip(from: Project, clip: MadeClip, to: Project, options: { 
   return madeClips(to).find((c) => c.id === clip.id)!;
 }
 
-/** A clip and all that moves with it: the other person, and the same move on other bodies. */
+/** The made clips a clip's steps play, applied or waiting, by name: a timeline's block or a Layer can be another one. */
+export function madeUsed(clip: Pick<MadeClip, "edits" | "draft">): string[] {
+  const names = [clip.edits, clip.draft].flatMap((list) =>
+    ((Array.isArray(list) ? list : []) as { clip?: unknown; source?: unknown }[]).flatMap((s) => [s?.clip, s?.source]).map((x) => (x as { made?: unknown } | null | undefined)?.made),
+  );
+  return [...new Set(names.filter((x): x is string => typeof x === "string" && !!x))];
+}
+
+/** The made clips these clips' steps play that are not among them, and what those play in turn. */
+function alsoUsed(project: Project, clips: MadeClip[]): { clips: MadeClip[]; missing: string[] } {
+  const made = madeClips(project);
+  const all = [...clips];
+  const missing = new Set<string>();
+  // The list grows as it is read.
+  for (const c of all) {
+    for (const name of madeUsed(c)) {
+      const set = addedSet(project, name).toLowerCase();
+      const used = made.find((x) => x.set.toLowerCase() === set);
+      if (!used) missing.add(name);
+      else if (!all.some((x) => x.id === used.id)) all.push(used);
+    }
+  }
+  return { clips: all.slice(clips.length), missing: [...missing] };
+}
+
+/** The made clips a clip needs to be applied again that its project does not have, by name. */
+export const clipsMissing = (project: Project, clip: MadeClip): string[] => alsoUsed(project, [clip]).missing;
+
+/** A clip and all that goes with it: the other person, the same move on other bodies, and the made clips their steps play. */
 export function together(project: Project, clip: MadeClip): { clips: MadeClip[]; pairs: FoundPair[] } {
   const mine = pairsOf(project).filter((p) => p.clips.some((c) => c?.id === clip.id));
   const pairs = new Map(mine.flatMap((p) => bodiesOf(project, p)).map((p) => [p.id, p]));
   const clips = new Map([clip, ...[...pairs.values()].flatMap((p) => p.clips.filter((c): c is MadeClip => !!c))].map((c) => [c.id, c]));
-  return { clips: [...clips.values()], pairs: [...pairs.values()] };
+  return { clips: [...clips.values(), ...alsoUsed(project, [...clips.values()]).clips], pairs: [...pairs.values()] };
 }
 
-/** A pair's record into the project its two clips were copied to; what was made of it for the game stays behind. */
+/**
+ * A pair's record into the project its two clips were copied to. What was made of it for the game stays behind; what that
+ * project made of its own stays there, so its script still plays the pair, and shows as changed until it is made again.
+ */
 export function copyPair(from: Project, pair: FoundPair, to: Project): FoundPair {
   const old = pairsOf(to).find((p) => p.id === pair.id);
   const { file: _file, clips: _clips, game: _game, ...record } = pair;
   void from;
-  return savePair(to, { ...record, ...(old ? { file: old.file } : {}) });
+  return savePair(to, { ...record, ...(old ? { file: old.file, name: old.name } : {}), ...(old?.game ? { game: { ...old.game, made: "" } } : {}) });
 }

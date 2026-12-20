@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { framesOf, writeFrames } from "./edit";
 import { clipForBody } from "./body";
-import { madeClips, referenceClip, rigFor, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
+import { freeName, madeClips, referenceClip, rigFor, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { PairPlaceStart, pairProblem, tidyPlace, type PairPerson, type PairPlace, type PairRecord } from "./pairData";
 
 export interface FoundPair extends PairRecord {
@@ -76,36 +76,56 @@ export function savePair(project: Project, pair: PairRecord & { file?: string })
   return { ...record, file, clips };
 }
 
-/** A new pair of two made clips, the leader first, under a name no pair has yet. */
-export function newPair(project: Project, name: string, lead: MadeClip, other: MadeClip, place: PairPlace = PairPlaceStart): FoundPair {
+/** A new pair of two made clips, the leader first, under a name no pair has yet (with an end such as _big when given). */
+export function newPair(project: Project, name: string, lead: MadeClip, other: MadeClip, place: PairPlace = PairPlaceStart, end = ""): FoundPair {
   if (lead.id === other.id) throw new Error(`${lead.name} cannot be paired with itself`);
   const taken = new Set(pairsOf(project).map((p) => p.name));
-  const base = slug(name, "pair");
-  let free = base;
-  for (let n = 2; taken.has(free) || fs.existsSync(path.join(pairsDir(project), `${free}.pair.json`)); n++) free = `${base}_${n}`;
+  const free = freeName(name, (n) => taken.has(n) || fs.existsSync(path.join(pairsDir(project), `${n}.pair.json`)), end, "pair");
   return savePair(project, { kind: "pair", version: 1, id: crypto.randomUUID(), name: free, people: [personOf(lead), personOf(other)], place, madeBy: "REDcode", made: new Date().toISOString() });
 }
 
 /** A pair's record out of the project. Its clips stay, and the same move on other bodies: the first of those leads the rest. */
-export function removePair(pair: { file: string; id?: string }, project?: Project): void {
+export function removePair(pair: { file: string; id?: string; of?: string }, project?: Project): void {
   fs.rmSync(pair.file, { force: true });
   if (!project || !pair.id) return;
   const left = pairsOf(project).filter((p) => p.of === pair.id);
-  left.forEach((p, i) => savePair(project, { ...p, of: i ? left[0].id : undefined }));
+  left.forEach((p, i) => savePair(project, { ...p, of: i ? left[0].id : pair.of }));
+}
+
+/**
+ * The pair that leads a pair's family, the same move on several bodies, among `all`: the one the others were made from.
+ * When that one's file is gone (its clip was taken off EDGEanim's Desk), the first of those that name it leads them, so
+ * they stay one move.
+ */
+export function leadOf<T extends PairRecord>(all: T[], pair: T): T {
+  let at = pair;
+  for (let i = 0; i < all.length; i++) {
+    const up = at.of && at.of !== at.id ? (all.find((p) => p.id === at.of) ?? all.find((p) => p.of === at.of)) : undefined;
+    if (!up || up === at) break;
+    at = up;
+  }
+  return at;
 }
 
 /** A pair and the same move on other bodies, the first made first. */
 export function bodiesOf(project: Project, pair: PairRecord): FoundPair[] {
   const all = pairsOf(project);
-  const first = all.find((p) => p.id === pair.of) ?? all.find((p) => p.id === pair.id);
-  if (!first) return [];
-  return [first, ...all.filter((p) => p.of === first.id && p.id !== first.id)];
+  const me = all.find((p) => p.id === pair.id);
+  if (!me) return [];
+  const first = leadOf(all, me);
+  return [first, ...all.filter((p) => p !== first && leadOf(all, p) === first)];
 }
 
-/** Which of the two has another body in a copy of the pair: the one who is not V, else the one who is placed. */
-export function changesBody(pair: FoundPair): 0 | 1 {
+/**
+ * Which of the two has another body in a copy of the pair: the one who is not V. With no V in it, the one whose clip the
+ * family's other pairs do not have, as either can lead (Swap Lead); else the one who is placed.
+ */
+export function changesBody(pair: FoundPair, family: FoundPair[] = []): 0 | 1 {
   const v = pair.clips.map((c) => !!rigFor(c?.anim.rig ?? "")?.madeOn);
-  return v[1] && !v[0] ? 0 : 1;
+  if (v[0] !== v[1]) return v[1] ? 0 : 1;
+  const others = family.filter((p) => p.id !== pair.id);
+  const inAll = (who: 0 | 1) => others.length > 0 && others.every((p) => p.people.some((q) => q.clipId === pair.people[who].clipId));
+  return inAll(1) && !inAll(0) ? 0 : 1;
 }
 
 /**
@@ -114,20 +134,20 @@ export function changesBody(pair: FoundPair): 0 | 1 {
  */
 export async function pairOnBody(bridge: Bridge, project: Project, pair: FoundPair, rig: Rig, options: { cacheDir: string }): Promise<{ pair: FoundPair; notes: string[] }> {
   const family = bodiesOf(project, pair);
-  const who = changesBody(pair);
-  const from = family[0].clips[who] ?? pair.clips[who];
+  const who = changesBody(pair, family);
+  // Either of the two can lead in each pair of the family, so the first one's person is looked up in the first one.
+  const from = family[0].clips[changesBody(family[0], family)] ?? pair.clips[who];
   const lead = pair.clips[1 - who];
   if (!from || !lead) throw new Error(`${pair.people[from ? 1 - who : who].clip} is not in the project any more`);
-  if (family.some((p) => p.clips[changesBody(p)]?.anim.rig.toLowerCase() === rig.rig.toLowerCase())) throw new Error(`${family[0].name} has a ${rig.label} already`);
+  if (family.some((p) => p.clips[changesBody(p, family)]?.anim.rig.toLowerCase() === rig.rig.toLowerCase())) throw new Error(`${family[0].name} has a ${rig.label} already`);
   const end = { man_base: "man", woman_base: "woman", man_big: "big", player_man: "v", player_woman: "v" }[rig.id];
   // stand_man on the big man is stand_big, not stand_man_big.
   const base = from.name.replace(/_(man|woman|big)$/, "");
   const taken = new Set(madeClips(project).map((c) => c.name));
-  let name = slug(`${base}_${end}`);
-  for (let n = 2; taken.has(name); n++) name = slug(`${base}_${end}_${n}`);
+  const name = freeName(base, (n) => taken.has(n), end);
   const made = await clipForBody(bridge, project, from, rig, name, options);
   const people: [MadeClip, MadeClip] = who === 1 ? [lead, made.clip] : [made.clip, lead];
-  const fresh = newPair(project, `${family[0].name}_${end}`, people[0], people[1], pair.place);
+  const fresh = newPair(project, family[0].name, people[0], people[1], pair.place, end);
   const saved = savePair(project, { ...fresh, of: family[0].id, holds: pair.holds, endAsBegan: pair.endAsBegan, marks: pair.marks });
   return { pair: saved, notes: made.notes };
 }

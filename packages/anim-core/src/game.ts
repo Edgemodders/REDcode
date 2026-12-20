@@ -283,10 +283,27 @@ export function ensureProject(dir: string, name = path.basename(dir)): Project {
   return projectAt(dir);
 }
 
+/** The longest a made name gets: game paths hold a clip's name several times. */
+export const NameLength = 40;
+
 /** A name as a game path part: lowercase letters, digits and _. */
 export function slug(text: string, fallback = "clip"): string {
-  const s = text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40).replace(/_+$/g, "");
+  const s = text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, NameLength).replace(/_+$/g, "");
   return s || fallback;
+}
+
+/**
+ * A name with an end, such as _partner, that is not taken yet: wave_partner, wave_partner_2, and with no end wave,
+ * wave_2. The name is cut to make room, never the end: slug would cut the end off a long name and give the same one for
+ * every number.
+ */
+export function freeName(name: string, taken: (name: string) => boolean, end = "", fallback = "clip"): string {
+  const base = slug(name, fallback);
+  for (let n = 1; ; n++) {
+    const tail = `${end ? `_${end}` : ""}${n > 1 ? `_${n}` : ""}`;
+    const free = base.slice(0, NameLength - tail.length).replace(/_+$/, "") + tail;
+    if (!taken(free)) return free;
+  }
 }
 
 /**
@@ -330,6 +347,10 @@ export interface AnimRecord {
    */
   edited?: string;
   edits?: unknown[];
+  /** Its motion came from outside last, such as a save from Blender (REDcode's own field): not a step that can be done again. */
+  reshaped?: { by: string; at: string };
+  /** When the clip was last built from its steps, or from no steps at all (REDcode's own field): see changedAt. */
+  applied?: string;
   /**
    * The Action Camera on Apply (REDcode's own field): where a mod's camera stands and looks while the clip plays, in the
    * game's axes from the clip's root at its start, and its glides out of V's eyes and back (timeline.ts actionCameraOf).
@@ -370,6 +391,12 @@ export function recordOf(project: Project, clip: string, set = addedSet(project,
     return undefined;
   }
 }
+
+/**
+ * When a clip's motion last changed. `edited` alone does not say: it goes when a clip has no steps left, as after an Undo
+ * to the clip as made or a save from Blender. Clips applied by an older REDcode have no `applied`.
+ */
+export const changedAt = (r: Pick<AnimRecord, "applied" | "edited" | "made">): string => r.applied ?? r.edited ?? r.made ?? "";
 
 /** Whether a record carries edits (the Animation Editor's or EDGEfab's), which making the clip again would lose. */
 export const hasEdits = (r: AnimRecord | undefined) => !!r && (!!r.edited || (Array.isArray(r.edits) && r.edits.length > 0) || (Array.isArray(r.draft) && r.draft.length > 0));
@@ -514,7 +541,7 @@ export async function addClip(
 export async function layerGlb(bridge: Bridge, project: Project, src: LayerSource, cacheDir: string): Promise<Glb> {
   if ("made" in src) {
     const other = path.join(path.dirname(path.join(project.rawDir, ...addedSet(project, src.made).split(BS))), `${src.made}.glb`);
-    if (!fs.existsSync(other)) throw new Error(`layer: no made clip ${src.made} in ${project.name}`);
+    if (!fs.existsSync(other)) throw new Error(`the made clip ${src.made} is not in ${project.name}: add it there too`);
     return readGlb(fs.readFileSync(other));
   }
   if ("game" in src) return clipOf(await exportGame(bridge, cacheDir, src.game.set, ".anims.glb", {}, "anims"), src.game.clip);
@@ -537,6 +564,22 @@ export async function editSourceGlb(bridge: Bridge, project: Project, clip: stri
   if (fs.existsSync(baseFile)) return fs.readFileSync(baseFile);
   if (fs.existsSync(clipFile)) return fs.readFileSync(clipFile);
   throw new Error(`${clip}: its .glb is missing (${clipFile})`);
+}
+
+/**
+ * Runs `work` on a made clip's files; when it fails, they are put back as they were. A clip built in several steps would
+ * else be left between two of them: its old steps or its starting point gone, the new ones not there.
+ */
+export async function orAsBefore<T>(project: Project, clip: string, set: string, work: () => Promise<T>): Promise<T> {
+  const raw = path.join(project.rawDir, ...set.split(BS));
+  const files = [path.join(project.archiveDir, ...set.split(BS)), `${raw}.glb`, ...["glb", "base.glb", "edgefab.json"].map((x) => path.join(path.dirname(raw), `${clip}.${x}`))];
+  const was = files.map((f) => (fs.existsSync(f) ? fs.readFileSync(f) : undefined));
+  try {
+    return await work();
+  } catch (e) {
+    files.forEach((f, i) => (was[i] ? fs.writeFileSync(f, was[i]!) : fs.rmSync(f, { force: true })));
+    throw e;
+  }
 }
 
 /** The steps run on a clip as made, before any loop is cut: the motion a clip plays. */
@@ -663,8 +706,9 @@ export async function editClip(
   const record: AnimRecord = { ...old, anim };
   // Applied: the steps waiting for Apply are the clip's now (or were put aside by an Undo or Redo).
   delete record.draft;
+  record.applied = new Date().toISOString();
   if (edited) {
-    record.edited = new Date().toISOString();
+    record.edited = record.applied;
     record.edits = steps;
   } else {
     delete record.edited;
@@ -709,10 +753,12 @@ export async function rebaseClip(
     before = { file, steps: (old.edits ?? []) as EditStep[] };
   }
   const { glb } = await fitFor(bridge, options.cacheDir, rig, readGlb(motion), clip, { face: false, ground: false });
-  fs.writeFileSync(baseFile, glb);
-  const r = await editClip(bridge, project, clip, [], { cacheDir: options.cacheDir, set });
+  const r = await orAsBefore(project, clip, set, () => {
+    fs.writeFileSync(baseFile, glb);
+    return editClip(bridge, project, clip, [], { cacheDir: options.cacheDir, set });
+  });
   // What made the new start, beside where the clip came from (EDGEdirector and EDGEfab skip fields they do not know).
-  const record: AnimRecord & { reshaped?: { by: string; at: string } } = { ...r.record, reshaped: { by: options.by ?? "Blender", at: new Date().toISOString() } };
+  const record: AnimRecord = { ...r.record, reshaped: { by: options.by ?? "Blender", at: new Date().toISOString() } };
   fs.writeFileSync(path.join(dir, `${clip}.edgefab.json`), JSON.stringify(record, null, 2));
   return { ...r, record, before };
 }
@@ -815,8 +861,8 @@ export async function makeFromGame(
   return { ...r, steps };
 }
 
-/** A clip's exit clip's name: <clip>_out. */
-export const exitNameOf = (clip: string) => `${clip}_out`;
+/** A clip's exit clip's name: <clip>_out, a long clip's name cut to make room. */
+export const exitNameOf = (clip: string) => freeName(clip, () => false, "out");
 
 /** The made clips made as the exit of a clip (their record's exitOf names it). */
 export function exitsOf(project: Project, clip: string): MadeClip[] {
@@ -845,7 +891,10 @@ export async function makeExitClip(
   if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; exit clips are made on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
   const clipFile = path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.glb`);
   if (!fs.existsSync(clipFile)) throw new Error(`${clip}: its .glb is missing (${clipFile})`);
-  const name = options.name ?? exitNameOf(clip);
+  // The exit it has is made again, whatever its name; a new one takes no other clip's name (two long names can be cut to
+  // the same one).
+  const has = exitsOf(project, clip);
+  const name = options.name ?? (has.find((m) => m.name === exitNameOf(clip)) ?? has[0])?.name ?? freeName(clip, (n) => !!recordOf(project, n), "out");
   if (name.toLowerCase() === clip.toLowerCase()) throw new Error("An exit clip needs a name of its own");
   const exitSet = addedSet(project, name);
   const was = recordOf(project, name, exitSet);
@@ -869,7 +918,7 @@ export async function makeExitClip(
     { record: { source: "exit", of: clip, made: new Date().toISOString() } },
     exitSet,
   );
-  const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.edited ? { applied: old.edited } : {}) } };
+  const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.applied ?? old.edited ? { applied: old.applied ?? old.edited } : {}) } };
   const exitDir = path.dirname(path.join(project.rawDir, ...exitSet.split(BS)));
   fs.writeFileSync(path.join(exitDir, `${name}.edgefab.json`), JSON.stringify(record, null, 2));
   // editClip builds from <name>.base.glb: the reversed clip as made now, not an older exit's base left behind.
