@@ -737,7 +737,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const y = top + OtherHead + OtherLane * o.tracks.length;
       g.fillStyle = k.line;
       g.fillRect(0, y + OtherLane - 1, w, 1);
-      for (const m of o.marks) {
+      // Two marks close together: the later name goes after the earlier one, not over it.
+      let clear = -Infinity;
+      const flags = o.marks.map((m) => Math.round(x(m.at))).sort((a, b) => a - b);
+      for (const m of [...o.marks].sort((a, b) => a.at - b.at)) {
         const px = Math.round(x(m.at));
         g.fillStyle = k.accent;
         g.fillRect(px, y + 2, 1.5, OtherLane - 4);
@@ -748,7 +751,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         g.closePath();
         g.fill();
         g.fillStyle = k.fg;
-        g.fillText(m.name, px + 10, y + 13);
+        const wide = g.measureText(m.name).width;
+        let at = Math.max(px + 10, clear);
+        for (const f of flags) if (f > px && f < at + wide) at = Math.max(at, f + 10);
+        g.fillText(m.name, at, y + 13);
+        clear = at + wide + 8;
       }
     }
   };
@@ -2519,7 +2526,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         const own = keys.findIndex((k) => k.at === at0);
         host.seek(at0);
         // The line under the view names the key picked (EDGEweb's S1 to S5 run: it kept the last Key Shot's words).
-        host.say(`Shot key ${hit.key + 1} of ${keys.length}, at ${s2(at0)}: drag it in time, Delete takes it out`, true);
+        host.say(`Camera key ${hit.key + 1} of ${keys.length}, at ${s2(at0)}: drag it in time, Delete takes it out`, true);
         drag = { kind: "shot", key: own, x0: px, at0, list, before: clone(list) };
         redraw();
         break;

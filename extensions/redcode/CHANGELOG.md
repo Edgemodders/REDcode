@@ -18,6 +18,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - Buttons answer the same way in every EDGE tool: yellow when you point at them, and a short flash when you click.
 
 **Fixed**
+- The Clip tab said a clip made from the game's animations was made with Uthana, from words.
 - A yellow dot sat on a foot in the animation view while the Edit tab was closed.
 - Opening a file, and the animation view getting ready, could show nothing for a few seconds. Both now say what they are waiting on, with a spinner.
 

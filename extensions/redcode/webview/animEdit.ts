@@ -130,7 +130,7 @@ export function stepText(s: EditStep): string {
     case "end":
       return `End at ${s2(s.at)}`;
     case "shot":
-      return `Shot camera, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"} (for watching only)`;
+      return `Action Camera, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"}`;
     case "prop":
       return s.equip
         ? `Equip ${s.equip.replace(/^Items\./, "")} on ${(s.slot || "AttachmentSlots.WeaponRight").replace(/^AttachmentSlots\./, "")} at ${s2(s.at)}`

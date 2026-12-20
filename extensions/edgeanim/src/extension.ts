@@ -2,6 +2,7 @@
 // animation, the Desk holds what is being worked on, Project has the open mod's, Library the EDGE Library's, and
 // Animations the game's own. Every one of them opens in REDcode's editor.
 
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { libraryItems, readLibraryRoot, type LibraryItem } from "../../redcode/src/library";
@@ -296,7 +297,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const uri = vscode.Uri.file(r.file).toString().toLowerCase();
     const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.toString().toLowerCase() === uri);
     if (tabs.length && !(await vscode.window.tabGroups.close(tabs))) return;
-    for (const f of work.partsOf(work.desk(), r.id)) await vscode.workspace.fs.delete(vscode.Uri.file(f), { recursive: true, useTrash: true });
+    const parts = work.partsOf(work.desk(), r.id);
+    const gone = async (useTrash: boolean) => {
+      for (const f of parts) if (fs.existsSync(f)) await vscode.workspace.fs.delete(vscode.Uri.file(f), { recursive: true, useTrash });
+    };
+    try {
+      await gone(true);
+    } catch (e) {
+      // A drive with no Recycle Bin, such as a network or a mapped one.
+      log.appendLine(`${r.name} could not go to the Recycle Bin: ${words(e)}`);
+      const sure = await vscode.window.showWarningMessage(`${r.name} could not go to the Recycle Bin.`, { modal: true, detail: "The drive your Desk is on may not have one. Delete Permanently cannot be undone." }, "Delete Permanently");
+      if (sure) await gone(false);
+    }
     readAll();
   };
   const toDesk = async (n: LibraryNode) => {

@@ -263,6 +263,13 @@ const MakeModels = [
 function madeFromText(from: Record<string, unknown>): string {
   const when = typeof from.made === "string" && !Number.isNaN(Date.parse(from.made)) ? new Date(from.made).toLocaleString() : "";
   if (from.source === "glb") return `Made from ${typeof from.file === "string" ? from.file : "a .glb"}${when ? `, ${when}` : ""}.`;
+  // Only words went to a service: a figure standing still, a game clip and a clip from another body did not.
+  if (typeof from.prompt !== "string") {
+    const at = when ? `, ${when}` : "";
+    if (from.source === "standing") return `Started from scratch, from a figure standing still${at}.`;
+    if (from.source === "body") return `Made from ${String(from.clip ?? "another clip")}, for this body${at}.`;
+    return `Made from the game's animations${at}.`;
+  }
   const m = MakeModels.find((x) => x.id === from.model);
   const secs = typeof from.length === "number" ? from.length : undefined;
   const cost = m && secs ? `, about $${(m.perSecond * secs).toFixed(2)}` : "";
@@ -992,8 +999,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   eyeHelper.visible = eyeRay.visible = false;
   eyeRay.renderOrder = 10;
   scene.add(eyeHelper, eyeRay);
+  /** V's own head is away: the Action Camera is in V's eyes, or just out of them. */
+  let shotInHead = false;
   const placeEyeMarker = () => {
-    const show = !!eyeAim && !!eyeTarget && view !== "eyes";
+    const show = !!eyeAim && !!eyeTarget && view !== "eyes" && !shotInHead;
     eyeHelper.visible = eyeRay.visible = show;
     if (!show) return;
     animated.updateMatrixWorld(true);
@@ -1026,7 +1035,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const shotTo = new THREE.Vector3();
   const shotB = new THREE.Vector3();
   const eyeVec = new THREE.Vector3();
+  /** V's own head is away while the Action Camera is in V's eyes or just out of them, as in Eyes: else its inside fills the view. */
+  const shotHead = (away: boolean) => {
+    if (!headBone || away === shotInHead) return;
+    if (away) headKeep.copy(headBone.scale);
+    headBone.scale.copy(away ? new THREE.Vector3().setScalar(1e-4) : headKeep);
+    shotInHead = away;
+    ownHead.forEach((o) => (o.visible = bodyShown && !away));
+  };
   const placeShot = () => {
+    shotHead(false);
     const keys = timeline?.shotKeys() ?? [];
     if (!keys.length) return;
     const t = action?.time ?? 0;
@@ -1049,7 +1067,6 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const w1 = t <= last ? 1 : glides.glideOut > 0 ? Math.min(1, Math.max(0, 1 - (t - last) / glides.glideOut)) : 0;
       const w = Math.min(w0, w1);
       if (w < 1) {
-        if (headBone) headBone.scale.copy(headKeep);
         animated.updateMatrixWorld(true);
         eyePose();
         const s = w * w * (3 - 2 * w);
@@ -1057,9 +1074,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         shotFrom.lerpVectors(eyeFrom, eyeVec.copy(shotFrom), s);
         shotTo.lerpVectors(eyeTo, eyeVec.copy(shotTo), s);
         fov = eyeFovV() + (fov - eyeFovV()) * s;
+        shotHead(shotFrom.distanceTo(eyeFrom) < 0.25);
       }
     }
-    const near = orbitKept?.near ?? camera.near;
+    const near = shotInHead ? 0.02 : (orbitKept?.near ?? camera.near);
     if (Math.abs(camera.fov - fov) > 1e-4 || camera.near !== near) {
       camera.fov = fov;
       camera.near = near;
@@ -1212,6 +1230,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (to === view || (to === "eyes" && (!eyeAim || !eyeTarget)) || (to === "shot" && !timeline)) return;
     // The head comes back whatever the view goes to; Eyes shrinks it again.
     if (view === "eyes" && headBone) headBone.scale.copy(headKeep);
+    shotHead(false);
     if (view === "orbit") {
       orbitKept = { position: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, near: camera.near };
       controls.enabled = false;

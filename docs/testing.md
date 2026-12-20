@@ -101,14 +101,14 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
-| [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | Not run | Built 2026-12-18 (40d9d88); scriptable, no game |
+| [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | 2026-12-20 | Passed by script (EDGEweb) but AC-3's Look, the owner's |
 | [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | Not run | Built 2026-12-19; scriptable, no game |
-| [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
-| [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | Not run | Built 2026-12-18 |
-| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | Partly run: E1-1 passes (the owner), E1-2 to E1-10 open |
+| [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: B-1 to B-4 by script (EDGEweb); B-5 to B-7 in the game open |
+| [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: M-1 and M-2 by script (EDGEweb); M-3 and M-4 in the game open |
+| [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | Passed (E1-1 the owner, E1-2 to E1-9 by EDGEweb's script) but E1-2's Look; E1-10 is optional, it spends credit |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
-| [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | Not run | Built 2026-12-18; scriptable, no game |
+| [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-20 | Passed by script (EDGEweb) but PM-2's Look, the owner's |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -3967,6 +3967,10 @@ For [the Action Camera](design/animation-timeline.html#the-action-camera-the-own
 | AC-5 | Press Apply, then open source\raw\animprobed\anims\wave_vw\wave_vw.edgefab.json | An actionCamera field: glideIn 0.6, glideOut 0, two keys at 0.4 and 1.2 whose positions have a negative Y (behind V) and a Z of about 1.5 (head height) |
 | AC-6 | Undo until the lane is gone and Apply, or Remove the Action Camera from the lane's right-click menu and Apply | The record has no actionCamera any more |
 
+| Run | Result |
+|---|---|
+| 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **AC-1 to AC-6 as expected**, AC-3's Look the owner's. AC-5's "negative Y, Z about 1.5" came out only from a view behind V, as it should: its two views were in front and low. Fixed after it: with the view in V's eyes, the Action Camera showed the inside of V's own head (V has a head since PM4; seen in its pictures), and two lines still said Shot |
+
 ## Hands held on another body (P7)
 
 For [Hold points](design/pair-mode.html#hold-points-marked-places-on-a-body-agreed-2026-12-18) of the pair mode. Can the game's own arm IK keep a hand on another person while a paired animation plays, when both move and when both hold? The script sends `IKTargetAddEvent` to `ikRightArm` with a slot of the other body and an offset as its target, as climbing does for a ledge. A new pair, `Edge_Hold`, has both people stand 0.6 m apart (0.36 m at first) and sway at the waist (a shoulder moves up to 7 cm each way); no hand reaches in the clips, so a hand on a shoulder is the IK's work. The script measures each palm's distance from its point and shows it at the end. REDnode's IK spike (its `docs/world.md`) asks the same of two spawned people.
@@ -4024,7 +4028,7 @@ For [bodies](design/pair-mode.html#bodies-as-built-2026-12-18) and [the Action C
 
 | Run | Result |
 |---|---|
-| | Not run |
+| 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **B-1 to B-3 as expected, and B-4 as far as Make for Game** ("for a woman and a big man"); B-1's Look the owner's. Open: Pack and Install, and B-5 to B-7 in the game |
 
 ## Heads and marks in a pair (PM4)
 
@@ -4041,7 +4045,7 @@ For [the pair mode](design/pair-mode.html#marks-as-built-2026-12-18): heads on t
 
 | Run | Result |
 |---|---|
-| | Not run |
+| 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **M-1 and M-2 as expected**, M-1's Look the owner's. Fixed after it: the names of marks close together were drawn over each other. An empty name box adds a mark named hit, as its grey text says, and Enter adds too. Open: M-3 and M-4, in the game |
 
 ## EDGEanim's own extension (E1)
 
@@ -4065,6 +4069,7 @@ For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-
 | Run | Result |
 |---|---|
 | 2026-12-18, the owner | **E1-1 passes** ("The new EDGEanim layout looks really good"). E1-2 to E1-10 not reported. Found on the way: a Library item with no animation file in it (EDGEdirector's old test, Sample wave) answered with an error when clicked; it now says it has no animation file (c1a8f0b) |
+| 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **E1-2 to E1-9 as expected**, E1-2's Look the owner's; E1-10 not run, it spends credit. Fixed after it: Remove on a drive with no Recycle Bin failed (it now asks whether to delete for good), and the Clip tab said a figure from scratch was made with Uthana |
 
 ## Make for Game and Hold Together (PM2, PM3)
 
@@ -4112,7 +4117,7 @@ For [the pair mode](design/pair-mode.html#pm1-as-built-2026-12-18): a second per
 
 | Run | Result |
 |---|---|
-| | Not run |
+| 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **PM-1 to PM-8 as expected**, PM-2's Look the owner's. PM-4: the second tab's picture is larger, as its 3D view is taller there (the toolbar fits on one line); the camera is the same: everyone is 1.106 times larger, the two views' heights are 312 and 345 pixels. PM-6: the line "changes not applied yet" stays after a reload, as the changes do |
 
 ## A list of pairs of our own (P6)
 
