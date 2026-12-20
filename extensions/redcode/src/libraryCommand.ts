@@ -137,7 +137,7 @@ export const libraryChanged = new vscode.EventEmitter<void>();
  * Add to Library on a made clip (REDcode issue #39): one anim item, as EDGEfab #7 agreed, so EDGEdirector lists it with
  * no project open. The same clip again updates its own item, wherever it is in the Library.
  */
-export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project: { name: string; dir: string }, context: vscode.ExtensionContext, log: vscode.OutputChannel, tool = `REDcode ${context.extension.packageJSON.version as string}`): Promise<void> {
+export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project: { name: string; dir: string }, context: vscode.ExtensionContext, log: vscode.OutputChannel, tool = `REDcode ${context.extension.packageJSON.version as string}`, note = ""): Promise<void> {
   const info = await b.info();
   const root = await libraryRoot(info.gameDir);
   if (!root) return;
@@ -186,7 +186,7 @@ export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project:
   const long = result.longPaths ? ` ${result.longPaths} path(s) are past Windows' old limit of 259 characters, which Explorer and some tools refuse.` : "";
   const shown = "Show in Explorer";
   const say = long ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
-  const pick = await say(`${result.version > 1 ? "Updated" : "Added"} ${result.relative} in the Library: the clip ${clip.name}, ${result.files} file(s).${long}`, shown);
+  const pick = await say(`${result.version > 1 ? "Updated" : "Added"} ${result.relative} in the Library: the clip ${clip.name}, ${result.files} file(s).${note ? ` ${note}` : ""}${long}`, shown);
   if (pick === shown) await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(path.join(result.item, "asset.json")));
 }
 

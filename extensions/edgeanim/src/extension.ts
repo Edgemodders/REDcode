@@ -302,7 +302,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const addToLibrary = async (r: ClipRow) => {
     const b = bridge() as unknown as Parameters<typeof addClipToLibrary>[0];
     const p = home(r);
-    await addClipToLibrary(b, work.forLibrary(p, r.id) as Parameters<typeof addClipToLibrary>[1], { name: p.name, dir: p.dir }, context, log, `REDcode ${need().version}`);
+    const item = work.forLibrary(p, r.id);
+    const them = item.needs.length > 1 ? "those" : "that one";
+    const note = item.needs.length ? `To change it in another mod you also need ${item.needs.join(" and ")}, so add ${them} too.` : "";
+    await addClipToLibrary(b, item as Parameters<typeof addClipToLibrary>[1], { name: p.name, dir: p.dir }, context, log, `REDcode ${need().version}`, note);
   };
   const remove = async (r: ClipRow) => {
     const go = await vscode.window.showWarningMessage(`Remove ${r.name} from the Desk?`, { modal: true, detail: `It goes to the Recycle Bin.${r.pairedWith ? ` ${r.pairedWith} stays on the Desk, on its own.` : ""} A copy in a project or the Library stays.` }, "Remove");
@@ -332,6 +335,7 @@ export function activate(context: vscode.ExtensionContext): void {
     readAll();
     await open(c.file, c.name);
     if (c.already) void vscode.window.showInformationMessage(`${c.name} was on the Desk already, so that one is open. For a fresh copy, remove it from the Desk first.`);
+    if (c.needs.length) void vscode.window.showInformationMessage(`${c.name} is made with ${c.needs.join(" and ")}, which ${c.needs.length > 1 ? "are" : "is"} not on the Desk. It plays as it is; to change it, put ${c.needs.length > 1 ? "those" : "that one"} on the Desk too.`);
   };
   const watchItem = async (n: LibraryNode) => {
     if (n.kind !== "item") return;
