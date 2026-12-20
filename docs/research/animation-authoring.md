@@ -198,6 +198,9 @@ Video-to-motion on AI-made footage is **unverified**: no published test was foun
 | In the animation view | Poses and spacing match a render of the original |
 | In the recording itself | Feet slide, and the bodies pass into each other at moments; both come along |
 | For the game | Both end over a metre from where they began, and V's body goes back to its start when a pair ends. Not played in the game yet |
+| Without Blender | three.js's FBX reader gives the same places for every bone at every frame (`three-read.mjs`), in under a second |
+
+The plan for an import button is [Import an FBX](../design/import-fbx.html).
 
 ## 7. Gaps and risks
 

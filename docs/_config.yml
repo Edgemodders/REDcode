@@ -72,6 +72,8 @@ nav:
     url: /design/paired-animations.html
   - title: The pair mode
     url: /design/pair-mode.html
+  - title: Import an FBX
+    url: /design/import-fbx.html
   - title: Bodies
     url: /design/bodies.html
   - title: The Speaking Scene
