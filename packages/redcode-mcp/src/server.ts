@@ -26,6 +26,7 @@ import type { PatchOp } from "../../../extensions/redcode/src/types";
 import { projectStateFile } from "../../../extensions/redcode/src/rednodeService";
 import { changeToOp, describeChange, sectorNodes, type NodeChange, type SectorNode } from "../../../extensions/redcode/src/sectorNodes";
 import { listScripts, myScriptsDir, projectScriptsDir, runScript, ScriptApi, writeScript, type ScriptInfo, type ScriptPlace } from "../../../extensions/redcode/src/sectorScripts";
+import { droppedByOlder, olderThan, SectorBuildVersion } from "./sectorBuild";
 
 // The package version, set by esbuild from package.json.
 declare const __VERSION__: string;
@@ -1111,7 +1112,7 @@ tool("sector_entries", `A streaming sector's node data entries as REDbridge numb
   return { total: items.length, offset, items: items.slice(offset, offset + limit), ...(r.warnings?.length ? { warnings: r.warnings } : {}) };
 });
 
-tool("sector_build", `Bakes an EDGEbuilder scene (format 1) into a REDcode project as a new streaming sector, its block and <name>.archive.xl for ArchiveXL, and writes edits of the game's own sectors into the same .xl. Scene objects have a kind: mesh, entity, light, particle, effect, decal, occluder, collision (props.shapes: boxes, spheres, capsules, under props.preset) or copy (from: { sector, index, kind, hash?, instance? }, a copy of a game entry at the object's transform). A mesh or entity with props.collision "box" gets a collision box fitted to it. removals take a game entry out (an entity with its proxy meshes), or only some copies of an instanced mesh (instances) or actors of a collision node (actors). changes move, turn or scale a game entry, give it another resource, appearance or record, or move single copies or actors. ${EntryRef} ${GamePlaces} Writes only into the project and never the game; the game changes once the project is packed and installed, and then a removal or change applies to every player who installs the mod. Nothing is written when the scene does not validate (the error lists every problem). Answers name, sector, block, xl, nodes, streamingBox, warnings, removed, refused, changed and refusedChanges. Each kind's props and defaults: https://github.com/Edgemodders/REDbridge#scene-kinds. Needs REDbridge 0.25.0 for copies, collision, the new kinds and changes (removals: 0.16.0).`, {
+tool("sector_build", `Bakes an EDGEbuilder scene (format 1) into a REDcode project as a new streaming sector, its block and <name>.archive.xl for ArchiveXL, and writes edits of the game's own sectors into the same .xl. Scene objects have a kind: mesh, entity, light, particle, effect, decal, occluder, collision (props.shapes: boxes, spheres, capsules, under props.preset) or copy (from: { sector, index, kind, hash?, instance? }, a copy of a game entry at the object's transform). A mesh or entity with props.collision "box" gets a collision box fitted to it. removals take a game entry out (an entity with its proxy meshes), or only some copies of an instanced mesh (instances) or actors of a collision node (actors). changes move, turn or scale a game entry, give it another resource, appearance or record, or move single copies or actors. ${EntryRef} ${GamePlaces} Writes only into the project and never the game; the game changes once the project is packed and installed, and then a removal or change applies to every player who installs the mod. Nothing is written when the scene does not validate (the error lists every problem). Answers name, sector, block, xl, nodes, streamingBox, warnings, removed, refused, changed and refusedChanges. Each kind's props and defaults: https://github.com/Edgemodders/REDbridge#scene-kinds. Needs REDbridge 0.25.0 for copies, collision, the new kinds and changes (whole removals: 0.16.0); with an older one a call that uses them is refused and nothing is written.`, {
   project: z.string().describe("The REDcode project's folder (the one with the .cpmodproj)."),
   scene: Shape.optional().describe("The scene inline: { format: 1, name, objects: [{ id, kind, resource?, from?, transform: { position, rotation, scale }, props? }] }."),
   sceneFile: z.string().optional().describe("Or a scene file (.json) on disk."),
@@ -1123,6 +1124,13 @@ tool("sector_build", `Bakes an EDGEbuilder scene (format 1) into a REDcode proje
   changes: z.array(Shape).optional().describe("[{ sector, index, kind, hash?, position?, orientation?, scale?, resource?, appearance?, record?, instances?, actors?, proxies? }]; instances and actors take [{ index, position?, orientation?, scale? }]."),
 }, async (a, b) => {
   if (!a.scene && !a.sceneFile && !a.removals?.length && !a.changes?.length) throw new Error("Give a scene (inline or sceneFile), removals or changes.");
+  const newer = droppedByOlder(a);
+  if (newer.length) {
+    const { version } = await b.info();
+    if (olderThan(version, SectorBuildVersion)) {
+      throw new Error(`Nothing was written: this needs REDbridge ${SectorBuildVersion} or later, and this one is ${version}, which would drop without an error: ${newer.join("; ")}. Update REDbridge (REDcode: Update REDbridge), or leave these out.`);
+    }
+  }
   const params: Record<string, unknown> = { project: a.project };
   for (const k of ["scene", "sceneFile", "name", "margin", "archive", "root", "removals", "changes"] as const) if (a[k] !== undefined) params[k] = a[k];
   return b.request("sector.build", params);

@@ -4,6 +4,9 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+**Fixed**
+- `sector_build` refuses what an older REDbridge would drop without an error, and writes nothing: `changes`, a removal's `instances` or `actors` (REDbridge 0.24.0 takes the whole entry out), and `props.collision`. The message names each one and the REDbridge it needs, 0.25.0 (https://github.com/Edgemodders/REDcode/issues/53).
+
 ## 0.9.0 (2026-12-17)
 
 The world index, world building, made lines, and tools that say whether they need asking first. Goes out with REDcode 0.10.19. `sector_build`'s new scene kinds and the sector reads that need them come with a later REDbridge; the rest works with REDbridge 0.24.0.
