@@ -1,5 +1,5 @@
 // Run Game in Tab's tab (src/gameView.ts) and REDcodeApi.gameTab, with VS Code, the game, its settings file, REDnode and
-// the docking faked: nothing here starts, docks or reads the game. The docking has its own check (tools/probes/game-view/dock-check.mjs).
+// the docking faked: nothing here starts, docks or reads the game. The docking has its own check (scripts/game-dock.mjs).
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import * as fs from "node:fs";
@@ -23,13 +23,13 @@ const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const fakes = {
   vscode: `module.exports = globalThis.fake.vscode;`,
   "node:child_process": `module.exports = { execFile: (c, a, o, done) => done(null, globalThis.fake.running ? "Cyberpunk2077.exe" : ""), spawn: (...a) => { globalThis.fake.spawned.push(a); return { on() {}, unref() {} }; } };`,
-  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } } };`,
+  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return globalThis.fake.stopping ?? Promise.resolve(); } pause() { this.calls.push("pause"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } } };`,
   "./gameDisplay": `module.exports = { WindowModes: ["Windowed"], userSettingsFile: () => "settings", fitsTab: (r) => r !== "3840x2160", pickResolution: () => "1280x720", setWindowed: (r) => { globalThis.fake.windowed.push(r); return { file: "settings", windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 9 } }; }, restoreDisplay: () => { globalThis.fake.restored++; return true; } };`,
-  "./gameRun": `module.exports = { finishRestore: () => undefined, watchTabRequests: () => ({ dispose() {} }) };`,
+  "./gameRun": `module.exports = { finishRestore: () => { globalThis.fake.kept = undefined; }, keptRestore: () => globalThis.fake.kept, gamePids: async () => [7], tabTaken: () => globalThis.fake.taken || globalThis.fake.claims > 0, claimTab: (lost) => { const f = globalThis.fake; if (f.taken) return undefined; f.claims++; f.lost = lost; return { release: () => f.claims-- }; }, watchTabRequests: () => ({ dispose() {} }) };`,
   "./gameStart": `module.exports = { readStart: (g, since) => { globalThis.fake.since = since; return globalThis.fake.start; } };`,
   "./redmodAsk": `module.exports = { askRedmod: async (g, asking) => { asking?.(); return globalThis.fake.redmod; } };`,
   "./install": `module.exports = { gameEnv: () => ({}), launchTarget: (g, how, modded) => ({ kind: "exe", exe: ${JSON.stringify(process.execPath)}, args: modded ? ["-modded"] : [] }) };`,
-  "./rednodeService": `module.exports = { requestDisplay: async (a) => { const f = globalThis.fake; f.asked.push(a); if (a.windowMode) f.display = [a.windowMode, a.resolution]; return { windowMode: f.display[0], windowModes: ["Windowed", "BorderlessWindowed"], resolution: f.display[1], resolutions: ["1280x720", "1920x1080"] }; } };`,
+  "./rednodeService": `module.exports = { requestDisplay: async (a) => { const f = globalThis.fake; f.asked.push(a); if (f.silent) return undefined; if (a.windowMode) f.display = [a.windowMode, a.resolution]; return { windowMode: f.display[0], windowModes: ["Windowed", "BorderlessWindowed"], resolution: f.display[1], resolutions: ["1280x720", "1920x1080"] }; } };`,
 };
 // The page reads the shared button style from media, beside dist.
 for (const f of ["buttons.css", "buttons.js"]) fs.cpSync(path.join(root, "media", f), path.join(dir, "media", f));
@@ -50,7 +50,7 @@ const panels = [];
 const commands = {};
 const state = new Map();
 const fake = (globalThis.fake = {
-  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [], start: { closing: false }, redmod: "with", config: {},
+  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [], start: { closing: false }, redmod: "with", config: {}, claims: 0, taken: false, silent: false,
   vscode: {
     ViewColumn: { Active: -1, Beside: -2 },
     window: {
@@ -71,7 +71,7 @@ const fake = (globalThis.fake = {
 });
 const lines = [];
 let ready = false;
-const { registerGameView } = createRequire(import.meta.url)(path.join(dir, "dist", "gameView.cjs"));
+const { registerGameView, pauseGameTab } = createRequire(import.meta.url)(path.join(dir, "dist", "gameView.cjs"));
 const tab = registerGameView(
   {
     context: { subscriptions: [], globalState: { get: (k) => state.get(k), update: async (k, v) => void (v === undefined ? state.delete(k) : state.set(k, v)) } },
@@ -79,6 +79,7 @@ const tab = registerGameView(
     gameFolder: () => "C:/game",
     ready: () => ready,
     bridge: () => undefined,
+    updating: () => false,
   },
   async (work) => work(),
 );
@@ -100,6 +101,9 @@ const d = fake.docks[0];
 ok("the docking knows the tab", d?.calls[0] === "start" && a.webview.html.includes(`<title>${d.o.title}</title>`) && d.o.bottom() === 40 && d.o.releaseKey === "ctrl+alt+backspace" && d.o.codePid === process.ppid);
 await tab.open();
 ok("an open tab is only brought forward", panels.length === 1 && a.revealed === 1);
+ok("the window has the game for its tab", fake.claims === 1 && d.o.gamePids !== undefined);
+await pauseGameTab();
+ok("an update of REDbridge pauses the docking", d.calls.at(-1) === "pause");
 
 fake.running = true;
 d.o.on({ event: "waiting", seconds: 5 });
@@ -130,6 +134,7 @@ fake.running = false;
 d.o.on({ event: "lost" });
 await tick();
 ok("the game closed: said, and the player's settings are back", said(a) === "The game has closed." && fake.restored === 1 && state.size === 0);
+ok("and the window gives it up", fake.claims === 0);
 await commands["redcode.runInTab"]();
 const b = panels[1];
 ok("run again: a fresh tab where the old one was", a.disposed && b && b.column === 2 && d.calls.at(-1) === "stop");
@@ -207,6 +212,79 @@ t.p.on.message({ type: "stop" });
 fake.redmod = "with";
 t = await open();
 ok("started with REDmod", fake.spawned.at(-1)[1].join() === "-modded");
+t.p.on.message({ type: "stop" });
+
+// Another VS Code window's tab has the game: nothing is started, docked or sized.
+fake.config = {};
+const count = () => [fake.spawned.length, fake.docks.length, fake.windowed.length, fake.asked.length].join();
+for (const running of [false, true]) {
+  fake.running = running;
+  fake.taken = true;
+  const was = count();
+  t = await open();
+  ok(`a game in another window's tab is left alone (${running ? "running" : "not started"})`, said(t.p) === "The game is in a tab of another VS Code window. Close that tab first, then run this again." && count() === was);
+}
+fake.taken = false;
+state.clear();
+fake.display = ["Windowed", "1280x720"];
+t = await open();
+ok("and docked once that one has closed", t.dock.calls[0] === "start" && fake.claims === 1);
+fake.lost();
+await tick();
+ok("a window that lost the game lets it go", t.dock.calls.at(-1) === "stop" && /another VS Code window/.test(said(t.p)) && fake.claims === 0);
+
+// The player's own size: kept before the first change of any kind, and not sent to a game a new tab has.
+t = await open();
+t.dock.o.on({ event: "docked", width: 1280, height: 720, cut: false, releaseKey: true, hung: false });
+await tick();
+ok("a size that fits is nothing to put back", state.size === 0);
+t.p.on.message({ type: "resolution", value: "1920x1080" });
+await tick(700);
+ok("a pick from the list is", state.values().next().value?.resolution.value === "1280x720" && fake.display[1] === "1920x1080");
+fake.asked.length = 0;
+t.p.on.message({ type: "stop" });
+t = await open();
+await tick(1200);
+ok("a tab opened right after keeps its size", !fake.asked.some((x) => x.windowMode && x.resolution !== "1920x1080"), JSON.stringify(fake.asked));
+t.p.on.message({ type: "stop" });
+await tick(1200);
+ok("closed, the game is back at the player's own", fake.display[1] === "1280x720");
+state.clear();
+fake.display = ["Windowed", "3840x2160"];
+fake.kept = { file: "settings", windowMode: { value: "Fullscreen", index: 2 }, resolution: { value: "2560x1440", index: 5 } };
+t = await open();
+ok("after game_start the player's own values are the ones it kept", state.values().next().value?.resolution.value === "2560x1440");
+t.p.on.message({ type: "stop" });
+state.clear();
+fake.kept = undefined;
+
+// A game that does not answer is let go later; the next tab waits for that.
+fake.display = ["Windowed", "1280x720"];
+t = await open();
+t.dock.o.on({ event: "docked", width: 1280, height: 720, cut: false, releaseKey: true, hung: true });
+ok("docked while it does not answer: not playable yet", /not answering/.test(said(t.p)));
+let answers;
+fake.stopping = new Promise((r) => (answers = r));
+t.p.on.message({ type: "stop" });
+const docks = fake.docks.length;
+t = await open();
+ok("the next tab does not dock beside it", fake.docks.length === docks && fake.claims === 1);
+fake.stopping = undefined;
+answers();
+await tick();
+ok("but after it", fake.docks.length === docks + 1 && fake.docks.at(-1).calls[0] === "start" && fake.claims === 1);
+
+// Without REDnode: the advice about the size comes late, and not over what matters more.
+fake.silent = true;
+for (const [closed, what] of [[true, "a closed game"], [false, "a game that shows"]]) {
+  t.p.on.message({ type: "stop" });
+  t = await open();
+  const dock = fake.docks.at(-1);
+  dock.o.on({ event: "docked", width: 1280, height: 720, cut: false, releaseKey: true, hung: false });
+  if (closed) dock.o.on({ event: "lost" });
+  await tick(50);
+  ok(`no REDnode, ${what}`, closed ? said(t.p) === "The game has closed." : /Video settings/.test(said(t.p)), said(t.p));
+}
 t.p.on.message({ type: "stop" });
 
 fs.rmSync(dir, { recursive: true, force: true });
