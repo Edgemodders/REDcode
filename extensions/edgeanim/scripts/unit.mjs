@@ -2,6 +2,7 @@
 // VS Code, no REDbridge, no game.
 //   node esbuild.mjs && node scripts/unit.mjs
 import * as esbuild from "esbuild";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -294,29 +295,72 @@ async function connectAssistant(home) {
   const ext = path.join(home, "ext");
   // The default Steam folder, with a space and brackets in it.
   const game = path.join(home, "Program Files (x86)", "Cyberpunk 2077");
-  for (const f of [path.join(ext, "dist", "mcp", "server.cjs"), path.join(home, "bridge", "REDbridge.exe"), path.join(game, "bin", "x64", "Cyberpunk2077.exe")]) {
+  const bridge = (v) => path.join(home, v, "REDbridge.exe");
+  const put = (f, text = "") => {
     fs.mkdirSync(path.dirname(f), { recursive: true });
-    fs.writeFileSync(f, "");
-  }
+    fs.writeFileSync(f, text);
+  };
+  for (const f of [bridge("0.24.0"), bridge("0.25.0"), path.join(game, "bin", "x64", "Cyberpunk2077.exe")]) put(f);
+  // In the server's place: one that says what it was started with.
+  const names = ["REDBRIDGE_EXE", "REDCODE_GAME_PATH", "DOTNET_ROOT"];
+  put(path.join(ext, "dist", "mcp", "server.cjs"), `console.log(JSON.stringify(${JSON.stringify(names)}.map((n) => process.env[n] || "")));`);
   const out = path.join(home, "connect.cjs");
   await esbuild.build({ entryPoints: [fileURLToPath(here("../redcode/src/connectAssistant.ts"))], outfile: out, bundle: true, platform: "node", format: "cjs", external: ["vscode"], logLevel: "error" });
   const code = fakeCode();
-  const { connectAssistant: connect } = over(code, out);
+  const { connectAssistant: connect, refreshAssistantServer: refresh } = over(code, out);
+  const context = { extensionPath: ext, subscriptions: [] };
+  const log = { lines: [], appendLine: (l) => log.lines.push(l), show() {} };
   const copied = async (pick) => {
     code.answers.pick = pick;
-    await connect({ extensionPath: ext }, { appendLine() {}, show() {} });
+    await connect(context, log);
     return code.seen.copied;
   };
+  const set = (s) => {
+    Object.assign(code.settings, s);
+    code.config.fire({ affectsConfiguration: () => true });
+  };
+  const placed = path.join(home, "local", "REDcode", "mcp");
+  refresh(context, log);
+  check(!fs.existsSync(placed), "nothing is put in place before the modder connects an assistant");
   // What getConfiguration says, defaults included: nothing is in settings.json.
-  Object.assign(code.settings, { gamePath: game, bridgePath: path.join(home, "bridge") });
-  const env = async () => JSON.parse(await copied("json")).redcode.env ?? {};
-  let e = await env();
-  check(e.REDCODE_GAME_PATH === game && e.REDBRIDGE_EXE === path.join(home, "bridge", "REDbridge.exe") && !("DOTNET_ROOT" in e), "an assistant is told the game folder and REDbridge REDcode uses, in VS Code too");
+  set({ gamePath: game, bridgePath: path.dirname(bridge("0.24.0")) });
+  const entry = JSON.parse(await copied("json")).redcode;
+  // The entry as a client runs it, on a PC with a .NET of its own.
+  const started = (more = {}) => {
+    const env = { ...process.env, DOTNET_ROOT: "", ...entry.env, ...more };
+    if (!("REDBRIDGE_EXE" in more)) delete env.REDBRIDGE_EXE;
+    if (!("REDCODE_GAME_PATH" in more)) delete env.REDCODE_GAME_PATH;
+    return JSON.parse(execFileSync(entry.command, entry.args, { env, encoding: "utf8" })).join("|");
+  };
+  const is = (...want) => want.join("|");
+  check(started() === is(bridge("0.24.0"), game, ""), `an assistant gets the game folder and REDbridge REDcode uses, in VS Code too (${started()})`);
   const line = await copied("copy");
-  check(line.includes(`-e "REDCODE_GAME_PATH=${game}"`), "the command too, in quotes");
-  Object.assign(code.settings, { gamePath: path.join(home, "nowhere"), dotnetRoot: path.join(home, "dotnet") });
-  e = await env();
-  check(!("REDCODE_GAME_PATH" in e) && e.DOTNET_ROOT === path.join(home, "dotnet"), "a folder without the game is left out, and a .NET of one's own goes along");
+  check(line.endsWith(`"${path.join(placed, "start.cjs")}"`) && !/REDBRIDGE_EXE|REDCODE_GAME_PATH/.test(line), "and no path is fixed in what the modder registers");
+  set({ bridgePath: bridge("0.25.0") });
+  check(started() === is(bridge("0.25.0"), game, ""), "after Update REDbridge the same registration runs the new one");
+  const moved = path.join(home, "Games", "Cyberpunk 2077");
+  put(path.join(moved, "bin", "x64", "Cyberpunk2077.exe"));
+  const dotnet = path.join(home, "dotnet");
+  fs.mkdirSync(dotnet);
+  set({ gamePath: moved, dotnetRoot: dotnet });
+  check(started({ DOTNET_ROOT: home }) === is(bridge("0.25.0"), moved, dotnet), "after Set Game Folder the new folder, and REDcode's .NET before the PC's");
+  check(started({ REDBRIDGE_EXE: bridge("0.24.0") }) === is(bridge("0.24.0"), moved, dotnet), "a REDbridge the modder put in the registration counts first");
+  // Another window's change is not this one's, when this one's workspace has values of its own.
+  const used = path.join(placed, "used.json");
+  const kept = fs.readFileSync(used, "utf8");
+  fs.writeFileSync(used, "{}");
+  code.config.fire({ affectsConfiguration: () => true });
+  check(fs.readFileSync(used, "utf8") === "{}", "a window whose own values did not change writes nothing");
+  fs.writeFileSync(used, kept);
+  set({ gamePath: path.join(home, "nowhere"), bridgePath: path.join(home, "nowhere"), dotnetRoot: "" });
+  check(started() === is(bridge("0.25.0"), moved, dotnet), "a window with no game and no REDbridge set leaves the good ones");
+  set({ bridgePath: bridge("0.25.0") });
+  check(started() === is(bridge("0.25.0"), moved, ""), "a .NET setting taken out is taken out here too");
+  // Changed while no REDcode ran: the next start says so.
+  for (const s of context.subscriptions.splice(0)) s.dispose();
+  set({ gamePath: game, bridgePath: bridge("0.24.0") });
+  refresh(context, log);
+  check(started() === is(bridge("0.24.0"), game, "") && !log.lines.some((l) => /could not/.test(l)), "and REDcode's start brings it up to date");
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgeanim-"));
