@@ -17,9 +17,13 @@ export function clipThere(project: Project, clip: { id: string; name: string }):
   return there ? (there.id === clip.id ? "same" : "another") : undefined;
 }
 
-/** Copies a made clip into another project, in place of the one of its name there when told to. Answers it as it is there. */
+/**
+ * Copies a made clip into another project, in place of the one of its name there when told to. Answers it as it is there.
+ * A pair of that project's own with the clip in it shows as changed then: the copy can be older than what was made for the game.
+ */
 export function copyClip(from: Project, clip: MadeClip, to: Project, options: { replace?: boolean } = {}): MadeClip {
-  if (clipThere(to, clip) && !options.replace) throw new Error(`${to.name} already has an animation named ${clip.name}`);
+  const replaces = !!clipThere(to, clip);
+  if (replaces && !options.replace) throw new Error(`${to.name} already has an animation named ${clip.name}`);
   const here = clipFolders(from, clip);
   const there = clipFolders(to, { set: addedSet(to, clip.name) });
   if (path.resolve(here.raw) === path.resolve(there.raw)) throw new Error(`${clip.name} is in ${to.name} already`);
@@ -28,6 +32,7 @@ export function copyClip(from: Project, clip: MadeClip, to: Project, options: { 
     fs.rmSync(there[k], { recursive: true, force: true });
     fs.cpSync(here[k], there[k], { recursive: true });
   }
+  if (replaces) for (const p of pairsOf(to)) if (p.game && p.clips.some((c) => c?.id === clip.id)) savePair(to, { ...p, game: { ...p.game, made: "" } });
   return madeClips(to).find((c) => c.id === clip.id)!;
 }
 

@@ -144,6 +144,9 @@ try {
   check(changed(), "a clip applied by an older REDcode since: changed");
   record("throw_man", { made: at(1), applied: at(4) });
   check(changed(), "a clip built with no steps since (an Undo, a save from Blender): changed");
+  // An older tool writes a new `edited` and leaves the `applied` it finds.
+  record("throw_man", { made: at(1), applied: at(2), edited: at(4) });
+  check(changed() && core.changedAt(clip("throw_man")) === at(4), "a clip applied here and then by an older tool: changed");
   const body = { ...clip("throw_big"), source: { source: "body", id: "id-throw_man", applied: at(1) } };
   check(core.bodySourceChanged(project, body)?.name === "throw_man" && !core.bodySourceChanged(project, { ...body, source: { ...body.source, applied: at(4) } }), "and the clip on another body is behind it");
 
@@ -165,6 +168,14 @@ try {
   check(!core.pairGameChanged(there()), "the project makes it for the game");
   carry();
   check(!!there().game && core.pairGameChanged(there()) && core.pairsOf(to).length === 1, "carried again it keeps what the project made, as changed");
+  // A pair only the project has: its clip replaced by the Desk's, whose last change can be older than the pair's files.
+  const inMod = (n) => core.madeClips(to).find((c) => c.name === n);
+  const own = core.savePair(to, { ...core.newPair(to, "own", inMod("throw_v"), inMod("throw_man")), game: { made: at(9), place: there().place } });
+  const ownNow = () => core.pairsOf(to).find((p) => p.id === own.id);
+  check(!core.pairGameChanged(ownNow()), "a pair of the project's own is made for the game");
+  carry();
+  check(!!ownNow().game && core.pairGameChanged(ownNow()), "its clip replaced from the Desk: changed");
+  core.removePair(ownNow());
 
   // The clips a timeline plays go along, applied or waiting, and what those play in turn.
   for (const n of ["nod", "bow", "sway", "other"]) fake(n, core.Rigs.man_base.rig);

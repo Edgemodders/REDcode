@@ -394,9 +394,10 @@ export function recordOf(project: Project, clip: string, set = addedSet(project,
 
 /**
  * When a clip's motion last changed. `edited` alone does not say: it goes when a clip has no steps left, as after an Undo
- * to the clip as made or a save from Blender. Clips applied by an older REDcode have no `applied`.
+ * to the clip as made or a save from Blender. The latest of the three, as an older REDcode or redcode-mcp writes a new
+ * `edited` and leaves the `applied` it finds.
  */
-export const changedAt = (r: Pick<AnimRecord, "applied" | "edited" | "made">): string => r.applied ?? r.edited ?? r.made ?? "";
+export const changedAt = (r: Pick<AnimRecord, "applied" | "edited" | "made">): string => [r.applied, r.edited, r.made].reduce<string>((last, x) => (x && x > last ? x : last), "");
 
 /** Whether a record carries edits (the Animation Editor's or EDGEfab's), which making the clip again would lose. */
 export const hasEdits = (r: AnimRecord | undefined) => !!r && (!!r.edited || (Array.isArray(r.edits) && r.edits.length > 0) || (Array.isArray(r.draft) && r.draft.length > 0));
@@ -918,7 +919,7 @@ export async function makeExitClip(
     { record: { source: "exit", of: clip, made: new Date().toISOString() } },
     exitSet,
   );
-  const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.applied ?? old.edited ? { applied: old.applied ?? old.edited } : {}) } };
+  const record: AnimRecord = { ...added.record, ownCamera: true, exitOf: { clip, set, ...(old.applied || old.edited ? { applied: changedAt(old) } : {}) } };
   const exitDir = path.dirname(path.join(project.rawDir, ...exitSet.split(BS)));
   fs.writeFileSync(path.join(exitDir, `${name}.edgefab.json`), JSON.stringify(record, null, 2));
   // editClip builds from <name>.base.glb: the reversed clip as made now, not an older exit's base left behind.
