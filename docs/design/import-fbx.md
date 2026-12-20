@@ -51,7 +51,7 @@ The button in **Create** that imports a GLB today takes both kinds: **Import an 
 
 It needs no new REDbridge and changes nothing in REDcode's editor.
 
-Two things are still to check while building: the rest pose as three.js gives it (only the moving frames were compared), and a file made for UE4's mannequin.
+Still to check while building: the rest pose as three.js gives it (only the moving frames were compared), the motion of an FBX on the game's own skeleton, and a file made for UE4's mannequin.
 
 ## Stages
 
@@ -77,5 +77,5 @@ F3 comes before F4 because a problem seen in the game can change the move itself
 |---|---|---|
 | 1 | One button for both kinds, or a second button for FBX? | **One.** A modder has a file and wants it in; the file says which kind it is |
 | 2 | Two files at once make a pair? | **Yes.** It is the case that started this |
-| 3 | Which skeletons first? | **Unreal's and the game's own.** Both are tested. Mixamo's next, once there is a file to test with |
+| 3 | Which skeletons first? | **Unreal's and the game's own.** Unreal's is tested; the game's own came through by way of Blender, and three.js finds its bones, but its motion was not compared. Mixamo's next, once there is a file to test with |
 | 4 | Blender as a fallback for a file three.js cannot read? | **No, not at first.** Say what went wrong and suggest exporting a GLB from Blender. Add it if modders run into it |
