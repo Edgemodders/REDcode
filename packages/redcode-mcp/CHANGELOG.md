@@ -4,7 +4,15 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+## 0.10.0 (2026-12-20)
+
+Clips for the big man, and a `sector_build` that never does less than it was asked without saying so. Goes out with REDcode 0.10.20 and works with REDbridge 0.24.0.
+
+**New**
+- The `anim_*` tools make clips for the big man too (`man_big`), beside the average man and woman and V.
+
 **Fixed**
+- An animation made again under a very long name no longer takes the place of the first, and an exit clip no longer writes over another clip that happens to have its name.
 - `sector_build` refuses what an older REDbridge would drop without an error, and writes nothing: `changes`, a removal's `instances` or `actors` (REDbridge 0.24.0 takes the whole entry out), and `props.collision`. The message names each one and the REDbridge it needs, 0.25.0 (https://github.com/Edgemodders/REDcode/issues/53).
 
 ## 0.9.0 (2026-12-17)

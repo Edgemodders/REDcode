@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://edgemodders.github.io/REDcode/"><img src="docs/assets/brand/badges/docs.svg" alt="docs: read the docs"></a>
-  <img src="docs/assets/brand/badges/status.svg" alt="status: 0.10.19 preview">
+  <img src="docs/assets/brand/badges/status.svg" alt="status: 0.10.20 preview">
   <img src="docs/assets/brand/badges/vscode.svg" alt="VS Code: 1.70+">
   <img src="docs/assets/brand/badges/node.svg" alt="Node: 24">
   <a href="LICENSE"><img src="docs/assets/brand/badges/license.svg" alt="license: MIT"></a>
@@ -19,7 +19,7 @@ REDcode is the build-time half of an AI-first, Node-based modding ecosystem; [RE
 **[Read the docs](https://edgemodders.github.io/REDcode/)** &middot; [REDbridge](https://github.com/Edgemodders/REDbridge) &middot; [REDnode](https://github.com/Edgemodders/REDnode)
 
 > [!NOTE]
-> **Status: 0.10.19 released on 2026-12-17, a preview on the stores.** REDcode 0.10.19 is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Edgemodders.redcode-cyberpunk) and [Open VSX](https://open-vsx.org/extension/edgemodders/redcode-cyberpunk) as **REDcode for Cyberpunk 2077**, and on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/35421). It browses the archives, edits CR2W files, shows textures, meshes, animations, streaming sectors in 3D and sounds, browses the TweakDB and the game's texts, makes new game files and animations, exports, imports, packs and installs. New in 0.10.19: workspots, V's own camera, props, hand poses and exit clips in the animation view; made lines an NPC speaks in the game; the world index; car paint, decals and hair in the 3D views, with the next EDGEmat; and old sector copies found after a game update. Beside it, the [EDGEanim pack](https://github.com/Edgemodders/REDcode/releases/tag/edgeanim-v0.2.0) 0.2.0 for REDnode makes animations from words and plays them in the running game. Phases C0 to C4 are done, and C5's viewers (V1 to V4). Still to come: the REDnode loop (C5 V5), graph editors (C6) and the branded editor (C7). Tested on game 2.51, and REDcode needs [REDbridge 0.24.0](https://github.com/Edgemodders/REDbridge/releases/tag/v0.24.0) or later.
+> **Status: 0.10.20 released on 2026-12-20, a preview on the stores.** REDcode 0.10.20 is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=Edgemodders.redcode-cyberpunk) and [Open VSX](https://open-vsx.org/extension/edgemodders/redcode-cyberpunk) as **REDcode for Cyberpunk 2077**, and on [Nexus Mods](https://www.nexusmods.com/cyberpunk2077/mods/35421). It browses the archives, edits CR2W files, shows textures, meshes, animations, streaming sectors in 3D and sounds, browses the TweakDB and the game's texts, makes new game files and animations, exports, imports, packs and installs. New in 0.10.20: the game in an editor tab; two people in one animation, written for the game with a script that plays it; the Action Camera; and posing by clicking the body. Beside it, [EDGEanim for VS Code](https://marketplace.visualstudio.com/items?itemName=edgemodders.edgeanim) 0.1.0 gives animations an icon of their own, and the [EDGEanim pack](https://github.com/Edgemodders/REDcode/releases/tag/edgeanim-v0.2.0) 0.2.0 for REDnode makes animations from words and plays them in the running game. Phases C0 to C4 are done, and C5's viewers (V1 to V4). Still to come: the REDnode loop (C5 V5), graph editors (C6) and the branded editor (C7). Tested on game 2.51, and REDcode needs [REDbridge 0.24.0](https://github.com/Edgemodders/REDbridge/releases/tag/v0.24.0) or later.
 
 ## Get started
 
@@ -59,7 +59,8 @@ Everything a modder touches is text an AI assistant can read and write: game fil
 | `packages/world-view/` | The sector view's drawing package, published to npm as `@edgemodders/world-view` |
 | `packages/anim-core/` | Making and editing animation clips, shared by the animation view, the MCP server and the EDGEanim pack (not published) |
 | `packages/lipsync-core/` | Reading and making lip sync, shared by the Lip Sync editor and the MCP server (not published) |
-| `packs/edgeanim/` | The EDGEanim pack for REDnode: made clips played in the game (not released) |
+| `extensions/edgeanim/` | EDGEanim for VS Code: an icon of its own for animations, over REDcode's animation editor |
+| `packs/edgeanim/` | The EDGEanim pack for REDnode: made clips played in the game |
 | `nexus/` | The source of REDcode's Nexus Mods page |
 | `docs/` | Documentation site |
 | `tools/` | Release notes, the Nexus zip and BBCode check; `tools/brand/` generates the banner, badges and icon |

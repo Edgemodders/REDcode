@@ -4,6 +4,8 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 ## Unreleased
 
+## 0.1.0 (2026-12-20)
+
 The first release. Needs REDcode 0.10.20 or later.
 
 <!-- nexus

@@ -4,6 +4,22 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 ## Unreleased
 
+## 0.10.20 (2026-12-20)
+
+The game in an editor tab, and two people in one animation: put a second person beside the first, hold them together, film it with the Action Camera, and write it for the game with a script your mod calls. Needs REDbridge 0.24.0, as 0.10.19 does. EDGEanim for VS Code, a place of its own for animations, is released beside it.
+
+<!-- nexus
+New: Run Game in Tab: the game in an editor tab beside your files, with a key to get your mouse back
+New: Two people in one animation: place them, hold hands and shoulders together, both on one timeline
+New: Make for Game writes a pair as files your mod plays with one call, for each body build
+New: The Action Camera: film a move from outside V's eyes, in the editor and in the game
+New: Pose by clicking any part of the body, and bodies have heads now
+New: Edit a Copy on any game animation, and clips for the big man
+Changed: The Library is right under Project in the sidebar, above Game Assets
+Fixed: Undo after a save from Blender brings the earlier version back
+Fixed: Installing REDbridge again while it is in use no longer damages it
+-->
+
 **New**
 - **Run Game in Tab**: the game in an editor tab, beside your files. It starts the game in a window that fits the tab, or takes the one that runs; click it to play, and Ctrl+Alt+Backspace gives the mouse and keyboard back to VS Code. With REDnode, a **Size** list changes the game's size while it runs. Undock lets the game go on as an ordinary window, and your own window mode and size come back afterwards. Windows only. Other extensions can open it through REDcode's API (`gameTab`).
 - The Action Camera: the animation view's Shot lane is now a camera for the game. It glides out of V's eyes before its first key and back after its last, with the glide times set in the timeline's bar, and the Action Camera view plays it as the game will. Apply keeps it in the clip's record, in the game's axes, and **Make for Game** puts the one on V's clip into the pair's script.
