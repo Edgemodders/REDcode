@@ -20,6 +20,11 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - Buttons answer the same way in every EDGE tool: yellow when you point at them, and a short flash when you click.
 
 **Fixed**
+- **Undo** after a save from Blender puts the clip back as it was before, also after several saves. It failed, and the earlier version could not be reached any more.
+- **Keep Both** for an animation with a very long name keeps both. The new one could take the place of the first.
+- Making an exit clip no longer writes over another clip of yours that happens to be named `<clip>_out`.
+- Pressing **Apply** in the Shot view, now the Action Camera, no longer loses the Orbit view you had.
+- **Install REDbridge** no longer damages the installed REDbridge when that version is in use, such as by another VS Code window, or when the download fails. The old one stays whole, and the message says what to close.
 - With `redcode.pack.redmod` on, Run Game and Run Game in Tab warn when REDmod's files in the game are older than the game itself, as after a game update. The game could stop on a script error before its window appeared.
 - The Clip tab said a clip made from the game's animations was made with Uthana, from words.
 - A yellow dot sat on a foot in the animation view while the Edit tab was closed.

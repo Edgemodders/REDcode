@@ -115,6 +115,12 @@ Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodd
 - **No Play button:** clicking the game does the same, and REDbridge has no call to give it the focus.
 - **`REDcodeApi.gameTab`** (for EDGEfx): `available`, read live, and `open({ beside })`.
 
+- **One window's tab has the game at a time:** a claim in `%LOCALAPPDATA%\REDcode\game-tab-window.json` with the extension host's process id, refreshed every 5 seconds, dead after 20 seconds or with its process. A second window's tab says so and starts nothing.
+- **A game that does not answer when its tab closes** stays docked, without an owner, until it does, for at most 5 minutes. The same REDbridge then undocks it and puts its frame back.
+- **The game is found** by its window's class and the process `Cyberpunk2077.exe`, as other games have windows of that class.
+- **Installing or updating REDbridge** lets the game go and docks it again after.
+- **Known limit:** a REDbridge that crashes, or VS Code closed while the game does not answer, can leave a windowed game without its title bar. The next REDcode window removes the cut, not that.
+
 | Found (2026-12-20) | Detail |
 |---|---|
 | A window's size after Undock | REDbridge puts the frame back around the same picture. A window that knows about display scaling keeps its size to the pixel, and the game's does (awareness 2, 192 dpi here). One that does not loses a part of it at 200%, and Electron's own windows grow |

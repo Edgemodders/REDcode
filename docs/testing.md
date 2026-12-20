@@ -105,7 +105,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | 2026-12-20 | Passed by script (EDGEweb) but AC-3's Look, the owner's |
 | [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | 2026-12-20 | Passed by script (EDGEweb) but CA-5's Look and CA-4, the owner's |
 | [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: B-1 to B-4 by script (EDGEweb); B-5 to B-7 in the game open |
-| [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: M-1 and M-2 by script (EDGEweb); M-3 and M-4 in the game open |
+| [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | **Passed** (the owner, M-1 to M-4; M-1 and M-2 by EDGEweb's script too) |
 | [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | **Passed** (the owner, E1-1 and E1-2's Look; E1-2 to E1-9 by EDGEweb's script); E1-10 is optional, it spends credit, and was not reported |
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
@@ -2458,6 +2458,14 @@ For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the des
 | GT-R1 | Start the game the way you normally do and wait in its main menu or with a save loaded. Press Alt+Tab to go to the F5 window, so the game is behind VS Code. Run REDcode: Run Game in Tab (or EDGEfx's Game Tab button), and do not touch the game | Within about ten seconds the game is in the tab by itself, at a size that fits it, with no Alt+Tab and no click. VS Code keeps the keyboard |
 | GT-R2 | On the laptop, with the game closed, run REDcode: Run Game in Tab and leave the tab open for at least 90 seconds | The game's window goes into the tab. If it does not, the line at the tab's bottom says why: a script error, a game still closing, or a game that has closed |
 
+**After the review's fixes** (2026-12-20, fe4bf16; the docking code changed: one window at a time, a game that does not answer let go whole, the player's own size). Checked: `npm test` (the tab, and the docking over a faked REDbridge, `scripts/game-dock.mjs`) and `dock-check.mjs` over a real one (18). By hand, RC51, not run:
+
+| Retest | Do | Expected |
+|---|---|---|
+| GT-R3 | Run REDcode: Run Game in Tab in the F5 window and wait until the game is in it. Then open a second window from it with File > New Window, and run REDcode: Run Game in Tab there | The second window's tab says: The game is in a tab of another VS Code window. Close that tab first, then run this again. The game stays still in the first window |
+| GT-R4 | In the first window press Undock, and at once run REDcode: Run Game in Tab again there | The game goes back into the tab and stays at a size that fits it. It does not jump to full screen a second later |
+| GT-R5 | With the game in the tab and its main menu showing, press Ctrl+Shift+P in that window and run Developer: Reload Window | The game becomes an ordinary window with its title bar at once. VS Code comes back, and the game still answers |
+
 Found on the laptop (2026-12-20): the tab waited for a window that never came. After the game's update to 2.51, `r6/cache/modded` still held REDmod's files from before it, `-modded` loaded them, and the game stopped on `Missing native class 'RenderScriptInterface'`. REDmod's deploy said `Needs deployment: false` until the folder was moved away. REDcode now warns before such a start, and the tab says what the game's logs say (`src/gameStart.ts`). Checked by `npm test` only; GT-R2: EDGEfx's test of the same tab, from a closed game, passed on the laptop that day (its Sitting 16).
 
 ## Run Game in Tab (G2, REDcode's side)
@@ -4079,6 +4087,7 @@ For [the pair mode](design/pair-mode.html#marks-as-built-2026-12-18): heads on t
 | Run | Result |
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **M-1 and M-2 as expected**, M-1's Look the owner's. Fixed after it: the names of marks close together were drawn over each other. An empty name box adds a mark named hit, as its grey text says, and Enter adds too. Open: M-3 and M-4, in the game |
+| 2026-12-20, the owner, on the dev PC (ade3302) | **M-1 to M-4 pass** ("RC48 all works now"). On the first try the game stopped with a graphics driver error (nvlddmkm 153, "Gpu Crash for unknown reasons"), two seconds after an Alt+Tab; the second try ran through, and the same error is in Windows' log on two earlier days |
 
 ## EDGEanim's own extension (E1)
 
