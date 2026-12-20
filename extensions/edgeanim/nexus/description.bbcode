@@ -1,0 +1,66 @@
+[center][img]https://raw.githubusercontent.com/Edgemodders/REDcode/main/extensions/edgeanim/nexus/brand/banner.png[/img][/center]
+
+[center][size=5][b][color=#fcee0a]An animation editor for Cyberpunk 2077 mods, in VS Code.[/color][/b][/size][/center]
+
+[center][size=3]EDGEanim gives you the game's own bodies in 3D and a timeline under them. Start from a figure standing still, from one of the game's animations, or from a GLB of your own. Pose it, key it, put a second person beside it, and pack it into your mod.[/size][/center]
+[line]
+
+[quote][size=4][b][color=#fcee0a]STATUS: PREVIEW[/color][/b][/size]
+[b]This is not a game mod.[/b] It is an extension for VS Code, so install it there (steps below), not with Vortex. It works over [url=https://www.nexusmods.com/cyberpunk2077/mods/35421]REDcode[/url], which holds the animation editor, so you need that too.[/quote]
+
+[size=5][b][color=#fcee0a]Two people, moving together[/color][/b][/size]
+[img]https://raw.githubusercontent.com/Edgemodders/REDcode/main/extensions/edgeanim/nexus/images/two-people.webp[/img]
+
+A throw, a handshake, a fight. Add a second person, put them in place by hand or by number, and edit both on one timeline. Hold a hand to a shoulder or a wrist and it stays there while they move. [b]Make for Game[/b] writes the files and a script your mod can call, with one line to play it.
+
+[size=5][b][color=#fcee0a]Pose by clicking the body[/color][/b][/size]
+[img]https://raw.githubusercontent.com/Edgemodders/REDcode/main/extensions/edgeanim/nexus/images/pose.webp[/img]
+
+Click a hand, a foot or any other part, and drag it where it should go. The arm follows the hand. Each move is a block on the timeline that you can slide, stretch, blend and layer, and nothing you change is final until you press Apply.
+
+[size=5][b][color=#fcee0a]The game's own animations[/color][/b][/size]
+[img]https://raw.githubusercontent.com/Edgemodders/REDcode/main/extensions/edgeanim/nexus/images/game-animations.webp[/img]
+
+All 14,016 animation files of the game, with a filter. Click one to watch it on a body. [b]Edit a Copy[/b] gives you your own to change, and the game's stays as it was.
+
+[size=5][b][color=#fcee0a]What you get[/color][/b][/size]
+
+[list]
+[*][b]Create:[/b] a new figure standing still, for an average man or woman, a big man, or V.[/*]
+[*][b]Desk:[/b] what you are working on, kept outside any mod until it is ready. Import a GLB here too.[/*]
+[*][b]Project:[/b] every animation in the mod you have open, with a dot on one you have not applied yet.[/*]
+[*][b]Library:[/b] the animations you want to use again, shared by every EDGE tool.[/*]
+[*][b]Animations:[/b] the game's own.[/*]
+[*][b]V's camera and hands:[/b] see a clip through V's eyes, key where V looks, and put a phone or another item in V's hand.[/*]
+[*][b]The Action Camera:[/b] pull the view out of V's eyes for a kick or a throw, and back again.[/*]
+[*][b]Blender, both ways:[/b] open a clip in Blender, press Ctrl+S there, and it is back on the timeline.[/*]
+[/list]
+
+[size=5][b][color=#fcee0a]Install[/color][/b][/size]
+
+The quickest way: in VS Code, open the Extensions view and search for [b]EDGEanim for Cyberpunk 2077[/b]. It brings REDcode with it, and both update themselves.
+
+With the file here:
+[list=1]
+[*]Install [url=https://www.nexusmods.com/cyberpunk2077/mods/35421]REDcode[/url] 0.10.20 or later first.[/*]
+[*]Extract the zip. In VS Code's Extensions view, click [b]...[/b] at the top, choose [b]Install from VSIX...[/b], and pick the .vsix file.[/*]
+[*]Click the EDGEanim icon in the activity bar: a small figure, waving.[/*]
+[/list]
+
+[size=5][b][color=#fcee0a]Requirements[/color][/b][/size]
+
+[list]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/35421]REDcode[/url] 0.10.20 or later. It asks for your game folder the first time and installs what it needs.[/*]
+[*]Windows 10 or 11, 64-bit, and VS Code 1.70 or later (or VSCodium, or EDGEkit).[/*]
+[*]Your own copy of Cyberpunk 2077. No game files come with this.[/*]
+[*][url=https://www.nexusmods.com/cyberpunk2077/mods/7780]Codeware[/url], only for a mod that plays two people together in the game.[/*]
+[/list]
+
+[size=5][b][color=#fcee0a]Credits[/color][/b][/size]
+
+[list]
+[*][b]WolvenKit[/b] and its team and contributors (GPL-3.0): the game's animation files are read and written through their libraries, in REDbridge.[/*]
+[*][b]three.js[/b] (MIT): the 3D view.[/*]
+[/list]
+
+Open source, MIT license: [url=https://github.com/Edgemodders/REDcode]github.com/Edgemodders/REDcode[/url]. Tell us there, or in the posts here, what you make with it and what gets in the way.

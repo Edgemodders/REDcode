@@ -1,0 +1,18 @@
+{
+  "page": 41800,
+  "tag": "edgeanim-vscode-v",
+  "upload": {
+    "name": "EDGEanim for VS Code",
+    "category": "main",
+    "primary": true,
+    "modManager": false,
+    "archivePrevious": true,
+    "description": "EDGEanim {version}, the animation editor for VS Code. Needs REDcode 0.10.20 or later. Extract, then in VS Code: Extensions view, ..., Install from VSIX. Or install it from the Marketplace or Open VSX, where it updates itself."
+  },
+  "mod": "14315126039368",
+  "pulled": {
+    "sha256": "e88e9f9149515b2c8b8b2d5c00bc829cf0233541f0d737c25f86055af384ab8a",
+    "at": "2026-12-20T14:28:01.603Z",
+    "version": "1.0"
+  }
+}

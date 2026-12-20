@@ -126,7 +126,7 @@ What guides the choice:
 | Display name | EDGEanim for Cyberpunk 2077 |
 | Release tag | `edgeanim-vscode-v<version>`. The in-game pack already uses `edgeanim-v<version>` |
 | Release workflow | A new choice, **EDGEanim extension**, beside **EDGEanim**, which is the pack |
-| Nexus | Page 40375 is the pack's. Whether the extension goes there too is left for later |
+| Nexus | Page [41800](https://www.nexusmods.com/cyberpunk2077/mods/41800), made by the owner on 2026-12-20, with nothing about money on it. The in-game pack has no page and gets none |
 | Store text | Names no AI service: "you enter a description and an AI service turns it into an animation". The wiki gives the details |
 
 EDGEkit builds in the EDGE extensions, so it needs a request to include this one.
@@ -167,6 +167,13 @@ E1 was built first as a Desk form and a Project list. The owner looked at it the
 REDcode keeps working as it does today after every stage. E1 and E2 are about two hours of this session's time, an estimate. The tests come on top.
 
 It is released with the REDcode version after 0.10.19, which has the new calls.
+
+### E3 as built (2026-12-20)
+
+- **The release workflow** has the choice **EDGEanim extension** (`npm run release:edgeanim-vscode`, with `:nexus` for the Nexus page too): the Marketplace, Open VSX and a GitHub release, tag `edgeanim-vscode-v<version>`, for Windows x64 as REDcode is. It stops when the REDcode that EDGEanim needs (`Needs` in `src/redcode.ts`) is not released yet.
+- **The Nexus page's** text, pictures and brand images are in `extensions/edgeanim/nexus`. `tools/nexus-words.mjs --edgeanim` checks the text; its README says which parts of the editor never go in a picture.
+- **The wiki page** is a draft on EDGEweb's branch `redcode-wiki-next`, for the release.
+- **EDGEkit** is asked to build it in, once it is released.
 
 ## Tests
 

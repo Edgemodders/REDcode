@@ -1,4 +1,4 @@
-# Builds one of this repo's four packages and, when asked, releases it. The same workflow as REDnode's
+# Builds one of this repo's packages and, when asked, releases it. The same workflow as REDnode's
 # release.yml, so every Edgemodders tool releases the same way.
 #
 #   What                 Folder                        Built                                  Tag
@@ -9,6 +9,9 @@
 #   EDGEanim             packs/edgeanim                the REDnode app's zip                  edgeanim-v<version>
 #                        (its version in pack.json, its notes in changelog.md, its Nexus page in its nexus/;
 #                        the zip is tools/release/pack-zip.mjs, a draft when not released)
+#   EDGEanim extension   extensions/edgeanim           .vsix (Windows x64) and the Nexus zip  edgeanim-vscode-v<version>
+#                        (EDGEanim for VS Code, over REDcode: released after the REDcode it needs, which the
+#                        run checks. Its Nexus page is 41800, in its nexus/; the pack above has none)
 #
 #   A REDcode release takes world-view with it: a world-view version with no release yet is published by
 #   the same run (npm and its own GitHub release), and a packages/world-view changed since its last
@@ -27,15 +30,16 @@
 #                                               if README.md's status line and badge do not say the
 #                                               version (tools/release/readme-check.mjs; the README's
 #                                               status is REDcode's, so the theme and the npm packages skip it)
-#   npm run release / release:theme / release:mcp / release:world-view / release:edgeanim
+#   npm run release / release:theme / release:mcp / release:world-view / release:edgeanim / release:edgeanim-vscode
 #                                               the same as ticking the box, from a terminal
-#   ... and "Update Nexus Mods" ticked          (npm run release:nexus; EDGEanim stays off Nexus, the
-#   (REDcode only)                              owner, 2026-12-17): also, after the
-#                                               GitHub release, uploads the Nexus zip to the page
-#                                               (nexus/nexus.json, 35421) as the main file's new
+#   ... and "Update Nexus Mods" ticked          (npm run release:nexus, release:edgeanim-vscode:nexus; the
+#   (REDcode and the EDGEanim extension)        in-game pack stays off Nexus, the owner, 2026-12-17): also,
+#                                               after the GitHub release, uploads the Nexus zip to the page
+#                                               (nexus/nexus.json, 35421, or
+#                                               extensions/edgeanim/nexus, 41800) as the main file's new
 #                                               version (the old one archived, Mod Manager Download
 #                                               off: an extension, not a game mod), adds its changelog
-#                                               and pushes nexus/description.bbcode
+#                                               and pushes its description.bbcode
 #                                               (the Nexus tool, from EDGErepo at the tag v1; NEXUS_KEY).
 #                                               It checks the page first and stops before building if
 #                                               the description changed on Nexus since the last pull
@@ -59,14 +63,14 @@ on:
       what:
         description: What to build
         type: choice
-        options: [REDcode, REDnode HUD theme, redcode-mcp, world-view, EDGEanim]
+        options: [REDcode, REDnode HUD theme, redcode-mcp, world-view, EDGEanim, EDGEanim extension]
         default: REDcode
       release:
         description: Make a release (publishes it and tags this commit). Only after every test has passed
         type: boolean
         default: false
       nexus:
-        description: Update Nexus Mods (REDcode only, with Make a release) - upload the zip, its changelog and the page's description
+        description: Update Nexus Mods (REDcode and the EDGEanim extension, with Make a release) - upload the zip, its changelog and the page's description
         type: boolean
         default: false
 
@@ -108,7 +112,14 @@ jobs:
             redcode-mcp)         dir=packages/redcode-mcp;         prefix=mcp-v;   kind=npm;       target="" ;;
             world-view)          dir=packages/world-view;          prefix=world-view-v; kind=npm;  target="" ;;
             EDGEanim)            dir=packs/edgeanim;               prefix=edgeanim-v; kind=pack;   target="" ;;
+            "EDGEanim extension") dir=extensions/edgeanim;         prefix=edgeanim-vscode-v; kind=extension; target="--target win32-x64" ;;
             *) echo "::error::Unknown package ${WHAT}"; exit 1 ;;
+          esac
+          # The packages with a Nexus page: the page's folder, and the zip that goes there.
+          case "${WHAT}" in
+            REDcode)              nexusdir=nexus;       nexuszip=REDcode ;;
+            "EDGEanim extension") nexusdir=${dir}/nexus; nexuszip=EDGEanim-for-VS-Code ;;
+            *)                    nexusdir="";          nexuszip="" ;;
           esac
           manifest=package.json
           if [ "${kind}" = "pack" ]; then manifest=pack.json; fi
@@ -119,9 +130,10 @@ jobs:
             echo "NAME=${name}"; echo "VERSION=${version}"; echo "TAG=${prefix}${version}"
             echo "VSIX=${GITHUB_WORKSPACE}/dist/${name}-${version}.vsix"
             echo "PACKZIP=${GITHUB_WORKSPACE}/dist/${name// /}-${version}.zip"
+            echo "NEXUSDIR=${nexusdir}"; echo "NEXUSZIP=dist/${nexuszip}-${version}-nexus.zip"
           } >> "$GITHUB_ENV"
-          if [ "${{ inputs.nexus }}" = "true" ] && [ "${WHAT}" != "REDcode" ]; then
-            echo "::error::Only REDcode has a Nexus page; untick Update Nexus Mods for ${WHAT}"
+          if [ "${{ inputs.nexus }}" = "true" ] && [ -z "${nexusdir}" ]; then
+            echo "::error::${WHAT} has no Nexus page; untick Update Nexus Mods"
             exit 1
           fi
           if [ "${{ inputs.release }}" = "true" ]; then
@@ -132,6 +144,14 @@ jobs:
             if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${prefix}${version}" --silent >/dev/null 2>&1; then
               echo "::error::${prefix}${version} is already released. Raise the version in ${dir}/package.json."
               exit 1
+            fi
+            # EDGEanim for VS Code works over REDcode: with the one it needs not out yet, it would only say so.
+            if [ "${WHAT}" = "EDGEanim extension" ]; then
+              needs=$(sed -n 's/^export const Needs = "\(.*\)";$/\1/p' extensions/edgeanim/src/redcode.ts)
+              if [ -z "${needs}" ] || ! gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v${needs}" --silent >/dev/null 2>&1; then
+                echo "::error::EDGEanim needs REDcode ${needs:-?}, which is not released. Release REDcode first."
+                exit 1
+              fi
             fi
           fi
 
@@ -149,7 +169,10 @@ jobs:
           if [ "${{ inputs.nexus }}" = "true" ]; then
             node tools/release-notes.mjs "${DIR}" "${VERSION}" --nexus --out "${RUNNER_TEMP}/nexus-notes.txt"
             # Nothing about a paid service on Nexus (the owner, 2026-12-17).
-            node tools/nexus-words.mjs nexus/description.bbcode "${RUNNER_TEMP}/nexus-notes.txt"
+            # EDGEanim's name is for its own page only.
+            named=""
+            if [ "${NEXUSDIR}" = "extensions/edgeanim/nexus" ]; then named="--edgeanim"; fi
+            node tools/nexus-words.mjs ${named} "${NEXUSDIR}/description.bbcode" "${RUNNER_TEMP}/nexus-notes.txt"
           fi
 
       # world-view goes with a REDcode release, so the package is never left behind what REDcode ships (the
@@ -188,12 +211,8 @@ jobs:
         env:
           NEXUS_KEY: ${{ secrets.NEXUS_KEY }}
         run: |
-          if [ "${KIND}" = "pack" ]; then
-            node tools/check-bbcode.mjs "${DIR}/nexus/description.bbcode"
-            node "$RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" check "${DIR}/nexus" --version "${VERSION}" --notes "${RUNNER_TEMP}/nexus-notes.txt"
-          else
-            node "$RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" check --version "${VERSION}" --notes "${RUNNER_TEMP}/nexus-notes.txt"
-          fi
+          node tools/check-bbcode.mjs "${NEXUSDIR}/description.bbcode"
+          node "$RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" check "${NEXUSDIR}" --version "${VERSION}" --notes "${RUNNER_TEMP}/nexus-notes.txt"
 
       - run: npm ci
 
@@ -214,8 +233,8 @@ jobs:
           "${GITHUB_WORKSPACE}/node_modules/.bin/vsce" package --no-dependencies ${TARGET} --out "${VSIX}"
 
       - name: Nexus zip
-        if: env.DIR == 'extensions/redcode'
-        run: node tools/nexus-zip.mjs
+        if: env.NEXUSDIR != ''
+        run: node tools/nexus-zip.mjs "${DIR}"
 
       - name: Build the npm package
         if: env.KIND == 'npm'
@@ -293,7 +312,8 @@ jobs:
           files=()
           latest="--latest=false"
           case "${WHAT}" in
-            REDcode)             files=("${VSIX}" "dist/REDcode-${VERSION}-nexus.zip"); latest="" ;;
+            REDcode)             files=("${VSIX}" "${NEXUSZIP}"); latest="" ;;
+            "EDGEanim extension") files=("${VSIX}" "${NEXUSZIP}"); title="EDGEanim for VS Code" ;;
             "REDnode HUD theme") files=("${VSIX}"); title="REDnode HUD" ;;
             world-view)          title="@edgemodders/world-view" ;;
             EDGEanim)            files=("${PACKZIP}") ;;
@@ -307,11 +327,7 @@ jobs:
         env:
           NEXUS_KEY: ${{ secrets.NEXUS_KEY }}
         run: |
-          if [ "${KIND}" = "pack" ]; then
-            node "$RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" release "${DIR}/nexus" --version "${VERSION}" --zip "${PACKZIP}" --notes "${RUNNER_TEMP}/nexus-notes.txt"
-          else
-            node "$RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" release --version "${VERSION}" --zip "dist/REDcode-${VERSION}-nexus.zip" --notes "${RUNNER_TEMP}/nexus-notes.txt"
-          fi
+          node "$RUNNER_TEMP/EDGErepo/tools/nexus/nexus.mjs" release "${NEXUSDIR}" --version "${VERSION}" --zip "${NEXUSZIP}" --notes "${RUNNER_TEMP}/nexus-notes.txt"
 
       # world-view with a REDcode release (see "world-view goes with REDcode"). Last, and tried even when a
       # step before it failed: a re-run of REDcode stops at its tag, and What world-view then does the same.

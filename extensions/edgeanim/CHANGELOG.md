@@ -4,6 +4,17 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 ## Unreleased
 
+The first release. Needs REDcode 0.10.20 or later.
+
+<!-- nexus
+New: An animation editor for Cyberpunk 2077 mods, from an icon of its own in VS Code
+New: Start from a figure standing still, a GLB of yours, or a copy of one of the game's 14,016 animation files
+New: Pose by clicking the body, on a timeline with layers, blends and Blender both ways
+New: Two people moving together, placed and held by hand, written for the game with a script to call
+New: A Desk for work in progress, your project's animations, and a Library shared by every EDGE tool
+Needs: REDcode 0.10.20 or later
+-->
+
 **New**
 - EDGEanim's own icon in the activity bar, over REDcode's animation editor.
 - **Create**: press New for a figure standing still, ready to pose and animate, for a man, a woman, a big man or V. Or describe a movement and press Make, which says its price first.

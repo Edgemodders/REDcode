@@ -1,5 +1,6 @@
 src/**
 scripts/**
+nexus/**
 esbuild.mjs
 tsconfig.json
 node_modules/**
