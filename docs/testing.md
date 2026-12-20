@@ -4075,6 +4075,7 @@ For [bodies](design/pair-mode.html#bodies-as-built-2026-12-18) and [the Action C
 | Run | Result |
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **B-1 to B-3 as expected, and B-4 as far as Make for Game** ("for a woman and a big man"); B-1's Look the owner's. Open: Pack and Install, and B-5 to B-7 in the game |
+| 2026-12-20, the owner, on the dev PC (19d72c1) | **B-1 to B-4 pass. B-5 fails:** the view went somewhere dark and came back, and the woman in front of V loaded her textures again. Measured in the running game: the camera went to the world's origin, under the city, as the game takes its place as the world's and the script gave it V's own; and its field of view was turned into the one across, which the game does not use. Both put right the same day, with a finer clock (in a long save it moved 32 times a second) and a later removal of the camera's object. Two readers followed the new script from the owner's own keys: within 0.22 cm and 0.18 degrees of the Action view. Retest: B-4 again with the new build, then B-5 to B-7 |
 
 ## Heads and marks in a pair (PM4)
 

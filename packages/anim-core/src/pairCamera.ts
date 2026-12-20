@@ -2,6 +2,9 @@
 // the mod's script. It is a camera on an empty object of the mod's own, put at V's feet as the pair starts: the view goes out
 // of V's eyes into it and back. What the game asks of it was found with a kick (docs/design/paired-animations.md, S1,
 // 2026-12-18): V's whole body has to be asked for while the view is outside, and every step is asked for at the start.
+// Measured in the game on 2026-12-20, after the first run filmed from under the city: the camera has no parent in its
+// object, so SetLocalPosition and SetLocalOrientation take places and turns of the world, not of the object; and a camera's
+// field of view is top to bottom, as the editor's is (V's 80 in the settings, side to side, reads 51).
 
 import type { Bridge } from "./game";
 import type { ActionCamera } from "./timeline";
@@ -25,9 +28,6 @@ export async function cameraObject(bridge: Bridge): Promise<unknown> {
   return doc;
 }
 
-/** The view's field of view is top to bottom, the game's is across a 16:9 picture. */
-export const gameFov = (topToBottom: number): number => (2 * Math.atan(Math.tan((topToBottom * Math.PI) / 360) * (16 / 9)) * 180) / Math.PI;
-
 const n = (v: number, by = 3) => v.toFixed(by);
 
 /** The script's part: the keys of each entry, and the camera that plays them. */
@@ -35,7 +35,7 @@ export function cameraScript(name: string, file: string, cameras: { entry: strin
   const keys = cameras.map(
     ({ entry, camera }) =>
       `    if Equals(entry, n"${entry}") {\n      this.m_glideIn = ${n(camera.glideIn, 2)};\n      this.m_glideOut = ${n(camera.glideOut, 2)};\n${camera.keys
-        .map((k) => `      this.CameraKey(${n(k.at, 2)}, new Vector4(${k.position.map((v) => n(v)).join(", ")}, 0.0), new Vector4(${k.target.map((v) => n(v)).join(", ")}, 0.0), ${n(k.fov === undefined ? 0 : gameFov(k.fov), 1)});\n`)
+        .map((k) => `      this.CameraKey(${n(k.at, 2)}, new Vector4(${k.position.map((v) => n(v)).join(", ")}, 0.0), new Vector4(${k.target.map((v) => n(v)).join(", ")}, 0.0), ${n(k.fov ?? 45, 1)});\n`)
         .join("")}    }\n`,
   );
   return {
@@ -61,8 +61,11 @@ public class ${name}PairCameraTick extends DelayCallback {
   private let m_glideIn: Float;
   private let m_glideOut: Float;
   private let m_run: Int32;
-  private let m_start: Float;
+  private let m_start: EngineTime;
+  private let m_last: Float;
   private let m_object: EntityID;
+  private let m_origin: Vector4;
+  private let m_facing: Quaternion;
   private let m_lens: ref<CameraComponent>;
   private let m_step: Int32;
 `,
@@ -79,37 +82,44 @@ ${keys.join("")}  }
     ArrayPush(this.m_at, at);
     ArrayPush(this.m_from, from);
     ArrayPush(this.m_to, to);
-    ArrayPush(this.m_fov, fov > 0.0 ? fov : GameInstance.GetCameraSystem(this.GetGameInstance()).GetActiveCameraFOV());
+    ArrayPush(this.m_fov, fov);
   }
 
-  private func Now() -> Float {
-    return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()));
+  // Since the start. Taken away before it becomes a Float: in a long save the game's clock is too large for one to keep the
+  // frames apart, and the camera would move in jerks.
+  private func Passed() -> Float {
+    return EngineTime.ToFloat(GameInstance.GetSimTime(this.GetGameInstance()) - this.m_start);
   }
 
   // Puts the camera's object at V's feet and asks for every step now: one asked for later, from inside a step, can be lost.
   private func StartCamera(entry: CName, player: ref<PlayerPuppet>) -> Void {
-    this.StopCamera();
+    this.RemoveCamera();
     this.CameraKeys(entry);
     let count: Int32 = ArraySize(this.m_at);
     if count == 0 {
       return;
     }
+    this.m_origin = player.GetWorldPosition();
+    this.m_facing = player.GetWorldOrientation();
     let spec: ref<DynamicEntitySpec> = new DynamicEntitySpec();
     spec.templatePath = r"${file.split("\\").join("\\\\")}";
-    spec.position = player.GetWorldPosition();
-    spec.orientation = player.GetWorldOrientation();
+    spec.position = this.m_origin;
+    spec.orientation = this.m_facing;
     spec.persistState = false;
     spec.persistSpawn = false;
     spec.alwaysSpawned = true;
     spec.spawnInView = true;
     spec.active = true;
     this.m_object = GameInstance.GetDynamicEntitySystem().CreateEntity(spec);
-    this.m_start = this.Now();
+    this.m_start = GameInstance.GetSimTime(this.GetGameInstance());
+    this.m_last = -1.0;
     let end: Float = this.m_at[count - 1] + this.m_glideOut + 0.1;
-    let steps: Int32 = CeilF(end * 90.0);
+    // More steps than the game draws frames; of those in one frame only the first does anything. Fewer in a long move.
+    let rate: Float = end > 15.0 ? 120.0 : 240.0;
+    let steps: Int32 = CeilF(end * rate);
     let i: Int32 = 1;
     while i <= steps {
-      this.AskCamera(Cast<Float>(i) / 90.0, false);
+      this.AskCamera(Cast<Float>(i) / rate, false);
       i += 1;
     }
     this.AskCamera(end + 0.4, true);
@@ -129,7 +139,10 @@ ${keys.join("")}  }
       return;
     }
     if last {
-      this.StopCamera();
+      this.RemoveCamera();
+      return;
+    }
+    if this.m_step == 4 {
       return;
     }
     if !IsDefined(this.m_lens) {
@@ -142,7 +155,11 @@ ${keys.join("")}  }
         return;
       }
     }
-    let t: Float = this.Now() - this.m_start;
+    let t: Float = this.Passed();
+    if t == this.m_last {
+      return;
+    }
+    this.m_last = t;
     let count: Int32 = ArraySize(this.m_at);
     let first: Float = this.m_at[0];
     let end: Float = this.m_at[count - 1];
@@ -151,7 +168,7 @@ ${keys.join("")}  }
       // Once in its place, so the view does not start from somewhere else.
       this.m_step = 1;
     } else {
-      if this.m_step == 1 && t >= first - this.m_glideIn {
+      if this.m_step == 1 && t >= first - this.m_glideIn && t < end + 0.1 {
         player.QueueEvent(new ActivateTPPRepresentationEvent());
         this.m_lens.Activate(MaxF(first - t, MinF(this.m_glideIn, 0.1)), false);
         this.m_step = 2;
@@ -168,7 +185,8 @@ ${keys.join("")}  }
     }
   }
 
-  // Between two keys the camera goes from one to the next, slowly out of the one and into the other.
+  // Between two keys the camera goes from one to the next, slowly out of the one and into the other. The keys are from V's
+  // feet, as V stood and faced at the start; the camera is placed in the world.
   private func PlaceCamera(t: Float) -> Void {
     let count: Int32 = ArraySize(this.m_at);
     let b: Int32 = 0;
@@ -181,15 +199,16 @@ ${keys.join("")}  }
     u = u * u * (3.0 - 2.0 * u);
     let from: Vector4 = this.m_from[a] + (this.m_from[b] - this.m_from[a]) * u;
     let to: Vector4 = this.m_to[a] + (this.m_to[b] - this.m_to[a]) * u;
-    this.m_lens.SetLocalPosition(from);
-    this.m_lens.SetLocalOrientation(Quaternion.BuildFromDirectionVector(to - from, new Vector4(0.0, 0.0, 1.0, 0.0)));
+    this.m_lens.SetLocalPosition(this.m_origin + Quaternion.Transform(this.m_facing, from));
+    this.m_lens.SetLocalOrientation(Quaternion.BuildFromDirectionVector(Quaternion.Transform(this.m_facing, to - from), new Vector4(0.0, 0.0, 1.0, 0.0)));
     this.m_lens.SetFOV(this.m_fov[a] + (this.m_fov[b] - this.m_fov[a]) * u);
   }
 
-  // The view back in V's eyes and the camera's object gone, whatever it was doing. Call it to end the Action Camera early.
+  // The view back in V's eyes, whatever it was doing. Call it to end the Action Camera early. The camera's object stays until
+  // the last step, so it does not go while the view may still be leaving it.
   public func StopCamera() -> Void {
     let player: ref<PlayerPuppet> = GetPlayer(this.GetGameInstance());
-    if IsDefined(this.m_lens) && this.m_step >= 2 {
+    if IsDefined(this.m_lens) && (this.m_step == 2 || this.m_step == 3) {
       if this.m_step == 2 {
         this.m_lens.Deactivate(0.0, false);
       }
@@ -197,6 +216,11 @@ ${keys.join("")}  }
         player.QueueEvent(new DeactivateTPPRepresentationEvent());
       }
     }
+    this.m_step = 4;
+  }
+
+  private func RemoveCamera() -> Void {
+    this.StopCamera();
     if GameInstance.GetDynamicEntitySystem().IsManaged(this.m_object) {
       GameInstance.GetDynamicEntitySystem().DeleteEntity(this.m_object);
     }

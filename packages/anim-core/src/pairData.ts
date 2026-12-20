@@ -53,7 +53,7 @@ export interface PairRecord {
   madeBy?: string;
   made?: string;
   /** Made for the game (pairGame.ts): when, and with which place, so a change since shows. No time: changed, as carried over. */
-  game?: { made: string; place: PairPlace; holds?: PairHold[]; endAsBegan?: number; marks?: PairMark[]; /** V's Action Camera as it was then. */ camera?: ActionCamera };
+  game?: { made: string; /** PairScript of the REDcode that made it. */ script?: number; place: PairPlace; holds?: PairHold[]; endAsBegan?: number; marks?: PairMark[]; /** V's Action Camera as it was then. */ camera?: ActionCamera };
 }
 
 /** An arm's length in front, face to face. */

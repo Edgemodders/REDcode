@@ -102,10 +102,15 @@ const cameraPath = (at: { folder: string }) => `${at.folder}${BS}camera.ent`;
 /** A clip's Action Camera. One keyed and applied by REDcode 0.10.19 is in its steps only. */
 const cameraOf = (c: MadeClip) => c.actionCamera ?? actionCameraOf((Array.isArray(c.edits) ? c.edits : []) as { step: string }[]);
 
+/** The version of what Make for Game writes. Raise it when a pair made before has to be made again. */
+export const PairScript = 2;
+
 /** Whether a pair's files for the game are older than the pair: its place, holds, end or marks, or one of its clips. */
 export function pairGameChanged(pair: FoundPair): boolean {
   const g = pair.game;
   if (!g) return false;
+  // Written by an older REDcode, whose script had faults since put right: Make for Game writes it again.
+  if (g.script !== PairScript) return true;
   const shape = (x: Pick<PairRecord, "place" | "holds" | "endAsBegan" | "marks">) => JSON.stringify([x.place, x.holds ?? [], x.endAsBegan ?? 0, x.marks ?? []]);
   return !g.made || shape(g) !== shape(pair) || pair.clips.some((c) => !!c && changedAt(c) > g.made);
 }
@@ -232,7 +237,7 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
 
   // 3. The pair says what was made, so the list and the scripts can be made from the pairs alone.
   // The pair as it is now: its place or a mark may have been changed in a tab while this ran, and then it shows as changed.
-  savePair(project, { ...(pairsOf(project).find((p) => p.id === pair.id) ?? pair), game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}), ...(camera?.keys.length ? { camera } : {}) } });
+  savePair(project, { ...(pairsOf(project).find((p) => p.id === pair.id) ?? pair), game: { made: now, script: PairScript, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}), ...(camera?.keys.length ? { camera } : {}) } });
   const l = await writePairList(bridge, project, pair.name);
   return { files: [...written, ...l.files], script: l.script!, notes };
 }
