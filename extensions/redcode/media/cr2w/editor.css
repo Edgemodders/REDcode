@@ -447,11 +447,15 @@ input[type="checkbox"]:disabled { cursor: default; }
 
 /* The Animation Timeline under the animation view (docs/design/animation-timeline.md, TL2 to TL4): the lanes in
    EDGEwave's mix look (EDGEwave 0.3.0, media/editor.css: .lanes, .lanechecks), a grip above them for their height. */
-.animtimeline { flex: none; display: flex; flex-direction: column; min-height: 0; }
+.animtimeline { flex: none; display: flex; flex-direction: column; min-height: 0; position: relative; }
 .animtimeline[hidden] { display: none; }
 .animtimeline .tlgrip { flex: none; height: 6px; cursor: row-resize; position: relative; touch-action: none; }
 .animtimeline .tlgrip::before { content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 1px; background: var(--line); }
 .animtimeline .tlbar { flex-wrap: wrap; gap: 4px; padding: 3px 8px; border-bottom: 0; }
+.animtimeline > .tlbar:not(.tlform) { padding-right: 66px; }
+.animtimeline .tlfold { position: absolute; right: 8px; top: 11px; min-width: 50px; }
+.animtimeline.folded .tlgrip, .animtimeline.folded .tlform, .animtimeline.folded .tlfound, .animtimeline.folded .tllanes, .animtimeline.folded .tlstatus:not(.tlerror), .animtimeline.folded .tlbar > :not(.tlkeep) { display: none; }
+.animtimeline.folded .tlfold { top: 5px; }
 .animtimeline .tlbar .label { color: var(--accent); margin-right: 4px; }
 .animtimeline .tlbar .trackname { color: var(--accent); margin: 0 6px 0 2px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .animtimeline .tlbar input { background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 1px 4px; font: inherit; font-size: 12px; }
