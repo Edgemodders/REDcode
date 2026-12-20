@@ -96,11 +96,8 @@ export async function closeTabsOn(file: string): Promise<boolean> {
   return vscode.window.tabGroups.close(tabs);
 }
 
-/** A name not yet taken by a made clip in the project: name, name_2, name_3… */
-function freeName(project: anim.Project, name: string): string {
-  if (!anim.recordOf(project, name)) return name;
-  for (let i = 2; ; i++) if (!anim.recordOf(project, `${name}_${i}`)) return `${name}_${i}`;
-}
+/** A name not yet taken by a made clip in the project: name, name_2, name_3…, or with an end name_v, name_v_2… */
+const freeName = (project: anim.Project, name: string, end = "") => anim.freeName(name, (n) => !!anim.recordOf(project, n), end);
 
 /**
  * Makes a clip. For a new clip whose name is taken, the modder is asked: make it again (a new take, keeping its
@@ -125,17 +122,12 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
   let overwriteEdited = false;
   if (!req.replace) {
     const asked = req.name?.trim();
-    name = anim.slug(
-      asked ||
-        (req.action === "generate"
-          ? anim.clipNameFor(req.prompt ?? "")
-          : req.action === "game"
-            ? `${(req.pieces?.[0]?.clip ?? "clip").slice(0, 40)}${rig.madeOn ? "_v" : ""}`
-            : path.basename(file ?? "clip").replace(/\.(anims\.)?glb$/i, "")),
-    );
-    const old = anim.recordOf(project, name);
-    if (old && !asked) name = freeName(project, name);
-    else if (old) {
+    if (asked) name = anim.slug(asked);
+    else if (req.action === "generate") name = freeName(project, anim.clipNameFor(req.prompt ?? ""));
+    else if (req.action === "game") name = freeName(project, req.pieces?.[0]?.clip ?? "clip", rig.madeOn ? "v" : "");
+    else name = freeName(project, path.basename(file ?? "clip").replace(/\.(anims\.)?glb$/i, ""));
+    const old = asked ? anim.recordOf(project, name) : undefined;
+    if (old) {
       const edited = anim.hasEdits(old);
       const pick = await vscode.window.showWarningMessage(
         edited ? `${name} has edits made in EDGEfab. Making it again loses them.` : `The project already has a clip named ${name}.`,

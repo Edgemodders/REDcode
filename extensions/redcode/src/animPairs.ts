@@ -4,7 +4,7 @@
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { addClip, asBridge, bodiesOf, bodyOfClip, bodySourceChanged, changesBody, checkSteps, clipAsShown, clipForBody, holdProblem, isPlayerRig, madeClips, makeBodiesForGame, newPair, otherBodies, pairOf, pairOnBody, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, stepsDiffer, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairMark, type PairPlace } from "../../../packages/anim-core/src/index";
+import { addClip, asBridge, bodiesOf, bodyOfClip, bodySourceChanged, changesBody, checkSteps, clipAsShown, clipForBody, freeName, holdProblem, isPlayerRig, madeClips, makeBodiesForGame, newPair, otherBodies, pairGameChanged, pairOf, pairOnBody, projectAt, recordOf, removePair, removePairForGame, rigFor, Rigs, savePair, slug, standingGlb, stepsDiffer, swapLead, type EditStep, type FoundPair, type MadeClip, type PairHold, type PairMark, type PairPlace } from "../../../packages/anim-core/src/index";
 import type { MakeDeps } from "./animMake";
 import type { AnimationState } from "./cr2wEditor";
 import { ProjectFolders } from "./project";
@@ -102,27 +102,28 @@ export function animPairs(host: PairHost): PairApi {
   };
   const tell = (pair: FoundPair) => pair.clips.forEach((c) => c && host.changed(fileOf(c)));
   const gameOf = (pair: FoundPair): "current" | "changed" | undefined =>
-    !pair.game ? undefined : JSON.stringify([pair.game.place, pair.game.holds ?? [], pair.game.endAsBegan ?? 0, pair.game.marks ?? []]) !== JSON.stringify([pair.place, pair.holds ?? [], pair.endAsBegan ?? 0, pair.marks ?? []]) || pair.clips.some((c) => (c?.edited ?? c?.made ?? "") > pair.game!.made) ? "changed" : "current";
+    !pair.game ? undefined : pairGameChanged(pair) ? "changed" : "current";
   const projectOfPair = (pair: FoundPair) => project(pair.file);
   const infoOf = (pair: FoundPair, me: 0 | 1): PairInfo => {
     const p = projectOfPair(pair);
     const family = bodiesOf(p, pair);
     const games = family.map(gameOf);
-    const labelOf = (x: FoundPair) => rigFor(x.clips[changesBody(x)]?.anim.rig ?? x.people[changesBody(x)].rig)?.label ?? "Another body";
-    const other = pair.clips[changesBody(pair)];
+    const changes = (x: FoundPair) => changesBody(x, family);
+    const labelOf = (x: FoundPair) => rigFor(x.clips[changes(x)]?.anim.rig ?? x.people[changes(x)].rig)?.label ?? "Another body";
+    const other = pair.clips[changes(pair)];
     const behind = other && bodySourceChanged(p, other);
     const game = games.some(Boolean) ? (games.every((g) => g === "current") ? ("current" as const) : ("changed" as const)) : undefined;
     return {
       ...shapeOf(pair, me),
       ...(game ? { game } : {}),
-      bodies: family.map((x) => ({ id: x.id, label: labelOf(x), clip: x.clips[changesBody(x)]?.name ?? x.people[changesBody(x)].clip })),
-      changes: changesBody(pair),
+      bodies: family.map((x) => ({ id: x.id, label: labelOf(x), clip: x.clips[changes(x)]?.name ?? x.people[changes(x)].clip })),
+      changes: changes(pair),
       more: missing(family).length > 0,
       ...(behind ? { behind: behind.name } : {}),
       ...(fresh.has(pair.id) ? { refit: true } : {}),
     };
   };
-  const missing = (family: FoundPair[]) => otherBodies().filter((r) => !family.some((x) => bodyOfClip(x.clips[changesBody(x)] ?? { anim: { rig: "" } })?.id === r.id));
+  const missing = (family: FoundPair[]) => otherBodies().filter((r) => !family.some((x) => bodyOfClip(x.clips[changesBody(x, family)] ?? { anim: { rig: "" } })?.id === r.id));
   const shapeOf = (pair: FoundPair, me: 0 | 1) => ({
     id: pair.id,
     name: pair.name,
@@ -163,8 +164,7 @@ export function animPairs(host: PairHost): PairApi {
       let other = pick.clip;
       if (!other) {
         const rig = pick.rig!;
-        let base = slug(`${m.name}_partner`);
-        for (let n = 2; recordOf(p, base); n++) base = slug(`${m.name}_partner_${n}`);
+        const base = freeName(m.name, (n) => !!recordOf(p, n), "partner");
         const typed = await vscode.window.showInputBox({
           title: `The second person's clip: ${rig.label}`,
           prompt: "Its name in the project (lowercase letters, digits and _)",
@@ -230,14 +230,14 @@ export function animPairs(host: PairHost): PairApi {
     body: async (file, id) => {
       const { pair, person, clip } = mine(file);
       const p = project(file);
-      const show = async (to: FoundPair) => {
+      const show = async (to: FoundPair, family: FoundPair[]) => {
         const me = to.clips.findIndex((c) => c?.id === clip.id);
         if (me >= 0) {
           shown.set(clip.id, to.id);
           return infoOf(to, me as 0 | 1);
         }
         // The clip open here is the one that changes: the other body's clip has a view of its own.
-        const c = to.clips[changesBody(to)];
+        const c = to.clips[changesBody(to, family)];
         if (c) await host.open(fileOf(c), c.name);
         return infoOf(pair, person);
       };
@@ -245,9 +245,11 @@ export function animPairs(host: PairHost): PairApi {
       if (id) {
         const to = family.find((x) => x.id === id);
         if (!to) throw new Error("That body is not there any more");
-        return show(to);
+        return show(to, family);
       }
-      const from = family[0].clips[changesBody(family[0])];
+      const at = changesBody(family[0], family);
+      if (family[0].clips[at]) host.settle(fileOf(family[0].clips[at]!));
+      const from = bodiesOf(p, pair)[0]?.clips[at];
       if (from && stepsDiffer(from.draft, from.edits, from.anim.seconds)) throw new Error(`${from.name} has changes not applied yet: open it and press Apply first, so the other body moves the same`);
       const pick = await vscode.window.showQuickPick(
         missing(family).map((rig) => ({ label: rig.label, rig })),
@@ -258,15 +260,24 @@ export function animPairs(host: PairHost): PairApi {
       host.deps.log.appendLine(`Pair: ${made.pair.name}, ${family[0].name} with ${pick.label}`);
       host.deps.refresh();
       fresh.add(made.pair.id);
-      return show(made.pair);
+      return show(made.pair, bodiesOf(p, made.pair));
     },
     match: async (file) => {
       const { pair, person } = mine(file);
       const p = project(file);
-      const c = pair.clips[changesBody(pair)];
+      const was = pair.clips[changesBody(pair, bodiesOf(p, pair))];
+      // A change on its way into its record is written first, so the check below sees it.
+      if (was) host.settle(fileOf(was));
+      const c = was && madeClips(p).find((x) => x.id === was.id);
       const from = c && bodySourceChanged(p, c);
       const rig = c && bodyOfClip(c);
       if (!c || !from || !rig) throw new Error("This clip is up to date already");
+      if (stepsDiffer(c.draft, c.edits, c.anim.seconds)) throw new Error(`${c.name} has changes not applied yet: Apply or Revert them first`);
+      // The clip is made again from the other one, with its own steps on top. What Blender did is no step.
+      if (c.reshaped) {
+        const go = await vscode.window.showWarningMessage(`${c.name} was changed in Blender. Match makes it again from ${from.name}, and what you did in Blender is lost.`, { modal: true, detail: "Changes you applied to it in REDcode since then are kept." }, "Match");
+        if (go !== "Match") return infoOf(pair, person);
+      }
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Bringing ${c.name} up to date with ${from.name}` }, () => clipForBody(asBridge(host.deps.bridge()), p, from, rig, c.name, { cacheDir: host.deps.cacheDir }));
       host.deps.refresh();
       await host.reload(fileOf(c));
@@ -289,7 +300,7 @@ export function animPairs(host: PairHost): PairApi {
       host.deps.refresh();
       const script = path.join(p.dir, r.script);
       const say = r.notes.length ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
-      const who = family.map((x) => rigFor(x.clips[changesBody(x)]!.anim.rig)!.label.replace(" (average)", "").toLowerCase());
+      const who = family.map((x) => rigFor(x.clips[changesBody(x, family)]!.anim.rig)!.label.replace(" (average)", "").toLowerCase());
       void say(`Made ${family[0].name} for the game${who.length > 1 ? `, for a ${who.join(" and a ")}` : ""}, with a script that plays it (it needs Codeware). ${r.notes.join(" ")}`.trim(), "Pack and Install", "Open Script").then(async (go) => {
         if (go === "Pack and Install") await vscode.commands.executeCommand("redcode.packAndInstall");
         else if (go === "Open Script") await vscode.window.showTextDocument(vscode.Uri.file(script));

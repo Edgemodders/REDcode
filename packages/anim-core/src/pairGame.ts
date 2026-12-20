@@ -10,13 +10,14 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { applyControlRig } from "./controls";
 import { framesOf, writeFrames } from "./edit";
-import { controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
+import { changedAt, controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { readGlb } from "./glb";
-import { bodiesOf, pairsOf, savePair, type FoundPair } from "./pair";
+import { bodiesOf, leadOf, pairsOf, savePair, type FoundPair } from "./pair";
 import { cameraObject, cameraScript } from "./pairCamera";
-import { inversePlace, type PairPlace } from "./pairData";
+import { inversePlace, type PairPlace, type PairRecord } from "./pairData";
 import { bakeHolds, endAsBegan } from "./pairHold";
 import { copyFrames, qconj, qmul, skeletonOf, sub, len, worldAt, type Frames } from "./pose";
+import { actionCameraOf } from "./timeline";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const BS = "\\";
@@ -98,6 +99,17 @@ export function pairGamePaths(project: Project): { folder: string; list: string;
 
 const cameraPath = (at: { folder: string }) => `${at.folder}${BS}camera.ent`;
 
+/** A clip's Action Camera. One keyed and applied by REDcode 0.10.19 is in its steps only. */
+const cameraOf = (c: MadeClip) => c.actionCamera ?? actionCameraOf((Array.isArray(c.edits) ? c.edits : []) as { step: string }[]);
+
+/** Whether a pair's files for the game are older than the pair: its place, holds, end or marks, or one of its clips. */
+export function pairGameChanged(pair: FoundPair): boolean {
+  const g = pair.game;
+  if (!g) return false;
+  const shape = (x: Pick<PairRecord, "place" | "holds" | "endAsBegan" | "marks">) => JSON.stringify([x.place, x.holds ?? [], x.endAsBegan ?? 0, x.marks ?? []]);
+  return !g.made || shape(g) !== shape(pair) || pair.clips.some((c) => !!c && changedAt(c) > g.made);
+}
+
 /** Why a pair cannot be made for the game as it is, in plain words, or undefined. */
 export function pairGameProblem(pair: FoundPair): string | undefined {
   const [a, b] = pair.clips;
@@ -113,6 +125,8 @@ export function pairGameProblem(pair: FoundPair): string | undefined {
  * The clips go in as applied. Everything is checked before the list names it.
  */
 export async function makePairForGame(bridge: Bridge, project: Project, pair: FoundPair, options: { cacheDir: string }): Promise<PairGameReport> {
+  // From here on a change to the pair or a clip is newer than what is made.
+  const now = new Date().toISOString();
   const problem = pairGameProblem(pair);
   if (problem) throw new Error(`${pair.name} cannot be made for the game: ${problem}`);
   const clips = pair.clips as [MadeClip, MadeClip];
@@ -144,7 +158,8 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   const apart = Math.abs(v.anim.seconds - other.anim.seconds);
   if (apart > 0.5) notes.push(`The two clips differ by ${apart.toFixed(1)} s, so one person is let go before the other.`);
 
-  if (!v.actionCamera && other.actionCamera) notes.push(`${other.name} has an Action Camera, but the game plays V's: key it in ${v.name} instead.`);
+  const camera = cameraOf(v);
+  if (!camera && cameraOf(other)) notes.push(`${other.name} has an Action Camera, but the game plays V's: key it in ${v.name} instead.`);
 
   const at = pairGamePaths(project);
   const folder = `${at.folder}${BS}${pair.name}`;
@@ -216,8 +231,8 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   }
 
   // 3. The pair says what was made, so the list and the scripts can be made from the pairs alone.
-  const now = new Date().toISOString();
-  savePair(project, { ...pair, game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}), ...(v.actionCamera?.keys.length ? { camera: v.actionCamera } : {}) } });
+  // The pair as it is now: its place or a mark may have been changed in a tab while this ran, and then it shows as changed.
+  savePair(project, { ...(pairsOf(project).find((p) => p.id === pair.id) ?? pair), game: { made: now, place: pair.place, ...(holds.length ? { holds } : {}), ...(pair.endAsBegan ? { endAsBegan: pair.endAsBegan } : {}), ...(pair.marks?.length ? { marks: pair.marks } : {}), ...(camera?.keys.length ? { camera } : {}) } });
   const l = await writePairList(bridge, project, pair.name);
   return { files: [...written, ...l.files], script: l.script!, notes };
 }
@@ -311,7 +326,7 @@ async function writePairList(bridge: Bridge, project: Project, latest?: string):
 function familiesOf(pairs: FoundPair[]): { name: string; pairs: FoundPair[] }[] {
   const out = new Map<string, { name: string; pairs: FoundPair[] }>();
   for (const p of pairs) {
-    const first = pairs.find((x) => x.id === p.of) ?? p;
+    const first = leadOf(pairs, p);
     const f = out.get(first.id) ?? { name: first.name, pairs: [] };
     // The pair the others were made from comes first.
     if (p === first) f.pairs.unshift(p);
@@ -493,6 +508,7 @@ function trialScript(project: Project, pair: string): string {
   const at = pairGamePaths(project);
   const cls = `${at.name}PairSystem`;
   return `// A trial key for the pairs of ${project.name}, made by REDcode's Make for Game: look at someone within 4 m and press / (slash).
+// Each Make for Game writes it again, so to change the key, copy it to a file of your own and delete this one.
 // Delete this file before you share the mod; REDcode does not make it again once it is gone.
 module ${at.name}.PairsTry
 import ${at.name}.Pairs.*

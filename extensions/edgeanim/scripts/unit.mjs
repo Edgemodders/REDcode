@@ -48,6 +48,39 @@ try {
   const linked = p.contributes.viewsWelcome.flatMap((w) => [...w.contents.matchAll(/command:([\w.]+)/g)].map((m) => m[1]));
   check([...used, ...linked].filter((c) => c.startsWith("edgeanim.")).every((c) => own.has(c)), "every button has its command");
 
+  // Into a project and to the Library, with files that stand in for the real ones.
+  process.env.EDGEANIM_HOME = path.join(dir, "home");
+  const work = createRequire(import.meta.url)("../dist/work.js");
+  const onDesk = (name, more = {}) => {
+    const p = work.desk();
+    for (const root of [p.archiveDir, p.rawDir]) fs.mkdirSync(path.join(root, "desk", "anims", name), { recursive: true });
+    fs.writeFileSync(path.join(p.archiveDir, "desk", "anims", name, `${name}.anims`), "");
+    fs.writeFileSync(path.join(p.rawDir, "desk", "anims", name, `${name}.glb`), "");
+    fs.writeFileSync(path.join(p.rawDir, "desk", "anims", name, `${name}.edgefab.json`), JSON.stringify({ kind: "anim", id: `desk-${name}`, name, anim: { rig: Rigs.man_base.rig, seconds: 2, fps: 30, rootMotion: false, loop: false, name }, made: "2026-12-01T00:00:00Z", ...more }));
+  };
+  onDesk("hello", { edits: [{ step: "anim", track: 0, start: 0, clip: { made: "nod" } }] });
+  onDesk("nod", { draft: [{ step: "layer", source: { made: "lean" } }] });
+  onDesk("lean");
+  const mod = path.join(dir, "mod");
+  fs.mkdirSync(mod);
+  fs.writeFileSync(path.join(mod, "Mod.cpmodproj"), "");
+  const went = work.carry(work.desk(), "desk-hello", mod, false);
+  check(went.names.join() === "hello,nod,lean" && clipRows(mod).length === 3, `the animations its timeline plays go with it (${went.names.join(", ")})`);
+  check(work.clashes(work.desk(), "desk-hello", mod).map((c) => c.name).join() === "hello,nod,lean", "and Replace names them all");
+  const lib = work.forLibrary(work.desk(), "desk-hello");
+  const item = path.join(dir, "hello.anim.asset");
+  fs.cpSync(lib.archiveDir, path.join(item, "source", "archive", ...lib.rel.split("/")), { recursive: true });
+  fs.cpSync(lib.rawDir, path.join(item, "source", "raw", ...lib.rel.split("/")), { recursive: true });
+  const have = work.libraryToDesk(item);
+  for (const n of ["hello", "nod"]) for (const f of work.partsOf(work.desk(), `desk-${n}`)) fs.rmSync(f, { recursive: true });
+  const back = work.libraryToDesk(item);
+  check(lib.needs.join() === "nod" && have.already && !have.needs.length && !back.already && back.needs.join() === "nod", "a Library item is one animation: the one it plays that is missing is named");
+  const long = "stand__2h_on_sides__01__to__stand__rh_phone__01__turn0";
+  const a = work.freeName(work.desk(), long);
+  onDesk(a);
+  const b = work.freeName(work.desk(), long);
+  check(a.length === 40 && b !== a && b.length <= 40 && b.endsWith("_2"), `two copies of a game clip with a long name (${a}, ${b})`);
+
   const paths = ["base\\animations\\ui\\male\\a.anims", "base\\animations\\ui\\male\\b.anims", "base\\animations\\npc\\melee\\fists.anims", "ep1\\x\\y\\z.anims"];
   const tree = treeOf(paths);
   check(tree.count === 4 && tree.folders.map((f) => f.label).join() === "base\\animations,ep1\\x\\y" && tree.folders[0].folders.map((f) => `${f.label} ${f.count}`).join() === "npc\\melee 1,ui\\male 2", "the game's files by folder, a folder with only a folder in it drawn as one");

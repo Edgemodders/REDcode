@@ -85,6 +85,43 @@ try {
   const now = clip("throw_big");
   check(Math.abs(now.anim.seconds - 1.5) < 0.04 && now.id === before && (now.edits?.length ?? 0) === own && !core.bodySourceChanged(project, now), `matched: ${now.anim.seconds} s, the same clip, its ${own} change(s) kept`);
 
+  // Matched with steps of its own waiting, or failing half way: nothing of it is lost.
+  core.saveDraft(project, "throw_big", [...(now.edits ?? []), { step: "trim", to: 1 }]);
+  const match = () => core.clipForBody(bridge, project, clip("throw_man"), core.Rigs.man_big, "throw_big", { cacheDir }).then(() => "", (e) => e.message);
+  const refused = await match();
+  check(/throw_big has changes not applied yet/.test(refused) && clip("throw_big").draft?.length > 0, `refused while changes wait (${refused})`);
+  core.saveDraft(project, "throw_big", null);
+  const recordOf = () => JSON.parse(fs.readFileSync(clip("throw_big").record, "utf8"));
+  const whole = recordOf();
+  fs.writeFileSync(clip("throw_big").record, JSON.stringify({ ...whole, edits: [{ step: "layer", source: { made: "gone" }, group: "upperBody" }] }));
+  const kept = JSON.stringify(recordOf());
+  const motion = fs.readFileSync(clip("throw_big").glb);
+  const lost = await match();
+  check(/made clip gone is not in/.test(lost) && JSON.stringify(recordOf()) === kept && motion.equals(fs.readFileSync(clip("throw_big").glb)) && fs.existsSync(path.join(project.archiveDir, ...now.set.split("\\"))), `a step that cannot be done again leaves it as it was (${lost})`);
+  fs.writeFileSync(clip("throw_big").record, JSON.stringify(whole, null, 2));
+
+  // Every rebuild is a change, also one that leaves no steps, as an Undo or a save from Blender does.
+  await match();
+  await core.editClip(bridge, project, "throw_man", [], { cacheDir });
+  check(core.bodySourceChanged(project, clip("throw_big"))?.name === "throw_man" && !clip("throw_man").edited, "the first one put back as made: the big man's is behind");
+  await match();
+  check(!core.bodySourceChanged(project, clip("throw_big")), "and matched again");
+  await core.rebaseClip(bridge, project, "throw_man", fs.readFileSync(clip("throw_man").glb), { cacheDir });
+  check(core.bodySourceChanged(project, clip("throw_big"))?.name === "throw_man" && !!clip("throw_man").reshaped, "a save from Blender on a clip with no steps: behind too");
+  await match();
+
+  // Swap Lead on the pair shown, then another body: their clip, not V's.
+  {
+    const fam = core.ensureProject(path.join(dir, "swapped"), "Swapped");
+    const copy = core.together(project, clip("throw_v"));
+    for (const c of copy.clips.filter((c) => c.name !== "throw_big")) core.copyClip(project, c, fam);
+    for (const p of copy.pairs.filter((p) => p.name !== "throw_big")) core.copyPair(project, p, fam);
+    const shown = core.pairsOf(fam).find((p) => p.name === "throw_woman");
+    const turned = core.savePair(fam, { ...core.swapLead(shown), file: shown.file });
+    const r = (await core.pairOnBody(bridge, fam, turned, core.Rigs.man_big, { cacheDir })).pair;
+    check(r.clips[0].source.clip === "throw_man" && r.clips[0].name === "throw_big" && r.clips[1].name === "throw_v", `with the lead swapped, the big man still gets ${r.clips[0].source.clip}'s motion`);
+  }
+
   // 4. For the game: one name, the entry by the person's build.
   const g = await core.makeBodiesForGame(bridge, project, core.pairsOf(project).find((p) => p.name === "throw_big"), { cacheDir });
   const json = async (p) => JSON.parse((await client.request("cr2w.fileToJson", { file: path.join(project.archiveDir, ...p.split("\\")) })).json).Data.RootChunk;

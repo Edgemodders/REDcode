@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, changedAt, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, orAsBefore, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimationState, AnimMaker } from "./cr2wEditor";
 import { animPairs } from "./animPairs";
@@ -248,12 +248,17 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const history = new Map<string, { steps: EditStep[]; base?: string }[]>();
   /** What each Undo took away, newest last, for Redo; a new Apply or a Blender save clears it. */
   const future = new Map<string, { steps: EditStep[]; base?: string }[]>();
-  /** A copy of a clip's starting point, for an Undo or Redo that crosses a Blender save, in REDcode's cache (not the project). */
-  const keepBase = (m: { id: string; name: string; glb: string }) => {
+  /**
+   * A copy of a clip's starting point, as it is now or in `from`, for an Undo or Redo that crosses a Blender save: in
+   * REDcode's cache (not the project), each under a name of its own.
+   */
+  const keepBase = (m: { id: string; name: string; glb: string }, from?: string) => {
     const dir = path.join(host.deps.cacheDir, "anim-edit", m.id.replace(/[^\w.-]+/g, "_"));
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `${m.name}.${Date.now()}.base.glb`);
-    fs.copyFileSync(path.join(path.dirname(m.glb), `${m.name}.base.glb`), file);
+    // With no steps, as right after a Blender save, the clip itself is its starting point and there is no .base.glb.
+    const base = path.join(path.dirname(m.glb), `${m.name}.base.glb`);
+    fs.copyFileSync(from ?? (fs.existsSync(base) ? base : m.glb), file);
     return file;
   };
   /** Moves one state from one list to the other: the clip as it is now goes onto `to`, and `from`'s last is put back. */
@@ -267,8 +272,17 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     if (list.length > 30) list.shift();
     to.set(m.id, list);
     // Across a Blender save the starting point changes too: it goes back first, then its steps.
-    if (last.base) fs.copyFileSync(last.base, path.join(path.dirname(m.glb), `${m.name}.base.glb`));
-    return applySteps(file, last.steps, false);
+    try {
+      return await orAsBefore(projectAt(projectOf(file)!), m.name, m.set, () => {
+        if (last.base) fs.copyFileSync(last.base, path.join(path.dirname(m.glb), `${m.name}.base.glb`));
+        return applySteps(file, last.steps, false);
+      });
+    } catch (e) {
+      // The clip is as it was, so the same Undo or Redo can be asked for again.
+      list.pop();
+      from.get(m.id)?.push(last);
+      throw e;
+    }
   };
   /** The file rebuilt last and when: its tab, opening again, shows the Edit panel where the modder left it. */
   let rebuilt: { file: string; at: number } | undefined;
@@ -481,20 +495,24 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       const glb = path.join(path.dirname(m.glb), `${m.name}.blender.glb`);
       const body = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Preparing ${m.name} for Blender` }, () => standInGlb(bridge, host.deps.cacheDir, rig));
       fs.writeFileSync(glb, clipOnBody(readGlb(fs.readFileSync(body)), readGlb(fs.readFileSync(m.glb)), m.name));
-      let first = true;
+      // When the clip was last built by a save from this Blender.
+      let saved = "";
       return host.blender({
         glb,
         label: m.name,
         onSave: async () => {
-          // Each save is the clip's new starting point; the first keeps the one before it, with its steps, for Undo.
-          const r = await rebaseClip(bridge, projectAt(dir), m.name, fs.readFileSync(glb), { cacheDir: host.deps.cacheDir, set: m.set, keepBefore: first, by: "Blender" });
-          if (first && r.before) {
+          // Each save is the clip's new starting point; the first keeps the one before it, with its steps, for Undo. So does
+          // one after an Undo or an Apply here, which else could not be reached again.
+          const now = madeOf(file);
+          const r = await rebaseClip(bridge, projectAt(dir), m.name, fs.readFileSync(glb), { cacheDir: host.deps.cacheDir, set: m.set, keepBefore: !now || changedAt(now) !== saved, by: "Blender" });
+          if (r.before) {
             const list = history.get(m.id) ?? [];
-            list.push({ steps: r.before.steps, base: r.before.file });
+            // A copy of its own: the next Blender writes over <name>.before.glb.
+            list.push({ steps: r.before.steps, base: keepBase(m, r.before.file) });
             history.set(m.id, list);
           }
           future.delete(m.id);
-          first = false;
+          saved = changedAt(r.record);
           rebuilt = { file: path.resolve(file).toLowerCase(), at: Date.now() };
           host.deps.log.appendLine(`Animation Editor: ${m.name} from Blender, ${r.report.seconds.toFixed(2)} s; its steps folded in`);
           host.deps.refresh();

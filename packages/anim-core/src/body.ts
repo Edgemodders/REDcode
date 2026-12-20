@@ -7,8 +7,8 @@
 // was on something, it is near it but not on it: Hold Together puts a pair's hands back.
 
 import * as fs from "node:fs";
-import { framesOf, writeFrames } from "./edit";
-import { addClip, editClip, fitFor, madeClips, referenceClip, rigFor, Rigs, type Bridge, type MadeClip, type Project, type Rig } from "./game";
+import { framesOf, stepsDiffer, writeFrames } from "./edit";
+import { addClip, addedSet, changedAt, editClip, fitFor, madeClips, orAsBefore, referenceClip, rigFor, Rigs, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { readGlb, type Glb } from "./glb";
 import { add, Chains, copyFrames, len, norm, qbetween, qconj, qmul, qnorm, qrot, scale, setWorldRot, skeletonOf, solveTwoBone, sub, worldAt, type Frames, type Skeleton, type V } from "./pose";
 
@@ -115,19 +115,27 @@ export interface BodySource {
   applied: string;
   made: string;
 }
-const stampOf = (c: MadeClip) => c.edited ?? c.made ?? "";
 
-/** A new clip with another made clip's motion, on another body; the same one again brings it up to date, its own changes kept. */
+/**
+ * A new clip with another made clip's motion, on another body; the same one again brings it up to date, its own changes
+ * kept. What was done to it in Blender is no step that can be done again, so a caller asks first (`reshaped` in its record).
+ */
 export async function clipForBody(bridge: Bridge, project: Project, from: MadeClip, rig: Rig, name: string, options: { cacheDir: string }): Promise<{ clip: MadeClip; report: BodyReport; notes: string[] }> {
   const old = madeClips(project).find((c) => c.name === name);
   const was = old?.source as BodySource | undefined;
   if (old && (was?.source !== "body" || was.id !== from.id)) throw new Error(`The project already has a clip named ${name}`);
+  // Made again, its record is a new one: steps waiting in the old one would go with it.
+  if (old && stepsDiffer(old.draft, old.edits, old.anim.seconds)) throw new Error(`${name} has changes not applied yet: Apply or Revert them first`);
   const { glb, report } = await clipOnRig(bridge, options.cacheDir, from, rig, name);
-  const record: BodySource = { source: "body", clip: from.name, id: from.id, applied: stampOf(from), made: new Date().toISOString() };
-  const r = await addClip(bridge, project, rig, name, glb, { seconds: report.seconds, loop: false, license: from.license, overwriteEdited: !!old }, { record: { ...record } });
+  const record: BodySource = { source: "body", clip: from.name, id: from.id, applied: changedAt(from), made: new Date().toISOString() };
   const steps = (old?.edits ?? []) as Parameters<typeof editClip>[3];
-  const notes = [...r.notes];
-  if (steps.length) notes.push(...(await editClip(bridge, project, name, steps, { cacheDir: options.cacheDir })).notes);
+  const notes: string[] = [];
+  const make = async () => {
+    notes.push(...(await addClip(bridge, project, rig, name, glb, { seconds: report.seconds, loop: false, license: from.license, overwriteEdited: !!old }, { record: { ...record } })).notes);
+    if (steps.length) notes.push(...(await editClip(bridge, project, name, steps, { cacheDir: options.cacheDir })).notes);
+  };
+  // Its steps go in after the new motion; when that fails the clip is as it was, its steps with it.
+  await (old ? orAsBefore(project, name, addedSet(project, name), make) : make());
   return { clip: madeClips(project).find((c) => c.name === name)!, report, notes };
 }
 
@@ -136,7 +144,7 @@ export function bodySourceChanged(project: Project, clip: MadeClip): MadeClip | 
   const s = clip.source as BodySource | undefined;
   if (s?.source !== "body") return undefined;
   const from = madeClips(project).find((c) => c.id === s.id);
-  return from && stampOf(from) !== s.applied ? from : undefined;
+  return from && changedAt(from) !== s.applied ? from : undefined;
 }
 
 /** The people a clip can be moved onto who are not V. */

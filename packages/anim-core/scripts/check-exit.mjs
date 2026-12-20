@@ -184,6 +184,16 @@ try {
   check(core.recordOf(project, again.name).id === id && core.recordOf(project, again.name).edits.every((s) => s.step === "prop"), "made again with the modder's word: the same id, the trim gone, the marks back");
   const third = await core.makeExitClip(bridge, project, clip, { cacheDir });
   check(core.recordOf(project, third.name).id === id, "and again with only its marks: no asking, the same id");
+
+  // 7. Long names: two clips whose exits would be cut to the same name get one each, and keep it when made again.
+  const long = "stand_2h_on_sides_01_to_stand_rh_phone";
+  const exits = [];
+  for (const n of [`${long}_0`, `${long}_1`]) {
+    await core.addClip(bridge, project, core.rigFor(rec.anim.rig), n, fs.readFileSync(origGlb), { seconds: T });
+    exits.push((await core.makeExitClip(bridge, project, n, { cacheDir })).name);
+  }
+  const remade = (await core.makeExitClip(bridge, project, `${long}_1`, { cacheDir })).name;
+  check(exits[0] !== exits[1] && exits.every((n) => n.length <= 40) && remade === exits[1], `the exits of two long names: ${exits.join(" and ")}`);
 } finally {
   await b.stop?.();
   fs.rmSync(scratch, { recursive: true, force: true });
