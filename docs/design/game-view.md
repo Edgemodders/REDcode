@@ -103,11 +103,13 @@ The owner ran all eight steps on 2026-11-23 and they pass (`docs/testing.md`, Ru
 
 ## Over REDbridge (2026-12-20)
 
-Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodders/REDcode/issues/58)); hand test not run (`docs/testing.md`, Run Game in Tab over REDbridge). Where this section and the one above differ, this one holds.
+Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodders/REDcode/issues/58)); hand test partly run (`docs/testing.md`, Run Game in Tab over REDbridge). Where this section and the one above differ, this one holds.
 
 - **The helper is REDbridge** (`window.find`, `dock`, `undock`, `reclip`; 0.24.0 has them all), so the command is in every Windows install, and the script and its setting `redcode.gameView.helper` are out of use. `src/gameDock.ts` does the docking, with no VS Code imports; `src/gameView.ts` is the tab.
 - **A REDbridge of its own**, started with `--windows` when the tab opens and ended with it. The main one stays without the flag, since other extensions hold it, and a game that does not answer cannot hold it up.
 - **The VS Code window** is the one in front when the tab opens. When the tab shows and the game does not, REDcode looks at the window in front again each second, so a tab dragged to another window is followed.
+- **In front of VS Code:** making the game VS Code's own window does not lift it, so a game that ran behind VS Code stayed there and the tab was black until Alt+Tab (the owner, 2026-12-20). REDcode lifts it without the focus, by a one-line PowerShell call, until REDbridge does it when docking (asked in REDbridge #22).
+- **A running game is sized first**, then docked. Sized while docked, it ended at 1254x649 in place of 1280x720 until it had the focus.
 - **A hidden tab** holds the game's region empty with `window.reclip`, asked again each second, as REDbridge has no call to hide.
 - **Undock before the end:** REDbridge is asked to let the game go before it is stopped. If it stops by itself, another takes the game up, three times at most.
 - **No Play button:** clicking the game does the same, and REDbridge has no call to give it the focus.

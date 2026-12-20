@@ -1,7 +1,7 @@
 // Run Game in Tab's docking (extensions/redcode/src/gameDock.ts) over a real REDbridge, on two Electron stand-ins far
 // off the screens. Not the game, and not VS Code: that is the hand test. No key is pressed and no focus taken.
 //   node dock-check.mjs <REDbridge.exe 0.24.0 or later> <electron.exe>
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as os from "node:os";
@@ -81,6 +81,15 @@ try {
   ok("waits while there is no game", events.length === 0 && !dock.ended);
   const game = await stand("game");
   const free = await eye.request("window.find", { class: cls, pid: game.pid });
+  // The game runs behind VS Code, as it does when its tab is opened from VS Code.
+  code.say({ window: 0, front: true });
+  await sleep(300);
+  const front = (a, b) => {
+    const script = `Add-Type -Namespace RC -Name Z -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint c);'; $h = [IntPtr]${a}; while ($h -ne [IntPtr]::Zero) { $h = [RC.Z]::GetWindow($h, 2); if ($h -eq [IntPtr]${b}) { 'yes'; break } }`;
+    return execFileSync("powershell", ["-NoProfile", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] }).toString().trim() === "yes";
+  };
+  const codeWindow = await eye.request("window.find", { class: cls, pid: code.pid });
+  ok("the game starts out behind the code window", !front(free.hwnd, codeWindow.hwnd));
   pid = game.pid;
   await started;
   const state = () => dockClients.at(-1).request("window.state");
@@ -91,6 +100,7 @@ try {
   const w = await win();
   ok("owned by the code window, its size kept", w.owner === s.owner && w.clientWidth === free.clientWidth && w.clientHeight === free.clientHeight, `${w.clientWidth}x${w.clientHeight}`);
   const mid = s.webviewRect.y + (s.webviewRect.height - 40) / 2;
+  ok("in front of the code window, without the focus", front(w.hwnd, s.owner) && !w.foreground);
   ok("centred above the free strip", Math.abs(w.rect.y + w.rect.height / 2 - mid) <= 1 && s.inset.bottom === 40);
 
   // Hidden and shown: the game's region, read from the window itself.

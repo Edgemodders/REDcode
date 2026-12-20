@@ -23,11 +23,11 @@ const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const fakes = {
   vscode: `module.exports = globalThis.fake.vscode;`,
   "node:child_process": `module.exports = { execFile: (c, a, o, done) => done(null, globalThis.fake.running ? "Cyberpunk2077.exe" : ""), spawn: (...a) => { globalThis.fake.spawned.push(a); return { on() {}, unref() {} }; } };`,
-  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start() { this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } } };`,
-  "./gameDisplay": `module.exports = { WindowModes: ["Windowed"], userSettingsFile: () => "settings", fitsTab: () => true, pickResolution: () => "1280x720", setWindowed: (r) => { globalThis.fake.windowed.push(r); return { file: "settings", windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 9 } }; }, restoreDisplay: () => { globalThis.fake.restored++; return true; } };`,
+  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } } };`,
+  "./gameDisplay": `module.exports = { WindowModes: ["Windowed"], userSettingsFile: () => "settings", fitsTab: (r) => r !== "3840x2160", pickResolution: () => "1280x720", setWindowed: (r) => { globalThis.fake.windowed.push(r); return { file: "settings", windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 9 } }; }, restoreDisplay: () => { globalThis.fake.restored++; return true; } };`,
   "./gameRun": `module.exports = { finishRestore: () => undefined, watchTabRequests: () => ({ dispose() {} }) };`,
   "./install": `module.exports = { gameEnv: () => ({}), launchTarget: (g) => ({ kind: "exe", exe: ${JSON.stringify(process.execPath)}, args: [] }) };`,
-  "./rednodeService": `module.exports = { requestDisplay: async (a) => { globalThis.fake.asked.push(a); return { windowMode: "Windowed", windowModes: ["Windowed"], resolution: a.resolution ?? "1280x720", resolutions: ["1280x720", "1920x1080"] }; } };`,
+  "./rednodeService": `module.exports = { requestDisplay: async (a) => { const f = globalThis.fake; f.asked.push(a); if (a.windowMode) f.display = [a.windowMode, a.resolution]; return { windowMode: f.display[0], windowModes: ["Windowed", "BorderlessWindowed"], resolution: f.display[1], resolutions: ["1280x720", "1920x1080"] }; } };`,
 };
 // The page reads the shared button style from media, beside dist.
 for (const f of ["buttons.css", "buttons.js"]) fs.cpSync(path.join(root, "media", f), path.join(dir, "media", f));
@@ -48,7 +48,7 @@ const panels = [];
 const commands = {};
 const state = new Map();
 const fake = (globalThis.fake = {
-  running: false, spawned: [], docks: [], windowed: [], restored: 0, asked: [],
+  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [],
   vscode: {
     ViewColumn: { Active: -1, Beside: -2 },
     window: {
@@ -136,6 +136,24 @@ panels[2].on.message({ type: "size", width: 1600, height: 940, bar: 40 });
 await tick();
 panels[2].on.message({ type: "stop" });
 ok("Undock closes the tab and lets the game go", panels[2].disposed && fake.docks[2].calls.at(-1) === "stop");
+
+// A game that already runs full screen gets its size first, and only then is docked.
+fake.running = true;
+fake.display = ["BorderlessWindowed", "3840x2160"];
+fake.asked.length = 0;
+const started = fake.spawned.length;
+state.clear();
+await tab.open({ beside: true });
+const c = panels.at(-1);
+c.on.message({ type: "size", width: 1400, height: 1800, bar: 40 });
+await tick(60);
+const last = fake.docks.at(-1);
+ok("a running game is sized before it is docked, and waited for", fake.spawned.length === started && fake.asked.length === 2 && fake.asked[1].resolution === "1280x720" && last.calls.join() === "start" && last.size?.width === 1280 && last.size.height === 720);
+ok("its own mode and size are kept for later", state.values().next().value?.windowMode.value === "BorderlessWindowed" && state.values().next().value?.resolution.value === "3840x2160");
+last.o.on({ event: "docked", width: 1280, height: 720, cut: false, releaseKey: true });
+await tick();
+ok("and it is not asked again once docked", fake.asked.length === 2 && c.posted.some((m) => m.type === "sizes"));
+c.on.message({ type: "stop" });
 
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(failed ? `${failed} failed` : "game tab: all passed");

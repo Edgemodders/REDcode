@@ -2,6 +2,7 @@
 // One REDbridge of its own, started with --windows: it finds the game's window, keeps it on the tab's page,
 // and says when the game has the focus, stops answering or closes. No VS Code imports: the tab is gameView.ts.
 
+import { execFile } from "node:child_process";
 import type { BridgeClient } from "./bridgeClient";
 
 /** The class of the game's window. Only ever dock the game: a docked window is owned, cut and has its frame taken. */
@@ -24,10 +25,13 @@ interface FoundWindow {
   pid: number;
   title: string;
   visible: boolean;
+  clientWidth: number;
+  clientHeight: number;
 }
 
 interface DockState {
   docked: boolean;
+  hwnd: number;
   owner: number;
   webviewRect: Rect | null;
   windowRect: Rect | null;
@@ -68,6 +72,21 @@ export interface GameDockOptions {
   standIn?: { class: string; pid: number };
 }
 
+/**
+ * Puts a window in front of the others without giving it the focus. REDbridge 0.24.0 makes the game VS Code's own
+ * window and places it, but a game that already ran behind VS Code stays behind it, so the tab stayed black until
+ * Alt+Tab (the owner, RC50, 2026-12-20). REDbridge has no call for it yet: https://github.com/Edgemodders/REDbridge/issues/22.
+ */
+function raise(hwnd: number): Promise<string | undefined> {
+  const script =
+    "Add-Type -Namespace RC -Name U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);'; " +
+    // HWND_TOP; NOSIZE, NOMOVE, NOACTIVATE, ASYNCWINDOWPOS: a game that does not answer cannot hold it up.
+    `[void][RC.U]::SetWindowPos([IntPtr]${Math.trunc(hwnd)}, [IntPtr]::Zero, 0, 0, 0, 0, 0x4013)`;
+  return new Promise((resolve) => {
+    execFile("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true, timeout: 15000 }, (e) => resolve(e ? e.message.split("\n")[0] : undefined));
+  });
+}
+
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -93,11 +112,16 @@ export class GameDock {
     return this.over;
   }
 
-  /** Waits for the game's window and docks it. What happens comes through `on`; it never rejects. */
-  async start(): Promise<void> {
+  /**
+   * Waits for the game's window and docks it. What happens comes through `on`; it never rejects. size: what a
+   * running game was just told to become, waited for a while first: docked in the middle of that change, the game
+   * ended at the wrong size until it got the focus.
+   */
+  async start(size?: { width: number; height: number }): Promise<void> {
     try {
       this.connect();
       await this.waitForGame();
+      if (size) await this.waitForSize(size);
       if (this.over) return;
       await this.dock();
       // Every second: a tab dragged to another VS Code window is in another owner window, where REDbridge does not look.
@@ -242,6 +266,14 @@ export class GameDock {
     }
   }
 
+  private async waitForSize(size: { width: number; height: number }): Promise<void> {
+    for (const since = Date.now(); !this.over && Date.now() - since < 10000; await sleep(200)) {
+      const w = await this.findGame().catch(() => null);
+      if (w?.clientWidth === size.width && w.clientHeight === size.height) return;
+    }
+    if (!this.over) this.o.log(`the game did not become ${size.width}x${size.height} in 10 seconds: docking it as it is`);
+  }
+
   /** VS Code's window in front of its others, which is the one the tab was just opened in or dragged to. */
   private async codeWindow(): Promise<number | undefined> {
     const w = await this.call<FoundWindow | null>("window.find", { class: CodeWindowClass, pid: this.o.codePid });
@@ -271,6 +303,9 @@ export class GameDock {
     this.shown = s.shown && !!s.webviewRect;
     this.hung = s.hung;
     if (!this.visible) this.setVisible(false);
+    const raised = await raise(s.hwnd);
+    if (raised) this.o.log(`could not bring the game in front: ${raised}`);
+    if (this.over) return;
     const game = s.windowRect;
     const tab = s.webviewRect;
     this.o.log(`docked: ${JSON.stringify(s)}`);

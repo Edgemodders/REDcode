@@ -92,7 +92,10 @@ function page(title: string, releaseKey: string, nonce: string): string {
   html, body { height: 100%; margin: 0; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; background: #000; color: var(--vscode-descriptionForeground); font: var(--vscode-font-size) var(--vscode-font-family); user-select: none; }
   #bar { display: flex; gap: 12px; align-items: center; padding: 6px 10px; }
-  #status { color: var(--vscode-foreground); }
+  /* One line always: its height is kept free of the game, and a change of it docks the game again. */
+  #bar { max-width: 100%; box-sizing: border-box; white-space: nowrap; }
+  #bar > * { flex: none; }
+  #bar #status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vscode-foreground); }
   button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid transparent; padding: 2px 9px; cursor: pointer; font: inherit; }
   select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border, transparent); font: inherit; padding: 2px 4px; }
   select:disabled { opacity: 0.5; }
@@ -115,7 +118,7 @@ ${buttonInline(nonce)}
   const pick = document.getElementById('size');
   pick.addEventListener('change', () => vscode.postMessage({ type: 'resolution', value: pick.value }));
   addEventListener('message', (e) => {
-    if (e.data.type === 'status') document.getElementById('status').textContent = e.data.text;
+    if (e.data.type === 'status') { const s = document.getElementById('status'); s.textContent = s.title = e.data.text; }
     if (e.data.type === 'sizes') {
       pick.replaceChildren(...e.data.list.map((s) => { const o = document.createElement('option'); o.value = s; o.textContent = s; return o; }));
       pick.value = e.data.current;
@@ -235,16 +238,20 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
   // The running game's size, through the redcode package in REDnode: the list for the selector, a
   // fitting size for a game docked as it ran, and the selector's changes.
   const showSizes = (d: LiveDisplay) => void panel.webview.postMessage({ type: "sizes", list: d.resolutions, current: d.resolution });
+  /** The player's own values, for when the tab closes or the game ends. */
+  const keepOwn = async (was: LiveDisplay): Promise<void> => {
+    if (deps.context.globalState.get<DisplayRestore>(RestoreKey)) return;
+    await deps.context.globalState.update(RestoreKey, {
+      file: userSettingsFile(),
+      windowMode: { value: was.windowMode, index: was.windowModes.indexOf(was.windowMode) },
+      resolution: { value: was.resolution, index: was.resolutions.indexOf(was.resolution) },
+    } satisfies DisplayRestore);
+  };
+  const fitting = (d: LiveDisplay): string | undefined =>
+    d.windowMode !== WindowModes[0] || !fitsTab(d.resolution, tab) ? pickResolution(tab, config.get<string>("gameView.resolution", "auto"), d.resolutions) : undefined;
   const setSize = async (resolution: string, was?: LiveDisplay): Promise<void> => {
     try {
-      if (was && !deps.context.globalState.get<DisplayRestore>(RestoreKey)) {
-        // The player's own values, for when the tab closes or the game ends.
-        await deps.context.globalState.update(RestoreKey, {
-          file: userSettingsFile(),
-          windowMode: { value: was.windowMode, index: was.windowModes.indexOf(was.windowMode) },
-          resolution: { value: was.resolution, index: was.resolutions.indexOf(was.resolution) },
-        } satisfies DisplayRestore);
-      }
+      if (was) await keepOwn(was);
       status(`Changing the game to ${resolution}…`);
       // Hidden and shown again first, as a switch away from the tab and back does: with that the game
       // took the new size every time, and without it only sometimes (the owner, retest R5, 2026-11-29).
@@ -272,12 +279,30 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
       if (mine.ended) return;
       if (!got) continue;
       showSizes(got);
-      if (wasRunning && (got.windowMode !== WindowModes[0] || !fitsTab(got.resolution, tab))) {
-        await setSize(pickResolution(tab, config.get<string>("gameView.resolution", "auto"), got.resolutions), got);
-      }
+      const size = wasRunning ? fitting(got) : undefined;
+      if (size) await setSize(size, got);
       return;
     }
     if (wasRunning) status("REDnode did not answer, so the game keeps its size. For a right fit, set Windowed and a size that fits the tab in its Video settings.");
+  };
+
+  // A running game gets its window mode and size before it is docked, while nothing else touches its window.
+  const sizeFirst = async (): Promise<{ width: number; height: number } | undefined> => {
+    const was = await requestDisplay({}, 5000).catch(() => undefined);
+    if (!was || mine.ended) return undefined;
+    const size = fitting(was);
+    let now = was;
+    if (size) {
+      await keepOwn(was);
+      status(`Changing the game to ${size}…`);
+      const got = await requestDisplay({ windowMode: WindowModes[0], resolution: size }, 15000).catch((e: Error) => void deps.log.appendLine(`Game in tab: ${e.message}`));
+      if (!got) return undefined;
+      now = got;
+    }
+    asked = true;
+    showSizes(now);
+    const [width, height] = now.resolution.split("x").map(Number);
+    return size && width && height ? { width, height } : undefined;
   };
 
   const dock = new GameDock({
@@ -322,8 +347,10 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
     },
   });
   mine.dock = dock;
+  const size = wasRunning ? await sizeFirst() : undefined;
+  if (mine.ended) return;
   if (!panel.visible) dock.setVisible(false);
-  await dock.start();
+  await dock.start(size);
 }
 
 /** Registers Run Game in Tab, and finishes a restore an earlier session left. */
