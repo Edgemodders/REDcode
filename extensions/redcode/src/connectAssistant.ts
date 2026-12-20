@@ -6,20 +6,41 @@ import { exec, execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { assistantDir, claudeLine, claudeSpots, installServer, jsonEntry, serverIn, type ServerEntry } from "./assistant";
+import { assistantDir, claudeLine, claudeSpots, installServer, jsonEntry, serverEnv, serverIn, startIn, tellServer, type ServerEntry } from "./assistant";
 
 const bundled = (context: vscode.ExtensionContext) => path.join(context.extensionPath, "dist", "mcp");
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** After a REDcode update: the copy an assistant runs is brought up to date, when there is one. */
+/**
+ * The copy an assistant runs, when there is one, is brought up to date at each start, and told of the REDbridge, the game
+ * folder and the .NET again whenever REDcode uses others (Update REDbridge, Set Game Folder).
+ */
 export function refreshAssistantServer(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
-  try {
-    if (!fs.existsSync(serverIn(assistantDir())) || !fs.existsSync(serverIn(bundled(context)))) return;
-    const n = installServer(bundled(context), assistantDir());
-    if (n) log.appendLine(`Assistants: the MCP server in ${assistantDir()} brought up to date (${n} files)`);
-  } catch (e) {
-    log.appendLine(`Assistants: the MCP server in ${assistantDir()} could not be brought up to date: ${words(e)}`);
-  }
+  const there = () => fs.existsSync(serverIn(assistantDir()));
+  const tried = (what: () => void) => {
+    try {
+      if (there()) what();
+    } catch (e) {
+      log.appendLine(`Assistants: the MCP server in ${assistantDir()} could not be brought up to date: ${words(e)}`);
+    }
+  };
+  let last = JSON.stringify(paths(context));
+  tried(() => {
+    if (fs.existsSync(serverIn(bundled(context)))) {
+      const n = installServer(bundled(context), assistantDir());
+      if (n) log.appendLine(`Assistants: the MCP server in ${assistantDir()} brought up to date (${n} files)`);
+    }
+    tellServer(assistantDir(), paths(context));
+  });
+  context.subscriptions.push(
+    vscode.workspace.onDidChangeConfiguration(() => {
+      // Every window hears of a change; one whose workspace has its own value keeps it, and must not write over the others.
+      const now = JSON.stringify(paths(context));
+      if (now === last) return;
+      last = now;
+      tried(() => void tellServer(assistantDir(), paths(context)));
+    }),
+  );
 }
 
 /** Node 20 or later on the PATH to run the server with; else the editor's own program as Node. */
@@ -32,16 +53,14 @@ const runner = () =>
   );
 const shell = (line: string) => new Promise<{ ok: boolean; out: string }>((resolve) => exec(line, { windowsHide: true, timeout: 60000 }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
 
-/** The server finds REDbridge and the game in VS Code's own settings; from another editor it is told. */
-function paths(): Record<string, string> {
-  if (vscode.env.appName === "Visual Studio Code") return {};
+/** REDcode's settings as they count here, defaults and the workspace's included. */
+function paths(context: vscode.ExtensionContext): Record<string, string> {
   const s = vscode.workspace.getConfiguration("redcode");
-  const [exe, game] = [s.get<string>("bridgePath", ""), s.get<string>("gamePath", "")];
-  return { ...(exe ? { REDBRIDGE_EXE: exe } : {}), ...(game ? { REDCODE_GAME_PATH: game } : {}) };
+  return serverEnv({ bridgePath: s.get<string>("bridgePath", ""), gamePath: s.get<string>("gamePath", ""), dotnetRoot: s.get<string>("dotnetRoot", "") }, context.extensionPath);
 }
 
 export async function connectAssistant(context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {
-  const file = serverIn(assistantDir());
+  const file = startIn(assistantDir());
   if (!fs.existsSync(serverIn(bundled(context)))) throw new Error("the MCP server is missing from this REDcode. Reinstall REDcode, then try again");
   type Pick = vscode.QuickPickItem & { action: "claude" | "copy" | "json" | "reveal" };
   const picks: Pick[] = [
@@ -53,10 +72,11 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
   const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder: "An assistant can then read the game's files and work in your project with REDcode's tools" });
   if (!picked) return;
   installServer(bundled(context), assistantDir());
+  const told = tellServer(assistantDir(), paths(context));
   if (picked.action === "reveal") return void (await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file)));
 
   const run = await runner();
-  const entry: ServerEntry = { command: run.command, args: [file], env: { ...run.env, ...paths() } };
+  const entry: ServerEntry = { command: run.command, args: [file], env: run.env };
   const line = claudeLine(entry);
   if (picked.action === "json") {
     await vscode.env.clipboard.writeText(jsonEntry(entry));
@@ -75,6 +95,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
   });
   log.appendLine(`Assistants: ${line}`);
   log.appendLine(`Assistants: ${added.out}`);
+  if (added.ok && !told.REDCODE_GAME_PATH) return void vscode.window.showWarningMessage("REDcode is connected to Claude Code, but REDcode does not know your game folder yet. Run REDcode: Set Game Folder, then start a new Claude Code session.");
   if (added.ok) return void vscode.window.showInformationMessage("REDcode is connected to Claude Code. Start a new Claude Code session, in your project's folder, and ask it to find a game file.");
   const missing = /not recognized|not found|ENOENT/i.test(added.out);
   const go = await vscode.window.showWarningMessage(missing ? "REDcode: Claude Code's claude command was not found. Copy the command, and run it where Claude Code works?" : `REDcode: Claude Code did not take the server: ${added.out.split(/\r?\n/)[0]}`, "Copy the Command", "Show Log");
