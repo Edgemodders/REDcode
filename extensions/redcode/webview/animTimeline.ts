@@ -225,7 +225,28 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const form = el("div", "toolbar tlbar tlform");
   const found = el("div", "tlfound");
   form.hidden = found.hidden = true;
-  box.append(grip, bar, form, found, lanesBox, status);
+  // Hide and Show at the bar's right end (the owner, 2026-12-20): more height for the view, with Apply, Undo and Redo kept.
+  const foldButton = el("button", "tlfold") as HTMLButtonElement;
+  let folded = false;
+  const FoldKey = "redcode.timelineFolded";
+  const fold = (to: boolean) => {
+    folded = to;
+    box.classList.toggle("folded", to);
+    foldButton.textContent = to ? "Show" : "Hide";
+    foldButton.title = to ? "Show the tracks again" : "Hide the tracks, for more height in the view. Apply, Undo and Redo stay here";
+    try {
+      localStorage.setItem(FoldKey, to ? "1" : "");
+    } catch {
+      // Not kept.
+    }
+  };
+  foldButton.addEventListener("click", () => fold(!folded));
+  try {
+    fold(localStorage.getItem(FoldKey) === "1");
+  } catch {
+    fold(false);
+  }
+  box.append(grip, bar, foldButton, form, found, lanesBox, status);
 
   // ---- the state ----
   let base: Frames | undefined;
@@ -1374,6 +1395,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const showBar = () => {
     if (question) {
+      // Asked from a key or a menu: it has to be seen to be answered.
+      if (folded) fold(false);
       bar.replaceChildren(...question());
       return;
     }
@@ -1394,7 +1417,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const next = button("▸|", "The time marker to the next block boundary (])", () => toBoundary(1));
     const loopIt = button(loopBlock ? "Stop Block" : "Play Block", loopBlock ? "Stop playing the block alone" : "Play the selected block alone, round and round; selecting another block plays that one (B)", () => playBlock());
     if (loopBlock) loopIt.classList.add("on");
-    bar.append(el("span", "label", "Timeline"), addMenu(), apply, undo, redo, fitButton, prev, loopIt, next);
+    for (const b of [apply, undo, redo]) b.classList.add("tlkeep");
+    bar.append(el("span", "label tlkeep", "Timeline"), addMenu(), apply, undo, redo, fitButton, prev, loopIt, next);
     const s = sel ? list[sel.index] : undefined;
     const shot = shotStep(list);
     if (!s && selShot >= 0 && shot) {
@@ -2820,6 +2844,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
   });
   const observer = new ResizeObserver(() => {
+    // Hidden: there is nothing to fit to.
+    if (!lanesBox.offsetWidth) return;
     if (fitted && !byHand) fit();
     redraw();
   });
@@ -2837,6 +2863,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     };
     if (ctrl && e.key.toLowerCase() === "z") return run(e.shiftKey ? redoStep : undoStep);
     if (ctrl && e.key.toLowerCase() === "y") return run(redoStep);
+    // With the tracks hidden, no key changes a block that cannot be seen; the grabbed bone's two still work.
+    if (folded && !(grabbedBone && /^[we]$/i.test(e.key))) return false;
     if (ctrl && e.key.toLowerCase() === "c") return run(copy);
     if (ctrl && e.key.toLowerCase() === "v") return run(paste);
     if (ctrl || e.altKey) return false;

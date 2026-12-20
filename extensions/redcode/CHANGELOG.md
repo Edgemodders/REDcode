@@ -30,6 +30,7 @@ Fixed: Installing REDbridge again while it is in use no longer damages it
 - Click any part of a body in the animation view to pose it. The bone under the pointer lights up with its name first. Before, only a click right on a joint worked, and the joints are hidden under the body.
 - **Connect an Assistant (MCP)...** in the Project view's "..." menu: gives Claude Code or another AI assistant REDcode's tools, with no install of their own. It registers them with Claude Code, or copies the command or the entry for another assistant, and they stay up to date with REDcode. Nothing is connected until you pick it.
 - **Edit a Copy** on a game animation: a copy of your own to change, on EDGEanim's Desk when you have it, else in your project. Clicking the body of a game animation says it is view-only and offers the copy.
+- **Hide** at the right end of the timeline's bar hides the tracks, for more height in the 3D view. Apply, Undo and Redo stay, and REDcode remembers the choice.
 
 **Changed**
 - The **Library** view is now above **Game Assets** in the sidebar, right under Project. If you have moved REDcode's views yourself, your order stays.
