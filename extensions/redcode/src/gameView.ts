@@ -10,8 +10,8 @@ import * as vscode from "vscode";
 import { buttonInline } from "./buttons";
 import type { BridgeClient } from "./bridgeClient";
 import { fitsTab, pickResolution, restoreDisplay, setWindowed, userSettingsFile, WindowModes, type DisplayRestore } from "./gameDisplay";
-import { GameDock } from "./gameDock";
-import { claimTab, finishRestore, gamePids, keptRestore, tabTaken, watchTabRequests } from "./gameRun";
+import { GameDock, PauseSeconds } from "./gameDock";
+import { claimTab, finishRestore, gamePids, keptRestore, leftGame, tabTaken, watchTabRequests, type GameTabClaim } from "./gameRun";
 import { readStart } from "./gameStart";
 import { gameEnv, launchTarget } from "./install";
 import { requestDisplay, type LiveDisplay } from "./rednodeService";
@@ -55,7 +55,7 @@ interface Session {
   /** The game has closed, or could not be docked: the next run starts again in a fresh tab. */
   done: boolean;
   /** This window's hold on the game: one window's tab has it at a time. */
-  claim?: { release(): void };
+  claim?: GameTabClaim;
   /** The game is let go and the claim given up. */
   left?: Promise<void>;
 }
@@ -73,10 +73,48 @@ function leave(mine: Session): Promise<void> {
   return mine.left;
 }
 
-/** Before REDbridge's files are replaced: the tab's own REDbridge holds them too. It docks the game again after. */
-export async function pauseGameTab(): Promise<void> {
-  await session?.dock?.pause();
+/**
+ * Before REDbridge's files are replaced: the tab's own REDbridge holds them too, and so does one that still lets a
+ * closed tab's game go. An open tab docks the game again after. slow: it takes more than a second, since the game
+ * does not answer. Over after about a minute in any case.
+ */
+export async function pauseGameTab(slow?: () => void): Promise<void> {
+  const timers: NodeJS.Timeout[] = [];
+  const after = (ms: number) => new Promise<void>((r) => timers.push(setTimeout(r, ms)));
+  if (slow) void after(1000).then(slow);
+  await Promise.all([session?.dock?.pause(), Promise.race([leaving, after(PauseSeconds * 1000)])]);
+  timers.forEach(clearTimeout);
 }
+
+/** The claim of an ended window that was dealt with: tried once, whatever comes of it. */
+let triedLeft = "";
+
+/** VS Code ended while the game did not answer, which left its window cut: lets it go whole once it answers. */
+function letGoLeft(deps: GameViewDeps): void {
+  const left = leftGame();
+  if (!left || left.id === triedLeft) return;
+  // As a tab does it: another window must not dock the game meanwhile, and a tab here waits.
+  const claim = claimTab(() => undefined);
+  if (!claim) return;
+  triedLeft = left.id;
+  claim.silent(left.game);
+  const done = (async () => {
+    if (!(await gamePids()).includes(left.game)) return;
+    deps.log.appendLine("Game in tab: VS Code ended while the game did not answer. Letting its window go.");
+    await GameDock.letGoLeft(left.game, { bridge: tabBridge(deps), codePid: process.ppid, releaseKey: releaseKeyOf(), gamePids, updating: deps.updating, silent: claim.silent, log: (line) => deps.log.appendLine(`Game in tab: ${line}`) });
+  })()
+    .catch((e: Error) => deps.log.appendLine(`Game in tab: ${e.message}`))
+    .then(() => claim.release());
+  leaving = leaving.then(() => done);
+}
+
+const releaseKeyOf = () => vscode.workspace.getConfiguration("redcode").get<string>("gameView.releaseKey", "").trim() || "ctrl+alt+backspace";
+
+const tabBridge = (deps: GameViewDeps) => (): BridgeClient => {
+  const b = deps.bridge();
+  if (!b) throw new Error("REDbridge was not found. Run REDcode: Install REDbridge.");
+  return b;
+};
 
 function gameRunning(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -175,7 +213,7 @@ function openTab(deps: GameViewDeps, beside = false): void {
   if (process.platform !== "win32") throw new Error("Run Game in Tab needs Windows.");
   const gamePath = deps.gameFolder();
   if (!deps.ready()) throw new Error('Run Game in Tab needs REDbridge, which is not running. Run "REDcode: Restart REDbridge".');
-  const releaseKey = vscode.workspace.getConfiguration("redcode").get<string>("gameView.releaseKey", "").trim() || "ctrl+alt+backspace";
+  const releaseKey = releaseKeyOf();
   // REDbridge finds this tab from outside by the page's title, so each one is its own.
   const title = `Cyberpunk 2077 ${crypto.randomBytes(3).toString("hex")}`;
   const panel = vscode.window.createWebviewPanel("redcode.gameView", "Cyberpunk 2077", column, { enableScripts: true, retainContextWhenHidden: true });
@@ -408,17 +446,14 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
   let looking = true;
 
   const dock = new GameDock({
-    bridge: () => {
-      const b = deps.bridge();
-      if (!b) throw new Error("REDbridge was not found. Run REDcode: Install REDbridge.");
-      return b;
-    },
+    bridge: tabBridge(deps),
     title,
     codePid: process.ppid,
     releaseKey,
     bottom: () => bar,
     gamePids,
     updating: deps.updating,
+    silent: (pid) => mine.claim?.silent(pid),
     log: (line) => deps.log.appendLine(`Game in tab: ${line}`),
     on: (e) => {
       if (mine.ended) return;
@@ -474,6 +509,12 @@ export function registerGameView(deps: GameViewDeps, run: (work: () => Promise<v
   );
   // An assistant's game_start (the MCP server) asks for the tab through a file; the window in front takes it.
   if (windows) deps.context.subscriptions.push(watchTabRequests(() => void vscode.commands.executeCommand("redcode.runInTab"), () => vscode.window.state.focused));
+  if (windows) {
+    // Again and again: on Reload Window the one before may still be ending, and of several windows one that stays open does it.
+    const timer = setInterval(() => letGoLeft(deps), 5000);
+    deps.context.subscriptions.push({ dispose: () => clearInterval(timer) });
+    letGoLeft(deps);
+  }
   void restoreWhenGameEnds(deps);
   return {
     get available() {

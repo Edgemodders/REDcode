@@ -2143,7 +2143,7 @@ async function updateBridge(context: vscode.ExtensionContext, forceRelease: bool
         if (checkout) {
           report("stopping the bridge");
           await stopBridgeAndWait();
-          await pauseGameTab();
+          await pauseGameTab(() => report("waiting for the game to answer, up to a minute"));
           stopped = true;
           // Every VS Code window runs its own bridge; any other one on this exe holds the files the build replaces.
           // The marker tells the windows whose bridges stop that an update is running, so they wait and restart.
@@ -2180,7 +2180,7 @@ async function updateBridge(context: vscode.ExtensionContext, forceRelease: bool
           return;
         }
         await stopBridgeAndWait();
-        await pauseGameTab();
+        await pauseGameTab(() => report("waiting for the game to answer, up to a minute"));
         stopped = true;
         updateStatus("$(sync~spin) REDcode: installing bridge", release.url);
         const installed = await installRelease(release, managedDir(storage.fsPath, release.version), appendLine, report);

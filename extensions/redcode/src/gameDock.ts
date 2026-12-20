@@ -14,6 +14,8 @@ const HoldMs = 2000;
 const HoldEveryMs = 1000;
 /** The longest a call may take while the game is let go: a REDbridge that says nothing then is given up. */
 const LetGoCallMs = 10000;
+/** The longest an update of REDbridge waits for a game that does not answer. */
+export const PauseSeconds = 60;
 
 interface Rect {
   x: number;
@@ -81,6 +83,11 @@ export interface GameDockOptions {
   gamePids: () => Promise<number[]>;
   /** Whether REDbridge's files are being replaced: none is started meanwhile. */
   updating?: () => boolean;
+  /**
+   * The docked game's process while it does not answer, undefined once it does. VS Code ending then ends this
+   * REDbridge, which leaves such a window cut: a note of it lets the next window put that right.
+   */
+  silent?: (pid: number | undefined) => void;
   /** How long a game that does not answer is waited for when it is let go: 5 minutes. */
   answerSeconds?: number;
   /** Puts a window in front of the others, or says why it could not. For a check, which starts no process. */
@@ -134,6 +141,7 @@ export class GameDock {
   /** A REDbridge was told to dock the game and has not let it go: one that stops now leaves it cut and owned. */
   private held = false;
   private leaving: Promise<void> | undefined;
+  private pausing: Promise<void> | undefined;
 
   constructor(private readonly o: GameDockOptions) {}
 
@@ -205,22 +213,43 @@ export class GameDock {
 
   /**
    * REDbridge's files are about to be replaced: lets the game go and ends this REDbridge, which holds them.
-   * The next one is started once `updating` says no more, and docks again.
+   * The next one is started once `updating` says no more, and docks again. A game that does not answer is waited
+   * for here too, up to a minute: only this REDbridge can put its frame back.
    */
-  async pause(): Promise<void> {
+  pause(): Promise<void> {
     const client = this.client;
-    if (this.over || !client) return;
+    if (this.over || !client) return this.pausing ?? Promise.resolve();
     this.client = undefined;
     this.o.on({ event: "updating" });
-    await within(LetGoCallMs, client.request<DockState>("window.undock")).then(
-      (s) => (this.held &&= !letGoWhole(s)),
-      (e) => this.o.log(`undock: ${message(e)}`),
-    );
+    return (this.pausing = this.pauseNow(client).finally(() => (this.pausing = undefined)));
+  }
+
+  private async pauseNow(client: BridgeClient): Promise<void> {
+    const until = Date.now() + Math.min(this.o.answerSeconds ?? 300, PauseSeconds) * 1000;
+    try {
+      if (await this.release(client, until)) this.held = false;
+      else this.o.log("the game still does not answer: REDbridge is replaced without it, and its window may stay without its title bar");
+    } catch (e) {
+      this.o.log(`undock: ${message(e)}`);
+    }
     await client.stopAndWait();
     void this.again();
   }
 
+  /**
+   * Lets go a game that an earlier VS Code window left cut, because it did not answer when that window ended. Waited
+   * for as in stop(); its frame stays off, which only the REDbridge of then could put back.
+   */
+  static letGoLeft(pid: number, o: Omit<GameDockOptions, "title" | "bottom" | "on">): Promise<void> {
+    const dock = new GameDock({ ...o, title: "Cyberpunk 2077 (no tab)", bottom: () => 0, on: () => undefined });
+    dock.pid = pid;
+    dock.held = true;
+    return dock.stop();
+  }
+
   private async letGo(): Promise<void> {
+    // Closed while REDbridge's files are about to be replaced: two REDbridges must not dock the game at once.
+    await this.pausing;
     const until = Date.now() + (this.o.answerSeconds ?? 300) * 1000;
     let client = this.client;
     this.client = undefined;
@@ -228,16 +257,18 @@ export class GameDock {
     // docks it once more, to let it go. It cannot put the frame back: only the one that took it off knows it.
     for (let i = 0; i < 2; i++) {
       try {
-        if (client) await this.release(client, until);
+        let whole = true;
+        if (client) whole = await this.release(client, until);
         else if (this.held) {
           while (this.o.updating?.() && Date.now() < until) await sleep(500);
           client = this.o.bridge();
           client.on("log", (line) => this.o.log(line));
           client.on("error", (e) => this.o.log(`REDbridge did not start: ${e.message}`));
           client.start();
-          if (await this.takeUp(client)) await this.release(client, until);
+          if (await this.takeUp(client)) whole = await this.release(client, until);
         }
         client?.stop();
+        if (!whole) this.o.log("the game still does not answer: its window may stay cut. Run Game in Tab and Undock put that right.");
         return;
       } catch (e) {
         this.o.log(`undock: ${message(e)}`);
@@ -247,7 +278,8 @@ export class GameDock {
     }
   }
 
-  private async release(client: BridgeClient, until: number): Promise<void> {
+  /** Undocks the game once it answers. False when it did not until then: its window may stay cut. */
+  private async release(client: BridgeClient, until: number): Promise<boolean> {
     const ask = (method: string) => within(LetGoCallMs, client.request<DockState>(method));
     // A game that does not answer stays docked until it does, though its owner is cleared: undocked now, it would
     // keep its cut, or stay invisible, and only this REDbridge can put its frame back.
@@ -258,12 +290,13 @@ export class GameDock {
         await sleep(500);
         s = await ask("window.state");
       }
-      if (letGoWhole(await ask("window.undock"))) return;
-      if (Date.now() >= until) return this.o.log("the game still does not answer: its window may stay cut. Run Game in Tab and Undock put that right.");
+      const whole = letGoWhole(await ask("window.undock"));
+      this.setHung(!whole);
+      if (whole || Date.now() >= until) return whole;
       // It stopped answering just then: dock it once more, so that it can be let go whole.
       await sleep(500);
       s = await this.takeUp(client);
-      if (!s) return;
+      if (!s) return true;
     }
   }
 
@@ -272,6 +305,11 @@ export class GameDock {
     if (!(await within(LetGoCallMs, client.request("window.find", this.game)))) return undefined;
     const owner = (await within(LetGoCallMs, this.codeWindow(client))) ?? this.owner;
     return within(LetGoCallMs, client.request<DockState>("window.dock", this.dockParams(owner)));
+  }
+
+  private setHung(hung: boolean): void {
+    if (hung !== this.hung) this.o.silent?.(hung ? this.game.pid : undefined);
+    this.hung = hung;
   }
 
   private clear(): void {
@@ -311,13 +349,13 @@ export class GameDock {
     );
     client.onNotification("window.hung", () =>
       mine(() => {
-        this.hung = true;
+        this.setHung(true);
         this.o.on({ event: "hung" });
       }),
     );
     client.onNotification("window.answering", () =>
       mine(() => {
-        this.hung = false;
+        this.setHung(false);
         this.o.on({ event: "answering" });
       }),
     );
@@ -445,7 +483,7 @@ export class GameDock {
     if (this.over) return;
     this.owner = s.owner;
     this.shown = s.shown && !!s.webviewRect;
-    this.hung = s.hung;
+    this.setHung(s.hung);
     if (!this.visible) this.setVisible(false);
     const raised = await (this.o.raise ?? raise)(s.hwnd);
     if (raised) this.o.log(`could not bring the game in front: ${raised}`);
@@ -472,7 +510,7 @@ export class GameDock {
       if (this.over || !this.visible) return;
       const answers = this.hung && s.docked && !s.hung;
       this.shown = s.docked && s.shown && !!s.webviewRect;
-      this.hung = s.docked && s.hung;
+      this.setHung(s.docked && s.hung);
       if (answers) this.o.on({ event: "answering" });
       if (this.shown || this.hung) return;
       const front = await this.codeWindow();

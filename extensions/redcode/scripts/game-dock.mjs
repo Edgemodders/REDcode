@@ -248,6 +248,75 @@ await Promise.all([
   })(),
   (async () => {
     const t = open(world());
+    const g = t.w.games[0];
+    await t.dock.start();
+    g.hung = true;
+    await until(() => t.said("hung").length);
+    t.w.updating = true;
+    let paused = false;
+    const pause = t.dock.pause().then(() => (paused = true));
+    await sleep(700);
+    ok("REDbridge's files to be replaced while the game does not answer: it is waited for", !paused && t.w.bridges[0].running);
+    g.hung = false;
+    await pause;
+    ok("and let go whole first", free(g) && g.framed && !t.w.bridges[0].running, show(t));
+    t.w.updating = false;
+    await until(() => t.said("docked").length === 2, 5000);
+    await t.dock.stop();
+    ok("so that it has its frame in the end", t.said("docked").length === 2 && free(g) && g.framed && t.w.bridges.every((b) => !b.running), show(t));
+  })(),
+  (async () => {
+    const t = open(world(), { answerSeconds: 1 });
+    const g = t.w.games[0];
+    await t.dock.start();
+    g.hung = true;
+    await until(() => t.said("hung").length);
+    const t0 = Date.now();
+    const pause = t.dock.pause();
+    await sleep(100);
+    const end = t.dock.stop();
+    await sleep(300);
+    ok("a tab closed meanwhile starts no second REDbridge beside the first", t.w.bridges.length === 1 && t.w.bridges[0].running);
+    await pause;
+    ok("an update is not held up without end", Date.now() - t0 < 4000 && !t.w.bridges[0].running);
+    g.hung = false;
+    await end;
+    ok("and the game is let go after it", free(g) && t.w.bridges.length === 2 && !t.w.bridges[1].running, show(t));
+  })(),
+  (async () => {
+    const notes = [];
+    const t = open(world(), { silent: (pid) => notes.push(pid) });
+    const g = t.w.games[0];
+    await t.dock.start();
+    ok("a game that answers is noted nowhere", notes.length === 0);
+    g.hung = true;
+    await until(() => t.said("hung").length);
+    void t.dock.stop();
+    await sleep(100);
+    ok("one that does not is noted, also while it is let go", notes.join() === "7", notes.join());
+    // VS Code ends: its REDbridge undocks as it ends, which changes nothing on a window that does not answer.
+    t.w.updating = true; // Nothing more comes from this window: it would start another REDbridge now.
+    t.w.bridges[0].end();
+    t.w.bridges[0].stop();
+    ok("VS Code ending then leaves it cut", g.cut && !g.framed);
+    const next = { bridges: [], log: [], notes: [] };
+    let done = false;
+    const left = GameDock.letGoLeft(7, {
+      bridge: () => (next.bridges.push(new FakeBridge(t.w)), next.bridges.at(-1)),
+      codePid: 1,
+      releaseKey: "pause",
+      gamePids: async () => [7],
+      silent: (pid) => next.notes.push(pid),
+      log: (l) => next.log.push(l),
+    }).then(() => (done = true));
+    await sleep(700);
+    ok("the next window waits for it", !done && next.bridges.length === 1 && next.bridges[0].running);
+    g.hung = false;
+    await left;
+    ok("and lets it go without its cut", free(g) && next.bridges.length === 1 && !next.bridges[0].running, JSON.stringify({ g, ...next.log }));
+  })(),
+  (async () => {
+    const t = open(world());
     await t.dock.start();
     t.w.games.length = 0;
     ok("the game closing ends it", (await until(() => t.said("lost").length)) && t.dock.ended);

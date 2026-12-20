@@ -23,9 +23,9 @@ const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const fakes = {
   vscode: `module.exports = globalThis.fake.vscode;`,
   "node:child_process": `module.exports = { execFile: (c, a, o, done) => done(null, globalThis.fake.running ? "Cyberpunk2077.exe" : ""), spawn: (...a) => { globalThis.fake.spawned.push(a); return { on() {}, unref() {} }; } };`,
-  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return globalThis.fake.stopping ?? Promise.resolve(); } pause() { this.calls.push("pause"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } } };`,
+  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return globalThis.fake.stopping ?? Promise.resolve(); } pause() { this.calls.push("pause"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } static letGoLeft(pid) { globalThis.fake.letGo.push(pid); return globalThis.fake.stopping ?? Promise.resolve(); } }, PauseSeconds: 0.3 };`,
   "./gameDisplay": `module.exports = { WindowModes: ["Windowed"], userSettingsFile: () => "settings", fitsTab: (r) => r !== "3840x2160", pickResolution: () => "1280x720", setWindowed: (r) => { globalThis.fake.windowed.push(r); return { file: "settings", windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 9 } }; }, restoreDisplay: () => { globalThis.fake.restored++; return true; } };`,
-  "./gameRun": `module.exports = { finishRestore: () => { globalThis.fake.kept = undefined; }, keptRestore: () => globalThis.fake.kept, gamePids: async () => [7], tabTaken: () => globalThis.fake.taken || globalThis.fake.claims > 0, claimTab: (lost) => { const f = globalThis.fake; if (f.taken) return undefined; f.claims++; f.lost = lost; return { release: () => f.claims-- }; }, watchTabRequests: () => ({ dispose() {} }) };`,
+  "./gameRun": `module.exports = { finishRestore: () => { globalThis.fake.kept = undefined; }, keptRestore: () => globalThis.fake.kept, gamePids: async () => [7], tabTaken: () => globalThis.fake.taken || globalThis.fake.claims > 0, claimTab: (lost) => { const f = globalThis.fake; if (f.taken) return undefined; f.claims++; f.lost = lost; f.left = undefined; return { release: () => f.claims--, silent: (pid) => (f.noted = pid) }; }, leftGame: () => globalThis.fake.left, watchTabRequests: () => ({ dispose() {} }) };`,
   "./gameStart": `module.exports = { readStart: (g, since) => { globalThis.fake.since = since; return globalThis.fake.start; } };`,
   "./redmodAsk": `module.exports = { askRedmod: async (g, asking) => { asking?.(); return globalThis.fake.redmod; } };`,
   "./install": `module.exports = { gameEnv: () => ({}), launchTarget: (g, how, modded) => ({ kind: "exe", exe: ${JSON.stringify(process.execPath)}, args: modded ? ["-modded"] : [] }) };`,
@@ -50,7 +50,7 @@ const panels = [];
 const commands = {};
 const state = new Map();
 const fake = (globalThis.fake = {
-  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [], start: { closing: false }, redmod: "with", config: {}, claims: 0, taken: false, silent: false,
+  running: false, display: ["Windowed", "1280x720"], spawned: [], docks: [], windowed: [], restored: 0, asked: [], start: { closing: false }, redmod: "with", config: {}, claims: 0, taken: false, silent: false, letGo: [],
   vscode: {
     ViewColumn: { Active: -1, Beside: -2 },
     window: {
@@ -269,6 +269,9 @@ t.p.on.message({ type: "stop" });
 const docks = fake.docks.length;
 t = await open();
 ok("the next tab does not dock beside it", fake.docks.length === docks && fake.claims === 1);
+const t0 = Date.now();
+await pauseGameTab();
+ok("an update of REDbridge waits for it too, not without end", Date.now() - t0 >= 250 && Date.now() - t0 < 2000);
 fake.stopping = undefined;
 answers();
 await tick();
@@ -285,7 +288,29 @@ for (const [closed, what] of [[true, "a closed game"], [false, "a game that show
   await tick(50);
   ok(`no REDnode, ${what}`, closed ? said(t.p) === "The game has closed." : /Video settings/.test(said(t.p)), said(t.p));
 }
+fake.docks.at(-1).o.silent(7);
+ok("a game that does not answer is noted on the claim", fake.noted === 7);
 t.p.on.message({ type: "stop" });
+await tick();
+
+// VS Code ended while the game did not answer: the next window, or one still open, lets the game go.
+const looked = (left) => ((fake.left = left), tick(5200));
+fake.stopping = new Promise((r) => (answers = r));
+await looked({ id: "gone", game: 7 });
+ok("a game an ended window left is let go, with the claim held", fake.letGo.join() === "7" && fake.claims === 1 && fake.noted === 7);
+const had = fake.docks.length;
+t = await open();
+ok("a tab waits for that", fake.docks.length === had);
+fake.stopping = undefined;
+answers();
+await tick();
+ok("and then docks", fake.docks.length === had + 1 && fake.claims === 1);
+t.p.on.message({ type: "stop" });
+await tick();
+await looked({ id: "gone", game: 7 });
+ok("it is tried once", fake.letGo.length === 1 && fake.claims === 0);
+await looked({ id: "other", game: 8 });
+ok("a game that has closed since is not looked for", fake.letGo.length === 1 && fake.claims === 0 && fake.left === undefined);
 
 fs.rmSync(dir, { recursive: true, force: true });
 console.log(failed ? `${failed} failed` : "game tab: all passed");

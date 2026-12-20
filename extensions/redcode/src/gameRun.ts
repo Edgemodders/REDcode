@@ -155,6 +155,14 @@ interface TabClaim {
   /** The extension host's process. */
   pid: number;
   at: number;
+  /** The docked game's process while it does not answer: this window ending then leaves it cut. */
+  game?: number;
+}
+
+export interface GameTabClaim {
+  release(): void;
+  /** Notes the docked game's process while it does not answer; undefined once it does. */
+  silent(game: number | undefined): void;
 }
 
 function tabClaimFile(): string {
@@ -177,14 +185,22 @@ export function tabTaken(): boolean {
   return holds(readJson<TabClaim>(tabClaimFile()));
 }
 
+/** A game that did not answer when the VS Code window that had it in a tab ended: its window is still cut. */
+export function leftGame(): { id: string; game: number } | undefined {
+  const c = readJson<TabClaim>(tabClaimFile());
+  // By the process alone: after the PC slept, a window that still runs has an old claim too.
+  return c?.id && c.game && !alive(c.pid) ? { id: c.id, game: c.game } : undefined;
+}
+
 /**
  * Takes the game for this window's tab, until release(): two windows that dock it pull it back and forth between their
  * tabs. Undefined while another window has it. lost: another window took it, after this one said nothing for 20 seconds.
  */
-export function claimTab(lost: () => void): { release(): void } | undefined {
+export function claimTab(lost: () => void): GameTabClaim | undefined {
   const file = tabClaimFile();
   const id = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const claim = (): TabClaim => ({ id, pid: process.pid, at: Date.now() });
+  let game: number | undefined;
+  const claim = (): TabClaim => ({ id, pid: process.pid, at: Date.now(), game });
   try {
     fs.mkdirSync(stateDir(), { recursive: true });
     if (fs.existsSync(file)) {
@@ -209,7 +225,7 @@ export function claimTab(lost: () => void): { release(): void } | undefined {
   } catch {
     if (tabTaken()) return undefined;
     // The folder cannot be written: the tab works, without the claim.
-    return { release: () => undefined };
+    return { release: () => undefined, silent: () => undefined };
   }
   const timer = setInterval(() => {
     try {
@@ -230,6 +246,14 @@ export function claimTab(lost: () => void): { release(): void } | undefined {
         if (readJson<TabClaim>(file)?.id === id) fs.rmSync(file, { force: true });
       } catch {
         // It is dead by itself 20 seconds from now.
+      }
+    },
+    silent: (pid) => {
+      game = pid;
+      try {
+        if (readJson<TabClaim>(file)?.id === id) writeWhole(file, claim());
+      } catch {
+        // The next refresh writes it.
       }
     },
   };
