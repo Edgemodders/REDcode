@@ -337,7 +337,8 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshstage .animviewonly { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 10px; align-items: center; max-width: 90%; padding: 5px 6px 5px 10px; font-size: 12px; line-height: 1.4; background: color-mix(in srgb, var(--vscode-editor-background) 92%, transparent); border: 1px solid var(--accent); }
 .meshstage .animviewonly button { white-space: nowrap; }
 .meshstage .animviewonly .animviewclose { border-color: transparent; padding: 0 4px; }
-.meshstage .animhover[hidden], .meshstage .animviewonly[hidden] { display: none; }
+.meshstage .animshotnote { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 2px 8px; font-size: 12px; color: var(--dim); background: color-mix(in srgb, var(--vscode-editor-background) 85%, transparent); border: 1px solid var(--line); pointer-events: none; }
+.meshstage .animshotnote[hidden], .meshstage .animhover[hidden], .meshstage .animviewonly[hidden] { display: none; }
 /* Eyes: the game's 16:9 picture, what lies outside it dimmed. */
 .meshstage .animeyeframe { position: absolute; pointer-events: none; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .55); outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); z-index: 1; }
 .meshstage .animeyeframe[hidden] { display: none; }

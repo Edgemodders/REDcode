@@ -1036,12 +1036,17 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const shotB = new THREE.Vector3();
   const eyeVec = new THREE.Vector3();
   /** V's own head is away while the Action Camera is in V's eyes or just out of them, as in Eyes: else its inside fills the view. */
+  const shotNote = el("div", "animshotnote", "V's own view");
+  shotNote.hidden = true;
+  stage.appendChild(shotNote);
   const shotHead = (away: boolean) => {
     if (!headBone || away === shotInHead) return;
     if (away) headKeep.copy(headBone.scale);
     headBone.scale.copy(away ? new THREE.Vector3().setScalar(1e-4) : headKeep);
     shotInHead = away;
     ownHead.forEach((o) => (o.visible = bodyShown && !away));
+    // With nothing in front of V this is an empty picture, which looked broken (EDGEweb, 2026-12-20): it says what it is.
+    if (shotNote.hidden === away) shotNote.hidden = !away;
   };
   const placeShot = () => {
     shotHead(false);

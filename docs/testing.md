@@ -102,7 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
 | [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | 2026-12-20 | Passed by script (EDGEweb) but AC-3's Look, the owner's |
-| [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | Not run | Built 2026-12-19; scriptable, no game |
+| [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | 2026-12-20 | Passed by script (EDGEweb) but CA-5's Look and CA-4, the owner's |
 | [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: B-1 to B-4 by script (EDGEweb); B-5 to B-7 in the game open |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | Partly run: M-1 and M-2 by script (EDGEweb); M-3 and M-4 in the game open |
 | [EDGEanim's own extension (E1)](#edgeanims-own-extension-e1) | By hand, in VS Code | EDGEanim | 2026-12-18 | Passed (E1-1 the owner, E1-2 to E1-9 by EDGEweb's script) but E1-2's Look; E1-10 is optional, it spends credit |
@@ -3970,6 +3970,7 @@ For [the Action Camera](design/animation-timeline.html#the-action-camera-the-own
 | Run | Result |
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **AC-1 to AC-6 as expected**, AC-3's Look the owner's. AC-5's "negative Y, Z about 1.5" came out only from a view behind V, as it should: its two views were in front and low. Fixed after it: with the view in V's eyes, the Action Camera showed the inside of V's own head (V has a head since PM4; seen in its pictures), and two lines still said Shot |
+| 2026-12-20, EDGEweb's recheck of AC-3 (4d38726) | **The inside of V's head is gone.** In V's eyes the picture is plain black in this clip: V is alone and nothing is in front of her. The view now says "V's own view" at those moments. Judge the Look on two people, in The big man and the camera, B-3 |
 
 ## Hands held on another body (P7)
 
@@ -4001,14 +4002,14 @@ Two of the owner's asks for every EDGE tool, passed on by EDGEweb on 2026-12-19 
 | Step | Do | Expected |
 |---|---|---|
 | CA-1 | Open the "..." menu at the top of REDcode's Project view | It has Connect an Assistant (MCP)..., in a group of its own at the end |
-| CA-2 | Pick it, then **Copy the Claude Code command**, and paste it in a text editor | One line: `claude mcp add --scope user redcode`, then Node and a `server.cjs` in `%LOCALAPPDATA%\REDcode\mcp`. That file is there |
+| CA-2 | Pick it, then **Copy the Claude Code command**, and paste it in a text editor | One line: `claude mcp add --scope user redcode`, then Node and a `server.cjs` (in an editor other than VS Code, REDbridge's and the game's folders before them) in `%LOCALAPPDATA%\REDcode\mcp`. That file is there |
 | CA-3 | Pick it again, then **Copy a JSON entry** | An entry named redcode with the same file |
 | CA-4 | Only if you use Claude Code: pick it again, then **Connect Claude Code**. Start a new Claude Code session and ask it for REDcode's bridge info | A message says REDcode is connected. The session answers with your game folder |
 | CA-5 | Open an .anims file. Point at a button above the 3D view, then click Bones twice | The button turns yellow when pointed at, and flashes at each click. **Look:** Do REDcode's buttons answer as EDGEfx's do? |
 
 | Run | Result |
 |---|---|
-| | Not run |
+| 2026-12-20, EDGEweb's session by script (4d38726 in a scratch copy, on EDGEkit) | **CA-1 to CA-3 and CA-5 as expected**; CA-5's Look the owner's, CA-4 not run (it changes the owner's Claude Code settings). In an editor other than VS Code the line and the entry also name REDbridge and the game folder, as they should |
 
 ## The big man and the camera in a pair (PM4)
 
@@ -4070,6 +4071,7 @@ For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-
 |---|---|
 | 2026-12-18, the owner | **E1-1 passes** ("The new EDGEanim layout looks really good"). E1-2 to E1-10 not reported. Found on the way: a Library item with no animation file in it (EDGEdirector's old test, Sample wave) answered with an error when clicked; it now says it has no animation file (c1a8f0b) |
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **E1-2 to E1-9 as expected**, E1-2's Look the owner's; E1-10 not run, it spends credit. Fixed after it: Remove on a drive with no Recycle Bin failed (it now asks whether to delete for good), and the Clip tab said a figure from scratch was made with Uthana |
+| 2026-12-20, EDGEweb's recheck of Remove with no Recycle Bin (4d38726) | It asks whether to delete for good, and Cancel keeps the animation. Fixed after it: Cancel also left its tab closed (it opens again now), and Create was too short for its New button in a small window (it starts taller) |
 
 ## Make for Game and Hold Together (PM2, PM3)
 

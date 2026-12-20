@@ -65,23 +65,28 @@
         {
           "type": "webview",
           "id": "edgeanim.create",
-          "name": "Create"
+          "name": "Create",
+          "initialSize": 5
         },
         {
           "id": "edgeanim.desk",
-          "name": "Desk"
+          "name": "Desk",
+          "initialSize": 2
         },
         {
           "id": "edgeanim.project",
-          "name": "Project"
+          "name": "Project",
+          "initialSize": 2
         },
         {
           "id": "edgeanim.library",
-          "name": "Library"
+          "name": "Library",
+          "initialSize": 1
         },
         {
           "id": "edgeanim.game",
-          "name": "Animations"
+          "name": "Animations",
+          "initialSize": 2
         }
       ]
     },

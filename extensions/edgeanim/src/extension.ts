@@ -308,6 +308,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       log.appendLine(`${r.name} could not go to the Recycle Bin: ${words(e)}`);
       const sure = await vscode.window.showWarningMessage(`${r.name} could not go to the Recycle Bin.`, { modal: true, detail: "The drive your Desk is on may not have one. Delete Permanently cannot be undone." }, "Delete Permanently");
       if (sure) await gone(false);
+      // Kept: the tab that was closed for it comes back.
+      else if (tabs.length) await open(r.file, r.name);
     }
     readAll();
   };
