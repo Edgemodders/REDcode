@@ -2328,6 +2328,225 @@ await check("the button states are EDGEfx's file, the same in EDGEanim, on every
   for (const f of ["media/cr2w/editor.css", "media/audio/player.css", "media/tweakdb/record.css", "src/lipsyncPage.ts", "../edgeanim/media/create.css"]) assert.doesNotMatch(fs.readFileSync(here(f), "utf8"), /^\s*[^\n{]*button[^\n{]*\{[^}]*transition/m, f);
 });
 
+// ---- The animation view's pair: what a click can take, and the Pair tab over a stand-in page ----
+
+await check("picking a bone beside the other person of a pair", () => {
+  const { coveredFrom } = require("../dist/bonePick.js");
+  // Not under the pointer, or not drawn (Body off): nothing is covered.
+  assert.equal(coveredFrom(null, true, 2), Infinity);
+  assert.equal(coveredFrom(null, false, null), Infinity);
+  // Both bodies drawn: the one in front is clicked.
+  assert.equal(coveredFrom(3, true, 2), Infinity);
+  assert.equal(coveredFrom(1, true, 2), 0);
+  assert.equal(coveredFrom(1, true, null), 0);
+  // This clip's joints without its body: those in front of the other person can be taken, those behind cannot.
+  assert.equal(coveredFrom(3, false, null), 3);
+});
+
+/** The Pair tab on as much of a page as it uses: elements that hold children and hear events, and one that has the keyboard. */
+function pairTab() {
+  class El {
+    constructor(tag) {
+      Object.assign(this, { tag, type: "", value: "", title: "", textContent: "", children: [], parent: null, heard: [], classList: { add() {}, toggle() {} } });
+    }
+    append(...kids) {
+      for (const k of kids) {
+        this.children.push(k);
+        k.parent = this;
+      }
+    }
+    replaceChildren(...kids) {
+      for (const k of this.children) k.parent = null;
+      this.children = [];
+      this.append(...kids);
+    }
+    contains(x) {
+      for (let e = x; e; e = e.parent) if (e === this) return true;
+      return false;
+    }
+    addEventListener(type, run) {
+      this.heard.push([type, run]);
+    }
+    fire(type, init = {}) {
+      const e = { target: this, preventDefault: () => (e.prevented = true), stopPropagation() {}, stopImmediatePropagation() {}, ...init };
+      for (let at = this; at; at = at.parent) for (const [t, run] of at.heard) if (t === type) run(e);
+      return e;
+    }
+    all() {
+      return [this, ...this.children.flatMap((c) => c.all())];
+    }
+  }
+  const page = new El("body");
+  const windowHeard = [];
+  // An element taken off the page does not have the keyboard any more, as in a browser.
+  let focused = null;
+  globalThis.document = { createElement: (tag) => new El(tag), createTextNode: (text) => Object.assign(new El("#text"), { textContent: text }), get activeElement() { return focused && page.contains(focused) ? focused : page; } };
+  globalThis.window = { addEventListener: (type, run) => windowHeard.push([type, run]), removeEventListener() {} };
+  globalThis.Option = class extends El {};
+  const { pairPanel } = require("../dist/animPair.js");
+
+  const place = { right: 0, forward: 1, up: 0, turn: 180 };
+  const person = (name) => ({ name, rig: "man_base.rig", who: "Man (average)", seconds: 2, gone: false });
+  const t = {
+    /** The pair on disk, changed here or in the other tab. */
+    disk: { id: "p", name: "wave", me: 0, people: [person("lead"), person("second")], place, bodies: [{ id: "p", label: "Man", clip: "second" }], changes: 1, more: true },
+    saved: [],
+    busy: null,
+    drawn: null,
+    hidden: 0,
+    person: async () => ({ glb: new ArrayBuffer(0), rig: "man_base.rig", name: "second", steps: [], draft: false }),
+    show: async () => undefined,
+  };
+  const api = {
+    info: async () => t.disk,
+    person: () => t.person(),
+    change: async (next) => {
+      t.saved.push(next);
+      return (t.disk = { ...t.disk, ...next, endAsBegan: next.endAsBegan ?? undefined });
+    },
+  };
+  const view = {
+    seconds: () => 2,
+    now: () => 0.5,
+    shownSeconds: () => 2,
+    points: () => [],
+    reach: (list) => list.map(() => ({ miss: 0, at: 0 })),
+    show: async (_, matrix) => {
+      await t.show();
+      t.drawn = matrix;
+    },
+    move: (matrix) => (t.drawn = matrix),
+    hide: () => {
+      t.hidden++;
+      t.drawn = null;
+    },
+    busy: (text) => (t.busy = text),
+    hold() {}, frame() {}, lanes() {}, say() {}, seek() {},
+  };
+  const panel = pairPanel(api, view);
+  page.append(panel.box);
+  const find = (title) => panel.box.all().find((e) => e.title.startsWith(title));
+  return Object.assign(t, {
+    panel,
+    find,
+    /** Types into a box and, unless it is left there, enters it. */
+    type: (title, value, entered = true) => {
+      const named = find(title);
+      const box = named.children.find((c) => c.tag === "input") ?? named;
+      for (const [type, run] of windowHeard) if (type === "pointerdown") run({ target: box });
+      focused = box;
+      box.value = value;
+      box.fire("input");
+      if (entered) box.fire("change");
+      return box;
+    },
+    /** Whether the Pair tab took the Ctrl+Z. */
+    undo: () => {
+      const e = { key: "z", ctrlKey: true, preventDefault: () => (e.taken = true), stopImmediatePropagation() {} };
+      for (const [type, run] of windowHeard) if (type === "keydown") run(e);
+      return !!e.taken;
+    },
+  });
+}
+const settled = () => new Promise((r) => setTimeout(r, 5));
+/** A promise and the way to keep it. */
+const later = () => {
+  let done;
+  const wait = new Promise((r) => (done = r));
+  return { wait, done };
+};
+
+await check("pair tab: Undo, and no Undo over what the other person's tab changed since", async () => {
+  const t = pairTab();
+  await t.panel.refresh();
+  t.type("Metres ahead", "1.5");
+  await settled();
+  // The other clip changed, not the pair: Undo is still there.
+  await t.panel.refresh();
+  assert.ok(t.undo());
+  await settled();
+  assert.deepEqual(t.saved.map((s) => s.place.forward), [1.5, 1]);
+  // Swap Lead, or a mark, in the other tab: the whole pair kept for Undo is from before it.
+  for (const change of [{ me: 1, place: { right: 0, forward: 1.5, up: 0, turn: 180 } }, { marks: [{ id: "m", name: "hit", at: 1 }] }]) {
+    t.type("Metres ahead", String(1 + t.saved.length / 10));
+    await settled();
+    t.disk = { ...t.disk, ...change };
+    await t.panel.refresh();
+    const had = t.saved.length;
+    t.undo();
+    await settled();
+    assert.equal(t.saved.length, had);
+  }
+});
+
+await check("pair tab: taken apart while the other person loads, the wait and the person go", async () => {
+  for (const at of ["person", "show"]) {
+    const t = pairTab();
+    const { wait, done } = later();
+    const was = t[at];
+    t[at] = async () => {
+      await wait;
+      return was();
+    };
+    const first = t.panel.refresh(true);
+    await settled();
+    assert.equal(t.busy, "Loading second…", at);
+    t.disk = null;
+    await t.panel.refresh();
+    assert.equal(t.busy, null, at);
+    done();
+    await first;
+    assert.equal(t.busy, null, at);
+    assert.equal(t.drawn, null, at);
+  }
+});
+
+await check("pair tab: the other person moved while their clip is read again stays where they were put", async () => {
+  for (const at of ["person", "show"]) {
+    const t = pairTab();
+    await t.panel.refresh();
+    const { wait, done } = later();
+    const was = t[at];
+    t[at] = async () => {
+      await wait;
+      return was();
+    };
+    const again = t.panel.refresh();
+    await settled();
+    t.type("Metres ahead", "2");
+    done();
+    await again;
+    assert.equal(t.drawn[14], -2, at);
+  }
+  // Moved while the pair itself is asked for: the answer is from before the move.
+  const t = pairTab();
+  await t.panel.refresh();
+  const again = t.panel.refresh();
+  t.type("Metres ahead", "2");
+  await again;
+  assert.equal(t.drawn[14], -2);
+  assert.ok(t.undo());
+  assert.equal(t.drawn[14], -1);
+});
+
+await check("pair tab: Ctrl+Z in a name being typed is the box's own", async () => {
+  const t = pairTab();
+  await t.panel.refresh();
+  t.type("Metres ahead", "1.5");
+  await settled();
+  const box = t.type("Its name, as the script gets it: hit", "gra", false);
+  assert.ok(!t.undo());
+  assert.equal(t.saved.length, 1);
+  // Entered: the mark is added, the box is gone with the old drawing, and Ctrl+Z takes the mark out.
+  box.fire("keydown", { key: "Enter" });
+  await settled();
+  assert.deepEqual(t.saved.at(-1).marks.map((m) => m.name), ["gra"]);
+  assert.ok(t.undo());
+  await settled();
+  assert.deepEqual(t.saved.at(-1).marks, []);
+});
+for (const name of ["document", "window", "Option"]) delete globalThis[name];
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);

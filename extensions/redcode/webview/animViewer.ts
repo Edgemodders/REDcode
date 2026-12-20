@@ -13,6 +13,7 @@ import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
+import { coveredFrom } from "./bonePick";
 import { boneUnder, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
 import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
 import type { PairPlace } from "../../../packages/anim-core/src/pairData";
@@ -2009,19 +2010,21 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const boneAt = (e: PointerEvent): string | null => {
     const r = renderer.domElement.getBoundingClientRect();
     const ray = rayFrom(e);
-    const skin = bodySeen() ? boneUnder(bodyRoot!, ray) : null;
-    // The other person of a pair, when they stand in front: their clip is edited in its own tab.
-    if (pairMember?.meshes.length) {
-      const theirs = boneUnder(pairMember.root, ray);
-      if (theirs && (!skin || theirs.distance < skin.distance)) return null;
-    }
+    const seen = bodySeen();
+    const skin = seen ? boneUnder(bodyRoot!, ray) : null;
+    // The other person of a pair, when they are drawn and stand in front: their clip is edited in its own tab.
+    const theirs = pairMember?.meshes.length && bodyShown ? boneUnder(pairMember.root, ray) : null;
+    const covered = coveredFrom(theirs?.distance ?? null, seen, skin?.distance ?? null);
+    if (covered === 0) return null;
     let best: { name: string; d: number } | null = null;
     let chain: { name: string; d: number } | null = null;
     for (const b of framed.length ? framed : bones) {
       if (!clipBone(b.name) || (!bonesShown && Minor.test(b.name))) continue;
       const w = b.getWorldPosition(new THREE.Vector3());
+      const away = w.distanceTo(camera.position);
       // A joint well behind the skin under the pointer is another part of the body.
-      if (skin && w.distanceTo(camera.position) > skin.distance + 0.2) continue;
+      if (skin && away > skin.distance + 0.2) continue;
+      if (away > covered) continue;
       const p = w.project(camera);
       if (p.z > 1) continue;
       const d = Math.hypot(((p.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - p.y) / 2) * r.height - (e.clientY - r.top));
@@ -3077,9 +3080,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       clip: info()?.name,
       time: action?.time ?? 0,
       speed,
-      // In Eyes the orbit camera kept aside is the one to come back to.
-      camera: (view === "eyes" && orbitKept ? orbitKept.position : camera.position).toArray(),
-      target: (view === "eyes" && orbitKept ? orbitKept.target : controls.target).toArray(),
+      // In Eyes and in the Action Camera's view the orbit camera kept aside is the one to come back to.
+      camera: (view !== "orbit" && orbitKept ? orbitKept.position : camera.position).toArray(),
+      target: (view !== "orbit" && orbitKept ? orbitKept.target : controls.target).toArray(),
       view,
       fov: eyeFov,
     };

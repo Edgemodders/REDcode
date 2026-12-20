@@ -13,3 +13,5 @@ webview/**
 dist/opens.js
 dist/assistant.js
 dist/animsGlb.js
+dist/animPair.js
+dist/bonePick.js
