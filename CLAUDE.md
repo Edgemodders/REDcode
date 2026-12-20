@@ -40,7 +40,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `animations.md`: click any part of the body to pose it (the bone lights up first), and **Edit a Copy** on a game animation.
   - `assistants.md`: **Connect an Assistant (MCP)...** on the Project view's "..." menu, beside the npm command.
   - EDGEanim's own extension, once it is released: its icon and five views (Create, Desk, Project, Library, Animations).
-  - EDGEmat 0.4.0 is out (2026-12-19), so in the next wiki update: `viewers.md`, `sectors.md` and `index.md` stop saying "EDGEmat's next version" for car paint, decals, hair, glass, glow and live materials. The same for EDGEwave after 0.3.0 and its sounds in the Library view (`other-tools.md`).
+  - EDGEmat 0.4.0 is out (2026-12-19) and no REDcode page says "EDGEmat's next version" any more (checked the same day); read `viewers.md`, `sectors.md` ("0.3.4 or later") and `index.md` against it. Still to do for EDGEwave after 0.3.0 and its sounds in the Library view (`other-tools.md`).
 
   The wiki was brought to 0.10.19 on 2026-12-17 (EDGEweb 7fb9923, from the draft branch `redcode-wiki-next`, whose worktree is `../EDGEweb-wiki-next`): every REDcode page but `export-import`, `finding`, `first-mod`, `game-assets`, `projects` and `tweakdb`, the shared Live editing page, REDcode's rows, card and platform section. Left: the screenshot placeholders (`shots.py --list`), and `animations-timeline.png`, which still shows **Fist** where **Pose** is now.
 
