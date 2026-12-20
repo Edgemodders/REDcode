@@ -109,9 +109,39 @@ export async function latestRelease(repository = DefaultRepository): Promise<Rel
   };
 }
 
-/** Downloads the release zip into dir, unpacks it there and returns the path of REDbridge.exe. */
+/**
+ * Downloads the release zip into dir, unpacks it there and returns the path of REDbridge.exe. The same version that is
+ * there already is put aside whole first: while a REDbridge runs from it that fails, and nothing is lost.
+ */
 export async function installRelease(release: ReleaseInfo, dir: string, log: Log, progress: Progress): Promise<string> {
-  fs.rmSync(dir, { recursive: true, force: true });
+  if (!fs.existsSync(dir)) return unpackRelease(release, dir, log, progress);
+  const aside = `${dir}.old-${Date.now()}`;
+  const there = path.join(dir, "REDbridge.exe");
+  // A REDbridge that was stopped just now can hold its files a moment longer.
+  for (const since = Date.now(); ; await new Promise((r) => setTimeout(r, 250))) {
+    try {
+      // Windows opens no running program for writing. Its folder it does rename, under the REDbridge that runs from it.
+      if (fs.existsSync(there)) fs.closeSync(fs.openSync(there, "r+"));
+      fs.renameSync(dir, aside);
+      break;
+    } catch (e) {
+      if (Date.now() - since < 4000) continue;
+      log(`Could not put ${dir} aside: ${(e as Error).message}`);
+      throw new Error(`REDbridge ${release.version} is installed already and in use, most likely by another VS Code window or an assistant. Close that and try again.`);
+    }
+  }
+  try {
+    const exe = await unpackRelease(release, dir, log, progress);
+    fs.rm(aside, { recursive: true, force: true }, () => undefined);
+    return exe;
+  } catch (e) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.renameSync(aside, dir);
+    throw e;
+  }
+}
+
+async function unpackRelease(release: ReleaseInfo, dir: string, log: Log, progress: Progress): Promise<string> {
   fs.mkdirSync(dir, { recursive: true });
   const zip = path.join(dir, release.asset.name);
   const mb = (n: number) => (n / 1048576).toFixed(1);
