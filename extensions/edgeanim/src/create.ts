@@ -40,6 +40,8 @@ const Stages: Record<string, string> = {
 export class Create implements vscode.WebviewViewProvider {
   private view: vscode.WebviewView | undefined;
   private making: "scratch" | "words" | null = null;
+  /** The key, as the page was last told. */
+  private key: "unknown" | "none" | "denied" | "ready" = "unknown";
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -67,17 +69,29 @@ export class Create implements vscode.WebviewViewProvider {
     view.onDidDispose(() => (this.view = undefined));
   }
 
+  get visible(): boolean {
+    return !!this.view?.visible;
+  }
+  /** Whether a key is there, without asking the modder anything; not known while REDbridge is not running. */
+  private async keyState(): Promise<"unknown" | "none" | "denied" | "ready"> {
+    const key = await Promise.resolve(this.host.redcode().api?.keys?.status(Service, "EDGEanim")).catch(() => undefined);
+    return !key ? "unknown" : !key.set ? "none" : key.access === "denied" ? "denied" : "ready";
+  }
+  /** REDbridge answers now: the page is drawn again only when that says what it did not know. */
+  async answered(): Promise<void> {
+    if (this.key === "unknown" && (await this.keyState()) !== "unknown") await this.refresh();
+  }
+
   /** What the page shows now. */
   async refresh(): Promise<void> {
     if (!this.view) return;
     const { api, why } = this.host.redcode();
-    // Whether a key is there, without asking the modder anything; not known while REDbridge is not running.
-    const key = await Promise.resolve(api?.keys?.status(Service, "EDGEanim")).catch(() => undefined);
+    this.key = await this.keyState();
     this.post({
       type: "state",
       why: api ? "" : why,
       starting: !api && !why,
-      key: !key ? "unknown" : !key.set ? "none" : key.access === "denied" ? "denied" : "ready",
+      key: this.key,
       making: this.making,
       rigs: Object.values(Rigs).map((r) => ({ id: r.id, label: r.label })),
       models: Object.entries(Models).map(([id, m]) => ({

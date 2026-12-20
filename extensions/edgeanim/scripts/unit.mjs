@@ -1,9 +1,13 @@
-// What the views read, in a throwaway project: no VS Code, no REDbridge, no game.
+// What the views read, the Create page, and the whole extension over a stand-in for VS Code, in throwaway folders: no
+// VS Code, no REDbridge, no game.
 //   node esbuild.mjs && node scripts/unit.mjs
+import * as esbuild from "esbuild";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { createRequire } from "node:module";
+import Module, { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import * as vm from "node:vm";
 const { clipRows, clipOfFile, Models, cost, Rigs } = createRequire(import.meta.url)("../dist/clips.js");
 const { filtered, treeOf } = createRequire(import.meta.url)("../dist/games.js");
 let failed = 0;
@@ -11,6 +15,310 @@ const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
   if (!ok) failed++;
 };
+const here = (f) => new URL(`../${f}`, import.meta.url);
+
+// ---- the Create page (media/create.js), on as much of a page as it uses ----
+
+async function createPage() {
+  class El {
+    constructor(tag) {
+      Object.assign(this, { tag, kids: [], on: {}, text: "" });
+    }
+    addEventListener(type, fn) {
+      (this.on[type] ??= []).push(fn);
+    }
+    append(...kids) {
+      this.kids.push(...kids);
+    }
+    replaceChildren(...kids) {
+      this.kids = kids;
+    }
+    set textContent(t) {
+      this.kids = [t];
+    }
+    get textContent() {
+      return this.kids.map((k) => (typeof k === "string" ? k : k.textContent)).join("");
+    }
+    all() {
+      return [this, ...this.kids.flatMap((k) => (typeof k === "string" ? [] : k.all()))];
+    }
+    fire(type) {
+      for (const fn of this.on[type] ?? []) fn();
+    }
+  }
+  const root = new El("main");
+  const find = (id) => root.all().find((e) => e.id === id);
+  const sent = [];
+  let tell;
+  vm.runInNewContext(fs.readFileSync(here("media/create.js"), "utf8"), {
+    acquireVsCodeApi: () => ({ getState: () => undefined, setState: () => undefined, postMessage: (m) => sent.push(m) }),
+    document: { createElement: (t) => new El(t), getElementById: (id) => (id === "create" ? root : find(id)), activeElement: null },
+    window: { addEventListener: (_type, fn) => (tell = (data) => fn({ data })) },
+    setInterval,
+    clearInterval,
+  });
+  tell({ type: "state", why: "", starting: false, key: "ready", making: null, rigs: [], models: [{ id: "m", label: "m", min: 2, max: 10, costs: Object.fromEntries([...Array(9)].map((_, i) => [i + 2, (i + 2) / 10])) }] });
+  const [fresh, make, seconds] = [find("new"), find("make"), root.all().find((e) => e.type === "number")];
+  check(make.textContent === "Make 5 s, about $0.50", `Create says its price (${make.textContent})`);
+  // The press that ends the typing is on a button: it has to be the same one when it is let go.
+  seconds.value = "8";
+  seconds.fire("change");
+  check(find("new") === fresh && find("make") === make && make.textContent === "Make 8 s, about $0.80", `a length typed leaves the buttons in place for the click, with the new price (${find("make").textContent})`);
+  fresh.fire("click");
+  check(sent.at(-1).type === "new" && sent.at(-1).seconds === 8, "and New takes that length");
+  seconds.value = "0";
+  seconds.fire("change");
+  check(seconds.value === "5" || seconds.value === "0.5", `a length out of range is put right in the box (${seconds.value})`);
+  seconds.value = "40";
+  seconds.fire("change");
+  check(make.textContent.startsWith("Make 10 s") && /this one is 10/.test(make.title), "longer than the service makes: Make says what it makes");
+}
+
+// ---- the whole extension, over a stand-in for VS Code and for REDcode ----
+
+const until = async (ok, ms = 3000) => {
+  for (const end = Date.now() + ms; Date.now() < end; ) {
+    if (ok()) return true;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  return !!ok();
+};
+
+/** As much of VS Code as these two use, with what was shown and asked kept in `seen`. */
+function fakeCode() {
+  class EventEmitter {
+    fns = new Set();
+    event = (fn) => (this.fns.add(fn), { dispose: () => this.fns.delete(fn) });
+    fire = (e) => this.fns.forEach((fn) => fn(e));
+    dispose() {}
+  }
+  class Uri {
+    constructor(scheme, fsPath) {
+      Object.assign(this, { scheme, fsPath, path: `/${fsPath.replace(/\\/g, "/")}` });
+    }
+    static file = (f) => new Uri("file", f);
+    static joinPath = (u, ...p) => new Uri(u.scheme, path.join(u.fsPath, ...p));
+    static parse = (s) => new Uri("https", s);
+    toString() {
+      return `${this.scheme}://${this.path}`;
+    }
+  }
+  class TabInputCustom {
+    constructor(uri) {
+      this.uri = uri;
+    }
+  }
+  const seen = { context: {}, errors: [], warnings: [], progress: [], closed: [], copied: "", ran: [] };
+  const answers = { warning: undefined, close: true, pick: undefined };
+  const settings = {};
+  const commands = new Map();
+  const views = {};
+  const config = new EventEmitter();
+  const none = { dispose() {} };
+  const group = { tabs: [], activeTab: undefined };
+  return {
+    seen,
+    answers,
+    settings,
+    commands,
+    views,
+    config,
+    group,
+    api: {
+      EventEmitter,
+      Uri,
+      TabInputCustom,
+      TreeItem: class {},
+      ThemeIcon: Object.assign(class {}, { Folder: {} }),
+      RelativePattern: class {},
+      TreeItemCollapsibleState: {},
+      ProgressLocation: { Notification: 15 },
+      env: { appName: "Visual Studio Code", clipboard: { writeText: async (t) => void (seen.copied = t) } },
+      extensions: { getExtension: () => undefined },
+      commands: {
+        registerCommand: (id, fn) => (commands.set(id, fn), none),
+        executeCommand: async (id, ...a) => (id === "setContext" ? void (seen.context[a[0]] = a[1]) : (seen.ran.push(id), commands.get(id)?.(...a))),
+      },
+      window: {
+        createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} }),
+        createTreeView: (id) => {
+          const shown = new EventEmitter();
+          return (views[id] = { visible: false, shown, onDidChangeVisibility: shown.event, reveal: async () => undefined, dispose() {} });
+        },
+        registerWebviewViewProvider: (id, p) => ((views[id] = p), none),
+        tabGroups: {
+          all: [group],
+          activeTabGroup: group,
+          onDidChangeTabs: () => none,
+          onDidChangeTabGroups: () => none,
+          close: async (tabs) => (seen.closed.push(tabs.map((t) => path.basename(t.input.uri.fsPath)).sort().join()), answers.close),
+        },
+        withProgress: (o, run) => (o.title && seen.progress.push(o.title), run({ report() {} })),
+        showErrorMessage: async (m) => void seen.errors.push(m),
+        showWarningMessage: async (m) => (seen.warnings.push(m), answers.warning),
+        showInformationMessage: async () => undefined,
+        showQuickPick: async (items) => items.find((i) => i.action === answers.pick),
+      },
+      workspace: {
+        createFileSystemWatcher: () => ({ onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {} }),
+        onDidChangeConfiguration: config.event,
+        getConfiguration: () => ({ get: (k, d) => settings[k] ?? d }),
+      },
+    },
+  };
+}
+const load = Module._load;
+/** The bundle, run with that in place of VS Code. */
+const over = (code, file) => {
+  Module._load = (id, ...more) => (id === "vscode" ? code.api : load(id, ...more));
+  try {
+    return createRequire(import.meta.url)(file);
+  } finally {
+    Module._load = load;
+  }
+};
+
+async function wholeExtension(home) {
+  // The Desk, the Library's setting and the rest stay inside the throwaway folder.
+  for (const k of ["EDGEANIM_HOME", "APPDATA", "LOCALAPPDATA"]) process.env[k] = path.join(home, k);
+  const made = (project, mod, name, seconds) => {
+    for (const k of ["raw", "archive"]) fs.mkdirSync(path.join(project, "source", k, mod, "anims", name), { recursive: true });
+    const set = ["source", "archive", mod, "anims", name, `${name}.anims`];
+    fs.writeFileSync(path.join(project, ...set), `${seconds}`);
+    fs.writeFileSync(path.join(project, "source", "raw", mod, "anims", name, `${name}.edgefab.json`), JSON.stringify({ kind: "anim", id: `id-${name}`, name, anim: { rig: Rigs.man_base.rig, seconds, fps: 30, rootMotion: false, loop: false, name }, made: "2026-12-01T00:00:00Z" }));
+    return path.join(project, ...set);
+  };
+  const desk = path.join(home, "EDGEANIM_HOME", "desk");
+  const mod = path.join(home, "My Mod");
+  for (const name of ["give", "take"]) {
+    made(desk, "desk", name, 3);
+    made(mod, "my_mod", name, 2);
+  }
+  fs.writeFileSync(path.join(mod, "My Mod.cpmodproj"), "");
+  const person = (n) => ({ clip: n, clipId: `id-${n}`, set: "", rig: "" });
+  fs.mkdirSync(path.join(desk, "source", "raw", "desk", "pairs"), { recursive: true });
+  fs.writeFileSync(path.join(desk, "source", "raw", "desk", "pairs", "hand.pair.json"), JSON.stringify({ kind: "pair", version: 1, id: "p", name: "hand", people: [person("give"), person("take")], place: { right: 0, forward: 1, up: 0, turn: 180 } }));
+
+  const code = fakeCode();
+  const { seen, answers, views, commands } = code;
+  const opened = [];
+  let bridge;
+  let keyed = 0;
+  const bridgeOf = (...files) => ({ running: true, asked: 0, request: async function () { this.asked++; return { total: files.length, items: files.map((name) => ({ name })) }; } });
+  const event = () => ({ dispose() {} });
+  const redcode = {
+    apiVersion: 1,
+    version: "0.10.20",
+    editsAnyClip: true,
+    project: () => ({ name: "My Mod", modName: "My Mod", dir: mod }),
+    bridge: () => bridge,
+    onDidChangeProject: event,
+    keys: { onDidChange: event, status: async () => (keyed++, bridge?.running ? { set: true, access: "allowed" } : Promise.reject(new Error("not running"))) },
+    openAnimation: async (file) => void opened.push(file),
+  };
+  let start;
+  code.api.extensions.getExtension = () => ({ isActive: false, activate: () => new Promise((r) => (start = () => r(redcode))) });
+
+  // Its waits, a hundred times as quick: 1.5 s and 10 s are 15 ms and 100 ms.
+  const wait = globalThis.setTimeout;
+  globalThis.setTimeout = (fn, ms, ...a) => wait(fn, ms >= 1000 ? ms / 100 : ms, ...a);
+  const context = { subscriptions: [], extensionUri: code.api.Uri.file(home) };
+  try {
+    check(over(code, "../dist/extension.js").activate(context) === undefined && views["edgeanim.create"] && commands.has("edgeanim.importGlb"), "it is registered at once, before REDcode has started");
+    const posted = [];
+    let page;
+    views["edgeanim.create"].resolveWebviewView({ visible: false, onDidDispose() {}, webview: { asWebviewUri: (u) => u, onDidReceiveMessage: (fn) => (page = fn), postMessage: async (m) => posted.push(m) } });
+    page({ type: "ready" });
+    await until(() => posted.length);
+    check(posted[0]?.starting === true, "Create says REDcode is starting");
+    const row = { id: "id-give", name: "give", file: path.join(desk, "source", "archive", "desk", "anims", "give", "give.anims") };
+    const pressed = commands.get("edgeanim.edit")(row);
+    await new Promise((r) => wait(r, 30));
+    check(!opened.length && !seen.errors.length && /waiting for REDcode/.test(seen.progress.join()), `a command pressed then waits, and says so (${seen.progress.join()})`);
+    start();
+    await pressed;
+    check(opened.join() === row.file && !seen.errors.length, "and goes on once REDcode is there");
+    await until(() => posted.at(-1).starting === false);
+    check(posted.at(-1).starting === false && posted.at(-1).key === "unknown", "Create is filled in, with no REDbridge yet");
+
+    // REDbridge comes long after the first tries, while a view shows.
+    await new Promise((r) => wait(r, 1500));
+    bridge = bridgeOf();
+    await new Promise((r) => wait(r, 250));
+    check(bridge.asked === 0, "nothing is asked while no view shows");
+    views["edgeanim.game"].visible = true;
+    check(await until(() => bridge.asked > 1), "with the view open and no game folder, it goes on asking");
+    check(!seen.context["edgeanim.hasGame"] && posted.at(-1).key === "ready", "the view offers Set Game Folder, and Create knows its key now");
+    const told = posted.length;
+    await new Promise((r) => wait(r, 250));
+    check(posted.length === told, "Create is not drawn again at every try");
+
+    // Set Game Folder: REDcode starts another REDbridge a moment later.
+    const old = bridge;
+    const set = () => code.config.fire({ affectsConfiguration: (s) => s === "redcode.gamePath" });
+    set();
+    bridge = bridgeOf("base\\a.anims");
+    check((await until(() => seen.context["edgeanim.hasGame"])) && bridge.asked === 1, "Set Game Folder fills the Animations view");
+    await new Promise((r) => wait(r, 250));
+    check(bridge.asked === 1, "and the asking ends there");
+    const last = bridge;
+    views["edgeanim.game"].visible = false;
+    set();
+    await new Promise((r) => wait(r, 40));
+    check(last.asked === 1, "another game folder: the list is not read from the REDbridge on its way out");
+    old.running = last.running = false;
+    bridge = bridgeOf("base\\b.anims", "base\\c.anims");
+    check(await until(() => bridge.asked === 1), "but from the one after it");
+
+    // Replace, with the project's two open in tabs.
+    const file = (n) => path.join(mod, "source", "archive", "my_mod", "anims", n, `${n}.anims`);
+    const tab = (f) => ({ input: new code.api.TabInputCustom(code.api.Uri.file(f)) });
+    code.group.tabs = [tab(file("give")), tab(file("take")), tab(row.file)];
+    answers.warning = "Replace";
+    answers.close = false;
+    await commands.get("edgeanim.addToProject")(row);
+    check(seen.closed.join() === "give.anims,take.anims" && fs.readFileSync(file("give"), "utf8") === "2", `Replace closes the project's tabs first; one that stays open stops it (${seen.closed.join(" ")})`);
+    answers.close = true;
+    await commands.get("edgeanim.addToProject")(row);
+    check(["give", "take"].every((n) => fs.readFileSync(file(n), "utf8") === "3") && !seen.errors.length, `closed, both are replaced (${seen.errors.join() || "no errors"})`);
+  } finally {
+    globalThis.setTimeout = wait;
+    for (const s of context.subscriptions) s?.dispose?.();
+  }
+}
+
+// ---- REDcode's Connect an Assistant, the command itself: what it hands over ----
+
+async function connectAssistant(home) {
+  process.env.LOCALAPPDATA = path.join(home, "local");
+  const ext = path.join(home, "ext");
+  // The default Steam folder, with a space and brackets in it.
+  const game = path.join(home, "Program Files (x86)", "Cyberpunk 2077");
+  for (const f of [path.join(ext, "dist", "mcp", "server.cjs"), path.join(home, "bridge", "REDbridge.exe"), path.join(game, "bin", "x64", "Cyberpunk2077.exe")]) {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, "");
+  }
+  const out = path.join(home, "connect.cjs");
+  await esbuild.build({ entryPoints: [fileURLToPath(here("../redcode/src/connectAssistant.ts"))], outfile: out, bundle: true, platform: "node", format: "cjs", external: ["vscode"], logLevel: "error" });
+  const code = fakeCode();
+  const { connectAssistant: connect } = over(code, out);
+  const copied = async (pick) => {
+    code.answers.pick = pick;
+    await connect({ extensionPath: ext }, { appendLine() {}, show() {} });
+    return code.seen.copied;
+  };
+  // What getConfiguration says, defaults included: nothing is in settings.json.
+  Object.assign(code.settings, { gamePath: game, bridgePath: path.join(home, "bridge") });
+  const env = async () => JSON.parse(await copied("json")).redcode.env ?? {};
+  let e = await env();
+  check(e.REDCODE_GAME_PATH === game && e.REDBRIDGE_EXE === path.join(home, "bridge", "REDbridge.exe") && !("DOTNET_ROOT" in e), "an assistant is told the game folder and REDbridge REDcode uses, in VS Code too");
+  const line = await copied("copy");
+  check(line.includes(`-e "REDCODE_GAME_PATH=${game}"`), "the command too, in quotes");
+  Object.assign(code.settings, { gamePath: path.join(home, "nowhere"), dotnetRoot: path.join(home, "dotnet") });
+  e = await env();
+  check(!("REDCODE_GAME_PATH" in e) && e.DOTNET_ROOT === path.join(home, "dotnet"), "a folder without the game is left out, and a .NET of one's own goes along");
+}
+
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgeanim-"));
 try {
   fs.writeFileSync(path.join(dir, "Desk Check.cpmodproj"), "");
@@ -52,6 +360,10 @@ try {
   const tree = treeOf(paths);
   check(tree.count === 4 && tree.folders.map((f) => f.label).join() === "base\\animations,ep1\\x\\y" && tree.folders[0].folders.map((f) => `${f.label} ${f.count}`).join() === "npc\\melee 1,ui\\male 2", "the game's files by folder, a folder with only a folder in it drawn as one");
   check(filtered(paths, "FISTS npc").length === 1 && filtered(paths, " ").length === 4 && treeOf([]).count === 0, "filtered by words in any order");
+
+  await createPage();
+  await wholeExtension(path.join(dir, "whole"));
+  await connectAssistant(path.join(dir, "assistant"));
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });
 }

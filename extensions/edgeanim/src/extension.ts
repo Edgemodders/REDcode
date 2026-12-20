@@ -7,7 +7,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { libraryItems, readLibraryRoot, type LibraryItem } from "../../redcode/src/library";
 import { addClipToLibrary, libraryChanged } from "../../redcode/src/libraryCommand";
-import { projectAt } from "../../../packages/anim-core/src/index";
+import { addedSet, projectAt } from "../../../packages/anim-core/src/index";
 import { clipOfFile, clipRows, Rigs, type ClipRow } from "./clips";
 import { Create } from "./create";
 import { filtered, gameAnims, treeOf, type Folder, type GameFile } from "./games";
@@ -157,7 +157,11 @@ class GameTree implements vscode.TreeDataProvider<Folder | GameFile> {
   }
 }
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+/**
+ * Registers everything and returns at once: VS Code shows no view and runs no command of EDGEanim's before that. REDcode
+ * is found, and the game's files read, afterwards (connect and ask, below).
+ */
+export function activate(context: vscode.ExtensionContext): void {
   const log = vscode.window.createOutputChannel("EDGEanim");
   let api: RedcodeApi | undefined;
   let why = "";
@@ -173,7 +177,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
   const bridge = () => {
     const b = need().bridge();
-    if (!b?.running) throw new Error("REDbridge is not running. Run REDcode: Restart REDbridge");
+    if (!b?.running) throw new Error("REDbridge is not running. Run REDcode: Restart REDbridge, or REDcode: Install REDbridge if you have not installed it yet");
     return b;
   };
   const projectDir = () => api?.project()?.dir;
@@ -261,6 +265,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (!rig) return;
     await landed(await busy(`importing ${path.basename(files[0].fsPath)}`, () => work.fromGlb(b, { rig, file: files[0].fsPath })));
   };
+  /** Closes the animation editor's tabs of these files. Answers how many; undefined when one stays open (Cancel). */
+  const closeTabs = async (files: string[]): Promise<number | undefined> => {
+    const uris = files.map((f) => vscode.Uri.file(f).toString().toLowerCase());
+    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && uris.includes(t.input.uri.toString().toLowerCase()));
+    return !tabs.length || (await vscode.window.tabGroups.close(tabs)) ? tabs.length : undefined;
+  };
   const addToProject = async (r: ClipRow) => {
     need();
     const dir = projectDir();
@@ -280,6 +290,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const said = another.length ? `The project has another animation named ${names(another)}.` : `${names(there)} ${there.length > 1 ? "are" : "is"} in the project already.`;
       const go = await vscode.window.showWarningMessage(said, { modal: true, detail: "Replace puts the Desk's in its place. What you changed in the project's copy is lost." }, "Replace");
       if (!go) return;
+      // An open tab would go on showing the old one, and its next change would write the old steps over the new.
+      const to = projectAt(dir);
+      if ((await closeTabs(there.map((x) => path.join(to.archiveDir, ...addedSet(to, x.name).split("\\"))))) === undefined) return;
     }
     const done = work.carry(work.desk(), r.id, dir, there.length > 0);
     readAll();
@@ -294,9 +307,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const remove = async (r: ClipRow) => {
     const go = await vscode.window.showWarningMessage(`Remove ${r.name} from the Desk?`, { modal: true, detail: `It goes to the Recycle Bin.${r.pairedWith ? ` ${r.pairedWith} stays on the Desk, on its own.` : ""} A copy in a project or the Library stays.` }, "Remove");
     if (!go) return;
-    const uri = vscode.Uri.file(r.file).toString().toLowerCase();
-    const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.toString().toLowerCase() === uri);
-    if (tabs.length && !(await vscode.window.tabGroups.close(tabs))) return;
+    const shut = await closeTabs([r.file]);
+    if (shut === undefined) return;
     const parts = work.partsOf(work.desk(), r.id);
     const gone = async (useTrash: boolean) => {
       for (const f of parts) if (fs.existsSync(f)) await vscode.workspace.fs.delete(vscode.Uri.file(f), { recursive: true, useTrash });
@@ -309,7 +321,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const sure = await vscode.window.showWarningMessage(`${r.name} could not go to the Recycle Bin.`, { modal: true, detail: "The drive your Desk is on may not have one. Delete Permanently cannot be undone." }, "Delete Permanently");
       if (sure) await gone(false);
       // Kept: the tab that was closed for it comes back.
-      else if (tabs.length) await open(r.file, r.name);
+      else if (shut) await open(r.file, r.name);
     }
     readAll();
   };
@@ -342,7 +354,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     await landed(await busy(`copying ${pick.label} to the Desk`, () => work.fromGame(b, { rig: set.rig!, set: f.path, clip: pick.label })));
   };
 
-  // ---- the game's files, read once REDbridge answers ----
+  // ---- the game's files, asked for until REDbridge has them ----
   let paths: string[] | undefined;
   let filter = "";
   const showGame = () => {
@@ -351,22 +363,56 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     gameView.message = filter && l ? `${l.length.toLocaleString()} of ${paths!.length.toLocaleString()} files match "${filter}"` : undefined;
     setContext("edgeanim.filtered", !!filter);
   };
+  /** The list is still to be read, or to be read again for another game folder or REDbridge. */
+  let wanted = true;
+  /** Tries left close together, while REDbridge starts. After them it is asked now and then, while a view shows. */
+  let quick = 20;
+  /** Goes up with each change of game folder or REDbridge; before is the REDbridge from before it, which REDcode replaces. */
+  let change = 0;
+  let before: unknown;
+  let closed = false;
+  let next: ReturnType<typeof setTimeout> | undefined;
+  let said = "";
+  /** For the log, once: the same answer comes back at every try. */
+  const note = (line: string): void => {
+    if (line !== said) log.appendLine((said = line));
+  };
   let reading: Promise<void> | undefined;
   const readGame = () =>
     (reading ??= (async () => {
       const b = api?.bridge();
-      if (!b?.running) return;
-      await vscode.window.withProgress({ location: { viewId: "edgeanim.game" } }, async () => {
-        const l = await gameAnims(b);
-        // No game folder set: REDbridge has nothing to list. The view offers Set Game Folder.
-        if (l.length) paths = l;
-      });
-      log.appendLine(`The game has ${paths?.length ?? 0} animation files`);
-      setContext("edgeanim.hasGame", !!paths);
-      showGame();
+      if (!b?.running || (b === before && quick > 0)) return;
+      const at = change;
+      const list = async () => {
+        let l: string[] = [];
+        try {
+          l = await gameAnims(b);
+          note(`The game has ${l.length} animation files`);
+        } catch (e) {
+          // No game folder set is one reason: the view offers Set Game Folder.
+          note(`The game's animations could not be listed: ${words(e)}`);
+        }
+        // REDbridge went away, or another is on its way: this answer is not the one to keep.
+        if (at !== change || !b.running) return;
+        paths = l.length ? l : undefined;
+        wanted = !paths;
+        setContext("edgeanim.hasGame", !!paths);
+        showGame();
+        void create.answered();
+      };
+      await (quick > 0 ? vscode.window.withProgress({ location: { viewId: "edgeanim.game" } }, list) : list());
     })()
-      .catch((e) => log.appendLine(`The game's animations could not be listed: ${words(e)}`))
+      .catch((e) => note(`The game's animations could not be listed: ${words(e)}`))
       .finally(() => (reading = undefined)));
+  /** Reads the list, and sees that it is tried again until it is there. */
+  const ask = async (): Promise<void> => {
+    if (!api || !wanted || closed) return;
+    if (quick > 0 || create.visible || [deskView, projectView, libraryView, gameView].some((v) => v.visible)) await readGame();
+    if (!wanted || closed) return;
+    clearTimeout(next);
+    next = setTimeout(() => void ask(), quick > 0 ? 1500 : 10000);
+    if (quick > 0) quick--;
+  };
   const askFilter = async () => {
     const typed = await vscode.window.showInputBox({ title: "EDGEanim: filter the game's animations", prompt: "Parts of a path, in any order. Empty shows all", placeHolder: "melee fists", value: filter });
     if (typed === undefined) return;
@@ -403,13 +449,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         fail(e);
       }
     });
+  /** A command over REDcode: pressed while REDcode starts, it says so and waits. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const over = (id: string, run: (...a: any[]) => unknown) =>
+    on(id, async (...a) => {
+      if (!settled) await busy("waiting for REDcode to start", () => started);
+      await run(...a);
+    });
   context.subscriptions.push(
     log,
     deskView,
     projectView,
     libraryView,
     gameView,
-    { dispose: () => (clearTimeout(soon), watchers.forEach((w) => w.dispose())) },
+    { dispose: () => ((closed = true), clearTimeout(soon), clearTimeout(next), watchers.forEach((w) => w.dispose())) },
     vscode.window.registerWebviewViewProvider("edgeanim.create", create, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.tabGroups.onDidChangeTabs(follow),
     vscode.window.tabGroups.onDidChangeTabGroups(follow),
@@ -419,11 +472,20 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       void vscode.commands.executeCommand("redcode.library.refresh");
     }),
     libraryView.onDidChangeVisibility((e) => e.visible && library.refresh()),
-    gameView.onDidChangeVisibility((e) => e.visible && !paths && void readGame()),
+    gameView.onDidChangeVisibility((e) => e.visible && void ask()),
+    // Set Game Folder and Install REDbridge: REDcode starts REDbridge again in a moment, and the list is read from that one.
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (!["redcode.gamePath", "redcode.bridgePath"].some((s) => e.affectsConfiguration(s))) return;
+      change++;
+      before = api?.bridge();
+      wanted = true;
+      quick = 20;
+      void ask();
+    }),
     on("edgeanim.open", () => create.focus()),
-    on("edgeanim.new", newOne),
-    on("edgeanim.importGlb", importGlb),
-    on("edgeanim.openClip", async () => {
+    over("edgeanim.new", newOne),
+    over("edgeanim.importGlb", importGlb),
+    over("edgeanim.openClip", async () => {
       const mod = need().project()?.name ?? "Project";
       const all = [...desk.rows.map((r) => ({ r, at: "Desk" })), ...project.rows.map((r) => ({ r, at: mod }))];
       if (!all.length) return void vscode.window.showInformationMessage("EDGEanim: no animations yet. Start one in Create.");
@@ -433,35 +495,35 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       );
       if (pick) await open(pick.r.file, pick.r.name);
     }),
-    on("edgeanim.edit", (r?: ClipRow) => r && open(r.file, r.name)),
-    on("edgeanim.addToProject", (r?: ClipRow) => r && addToProject(r)),
-    on("edgeanim.addToLibrary", (r?: ClipRow) => r && addToLibrary(r)),
-    on("edgeanim.remove", (r?: ClipRow) => r && remove(r)),
-    on("edgeanim.showInProject", (r?: ClipRow) => r && need().revealInProject?.(r.file)),
+    over("edgeanim.edit", (r?: ClipRow) => r && open(r.file, r.name)),
+    over("edgeanim.addToProject", (r?: ClipRow) => r && addToProject(r)),
+    over("edgeanim.addToLibrary", (r?: ClipRow) => r && addToLibrary(r)),
+    over("edgeanim.remove", (r?: ClipRow) => r && remove(r)),
+    over("edgeanim.showInProject", (r?: ClipRow) => r && need().revealInProject?.(r.file)),
     on("edgeanim.reveal", (n?: ClipRow | LibraryNode) => n && vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file("kind" in n ? (n.kind === "item" ? n.item.dir : path.join(readLibraryRoot() ?? "", n.rel)) : n.file))),
     on("edgeanim.refresh", () => {
       readAll();
       library.refresh();
     }),
-    on("edgeanim.library.watch", (n?: LibraryNode) => n && watchItem(n)),
-    on("edgeanim.library.edit", (n?: LibraryNode) => n && toDesk(n)),
-    on("edgeanim.library.addToProject", async (n?: LibraryNode) => {
+    over("edgeanim.library.watch", (n?: LibraryNode) => n && watchItem(n)),
+    over("edgeanim.library.edit", (n?: LibraryNode) => n && toDesk(n)),
+    over("edgeanim.library.addToProject", async (n?: LibraryNode) => {
       if (n?.kind !== "item") return;
       await vscode.commands.executeCommand("redcode.library.addToProject", { kind: "item", item: n.item });
       readAll();
     }),
-    on("edgeanim.library.setUp", async () => {
+    over("edgeanim.library.setUp", async () => {
       await vscode.commands.executeCommand("redcode.library.setUp");
       library.refresh();
     }),
-    on("edgeanim.library.refreshProject", async () => {
+    over("edgeanim.library.refreshProject", async () => {
       await vscode.commands.executeCommand("redcode.library.refreshProject");
       readAll();
     }),
-    on("edgeanim.game.open", (f?: GameFile) => f && open(f.path)),
-    on("edgeanim.game.copy", (f?: GameFile) => f && copyFromGame(f)),
+    over("edgeanim.game.open", (f?: GameFile) => f && open(f.path)),
+    over("edgeanim.game.copy", (f?: GameFile) => f && copyFromGame(f)),
     // REDcode's animation view asks for this on a game clip (Edit a Copy).
-    on("edgeanim.copyGameClip", async (set?: string, clip?: string) => {
+    over("edgeanim.copyGameClip", async (set?: string, clip?: string) => {
       if (!set || !clip) return;
       const b = bridge();
       const info = await work.gameClips(b, set);
@@ -478,30 +540,37 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     on("edgeanim.wiki.library", () => vscode.env.openExternal(vscode.Uri.parse(LibraryWiki))),
   );
 
-  readAll();
-  library.refresh();
-  const r = await redcode();
-  if ("why" in r) {
-    why = r.why;
-    log.appendLine(why);
-  } else {
-    api = r.api;
-    log.appendLine(`Over REDcode ${api.version}`);
-    context.subscriptions.push(
-      api.onDidChangeProject(() => {
-        watch();
-        readAll();
-      }),
-      api.keys!.onDidChange((service) => service === "uthana" && void create.refresh()),
-    );
-  }
-  watch();
-  readAll();
-  follow();
-  void create.refresh();
-  // REDbridge may still be starting: ask a few times. Later, opening the view asks again.
-  for (let i = 0; i < 20 && api && !paths; i++) {
-    await readGame();
-    if (!paths) await new Promise((done) => setTimeout(done, 1500));
-  }
+  const connect = async () => {
+    readAll();
+    library.refresh();
+    const r = await redcode();
+    if ("why" in r) {
+      why = r.why;
+      log.appendLine(why);
+    } else {
+      api = r.api;
+      log.appendLine(`Over REDcode ${api.version}`);
+      context.subscriptions.push(
+        api.onDidChangeProject(() => {
+          watch();
+          readAll();
+        }),
+        api.keys!.onDidChange((service) => service === "uthana" && void create.refresh()),
+      );
+    }
+    watch();
+    readAll();
+    follow();
+  };
+  let settled = false;
+  const started = connect()
+    .catch((e) => {
+      why ||= words(e);
+      fail(e);
+    })
+    .finally(() => {
+      settled = true;
+      void create.refresh();
+      void ask();
+    });
 }

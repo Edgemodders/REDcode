@@ -36,12 +36,28 @@
     if (state.starting) return page.replaceChildren(el("p", { className: "dim" }, el("span", { className: "spin" }), "REDcode is starting…"));
     const models = state.models ?? [];
     const model = models.find((m) => m.id === form.model) ?? models[0];
-    const seconds = Number(form.seconds) || 5;
+    const seconds = () => Number(form.seconds) || 5;
     // What the service makes: whole seconds within its model's range.
-    const asked = Math.min(Math.max(Math.round(seconds), model.min), model.max);
+    const asked = () => Math.min(Math.max(Math.round(seconds()), model.min), model.max);
     const busy = !!state.making;
+    /** What Make says for the seconds asked, when it is there. */
+    let price = () => undefined;
 
-    const length = el("input", { type: "number", min: 0.5, max: 60, step: 0.5, value: String(form.seconds), on: { change: () => (keep({ seconds: Math.min(60, Math.max(0.5, Number(length.value) || 5)) }), draw()) } });
+    const length = el("input", {
+      type: "number",
+      min: 0.5,
+      max: 60,
+      step: 0.5,
+      value: String(form.seconds),
+      on: {
+        change: () => {
+          keep({ seconds: Math.min(60, Math.max(0.5, Number(length.value) || 5)) });
+          length.value = String(form.seconds);
+          // Not draw(): a click on New or Make is what ends the typing, and a button drawn again under it loses the click.
+          price();
+        },
+      },
+    });
     const name = el("input", { type: "text", value: form.name, placeholder: "picked for you", spellcheck: false, on: { input: () => keep({ name: name.value }) } });
     const fresh = state.making === "scratch" ? [el("span", { className: "spin" }), el("span", { id: "time" }, "Opening…")] : ["New"];
     const out = [
@@ -74,10 +90,16 @@
     if (state.key === "none") out.push(notice("Making an animation from words uses Uthana, a paid service. You need a key of your own from uthana.com.", "Add Key", "addKey", "Saved once, for every EDGE tool on this PC"));
     else if (state.key === "denied") out.push(notice("You told REDcode that EDGEanim may not use the Uthana key. You can change that in REDcode's Keys view.", "Show Keys", "keys", "Right-click Uthana there, and choose Forget Tool Permissions for This Key"));
     else {
-      const range = asked !== seconds ? `. It makes ${model.min} to ${model.max} whole seconds, so this one is ${asked}` : "";
-      const make = state.making === "words" ? [el("span", { className: "spin" }), el("span", { id: "time" }, "Making…")] : [`Make ${asked} s, about $${model.costs[asked].toFixed(2)}`];
-      const go = () => ask("words", { prompt: form.prompt, seconds: asked, model: model.id, inPlace: form.inPlace, upperBodyOnly: form.upperBodyOnly });
-      out.push(el("button", { id: "make", title: `Makes it and puts it on the Desk. The service charges only for a finished animation${range}`, on: { click: go } }, ...make));
+      const go = () => ask("words", { prompt: form.prompt, seconds: asked(), model: model.id, inPlace: form.inPlace, upperBodyOnly: form.upperBodyOnly });
+      const make = el("button", { id: "make", on: { click: go } }, ...(state.making === "words" ? [el("span", { className: "spin" }), el("span", { id: "time" }, "Making…")] : []));
+      price = () => {
+        const n = asked();
+        const range = n !== seconds() ? `. It makes ${model.min} to ${model.max} whole seconds, so this one is ${n}` : "";
+        make.title = `Makes it and puts it on the Desk. The service charges only for a finished animation${range}`;
+        if (state.making !== "words") make.textContent = `Make ${n} s, about $${model.costs[n].toFixed(2)}`;
+      };
+      price();
+      out.push(make);
     }
     page.replaceChildren(...out);
     ready();
