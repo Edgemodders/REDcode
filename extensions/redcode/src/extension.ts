@@ -321,7 +321,21 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     }),
   );
   refreshAssistantServer(context, log);
-  registerGameView({ context, log, gameFolder }, extensionDir, shipCommand);
+  // Run Game in Tab, with a REDbridge of its own: a game that does not answer can hold a window call up, and the main one must not wait.
+  const gameTab = registerGameView(
+    {
+      context,
+      log,
+      gameFolder,
+      ready: () => !!bridge?.running && !!lastInfo && compareVersions(lastInfo.version, MinBridgeVersion) >= 0,
+      bridge: () => {
+        const config = vscode.workspace.getConfiguration("redcode");
+        const exe = resolveBridgeExe(context, config.get<string>("bridgePath", ""));
+        return exe ? new BridgeClient({ exe, dotnetRoot: config.get<string>("dotnetRoot", "") || undefined, windows: true }) : undefined;
+      },
+    },
+    shipCommand,
+  );
   // The sector view and the game, both ways (docs/design/sector-layers.md L4, docs/design/sector-tools.md L1).
   cr2wEditor.sectorGame = registerSectorGame(context, {
     log,
@@ -381,6 +395,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   cr2w.lipSync = lipSync;
   const api = createApi({
     keys: keys.api,
+    gameTab,
     version: String((context.extension.packageJSON as { version?: string }).version ?? "0.0.0"),
     getBridge: () => bridge,
     gamePath: () => {

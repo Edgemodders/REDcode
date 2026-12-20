@@ -20,6 +20,11 @@ export interface BridgeOptions {
    * flag). Only REDcode's own bridge does: the MCP server and REDnode's host start theirs without it.
    */
   keys?: boolean;
+  /**
+   * Starts REDbridge with --windows, so its window.* methods answer. Only the game tab's own REDbridge does
+   * (src/gameDock.ts): they move other programs' windows, and other extensions hold REDcode's main one.
+   */
+  windows?: boolean;
 }
 
 /**
@@ -62,6 +67,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
     }
     const args = this.options.gamePath ? ["--game", this.options.gamePath] : [];
     if (this.options.keys) args.push("--keys");
+    if (this.options.windows) args.push("--windows");
     const env = { ...process.env };
     if (this.options.dotnetRoot) {
       env.DOTNET_ROOT = this.options.dotnetRoot;
@@ -122,6 +128,11 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
         resolve();
       });
     });
+  }
+
+  /** What REDbridge says by itself, such as window.lost. Register after start(): each start has a new connection. */
+  onNotification<T = unknown>(method: string, handler: (params: T) => void): void {
+    this.connection?.onNotification(method, handler);
   }
 
   private call<T>(method: string, params?: Record<string, unknown>): Promise<T> {

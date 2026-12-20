@@ -10,6 +10,7 @@
 // members may be added within version 1; a change that breaks callers raises apiVersion.
 // See docs/api.md.
 
+import type { GameTabApi } from "./gameView";
 import type { KeysApi } from "./keysView";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -122,6 +123,11 @@ export interface REDcodeApi {
    * 0.18.0. Since 0.10.16; an older REDcode has no keys.
    */
   readonly keys: KeysApi;
+  /**
+   * The game in an editor tab (REDcode: Run Game in Tab, REDcode issue #58): available says whether it can work here
+   * now, open opens the tab, or brings the open one forward. Since 0.10.20; absent in an older REDcode.
+   */
+  readonly gameTab?: GameTabApi;
   /**
    * Opens a file in REDcode's CR2W editor: a game path (base\journal\cooked_journal.journal, read-only), a file
    * on disk, or a file: or redcode-game: URI string. With node, the tree opens expanded to that path, as
@@ -237,6 +243,7 @@ export interface ApiHost {
   keys: KeysApi;
   getBridge(): BridgeClient | undefined;
   gamePath(): string | undefined;
+  gameTab: GameTabApi;
   project(): ProjectInfo | undefined;
   onDidChangeProject: vscode.Event<ProjectInfo | undefined>;
   audioCache: string;
@@ -318,6 +325,7 @@ export function createApi(host: ApiHost): REDcodeApi {
     version: host.version,
     bridge: () => host.getBridge(),
     keys: host.keys,
+    gameTab: host.gameTab,
     gamePath: host.gamePath,
     project: () => projectRef(host.project()),
     onDidChangeProject: (listener, thisArgs, disposables) => host.onDidChangeProject((p) => listener.call(thisArgs, projectRef(p)), undefined, disposables),

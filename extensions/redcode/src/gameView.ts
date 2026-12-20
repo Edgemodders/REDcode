@@ -1,17 +1,16 @@
 // Run Game in Tab (docs/design/game-view.md, stage G2): the game's own window, kept on an editor tab.
-// This is REDcode's side: the tab, the game's window mode and resolution before the start and back
-// after the end, and the helper's process. The helper is interim: a PowerShell script from
-// tools/probes/game-view until REDbridge has window.* (REDbridge #22), so the command shows only when
-// that script is found (a checkout, or redcode.gameView.helper).
+// This is the tab, the game's window mode and resolution before the start and back after the end, and the
+// Size list. Keeping the game's window on the tab is REDbridge's window.*, through gameDock.ts.
 
-import { spawn, execFile, type ChildProcess } from "node:child_process";
+import { spawn, execFile } from "node:child_process";
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { buttonInline } from "./buttons";
+import type { BridgeClient } from "./bridgeClient";
 import { fitsTab, pickResolution, restoreDisplay, setWindowed, userSettingsFile, WindowModes, type DisplayRestore } from "./gameDisplay";
+import { GameDock } from "./gameDock";
 import { finishRestore, watchTabRequests } from "./gameRun";
 import { gameEnv, launchTarget } from "./install";
 import { requestDisplay, type LiveDisplay } from "./rednodeService";
@@ -24,23 +23,33 @@ export interface GameViewDeps {
   log: vscode.OutputChannel;
   /** The game folder, asking for it when it is not set; throws when the user gives none. */
   gameFolder: () => string;
+  /** A REDbridge of the tab's own, with window.*, not started; undefined when there is none REDcode can use. */
+  bridge: () => BridgeClient | undefined;
+  /** Whether REDcode's REDbridge runs and is one it works with. */
+  ready: () => boolean;
+}
+
+/** REDcodeApi.gameTab (REDcode issue #58, for EDGEfx). */
+export interface GameTabApi {
+  /** Whether Run Game in Tab can work here now: Windows, and a running REDbridge. Read it each time; it changes as REDbridge starts. */
+  readonly available: boolean;
+  /**
+   * Run Game in Tab: starts the game in an editor tab, or docks the one that runs. An open tab is brought
+   * forward where it is. beside: a new tab goes next to the active editor, not over it. Resolves once the
+   * tab is open, not once the game is on it, which takes a minute or more; rejects when it cannot open.
+   */
+  open(options?: { beside?: boolean }): Promise<void>;
 }
 
 interface Session {
   panel: vscode.WebviewPanel;
-  helper?: ChildProcess;
-  dir: string;
+  dock?: GameDock;
   ended: boolean;
+  /** The game has closed, or could not be docked: the next run starts again in a fresh tab. */
+  done: boolean;
 }
 
 let session: Session | undefined;
-
-/** The interim helper script, or "" when this install has none. */
-export function helperScript(extensionDir: string): string {
-  const set = vscode.workspace.getConfiguration("redcode").get<string>("gameView.helper", "").trim();
-  const candidates = set ? [set] : [path.join(extensionDir, "..", "..", "tools", "probes", "game-view", "helper.ps1")];
-  return candidates.find((f) => fs.existsSync(f)) ?? "";
-}
 
 function gameRunning(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -94,7 +103,6 @@ ${buttonInline(nonce)}
 <body>
 <div id="bar">
   <span id="status">Starting…</span>
-  <button id="play" title="Give the game the mouse and keyboard">Play</button>
   <select id="size" disabled title="The game's size. Needs REDnode running in the game."><option>Size</option></select>
   <button id="stop" title="Let the game go: it becomes an ordinary window again, at your own size">Undock</button>
   <span><kbd>${releaseKey}</kbd> returns to VS Code</span>
@@ -103,7 +111,6 @@ ${buttonInline(nonce)}
   const vscode = acquireVsCodeApi();
   const size = () => vscode.postMessage({ type: 'size', width: Math.round(innerWidth * devicePixelRatio), height: Math.round(innerHeight * devicePixelRatio), bar: Math.ceil(document.getElementById('bar').offsetHeight * devicePixelRatio) });
   addEventListener('resize', size); size();
-  document.getElementById('play').addEventListener('click', () => vscode.postMessage({ type: 'play' }));
   document.getElementById('stop').addEventListener('click', () => vscode.postMessage({ type: 'stop' }));
   const pick = document.getElementById('size');
   pick.addEventListener('change', () => vscode.postMessage({ type: 'resolution', value: pick.value }));
@@ -121,49 +128,47 @@ ${buttonInline(nonce)}
 </html>`;
 }
 
-/** REDcode: Run Game in Tab. */
-async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void> {
+/** REDcode: Run Game in Tab. Done once the tab is open; the rest goes on by itself and says how it goes in the tab. */
+function openTab(deps: GameViewDeps, beside = false): void {
+  let column = beside ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active;
   if (session && !session.ended) {
-    // A tab whose game has closed (its helper ended) starts the game again in a fresh tab; one whose
-    // game runs, or is still starting, is only brought forward.
-    const helper = session.helper;
-    if (!helper || (helper.exitCode === null && helper.signalCode === null)) {
+    // One whose game runs, or is still starting, is only brought forward.
+    if (!session.done) {
       session.panel.reveal();
       return;
     }
+    column = session.panel.viewColumn ?? column;
     session.panel.dispose();
   }
-  const script = helperScript(extensionDir);
-  if (!script) {
-    void vscode.window.showWarningMessage("REDcode: Run Game in Tab needs a REDbridge with window control, which is not released yet.");
-    return;
-  }
-  const config = vscode.workspace.getConfiguration("redcode");
+  if (process.platform !== "win32") throw new Error("Run Game in Tab needs Windows.");
   const gamePath = deps.gameFolder();
-  const releaseKey = config.get<string>("gameView.releaseKey", "ctrl+alt+backspace").trim() || "ctrl+alt+backspace";
-  // The helper finds this tab from outside by the page's title, so each one is its own.
+  if (!deps.ready()) throw new Error('Run Game in Tab needs REDbridge, which is not running. Run "REDcode: Restart REDbridge".');
+  const releaseKey = vscode.workspace.getConfiguration("redcode").get<string>("gameView.releaseKey", "").trim() || "ctrl+alt+backspace";
+  // REDbridge finds this tab from outside by the page's title, so each one is its own.
   const title = `Cyberpunk 2077 ${crypto.randomBytes(3).toString("hex")}`;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-gameview-"));
-
-  const panel = vscode.window.createWebviewPanel("redcode.gameView", "Cyberpunk 2077", vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
-  const mine: Session = { panel, dir, ended: false };
+  const panel = vscode.window.createWebviewPanel("redcode.gameView", "Cyberpunk 2077", column, { enableScripts: true, retainContextWhenHidden: true });
+  const mine: Session = { panel, ended: false, done: false };
   session = mine;
+  runTab(deps, mine, { gamePath, releaseKey, title }).catch((e: Error) => {
+    mine.done = true;
+    deps.log.appendLine(`Game in tab: ${e.stack ?? e.message}`);
+    void panel.webview.postMessage({ type: "status", text: e.message });
+  });
+}
+
+async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; releaseKey: string; title: string }): Promise<void> {
+  const { panel } = mine;
+  const { gamePath, releaseKey, title } = o;
+  const config = vscode.workspace.getConfiguration("redcode");
   const status = (text: string) => {
     deps.log.appendLine(`Game in tab: ${text}`);
     void panel.webview.postMessage({ type: "status", text });
   };
-  const signal = (name: string) => {
-    try {
-      fs.writeFileSync(path.join(dir, name), "");
-    } catch (e) {
-      deps.log.appendLine(`Game in tab: could not signal ${name}: ${(e as Error).message}`);
-    }
-  };
-
   // The tab's size in real pixels picks the game's size; the page posts it as soon as it runs.
   // The status line at the tab's bottom is kept free of the game, so its height comes off.
   let tab: { width: number; height: number } | undefined;
   let bar = 0;
+  let refit: NodeJS.Timeout | undefined;
   let sized: () => void = () => {};
   const firstSize = new Promise<void>((r) => (sized = r));
   let resize: (resolution: string) => void = () => {};
@@ -173,18 +178,15 @@ async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void>
       bar = m.bar ?? 0;
       tab = { width: m.width, height: Math.max(1, m.height - bar) };
       sized();
-    } else if (m.type === "play") signal("focus");
-    else if (m.type === "stop") panel.dispose();
+      clearTimeout(refit);
+      refit = setTimeout(() => void mine.dock?.refit(), 500);
+    } else if (m.type === "stop") panel.dispose();
   });
-  panel.onDidChangeViewState(() => signal(panel.visible ? "show" : "hide"));
+  panel.onDidChangeViewState(() => mine.dock?.setVisible(panel.visible));
   panel.onDidDispose(() => {
     mine.ended = true;
-    signal("stop");
-    // The helper undocks and ends by itself; make sure of it, then clear its folder.
-    setTimeout(() => {
-      mine.helper?.kill();
-      fs.rmSync(dir, { recursive: true, force: true });
-    }, 3000);
+    clearTimeout(refit);
+    void mine.dock?.stop();
     // A game that runs on gets the player's own mode and size back now, through REDnode when it answers.
     const back = deps.context.globalState.get<DisplayRestore>(RestoreKey);
     if (back) {
@@ -220,6 +222,7 @@ async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void>
     }
     const target = launchTarget(gamePath, "exe", config.get<boolean>("pack.redmod", false));
     if (target.kind !== "exe" || !fs.existsSync(target.exe)) {
+      mine.done = true;
       status(`The game's exe was not found under ${gamePath}.`);
       return;
     }
@@ -246,11 +249,9 @@ async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void>
       // Hidden and shown again first, as a switch away from the tab and back does: with that the game
       // took the new size every time, and without it only sometimes (the owner, retest R5, 2026-11-29).
       // Why is unverified.
-      signal("hide");
+      await mine.dock?.blink(300);
       await new Promise((r) => setTimeout(r, 300));
       if (mine.ended) return;
-      if (panel.visible) signal("show");
-      await new Promise((r) => setTimeout(r, 300));
       const got = await requestDisplay({ windowMode: WindowModes[0], resolution }, 15000);
       if (mine.ended) return;
       if (!got) return status("REDnode did not answer: the game keeps its size.");
@@ -279,81 +280,67 @@ async function runInTab(deps: GameViewDeps, extensionDir: string): Promise<void>
     if (wasRunning) status("REDnode did not answer, so the game keeps its size. For a right fit, set Windowed and a size that fits the tab in its Video settings.");
   };
 
-  // The helper: follows the tab, clips the game to it, holds the release key.
-  const args = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-title", title, "-dir", dir, "-releaseKey", releaseKey, "-codePid", String(process.ppid), "-reserve", String(bar)];
-  const helper = spawn("powershell", args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
-  mine.helper = helper;
-  let buffer = "";
-  helper.stdout?.on("data", (chunk: Buffer) => {
-    buffer += chunk.toString("utf8");
-    let at: number;
-    while ((at = buffer.indexOf("\n")) >= 0) {
-      const line = buffer.slice(0, at).trim();
-      buffer = buffer.slice(at + 1);
-      if (!line) continue;
-      let event: { event?: string; why?: string; game?: boolean | number[]; shown?: number[]; tab?: number[]; seconds?: number };
-      try {
-        event = JSON.parse(line);
-      } catch {
-        deps.log.appendLine(`Game in tab helper: ${line}`);
-        continue;
-      }
-      switch (event.event) {
+  const dock = new GameDock({
+    bridge: () => {
+      const b = deps.bridge();
+      if (!b) throw new Error("REDbridge was not found. Run REDcode: Install REDbridge.");
+      return b;
+    },
+    title,
+    codePid: process.ppid,
+    releaseKey,
+    bottom: () => bar,
+    log: (line) => deps.log.appendLine(`Game in tab: ${line}`),
+    on: (e) => {
+      if (mine.ended) return;
+      switch (e.event) {
         case "waiting":
-          status(`Waiting for the game's window… ${event.seconds ?? 0} s`);
-          break;
-        case "docked": {
-          const game = Array.isArray(event.game) ? event.game : [];
-          const cut = event.shown && game.length === 2 && (event.shown[0] < game[0] || event.shown[1] < game[1]);
-          status(cut ? `The game is ${game[0]}x${game[1]}, bigger than this tab: a part of it shows.` : "Click the game to play.");
+          return status(`Waiting for the game's window… ${e.seconds} s`);
+        case "docked":
+          if (!e.releaseKey) status(`Another program holds ${releaseKey}. Alt+Tab leaves the game.`);
+          else status(e.cut ? `The game is ${e.width}x${e.height}, bigger than this tab: a part of it shows.` : "Click the game to play.");
           void askDisplay();
-          break;
-        }
-        case "moved":
-        case "put-back":
-          deps.log.appendLine(`Game in tab helper: ${line}`);
-          break;
-        case "hidden":
-          break;
+          return;
         case "focus":
-          status(event.game === true ? "Playing." : "Click the game to play.");
-          break;
+          return status(e.game ? "Playing." : "Click the game to play.");
         case "released":
-          deps.log.appendLine(`Game in tab: released ${line}`);
-          break;
+          return deps.log.appendLine("Game in tab: released");
         case "hung":
-          status("The game is not answering; it is let go until it does.");
-          break;
+          return status("The game is not answering; it is let go until it does.");
         case "answering":
-          status("Click the game to play.");
-          break;
+          return status("Click the game to play.");
         case "lost":
+          mine.done = true;
           status("The game has closed.");
-          break;
-        case "error":
-          status(event.why ?? "The helper failed.");
-          break;
-        default:
-          deps.log.appendLine(`Game in tab helper: ${line}`);
+          void restoreWhenGameEnds(deps);
+          return;
+        case "failed":
+          mine.done = true;
+          status(e.why);
+          void restoreWhenGameEnds(deps);
       }
-    }
+    },
   });
-  helper.stderr?.on("data", (chunk: Buffer) => deps.log.appendLine(`Game in tab helper: ${chunk.toString("utf8").trim()}`));
-  helper.on("error", (e) => status(`The helper did not start: ${e.message}`));
-  helper.on("exit", () => {
-    if (!mine.ended) void restoreWhenGameEnds(deps);
-  });
+  mine.dock = dock;
+  if (!panel.visible) dock.setVisible(false);
+  await dock.start();
 }
 
 /** Registers Run Game in Tab, and finishes a restore an earlier session left. */
-export function registerGameView(deps: GameViewDeps, extensionDir: string, run: (work: () => Promise<void>) => Promise<void>): void {
-  const available = process.platform === "win32" && !!helperScript(extensionDir);
-  void vscode.commands.executeCommand("setContext", "redcode.gameViewAvailable", available);
+export function registerGameView(deps: GameViewDeps, run: (work: () => Promise<void>) => Promise<void>): GameTabApi {
+  const windows = process.platform === "win32";
+  void vscode.commands.executeCommand("setContext", "redcode.gameViewAvailable", windows);
   deps.context.subscriptions.push(
-    vscode.commands.registerCommand("redcode.runInTab", () => run(() => runInTab(deps, extensionDir))),
+    vscode.commands.registerCommand("redcode.runInTab", () => run(async () => openTab(deps))),
     { dispose: () => session?.panel.dispose() },
   );
   // An assistant's game_start (the MCP server) asks for the tab through a file; the window in front takes it.
-  if (available) deps.context.subscriptions.push(watchTabRequests(() => void vscode.commands.executeCommand("redcode.runInTab"), () => vscode.window.state.focused));
+  if (windows) deps.context.subscriptions.push(watchTabRequests(() => void vscode.commands.executeCommand("redcode.runInTab"), () => vscode.window.state.focused));
   void restoreWhenGameEnds(deps);
+  return {
+    get available() {
+      return windows && deps.ready();
+    },
+    open: async (options) => openTab(deps, options?.beside === true),
+  };
 }

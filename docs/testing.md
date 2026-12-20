@@ -61,6 +61,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector materials (M1)](#sector-materials-m1) | By hand | C5 | 2026-11-21 | Pass (owner), all 10 steps; the fix's retest R1 to R3 passed 2026-11-22 |
 | [Sector camera](#sector-camera) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 10 |
 | [Sector selection](#sector-selection) | By hand | C5 | 2026-11-21 | Pass (owner, 2026-11-22), steps 1 to 12, two fixes |
+| [Run Game in Tab over REDbridge](#run-game-in-tab-over-redbridge) | By hand, in the game | 0.10.20 (#58) | 2026-12-20 | Not run (checked by scripts on stand-ins) |
 | [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 pass (2026-11-29); the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
 | [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; retests R3, R4 and R6 pass (R5 failed, fixed for R6) |
 | [The game tools ask first (#44)](#the-game-tools-ask-first-44) | By hand, with a Claude session | Game tests | 2026-12-04 | Not run (checked by an MCP client only) |
@@ -2427,6 +2428,25 @@ Use a test project. Have a small PNG ready, an icon for example.
 | 11 | **New File...** on the project itself (the top node) | The name box offers `<mod name>\<name>`; the file goes to `source\archive\<mod name>\` |
 | 12 | **New File...**, **TweakXL**, **ArchiveXL** and **Redscript**, from any folder | `source\resources\r6\tweaks\<mod>\<mod>.yaml`, `source\resources\<mod>.archive.xl` and `source\resources\r6\scripts\<mod>\<mod>.reds`, each with one comment line, open in the text editor |
 | 13 | **REDcode: Pack** | A message says what was packed (files into the archive, ArchiveXL files, resource files), with **Show log**. The archive holds the new game files; `<mod>.archive.xl` is beside it in `archive\pc\mod`; the `.yaml` and `.reds` are under `r6` in `packed` |
+
+## Run Game in Tab over REDbridge
+
+For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the design](design/game-view.html#over-redbridge-2026-12-20). Built 2026-12-20: the tab now uses REDbridge's `window.*` in place of the helper script, so a released REDcode has the command. The earlier passes below were on the script. Checked: `npm test` (the tab and `REDcodeApi.gameTab` with VS Code, the game and the docking faked, 20 checks), and `tools/probes/game-view/dock-check.mjs` (the docking over a real REDbridge 0.24.0 on two stand-in windows, 16 checks). **Not tried:** the real game, and a tab in VS Code.
+
+**Before:** Close the game. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode** in Run and Debug and press F5. No project is needed in the new window. The game needs REDnode for GT-4, GT-7 and GT-8 (the sizes).
+
+| Step | Do | Expected |
+|---|---|---|
+| GT-1 | In the new window press Ctrl+Shift+P, type Run Game in Tab, and press Enter on REDcode: Run Game in Tab | A black tab named Cyberpunk 2077 opens. The line at its bottom says Starting the game windowed, with a size. When the game's window appears it goes into the tab by itself, with no title bar |
+| GT-2 | While the game is still loading, click its picture, then press Ctrl+Alt+Backspace | The mouse is free and VS Code has the keyboard. Press Ctrl+P to check: VS Code's file box opens. Escape closes it |
+| GT-3 | Wait for the main menu. Click the game, move the mouse over a few menu items, then press Ctrl+Alt+Backspace | The line at the tab's bottom says Playing. while you are in the game, and Click the game to play. after the key. The game does not cover that line. **Look:** Does the menu item under the mouse light up, and not one beside it? |
+| GT-4 | In the line at the tab's bottom open the Size list (it fills a little after the menu shows) and pick another size, then a third | The game blinks once at each pick, then shows at the new size, centred in the tab. **Look:** Did each size take at the first pick? |
+| GT-5 | Open any file in the same group of tabs, so it covers the game's tab, then click the Cyberpunk 2077 tab again. Then press Ctrl+\ with a file open and drag the line between the two halves | The game disappears behind the file and comes back with its tab. It follows the line as you drag, cut clean at the tab's edge |
+| GT-6 | Drag the Cyberpunk 2077 tab by its name out of the VS Code window and let go, so it gets a window of its own. Then drag it back | Within about three seconds each time the game is on its tab again, in whichever window that is |
+| GT-7 | Press Undock in the line at the tab's bottom | The tab closes and the game runs on as an ordinary window, back at your own window mode and size within a few seconds |
+| GT-8 | With the game still running in its main menu, run REDcode: Run Game in Tab again as in GT-1 | It docks the running game and sets it to a size that fits the tab |
+| GT-9 | Stay in the main menu. Close that whole VS Code window with its X, with the game still in its tab. Never tried before | The game runs on as an ordinary window. If it closes instead, say so: that is the answer this step is for |
+| GT-10 | Quit the game. Start it the way you normally do | Your own window mode and size |
 
 ## Run Game in Tab (G2, REDcode's side)
 

@@ -1713,11 +1713,6 @@
           "default": "ctrl+alt+backspace",
           "markdownDescription": "The key that takes the mouse and keyboard back from the game in a tab, such as `ctrl+alt+backspace` or `pause`. Not `escape`: the game uses it."
         },
-        "redcode.gameView.helper": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "For development: the path of the window helper script (`tools/probes/game-view/helper.ps1` in REDcode's repository) for **Run Game in Tab**, until REDbridge does this itself."
-        },
         "redcode.launch": {
           "type": "string",
           "enum": [
@@ -1802,7 +1797,7 @@
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p webview/tsconfig.json --noEmit",
     "smoke": "node scripts/smoke.mjs",
-    "test": "node scripts/unit.mjs",
+    "test": "node scripts/unit.mjs && node scripts/game-tab.mjs",
     "check:wiki": "node scripts/wiki-check.mjs",
     "release:check": "node scripts/check-bridge-release.mjs"
   },
