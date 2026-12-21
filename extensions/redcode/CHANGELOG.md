@@ -4,6 +4,10 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 ## Unreleased
 
+**Changed**
+
+- A button reached with the keyboard shows a cyan ring, so it no longer looks switched on (the EDGE tools' shared button file).
+
 ## 0.10.20 (2026-12-20)
 
 The game in an editor tab, and two people in one animation: put a second person beside the first, hold them together, film it with the Action Camera, and write it for the game with a script your mod calls. Needs REDbridge 0.24.0, as 0.10.19 does. EDGEanim for VS Code, a place of its own for animations, is released beside it.

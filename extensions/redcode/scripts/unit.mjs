@@ -2415,7 +2415,7 @@ await check("the button states are EDGEfx's file, the same in EDGEanim, on every
   const here = (f) => fileURLToPath(new URL(`../${f}`, import.meta.url));
   // A newer one is taken whole from EDGEfx, and this told its name.
   const sum = (f) => createHash("sha256").update(fs.readFileSync(here(f))).digest("hex");
-  assert.equal(sum("media/buttons.css"), "9b632e9efaab53bfb45316c8f7eaadb42724a43827a58fa91cfc5264d4bfa55a");
+  assert.equal(sum("media/buttons.css"), "014031eb31d0ffa14fc90e259652c45c7523f537c8aab28f2f9d4d82e4fa29a5");
   for (const f of ["buttons.css", "buttons.js"]) assert.equal(sum(`media/${f}`), sum(`../edgeanim/media/${f}`));
   for (const f of fs.readdirSync(here("src")).filter((x) => x.endsWith(".ts"))) {
     const text = fs.readFileSync(here(`src/${f}`), "utf8");
