@@ -1074,6 +1074,12 @@ Made 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-a
 
 **CD1 passes (the owner, 2026-12-05):** with `cam_down_v` playing, V looks down and sees her body during the workspot. So a clip's camera keys alone give the first person look down at V's body: PS2 and PS4 rest on it. Not reported yet: CD2 (the mouse while it plays); CB1 and CB2 are optional.
 
+**CD2, CB1 and CB2 answered (the owner, 2026-12-21, after the game folder's repair; with that the test is done):**
+- **CD2:** while `cam_down_v` plays, the mouse does not turn the view. A clip with camera keys holds the player's look for as long as it plays, which the owner expected.
+- **CB1:** with `cam_back_v`, the view goes behind V and shows **a body without a head**: in first person the game draws V's first person body, which has no head. A clip can move the camera out of V's head, but a view from outside V needs V's head drawn, as the pair's Action Camera does (a camera of its own, not V's view moved).
+- **CB2:** Stop puts the view back in first person as before.
+- PhoneProbe.archive, which this test used, is still in `archive\pc\mod`: take it out when the owner says.
+
 ## Workspots in the animation view (PS0)
 
 Built 2026-12-05 ([design](design/animation-timeline.html#the-phone-scenes-plan-agreed-2026-12-05-after-the-phone-probe), PS0): `src/workspot.ts` (the entry tree and the sets per rig from the workspot's JSON, the walk as the game plays it, the bodies, `loadWorkspot` with V's clips fitted by anim-core's `fitFor` as they load, the workspot index and its search), `workspotPayload` and `findWorkspots` in `src/cr2wEditor.ts`, the workspot part of `webview/animViewer.ts` (the tree in place of the list, the body picker, **Play Through**), **REDcode: Find Workspots...**.
