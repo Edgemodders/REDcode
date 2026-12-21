@@ -2,6 +2,9 @@
 // It claims TweakDB records (REDcode issue #22) and says what REDcode passed, and calls
 // REDcodeApi.openAnimation as EDGEquest's Preview button will (REDcode issue #21).
 const vscode = require("vscode");
+const fs = require("node:fs");
+const path = require("node:path");
+const { crateGlb } = require("./crate");
 
 const TraumaCrew = "base\\animations\\quest_custom\\q001\\q001_00c_rescuing_girl\\q001_00c_trauma_arrives\\q001_00c_trauma_arrives_male_average.anims";
 const TraumaSoldiers = "base\\animations\\quest\\main_quests\\prologue\\q001\\q001_00c_rescuing_girl\\anim\\synced\\synced__q001_00c__male_average.anims";
@@ -12,7 +15,27 @@ async function redcode() {
   return ext?.isActive ? ext.exports : await ext?.activate();
 }
 
+/** The model the part actions test opened last, for Take the Part Actions Away. */
+let partModel;
+
+/** The two actions the part actions test offers (REDcode issue #57). */
+const TestPartActions = [
+  { id: "openstest.paint", label: "Paint This Part" },
+  { id: "openstest.where", label: "Say Where I Clicked" },
+];
+
 exports.activate = (context) => {
+  // REDcodeApi.onPartAction (REDcode issue #57): each pick on a part of a model this extension opened, in a message.
+  void redcode().then((api) => {
+    if (typeof api?.onPartAction !== "function") return;
+    context.subscriptions.push(
+      api.onPartAction((e) => {
+        const p = e.point;
+        const where = `(${p.x.toFixed(3)}, ${p.y.toFixed(3)}, ${p.z.toFixed(3)}) in ${e.space === "game" ? "the game's axes, Z up" : "the GLB's axes, Y up"}`;
+        void vscode.window.showInformationMessage(`Opens Test got ${e.action} on ${e.material || "a part with no material name"} (submesh ${e.submesh}, LOD ${e.lod}${e.appearance ? `, appearance ${e.appearance}` : ""}) at ${where}, in ${path.basename(e.file)}`);
+      }),
+    );
+  });
   context.subscriptions.push(
     vscode.commands.registerCommand("openstest.open", (record) => {
       void vscode.window.showInformationMessage(`Opens Test got ${JSON.stringify(record)}`);
@@ -175,6 +198,45 @@ exports.activate = (context) => {
       const title = await vscode.window.showInputBox({ prompt: "The tab's title", value: "a battered vending machine" });
       if (title === undefined) return;
       await api.openModel(picked[0].fsPath, { title });
+    }),
+    vscode.commands.registerCommand("openstest.openModelParts", async () => {
+      // REDcode issue #57 (EDGEfab's GM3): a model opened with actions on its parts, as EDGEfab offers Use a Game Material.
+      const api = await redcode();
+      if (typeof api?.onPartAction !== "function") {
+        void vscode.window.showWarningMessage("This REDcode has no onPartAction (it is newer than 0.10.20).");
+        return;
+      }
+      const crate = { label: "The test crate", description: "two parts: crate_body and crate_lid, made here" };
+      const pickFile = { label: "A model I pick...", description: ".glb, .gltf, or a .mesh on disk" };
+      const which = await vscode.window.showQuickPick([crate, pickFile], { placeHolder: "The model to open with part actions" });
+      if (!which) return;
+      let file;
+      if (which === crate) {
+        const dir = context.globalStorageUri.fsPath;
+        fs.mkdirSync(dir, { recursive: true });
+        file = path.join(dir, "crate.glb");
+        fs.writeFileSync(file, crateGlb());
+      } else {
+        const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { Models: ["glb", "gltf", "mesh"] }, title: "A model to open with part actions" });
+        if (!picked?.[0]) return;
+        file = picked[0].fsPath;
+      }
+      try {
+        await api.openModel(file, { title: which === crate ? "Test crate" : undefined, partActions: TestPartActions });
+        partModel = file;
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
+    vscode.commands.registerCommand("openstest.clearModelParts", async () => {
+      // openModel again on the same file with an empty list: the menu goes, and a right-click pans as before.
+      const api = await redcode();
+      if (!partModel) {
+        void vscode.window.showWarningMessage("Run Opens Test: Open a Model with Part Actions first.");
+        return;
+      }
+      await api.openModel(partModel, { partActions: [] });
+      void vscode.window.showInformationMessage(`Opens Test took the part actions off ${path.basename(partModel)}.`);
     }),
     vscode.commands.registerCommand("openstest.closeModel", async () => {
       const api = await redcode();
