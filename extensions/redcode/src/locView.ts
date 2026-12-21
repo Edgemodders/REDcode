@@ -1,12 +1,15 @@
 // The LocKeys view (C5 V4): the game's on-screen texts, read offline through REDbridge 0.10.0's loc.*
-// methods, with the open project's own onscreens entries over them. A search finds texts by LocKey,
-// secondary key or words; each result copies its LocKey or goes into the project's onscreens file.
+// methods, with the open project's own onscreens entries over them. A Search finds texts by LocKey,
+// secondary key or words, and its hits stay in the view; a Filter narrows those hits by the exact words
+// typed. Each hit copies its LocKey or goes into the project's onscreens file.
 // A hover shows the text behind LocKey#... in tweak, YAML, JSON, Lua and Redscript files.
 // See docs/design/view.md, V4.
 
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import type { LocEntry } from "./types";
+import { showViewInput } from "./viewInputBox";
+import { emptyText, viewMessage, wordFilter, type ViewState, type WordFilter } from "./viewSearchFilter";
 
 export type LocNode = { kind: "entry"; entry: LocEntry } | { kind: "note"; text: string };
 
@@ -42,10 +45,17 @@ function entryMarkdown(e: LocEntry): vscode.MarkdownString {
   return m;
 }
 
+/** True when every typed word is in the entry's LocKey, its secondary key or its text (either variant). */
+export function locEntryMatches(f: WordFilter, e: LocEntry): boolean {
+  return f.test(locKeyOf(e), e.secondaryKey, e.female, e.male);
+}
+
 export class LocTree implements vscode.TreeDataProvider<LocNode> {
   private readonly changed = new vscode.EventEmitter<LocNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
   private results: { query: string; total: number; items: LocEntry[] } | undefined;
+  /** The Filter over the search's hits; it stays when the search is cleared or run again. */
+  private filter: WordFilter | undefined;
   view: vscode.TreeView<LocNode> | undefined;
 
   constructor(
@@ -87,11 +97,50 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
     if (this.results) await this.search(this.results.query);
   }
 
+  /** The Filter... button and Clear the Filter. */
+  commands(): vscode.Disposable[] {
+    return [
+      vscode.commands.registerCommand("redcode.filterLocKeys", () =>
+        showViewInput({
+          title: "Filter LocKeys",
+          placeholder: "Words of the LocKey, the secondary key or the text (empty clears the filter)",
+          prompt: "Narrows the search's hits to those with every word, in any order, any case. Enter or click away keeps the filter.",
+          value: this.filter?.text ?? "",
+          delay: 150,
+          apply: (text) => this.setFilter(text),
+        }),
+      ),
+      vscode.commands.registerCommand("redcode.clearLocKeysFilter", () => this.setFilter("")),
+    ];
+  }
+
+  /** Narrows the hits shown; an empty text clears it. The search is not run again. */
+  setFilter(text: string): void {
+    this.filter = wordFilter(text);
+    this.showSummary();
+    this.refresh();
+  }
+
+  private shown(): LocEntry[] {
+    const items = this.results?.items ?? [];
+    const f = this.filter;
+    return f ? items.filter((e) => locEntryMatches(f, e)) : items;
+  }
+
   private showSummary(): void {
+    void vscode.commands.executeCommand("setContext", "redcode.lockeysSearched", !!this.results);
+    void vscode.commands.executeCommand("setContext", "redcode.lockeysFiltered", !!this.filter);
     if (!this.view) return;
     const r = this.results;
-    this.view.description = r ? `${locLanguage()} · "${r.query}"` : locLanguage();
-    this.view.message = !r ? undefined : r.total === 0 ? `No text matches "${r.query}".` : r.total > r.items.length ? `${r.total.toLocaleString()} matches; showing the first ${r.items.length}. Add words to narrow it.` : undefined;
+    this.view.description = locLanguage();
+    this.view.message = viewMessage(this.state(), {
+      notes: [r && r.total > r.items.length ? `the first ${r.items.length} shown; add words to the search to see the rest` : undefined],
+    });
+  }
+
+  private state(): ViewState {
+    const r = this.results;
+    return { ...(r ? { search: { words: r.query, found: r.total } } : {}), ...(this.filter ? { filter: this.filter.text } : {}) };
   }
 
   getTreeItem(node: LocNode): vscode.TreeItem {
@@ -113,8 +162,11 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
   }
 
   getChildren(node?: LocNode): LocNode[] {
+    // With no search the view shows its welcome; a search that shows nothing says which of the two emptied it, in one row.
     if (node || !this.results) return [];
-    return this.results.items.map((entry): LocNode => ({ kind: "entry", entry }));
+    const shown = this.shown();
+    if (shown.length === 0) return [{ kind: "note", text: emptyText(this.state()) ?? "" }];
+    return shown.map((entry): LocNode => ({ kind: "entry", entry }));
   }
 }
 
@@ -137,9 +189,9 @@ export class LocHover implements vscode.HoverProvider {
       return undefined;
     }
     const m = entry ? entryMarkdown(entry) : new vscode.MarkdownString(`**${md(key)}** has no text in ${locLanguage()}.`);
-    // Trusted for the Find link; the game's text has its Markdown characters escaped.
+    // Trusted for the Search link; the game's text has its Markdown characters escaped.
     m.isTrusted = true;
-    m.appendMarkdown(`\n\n[Find in LocKeys](command:redcode.searchLocKeys?${encodeURIComponent(JSON.stringify([key]))})`);
+    m.appendMarkdown(`\n\n[Search in LocKeys](command:redcode.searchLocKeys?${encodeURIComponent(JSON.stringify([key]))})`);
     return new vscode.Hover(m, range);
   }
 }
