@@ -4,8 +4,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { AssetBrowser, type AssetNode } from "./assetBrowser";
-import { searchGameFiles as showGameSearch } from "./gameSearch";
+import { AssetBrowser, type AssetNode, type AssetRow } from "./assetBrowser";
+import { searchGameFiles as showGameSearch, wordsInput } from "./gameSearch";
 import { ItemIndex } from "./itemSearch";
 import { newFile } from "./newFileCommand";
 import { sectorCopies, type SectorCopies } from "./sectorCopiesCommand";
@@ -40,7 +40,6 @@ import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSw
 import { pauseGameTab, registerGameView } from "./gameView";
 import { callArchivesReload, installedNote, looseNote, looseNotInGame, readRednodeMcp, summarize, type ReloadResult } from "./hotSwap";
 import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
-import { compileFilter } from "./treeFilter";
 import { MeshViewer } from "./meshViewer";
 import { AudioPlayer, AudioViewType, SoundsViewType } from "./audioPlayer";
 import { GameSoundIndex } from "./audio";
@@ -61,8 +60,8 @@ import { registerLipSync, type LipSync } from "./lipsync";
 import { uthanaKeyFor } from "./animMake";
 import { shortType, tweakYaml, type TweakMode } from "./tweakYaml";
 import { createProject, findProject, gamePathOf, ProjectFolders, projectPathFor, type ProjectInfo } from "./project";
-import { ProjectExplorer, type ProjectNode } from "./projectExplorer";
-import { isGameTexture, isTexture, TextureViewer, textureViewTypeFor } from "./textureViewer";
+import { ProjectExplorer, type ProjectNode, type ProjectRow } from "./projectExplorer";
+import { isTexture, TextureViewer, textureViewTypeFor } from "./textureViewer";
 import type { BridgeInfo, GameFileInfo, MeshImport, SoundImportResult, TextureSetup } from "./types";
 
 /**
@@ -87,10 +86,10 @@ let storage: vscode.Uri;
 let restartTimer: NodeJS.Timeout | undefined;
 let assets: AssetBrowser;
 let explorer: ProjectExplorer;
-let projectView: vscode.TreeView<ProjectNode>;
+let projectView: vscode.TreeView<ProjectRow>;
 /** The Library view (REDcode issue #23). */
 let libraryTree: LibraryTree;
-let assetsView: vscode.TreeView<AssetNode>;
+let assetsView: vscode.TreeView<AssetRow>;
 let tweakDb: TweakDb;
 let tweakTree: TweakTree;
 /** The records other tools open, from their package.json (REDcode issue #22). */
@@ -173,7 +172,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   extensionDir = context.extensionPath;
   globalStore = context.globalState;
 
-  assets = new AssetBrowser(() => bridge);
+  assets = new AssetBrowser(() => bridge, itemIndex, (line) => log.appendLine(line));
   tweakDb = new TweakDb(() => bridge);
   tweakClaims = new TweakClaims(tweakDb, (line) => log.appendLine(line));
   tweakTree = new TweakTree(tweakDb, tweakClaims);
@@ -210,8 +209,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     status,
     gameFs.register(),
     vscode.commands.registerCommand("redcode.openAssetInEditor", (node: AssetNode) => openAssetInEditor(node)),
-    (assetsView = vscode.window.createTreeView("redcode.assets", { treeDataProvider: assets, showCollapseAll: true })),
-    (projectView = vscode.window.createTreeView("redcode.project", { treeDataProvider: explorer, showCollapseAll: true })),
+    (assetsView = assets.view = vscode.window.createTreeView("redcode.assets", { treeDataProvider: assets, showCollapseAll: true })),
+    (projectView = explorer.view = vscode.window.createTreeView("redcode.project", { treeDataProvider: explorer, showCollapseAll: true })),
     // The folders left open come back open after a reload (VS Code keeps no tree state for an extension's view).
     projectView.onDidExpandElement((e) => explorer.remember(e.element, true)),
     projectView.onDidCollapseElement((e) => explorer.remember(e.element, false)),
@@ -253,7 +252,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.browseSounds", () => withBridge(async () => void (await vscode.commands.executeCommand("vscode.openWith", gameUri(GameSoundIndex), SoundsViewType)))),
     vscode.commands.registerCommand("redcode.openTexture", (node: AssetNode) => withBridge((b) => openTexture(b, node))),
     vscode.commands.registerCommand("redcode.openGameFileAsJson", () => withBridge(openGameFileAsJson)),
-    vscode.commands.registerCommand("redcode.searchGameFiles", () => withBridge(searchGameFiles)),
+    vscode.commands.registerCommand("redcode.searchGameFiles", () => withBridge(() => searchGameFiles())),
     vscode.commands.registerCommand("redcode.connectAssistant", () => connectAssistant(context, log).catch((e: unknown) => vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`))),
     // The phone scene's PS0: the game's workspots by words, each opened on the animation view.
     vscode.commands.registerCommand("redcode.findWorkspots", (words?: unknown) => withBridge(() => cr2w.findWorkspots(typeof words === "string" ? words : ""))),
@@ -296,10 +295,11 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.tasks.registerTaskProvider("redcode", { provideTasks: () => provideTasks(), resolveTask: (task) => resolveTask(task) }),
     vscode.commands.registerCommand("redcode.refreshProject", () => detectProject()),
     vscode.commands.registerCommand("redcode.refreshAssets", () => assets.refresh()),
-    vscode.commands.registerCommand("redcode.filterAssets", () => filterInput("assets")),
-    vscode.commands.registerCommand("redcode.clearAssetsFilter", () => applyFilter("assets", "")),
-    vscode.commands.registerCommand("redcode.filterProject", () => filterInput("project")),
-    vscode.commands.registerCommand("redcode.clearProjectFilter", () => applyFilter("project", "")),
+    vscode.commands.registerCommand("redcode.filterAssets", () => filterAssets()),
+    vscode.commands.registerCommand("redcode.clearAssetsFilter", () => assets.setFilter("")),
+    vscode.commands.registerCommand("redcode.clearAssetsSearch", () => assets.setSearch("")),
+    vscode.commands.registerCommand("redcode.filterProject", () => filterProject()),
+    vscode.commands.registerCommand("redcode.clearProjectFilter", () => explorer.setFilter("")),
     vscode.commands.registerCommand("redcode.restartBridge", () => restartBridge(context)),
     vscode.commands.registerCommand("redcode.updateBridge", () => updateBridge(context, false)),
     vscode.commands.registerCommand("redcode.installBridge", () => updateBridge(context, true)),
@@ -1504,26 +1504,10 @@ async function applyFilter(which: "assets" | "project" | "tweakdb", pattern: str
           ? `No record path has "${pattern.trim()}".`
           : `Filter "${pattern.trim()}": ${r.total.toLocaleString()} record${r.total === 1 ? "" : "s"}${r.total > r.shown ? `, the first ${r.shown.toLocaleString()} shown` : ""}`
         : undefined;
-    } else if (which === "assets") {
-      if (!bridge?.running) return;
-      const compiled = compileFilter(pattern);
-      if (compiled && compiled.seed.length < 2) {
-        // Over 580,000 files, the search needs something to look for besides wildcards.
-        view.message = "Give the filter at least two letters besides * and ?, such as *.mesh or osprey.";
-        return;
-      }
-      const r = await assets.setFilter(bridge, pattern);
-      if (filterPatterns.assets !== pattern.trim()) return; // a newer keystroke won
-      view.message = r
-        ? r.files.length === 0
-          ? r.total > 0
-            ? `The search stopped before it found a file matching "${r.filter.pattern}". Give it more letters in a row.`
-            : `No game file matches "${r.filter.pattern}".`
-          : `Filter "${r.filter.pattern}": ${r.files.length.toLocaleString()} file${r.files.length === 1 ? "" : "s"}${r.total > r.files.length ? ` (not all: the search stopped early, with ${r.total.toLocaleString()} to look through; a narrower pattern finds the rest)` : ""}`
-        : undefined;
     } else {
-      const r = explorer.setFilter(pattern);
-      view.message = r ? (r.matches === 0 ? `No project file matches "${r.pattern}".` : `Filter "${r.pattern}": ${r.matches.toLocaleString()} file${r.matches === 1 ? "" : "s"}`) : undefined;
+      // Game Assets and Project keep their own header and context keys (filterAssets, filterProject).
+      await (which === "assets" ? assets.setFilter(pattern) : explorer.setFilter(pattern));
+      return;
     }
   } catch (e) {
     view.message = `Filter failed: ${e instanceof Error ? e.message : String(e)}`;
@@ -2449,16 +2433,49 @@ async function openAssetAsJson(b: BridgeClient, node: AssetNode): Promise<void> 
   }
 }
 
-/** Search game files: files by name or path, clothing items by in-game name (issue #28). A pick opens the file as a click in Game Assets does. */
-async function searchGameFiles(b: BridgeClient): Promise<void> {
-  showGameSearch(b, itemIndex, {
-    open: (file) => {
-      const node: AssetNode = { kind: "file", file };
-      return isGameTexture(file.name) ? openTexture(b, node) : openAssetInEditor(node);
-    },
-    addToProject: project ? (file) => addToProject(b, { kind: "file", file }) : undefined,
-    openAsJson: (file) => openJsonOf(b, file.name),
-    log: (line) => log.appendLine(line),
+// ---- Search and Filter in Game Assets and Project (the owner's rule of 2026-12-20) ------------
+
+/**
+ * Search... in Game Assets: game files by loose words and clothing items by in-game name or TweakDB id
+ * (issue #28). The hits land in the view as they are typed and stay until Clear the Search.
+ */
+async function searchGameFiles(): Promise<void> {
+  await vscode.commands.executeCommand("redcode.assets.focus");
+  wordsInput({
+    title: "Search Game Assets",
+    placeholder: "Words of a file path or an item: osprey, jacket leather, Items.CasualShoes_01_basic_01 (empty clears)",
+    prompt: "Files with every word in their path, and clothing items by in-game name or TweakDB id, with their meshes. Enter or click away keeps the search.",
+    value: assets.searchQuery,
+    delay: 400,
+    apply: (words) => assets.setSearch(words),
+  });
+}
+
+/** Filter... in Game Assets: narrows the tree, or the search's hits, to what matches exactly. */
+function filterAssets(): void {
+  if (!bridge?.running) {
+    void vscode.window.showWarningMessage(`REDcode: the bridge is not running, so Game Assets cannot be filtered. Run "REDcode: Restart REDbridge".`);
+    return;
+  }
+  wordsInput({
+    title: "Filter Game Assets",
+    placeholder: "Part of a path: osprey mesh, *.xbm, ep1\\weapons\\*.mesh (empty clears)",
+    prompt: "Every word must be in the path (an item's name or id too); * and ? are wildcards; case does not matter. Enter or click away keeps the filter.",
+    value: assets.filterPattern,
+    delay: 350,
+    apply: (words) => assets.setFilter(words),
+  });
+}
+
+/** Filter... in the Project view: names and paths only, so the Project view has no Search. */
+function filterProject(): void {
+  wordsInput({
+    title: "Filter the Project",
+    placeholder: "Part of a path: osprey mesh, *.xbm, raw\\*.glb (empty clears)",
+    prompt: "Every word must be in the path; * and ? are wildcards; case does not matter. Enter or click away keeps the filter.",
+    value: explorer.filter?.pattern ?? "",
+    delay: 150,
+    apply: (words) => explorer.setFilter(words),
   });
 }
 
@@ -2496,11 +2513,11 @@ async function filesOf(b: BridgeClient, node: AssetNode, title: string): Promise
   if (node.kind === "file") {
     return [node.file];
   }
-  // In a filtered tree, a folder stands for the matching files under it, not the whole folder.
-  const filtered = assets.filter;
-  if (filtered) {
+  // In a filtered tree or the search's hits, a folder stands for the files shown under it, not the whole folder.
+  const shown = assets.shownFiles();
+  if (shown) {
     const prefix = node.path.toLowerCase() + "\\";
-    return filtered.files.filter((f) => f.name.toLowerCase().startsWith(prefix));
+    return shown.filter((f) => f.name.toLowerCase().startsWith(prefix));
   }
   return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${title}: listing ${node.name}` }, (progress) =>
     assets.collect(b, node.path, (n) => progress.report({ message: `${n.toLocaleString()} files` })),

@@ -1,12 +1,61 @@
-// Search game files: game files by file name or path, and clothing items by in-game name or TweakDB id
-// with the meshes they wear (REDcode issue #28, docs/design/item-search.md). A pick opens the file as a
-// click in Game Assets does; the other actions are buttons on the row.
+// The boxes Game Assets and Project type into, and the game file picker.
+//
+// wordsInput: the Filter... and Search... boxes (the owner's rule of 2026-12-20). The box holds the
+// current words, applies them as they are typed, and keeps them when it closes; an empty box clears.
+// The search's hits land in the Game Assets view itself (assetBrowser.ts).
+//
+// searchGameFiles: a quick pick over game files by file name or path, and clothing items by in-game
+// name or TweakDB id with the meshes they wear (REDcode issue #28, docs/design/item-search.md). New
+// File's Start from a Game File picks with it.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { meshesByBody, type ItemEntry, type ItemIndex } from "./itemSearch";
 import type { GameFileInfo } from "./types";
+
+export interface WordsInputOptions {
+  title: string;
+  placeholder: string;
+  prompt: string;
+  /** The words on now, so they can be changed. */
+  value: string;
+  /** Milliseconds after the last key before the words are applied. */
+  delay: number;
+  apply(words: string): unknown;
+}
+
+/** An input box that applies its words while typing, at once on Enter, and leaves them on when it closes. */
+export function wordsInput(o: WordsInputOptions): void {
+  const input = vscode.window.createInputBox();
+  input.title = o.title;
+  input.placeholder = o.placeholder;
+  input.prompt = o.prompt;
+  input.value = o.value;
+  let timer: NodeJS.Timeout | undefined;
+  let applied = o.value.trim();
+  const apply = (value: string) => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (value.trim() === applied) return;
+    applied = value.trim();
+    void o.apply(value);
+  };
+  input.onDidChangeValue((value) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => apply(value), o.delay);
+  });
+  input.onDidAccept(() => {
+    apply(input.value);
+    input.hide();
+  });
+  input.onDidHide(() => {
+    // Closed with keys still waiting: they apply too, as the box says "click away keeps".
+    if (timer) apply(input.value);
+    input.dispose();
+  });
+  input.show();
+}
 
 export interface SearchActions {
   /** Opens a game file as a click in Game Assets does. */
