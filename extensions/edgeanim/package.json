@@ -2,7 +2,7 @@
   "name": "edgeanim",
   "displayName": "EDGEanim for Cyberpunk 2077",
   "description": "Make, edit and preview animations for Cyberpunk 2077 mods: start from scratch, from words, from a GLB or from the game's own, on a body in 3D with a timeline, and two people moving together. Works over REDcode.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "edgemodders",
   "license": "MIT",
   "preview": true,

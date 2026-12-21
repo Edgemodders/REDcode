@@ -4,6 +4,19 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 ## Unreleased
 
+## 0.1.1 (2026-12-21)
+
+A safety fix for animations carried between the Library, the Desk and a project, and Filter on every view. Needs REDcode 0.10.20 or later.
+
+<!-- nexus
+Fixed: A tampered animation from someone else's Library item can no longer delete a folder outside your project
+Fixed: A folder you opened is open again after you clear a filter
+New: Filter on the Desk, Project and Library views, as Animations has, from the view or the Command Palette
+Changed: The line above a view shows the filter, and an empty list says the filter emptied it
+Changed: A button reached with the keyboard shows a cyan ring
+Needs: REDcode 0.10.20 or later
+-->
+
 **New**
 
 - **Filter...** on the Desk, Project and Library views, as Animations has: it narrows the list by every word in a name, a folder or who a clip is for, and stays on until **Clear the Filter**.
