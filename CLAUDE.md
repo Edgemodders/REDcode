@@ -35,6 +35,8 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `assistants.md` and `sectors.md` (#53, with REDbridge 0.25.0's release): worked examples for `sector_find`, `sector_entries` and `sector_build` (a street lamp with a collision box, a copied light and bench, a moved car and a removed bin, one copy of an instanced fence taken out). Raise `redcode.minBridgeVersion` with that release if REDcode itself uses the new fields.
   - `edgeanim.md`: its status line still says 0.1.0 while its download line says 0.2.0 (found 2026-12-20); the pack plays no Action Camera (only a pair's script does).
   - `animations-timeline.png`: retake it, it still shows **Fist** where the bar says **Pose**.
+  - Search and Filter (the owner's rule, 2026-12-20; a290172): `game-assets.md` (Search's hits in the view, Filter over them, the header line), the TweakDB and LocKeys pages (LocKeys' Filter over its hits), `library.md` (its Filter), `edgeanim-vscode.md` (Filter on Desk, Project, Library, Animations), and the palette's named commands (Filter Game Assets... and the rest). Retake any picture of those views' title bars.
+  - `assistants.md` (28dfba6): agents inside VS Code 1.101 or later see REDcode's tools with no click; Connect an Assistant's grey line says so, its last entry is Reveal the server file.
 
   The wiki was brought to 0.10.20 on 2026-12-20 (EDGEweb ab839d9, from `redcode-wiki-next`): animations, edgeanim, edgeanim-vscode (new, with four pictures), index, viewers, game-assets, settings, assistants, other-tools, install, troubleshooting, the shared pages, REDcode's card and platform section.
 
