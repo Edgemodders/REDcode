@@ -714,6 +714,9 @@ await check("open rows: every view with folders and a Filter or Search follows t
   assert.match(ext, /projectView\.onDidExpandElement\(\(e\) => explorer\.remember/, "the Project view keeps its own, across restarts too");
   const anim = src("../edgeanim/src/extension.ts");
   for (const v of ["desk", "project", "library", "game"]) assert.match(anim, new RegExp(`${v}\\.opened\\.follow\\(${v}View`), `EDGEanim's ${v} view follows its view`);
+  // Filtered, a row the filter brings back is drawn open, so a match never hides inside a row the modder shut earlier.
+  assert.match(anim, /const open = !!this\.filter\.words \|\| this\.opened\.isOpen\(r\.id\);/, "EDGEanim's Desk and Project draw a clip open while filtered");
+  assert.match(anim, /filtered \|\| this\.opened\.isOpen\(n\.rel\)/, "EDGEanim's Library draws a folder open while filtered");
 });
 await check("the palette's Filter the Library... has its key before the view draws; a failed LocKeys search drops the older hits", () => {
   const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");

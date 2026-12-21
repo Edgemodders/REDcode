@@ -108,10 +108,10 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
     return r.exitOf ? this.rows.find((x) => x.name === r.exitOf) : undefined;
   }
   getTreeItem(r: ClipRow): vscode.TreeItem {
-    const item = new vscode.TreeItem(
-      r.name,
-      !this.getChildren(r).length ? vscode.TreeItemCollapsibleState.None : this.opened.isOpen(r.id) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed,
-    );
+    // Filtered, a clip's exit clips show: one the filter hid and brings back is a new row, drawn open whatever the modder
+    // left it (a row that stayed keeps VS Code's own state). The ids stay the same, so a selected clip stays selected.
+    const open = !!this.filter.words || this.opened.isOpen(r.id);
+    const item = new vscode.TreeItem(r.name, !this.getChildren(r).length ? vscode.TreeItemCollapsibleState.None : open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
     item.id = `${this.where}:${r.id}`;
     item.contextValue = this.where;
     item.description = [r.who, `${r.seconds.toFixed(1)} s`, r.pairedWith ? `with ${r.pairedWith}` : "", r.unapplied ? "not applied" : ""].filter(Boolean).join(", ");
@@ -145,10 +145,17 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private shown: LibraryEntry[] = [];
   view: vscode.TreeView<LibraryNode> | undefined;
   readonly filter = new Filter("edgeanim.library", "Filter the Library", "Words of a name, its folder or who it is for", "wave woman", () => this.draw());
-  /** Folders start open; one the modder shut stays shut after the filter hid it and Clear the Filter brought it back. */
+  /**
+   * Folders start open; one the modder shut stays shut after the filter hid it and Clear the Filter brought it back. Only
+   * the whole tree's folders are kept: filtered, a folder is another row (`f:`), always open so its matches show.
+   */
   readonly opened = new OpenRows(true);
   constructor() {
     this.filter.ready = () => this.items.length > 0;
+  }
+  /** The key of a folder as the modder opens or shuts it in the whole tree; a filter's own rows are not kept. */
+  keyOf(n: LibraryNode): string | undefined {
+    return n.kind === "folder" && !this.filter.words ? n.rel : undefined;
   }
 
   refresh(): void {
@@ -189,8 +196,11 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   }
   getTreeItem(n: LibraryNode): vscode.TreeItem {
     if (n.kind === "folder") {
-      const t = new vscode.TreeItem(n.rel.split("/").pop()!, this.opened.isOpen(n.rel) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
-      t.id = `folder:${n.rel}`;
+      const filtered = !!this.filter.words;
+      const t = new vscode.TreeItem(n.rel.split("/").pop()!, filtered || this.opened.isOpen(n.rel) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      // Filtered, the same folder is another row, drawn open; after Clear the whole tree's row is new again and takes
+      // the state the modder left it in (VS Code keeps a row's state by its id).
+      t.id = `${filtered ? "f:" : ""}folder:${n.rel}`;
       t.iconPath = vscode.ThemeIcon.Folder;
       t.contextValue = "libfolder";
       return t;
@@ -299,7 +309,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const following = [
     desk.opened.follow(deskView, (r) => r.id),
     project.opened.follow(projectView, (r) => r.id),
-    library.opened.follow(libraryView, (n) => (n.kind === "folder" ? n.rel : undefined)),
+    library.opened.follow(libraryView, (n) => library.keyOf(n)),
     game.opened.follow(gameView, (n) => game.keyOf(n)),
   ];
   project.filter.ready = () => !!projectDir();

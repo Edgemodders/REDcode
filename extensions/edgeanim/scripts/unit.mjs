@@ -373,6 +373,31 @@ async function wholeExtension(home) {
     const ranBefore = seen.ran.length;
     await filterWith("edgeanim.library.filterFromPalette", "wave");
     check(seen.ran.slice(ranBefore).includes("edgeanim.library.focus") && seen.boxTitle === undefined && !seen.context["edgeanim.library.filtered"], "with nothing to filter, the palette's command shows the view and opens no box");
+    // A Library with one folder: the modder's open and shut folders across a filter.
+    const libRoot = path.join(home, "Library");
+    fs.mkdirSync(path.join(libRoot, "Waves", "sample.anim.asset"), { recursive: true });
+    fs.writeFileSync(path.join(libRoot, "Waves", "sample.anim.asset", "asset.json"), JSON.stringify({ name: "Sample wave" }));
+    fs.mkdirSync(path.join(home, "APPDATA", "EDGE"), { recursive: true });
+    fs.writeFileSync(path.join(home, "APPDATA", "EDGE", "library.json"), JSON.stringify({ root: libRoot }));
+    const libV = views["edgeanim.library"];
+    libV.shown.fire({ visible: true });
+    const waves = () => libV.tree.getChildren()[0];
+    const libItem = () => libV.tree.getTreeItem(waves());
+    check(waves()?.rel === "Waves" && libItem().collapsibleState === 2 && libItem().id === "folder:Waves", "the Library's folders start open");
+    libV.collapsed.fire({ element: waves() });
+    check(libItem().collapsibleState === 1, "one the modder shuts is kept shut");
+    await filterWith("edgeanim.library.filter", "zzz");
+    check(libV.tree.getChildren().length === 0, "a filter hides the folder");
+    await filterWith("edgeanim.library.filter", "wave");
+    check(libItem().collapsibleState === 2 && libItem().id === "f:folder:Waves", `filtered, the folder is another row, open so its match shows (${libItem().id})`);
+    libV.collapsed.fire({ element: waves() });
+    libV.expanded.fire({ element: waves() });
+    await commands.get("edgeanim.library.clearFilter")();
+    check(libItem().collapsibleState === 1 && libItem().id === "folder:Waves", "after Clear the Filter it is shut, as the modder left it; the filter's own rows are not kept");
+    libV.expanded.fire({ element: waves() });
+    await filterWith("edgeanim.library.filter", "zzz");
+    await commands.get("edgeanim.library.clearFilter")();
+    check(libItem().collapsibleState === 2, "and one the modder opened again comes back open");
   } finally {
     globalThis.setTimeout = wait;
     for (const s of context.subscriptions) s?.dispose?.();

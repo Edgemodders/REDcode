@@ -18,7 +18,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 **Fixed**
 
-- A folder you opened in Animations is open again after **Clear the Filter**, where it came back shut, and a folder or clip you shut on the Desk, Project or Library stays shut.
+- A folder you opened in Animations is open again after **Clear the Filter**, where it came back shut, and a folder or clip you shut on the Desk, Project or Library is shut again after it; while a filter is on, they open to show what matches.
 
 ## 0.1.0 (2026-12-20)
 
