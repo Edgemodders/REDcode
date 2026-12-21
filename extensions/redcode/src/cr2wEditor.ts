@@ -30,6 +30,7 @@ import { pickItem } from "./itemPick";
 import { buildClipIndex, loadClipIndex, searchClips, type ClipIndex } from "./clipIndex";
 import { deskCopyGamePath, findEdgemat, mapsForWebview, openInEdgemat, type RenderedMaterial } from "./edgemat";
 import type { LipSync } from "./lipsync";
+import type { PartActionRegistry } from "./partActions";
 import { ProjectFolders } from "./project";
 import type { TextureViewer } from "./textureViewer";
 import type { DocumentInfo, MeshItem, PatchOp, PatchResult } from "./types";
@@ -284,6 +285,8 @@ interface Request {
   set?: string;
   /** sectorScripts: the sector view's selected node data entries. */
   entries?: number[];
+  /** partAction: the part and the action picked in the 3D view (REDcode issue #57), checked by partEvent. */
+  pick?: unknown;
   /** sectorScripts: the whole selection by id (`<sector>#<entry>`), the layers' things too (docs/design/sector-layers.md, L2). */
   ids?: string[];
   path?: string;
@@ -495,6 +498,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   sectorGame?: import("./sectorGame").SectorGame;
   /** The Lip Sync editor (docs/design/lipsync.md): a lip sync set's animation view gets Open in Lip Sync. */
   lipSync?: LipSync;
+  /** Actions on a clicked part, by file (REDcodeApi.openModel on a .mesh, REDcode issue #57), set by extension.ts. */
+  partActions?: PartActionRegistry;
   /** Fired after a document is saved, for views that read the file (the LocKeys view). */
   readonly onDidSave = this.saved.event;
 
@@ -848,6 +853,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     void vscode.commands.executeCommand("setContext", "redcode.cr2wOpen", true);
     document.onDidDispose(() => {
       if (this.documents.get(uri.toString()) === document) this.documents.delete(uri.toString());
+      // The tab closed: the part actions a tool gave this mesh through openModel go with it (#57).
+      if (uri.scheme === "file") this.partActions?.drop(uri.fsPath);
       this.pages.delete(document);
       this.selection.delete(document);
       if (this.documents.size === 0) void vscode.commands.executeCommand("setContext", "redcode.cr2wOpen", false);
@@ -995,6 +1002,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     this.pages.get(document)!.add(webview);
 
     const reload = document.onDidReload((reason) => post({ type: "reload", reason }));
+    // A .mesh on disk opened by openModel with part actions (#57): the 3D view follows the tool's list.
+    const partFile = document.gamePath || document.uri.scheme !== "file" ? undefined : document.uri.fsPath;
+    const partWatch = partFile && this.partActions ? this.partActions.watch(partFile, (actions) => post({ type: "partActions", actions })) : undefined;
     // The mesh as EDGEmat knows it: its game path, or the file on disk.
     const meshRef = () => document.gamePath ?? document.uri.fsPath;
     /** This page's exported .anims, read when its animations mode asks: the JSON can be large. */
@@ -1296,7 +1306,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
                 if (!e.mesh || e.mesh.toLowerCase() === meshRef().toLowerCase()) post({ type: "materialsChanged", materials: e.materials, ...(e.uniforms ? { uniforms: e.uniforms } : {}) });
               });
             }
-            return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey) });
+            const partActions = partFile ? (this.partActions?.actions(partFile) ?? []) : [];
+            return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), partActions });
           }
           case "animsPayload": {
             // A workspot (PS0): its clips from its sets, on the body picked for it.
@@ -2113,6 +2124,10 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "log":
             this.log.appendLine(`cr2w page: ${m.label ?? ""}`);
             return;
+          case "partAction":
+            // An action picked on a part of the 3D view (#57): to the tool that opened the mesh with it.
+            if (partFile) this.partActions?.fire(partFile, m.pick, (e) => this.log.appendLine(`onPartAction listener: ${e instanceof Error ? e.message : String(e)}`));
+            return;
           case "columns": {
             // The page sends its whole map; keep the finite, positive widths.
             const widths = Object.fromEntries(Object.entries(m.widths ?? {}).filter(([, w]) => typeof w === "number" && Number.isFinite(w) && w > 0));
@@ -2127,6 +2142,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     return new vscode.Disposable(() => {
       reload.dispose();
       messages.dispose();
+      partWatch?.();
       materialWatch?.dispose();
       sectorLoader?.dispose();
       if (overlapsRun) overlapsRun.stopped = true;

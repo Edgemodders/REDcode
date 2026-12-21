@@ -64,6 +64,10 @@
       }
     } else if (m.type === "materialsChanged") {
       meshView?.refreshMaterials?.(m);
+    } else if (m.type === "partActions") {
+      // The tool that opened this mesh with openModel changed its actions on a part (REDcode issue #57).
+      // Only the mesh view has the call; one kept while the tree shows takes it too.
+      meshView?.setPartActions?.(m.actions ?? []);
     } else if (m.type === "animsMakeStage") {
       meshView?.makeStage?.(m.stage, m.detail);
     } else if (m.type === "changed") {
@@ -464,6 +468,10 @@
         sideWidth: payload.sideWidth,
         onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }),
         log: (line) => vscode.postMessage({ type: "log", label: line }),
+        // A tool's actions on a clicked part (openModel's partActions, REDcode issue #57): the point in the mesh's own axes.
+        partActions: payload.partActions ?? [],
+        space: "game",
+        onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }),
         materials: payload.materialProvider ? (appearance, materials) => request("renderMaterials", { appearance, materials }) : undefined,
         actions: [
           ...(payload.findItems ? [{ label: "Find Items", title: "The TweakDB item records whose look shows this mesh, the appearance shown first", run: (appearance) => request("findItems", { appearance }) }] : []),

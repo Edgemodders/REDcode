@@ -24,6 +24,7 @@ import { ProjectFolders, type ProjectInfo } from "./project";
 import type { GenerateAnimationOptions } from "./animCommands";
 import type { MakeLineOptions } from "./lipsync";
 import type { WrittenLine } from "../../../packages/lipsync-core/src/index";
+import type { PartAction, PartActionEvent } from "./partActions";
 
 /**
  * A sound, as REDcode's player and sound list know it and as EDGEwave's edgewave.openSound takes it:
@@ -155,13 +156,27 @@ export interface REDcodeApi {
    * again shows its open tab, with the new title. The view redraws when the file changes. A .mesh opens in
    * the CR2W editor's 3D view instead, whose tab VS Code names after the file. Since 0.10.15 (REDcode issue
    * #29): check that the member is there before calling it.
+   *
+   * With options.partActions (REDcode issue #57, after 0.10.20), a right-click on a part of the model opens a menu
+   * of those actions at the cursor, the part's material name on top; the one picked fires onPartAction for the
+   * extension that called openModel. Each file keeps its own list: openModel on the same file again with
+   * partActions replaces it ([] takes it away), without leaves it as it is. Closing the tab, or closeModel, drops it.
+   * An older REDcode ignores partActions: check that onPartAction is there first.
    */
-  openModel(file: string, options?: { title?: string }): Promise<void>;
+  openModel(file: string, options?: ModelOptions): Promise<void>;
   /**
    * Closes the tabs openModel opened for a file, or for every file under a folder (before the folder moves):
-   * they have no file URI to find them by. Answers how many closed. Since 0.10.15.
+   * they have no file URI to find them by. Answers how many closed. Since 0.10.15. After 0.10.20 it also drops the
+   * part actions given for those files, a .mesh's too.
    */
   closeModel(fileOrFolder: string): number;
+  /**
+   * An action picked on a part of a model the calling extension opened with openModel's partActions (REDcode issue
+   * #57): which file, which action, the part's material, submesh and level of detail, and where the click met it,
+   * in the model's own space. Only the extension that opened that file with those actions hears it. After 0.10.20;
+   * absent in an older REDcode.
+   */
+  readonly onPartAction: vscode.Event<PartActionEvent>;
   /**
    * Opens a .streamingsector in REDcode's 3D sector view, read-only, with the tree one click away. path is
    * what openFile takes. With options.select, a node data entry (the <entry> in "<sector>#<entry>"), or a list of
@@ -210,6 +225,19 @@ export interface REDcodeApi {
 }
 
 export type { MakeLineOptions, WrittenLine };
+export type { PartAction, PartActionEvent };
+
+/** What openModel takes besides the file. */
+export interface ModelOptions {
+  /** The tab's title; the file's name without one. */
+  title?: string;
+  /**
+   * Actions on a part of the model, offered when the modder right-clicks one (REDcode issue #57, after 0.10.20): at most
+   * 12, each with an id (namespaced by your tool, such as "edgefab.gameMaterial") and a label for the menu
+   * ("Use a Game Material..."). The picked one fires onPartAction.
+   */
+  partActions?: PartAction[];
+}
 
 /** What generateAnimation answers. */
 export interface MadeAnimation {
@@ -254,8 +282,10 @@ export interface ApiHost {
   openFile(target: string, node?: string): Promise<void>;
   openAnimation(path: string, animationName?: string, options?: AnimationOptions): Promise<void>;
   revealInProject(file: string): Promise<boolean>;
-  openModel(file: string, options?: { title?: string }): Promise<void>;
+  openModel(file: string, options?: ModelOptions): Promise<void>;
   closeModel(fileOrFolder: string): number;
+  /** Adds an onPartAction listener for the extension that calls; answers the function that removes it. */
+  onPartAction(listener: (e: PartActionEvent) => void): () => void;
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
   openMesh(path: string, options?: { appearance?: string }): Promise<void>;
   generateAnimation(options: GenerateAnimationOptions, caller: string): Promise<MadeAnimation>;
@@ -379,6 +409,12 @@ export function createApi(host: ApiHost): REDcodeApi {
     revealInProject: host.revealInProject,
     openModel: host.openModel,
     closeModel: host.closeModel,
+    onPartAction: (listener, thisArgs, disposables) => {
+      const remove = host.onPartAction((e) => listener.call(thisArgs, e));
+      const d = new vscode.Disposable(remove);
+      disposables?.push(d);
+      return d;
+    },
     openSector: host.openSector,
     openMesh: host.openMesh,
     generateAnimation: host.generateAnimation,

@@ -2853,6 +2853,166 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
   }
 });
 
+// ---- Actions on a clicked part of the 3D view (REDcode issue #57, from EDGEfab's GM3) ----
+
+{
+  const pa = require("../dist/partActions.js");
+
+  await check("part actions: openModel's list is checked and trimmed", () => {
+    assert.deepEqual(pa.checkPartActions([{ id: " edgefab.gameMaterial ", label: " Use a Game Material... " }]), [{ id: "edgefab.gameMaterial", label: "Use a Game Material..." }]);
+    assert.deepEqual(pa.checkPartActions([]), []);
+    assert.throws(() => pa.checkPartActions("edgefab.gameMaterial"), /a list of \{ id, label \}/);
+    assert.throws(() => pa.checkPartActions([{ id: "a" }]), /partActions\[0\] needs a label/);
+    assert.throws(() => pa.checkPartActions([{ id: "", label: "A" }]), /partActions\[0\] needs an id/);
+    assert.throws(() => pa.checkPartActions([{ id: "a", label: "A" }, { id: "a", label: "B" }]), /two partActions have the id a/);
+    assert.throws(() => pa.checkPartActions(Array.from({ length: 13 }, (_, i) => ({ id: `a${i}`, label: "A" }))), /at most 12/);
+  });
+
+  await check("part actions: the menu has the part's material on top, then the actions in order", () => {
+    const actions = [{ id: "edgefab.gameMaterial", label: "Use a Game Material..." }, { id: "edgefab.decal", label: "Place a Decal Here" }];
+    assert.deepEqual(pa.partMenu({ material: "vending_box_door", submesh: 2 }, actions), { heading: "vending_box_door", detail: "Submesh 2", items: actions });
+    // A part with no material name (three.js gives "default") is named by its submesh.
+    assert.deepEqual(pa.partMenu({ material: "default", submesh: 3 }, actions).heading, "Submesh 3");
+    assert.deepEqual(pa.partMenu({ material: "", submesh: 0 }, []).detail, "No material name");
+  });
+
+  await check("part actions: the point in the model's space, through the root's inverse and back to the game's axes", () => {
+    const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+    assert.deepEqual(pa.modelPoint([1, 2, 3], identity, "gltf"), { x: 1, y: 2, z: 3 });
+    // A root moved by (1, 2, 3) and scaled 2: its inverse, column-major, takes the world's (3, 4, 5) to (1, 1, 1).
+    const inverse = [0.5, 0, 0, 0, 0, 0.5, 0, 0, 0, 0, 0.5, 0, -0.5, -1, -1.5, 1];
+    assert.deepEqual(pa.modelPoint([3, 4, 5], inverse, "gltf"), { x: 1, y: 1, z: 1 });
+    // A root turned 90 degrees about Y (x to -z): the world's (0, 0, -2) is the model's (2, 0, 0).
+    const turned = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1];
+    assert.deepEqual(pa.modelPoint([0, 0, -2], turned, "gltf"), { x: 2, y: 0, z: 0 });
+    // A .mesh: WolvenKit's export wrote the game's (x, y, z) as (x, z, -y); the game's (1, -3, 2) came back.
+    assert.deepEqual(pa.modelPoint([1, 2, 3], identity, "game"), { x: 1, y: -3, z: 2 });
+    // No -0, and float dust rounded to a micrometre.
+    assert.deepEqual(pa.modelPoint([0.1 + 0.2, 0, 0], identity, "game"), { x: 0.3, y: 0, z: 0 });
+  });
+
+  await check("part actions: the event is made from a pick of one of the file's actions only", () => {
+    const actions = [{ id: "edgefab.gameMaterial", label: "Use a Game Material..." }];
+    const pick = { action: "edgefab.gameMaterial", material: "box_lid", submesh: 1, lod: 1, point: { x: 0.1, y: 0.85, z: -0.2 }, space: "gltf", extra: "dropped" };
+    assert.deepEqual(pa.partEvent("C:\\props\\box\\view.glb", actions, pick), { file: "C:\\props\\box\\view.glb", action: "edgefab.gameMaterial", material: "box_lid", submesh: 1, lod: 1, point: { x: 0.1, y: 0.85, z: -0.2 }, space: "gltf" });
+    assert.equal(pa.partEvent("f.glb", actions, { ...pick, action: "other.tool" }), undefined);
+    assert.equal(pa.partEvent("f.glb", actions, { ...pick, point: { x: NaN, y: 0, z: 0 } }), undefined);
+    assert.equal(pa.partEvent("f.glb", actions, null), undefined);
+    assert.deepEqual(pa.partEvent("a.mesh", actions, { ...pick, space: "game", appearance: "default" }).appearance, "default");
+  });
+
+  await check("part actions: the calling extension is read off the call stack", () => {
+    const exts = [
+      { id: "edgemodders.redcode-cyberpunk", path: "C:\\Users\\m\\.vscode\\extensions\\edgemodders.redcode-cyberpunk-0.10.21" },
+      { id: "edgemodders.edgefab", path: "C:\\Users\\m\\.vscode\\extensions\\edgemodders.edgefab-0.4.0" },
+      { id: "edgemodders.edgemat", path: "C:\\Program Files (x86)\\tools\\edgemat" },
+      { id: "outer.tool", path: "D:\\dev\\outer" },
+      { id: "inner.tool", path: "D:\\dev\\outer\\packages\\inner" },
+    ];
+    const self = exts[0].path;
+    const stack = (...frames) => ["Error", ...frames.map((f) => `    at ${f}`)].join("\n");
+    const red = "callingExtension (c:\\Users\\m\\.vscode\\extensions\\edgemodders.redcode-cyberpunk-0.10.21\\dist\\extension.js:10:5)";
+    assert.equal(pa.callerExtension(stack(red, "Object.openModel (c:\\Users\\m\\.vscode\\extensions\\edgemodders.redcode-cyberpunk-0.10.21\\dist\\extension.js:2:1)", "showProp (c:\\Users\\m\\.vscode\\extensions\\edgemodders.edgefab-0.4.0\\dist\\extension.js:1:200)"), exts, self), "edgemodders.edgefab");
+    // A frame with no function name, a path with brackets in it, an async frame and a file URL.
+    assert.equal(pa.callerExtension(stack(red, "C:\\Program Files (x86)\\tools\\edgemat\\out\\main.js:3:9"), exts, self), "edgemodders.edgemat");
+    assert.equal(pa.callerExtension(stack(red, "async run (file:///c%3A/Users/m/.vscode/extensions/edgemodders.edgefab-0.4.0/dist/extension.mjs:4:2)"), exts, self), "edgemodders.edgefab");
+    // An extension inside another's folder is told apart: the longest folder wins.
+    assert.equal(pa.callerExtension(stack(red, "f (D:\\dev\\outer\\packages\\inner\\index.js:1:1)"), exts, self), "inner.tool");
+    assert.equal(pa.callerExtension(stack(red, "f (D:\\dev\\outer\\index.js:1:1)"), exts, self), "outer.tool");
+    // Only REDcode and VS Code on the stack: not told.
+    assert.equal(pa.callerExtension(stack(red, "processTicksAndRejections (node:internal/process/task_queues:95:5)"), exts, self), undefined);
+    assert.equal(pa.callerExtension(undefined, exts, self), undefined);
+  });
+
+  await check("part actions: an event goes only to the tool that opened the file, and follows openModel and closing", () => {
+    const reg = new pa.PartActionRegistry();
+    const got = { fab: [], mat: [], unknown: [] };
+    const told = [];
+    reg.listen("edgemodders.edgefab", (e) => got.fab.push(e));
+    reg.listen("edgemodders.edgemat", (e) => got.mat.push(e));
+    const stopWatch = reg.watch("C:\\Props\\Box\\VIEW.glb", (list) => told.push(list.map((a) => a.id)));
+    const pick = (action) => ({ action, material: "box_lid", submesh: 1, lod: 1, point: { x: 0, y: 0, z: 0 }, space: "gltf" });
+    reg.set("c:\\props\\box\\view.glb", "edgemodders.edgefab", [{ id: "edgefab.gameMaterial", label: "Use a Game Material..." }]);
+    reg.set("c:\\props\\jacket.mesh", "edgemodders.edgemat", [{ id: "edgemat.open", label: "Open in EDGEmat" }]);
+    assert.equal(reg.fire("C:/Props/Box/view.glb", pick("edgefab.gameMaterial")), 1);
+    assert.equal(got.fab.length, 1);
+    assert.equal(got.mat.length, 0);
+    assert.equal(got.fab[0].file, "c:\\props\\box\\view.glb");
+    // Another tool's action on this file is not one of its actions.
+    assert.equal(reg.fire("c:\\props\\box\\view.glb", pick("edgemat.open")), 0);
+    // A listener REDcode could not place hears every file's; so does every listener of a file whose opener it could not tell.
+    const stop = reg.listen(undefined, (e) => got.unknown.push(e));
+    reg.fire("c:\\props\\jacket.mesh", pick("edgemat.open"));
+    assert.deepEqual([got.fab.length, got.mat.length, got.unknown.length], [1, 1, 1]);
+    stop();
+    reg.set("c:\\props\\anon.glb", undefined, [{ id: "x", label: "X" }]);
+    assert.equal(reg.fire("c:\\props\\anon.glb", pick("x")), 2);
+    // A second openModel replaces the list and tells the view; an empty one takes it away.
+    reg.set("c:\\props\\box\\view.glb", "edgemodders.edgefab", [{ id: "edgefab.decal", label: "Place a Decal Here" }]);
+    assert.equal(reg.fire("c:\\props\\box\\view.glb", pick("edgefab.gameMaterial")), 0);
+    reg.set("c:\\props\\box\\view.glb", "edgemodders.edgefab", []);
+    assert.deepEqual(reg.actions("c:\\props\\box\\view.glb"), []);
+    // A listener that throws does not stop the others.
+    reg.set("c:\\props\\box\\view.glb", "edgemodders.edgefab", [{ id: "a", label: "A" }]);
+    const errors = [];
+    reg.listen("edgemodders.edgefab", () => { throw new Error("boom"); });
+    reg.listen("edgemodders.edgefab", (e) => got.fab.push(e));
+    assert.equal(reg.fire("c:\\props\\box\\view.glb", pick("a"), (e) => errors.push(e.message)), 3);
+    assert.deepEqual(errors, ["boom"]);
+    // closeModel on the folder (or the tab closing) drops it, and the view hears that too.
+    assert.equal(reg.drop("C:\\Props"), 3);
+    assert.equal(reg.fire("c:\\props\\box\\view.glb", pick("a")), 0);
+    assert.deepEqual(told, [["edgefab.gameMaterial"], ["edgefab.decal"], [], ["a"], []]);
+    stopWatch();
+    reg.set("c:\\props\\box\\view.glb", "edgemodders.edgefab", [{ id: "b", label: "B" }]);
+    assert.equal(told.length, 5);
+  });
+
+  await check("part actions: the Opens Test's crate is a GLB of two parts, each its own material", () => {
+    const { crateGlb } = require("../../../tools/test-extensions/opens-test/crate.js");
+    const glb = crateGlb();
+    assert.equal(glb.readUInt32LE(0), 0x46546c67);
+    assert.equal(glb.readUInt32LE(4), 2);
+    assert.equal(glb.readUInt32LE(8), glb.length);
+    const jsonLength = glb.readUInt32LE(12);
+    assert.equal(glb.readUInt32LE(16), 0x4e4f534a);
+    const json = JSON.parse(glb.subarray(20, 20 + jsonLength).toString("utf8"));
+    const binAt = 20 + jsonLength;
+    assert.equal(glb.readUInt32LE(binAt + 4), 0x004e4942);
+    const binLength = glb.readUInt32LE(binAt);
+    assert.equal(json.buffers[0].byteLength, binLength);
+    assert.deepEqual(json.materials.map((m) => m.name), ["crate_body", "crate_lid"]);
+    assert.deepEqual(json.meshes.map((m) => m.primitives[0].material), [0, 1]);
+    for (const v of json.bufferViews) assert.ok(v.byteOffset % 4 === 0 && v.byteOffset + v.byteLength <= binLength);
+    for (const a of json.accessors) {
+      const size = { VEC3: 12, SCALAR: 2 }[a.type];
+      assert.equal(json.bufferViews[a.bufferView].byteLength, a.count * size);
+    }
+    // Every index points at one of its part's 24 vertices; the lid sits on the body (0.8 m) and is 0.1 m thick.
+    const bin = glb.subarray(binAt + 8, binAt + 8 + binLength);
+    for (const m of json.meshes) {
+      const ix = json.accessors[m.primitives[0].indices];
+      const view = json.bufferViews[ix.bufferView];
+      for (let i = 0; i < ix.count; i++) assert.ok(bin.readUInt16LE(view.byteOffset + i * 2) < 24);
+    }
+    const lid = json.accessors[json.meshes[1].primitives[0].attributes.POSITION];
+    assert.deepEqual([lid.min[1], lid.max[1]].map((n) => Math.round(n * 1000) / 1000), [0.8, 0.9]);
+  });
+
+  await check("part actions: both 3D views pass the tool's actions and send the pick", () => {
+    const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    const editor = read("media/cr2w/editor.js");
+    assert.match(editor, /partActions: payload\.partActions/);
+    assert.match(editor, /space: "game"/);
+    assert.match(editor, /type: "partAction", pick/);
+    const glbHost = read("src/meshViewer.ts");
+    assert.match(glbHost, /onPartAction: \(pick\) => vscode\.postMessage\(\{ type: "partAction", pick \}\)/);
+    assert.match(glbHost, /partActions\?\.drop\(full\)/);
+    assert.match(read("src/cr2wEditor.ts"), /case "partAction":/);
+    assert.match(read("media/cr2w/editor.css"), /\.partmenu button \{[^}]*border: 1px solid transparent/);
+  });
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);

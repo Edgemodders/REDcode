@@ -505,3 +505,8 @@ input[type="checkbox"]:disabled { cursor: default; }
 .treemenu { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 180px; padding: 3px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .treemenu button { text-align: left; border: 0; padding: 3px 10px; background: none; color: var(--vscode-menu-foreground, var(--vscode-foreground)); }
 .treemenu button:hover:not(:disabled) { background: var(--vscode-menu-selectionBackground, var(--vscode-list-hoverBackground)); }
+/* A tool's actions on a clicked part of the 3D view (REDcode issue #57): the part's name, then the actions. How the
+   buttons answer is buttons.css's; a transparent border keeps the 1px every button has. */
+.partmenu { position: fixed; z-index: 20; display: flex; flex-direction: column; min-width: 180px; max-width: 360px; padding: 3px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.partmenu .partmenuhead { padding: 3px 10px 4px; margin-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--accent); font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.partmenu button { text-align: left; border: 1px solid transparent; padding: 3px 10px; background: transparent; color: var(--vscode-menu-foreground, var(--vscode-foreground)); }

@@ -52,7 +52,8 @@ import { TweakClaims, TweakDb, TweakHover, TweakTree, type TweakNode } from "./t
 import { TweakRecordPanel } from "./tweakRecordPanel";
 import { LocHover, LocTree, locKeyOf, locLanguage, locTextOf, type LocNode } from "./locView";
 import type { LocEntry } from "./types";
-import { createApi, projectRef, type AnimationOptions, type ImportResult, type REDcodeApi } from "./api";
+import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type REDcodeApi } from "./api";
+import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
 import { registerKeys, type KeysApi } from "./keysView";
 import { registerWiki } from "./wiki";
@@ -83,6 +84,8 @@ let log: vscode.OutputChannel;
 const itemIndex = new ItemIndex();
 /** The 3D view for .glb and .gltf files, and REDcodeApi.openModel's titled tabs (REDcode issue #29). */
 let meshViewer: MeshViewer;
+/** The actions tools give a model's parts through openModel, and onPartAction's listeners (REDcode issue #57). */
+const partActions = new PartActionRegistry();
 let storage: vscode.Uri;
 let restartTimer: NodeJS.Timeout | undefined;
 let assets: AssetBrowser;
@@ -189,6 +192,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     (gamePath) => void withBridge((b) => openJsonOf(b, gamePath)),
   );
   cr2wEditor = cr2w;
+  cr2w.partActions = partActions;
   const gameFs = new GameFileSystem(() => bridge, path.join(storage.fsPath, "cache"));
   libraryTree = registerLibraryView(
     context,
@@ -218,7 +222,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     cr2w.register(),
     new Cr2wPropertiesView(cr2w).register(),
     new Cr2wPropertiesView(cr2w, Cr2wPropertiesView.treeViewType, "tree").register(),
-    (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState)).register(),
+    (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState, partActions)).register(),
     new AudioPlayer(context.extensionUri, path.join(storage.fsPath, "cache", "audio"), () => bridge, log, () => (project ? replaceSoundWithWav : undefined), () => lipSync, (file) => (project ? gamePathOf(project, file) : undefined)).register(),
     (tweakTree.view = vscode.window.createTreeView("redcode.tweakdb", { treeDataProvider: tweakTree, showCollapseAll: true })),
     vscode.languages.registerHoverProvider([{ language: "yaml" }, { language: "tweak" }], new TweakHover(tweakDb)),
@@ -428,8 +432,14 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     openFile: (target: string, node?: string) => openFileInEditor(target, node),
     openAnimation: (target: string, animationName?: string, options?: AnimationOptions) => openAnimationInEditor(target, animationName, options),
     revealInProject,
-    openModel: (file: string, options?: { title?: string }) => openModelInView(file, options),
-    closeModel: (fileOrFolder: string) => (typeof fileOrFolder === "string" && fileOrFolder ? meshViewer.closeModel(fileOrFolder) : 0),
+    openModel: (file: string, options?: ModelOptions) => openModelInView(file, options, callingExtension()),
+    closeModel: (fileOrFolder: string) => {
+      if (typeof fileOrFolder !== "string" || !fileOrFolder) return 0;
+      // A .mesh's actions too, whose tab is the CR2W editor's and stays open.
+      partActions.drop(path.resolve(fileOrFolder));
+      return meshViewer.closeModel(fileOrFolder);
+    },
+    onPartAction: (listener) => partActions.listen(callingExtension(), listener),
     openSector: (target: string, options?: { select?: number | number[] }) => openSectorInEditor(target, options),
     openMesh: (target: string, options?: { appearance?: string }) => openMeshInEditor(target, options),
     generateAnimation: (options, caller) => {
@@ -1087,11 +1097,38 @@ async function replaceSoundWithWav(hash: number, event?: { name: string; hashes:
   if (pick === play) await vscode.commands.executeCommand("redcode.packAndPlay");
 }
 
-/** REDcodeApi.openModel (REDcode issue #29): a .glb or .gltf in a titled 3D tab; a .mesh in the CR2W editor's 3D view. */
-async function openModelInView(file: string, options?: { title?: string }): Promise<void> {
+/**
+ * The extension whose code called into REDcode's API, read off the call stack (REDcode issue #57: a part's action goes
+ * only to the tool that opened the model). Call it synchronously at the API's door, before any await. undefined when
+ * it cannot be told, such as for a call from VS Code itself.
+ */
+function callingExtension(): string | undefined {
+  const limit = Error.stackTraceLimit;
+  try {
+    Error.stackTraceLimit = 40;
+    const stack = new Error().stack;
+    return callerExtension(stack, vscode.extensions.all.map((e) => ({ id: e.id, path: e.extensionPath })), extensionDir);
+  } catch {
+    return undefined;
+  } finally {
+    Error.stackTraceLimit = limit;
+  }
+}
+
+/**
+ * REDcodeApi.openModel (REDcode issue #29): a .glb or .gltf in a titled 3D tab; a .mesh in the CR2W editor's 3D view.
+ * With options.partActions (#57), the caller's actions on the model's parts, kept for the file and the caller.
+ */
+async function openModelInView(file: string, options?: ModelOptions, caller?: string): Promise<void> {
   if (typeof file !== "string" || !file) throw new Error("openModel takes a file on disk");
   const full = path.resolve(file);
   if (!fs.existsSync(full)) throw new Error(`openModel: ${full} does not exist`);
+  const actions = options?.partActions === undefined ? undefined : checkPartActions(options.partActions);
+  if (!/\.(glb|gltf|mesh)$/i.test(full)) throw new Error(`openModel takes a .glb, .gltf or .mesh, not ${path.basename(full)}`);
+  if (actions) {
+    partActions.set(full, caller, actions);
+    log.appendLine(`openModel: ${actions.length} part action(s) on ${path.basename(full)} for ${caller ?? "an extension REDcode could not tell"}`);
+  }
   if (/\.(glb|gltf)$/i.test(full)) {
     meshViewer.openModel(full, typeof options?.title === "string" ? options.title : undefined);
     return;

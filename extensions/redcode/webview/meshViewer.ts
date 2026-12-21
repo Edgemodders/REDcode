@@ -14,6 +14,7 @@ import { mountSector } from "./sectorViewer";
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
 import { isCoated, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
+import { modelPoint, partMenu, type PartAction, type PartPick, type PartSpace } from "../src/partActions";
 
 export interface MeshSource {
   /** The bytes of a .glb. */
@@ -57,6 +58,15 @@ export interface MountOptions {
   onSideWidth?: (width: number | undefined) => void;
   /** A line for REDcode's output channel, such as a live material's shader error (REDcode #43). */
   log?: (line: string) => void;
+  /**
+   * The actions of the tool that opened the file with REDcodeApi.openModel (REDcode issue #57): a right-click on a
+   * part opens a menu of them at the cursor. None leaves the right button as it was (OrbitControls' pan).
+   */
+  partActions?: PartAction[];
+  /** The axes the picked point is given in: the GLB's own (the default), or the game's for a .mesh. */
+  space?: PartSpace;
+  /** An action picked on a part. */
+  onPartAction?: (pick: PartPick) => void;
 }
 
 /** EDGEmat's change: with `uniforms`, only those numbers of live materials changed (REDcode #43). */
@@ -72,6 +82,8 @@ export interface MeshView {
   refreshMaterials(change?: MaterialsChange): void;
   /** Shows the mesh's appearance of this name (matched without case); false when the mesh has none such (#38). */
   showAppearance(name: string): boolean;
+  /** The opening tool's actions on a part changed (openModel again, REDcode issue #57); an empty list takes the menu away. */
+  setPartActions(actions: PartAction[]): void;
 }
 
 type Shading = "flat" | "own" | "edgemat";
@@ -123,6 +135,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       },
       refreshMaterials: () => undefined,
       showAppearance: () => false,
+      setPartActions: () => undefined,
     };
   }
   note.remove();
@@ -410,9 +423,108 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     requestAnimationFrame(tick);
   };
   tick();
+
+  // Actions on a clicked part (REDcode issue #57): a right-click on a part, with no drag (a right drag pans), opens the
+  // tool's actions at the cursor, the part's material on top and its box outlined while the menu is open. No hover
+  // highlight: it would raycast on every move and fight the shading's shared materials.
+  let partActions = options.partActions ?? [];
+  const raycaster = new THREE.Raycaster();
+  const partBox = new THREE.Box3Helper(new THREE.Box3(), 0x19f3ff);
+  partBox.visible = false;
+  scene.add(partBox);
+  let menu: HTMLElement | null = null;
+  let rightDown: { x: number; y: number } | null = null;
+  const closeMenu = () => {
+    if (!menu) return;
+    menu.remove();
+    menu = null;
+    partBox.visible = false;
+    document.removeEventListener("pointerdown", outside, true);
+    window.removeEventListener("blur", closeMenu);
+  };
+  const outside = (e: Event) => {
+    if (menu && !menu.contains(e.target as Node)) closeMenu();
+  };
+  const partAt = (clientX: number, clientY: number) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    if (!r.width || !r.height) return undefined;
+    raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
+    const shown = visible();
+    const hit = raycaster.intersectObjects(shown.map((p) => p.object), false)[0];
+    const part = hit && shown.find((p) => p.object === hit.object);
+    return part && hit ? { part, point: hit.point } : undefined;
+  };
+  const openMenu = (clientX: number, clientY: number, part: Part, point: THREE.Vector3) => {
+    closeMenu();
+    const spec = partMenu(part, partActions);
+    root.updateMatrixWorld(true);
+    const inverse = root.matrixWorld.clone().invert().elements;
+    const at = modelPoint([point.x, point.y, point.z], inverse, options.space ?? "gltf");
+    const m = (menu = el("div", "partmenu"));
+    m.setAttribute("role", "menu");
+    m.setAttribute("aria-label", spec.heading);
+    const head = el("div", "partmenuhead", spec.heading);
+    head.title = `${spec.detail}, LOD ${part.lod}`;
+    m.append(head);
+    const buttons = spec.items.map((item) => {
+      const b = el("button", "", item.label);
+      b.setAttribute("role", "menuitem");
+      b.addEventListener("click", () => {
+        closeMenu();
+        options.onPartAction?.({ action: item.id, material: part.material, submesh: part.submesh, lod: part.lod, point: at, space: options.space ?? "gltf", ...(appearance ? { appearance } : {}) });
+      });
+      return b;
+    });
+    m.append(...buttons);
+    m.addEventListener("keydown", (e) => {
+      const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeMenu();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+        e.preventDefault();
+        const n = buttons.length;
+        const next = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : e.key === "ArrowDown" ? (i + 1) % n : (i - 1 + n) % n;
+        buttons[next]?.focus();
+      } else if (e.key === "Tab") {
+        // The menu keeps the keyboard until it closes.
+        e.preventDefault();
+        buttons[(i + (e.shiftKey ? buttons.length - 1 : 1)) % buttons.length]?.focus();
+      }
+    });
+    m.style.left = `${clientX}px`;
+    m.style.top = `${clientY}px`;
+    document.body.appendChild(m);
+    // Kept inside the window, flipped to the cursor's other side near an edge.
+    const box = m.getBoundingClientRect();
+    if (box.right > window.innerWidth) m.style.left = `${Math.max(0, clientX - box.width)}px`;
+    if (box.bottom > window.innerHeight) m.style.top = `${Math.max(0, clientY - box.height)}px`;
+    partBox.box.setFromObject(part.object);
+    partBox.visible = true;
+    buttons[0]?.focus();
+    document.addEventListener("pointerdown", outside, true);
+    window.addEventListener("blur", closeMenu);
+  };
+  renderer.domElement.addEventListener("pointerdown", (e) => {
+    if (e.button === 2) rightDown = { x: e.clientX, y: e.clientY };
+  });
+  renderer.domElement.addEventListener("contextmenu", (e) => {
+    const from = rightDown;
+    rightDown = null;
+    if (!partActions.length) return;
+    e.preventDefault();
+    // A right drag pans the view; only a click without one opens the menu.
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
+    const found = partAt(e.clientX, e.clientY);
+    if (found) openMenu(e.clientX, e.clientY, found.part, found.point);
+    else closeMenu();
+  });
+  renderer.domElement.addEventListener("wheel", closeMenu, { passive: true });
+
   return {
     dispose: () => {
       running = false;
+      closeMenu();
       observer.disconnect();
       controls.dispose();
       lighting.dispose();
@@ -439,6 +551,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (!found) return false;
       if (found !== appearance) void showLook(found);
       return true;
+    },
+    setPartActions: (actions: PartAction[]) => {
+      partActions = Array.isArray(actions) ? actions : [];
+      closeMenu();
     },
   };
 }
