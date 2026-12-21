@@ -140,7 +140,7 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
 
   private state(): ViewState {
     const r = this.results;
-    return { ...(r ? { search: { words: r.query, found: r.total } } : {}), ...(this.filter ? { filter: this.filter.text } : {}) };
+    return { ...(r ? { search: { words: r.query, found: r.total, held: r.items.length } } : {}), ...(this.filter ? { filter: this.filter.text } : {}) };
   }
 
   getTreeItem(node: LocNode): vscode.TreeItem {

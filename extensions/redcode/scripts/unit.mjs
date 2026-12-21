@@ -625,6 +625,12 @@ await check("empty: says which of the two emptied the list", () => {
   assert.equal(sf.emptyText({ search: { words: "zzz", found: 0 } }), 'The search for "zzz" found nothing.');
   assert.equal(sf.emptyText({ search: { words: "zzz", found: 0 }, filter: "a" }), 'The search for "zzz" found nothing.', "the search emptied it first");
   assert.equal(sf.emptyText({ search: { words: "johnny", found: 40 }, filter: "zzz" }), 'The search for "johnny" found 40, and none matches the filter "zzz".');
+  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40, held: 40 }, filter: "zzz" }), 'The search for "johnny" found 40, and none matches the filter "zzz".', "every hit held");
+  assert.equal(
+    sf.emptyText({ search: { words: "johnny", found: 1234, held: 500 }, filter: "zzz" }),
+    'The search for "johnny" found 1,234, and none of the first 500 matches the filter "zzz".',
+    "a capped search says how many the filter tested",
+  );
 });
 await check("message: the header, the empty text when empty, then the view's own notes", () => {
   assert.equal(sf.viewMessage({}), undefined);
