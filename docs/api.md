@@ -117,8 +117,8 @@ await api.openModel(file, {
 | `material` | The clicked submesh's material: a GLB's material name (EDGEfab's `<prop>_<part>`), or a `.mesh`'s material entry in the appearance shown. A part with no name gives `""` or `"default"` |
 | `submesh` | The submesh's index: in a WolvenKit export its number in `submesh_03_LOD_1`, otherwise its place in the file |
 | `lod` | The level of detail shown, as WolvenKit numbers them (1 is the most detailed). A GLB with no LODs gives 1 |
-| `point` | `{ x, y, z }`: where the click met the part, in metres in the model's own space, not the view's. For EDGEfab placing a decal where the modder clicked |
-| `space` | `"gltf"` for a `.glb` or `.gltf`: the file's own coordinates, Y up. `"game"` for a `.mesh`: the mesh's own, Z up, as the game has them (REDcode's view shows WolvenKit's Y-up export and turns the point back) |
+| `point` | `{ x, y, z }`: where the click met the part, in metres in the model's own space, not the view's. For EDGEfab placing a decal where the modder clicked. For a GLB this is the scene's space, after every node's own transform: not the clicked node's local vertex space. A node with a transform of its own (a move, a turn or a scale) needs its inverse applied to get a point among its vertices |
+| `space` | `"gltf"` for a `.glb` or `.gltf`: the GLB scene's coordinates, Y up. `"game"` for a `.mesh`: the mesh's own, Z up, as the game has them (REDcode's view shows WolvenKit's Y-up export and turns the point back) |
 | `appearance` | For a `.mesh`, the appearance shown |
 
 - **The actions:** at most 12, each `{ id, label }`. Give ids your tool's name starts, such as `edgefab.gameMaterial`. Labels follow VS Code's menus: title case, `...` when the action asks for more. A bad list is refused with an error, as a missing file is.

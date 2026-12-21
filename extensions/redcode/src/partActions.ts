@@ -38,7 +38,10 @@ export interface PartActionEvent {
   submesh: number;
   /** The level of detail shown, as WolvenKit numbers them (1 is the most detailed; a GLB with no LODs is 1). */
   lod: number;
-  /** Where the click met the part, in the model's own space and metres: the GLB's coordinates, or the mesh's own. */
+  /**
+   * Where the click met the part, in the model's own space and metres: the GLB scene's coordinates (after every
+   * node's own transform, not the clicked node's local vertex space), or the mesh's own.
+   */
   point: { x: number; y: number; z: number };
   /** The axes of point: "gltf" (Y up) for a .glb or .gltf, "game" (Z up) for a .mesh. */
   space: PartSpace;

@@ -173,8 +173,8 @@ export interface REDcodeApi {
   /**
    * An action picked on a part of a model the calling extension opened with openModel's partActions (REDcode issue
    * #57): which file, which action, the part's material, submesh and level of detail, and where the click met it,
-   * in the model's own space. Only the extension that opened that file with those actions hears it. After 0.10.20;
-   * absent in an older REDcode.
+   * in the model's own space (for a GLB its scene's, after each node's transform, not a node's local space). Only
+   * the extension that opened that file with those actions hears it. After 0.10.20; absent in an older REDcode.
    */
   readonly onPartAction: vscode.Event<PartActionEvent>;
   /**
