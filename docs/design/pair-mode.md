@@ -77,6 +77,13 @@ So the clip carries the holds, in both directions, and the live part is only a s
 
 **P7, the game test that decides the second part:** three cases with `IKTargetAddEvent`: V's hand on the shoulder of a person who moves, that person's hand on V's shoulder at the same time, and the handshake with one hand driven. **It passed on 2026-12-18** ([Hands held on another body](../testing.html#hands-held-on-another-body-p7)): the hold works inside a paired animation, in first person, for V's arm and the other person's, and for both at once. Two lessons: a point needs the palm's direction as well as its place, or the hand turns as it likes; and the offsets have to be checked against the body's surface (the shoulder's put the hand nearer the neck). The owner, the same day: the mod's own animations will be made so that the hands meet where they should, so the clip carries the hold and the live correction is an extra, off unless a mod asks for it. The questions were: does it work inside a paired animation and in first person, does the hand keep up or trail a moving spot, and does it work on an NPC's arms? If it does not, the first part stands alone.
 
+**REDnode's IK spike, 2026-12-21** (REDnode 0.102.1, IK spike 0.1.6, in the owner's game; REDnode's `docs/world.md`, "IK spike: results"), for the live correction when a mod asks for it:
+- A right hand held the other person's `LeftArm` slot (the game's hit slots; there is no left shoulder slot) within 5 to 9 cm while that person moved, through `IKTargetAddEvent.SetEntityTarget` with weightPosition 1. V held a head in first person.
+- A slot is the bone's joint, inside the body, so a hand held there sits inside the arm. `SetEntityTarget`'s offset is in the slot's own frame: about 12 cm toward the holder, worked out once at the grab, puts the palm on the surface and follows the bone. So a hold point's offset (above) maps onto that offset, in the slot's frame.
+- Pulling away straightens the arm; the spike lets go past 0.8 m from the holder's shoulder. 0.4 m between centres leaves the arm bent.
+- Facing each other, a right hand goes straight to the other's left shoulder; to their right one it crosses the chest, and IK passes through bodies. So a hold across the body needs the clip to carry it, not the IK alone.
+- Not working yet: grab points of our own. An `entSlotComponent` given at spawn answers false from `GetSlotTransform` for every slot, while the game's own `Item_Attachment_Slot` bound the same way resolves (unverified why; perhaps an index built only for components loaded from a file). Until that is solved, a live hold uses the game's own slots with an offset.
+
 ## What is saved
 
 In the project, beside the clips:
