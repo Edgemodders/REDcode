@@ -10,6 +10,7 @@ import { addClipToLibrary, libraryChanged } from "../../redcode/src/libraryComma
 import { addedSet, projectAt } from "../../../packages/anim-core/src/index";
 import { clipOfFile, clipRows, Rigs, rowsShown, type ClipRow } from "./clips";
 import { Create } from "./create";
+import { OpenRows } from "../../redcode/src/openRows";
 import { showViewInput } from "../../redcode/src/viewInputBox";
 import { viewMessage, wordFilter } from "../../redcode/src/viewSearchFilter";
 import { filtered, gameAnims, hasWords, treeOf, type Folder, type GameFile } from "./games";
@@ -75,6 +76,11 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
   private shown: ClipRow[] = [];
   view: vscode.TreeView<ClipRow> | undefined;
   readonly filter: Filter;
+  /**
+   * A clip with exit clips under it starts open; one the modder shut stays shut after the filter hid it and Clear the
+   * Filter brought it back (REDcode's src/openRows.ts: VS Code forgets a row once it is gone).
+   */
+  readonly opened = new OpenRows(true);
   constructor(private readonly where: "desk" | "project") {
     this.filter = new Filter(`edgeanim.${where}`, where === "desk" ? "Filter the Desk" : "Filter the Project", "Words of a name or who it is for", "wave woman", () => this.draw());
   }
@@ -102,7 +108,10 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
     return r.exitOf ? this.rows.find((x) => x.name === r.exitOf) : undefined;
   }
   getTreeItem(r: ClipRow): vscode.TreeItem {
-    const item = new vscode.TreeItem(r.name, this.getChildren(r).length ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
+    const item = new vscode.TreeItem(
+      r.name,
+      !this.getChildren(r).length ? vscode.TreeItemCollapsibleState.None : this.opened.isOpen(r.id) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed,
+    );
     item.id = `${this.where}:${r.id}`;
     item.contextValue = this.where;
     item.description = [r.who, `${r.seconds.toFixed(1)} s`, r.pairedWith ? `with ${r.pairedWith}` : "", r.unapplied ? "not applied" : ""].filter(Boolean).join(", ");
@@ -136,6 +145,8 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private shown: LibraryEntry[] = [];
   view: vscode.TreeView<LibraryNode> | undefined;
   readonly filter = new Filter("edgeanim.library", "Filter the Library", "Words of a name, its folder or who it is for", "wave woman", () => this.draw());
+  /** Folders start open; one the modder shut stays shut after the filter hid it and Clear the Filter brought it back. */
+  readonly opened = new OpenRows(true);
   constructor() {
     this.filter.ready = () => this.items.length > 0;
   }
@@ -178,7 +189,7 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   }
   getTreeItem(n: LibraryNode): vscode.TreeItem {
     if (n.kind === "folder") {
-      const t = new vscode.TreeItem(n.rel.split("/").pop()!, vscode.TreeItemCollapsibleState.Expanded);
+      const t = new vscode.TreeItem(n.rel.split("/").pop()!, this.opened.isOpen(n.rel) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       t.id = `folder:${n.rel}`;
       t.iconPath = vscode.ThemeIcon.Folder;
       t.contextValue = "libfolder";
@@ -210,6 +221,12 @@ class GameTree implements vscode.TreeDataProvider<Folder | GameFile> {
   readonly onDidChangeTreeData = this.changed.event;
   private tree: Folder | undefined;
   private open = false;
+  /** The whole tree's open folders, so one the filter hid comes back open after Clear the Filter (VS Code forgets it). */
+  readonly opened = new OpenRows();
+  /** The key of a folder as the modder opens it: the unfolded rows a short filter draws are not kept. */
+  keyOf(n: Folder | GameFile): string | undefined {
+    return n.kind === "folder" && !this.open ? n.path : undefined;
+  }
 
   show(paths: string[] | undefined, open: boolean): void {
     this.tree = paths && treeOf(paths);
@@ -222,7 +239,7 @@ class GameTree implements vscode.TreeDataProvider<Folder | GameFile> {
   }
   getTreeItem(n: Folder | GameFile): vscode.TreeItem {
     if (n.kind === "folder") {
-      const t = new vscode.TreeItem(n.label, this.open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      const t = new vscode.TreeItem(n.label, this.open || this.opened.isOpen(n.path) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       // Filtered, the same folder is another row: unfolded, where the whole tree's was not.
       t.id = `${this.open ? "f" : "a"}:${n.path}`;
       t.iconPath = vscode.ThemeIcon.Folder;
@@ -278,6 +295,13 @@ export function activate(context: vscode.ExtensionContext): void {
   desk.view = deskView;
   project.view = projectView;
   library.view = libraryView;
+  // Each view keeps which rows the modder opened and shut, so a filter hiding one does not lose it (REDcode's src/openRows.ts).
+  const following = [
+    desk.opened.follow(deskView, (r) => r.id),
+    project.opened.follow(projectView, (r) => r.id),
+    library.opened.follow(libraryView, (n) => (n.kind === "folder" ? n.rel : undefined)),
+    game.opened.follow(gameView, (n) => game.keyOf(n)),
+  ];
   project.filter.ready = () => !!projectDir();
 
   const read = (dir: string | undefined): ClipRow[] => {
@@ -548,6 +572,7 @@ export function activate(context: vscode.ExtensionContext): void {
     projectView,
     libraryView,
     gameView,
+    ...following,
     { dispose: () => ((closed = true), clearTimeout(soon), clearTimeout(next), watchers.forEach((w) => w.dispose())) },
     vscode.window.registerWebviewViewProvider("edgeanim.create", create, { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.window.tabGroups.onDidChangeTabs(follow),

@@ -16,6 +16,10 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 - The line above a view shows the filter, such as `Filter: "wave"`, and an empty list says the filter emptied it, in the same words as REDcode's views.
 - A button reached with the keyboard shows a cyan ring, so it no longer looks switched on (the EDGE tools' shared button file).
 
+**Fixed**
+
+- A folder you opened in Animations is open again after **Clear the Filter**, where it came back shut, and a folder or clip you shut on the Desk, Project or Library stays shut.
+
 ## 0.1.0 (2026-12-20)
 
 The first release. Needs REDcode 0.10.20 or later.

@@ -706,12 +706,14 @@ await check("open rows: a folder the modder opened is open again after a filter 
 });
 await check("open rows: every view with folders and a Filter or Search follows the modder's open folders", () => {
   const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
-  for (const f of ["src/assetBrowser.ts", "src/tweakView.ts", "src/libraryView.ts"]) assert.match(src(f), /openRows"/, `${f} uses openRows.ts`);
+  for (const f of ["src/assetBrowser.ts", "src/tweakView.ts", "src/libraryView.ts", "../edgeanim/src/extension.ts"]) assert.match(src(f), /openRows"/, `${f} uses openRows.ts`);
   const ext = src("src/extension.ts");
   assert.match(ext, /assets\.followOpen\(assetsView\)/, "Game Assets follows its view");
   assert.match(ext, /tweakTree\.followOpen\(tweakTree\.view\)/, "TweakDB follows its view");
   assert.match(src("src/libraryView.ts"), /tree\.followOpen\(view\)/, "the Library follows its view");
   assert.match(ext, /projectView\.onDidExpandElement\(\(e\) => explorer\.remember/, "the Project view keeps its own, across restarts too");
+  const anim = src("../edgeanim/src/extension.ts");
+  for (const v of ["desk", "project", "library", "game"]) assert.match(anim, new RegExp(`${v}\\.opened\\.follow\\(${v}View`), `EDGEanim's ${v} view follows its view`);
 });
 await check("the palette's Filter the Library... has its key before the view draws; a failed LocKeys search drops the older hits", () => {
   const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");

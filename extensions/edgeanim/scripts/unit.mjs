@@ -129,10 +129,14 @@ function fakeCode() {
       EventEmitter,
       Uri,
       TabInputCustom,
-      TreeItem: class {},
+      TreeItem: class {
+        constructor(label, collapsibleState) {
+          Object.assign(this, { label, collapsibleState });
+        }
+      },
       ThemeIcon: Object.assign(class {}, { Folder: {} }),
       RelativePattern: class {},
-      TreeItemCollapsibleState: {},
+      TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
       ProgressLocation: { Notification: 15 },
       env: { appName: "Visual Studio Code", clipboard: { writeText: async (t) => void (seen.copied = t) } },
       extensions: { getExtension: () => undefined },
@@ -142,9 +146,23 @@ function fakeCode() {
       },
       window: {
         createOutputChannel: () => ({ appendLine() {}, show() {}, dispose() {} }),
-        createTreeView: (id) => {
+        createTreeView: (id, options) => {
           const shown = new EventEmitter();
-          return (views[id] = { visible: false, shown, onDidChangeVisibility: shown.event, reveal: async () => undefined, dispose() {} });
+          // The modder opening and closing a row: expanded.fire({ element }) and collapsed.fire({ element }).
+          const expanded = new EventEmitter();
+          const collapsed = new EventEmitter();
+          return (views[id] = {
+            visible: false,
+            shown,
+            expanded,
+            collapsed,
+            tree: options?.treeDataProvider,
+            onDidChangeVisibility: shown.event,
+            onDidExpandElement: expanded.event,
+            onDidCollapseElement: collapsed.event,
+            reveal: async () => undefined,
+            dispose() {},
+          });
         },
         registerWebviewViewProvider: (id, p) => ((views[id] = p), none),
         tabGroups: {
@@ -321,6 +339,24 @@ async function wholeExtension(home) {
     await filterWith("edgeanim.game.filter", "b");
     await commands.get("edgeanim.game.clearFilter")();
     check(gameV.message === undefined && seen.context["edgeanim.game.filtered"] === false, "and so does Clear the Filter");
+    // A folder the modder opened comes back open after a filter hid it (VS Code forgets a row once it is gone).
+    const base = () => gameV.tree.getChildren()[0];
+    const stateOf = (n) => gameV.tree.getTreeItem(n).collapsibleState;
+    check(base()?.path === "base" && stateOf(base()) === 1, "the whole tree's folders start shut");
+    gameV.expanded.fire({ element: base() });
+    await filterWith("edgeanim.game.filter", "zzz");
+    check(gameV.tree.getChildren().length === 0, "a filter hides the folder");
+    await commands.get("edgeanim.game.clearFilter")();
+    check(stateOf(base()) === 2, "and after Clear the Filter it is open again");
+    await filterWith("edgeanim.game.filter", "c.anims");
+    check(stateOf(base()) === 2, "a short filter opens its folders by itself");
+    gameV.collapsed.fire({ element: base() });
+    await commands.get("edgeanim.game.clearFilter")();
+    check(stateOf(base()) === 2, "shutting one of those leaves the modder's own state alone");
+    gameV.collapsed.fire({ element: base() });
+    await filterWith("edgeanim.game.filter", "zzz");
+    await commands.get("edgeanim.game.clearFilter")();
+    check(stateOf(base()) === 1, "and one the modder shut comes back shut");
     const deskV = views["edgeanim.desk"];
     await filterWith("edgeanim.desk.filter", "GIV man");
     check(deskV.message === 'Filter: "GIV man"' && seen.context["edgeanim.desk.filtered"] === true && views["edgeanim.project"].message === undefined, `the Desk's filter, by name and who it is for, and the project's view untouched (${deskV.message})`);
