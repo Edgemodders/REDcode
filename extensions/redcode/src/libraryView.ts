@@ -68,7 +68,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   setFilter(text: string): void {
     this.filter = wordFilter(text);
     void vscode.commands.executeCommand("setContext", "redcode.libraryFiltered", !!this.filter);
-    if (this.view) this.view.message = viewMessage(this.filter ? { filter: this.filter.text } : {});
+    if (this.view) this.view.message = viewMessage(this.filter ? { filter: { words: this.filter.text } } : {});
     this.refresh();
   }
 
@@ -81,7 +81,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
       if (!fs.existsSync(root)) return [{ kind: "line", label: "The Library's folder is missing", description: root, icon: "warning" }];
       const nodes = this.listing(root);
       if (nodes.length) return nodes;
-      if (this.filter) return [{ kind: "line", label: emptyText({ filter: this.filter.text }) ?? "", icon: "filter" }];
+      if (this.filter) return [{ kind: "line", label: emptyText({ filter: { words: this.filter.text } }) ?? "", icon: "filter" }];
       return [{ kind: "line", label: "Empty so far", description: "Add to Library puts items here", icon: "info" }];
     }
     if (node.kind === "folder") return this.listing(node.dir);
@@ -279,19 +279,24 @@ export function registerLibraryView(context: vscode.ExtensionContext, host: Libr
     }
   };
 
+  const filterInput = async () => {
+    await vscode.commands.executeCommand("redcode.library.focus");
+    showViewInput({
+      title: "Filter the Library",
+      placeholder: "Words of an item's name or path: jacket, props chair (empty clears the filter)",
+      prompt: "Items and models with every word in their name or path, in any order, any case; the folders stay. Enter or click away keeps the filter.",
+      value: tree.filterText ?? "",
+      delay: 150,
+      apply: (text) => tree.setFilter(text),
+    });
+  };
+
   context.subscriptions.push(
     view,
     vscode.commands.registerCommand("redcode.library.refresh", () => tree.refresh()),
-    vscode.commands.registerCommand("redcode.library.filter", () =>
-      showViewInput({
-        title: "Filter the Library",
-        placeholder: "Words of an item's name or path: jacket, props chair (empty clears the filter)",
-        prompt: "Items and models with every word in their name or path, in any order, any case; the folders stay. Enter or click away keeps the filter.",
-        value: tree.filterText ?? "",
-        delay: 150,
-        apply: (text) => tree.setFilter(text),
-      }),
-    ),
+    vscode.commands.registerCommand("redcode.library.filter", filterInput),
+    // The palette's way in, named for the view; it shows the view first, as the button's does.
+    vscode.commands.registerCommand("redcode.library.filterFromPalette", filterInput),
     vscode.commands.registerCommand("redcode.library.clearFilter", () => tree.setFilter("")),
     vscode.commands.registerCommand(
       "redcode.library.setUp",

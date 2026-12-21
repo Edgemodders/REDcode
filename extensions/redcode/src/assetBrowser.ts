@@ -3,7 +3,7 @@
 // views"). Search decides what is in the view: game files by loose words, and clothing items by in-game
 // name or TweakDB id (REDcode issue #28), each item with its meshes under it. Filter narrows whatever
 // the view shows, the whole tree or the hits, by exactly what was typed in the path (an item's name or id
-// too). The header line and the empty text are treeFilter.ts's.
+// too). The header line and the empty text are viewSearchFilter.ts's, which every side bar view shares.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -11,7 +11,8 @@ import { folderChildren, indexFiles, itemPasses, searchWords, type FileIndex, ty
 import type { BridgeClient } from "./bridgeClient";
 import { meshesByBody, type ItemEntry, type ItemIndex } from "./itemSearch";
 import { isGameTexture } from "./textureViewer";
-import { compileFilter, emptyText, viewHeader, type TreeFilter, type ViewState } from "./treeFilter";
+import { compileFilter, type TreeFilter } from "./treeFilter";
+import { count, emptyText, num, viewHeader, type ViewState } from "./viewSearchFilter";
 import type { GameFileInfo } from "./types";
 
 /** The rows the commands take: a folder or a file, in the plain tree, the filtered one or the hits. */
@@ -74,7 +75,6 @@ interface SearchState {
   error?: string;
 }
 
-const count = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 const bareFile = (name: string): GameFileInfo => ({ name, archive: "", size: 0, hash: "" });
 
 export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
@@ -275,7 +275,7 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         if (!s.files) notes.push("reading the game's files");
         if (!s.items && !s.itemsFailed) notes.push("loading item names, about 15 s the first time");
         if (s.itemsFailed) notes.push("item names could not be loaded");
-        if (s.capped) notes.push(`only the first ${s.capped.looked.toLocaleString()} of ${s.capped.total.toLocaleString()} paths with "${s.words.seed}" looked through`);
+        if (s.capped) notes.push(`only the first ${num(s.capped.looked)} of ${num(s.capped.total)} paths with "${s.words.seed}" looked through`);
         if ((s.itemsFound ?? 0) > MaxItems) notes.push(`the first ${MaxItems} of ${count(s.itemsFound!, "item")} kept`);
         if (s.error) notes.push(`failed: ${s.error}`);
       }
@@ -292,8 +292,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         else if (f.error) note = `failed: ${f.error}`;
         else if (!f.files) note = "reading the game's files";
         else if (f.capped) {
-          note = `only the first ${f.capped.looked.toLocaleString()} of ${f.capped.total.toLocaleString()} paths with "${f.filter.seed}" looked through; type more letters in a row to see the rest`;
-          within = `in the first ${f.capped.looked.toLocaleString()} paths with "${f.filter.seed}"`;
+          note = `only the first ${num(f.capped.looked)} of ${num(f.capped.total)} paths with "${f.filter.seed}" looked through; type more letters in a row to see the rest`;
+          within = `in the first ${num(f.capped.looked)} paths with "${f.filter.seed}"`;
         }
       }
       out.filter = { words: f.filter.pattern, note, within };
@@ -346,9 +346,9 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
     const { files, items } = this.shownHits(s);
     const rows: AssetRow[] = [];
     if (!s.items && !s.itemsFailed) rows.push(this.note("loading-items", "Loading item names", "loading~spin", "The first time for a game version takes about 15 seconds. Files come when they are loaded."));
-    if (items.length) rows.push({ kind: "group", which: "items", label: `Items (${items.length.toLocaleString()})` });
+    if (items.length) rows.push({ kind: "group", which: "items", label: `Items (${num(items.length)})` });
     if (!s.files) rows.push(this.note("loading-files", "Searching the game's files", "loading~spin"));
-    else if (files.length) rows.push({ kind: "group", which: "files", label: `Files (${files.length.toLocaleString()})` });
+    else if (files.length) rows.push({ kind: "group", which: "files", label: `Files (${num(files.length)})` });
     if (!rows.length) {
       const text = emptyText(this.viewState());
       if (text) rows.push(this.note("empty", text));
@@ -423,8 +423,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         const item = new vscode.TreeItem(node.name, open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
         // Filtered, searched and plain folders differ in their children, so their ids must too.
         item.id = `${node.scope ? `${base}${node.scope}:` : ""}${node.path.toLowerCase()}`;
-        item.description = node.files.toLocaleString();
-        item.tooltip = `${node.path}\n${node.files.toLocaleString()} files`;
+        item.description = num(node.files);
+        item.tooltip = `${node.path}\n${num(node.files)} files`;
         item.iconPath = folderIcon();
         item.contextValue = "assetFolder";
         return item;
@@ -433,8 +433,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         const f = node.file;
         const item = new vscode.TreeItem(path.basename(f.name), vscode.TreeItemCollapsibleState.None);
         if (node.scope) item.id = `${base}${node.scope}:${f.name.toLowerCase()}`;
-        item.description = node.detail ?? `${f.size.toLocaleString()} B`;
-        item.tooltip = f.archive ? `${f.name}\n${f.archive}\n${f.size.toLocaleString()} bytes, hash ${f.hash}` : `${f.name}${node.detail ? `\n${node.detail}` : ""}`;
+        item.description = node.detail ?? `${num(f.size)} B`;
+        item.tooltip = f.archive ? `${f.name}\n${f.archive}\n${num(f.size)} bytes, hash ${f.hash}` : `${f.name}${node.detail ? `\n${node.detail}` : ""}`;
         item.iconPath = iconFor(f.name);
         if (isGameTexture(f.name)) {
           item.contextValue = "assetFile.texture";

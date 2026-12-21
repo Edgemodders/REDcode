@@ -50,7 +50,7 @@ const cr2wValues = { ...client, entryPoints: ["src/cr2wValues.ts"], outfile: "di
 const sectorProps = { ...client, entryPoints: ["src/sectorProps.ts"], outfile: "dist/sectorProps.js" };
 // The clip index's search, for scripts/unit.mjs.
 const clipIndex = { ...client, entryPoints: ["src/clipIndex.ts"], outfile: "dist/clipIndex.js" };
-// Search and Filter in Game Assets and Project: the filter, the header and empty text, the hits, for scripts/unit.mjs.
+// Search and Filter in Game Assets and Project: the path filter and the hits, for scripts/unit.mjs.
 const treeFilter = { ...client, entryPoints: ["src/treeFilter.ts"], outfile: "dist/treeFilter.js" };
 const assetHits = { ...client, entryPoints: ["src/assetHits.ts"], outfile: "dist/assetHits.js" };
 // For the unit checks and the smoke test too.

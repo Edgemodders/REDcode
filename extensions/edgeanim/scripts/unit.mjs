@@ -160,6 +160,26 @@ function fakeCode() {
         showInformationMessage: async () => undefined,
         showQuickPick: async (items) => items.find((i) => i.action === answers.pick),
         showInputBox: async (o) => ((seen.boxValue = o.value), answers.input),
+        // REDcode's shared Filter box (src/viewInputBox.ts): it opens on the words on now; answers.input is typed and
+        // Enter pressed, undefined is Escape.
+        createInputBox: () => {
+          const on = {};
+          const box = {
+            onDidChangeValue: (f) => void (on.change = f),
+            onDidAccept: (f) => void (on.accept = f),
+            onDidHide: (f) => void (on.hide = f),
+            hide: () => on.hide?.(),
+            dispose() {},
+            show() {
+              seen.boxValue = box.value;
+              seen.boxTitle = box.title;
+              if (answers.input === undefined) return box.hide();
+              box.value = answers.input;
+              on.accept?.();
+            },
+          };
+          return box;
+        },
       },
       workspace: {
         createFileSystemWatcher: () => ({ onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {} }),
@@ -291,9 +311,11 @@ async function wholeExtension(home) {
     await filterWith("edgeanim.game.filter", " C.ANIMS ");
     check(gameV.message === 'Filter: "C.ANIMS"' && seen.context["edgeanim.game.filtered"] === true, `a filter shows in the header, its Clear button on (${gameV.message})`);
     await filterWith("edgeanim.game.filter", "zzz");
-    check(seen.boxValue === "C.ANIMS" && gameV.message === 'Nothing matches the filter "zzz".', `the box keeps the words to change; an empty list says the filter emptied it (${gameV.message})`);
+    const zzz = 'Filter: "zzz" · Nothing matches the filter "zzz".';
+    check(seen.boxValue === "C.ANIMS" && seen.boxTitle === "Filter Animations" && gameV.message === zzz, `the box keeps the words to change; an empty list says the filter emptied it (${gameV.message})`);
+    check(seen.ran.includes("edgeanim.game.focus"), "Filter... shows its view first");
     await filterWith("edgeanim.game.filter", undefined);
-    check(gameV.message === 'Nothing matches the filter "zzz".', "Escape leaves the filter as it was");
+    check(gameV.message === zzz, "Escape leaves the filter as it was");
     await filterWith("edgeanim.game.filter", "");
     check(gameV.message === undefined && seen.context["edgeanim.game.filtered"] === false, "an empty box clears it");
     await filterWith("edgeanim.game.filter", "b");
@@ -303,9 +325,12 @@ async function wholeExtension(home) {
     await filterWith("edgeanim.desk.filter", "GIV man");
     check(deskV.message === 'Filter: "GIV man"' && seen.context["edgeanim.desk.filtered"] === true && views["edgeanim.project"].message === undefined, `the Desk's filter, by name and who it is for, and the project's view untouched (${deskV.message})`);
     await filterWith("edgeanim.desk.filter", "woman");
-    check(deskV.message === 'Nothing matches the filter "woman".', `nobody on the Desk is for a woman (${deskV.message})`);
+    check(deskV.message === 'Filter: "woman" · Nothing matches the filter "woman".', `nobody on the Desk is for a woman (${deskV.message})`);
     await commands.get("edgeanim.desk.clearFilter")();
     check(deskV.message === undefined && seen.context["edgeanim.desk.filtered"] === false, "Clear the Filter on the Desk");
+    await filterWith("edgeanim.desk.filterFromPalette", "giv");
+    check(deskV.message === 'Filter: "giv"' && seen.boxTitle === "Filter the Desk", `the palette's Filter the Desk... is the same box (${deskV.message})`);
+    await commands.get("edgeanim.desk.clearFilter")();
   } finally {
     globalThis.setTimeout = wait;
     for (const s of context.subscriptions) s?.dispose?.();
@@ -465,11 +490,12 @@ try {
   // ---- Filter and Search in the side bar views (the owner's rule of 2026-12-20) ----
   check(hasWords(["wave", "V (woman)"], "WOMAN wav") && !hasWords(["wave", "V (woman)"], "wave man2") && hasWords(["x", undefined], "  "), "a filter wants every word, in any of the texts, case not mattering");
   check(filtered(paths, "melee\\fists").length === 1 && filtered(paths, "fi*ts").length === 0, "it matches exactly what was typed, a backslash too, and no wildcards here");
-  check(viewHeader({}) === undefined && viewHeader({ filter: "fists" }) === 'Filter: "fists"' && viewHeader({ search: "punch", found: 1234 }) === 'Search: "punch" (1,234 found)', "the header says each state on");
-  check(viewHeader({ search: "punch", found: 3, filter: "left" }) === 'Search: "punch" (3 found) · Filter: "left"', "both at once, the search first");
-  check(emptyText({ filter: "zzz" }) === 'Nothing matches the filter "zzz".' && emptyText({ search: "zzz", found: 0, filter: "a" }) === 'The search for "zzz" found nothing.', "an empty list says which emptied it");
-  check(emptyText({ search: "punch", found: 4, filter: "zzz" }) === 'The search for "punch" found 4, and none matches the filter "zzz".' && emptyText({}) === undefined, "the search's hits, none left by the filter");
-  check(viewMessage({ filter: "a" }, 3) === 'Filter: "a"' && viewMessage({ filter: "a" }, 0) === 'Nothing matches the filter "a".' && viewMessage({}, 0) === undefined, "the view's message: the header, or the empty text");
+  // The header and the empty text are REDcode's src/viewSearchFilter.ts, bundled in: the same words as REDcode's views.
+  check(viewHeader({}) === undefined && viewHeader({ filter: { words: "fists" } }) === 'Filter: "fists"' && viewHeader({ search: { words: "punch", found: 1234 } }) === 'Search: "punch" (1,234 found)', "the header says each state on");
+  check(viewHeader({ search: { words: "punch", found: 3 }, filter: { words: "left" } }) === 'Search: "punch" (3 found) · Filter: "left"', "both at once, the search first");
+  check(emptyText({ filter: { words: "zzz" } }) === 'Nothing matches the filter "zzz".' && emptyText({ search: { words: "zzz", found: 0 }, filter: { words: "a" } }) === 'The search for "zzz" found nothing.', "an empty list says which emptied it");
+  check(emptyText({ search: { words: "punch", found: 4 }, filter: { words: "zzz" } }) === 'The search for "punch" found 4, and none matches the filter "zzz".' && emptyText({}) === undefined, "the search's hits, none left by the filter");
+  check(viewMessage({ filter: { words: "a" } }) === 'Filter: "a"' && viewMessage({ filter: { words: "a" } }, { empty: true }) === 'Filter: "a" · Nothing matches the filter "a".' && viewMessage({}, { empty: true }) === undefined, "the view's message: the header, and the empty text when nothing shows");
   const shownNames = (t) => rowsShown(rows, t).map((r) => r.name).sort().join();
   check(shownNames("") === "throw_man,wave,wave_out" && shownNames("woman") === "wave,wave_out" && shownNames("OUT") === "wave,wave_out" && shownNames("man throw") === "throw_man", `the Desk's filter, by name and who it is for, keeps the clip an exit clip sits under (${shownNames("OUT")})`);
   check(shownNames("nobody") === "", "and leaves nothing when nothing matches");
@@ -479,6 +505,14 @@ try {
   const titleBar = p.contributes.menus["view/title"];
   check(filterViews.every((v) => titleBar.some((m) => m.command === `${v}.filter` && m.when.startsWith(`view == ${v}`)) && titleBar.some((m) => m.command === `${v}.clearFilter` && m.when === `view == ${v} && ${v}.filtered`)), "each in its view's title bar, Clear only while its filter is on");
   check(!p.contributes.commands.some((c) => /\bfind\b/i.test(c.title)) && !titleBar.some((m) => m.command.startsWith("edgeanim.create")) && !p.contributes.commands.some((c) => c.command.endsWith(".search")), "no Find, nothing on Create, and no Search (no cheap clip list to search yet)");
+  // One palette shape with REDcode's: the title bar's buttons stay off the palette; each view has a named way in from anywhere.
+  const palette = (c) => p.contributes.menus.commandPalette.find((m) => m.command === c)?.when;
+  check(filterViews.every((v) => palette(`${v}.filter`) === "false" && palette(`${v}.clearFilter`) === "false"), "Filter... and Clear the Filter are off the palette");
+  const named = { "edgeanim.desk": "Filter the Desk...", "edgeanim.project": "Filter the Project...", "edgeanim.library": "Filter the Library...", "edgeanim.game": "Filter Animations..." };
+  check(
+    filterViews.every((v) => titled(`${v}.filterFromPalette`)?.title === named[v] && titled(`${v}.filterFromPalette`).category === "EDGEanim" && palette(`${v}.filterFromPalette`) && palette(`${v}.filterFromPalette`) !== "false" && !/focusedView/.test(palette(`${v}.filterFromPalette`)) && p.activationEvents.includes(`onCommand:${v}.filterFromPalette`)),
+    "each view's named palette command, shown from anywhere, which wakes EDGEanim",
+  );
 
   await createPage();
   await wholeExtension(path.join(dir, "whole"));

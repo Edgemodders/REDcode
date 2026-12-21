@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import type { LocEntry } from "./types";
 import { showViewInput } from "./viewInputBox";
-import { emptyText, viewMessage, wordFilter, type ViewState, type WordFilter } from "./viewSearchFilter";
+import { emptyText, num, viewMessage, wordFilter, type ViewState, type WordFilter } from "./viewSearchFilter";
 
 export type LocNode = { kind: "entry"; entry: LocEntry } | { kind: "note"; text: string };
 
@@ -80,39 +80,55 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
   /** Searches in the current language; an empty query clears the results. */
   async search(query: string): Promise<void> {
     const q = query.trim();
+    this.typed = q;
+    this.failed = undefined;
     if (!q) {
       this.results = undefined;
       this.showSummary();
       this.refresh();
       return;
     }
-    const r = await vscode.window.withProgress({ location: { viewId: "redcode.lockeys" }, title: "Searching LocKeys" }, () => this.bridge().locSearch(q, locLanguage(), SearchCap, this.projectDir()));
-    this.results = { query: q, total: r.total, items: r.items };
+    try {
+      const r = await vscode.window.withProgress({ location: { viewId: "redcode.lockeys" }, title: "Searching LocKeys" }, () => this.bridge().locSearch(q, locLanguage(), SearchCap, this.projectDir()));
+      if (this.typed !== q) return; // a newer search won
+      this.results = { query: q, total: r.total, items: r.items };
+    } catch (e) {
+      if (this.typed !== q) return;
+      this.failed = `the search failed: ${e instanceof Error ? e.message : String(e)}`;
+    }
     this.showSummary();
     this.refresh();
   }
+
+  /** The words of the search last asked for, so an answer for an older one is dropped. */
+  private typed = "";
+  /** Why the last search has no answer, for the header. */
+  private failed: string | undefined;
 
   /** Runs the search again, after a language change or a save of the project's onscreens. */
   async rerun(): Promise<void> {
     if (this.results) await this.search(this.results.query);
   }
 
-  /** The Filter... button and Clear the Filter. */
+  /** The Filter... button and Clear the Filter, and the palette's ways in, named for the view. */
   commands(): vscode.Disposable[] {
+    const filterInput = async () => {
+      await vscode.commands.executeCommand("redcode.lockeys.focus");
+      showViewInput({
+        title: "Filter LocKeys",
+        placeholder: "Words of the LocKey, the secondary key or the text (empty clears the filter)",
+        prompt: "Narrows the search's hits to those with every word, in any order, any case. Enter or click away keeps the filter.",
+        value: this.filter?.text ?? "",
+        delay: 150,
+        apply: (text) => this.setFilter(text),
+      });
+    };
     return [
-      vscode.commands.registerCommand("redcode.filterLocKeys", () =>
-        showViewInput({
-          title: "Filter LocKeys",
-          placeholder: "Words of the LocKey, the secondary key or the text (empty clears the filter)",
-          prompt: "Narrows the search's hits to those with every word, in any order, any case. Enter or click away keeps the filter.",
-          value: this.filter?.text ?? "",
-          delay: 150,
-          apply: (text) => this.setFilter(text),
-        }),
-      ),
+      vscode.commands.registerCommand("redcode.filterLocKeys", filterInput),
       vscode.commands.registerCommand("redcode.clearLocKeysFilter", () => this.setFilter("")),
-      // The palette's way in, named for the view since a bare "Search..." there says nothing; the view's own button is "Search...".
+      // A bare "Search..." or "Filter..." says nothing in the palette: these carry the view's name and show it first.
       vscode.commands.registerCommand("redcode.searchLocKeysFromPalette", () => vscode.commands.executeCommand("redcode.searchLocKeys")),
+      vscode.commands.registerCommand("redcode.filterLocKeysFromPalette", filterInput),
     ];
   }
 
@@ -136,13 +152,13 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
     const r = this.results;
     this.view.description = locLanguage();
     this.view.message = viewMessage(this.state(), {
-      notes: [r && r.total > r.items.length ? `the first ${r.items.length} shown; add words to the search to see the rest` : undefined],
+      notes: [r && r.total > r.items.length ? `the first ${num(r.items.length)} shown; add words to the search to see the rest` : undefined, this.failed],
     });
   }
 
   private state(): ViewState {
     const r = this.results;
-    return { ...(r ? { search: { words: r.query, found: r.total, held: r.items.length } } : {}), ...(this.filter ? { filter: this.filter.text } : {}) };
+    return { ...(r ? { search: { words: r.query, found: r.total, held: r.items.length } } : {}), ...(this.filter ? { filter: { words: this.filter.text } } : {}) };
   }
 
   getTreeItem(node: LocNode): vscode.TreeItem {

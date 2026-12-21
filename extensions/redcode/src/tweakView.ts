@@ -11,7 +11,7 @@ import { flatIs, matchKey, readClaims, type TweakClaim, type TweakMatch } from "
 import { mainFlats, shortType, shortValue } from "./tweakYaml";
 import type { TweakRecordFull, TweakTypes } from "./types";
 import { showViewInput } from "./viewInputBox";
-import { viewMessage, wordFilter } from "./viewSearchFilter";
+import { num, viewMessage, wordFilter } from "./viewSearchFilter";
 
 export interface TweakRef {
   id: string;
@@ -262,9 +262,9 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     if (!this.view) return;
     const f = this.filtered;
     const shown = f ? [...f.byType.values()].reduce((n, l) => n + l.length, 0) : 0;
-    this.view.message = viewMessage(f ? { filter: f.text } : {}, {
+    this.view.message = viewMessage(f ? { filter: { words: f.text } } : {}, {
       empty: !!f && f.total === 0,
-      notes: [f && f.total > shown ? `the first ${shown.toLocaleString()} of ${f.total.toLocaleString()} records shown; add words to see the rest` : undefined, this.note],
+      notes: [f && f.total > shown ? `the first ${num(shown)} of ${num(f.total)} records shown; add words to see the rest` : undefined, this.note],
     });
   }
 
@@ -284,8 +284,8 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
       case "type": {
         const item = new vscode.TreeItem(shortType(node.type), this.filtered ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `${this.filtered ? `f:${this.filtered.text}:` : ""}type:${node.type}`;
-        item.description = node.count.toLocaleString();
-        item.tooltip = `${node.type}\n${node.count.toLocaleString()} records`;
+        item.description = num(node.count);
+        item.tooltip = `${node.type}\n${num(node.count)} records`;
         item.iconPath = new vscode.ThemeIcon("symbol-class");
         item.contextValue = "tweakType";
         return item;
@@ -293,7 +293,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
       case "group": {
         const item = new vscode.TreeItem(node.prefix, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `group:${node.type}:${node.prefix}`;
-        item.description = node.records.length.toLocaleString();
+        item.description = num(node.records.length);
         item.iconPath = new vscode.ThemeIcon("folder", new vscode.ThemeColor("redcode.folder"));
         return item;
       }
@@ -372,7 +372,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
 
   private capped(records: TweakRef[]): TweakNode[] {
     const shown = records.slice(0, GroupCap).map((ref): TweakNode => ({ kind: "record", ref }));
-    if (records.length > GroupCap) shown.push({ kind: "note", text: `${(records.length - GroupCap).toLocaleString()} more: ${this.filtered ? "add words to the filter" : "use the filter"} to see them` });
+    if (records.length > GroupCap) shown.push({ kind: "note", text: `${num(records.length - GroupCap)} more: ${this.filtered ? "add words to the filter" : "use the filter"} to see them` });
     return shown;
   }
 }

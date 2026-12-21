@@ -4,9 +4,23 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 ## Unreleased
 
+**New**
+
+- Game Assets' **Search...** puts its hits in the view itself as you type: the files with every word in their path as a folder tree, and the clothing items by in-game name or TweakDB id, each with its meshes under it. They stay until **Clear the Search**, and the tree's own actions work on them.
+- **Filter...** in the LocKeys view narrows the search's hits by the LocKey, the secondary key or the text, and the Library view has a **Filter...** that keeps its folders.
+- Each view has a named command in the Command Palette that works from anywhere: **Filter Game Assets...**, **Search Game Files...**, **Filter the Project...**, **Filter TweakDB...**, **Search LocKeys...**, **Filter LocKeys...** and **Filter the Library...**.
+
 **Changed**
 
+- Every side bar view searches and filters the same way: **Search...** decides what is in the view, **Filter...** narrows whatever it shows, the whole list or the search's hits, by every word you type. The filter stays on until **Clear the Filter**.
+- The line above a view shows the search and the filter at once, such as `Search: "jacket" (42 found) · Filter: "leather"`, and an empty list says which of the two emptied it.
+- The Search and Filter boxes open on the words you typed last, so you can change them, and an empty box clears.
+- The view's own buttons are no longer in the Command Palette; the named commands above take their place.
 - A button reached with the keyboard shows a cyan ring, so it no longer looks switched on (the EDGE tools' shared button file).
+
+**Fixed**
+
+- Refresh, or REDbridge coming back, reads again a filter or a search that could not read while REDbridge was down.
 
 ## 0.10.20 (2026-12-20)
 

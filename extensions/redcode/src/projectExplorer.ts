@@ -6,7 +6,8 @@ import * as vscode from "vscode";
 import { folderIcon, iconFor } from "./assetBrowser";
 import { madeClipOf } from "./library";
 import { isExportable, isImportable, sourceFolderOf } from "./modkit";
-import { compileFilter, emptyText, viewHeader, type TreeFilter, type ViewState } from "./treeFilter";
+import { compileFilter, type TreeFilter } from "./treeFilter";
+import { emptyText, num, viewHeader, type ViewState } from "./viewSearchFilter";
 import { OptionalFolders, ProjectFolders, type ProjectFolderKey, type ProjectInfo } from "./project";
 
 export type ProjectNode =
@@ -152,7 +153,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
     if (node.kind === "root") {
       const item = new vscode.TreeItem(RootLabels[node.key], this.open[`root:${node.key}`] === false ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.Expanded);
       item.id = `root:${node.key}`;
-      item.description = `${countFiles(node.dir).toLocaleString()} files`;
+      item.description = `${num(countFiles(node.dir))} files`;
       item.tooltip = `${RootHints[node.key]}\n${node.dir}`;
       item.iconPath = folderIcon(node.key === "packed" ? "package" : "folder-library");
       item.contextValue = "projectRoot" + this.tags(node.dir, true);

@@ -5,7 +5,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { AssetBrowser, type AssetNode, type AssetRow } from "./assetBrowser";
-import { searchGameFiles as showGameSearch, wordsInput } from "./gameSearch";
+import { searchGameFiles as showGameSearch } from "./gameSearch";
+import { showViewInput } from "./viewInputBox";
 import { ItemIndex } from "./itemSearch";
 import { newFile } from "./newFileCommand";
 import { sectorCopies, type SectorCopies } from "./sectorCopiesCommand";
@@ -251,7 +252,9 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.browseSounds", () => withBridge(async () => void (await vscode.commands.executeCommand("vscode.openWith", gameUri(GameSoundIndex), SoundsViewType)))),
     vscode.commands.registerCommand("redcode.openTexture", (node: AssetNode) => withBridge((b) => openTexture(b, node))),
     vscode.commands.registerCommand("redcode.openGameFileAsJson", () => withBridge(openGameFileAsJson)),
+    // Search... on Game Assets; the palette's "Search Game Files..." is the same, named for the view. Other tools call this id.
     vscode.commands.registerCommand("redcode.searchGameFiles", () => withBridge(() => searchGameFiles())),
+    vscode.commands.registerCommand("redcode.searchGameFilesFromPalette", () => withBridge(() => searchGameFiles())),
     vscode.commands.registerCommand("redcode.connectAssistant", () => connectAssistant(context, log).catch((e: unknown) => vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`))),
     // The phone scene's PS0: the game's workspots by words, each opened on the animation view.
     vscode.commands.registerCommand("redcode.findWorkspots", (words?: unknown) => withBridge(() => cr2w.findWorkspots(typeof words === "string" ? words : ""))),
@@ -294,10 +297,13 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.tasks.registerTaskProvider("redcode", { provideTasks: () => provideTasks(), resolveTask: (task) => resolveTask(task) }),
     vscode.commands.registerCommand("redcode.refreshProject", () => detectProject()),
     vscode.commands.registerCommand("redcode.refreshAssets", () => assets.reload()),
+    // Filter... on Game Assets and the Project view, and the palette's ways in named for each view, which show the view first.
     vscode.commands.registerCommand("redcode.filterAssets", () => filterAssets()),
+    vscode.commands.registerCommand("redcode.filterAssetsFromPalette", () => filterAssets()),
     vscode.commands.registerCommand("redcode.clearAssetsFilter", () => assets.setFilter("")),
     vscode.commands.registerCommand("redcode.clearAssetsSearch", () => assets.setSearch("")),
     vscode.commands.registerCommand("redcode.filterProject", () => filterProject()),
+    vscode.commands.registerCommand("redcode.filterProjectFromPalette", () => filterProject()),
     vscode.commands.registerCommand("redcode.clearProjectFilter", () => explorer.setFilter("")),
     vscode.commands.registerCommand("redcode.restartBridge", () => restartBridge(context)),
     vscode.commands.registerCommand("redcode.updateBridge", () => updateBridge(context, false)),
@@ -1458,18 +1464,24 @@ function tweakTarget(arg?: string | TweakNode): string | undefined {
 
 // ---- LocKeys (C5 V4) ------------------------------------------------------------------------
 
-/** Asks for a search (LocKey#123, a secondary key or words of the text), or runs the one given. */
+/**
+ * Search... in the LocKeys view (LocKey#123, a secondary key or words of the text), or the search given (a
+ * hover's link). The hits land in the view and stay until Clear the Search.
+ */
 async function searchLocKeys(query?: string): Promise<void> {
-  const q =
-    query ??
-    (await vscode.window.showInputBox({
-      title: `Search LocKeys (${locLanguage()})`,
-      prompt: "LocKey#123, a secondary key, or words of the text",
-      value: locTree.query ?? "",
-    }));
-  if (q === undefined) return;
   await vscode.commands.executeCommand("redcode.lockeys.focus");
-  await locTree.search(q);
+  if (query !== undefined) {
+    await locTree.search(query);
+    return;
+  }
+  showViewInput({
+    title: `Search LocKeys (${locLanguage()})`,
+    placeholder: "LocKey#123, a secondary key, or words of the text (empty clears the search)",
+    prompt: "Texts by LocKey, secondary key or words, in the LocKey language. Enter or click away keeps the search.",
+    value: locTree.query ?? "",
+    delay: 500,
+    apply: (q) => locTree.search(q),
+  });
 }
 
 async function pickLocLanguage(b: BridgeClient): Promise<void> {
@@ -2375,9 +2387,9 @@ async function openAssetAsJson(b: BridgeClient, node: AssetNode): Promise<void> 
  */
 async function searchGameFiles(): Promise<void> {
   await vscode.commands.executeCommand("redcode.assets.focus");
-  wordsInput({
-    title: "Search Game Assets",
-    placeholder: "Words of a file path or an item: osprey, jacket leather, Items.CasualShoes_01_basic_01 (empty clears)",
+  showViewInput({
+    title: "Search Game Files",
+    placeholder: "Words of a file path or an item: osprey, jacket leather, Items.CasualShoes_01_basic_01 (empty clears the search)",
     prompt: "Files with every word in their path, and clothing items by in-game name or TweakDB id, with their meshes. Enter or click away keeps the search.",
     value: assets.searchQuery,
     delay: 400,
@@ -2386,14 +2398,15 @@ async function searchGameFiles(): Promise<void> {
 }
 
 /** Filter... in Game Assets: narrows the tree, or the search's hits, to what matches exactly. */
-function filterAssets(): void {
+async function filterAssets(): Promise<void> {
   if (!bridge?.running) {
     void vscode.window.showWarningMessage(`REDcode: the bridge is not running, so Game Assets cannot be filtered. Run "REDcode: Restart REDbridge".`);
     return;
   }
-  wordsInput({
+  await vscode.commands.executeCommand("redcode.assets.focus");
+  showViewInput({
     title: "Filter Game Assets",
-    placeholder: "Part of a path: osprey mesh, *.xbm, ep1\\weapons\\*.mesh (empty clears)",
+    placeholder: "Part of a path: osprey mesh, *.xbm, ep1\\weapons\\*.mesh (empty clears the filter)",
     prompt: "Every word must be in the path (an item's name or id too); * and ? are wildcards; case does not matter. Enter or click away keeps the filter.",
     value: assets.filterPattern,
     delay: 350,
@@ -2402,10 +2415,11 @@ function filterAssets(): void {
 }
 
 /** Filter... in the Project view: names and paths only, so the Project view has no Search. */
-function filterProject(): void {
-  wordsInput({
+async function filterProject(): Promise<void> {
+  await vscode.commands.executeCommand("redcode.project.focus");
+  showViewInput({
     title: "Filter the Project",
-    placeholder: "Part of a path: osprey mesh, *.xbm, raw\\*.glb (empty clears)",
+    placeholder: "Part of a path: osprey mesh, *.xbm, raw\\*.glb (empty clears the filter)",
     prompt: "Every word must be in the path; * and ? are wildcards; case does not matter. Enter or click away keeps the filter.",
     value: explorer.filter?.pattern ?? "",
     delay: 150,

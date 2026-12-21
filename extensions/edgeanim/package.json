@@ -48,7 +48,11 @@
     "onCommand:edgeanim.new",
     "onCommand:edgeanim.importGlb",
     "onCommand:edgeanim.copyGameClip",
-    "onCommand:edgeanim.openClip"
+    "onCommand:edgeanim.openClip",
+    "onCommand:edgeanim.desk.filterFromPalette",
+    "onCommand:edgeanim.project.filterFromPalette",
+    "onCommand:edgeanim.library.filterFromPalette",
+    "onCommand:edgeanim.game.filterFromPalette"
   ],
   "contributes": {
     "viewsContainers": {
@@ -280,6 +284,26 @@
         "title": "Clear the Filter",
         "category": "EDGEanim",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "edgeanim.desk.filterFromPalette",
+        "title": "Filter the Desk...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.project.filterFromPalette",
+        "title": "Filter the Project...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.library.filterFromPalette",
+        "title": "Filter the Library...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.game.filterFromPalette",
+        "title": "Filter Animations...",
+        "category": "EDGEanim"
       },
       {
         "command": "edgeanim.wiki",
@@ -557,35 +581,51 @@
         },
         {
           "command": "edgeanim.desk.filter",
-          "when": "focusedView == edgeanim.desk"
+          "when": "false"
         },
         {
           "command": "edgeanim.desk.clearFilter",
-          "when": "focusedView == edgeanim.desk && edgeanim.desk.filtered"
+          "when": "false"
         },
         {
           "command": "edgeanim.project.filter",
-          "when": "focusedView == edgeanim.project && edgeanim.hasProject"
+          "when": "false"
         },
         {
           "command": "edgeanim.project.clearFilter",
-          "when": "focusedView == edgeanim.project && edgeanim.project.filtered"
+          "when": "false"
         },
         {
           "command": "edgeanim.library.filter",
-          "when": "focusedView == edgeanim.library && edgeanim.library == items"
+          "when": "false"
         },
         {
           "command": "edgeanim.library.clearFilter",
-          "when": "focusedView == edgeanim.library && edgeanim.library.filtered"
+          "when": "false"
         },
         {
           "command": "edgeanim.game.filter",
-          "when": "focusedView == edgeanim.game && edgeanim.hasGame"
+          "when": "false"
         },
         {
           "command": "edgeanim.game.clearFilter",
-          "when": "focusedView == edgeanim.game && edgeanim.game.filtered"
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.desk.filterFromPalette",
+          "when": "true"
+        },
+        {
+          "command": "edgeanim.project.filterFromPalette",
+          "when": "edgeanim.hasProject"
+        },
+        {
+          "command": "edgeanim.library.filterFromPalette",
+          "when": "edgeanim.library == items"
+        },
+        {
+          "command": "edgeanim.game.filterFromPalette",
+          "when": "edgeanim.hasGame"
         },
         {
           "command": "edgeanim.wiki.library",

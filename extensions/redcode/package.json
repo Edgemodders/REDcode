@@ -628,14 +628,39 @@
         "icon": "$(clear-all)"
       },
       {
-        "command": "redcode.searchLocKeysFromPalette",
-        "title": "Search LocKeys...",
+        "command": "redcode.filterAssetsFromPalette",
+        "title": "Filter Game Assets...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.searchGameFilesFromPalette",
+        "title": "Search Game Files...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.filterProjectFromPalette",
+        "title": "Filter the Project...",
         "category": "REDcode"
       },
       {
         "command": "redcode.filterTweakDBFromPalette",
         "title": "Filter TweakDB...",
         "category": "REDcode"
+      },
+      {
+        "command": "redcode.searchLocKeysFromPalette",
+        "title": "Search LocKeys...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.filterLocKeysFromPalette",
+        "title": "Filter LocKeys...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.library.filterFromPalette",
+        "title": "Filter the Library...",
+        "category": "REDcode Library"
       },
       {
         "command": "redcode.locKeyLanguage",
@@ -1565,28 +1590,88 @@
           "when": "redcode.jsonFromProject"
         },
         {
-          "command": "redcode.clearAssetsFilter",
-          "when": "redcode.assetsFiltered && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
-        },
-        {
-          "command": "redcode.clearAssetsSearch",
-          "when": "redcode.assetsSearched && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
-        },
-        {
-          "command": "redcode.clearProjectFilter",
-          "when": "redcode.projectFiltered && (focusedView == redcode.project || !focusedView && view.redcode.project.visible)"
-        },
-        {
-          "command": "redcode.filterProject",
-          "when": "redcode.projectOpen && (focusedView == redcode.project || !focusedView && view.redcode.project.visible)"
-        },
-        {
           "command": "redcode.filterAssets",
-          "when": "redcode.gameLoaded && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
+          "when": "false"
+        },
+        {
+          "command": "redcode.clearAssetsFilter",
+          "when": "false"
         },
         {
           "command": "redcode.searchGameFiles",
+          "when": "false"
+        },
+        {
+          "command": "redcode.clearAssetsSearch",
+          "when": "false"
+        },
+        {
+          "command": "redcode.filterProject",
+          "when": "false"
+        },
+        {
+          "command": "redcode.clearProjectFilter",
+          "when": "false"
+        },
+        {
+          "command": "redcode.filterTweakDB",
+          "when": "false"
+        },
+        {
+          "command": "redcode.clearTweakDBFilter",
+          "when": "false"
+        },
+        {
+          "command": "redcode.searchLocKeys",
+          "when": "false"
+        },
+        {
+          "command": "redcode.clearLocKeySearch",
+          "when": "false"
+        },
+        {
+          "command": "redcode.filterLocKeys",
+          "when": "false"
+        },
+        {
+          "command": "redcode.clearLocKeysFilter",
+          "when": "false"
+        },
+        {
+          "command": "redcode.library.filter",
+          "when": "false"
+        },
+        {
+          "command": "redcode.library.clearFilter",
+          "when": "false"
+        },
+        {
+          "command": "redcode.filterAssetsFromPalette",
           "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.searchGameFilesFromPalette",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.filterProjectFromPalette",
+          "when": "redcode.projectOpen"
+        },
+        {
+          "command": "redcode.filterTweakDBFromPalette",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.searchLocKeysFromPalette",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.filterLocKeysFromPalette",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.library.filterFromPalette",
+          "when": "redcode.hasLibrary"
         },
         {
           "command": "redcode.browseSounds",
@@ -1613,38 +1698,6 @@
           "when": "false"
         },
         {
-          "command": "redcode.filterTweakDB",
-          "when": "focusedView == redcode.tweakdb && redcode.gameLoaded"
-        },
-        {
-          "command": "redcode.clearTweakDBFilter",
-          "when": "focusedView == redcode.tweakdb && redcode.tweakdbFiltered"
-        },
-        {
-          "command": "redcode.filterLocKeys",
-          "when": "focusedView == redcode.lockeys && redcode.gameLoaded"
-        },
-        {
-          "command": "redcode.clearLocKeysFilter",
-          "when": "focusedView == redcode.lockeys && redcode.lockeysFiltered"
-        },
-        {
-          "command": "redcode.searchLocKeysFromPalette",
-          "when": "redcode.gameLoaded && focusedView != redcode.lockeys"
-        },
-        {
-          "command": "redcode.filterTweakDBFromPalette",
-          "when": "redcode.gameLoaded && focusedView != redcode.tweakdb"
-        },
-        {
-          "command": "redcode.library.filter",
-          "when": "focusedView == redcode.library && redcode.hasLibrary"
-        },
-        {
-          "command": "redcode.library.clearFilter",
-          "when": "focusedView == redcode.library && redcode.libraryFiltered"
-        },
-        {
           "command": "redcode.packAndPlay",
           "when": "redcode.projectOpen"
         },
@@ -1669,16 +1722,8 @@
           "when": "false"
         },
         {
-          "command": "redcode.searchLocKeys",
-          "when": "focusedView == redcode.lockeys && redcode.gameLoaded"
-        },
-        {
           "command": "redcode.locKeyLanguage",
           "when": "redcode.gameLoaded"
-        },
-        {
-          "command": "redcode.clearLocKeySearch",
-          "when": "focusedView == redcode.lockeys && redcode.lockeysSearched"
         },
         {
           "command": "redcode.copyLocKey",

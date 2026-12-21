@@ -1,6 +1,8 @@
-// The input a view's Filter... or Search... button opens: it starts with the current text, so it can be
-// changed, applies as the modder types (after a short pause), and keeps what was typed when it closes. An
-// empty input clears. A tree view cannot hold an input box itself, so this is VS Code's own way to type into one.
+// The input a view's Filter... or Search... button opens (the owner's rule of 2026-12-20): it starts with the
+// current words, so they can be changed, applies them as the modder types (after a short pause) and at once on
+// Enter, and keeps them when it closes; keys still waiting when it closes apply too, as the box says "click away
+// keeps". An empty input clears. A tree view cannot hold an input box itself, so this is VS Code's own way to
+// type into one. Every side bar view of REDcode's and EDGEanim's opens this one.
 
 import * as vscode from "vscode";
 
@@ -8,10 +10,11 @@ export interface ViewInputOptions {
   title: string;
   placeholder: string;
   prompt: string;
+  /** The words on now, so they can be changed. */
   value: string;
   /** Milliseconds after the last key before apply runs. */
   delay: number;
-  apply(text: string): Promise<void> | void;
+  apply(text: string): unknown;
 }
 
 export function showViewInput(o: ViewInputOptions): void {
@@ -21,16 +24,25 @@ export function showViewInput(o: ViewInputOptions): void {
   input.prompt = o.prompt;
   input.value = o.value;
   let timer: NodeJS.Timeout | undefined;
-  const run = (text: string) => void Promise.resolve(o.apply(text)).catch(() => undefined);
+  let applied = o.value.trim();
+  const apply = (value: string) => {
+    clearTimeout(timer);
+    timer = undefined;
+    if (value.trim() === applied) return;
+    applied = value.trim();
+    void Promise.resolve(o.apply(value)).catch(() => undefined);
+  };
   input.onDidChangeValue((value) => {
     clearTimeout(timer);
-    timer = setTimeout(() => run(value), o.delay);
+    timer = setTimeout(() => apply(value), o.delay);
   });
   input.onDidAccept(() => {
-    clearTimeout(timer);
-    run(input.value);
+    apply(input.value);
     input.hide();
   });
-  input.onDidHide(() => input.dispose());
+  input.onDidHide(() => {
+    if (timer) apply(input.value);
+    input.dispose();
+  });
   input.show();
 }

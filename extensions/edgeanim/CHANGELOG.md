@@ -4,8 +4,16 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 ## Unreleased
 
+**New**
+
+- **Filter...** on the Desk, Project and Library views, as Animations has: it narrows the list by every word in a name, a folder or who a clip is for, and stays on until **Clear the Filter**.
+- The Command Palette has **Filter the Desk...**, **Filter the Project...**, **Filter the Library...** and **Filter Animations...**, which work from anywhere; the views' own buttons are no longer in it.
+
 **Changed**
 
+- The Filter box narrows the list as you type and opens on the words you typed last; an empty box clears.
+
+- The line above a view shows the filter, such as `Filter: "wave"`, and an empty list says the filter emptied it, in the same words as REDcode's views.
 - A button reached with the keyboard shows a cyan ring, so it no longer looks switched on (the EDGE tools' shared button file).
 
 ## 0.1.0 (2026-12-20)
