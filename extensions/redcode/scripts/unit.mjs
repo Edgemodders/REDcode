@@ -2499,6 +2499,20 @@ await check("the MCP server ships whole, goes to its place once, and only what c
   assert.deepEqual(JSON.parse(a.jsonEntry({ ...entry, env: {} })), { redcode: { command: "node", args: entry.args } });
 });
 
+await check("Connect an Assistant follows EDGEfx's pattern: the editor sees the server with no click", () => {
+  const here = (f) => fileURLToPath(new URL(`../${f}`, import.meta.url));
+  const pkg = JSON.parse(fs.readFileSync(here("package.json"), "utf8"));
+  assert.deepEqual(pkg.contributes.mcpServerDefinitionProviders, [{ id: "redcode.mcp", label: "REDcode" }]);
+  const menu = pkg.contributes.menus["view/title"].find((m) => m.command === "redcode.connectAssistant");
+  assert.equal(menu.group, "z_assistant@1");
+  assert.equal(pkg.contributes.commands.find((c) => c.command === "redcode.connectAssistant").title, "Connect an Assistant (MCP)...");
+  const src = fs.readFileSync(here("src/connectAssistant.ts"), "utf8");
+  assert.match(src, /registerMcpServerDefinitionProvider!\("redcode\.mcp"/);
+  for (const label of ["$(plug) Connect Claude Code", "$(terminal) Copy the Claude Code command", "$(json) Copy a JSON entry", "$(file) Reveal the server file"]) assert.ok(src.includes(`label: "${label}"`), label);
+  assert.ok(src.includes("claude command isn't on the PATH. Copy the command and run it where Claude Code works?"));
+  assert.match(fs.readFileSync(here("src/extension.ts"), "utf8"), /registerWithEditor\(context, log\)/);
+});
+
 await check("the button states are EDGEfx's file, the same in EDGEanim, on every page with a button", () => {
   const here = (f) => fileURLToPath(new URL(`../${f}`, import.meta.url));
   // A newer one is taken whole from EDGEfx, and this told its name.

@@ -43,6 +43,51 @@ export function refreshAssistantServer(context: vscode.ExtensionContext, log: vs
   );
 }
 
+interface McpApi {
+  registerMcpServerDefinitionProvider?: (id: string, provider: unknown) => vscode.Disposable;
+}
+type McpDefinition = new (label: string, command: string, args: string[], env: Record<string, string>, version?: string) => unknown;
+
+/** The editor's own MCP support (VS Code 1.101 and later), when it has one. */
+const editorMcp = () => {
+  const lm = (vscode as unknown as { lm?: McpApi }).lm;
+  const Def = (vscode as unknown as { McpStdioServerDefinition?: McpDefinition }).McpStdioServerDefinition;
+  return lm?.registerMcpServerDefinitionProvider && Def ? { lm, Def } : undefined;
+};
+export const editorSeesTools = (): boolean => editorMcp() !== undefined;
+
+/**
+ * Registers REDcode's server with the editor's own MCP support, with no click, so any agent inside the editor sees its tools
+ * (EDGEfx's pattern, the owner's word of 2026-12-20). The editor runs the copy inside the extension, told the REDbridge, the
+ * game folder and the .NET REDcode uses now, and is told again when they change. Nothing happens in an older editor.
+ */
+export function registerWithEditor(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
+  const api = editorMcp();
+  if (!api) return;
+  const server = serverIn(bundled(context));
+  if (!fs.existsSync(server)) return void log.appendLine("Assistants: the MCP server is missing from this REDcode, so agents in this editor won't see it.");
+  const changed = new vscode.EventEmitter<void>();
+  let last = JSON.stringify(paths(context));
+  try {
+    context.subscriptions.push(
+      changed,
+      api.lm.registerMcpServerDefinitionProvider!("redcode.mcp", {
+        onDidChangeMcpServerDefinitions: changed.event,
+        provideMcpServerDefinitions: () => [new api.Def("REDcode", process.execPath, [server], { ...paths(context), ELECTRON_RUN_AS_NODE: "1" }, String(context.extension.packageJSON.version ?? ""))],
+      }),
+      vscode.workspace.onDidChangeConfiguration(() => {
+        const now = JSON.stringify(paths(context));
+        if (now !== last) {
+          last = now;
+          changed.fire();
+        }
+      }),
+    );
+  } catch (e) {
+    log.appendLine(`Assistants: the editor's MCP support refused REDcode's server, so agents in this editor won't see it: ${words(e)}`);
+  }
+}
+
 /** Node 20 or later on the PATH to run the server with; else the editor's own program as Node. */
 const runner = () =>
   new Promise<{ command: string; env: Record<string, string> }>((resolve) =>
@@ -67,9 +112,12 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
     { label: "$(plug) Connect Claude Code", description: "claude mcp add redcode ...", detail: "Registers REDcode for every Claude Code session, replacing an older registration. The EDGE plugin for Claude Code has these tools already.", action: "claude" },
     { label: "$(terminal) Copy the Claude Code command", description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy" },
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server's entry for a client's MCP settings file.", action: "json" },
-    { label: "$(folder-opened) Reveal in File Explorer", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
+    { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
   ];
-  const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder: "An assistant can then read the game's files and work in your project with REDcode's tools" });
+  const placeHolder = editorSeesTools()
+    ? "Agents in this editor already see REDcode's tools. For an assistant outside it, pick one below"
+    : "Agents in this editor don't see REDcode's tools (that needs VS Code 1.101 or later). Pick how to connect an assistant";
+  const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder });
   if (!picked) return;
   installServer(bundled(context), assistantDir());
   const told = tellServer(assistantDir(), paths(context));
@@ -98,7 +146,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
   if (added.ok && !told.REDCODE_GAME_PATH) return void vscode.window.showWarningMessage("REDcode is connected to Claude Code, but REDcode does not know your game folder yet. Run REDcode: Set Game Folder, then start a new Claude Code session.");
   if (added.ok) return void vscode.window.showInformationMessage("REDcode is connected to Claude Code. Start a new Claude Code session, in your project's folder, and ask it to find a game file.");
   const missing = /not recognized|not found|ENOENT/i.test(added.out);
-  const go = await vscode.window.showWarningMessage(missing ? "REDcode: Claude Code's claude command was not found. Copy the command, and run it where Claude Code works?" : `REDcode: Claude Code did not take the server: ${added.out.split(/\r?\n/)[0]}`, "Copy the Command", "Show Log");
+  const go = await vscode.window.showWarningMessage(missing ? "REDcode: Claude Code's claude command isn't on the PATH. Copy the command and run it where Claude Code works?" : `REDcode: Claude Code did not take the server: ${added.out.split(/\r?\n/)[0]}`, "Copy the Command", "Show Log");
   if (go === "Copy the Command") await vscode.env.clipboard.writeText(line);
   else if (go) log.show();
 }

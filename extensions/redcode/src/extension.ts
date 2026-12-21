@@ -32,7 +32,7 @@ import {
   writeUpdateMarker,
 } from "./bridgeUpdater";
 import { registerSectorGame } from "./sectorGame";
-import { connectAssistant, refreshAssistantServer } from "./connectAssistant";
+import { connectAssistant, refreshAssistantServer, registerWithEditor } from "./connectAssistant";
 import { type AnimationState, Cr2wEditorProvider, Cr2wPropertiesView, Cr2wViewType, cr2wViewTypeFor, opensInCr2wEditor } from "./cr2wEditor";
 import { GameFileSystem, gameUri } from "./gameFs";
 import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
@@ -327,6 +327,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     }),
   );
   refreshAssistantServer(context, log);
+  registerWithEditor(context, log);
   // Run Game in Tab, with a REDbridge of its own: a game that does not answer can hold a window call up, and the main one must not wait.
   const gameTab = registerGameView(
     {

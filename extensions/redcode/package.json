@@ -50,6 +50,12 @@
     "onWebviewPanel:redcode.cr2wTree"
   ],
   "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "redcode.mcp",
+        "label": "REDcode"
+      }
+    ],
     "languages": [
       {
         "id": "tweak",
