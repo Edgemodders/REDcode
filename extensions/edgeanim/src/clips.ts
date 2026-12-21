@@ -3,6 +3,7 @@
 
 import * as path from "node:path";
 import { changedAt, exitsOf, madeClips, pairsOf, projectAt, rigFor, stepsDiffer, type MadeClip } from "../../../packages/anim-core/src/index";
+import { hasWords, wordsOf } from "./games";
 
 export interface ClipRow {
   id: string;
@@ -64,6 +65,20 @@ export function clipRows(projectDir: string): ClipRow[] {
       };
     })
     .sort((a, b) => b.changed.localeCompare(a.changed) || a.name.localeCompare(b.name));
+}
+
+/**
+ * The rows a filter leaves (src/games.ts): each with every typed word in its name or who it is for, and the clip an
+ * exit clip sits under, so the tree stays. All of them when nothing is typed.
+ */
+export function rowsShown(rows: ClipRow[], typed: string): ClipRow[] {
+  if (!wordsOf(typed).length) return rows;
+  const keep = new Set<ClipRow>();
+  for (const r of rows) {
+    if (!hasWords([r.name, r.who], typed)) continue;
+    for (let x: ClipRow | undefined = r; x && !keep.has(x); x = x.exitOf ? rows.find((y) => y.name === x!.exitOf) : undefined) keep.add(x);
+  }
+  return rows.filter((r) => keep.has(r));
 }
 
 /** The clip whose own set a file is. */
