@@ -4266,3 +4266,15 @@ From EDGEfab, for its GM3 ([REDcode issue #57](https://github.com/Edgemodders/RE
 | Run | Result |
 |---|---|
 | 2026-12-21, built (this commit), by script | Typecheck, build and unit checks pass; the GLB viewer page with the crate in Chrome as in PA-2 to PA-7. Not run in VS Code; PA-9 not run at all |
+
+## A tampered record stays inside the project (a modder's report)
+
+A modder reported on 2026-12-21, from reading the code, that EDGEanim 0.1.0 (and REDcode 0.10.20's shared code) took a clip's name from inside its `.edgefab.json`, and that `copyClip` built a folder from that name and emptied it: a name with `..\` parts, in someone else's Library item, could point outside the project. Confirmed by reading the code. Fixed the same day in anim-core: a clip's or a pair's name is its file's, letters, digits, `_` and `-` only, and `copyClip`, `savePair`, `layerGlb` and `removePairForGame` refuse a name that is not safe or a path outside the project.
+
+**Check** (`npm run check:safe-names` in `packages/anim-core`, no game): a record whose name climbs out of the project is copied under its file's name and the folder it aimed at is untouched; a record file named `...edgefab.json` is skipped; `copyClip` refuses a clip whose name is a path; a pair file's name field cannot place a file outside the project; `savePair` refuses a new pair whose name is a path. The check works out where the unfixed code would have aimed before calling anything, and stops if that is outside its own temporary folder.
+
+**Seen while confirming it** (2026-12-21): running the unfixed `copyClip` on such a record, to prove the report, aimed its recursive delete at the owner's user folder, `C:\Users\VYRAL`: the name sits twice in the path, so it climbed twice as far as worked out. Windows refused at once and nothing was deleted (checked). From then on a delete or write bug is confirmed by reading the code and by path arithmetic alone, never by running the code that deletes.
+
+| Run | Result |
+|---|---|
+| 2026-12-21, by script | **check:safe-names 20 of 20**; check:pair, check:pair-body, check:pair-game, check:pair-hold, check:timeline and check:draft pass; REDcode 141 unit checks and EDGEanim's pass |

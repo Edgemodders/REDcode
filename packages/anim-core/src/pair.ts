@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { framesOf, writeFrames } from "./edit";
 import { clipForBody } from "./body";
-import { freeName, madeClips, referenceClip, rigFor, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
+import { freeName, isInside, isSafeName, madeClips, referenceClip, rigFor, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { PairPlaceStart, pairProblem, tidyPlace, type PairPerson, type PairPlace, type PairRecord } from "./pairData";
 
 export interface FoundPair extends PairRecord {
@@ -27,11 +27,17 @@ export function pairsOf(project: Project, skipped?: (file: string, why: string) 
   const out: FoundPair[] = [];
   for (const f of fs.readdirSync(dir).filter((x) => x.toLowerCase().endsWith(".pair.json")).sort()) {
     const file = path.join(dir, f);
+    // A pair's name is its file's, as savePair writes them: the record's own name field is not trusted.
+    const name = f.slice(0, -".pair.json".length);
+    if (!isSafeName(name)) {
+      skipped?.(file, "its file name is not a safe name (letters, digits, _ and - only)");
+      continue;
+    }
     try {
       const r = JSON.parse(fs.readFileSync(file, "utf8")) as PairRecord;
       const why = pairProblem(r);
       if (why) skipped?.(file, why);
-      else out.push({ ...r, file, clips: [find(r.people[0]), find(r.people[1])] });
+      else out.push({ ...r, name, file, clips: [find(r.people[0]), find(r.people[1])] });
     } catch (e) {
       skipped?.(file, e instanceof Error ? e.message : String(e));
     }
@@ -70,7 +76,10 @@ export function savePair(project: Project, pair: PairRecord & { file?: string })
     ...(pair.made ? { made: pair.made } : {}),
     ...(pair.game ? { game: pair.game } : {}),
   };
+  if (!pair.file && !isSafeName(pair.name)) throw new Error(`the pair's name is not a safe name (letters, digits, _ and - only): ${JSON.stringify(pair.name)}`);
   const file = pair.file ?? path.join(pairsDir(project), `${pair.name}.pair.json`);
+  // Nothing is written outside the project, whatever a record says.
+  if (!isInside(project.rawDir, file)) throw new Error(`the pair ${pair.name} would go outside ${project.name}: not saved`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(record, null, 2));
   return { ...record, file, clips };

@@ -18,6 +18,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 **Fixed**
 
+- An animation or pair from someone else's Library item, or one carried from the Desk to a project, can no longer make EDGEanim delete or write a folder outside the Desk or the project: a clip's or a pair's name now comes from its file name, letters, digits, _ and - only, and every copy checks it stays inside the project (reported by a modder).
 - A folder you opened in Animations is open again after **Clear the Filter**, where it came back shut, and a folder or clip you shut on the Desk, Project or Library is shut again after it; while a filter is on, they open to show what matches.
 
 ## 0.1.0 (2026-12-20)

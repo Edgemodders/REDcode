@@ -286,6 +286,19 @@ export function ensureProject(dir: string, name = path.basename(dir)): Project {
 /** The longest a made name gets: game paths hold a clip's name several times. */
 export const NameLength = 40;
 
+/**
+ * Whether a clip's or a pair's name is safe as a folder or file name: letters, digits, _ and -, nothing else, so never
+ * a path (no \, /, : or ..). A record read from a file names its own clip; one from someone else's Library item could
+ * name a folder outside the project, which copyClip would empty (a modder's report, 2026-12-21).
+ */
+export const isSafeName = (name: unknown): name is string => typeof name === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(name);
+
+/** Whether a path lies inside a folder, below it (not the folder itself). */
+export function isInside(folder: string, target: string): boolean {
+  const rel = path.relative(path.resolve(folder), path.resolve(target));
+  return !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
 /** A name as a game path part: lowercase letters, digits and _. */
 export function slug(text: string, fallback = "clip"): string {
   const s = text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, NameLength).replace(/_+$/g, "");
@@ -541,6 +554,7 @@ export async function addClip(
 /** An animation block's or a Layer's clip, as a one-clip Glb: a made clip of the project, a game clip, or a .glb. */
 export async function layerGlb(bridge: Bridge, project: Project, src: LayerSource, cacheDir: string): Promise<Glb> {
   if ("made" in src) {
+    if (!isSafeName(src.made)) throw new Error(`a step names a made clip that is not a safe name: ${JSON.stringify(src.made)}`);
     const other = path.join(path.dirname(path.join(project.rawDir, ...addedSet(project, src.made).split(BS))), `${src.made}.glb`);
     if (!fs.existsSync(other)) throw new Error(`the made clip ${src.made} is not in ${project.name}: add it there too`);
     return readGlb(fs.readFileSync(other));
@@ -781,9 +795,11 @@ export function madeClips(project: Project): MadeClip[] {
         try {
           const r = JSON.parse(fs.readFileSync(full, "utf8")) as AnimRecord;
           if (r?.kind !== "anim" || !r.id || !r.anim) continue;
+          // The clip's name is its file's, as REDcode writes them: the record's own name field is not trusted.
           const name = e.name.slice(0, -".edgefab.json".length);
+          if (!isSafeName(name)) continue;
           const rel = path.relative(project.rawDir, path.join(dir, `${name}.anims`)).split(path.sep).join(BS);
-          out.push({ ...r, set: rel, record: full, glb: path.join(dir, `${name}.glb`), at: fs.statSync(full).mtimeMs });
+          out.push({ ...r, name, set: rel, record: full, glb: path.join(dir, `${name}.glb`), at: fs.statSync(full).mtimeMs });
         } catch {
           // not a record anim-core can read
         }

@@ -3,7 +3,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { addedSet, madeClips, recordOf, type MadeClip, type Project } from "./game";
+import { addedSet, isInside, isSafeName, madeClips, recordOf, type MadeClip, type Project } from "./game";
 import { bodiesOf, pairsOf, savePair, type FoundPair } from "./pair";
 
 const onDisk = (root: string, set: string) => path.dirname(path.join(root, ...set.split("\\")));
@@ -24,8 +24,11 @@ export function clipThere(project: Project, clip: { id: string; name: string }):
 export function copyClip(from: Project, clip: MadeClip, to: Project, options: { replace?: boolean } = {}): MadeClip {
   const replaces = !!clipThere(to, clip);
   if (replaces && !options.replace) throw new Error(`${to.name} already has an animation named ${clip.name}`);
+  if (!isSafeName(clip.name)) throw new Error(`the animation's name is not a safe name (letters, digits, _ and - only): ${JSON.stringify(clip.name)}`);
   const here = clipFolders(from, clip);
   const there = clipFolders(to, { set: addedSet(to, clip.name) });
+  // Nothing is emptied or written outside the project's own folders, whatever a record says.
+  if (!isInside(to.rawDir, there.raw) || !isInside(to.archiveDir, there.archive)) throw new Error(`${clip.name} would go outside ${to.name}: not copied`);
   if (path.resolve(here.raw) === path.resolve(there.raw)) throw new Error(`${clip.name} is in ${to.name} already`);
   for (const k of ["raw", "archive"] as const) {
     if (!fs.existsSync(here[k])) throw new Error(`${clip.name} has no files in ${here[k]}`);

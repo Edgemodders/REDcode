@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { applyControlRig } from "./controls";
 import { framesOf, writeFrames } from "./edit";
-import { changedAt, controlRigFor, importClip, isPlayerRig, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
+import { changedAt, controlRigFor, importClip, isPlayerRig, isSafeName, rigFor, Rigs, slug, type Bridge, type MadeClip, type Project, type Rig } from "./game";
 import { readGlb } from "./glb";
 import { bodiesOf, leadOf, pairsOf, savePair, type FoundPair } from "./pair";
 import { cameraObject, cameraScript } from "./pairCamera";
@@ -263,6 +263,7 @@ export async function makeBodiesForGame(bridge: Bridge, project: Project, pair: 
 
 /** A pair's files for the game taken out, and the mod's list and scripts made again without it. */
 export async function removePairForGame(bridge: Bridge, project: Project, name: string): Promise<void> {
+  if (!isSafeName(name)) throw new Error(`the pair's name is not a safe name: ${JSON.stringify(name)}`);
   const at = pairGamePaths(project);
   fs.rmSync(path.join(project.archiveDir, ...at.folder.split(BS), name), { recursive: true, force: true });
   await writePairList(bridge, project);
