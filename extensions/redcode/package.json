@@ -622,6 +622,16 @@
         "icon": "$(clear-all)"
       },
       {
+        "command": "redcode.searchLocKeysFromPalette",
+        "title": "Search LocKeys...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.filterTweakDBFromPalette",
+        "title": "Filter TweakDB...",
+        "category": "REDcode"
+      },
+      {
         "command": "redcode.locKeyLanguage",
         "title": "LocKey Language...",
         "category": "REDcode",
@@ -1598,6 +1608,14 @@
         {
           "command": "redcode.clearLocKeysFilter",
           "when": "focusedView == redcode.lockeys && redcode.lockeysFiltered"
+        },
+        {
+          "command": "redcode.searchLocKeysFromPalette",
+          "when": "redcode.gameLoaded && focusedView != redcode.lockeys"
+        },
+        {
+          "command": "redcode.filterTweakDBFromPalette",
+          "when": "redcode.gameLoaded && focusedView != redcode.tweakdb"
         },
         {
           "command": "redcode.library.filter",

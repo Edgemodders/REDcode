@@ -199,6 +199,11 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     return [
       vscode.commands.registerCommand("redcode.filterTweakDB", () => this.filterInput()),
       vscode.commands.registerCommand("redcode.clearTweakDBFilter", () => this.applyFilter("")),
+      // The palette's way in, named for the view since a bare "Filter..." there says nothing; it shows the view first.
+      vscode.commands.registerCommand("redcode.filterTweakDBFromPalette", async () => {
+        await vscode.commands.executeCommand("redcode.tweakdb.focus");
+        this.filterInput();
+      }),
     ];
   }
 

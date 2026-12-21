@@ -111,6 +111,8 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
         }),
       ),
       vscode.commands.registerCommand("redcode.clearLocKeysFilter", () => this.setFilter("")),
+      // The palette's way in, named for the view since a bare "Search..." there says nothing; the view's own button is "Search...".
+      vscode.commands.registerCommand("redcode.searchLocKeysFromPalette", () => vscode.commands.executeCommand("redcode.searchLocKeys")),
     ];
   }
 
