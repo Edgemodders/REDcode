@@ -94,7 +94,6 @@ let tweakDb: TweakDb;
 let tweakTree: TweakTree;
 /** The records other tools open, from their package.json (REDcode issue #22). */
 let tweakClaims: TweakClaims;
-let tweakView: vscode.TreeView<TweakNode>;
 let tweakPanel: TweakRecordPanel;
 let locTree: LocTree;
 /** The Keys view and REDcodeApi.keys (REDcode issue #33). */
@@ -220,7 +219,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     new Cr2wPropertiesView(cr2w, Cr2wPropertiesView.treeViewType, "tree").register(),
     (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState)).register(),
     new AudioPlayer(context.extensionUri, path.join(storage.fsPath, "cache", "audio"), () => bridge, log, () => (project ? replaceSoundWithWav : undefined), () => lipSync, (file) => (project ? gamePathOf(project, file) : undefined)).register(),
-    (tweakView = tweakTree.view = vscode.window.createTreeView("redcode.tweakdb", { treeDataProvider: tweakTree, showCollapseAll: true })),
+    (tweakTree.view = vscode.window.createTreeView("redcode.tweakdb", { treeDataProvider: tweakTree, showCollapseAll: true })),
     vscode.languages.registerHoverProvider([{ language: "yaml" }, { language: "tweak" }], new TweakHover(tweakDb)),
     vscode.commands.registerCommand("redcode.openTweakRecord", (arg?: string | TweakNode) => openTweakRecord(arg)),
     vscode.commands.registerCommand("redcode.openTweakRecordIn", (arg?: string | TweakNode) => openTweakRecordIn(arg)),
@@ -231,8 +230,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     }),
     vscode.commands.registerCommand("redcode.newTweakFromRecord", (arg?: string | TweakNode) => newTweakFromRecord(arg)),
     vscode.commands.registerCommand("redcode.copyTweakPath", (node?: TweakNode) => node?.kind === "record" && copyText(node.ref.path ?? node.ref.id)),
-    vscode.commands.registerCommand("redcode.filterTweakDB", () => filterInput("tweakdb")),
-    vscode.commands.registerCommand("redcode.clearTweakDBFilter", () => applyFilter("tweakdb", "")),
+    ...tweakTree.commands(),
     (locTree.view = vscode.window.createTreeView("redcode.lockeys", { treeDataProvider: locTree })),
     vscode.languages.registerHoverProvider(
       ["yaml", "tweak", "json", "jsonc", "lua", "redscript"].map((language) => ({ language })),
@@ -240,6 +238,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     ),
     vscode.commands.registerCommand("redcode.searchLocKeys", (query?: string) => withBridge(() => searchLocKeys(typeof query === "string" ? query : undefined))),
     vscode.commands.registerCommand("redcode.clearLocKeySearch", () => locTree.search("")),
+    ...locTree.commands(),
     vscode.commands.registerCommand("redcode.locKeyLanguage", () => withBridge(pickLocLanguage)),
     vscode.commands.registerCommand("redcode.copyLocKey", (node?: LocNode) => node?.kind === "entry" && copyText(locKeyOf(node.entry))),
     vscode.commands.registerCommand("redcode.copyLocText", (node?: LocNode) => node?.kind === "entry" && copyText(locTextOf(node.entry))),
@@ -1447,72 +1446,6 @@ async function modkitCommand(b: BridgeClient, node: ProjectNode, action: "export
   } else {
     vscode.window.setStatusBarMessage(`$(check) REDcode: ${verb} ${files.length} file(s), ${written.length} written`, 6000);
   }
-}
-
-// ---- filtering the Game Assets and Project trees ----------------------------------------------
-
-const filterPatterns = { assets: "", project: "", tweakdb: "" };
-
-/**
- * The Filter button: an input at the top of the window that filters the tree as you type. The filter
- * stays after the input closes; the view says what it shows, and Clear filter brings the whole tree back.
- * A tree view cannot hold an input box itself, so this is VS Code's own way to type into one.
- */
-async function filterInput(which: "assets" | "project" | "tweakdb"): Promise<void> {
-  if (which !== "project" && !bridge?.running) {
-    void vscode.window.showWarningMessage(`REDcode: the bridge is not running, so ${which === "assets" ? "Game Assets" : "TweakDB"} cannot be filtered. Run "REDcode: Restart REDbridge".`);
-    return;
-  }
-  const input = vscode.window.createInputBox();
-  input.title = which === "assets" ? "Filter Game Assets" : which === "tweakdb" ? "Filter TweakDB" : "Filter the project";
-  input.placeholder =
-    which === "tweakdb" ? "Words of a record path: jacket, quadra type66, Items.Preset (empty shows every type)" : "Part of a path: osprey mesh, *.xbm, ep1\\weapons\\*.mesh (empty shows everything)";
-  input.prompt =
-    which === "tweakdb"
-      ? "Record paths with every word, any case. The first filter loads TweakDB, about 12 s. Enter or click away keeps the filter."
-      : "Words must all match; * and ? are wildcards; case does not matter. Enter or click away keeps the filter.";
-  input.value = filterPatterns[which];
-  let timer: NodeJS.Timeout | undefined;
-  input.onDidChangeValue((value) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => void applyFilter(which, value), which === "project" ? 150 : 350);
-  });
-  input.onDidAccept(() => {
-    clearTimeout(timer);
-    void applyFilter(which, input.value);
-    input.hide();
-  });
-  input.onDidHide(() => input.dispose());
-  input.show();
-}
-
-/** Applies a pattern to one tree, or clears its filter when the pattern is empty, and updates the view's message. */
-async function applyFilter(which: "assets" | "project" | "tweakdb", pattern: string): Promise<void> {
-  filterPatterns[which] = pattern.trim();
-  const view: vscode.TreeView<unknown> = which === "assets" ? assetsView : which === "tweakdb" ? tweakView : projectView;
-  try {
-    if (which === "tweakdb") {
-      if (!bridge?.running) return;
-      if (pattern.trim() && pattern.trim().length < 2) {
-        view.message = "Give the filter at least two letters.";
-        return;
-      }
-      const r = await tweakTree.setFilter(pattern);
-      if (filterPatterns.tweakdb !== pattern.trim()) return; // a newer keystroke won
-      view.message = r
-        ? r.total === 0
-          ? `No record path has "${pattern.trim()}".`
-          : `Filter "${pattern.trim()}": ${r.total.toLocaleString()} record${r.total === 1 ? "" : "s"}${r.total > r.shown ? `, the first ${r.shown.toLocaleString()} shown` : ""}`
-        : undefined;
-    } else {
-      // Game Assets and Project keep their own header and context keys (filterAssets, filterProject).
-      await (which === "assets" ? assets.setFilter(pattern) : explorer.setFilter(pattern));
-      return;
-    }
-  } catch (e) {
-    view.message = `Filter failed: ${e instanceof Error ? e.message : String(e)}`;
-  }
-  void vscode.commands.executeCommand("setContext", which === "assets" ? "redcode.assetsFiltered" : which === "tweakdb" ? "redcode.tweakdbFiltered" : "redcode.projectFiltered", filterPatterns[which] !== "");
 }
 
 // ---- TweakDB --------------------------------------------------------------------------------

@@ -405,7 +405,7 @@
       },
       {
         "view": "redcode.lockeys",
-        "contents": "Find the text behind a LocKey, or the LocKey for a text: LocKey#123, a secondary key, or words of the text.\n[Search LocKeys](command:redcode.searchLocKeys)",
+        "contents": "Search for the text behind a LocKey, or the LocKey for a text: LocKey#123, a secondary key, or words of the text. The hits stay here, and Filter narrows them.\n[Search LocKeys](command:redcode.searchLocKeys)",
         "when": "redcode.gameLoaded"
       }
     ],
@@ -593,27 +593,49 @@
       },
       {
         "command": "redcode.filterTweakDB",
-        "title": "Filter TweakDB",
+        "title": "Filter...",
         "category": "REDcode",
         "icon": "$(filter)"
       },
       {
         "command": "redcode.clearTweakDBFilter",
-        "title": "Clear TweakDB Filter",
+        "title": "Clear the Filter",
         "category": "REDcode",
         "icon": "$(clear-all)"
       },
       {
         "command": "redcode.searchLocKeys",
-        "title": "Search LocKeys...",
+        "title": "Search...",
         "category": "REDcode",
         "icon": "$(search)"
       },
       {
         "command": "redcode.clearLocKeySearch",
-        "title": "Clear LocKey Search",
+        "title": "Clear the Search",
+        "category": "REDcode",
+        "icon": "$(close)"
+      },
+      {
+        "command": "redcode.filterLocKeys",
+        "title": "Filter...",
+        "category": "REDcode",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "redcode.clearLocKeysFilter",
+        "title": "Clear the Filter",
         "category": "REDcode",
         "icon": "$(clear-all)"
+      },
+      {
+        "command": "redcode.searchLocKeysFromPalette",
+        "title": "Search LocKeys...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.filterTweakDBFromPalette",
+        "title": "Filter TweakDB...",
+        "category": "REDcode"
       },
       {
         "command": "redcode.locKeyLanguage",
@@ -654,6 +676,18 @@
         "title": "Refresh",
         "category": "REDcode Library",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "redcode.library.filter",
+        "title": "Filter...",
+        "category": "REDcode Library",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "redcode.library.clearFilter",
+        "title": "Clear the Filter",
+        "category": "REDcode Library",
+        "icon": "$(clear-all)"
       },
       {
         "command": "redcode.library.setUp",
@@ -999,6 +1033,16 @@
           "group": "navigation@1"
         },
         {
+          "command": "redcode.library.filter",
+          "when": "view == redcode.library && redcode.hasLibrary",
+          "group": "navigation@2"
+        },
+        {
+          "command": "redcode.library.clearFilter",
+          "when": "view == redcode.library && redcode.libraryFiltered",
+          "group": "navigation@2"
+        },
+        {
           "command": "redcode.library.setUp",
           "when": "view == redcode.library && !redcode.hasLibrary"
         },
@@ -1108,19 +1152,29 @@
           "group": "navigation@1"
         },
         {
+          "command": "redcode.filterLocKeys",
+          "when": "view == redcode.lockeys && redcode.gameLoaded",
+          "group": "navigation@0"
+        },
+        {
+          "command": "redcode.clearLocKeysFilter",
+          "when": "view == redcode.lockeys && redcode.lockeysFiltered",
+          "group": "navigation@0"
+        },
+        {
           "command": "redcode.searchLocKeys",
           "when": "view == redcode.lockeys && redcode.gameLoaded",
+          "group": "navigation@1"
+        },
+        {
+          "command": "redcode.clearLocKeySearch",
+          "when": "view == redcode.lockeys && redcode.lockeysSearched",
           "group": "navigation@1"
         },
         {
           "command": "redcode.locKeyLanguage",
           "when": "view == redcode.lockeys && redcode.gameLoaded",
           "group": "navigation@2"
-        },
-        {
-          "command": "redcode.clearLocKeySearch",
-          "when": "view == redcode.lockeys",
-          "group": "navigation@3"
         },
         {
           "command": "redcode.keys.add",
@@ -1560,11 +1614,35 @@
         },
         {
           "command": "redcode.filterTweakDB",
-          "when": "redcode.gameLoaded"
+          "when": "focusedView == redcode.tweakdb && redcode.gameLoaded"
         },
         {
           "command": "redcode.clearTweakDBFilter",
-          "when": "redcode.tweakdbFiltered"
+          "when": "focusedView == redcode.tweakdb && redcode.tweakdbFiltered"
+        },
+        {
+          "command": "redcode.filterLocKeys",
+          "when": "focusedView == redcode.lockeys && redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.clearLocKeysFilter",
+          "when": "focusedView == redcode.lockeys && redcode.lockeysFiltered"
+        },
+        {
+          "command": "redcode.searchLocKeysFromPalette",
+          "when": "redcode.gameLoaded && focusedView != redcode.lockeys"
+        },
+        {
+          "command": "redcode.filterTweakDBFromPalette",
+          "when": "redcode.gameLoaded && focusedView != redcode.tweakdb"
+        },
+        {
+          "command": "redcode.library.filter",
+          "when": "focusedView == redcode.library && redcode.hasLibrary"
+        },
+        {
+          "command": "redcode.library.clearFilter",
+          "when": "focusedView == redcode.library && redcode.libraryFiltered"
         },
         {
           "command": "redcode.packAndPlay",
@@ -1592,7 +1670,7 @@
         },
         {
           "command": "redcode.searchLocKeys",
-          "when": "redcode.gameLoaded"
+          "when": "focusedView == redcode.lockeys && redcode.gameLoaded"
         },
         {
           "command": "redcode.locKeyLanguage",
@@ -1600,7 +1678,7 @@
         },
         {
           "command": "redcode.clearLocKeySearch",
-          "when": "false"
+          "when": "focusedView == redcode.lockeys && redcode.lockeysSearched"
         },
         {
           "command": "redcode.copyLocKey",

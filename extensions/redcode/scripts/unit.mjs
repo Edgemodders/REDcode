@@ -590,6 +590,55 @@ await check("open contract: flat values match as tweakdb.records gives them", ()
   assert.equal(opens.matchKey({ type: "Item", flat: "itemType", is: "X" }), opens.matchKey({ type: "item", flat: "itemType", is: "X" }));
 });
 
+// ---- Search and Filter in the side bar views (the owner's rule, 2026-12-20): src/viewSearchFilter.ts ----
+
+const { build: buildSf } = await import("esbuild");
+const sfOut = path.join(tmp, "viewSearchFilter.cjs");
+await buildSf({ entryPoints: [path.join(import.meta.dirname, "../src/viewSearchFilter.ts")], outfile: sfOut, bundle: true, platform: "node", format: "cjs", logLevel: "error" });
+const sf = require(sfOut);
+
+await check("filter: every typed word, any order, any case, each in any field", () => {
+  const f = sf.wordFilter("  Quadra   TYPE66 ");
+  assert.equal(f.text, "Quadra TYPE66");
+  assert.equal(f.test("Vehicle.v_sport1_quadra_type66"), true);
+  assert.equal(f.test("Vehicle.v_sport1_quadra_turbo"), false, "a word missing");
+  assert.equal(f.test("Vehicle.type66", "quadra"), true, "words split across fields");
+  assert.equal(f.test(undefined, null, ""), false);
+  assert.equal(sf.wordFilter("   "), undefined, "an empty input clears");
+});
+await check("filter: exactly what was typed, no loose matching; / and \\ are the same", () => {
+  const f = sf.wordFilter("jacket");
+  assert.equal(f.test("Items.Jacket_01"), true);
+  assert.equal(f.test("Items.Jackets"), true, "a part of a word is in it");
+  assert.equal(f.test("Items.Jakcet"), false, "no fuzzy match");
+  assert.equal(sf.wordFilter("props/chairs").test("props\\chairs\\stool.prop.asset"), true);
+});
+await check("header: search and filter, each on its own and both, joined with a dot", () => {
+  assert.equal(sf.viewHeader({}), undefined);
+  assert.equal(sf.viewHeader({ search: { words: "silverhand", found: 1234 } }), 'Search: "silverhand" (1,234 found)');
+  assert.equal(sf.viewHeader({ filter: "items jacket" }), 'Filter: "items jacket"');
+  assert.equal(sf.viewHeader({ search: { words: "silverhand", found: 3 }, filter: "LocKey#1" }), 'Search: "silverhand" (3 found) · Filter: "LocKey#1"');
+});
+await check("empty: says which of the two emptied the list", () => {
+  assert.equal(sf.emptyText({}), undefined);
+  assert.equal(sf.emptyText({ filter: "zzz" }), 'Nothing matches the filter "zzz".');
+  assert.equal(sf.emptyText({ search: { words: "zzz", found: 0 } }), 'The search for "zzz" found nothing.');
+  assert.equal(sf.emptyText({ search: { words: "zzz", found: 0 }, filter: "a" }), 'The search for "zzz" found nothing.', "the search emptied it first");
+  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40 }, filter: "zzz" }), 'The search for "johnny" found 40, and none matches the filter "zzz".');
+  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40, held: 40 }, filter: "zzz" }), 'The search for "johnny" found 40, and none matches the filter "zzz".', "every hit held");
+  assert.equal(
+    sf.emptyText({ search: { words: "johnny", found: 1234, held: 500 }, filter: "zzz" }),
+    'The search for "johnny" found 1,234, and none of the first 500 matches the filter "zzz".',
+    "a capped search says how many the filter tested",
+  );
+});
+await check("message: the header, the empty text when empty, then the view's own notes", () => {
+  assert.equal(sf.viewMessage({}), undefined);
+  assert.equal(sf.viewMessage({}, { notes: [undefined] }), undefined);
+  assert.equal(sf.viewMessage({ filter: "x" }, { empty: true }), 'Filter: "x" · Nothing matches the filter "x".');
+  assert.equal(sf.viewMessage({ filter: "jacket" }, { notes: ["the first 5,000 of 6,000 records shown", undefined] }), 'Filter: "jacket" · the first 5,000 of 6,000 records shown');
+});
+
 // ---- the animation view's clips (REDcode issue #21) ------------------------------------------
 
 const anims = require("../dist/animsGlb.js");

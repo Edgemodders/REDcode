@@ -6,6 +6,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { addItemToProject, listLibraryFolder, planAddToProject, projectLibraryState, readLibraryRoot, type AddToProjectPlan, type LibraryItem } from "./library";
+import { showViewInput } from "./viewInputBox";
+import { emptyText, viewMessage, wordFilter, type WordFilter } from "./viewSearchFilter";
 
 export type LibraryNode =
   | { kind: "folder"; dir: string }
@@ -46,19 +48,41 @@ const edgewaveInstalled = () => !!vscode.extensions.getExtension(EdgewaveId);
 export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private readonly changed = new vscode.EventEmitter<LibraryNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
+  view: vscode.TreeView<LibraryNode> | undefined;
+  /** The Filter: items and models whose path under the Library, name or main file has every typed word. */
+  private filter: WordFilter | undefined;
+  /** Whether a folder holds a match somewhere below, worked out once per filter and refresh. */
+  private holds = new Map<string, boolean>();
+  private root: string | undefined;
 
   refresh(): void {
+    this.holds.clear();
     this.changed.fire(undefined);
+  }
+
+  get filterText(): string | undefined {
+    return this.filter?.text;
+  }
+
+  /** Narrows the tree in place, keeping its folders; an empty text clears it. */
+  setFilter(text: string): void {
+    this.filter = wordFilter(text);
+    void vscode.commands.executeCommand("setContext", "redcode.libraryFiltered", !!this.filter);
+    if (this.view) this.view.message = viewMessage(this.filter ? { filter: this.filter.text } : {});
+    this.refresh();
   }
 
   getChildren(node?: LibraryNode): LibraryNode[] {
     if (!node) {
       const root = readLibraryRoot();
+      this.root = root;
       void vscode.commands.executeCommand("setContext", "redcode.hasLibrary", !!root);
       if (!root) return [];
       if (!fs.existsSync(root)) return [{ kind: "line", label: "The Library's folder is missing", description: root, icon: "warning" }];
       const nodes = this.listing(root);
-      return nodes.length ? nodes : [{ kind: "line", label: "Empty so far", description: "Add to Library puts items here", icon: "info" }];
+      if (nodes.length) return nodes;
+      if (this.filter) return [{ kind: "line", label: emptyText({ filter: this.filter.text }) ?? "", icon: "filter" }];
+      return [{ kind: "line", label: "Empty so far", description: "Add to Library puts items here", icon: "info" }];
     }
     if (node.kind === "folder") return this.listing(node.dir);
     if (node.kind === "item") return itemLines(node.item);
@@ -67,17 +91,42 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
 
   private listing(dir: string): LibraryNode[] {
     const l = listLibraryFolder(dir);
+    const f = this.filter;
     return [
-      ...l.folders.map((d): LibraryNode => ({ kind: "folder", dir: d })),
-      ...l.items.map((i): LibraryNode => ({ kind: "item", item: i })),
-      ...l.models.map((f): LibraryNode => ({ kind: "model", file: f })),
+      ...l.folders.filter((d) => !f || this.holdsMatch(d, 0)).map((d): LibraryNode => ({ kind: "folder", dir: d })),
+      ...l.items.filter((i) => !f || this.itemMatches(i)).map((i): LibraryNode => ({ kind: "item", item: i })),
+      ...l.models.filter((m) => !f || this.modelMatches(m)).map((m): LibraryNode => ({ kind: "model", file: m })),
     ];
+  }
+
+  /** A path under the Library's root, as the filter reads it. */
+  private relative(p: string): string {
+    return this.root ? path.relative(this.root, p) : p;
+  }
+
+  private itemMatches(i: LibraryItem): boolean {
+    return !!this.filter?.test(this.relative(i.dir), i.name, i.main);
+  }
+
+  private modelMatches(file: string): boolean {
+    return !!this.filter?.test(this.relative(file));
+  }
+
+  private holdsMatch(dir: string, depth: number): boolean {
+    const known = this.holds.get(dir);
+    if (known !== undefined) return known;
+    const l = listLibraryFolder(dir);
+    const found = l.items.some((i) => this.itemMatches(i)) || l.models.some((m) => this.modelMatches(m)) || (depth < 16 && l.folders.some((d) => this.holdsMatch(d, depth + 1)));
+    this.holds.set(dir, found);
+    return found;
   }
 
   getTreeItem(node: LibraryNode): vscode.TreeItem {
     switch (node.kind) {
       case "folder": {
-        const t = new vscode.TreeItem(path.basename(node.dir), vscode.TreeItemCollapsibleState.Collapsed);
+        // Filtered, the folders open, so the matches show; the id changes with the filter so they open again for a new one.
+        const t = new vscode.TreeItem(path.basename(node.dir), this.filter ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+        if (this.filter) t.id = `f:${this.filter.text}:${node.dir}`;
         t.iconPath = vscode.ThemeIcon.Folder;
         t.contextValue = "libfolder";
         t.tooltip = node.dir;
@@ -170,6 +219,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function registerLibraryView(context: vscode.ExtensionContext, host: LibraryHost, setUp: () => Promise<string | undefined>): LibraryTree {
   const tree = new LibraryTree();
   const view = vscode.window.createTreeView("redcode.library", { treeDataProvider: tree, showCollapseAll: true });
+  tree.view = view;
 
   const addToProject = async (node?: LibraryNode) => {
     if (node?.kind !== "item") return;
@@ -232,6 +282,17 @@ export function registerLibraryView(context: vscode.ExtensionContext, host: Libr
   context.subscriptions.push(
     view,
     vscode.commands.registerCommand("redcode.library.refresh", () => tree.refresh()),
+    vscode.commands.registerCommand("redcode.library.filter", () =>
+      showViewInput({
+        title: "Filter the Library",
+        placeholder: "Words of an item's name or path: jacket, props chair (empty clears the filter)",
+        prompt: "Items and models with every word in their name or path, in any order, any case; the folders stay. Enter or click away keeps the filter.",
+        value: tree.filterText ?? "",
+        delay: 150,
+        apply: (text) => tree.setFilter(text),
+      }),
+    ),
+    vscode.commands.registerCommand("redcode.library.clearFilter", () => tree.setFilter("")),
     vscode.commands.registerCommand(
       "redcode.library.setUp",
       wrap(async () => {

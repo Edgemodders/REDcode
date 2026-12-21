@@ -1,6 +1,7 @@
 // The TweakDB view (C5 V3): the game's TweakDB as shipped, read offline through REDbridge 0.8.0's
 // tweakdb.* methods. Record types with their counts, each opening to its records grouped by the
-// first part of the path; a filter that searches record paths; a hover on record paths in YAML and
+// first part of the path; a Filter on record paths (REDbridge's tweakdb.search, which matches exactly
+// that: every typed word in the path, any case); a hover on record paths in YAML and
 // .tweak files. The first TweakDB call loads it in the bridge, about 12 s, so the view says so.
 // See docs/design/view.md, V3.
 
@@ -9,6 +10,8 @@ import type { BridgeClient } from "./bridgeClient";
 import { flatIs, matchKey, readClaims, type TweakClaim, type TweakMatch } from "./opens";
 import { mainFlats, shortType, shortValue } from "./tweakYaml";
 import type { TweakRecordFull, TweakTypes } from "./types";
+import { showViewInput } from "./viewInputBox";
+import { viewMessage, wordFilter } from "./viewSearchFilter";
 
 export interface TweakRef {
   id: string;
@@ -186,25 +189,83 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     return this.filtered?.text;
   }
 
-  /** Narrows the tree to records whose path has every word of the text; an empty text clears it. */
-  async setFilter(text: string): Promise<{ shown: number; total: number } | undefined> {
-    const words = text.trim();
-    if (!words) {
-      this.filtered = undefined;
-      this.refresh();
-      return undefined;
+  /** The text last typed, so an answer for an older keystroke is dropped. */
+  private typed = "";
+  /** A note after the header: a filter too short to run, or one that failed. */
+  private note: string | undefined;
+
+  /** The Filter... button and Clear the Filter. */
+  commands(): vscode.Disposable[] {
+    return [
+      vscode.commands.registerCommand("redcode.filterTweakDB", () => this.filterInput()),
+      vscode.commands.registerCommand("redcode.clearTweakDBFilter", () => this.applyFilter("")),
+      // The palette's way in, named for the view since a bare "Filter..." there says nothing; it shows the view first.
+      vscode.commands.registerCommand("redcode.filterTweakDBFromPalette", async () => {
+        await vscode.commands.executeCommand("redcode.tweakdb.focus");
+        this.filterInput();
+      }),
+    ];
+  }
+
+  private filterInput(): void {
+    try {
+      this.db.bridge();
+    } catch {
+      void vscode.window.showWarningMessage('REDcode: the bridge is not running, so TweakDB cannot be filtered. Run "REDcode: Restart REDbridge".');
+      return;
     }
-    await this.loadWithProgress();
-    const r = await this.db.bridge().tweakSearch(words, undefined, FilterCap);
-    const byType = new Map<string, TweakRef[]>();
-    for (const item of r.items) {
-      const list = byType.get(item.type) ?? [];
-      list.push({ id: item.id, path: item.path, type: item.type });
-      byType.set(item.type, list);
+    showViewInput({
+      title: "Filter TweakDB",
+      placeholder: "Words of a record path: jacket, quadra type66, Items.Preset (empty clears the filter)",
+      prompt: "Record paths with every word, in any order, any case. The first filter loads TweakDB, about 12 s. Enter or click away keeps the filter.",
+      value: this.filtered?.text ?? "",
+      delay: 350,
+      apply: (text) => this.applyFilter(text),
+    });
+  }
+
+  /** Narrows the tree to records whose path has every typed word; an empty text clears it. */
+  async applyFilter(text: string): Promise<void> {
+    const f = wordFilter(text);
+    this.typed = f?.text ?? "";
+    this.note = undefined;
+    try {
+      if (!f) {
+        this.filtered = undefined;
+      } else if (f.text.replace(/\s/g, "").length < 2) {
+        this.note = "Give the filter at least two letters.";
+        this.showHeader();
+        return;
+      } else {
+        await this.loadWithProgress();
+        // tweakdb.search: every word in the record's path, any case (REDbridge's BridgeApi.TweakDB.cs), so a Filter as it is.
+        const r = await this.db.bridge().tweakSearch(f.text, undefined, FilterCap);
+        if (this.typed !== f.text) return; // a newer keystroke won
+        const byType = new Map<string, TweakRef[]>();
+        for (const item of r.items) {
+          const list = byType.get(item.type) ?? [];
+          list.push({ id: item.id, path: item.path, type: item.type });
+          byType.set(item.type, list);
+        }
+        this.filtered = { text: f.text, total: r.total, byType };
+      }
+    } catch (e) {
+      this.note = `Filter failed: ${e instanceof Error ? e.message : String(e)}`;
     }
-    this.filtered = { text: words, total: r.total, byType };
+    void vscode.commands.executeCommand("setContext", "redcode.tweakdbFiltered", !!this.filtered);
+    this.showHeader();
     this.refresh();
-    return { shown: r.items.length, total: r.total };
+  }
+
+  /** The header: the filter, what the cap left out, an empty list's reason. */
+  private showHeader(): void {
+    if (!this.view) return;
+    const f = this.filtered;
+    const shown = f ? [...f.byType.values()].reduce((n, l) => n + l.length, 0) : 0;
+    this.view.message = viewMessage(f ? { filter: f.text } : {}, {
+      empty: !!f && f.total === 0,
+      notes: [f && f.total > shown ? `the first ${shown.toLocaleString()} of ${f.total.toLocaleString()} records shown; add words to see the rest` : undefined, this.note],
+    });
   }
 
   /** The first load takes about 12 s in the bridge: show it in the view rather than look frozen. */
@@ -214,7 +275,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     try {
       return await vscode.window.withProgress({ location: { viewId: "redcode.tweakdb" }, title: "Loading TweakDB" }, () => this.db.allTypes());
     } finally {
-      if (this.view && !this.filtered) this.view.message = undefined;
+      this.showHeader();
     }
   }
 
@@ -311,7 +372,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
 
   private capped(records: TweakRef[]): TweakNode[] {
     const shown = records.slice(0, GroupCap).map((ref): TweakNode => ({ kind: "record", ref }));
-    if (records.length > GroupCap) shown.push({ kind: "note", text: `${(records.length - GroupCap).toLocaleString()} more: use the filter to find them` });
+    if (records.length > GroupCap) shown.push({ kind: "note", text: `${(records.length - GroupCap).toLocaleString()} more: ${this.filtered ? "add words to the filter" : "use the filter"} to see them` });
     return shown;
   }
 }
