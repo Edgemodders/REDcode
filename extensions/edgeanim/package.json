@@ -97,7 +97,8 @@
     "viewsWelcome": [
       {
         "view": "edgeanim.desk",
-        "contents": "What you are working on is kept here, outside any mod. Start one in Create above, or import a .glb.\n[Import a GLB...](command:edgeanim.importGlb)"
+        "contents": "What you are working on is kept here, outside any mod. Start one in Create above, or import a .glb.\n[Import a GLB...](command:edgeanim.importGlb)",
+        "when": "!edgeanim.desk.filterEmptied"
       },
       {
         "view": "edgeanim.project",
@@ -107,7 +108,7 @@
       {
         "view": "edgeanim.project",
         "contents": "No animations in this project yet. Add to Project on the Desk puts one here.",
-        "when": "edgeanim.hasProject"
+        "when": "edgeanim.hasProject && !edgeanim.project.filterEmptied"
       },
       {
         "view": "edgeanim.library",
@@ -617,15 +618,15 @@
         },
         {
           "command": "edgeanim.project.filterFromPalette",
-          "when": "edgeanim.hasProject"
+          "when": "true"
         },
         {
           "command": "edgeanim.library.filterFromPalette",
-          "when": "edgeanim.library == items"
+          "when": "true"
         },
         {
           "command": "edgeanim.game.filterFromPalette",
-          "when": "edgeanim.hasGame"
+          "when": "true"
         },
         {
           "command": "edgeanim.wiki.library",

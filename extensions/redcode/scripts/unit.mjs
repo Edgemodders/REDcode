@@ -665,6 +665,18 @@ await check("one helper: every REDcode view and EDGEanim take the header and the
   assert.doesNotMatch(src("src/treeFilter.ts"), /export function (viewHeader|emptyText)/, "no second header in treeFilter.ts");
   assert.doesNotMatch(src("src/gameSearch.ts"), /export function wordsInput/, "no second box in gameSearch.ts");
 });
+await check("the palette's Filter the Library... has its key before the view draws; a failed LocKeys search drops the older hits", () => {
+  const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const lib = src("src/libraryView.ts");
+  const reg = lib.slice(lib.indexOf("export function registerLibraryView"));
+  assert.match(reg.slice(0, reg.indexOf("const addToProject")), /markLibrary\(\);/, "registerLibraryView sets redcode.hasLibrary at activation");
+  assert.match(lib.slice(lib.indexOf("  refresh(): void {"), lib.indexOf("  get filterText")), /markLibrary\(\)/, "and at each refresh");
+  const loc = src("src/locView.ts");
+  const caught = loc.indexOf("} catch (e) {", loc.indexOf("async search("));
+  const failure = loc.slice(caught, loc.indexOf("this.showSummary();", caught));
+  assert.match(failure, /this\.results = undefined;/, "a failed search clears the earlier search's hits");
+  assert.match(loc, /words: f\.query, note: `failed: /, "and the header names the failed search's own words");
+});
 
 // ---- the animation view's clips (REDcode issue #21) ------------------------------------------
 

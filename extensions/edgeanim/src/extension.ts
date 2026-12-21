@@ -28,6 +28,12 @@ const setContext = (key: string, value: unknown) => void vscode.commands.execute
  */
 class Filter {
   words = "";
+  /**
+   * Whether the view has anything to filter: the project's needs a project, the Library a Library with animations,
+   * Animations the game's list. The palette's command is shown from anywhere (its when-clause cannot know before
+   * EDGEanim wakes), so when this is false it only shows the view, whose welcome says what is missing.
+   */
+  ready: () => boolean = () => true;
   constructor(
     readonly view: string,
     /** The box's title: "Filter the Desk". */
@@ -39,6 +45,7 @@ class Filter {
   /** Filter... in the view's title bar, and the palette's "Filter the Desk..." and the like: the view first, then the box. */
   async ask(): Promise<void> {
     await vscode.commands.executeCommand(`${this.view}.focus`);
+    if (!this.ready()) return;
     showViewInput({
       title: this.title,
       placeholder: `${this.hint}: ${this.example} (empty clears the filter)`,
@@ -79,6 +86,8 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
   private draw(): void {
     this.shown = rowsShown(this.rows, this.filter.words);
     if (this.view) this.view.message = this.filter.message(this.shown.length, this.rows.length);
+    // The view's "nothing here yet" welcome hides while the filter is what emptied it: the header says so.
+    setContext(`edgeanim.${this.where}.filterEmptied`, this.rows.length > 0 && this.shown.length === 0);
     this.changed.fire();
   }
   shows(r: ClipRow): boolean {
@@ -127,6 +136,9 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private shown: LibraryEntry[] = [];
   view: vscode.TreeView<LibraryNode> | undefined;
   readonly filter = new Filter("edgeanim.library", "Filter the Library", "Words of a name, its folder or who it is for", "wave woman", () => this.draw());
+  constructor() {
+    this.filter.ready = () => this.items.length > 0;
+  }
 
   refresh(): void {
     const root = readLibraryRoot();
@@ -266,6 +278,7 @@ export function activate(context: vscode.ExtensionContext): void {
   desk.view = deskView;
   project.view = projectView;
   library.view = libraryView;
+  project.filter.ready = () => !!projectDir();
 
   const read = (dir: string | undefined): ClipRow[] => {
     try {
@@ -441,6 +454,7 @@ export function activate(context: vscode.ExtensionContext): void {
     gameView.message = gameFilter.message(l?.length ?? 0, paths?.length ?? 0);
   };
   const gameFilter = new Filter("edgeanim.game", "Filter Animations", "Words of a path", "melee fists", showGame);
+  gameFilter.ready = () => !!paths;
   /** The list is still to be read, or to be read again for another game folder or REDbridge. */
   let wanted = true;
   /** Tries left close together, while REDbridge starts. After them it is asked now and then, while a view shows. */

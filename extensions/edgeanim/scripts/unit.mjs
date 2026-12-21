@@ -326,11 +326,17 @@ async function wholeExtension(home) {
     check(deskV.message === 'Filter: "GIV man"' && seen.context["edgeanim.desk.filtered"] === true && views["edgeanim.project"].message === undefined, `the Desk's filter, by name and who it is for, and the project's view untouched (${deskV.message})`);
     await filterWith("edgeanim.desk.filter", "woman");
     check(deskV.message === 'Filter: "woman" · Nothing matches the filter "woman".', `nobody on the Desk is for a woman (${deskV.message})`);
+    check(seen.context["edgeanim.desk.filterEmptied"] === true, "the filter emptied the Desk: its empty Desk welcome hides");
     await commands.get("edgeanim.desk.clearFilter")();
-    check(deskV.message === undefined && seen.context["edgeanim.desk.filtered"] === false, "Clear the Filter on the Desk");
+    check(deskV.message === undefined && seen.context["edgeanim.desk.filtered"] === false && seen.context["edgeanim.desk.filterEmptied"] === false, "Clear the Filter on the Desk, and its welcome may show again");
     await filterWith("edgeanim.desk.filterFromPalette", "giv");
     check(deskV.message === 'Filter: "giv"' && seen.boxTitle === "Filter the Desk", `the palette's Filter the Desk... is the same box (${deskV.message})`);
     await commands.get("edgeanim.desk.clearFilter")();
+    // No Library set up here: the palette's Filter the Library... shows the view, whose welcome says why, and no box.
+    seen.boxTitle = undefined;
+    const ranBefore = seen.ran.length;
+    await filterWith("edgeanim.library.filterFromPalette", "wave");
+    check(seen.ran.slice(ranBefore).includes("edgeanim.library.focus") && seen.boxTitle === undefined && !seen.context["edgeanim.library.filtered"], "with nothing to filter, the palette's command shows the view and opens no box");
   } finally {
     globalThis.setTimeout = wait;
     for (const s of context.subscriptions) s?.dispose?.();
@@ -510,8 +516,14 @@ try {
   check(filterViews.every((v) => palette(`${v}.filter`) === "false" && palette(`${v}.clearFilter`) === "false"), "Filter... and Clear the Filter are off the palette");
   const named = { "edgeanim.desk": "Filter the Desk...", "edgeanim.project": "Filter the Project...", "edgeanim.library": "Filter the Library...", "edgeanim.game": "Filter Animations..." };
   check(
-    filterViews.every((v) => titled(`${v}.filterFromPalette`)?.title === named[v] && titled(`${v}.filterFromPalette`).category === "EDGEanim" && palette(`${v}.filterFromPalette`) && palette(`${v}.filterFromPalette`) !== "false" && !/focusedView/.test(palette(`${v}.filterFromPalette`)) && p.activationEvents.includes(`onCommand:${v}.filterFromPalette`)),
-    "each view's named palette command, shown from anywhere, which wakes EDGEanim",
+    filterViews.every((v) => titled(`${v}.filterFromPalette`)?.title === named[v] && titled(`${v}.filterFromPalette`).category === "EDGEanim" && palette(`${v}.filterFromPalette`) === "true" && p.activationEvents.includes(`onCommand:${v}.filterFromPalette`)),
+    "each view's named palette command, shown from anywhere (no key EDGEanim sets only once awake), which wakes EDGEanim",
+  );
+  // A filter that empties the Desk or the project's list hides the "nothing here yet" welcome: the header says the filter did it.
+  const welcome = (v, starts) => p.contributes.viewsWelcome.find((w) => w.view === v && w.contents.startsWith(starts))?.when ?? "";
+  check(
+    welcome("edgeanim.desk", "What you are working on").includes("!edgeanim.desk.filterEmptied") && welcome("edgeanim.project", "No animations in this project").includes("!edgeanim.project.filterEmptied"),
+    "the empty Desk's and empty project's welcomes hide while a filter emptied the list",
   );
 
   await createPage();

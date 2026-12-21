@@ -69,8 +69,9 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
     return b;
   }
 
+  /** The words of the search the view stands for: the one with hits, or the one that failed. */
   get query(): string | undefined {
-    return this.results?.query;
+    return this.results?.query ?? this.failed?.query;
   }
 
   refresh(): void {
@@ -94,7 +95,9 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
       this.results = { query: q, total: r.total, items: r.items };
     } catch (e) {
       if (this.typed !== q) return;
-      this.failed = `the search failed: ${e instanceof Error ? e.message : String(e)}`;
+      // The hits of an earlier search go: the header names the search that failed, never an older one.
+      this.results = undefined;
+      this.failed = { query: q, why: e instanceof Error ? e.message : String(e) };
     }
     this.showSummary();
     this.refresh();
@@ -102,12 +105,13 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
 
   /** The words of the search last asked for, so an answer for an older one is dropped. */
   private typed = "";
-  /** Why the last search has no answer, for the header. */
-  private failed: string | undefined;
+  /** The last search, when it has no answer, and why: for the header, the box's words and a run again. */
+  private failed: { query: string; why: string } | undefined;
 
   /** Runs the search again, after a language change or a save of the project's onscreens. */
   async rerun(): Promise<void> {
-    if (this.results) await this.search(this.results.query);
+    const q = this.query;
+    if (q) await this.search(q);
   }
 
   /** The Filter... button and Clear the Filter, and the palette's ways in, named for the view. */
@@ -146,19 +150,21 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
   }
 
   private showSummary(): void {
-    void vscode.commands.executeCommand("setContext", "redcode.lockeysSearched", !!this.results);
+    void vscode.commands.executeCommand("setContext", "redcode.lockeysSearched", !!(this.results || this.failed));
     void vscode.commands.executeCommand("setContext", "redcode.lockeysFiltered", !!this.filter);
     if (!this.view) return;
     const r = this.results;
     this.view.description = locLanguage();
     this.view.message = viewMessage(this.state(), {
-      notes: [r && r.total > r.items.length ? `the first ${num(r.items.length)} shown; add words to the search to see the rest` : undefined, this.failed],
+      notes: [r && r.total > r.items.length ? `the first ${num(r.items.length)} shown; add words to the search to see the rest` : undefined],
     });
   }
 
   private state(): ViewState {
     const r = this.results;
-    return { ...(r ? { search: { words: r.query, found: r.total, held: r.items.length } } : {}), ...(this.filter ? { filter: { words: this.filter.text } } : {}) };
+    const f = this.failed;
+    const search = r ? { words: r.query, found: r.total, held: r.items.length } : f ? { words: f.query, note: `failed: ${f.why}` } : undefined;
+    return { ...(search ? { search } : {}), ...(this.filter ? { filter: { words: this.filter.text } } : {}) };
   }
 
   getTreeItem(node: LocNode): vscode.TreeItem {

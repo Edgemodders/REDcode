@@ -45,6 +45,12 @@ const KindWords: Record<string, string> = {
 const EdgewaveId = "edgemodders.edgewave";
 const edgewaveInstalled = () => !!vscode.extensions.getExtension(EdgewaveId);
 
+/**
+ * `redcode.hasLibrary`, which the welcome, the title bar and the palette's Filter the Library... go by. Set at
+ * activation and at each refresh too, not only when the view draws, so the palette has it before the side bar opens.
+ */
+const markLibrary = (root = readLibraryRoot()) => void vscode.commands.executeCommand("setContext", "redcode.hasLibrary", !!root);
+
 export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private readonly changed = new vscode.EventEmitter<LibraryNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
@@ -57,6 +63,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
 
   refresh(): void {
     this.holds.clear();
+    markLibrary();
     this.changed.fire(undefined);
   }
 
@@ -76,7 +83,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
     if (!node) {
       const root = readLibraryRoot();
       this.root = root;
-      void vscode.commands.executeCommand("setContext", "redcode.hasLibrary", !!root);
+      markLibrary(root);
       if (!root) return [];
       if (!fs.existsSync(root)) return [{ kind: "line", label: "The Library's folder is missing", description: root, icon: "warning" }];
       const nodes = this.listing(root);
@@ -220,6 +227,7 @@ export function registerLibraryView(context: vscode.ExtensionContext, host: Libr
   const tree = new LibraryTree();
   const view = vscode.window.createTreeView("redcode.library", { treeDataProvider: tree, showCollapseAll: true });
   tree.view = view;
+  markLibrary();
 
   const addToProject = async (node?: LibraryNode) => {
     if (node?.kind !== "item") return;
