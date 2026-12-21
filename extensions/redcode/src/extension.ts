@@ -294,7 +294,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.extractToProject", (args: ExtractToProjectArgs) => extractToProject(args)),
     vscode.tasks.registerTaskProvider("redcode", { provideTasks: () => provideTasks(), resolveTask: (task) => resolveTask(task) }),
     vscode.commands.registerCommand("redcode.refreshProject", () => detectProject()),
-    vscode.commands.registerCommand("redcode.refreshAssets", () => assets.refresh()),
+    vscode.commands.registerCommand("redcode.refreshAssets", () => assets.reload()),
     vscode.commands.registerCommand("redcode.filterAssets", () => filterAssets()),
     vscode.commands.registerCommand("redcode.clearAssetsFilter", () => assets.setFilter("")),
     vscode.commands.registerCommand("redcode.clearAssetsSearch", () => assets.setSearch("")),
@@ -2057,7 +2057,8 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
         bridgeTooltip = `${info.archives} archives from ${info.gameDir}\nREDbridge ${info.version}, WolvenKit ${info.wolvenKit}`;
         setGameLoaded(true);
         updateStatus();
-        assets.refresh();
+        // reload, not refresh: a filter or search that could not read while the bridge was down reads now.
+        assets.reload();
         oldSectors?.watch();
       } else {
         setGameLoaded(false);

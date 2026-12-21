@@ -22,7 +22,7 @@ export type AssetNode =
 /** The search's own rows: the Items and Files groups, an item, an item's body, and a note (loading, more, empty). */
 type HitRow =
   | { kind: "group"; which: "items" | "files"; label: string }
-  | { kind: "item"; item: ItemEntry; open: boolean }
+  | { kind: "item"; item: ItemEntry }
   | { kind: "body"; item: ItemEntry; body: Body }
   | { kind: "note"; id: string; label: string; icon: string; tooltip?: string };
 
@@ -56,6 +56,8 @@ interface FilterState {
   /** Over the whole game the filter needs two letters besides * and ?. */
   tooShort?: boolean;
   error?: string;
+  /** While the bridge reads the files, so a refresh does not ask twice. */
+  reading?: boolean;
 }
 
 interface SearchState {
@@ -80,8 +82,6 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
   readonly onDidChangeTreeData = this.changed.event;
   private filterState: FilterState | undefined;
   private searchState: SearchState | undefined;
-  /** Bumped by every new filter or search, so the meshes read for an older filter stop. */
-  private generation = 0;
   /** The view, for its header (TreeView.message). */
   view?: vscode.TreeView<AssetRow>;
 
@@ -94,6 +94,25 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
   refresh(): void {
     this.changed.fire(undefined);
     this.updateHeader();
+  }
+
+  /**
+   * Draws the view again, and reads again what the filter or the search could not read: the bridge was
+   * down or restarting, or the read failed. The Refresh button and a bridge that comes back call it.
+   */
+  reload(): void {
+    const s = this.searchState;
+    // With the bridge down, setSearch would clear the search: it waits for the bridge's own reload.
+    if (s && !s.tooShort && (s.error || s.itemsFailed) && this.getBridge()?.running) {
+      void this.setSearch(s.words.query);
+      return;
+    }
+    this.refresh();
+    const f = this.filterState;
+    if (!s && f && !f.files && !f.tooShort && !f.reading) {
+      f.error = undefined;
+      void this.readFilterFiles();
+    }
   }
 
   get filterPattern(): string {
@@ -123,28 +142,27 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
    */
   async setFilter(pattern: string): Promise<void> {
     const filter = compileFilter(pattern);
-    const mine = ++this.generation;
     this.filterState = filter && { filter };
     this.refresh();
-    if (!filter) return;
-    if (this.searchState) {
-      this.readMeshesForFilter(mine);
-      return;
-    }
-    await this.readFilterFiles();
+    // Over the hits the filter is local; over the whole game it reads the files once.
+    if (filter && !this.searchState) await this.readFilterFiles();
   }
 
-  /** The filter's files over the whole game, read from the bridge (the plain tree's filter). */
+  /**
+   * The filter's files over the whole game, read from the bridge (the plain tree's filter). With the bridge
+   * down it reads nothing, and reload() reads when the bridge is back.
+   */
   private async readFilterFiles(): Promise<void> {
     const state = this.filterState;
     const bridge = this.getBridge();
-    if (!state || !bridge?.running) return;
+    if (!state || state.reading || !bridge?.running) return;
     if (state.filter.seed.length < 2) {
       // Over 580,000 files, the search needs something to look for besides wildcards.
       state.tooShort = true;
       this.refresh();
       return;
     }
+    state.reading = true;
     try {
       const hits = await bridge.search(state.filter.seed, FileCap);
       if (this.filterState !== state) return; // a newer keystroke won
@@ -153,6 +171,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
       state.capped = hits.total > hits.items.length ? { looked: hits.items.length, total: hits.total } : undefined;
     } catch (e) {
       state.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      state.reading = false;
     }
     if (this.filterState === state) this.refresh();
   }
@@ -165,12 +185,11 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
    */
   async setSearch(query: string): Promise<void> {
     const words = searchWords(query);
-    const mine = ++this.generation;
     const bridge = this.getBridge();
     if (!words || !bridge?.running) {
       this.searchState = undefined;
       this.refresh();
-      // The filter goes back to narrowing the whole game, which it reads once.
+      // The filter goes back to narrowing the whole game, which it reads once (or reload() does, once the bridge is back).
       if (this.filterState && !this.filterState.files && !this.filterState.tooShort) await this.readFilterFiles();
       return;
     }
@@ -190,7 +209,6 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
           if (this.searchState !== state) return;
           this.takeItems(state, all);
           this.refresh();
-          this.readMeshesForFilter(this.generation);
         },
         (e) => {
           if (this.searchState !== state) return;
@@ -212,7 +230,6 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
       state.files = [];
     }
     this.refresh();
-    this.readMeshesForFilter(mine);
   }
 
   private takeItems(state: SearchState, all: ItemEntry[]): void {
@@ -221,24 +238,7 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
     state.items = hits.slice(0, MaxItems);
   }
 
-  /**
-   * With a filter on the hits, an item not matched by its name or id stays when one of its meshes' paths
-   * matches, so its meshes are read: one item at a time, as REDbridge answers one call at a time.
-   */
-  private readMeshesForFilter(mine: number): void {
-    const s = this.searchState;
-    const f = this.filterState?.filter;
-    if (!s?.items || !f) return;
-    const unknown = s.items.filter((i) => itemPasses(f, i) === undefined && !s.meshes.has(i.id));
-    void (async () => {
-      for (const item of unknown) {
-        if (mine !== this.generation || this.searchState !== s) return;
-        await this.readMeshes(s, item);
-      }
-    })();
-  }
-
-  /** Reads an item's meshes once (about half a second), kept with the search; the view is drawn again after. */
+  /** Reads an item's meshes once, when it is opened (about 1.75 s), kept with the search; the view is drawn again after. */
   private async readMeshes(s: SearchState, item: ItemEntry): Promise<void> {
     const bridge = this.getBridge();
     if (!bridge?.running || s.meshes.has(item.id)) return;
@@ -279,18 +279,24 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         if ((s.itemsFound ?? 0) > MaxItems) notes.push(`the first ${MaxItems} of ${count(s.itemsFound!, "item")} kept`);
         if (s.error) notes.push(`failed: ${s.error}`);
       }
-      out.search = { words: s.words.query, found: (s.files?.length ?? 0) + (s.itemsFound ?? 0), note: notes.join("; ") || undefined };
+      // A count only once both lists are read (or the item names failed): until then the brackets say what is still reading.
+      const read = !s.tooShort && !!s.files && (!!s.items || !!s.itemsFailed);
+      out.search = { words: s.words.query, found: read ? s.files!.length + (s.itemsFound ?? 0) : undefined, note: notes.join("; ") || undefined };
     }
     const f = this.filterState;
     if (f) {
       let note: string | undefined;
+      let within: string | undefined;
       if (!s) {
         if (f.tooShort) note = "give it at least two letters besides * and ?, such as *.mesh or osprey";
         else if (f.error) note = `failed: ${f.error}`;
         else if (!f.files) note = "reading the game's files";
-        else if (f.capped) note = `only the first ${f.capped.looked.toLocaleString()} of ${f.capped.total.toLocaleString()} paths with "${f.filter.seed}" looked through; type more letters in a row to see the rest`;
+        else if (f.capped) {
+          note = `only the first ${f.capped.looked.toLocaleString()} of ${f.capped.total.toLocaleString()} paths with "${f.filter.seed}" looked through; type more letters in a row to see the rest`;
+          within = `in the first ${f.capped.looked.toLocaleString()} paths with "${f.filter.seed}"`;
+        }
       }
-      out.filter = { words: f.filter.pattern, note };
+      out.filter = { words: f.filter.pattern, note, within };
     }
     return out;
   }
@@ -321,20 +327,10 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
     ];
   }
 
-  /** The hits under the filter: the files, the items, and how many items are not known yet (their meshes unread). */
-  private shownHits(s: SearchState): { files: GameFileInfo[]; items: ItemEntry[]; unknown: number } {
+  /** The hits under the filter: the files by path, the items by in-game name or TweakDB id. */
+  private shownHits(s: SearchState): { files: GameFileInfo[]; items: ItemEntry[] } {
     const f = this.filterState?.filter;
-    const files = (s.files ?? []).filter((x) => !f || f.test(x.name));
-    const items: ItemEntry[] = [];
-    let unknown = 0;
-    for (const item of s.items ?? []) {
-      const m = s.meshes.get(item.id);
-      const paths = m === undefined || m === "reading" ? undefined : "bodies" in m ? m.bodies.flatMap((b) => b.files.map((x) => x.file.name)) : [];
-      const pass = itemPasses(f, item, paths);
-      if (pass) items.push(item);
-      else if (pass === undefined) unknown++;
-    }
-    return { files, items, unknown };
+    return { files: (s.files ?? []).filter((x) => !f || f.test(x.name)), items: (s.items ?? []).filter((item) => itemPasses(f, item)) };
   }
 
   private hitsIndex?: { files: GameFileInfo[]; index: FileIndex };
@@ -347,11 +343,10 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
 
   private searchRoot(s: SearchState): AssetRow[] {
     if (s.tooShort) return [this.note("short", `Give the search at least ${SearchMin} letters.`)];
-    const { files, items, unknown } = this.shownHits(s);
+    const { files, items } = this.shownHits(s);
     const rows: AssetRow[] = [];
     if (!s.items && !s.itemsFailed) rows.push(this.note("loading-items", "Loading item names", "loading~spin", "The first time for a game version takes about 15 seconds. Files come when they are loaded."));
     if (items.length) rows.push({ kind: "group", which: "items", label: `Items (${items.length.toLocaleString()})` });
-    if (unknown) rows.push(this.note("reading-meshes", `Reading the meshes of ${count(unknown, "item")} for the filter`, "loading~spin"));
     if (!s.files) rows.push(this.note("loading-files", "Searching the game's files", "loading~spin"));
     else if (files.length) rows.push({ kind: "group", which: "files", label: `Files (${files.length.toLocaleString()})` });
     if (!rows.length) {
@@ -366,7 +361,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
     if (f.error) return [this.note("error", `The filter failed: ${f.error}`, "error")];
     if (!f.files) return [this.note("loading-files", "Searching the game's files", "loading~spin")];
     if (!f.files.length) {
-      const text = f.capped ? `The search stopped before it found a file matching "${f.filter.pattern}". Give it more letters in a row.` : emptyText(this.viewState())!;
+      // Capped: 'Nothing matches the filter "f" in the first 5,000 paths with "seed".', and how to see the rest.
+      const text = emptyText(this.viewState())! + (f.capped ? " Type more letters in a row." : "");
       return [this.note("empty", text)];
     }
     return this.indexed(f.index!, "", "filter");
@@ -377,10 +373,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
     const m = s.meshes.get(item.id);
     if (!m || m === "reading") return [this.note(`${item.id}:reading`, "Reading its meshes", "loading~spin")];
     if ("error" in m) return [this.note(`${item.id}:error`, "Its meshes could not be read", "error", m.error)];
-    const f = this.filterState?.filter;
-    // Matched by its name or id, an item shows every mesh; else only the meshes whose paths match.
-    const named = !f || itemPasses(f, item) === true;
-    const shown = m.bodies.map((b) => ({ body: b.body, files: b.files.filter((x) => named || f!.test(x.file.name)) })).filter((b) => b.files.length);
+    // An item the filter keeps (by its name or id) shows every mesh it wears.
+    const shown = m.bodies.filter((b) => b.files.length);
     if (!shown.length) return [this.note(`${item.id}:none`, "No meshes found for this item", "info", m.warnings.join("; ") || undefined)];
     const fileRows = (b: (typeof shown)[number]) =>
       b.files.map((x): AssetNode => ({ kind: "file", file: x.file, scope: `item:${item.id}:${b.body}`, detail: `${BodyNames[b.body]}, appearance ${x.appearances.join(", ")}` }));
@@ -409,7 +403,7 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
       }
       case "item": {
         const it = node.item;
-        const item = new vscode.TreeItem(it.name ?? it.id, node.open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+        const item = new vscode.TreeItem(it.name ?? it.id, vscode.TreeItemCollapsibleState.Collapsed);
         item.id = `${base}item:${it.id}`;
         item.description = [it.name ? it.id : "", it.slot].filter(Boolean).join("  ");
         item.tooltip = `${it.name ? `${it.name}\n` : ""}${it.id}${it.slot ? `\nSlot: ${it.slot}` : ""}\nOpen it to see the meshes it wears.`;
@@ -472,9 +466,7 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
       if (node.kind === "group") {
         const hits = this.shownHits(s);
         if (node.which === "files") return this.indexed(this.hitIndex(hits.files), "", "files");
-        // An item kept by one of its meshes' paths starts open, to show which.
-        const f = this.filterState?.filter;
-        return hits.items.map((item): HitRow => ({ kind: "item", item, open: !!f && itemPasses(f, item) !== true }));
+        return hits.items.map((item): HitRow => ({ kind: "item", item }));
       }
       if (node.kind === "item") return this.itemChildren(s, node.item);
       if (node.kind === "body") return this.itemChildren(s, node.item, node.body);

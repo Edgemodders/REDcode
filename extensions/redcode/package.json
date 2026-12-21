@@ -1512,23 +1512,23 @@
         },
         {
           "command": "redcode.clearAssetsFilter",
-          "when": "redcode.assetsFiltered && focusedView == redcode.assets"
+          "when": "redcode.assetsFiltered && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
         },
         {
           "command": "redcode.clearAssetsSearch",
-          "when": "redcode.assetsSearched && focusedView == redcode.assets"
+          "when": "redcode.assetsSearched && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
         },
         {
           "command": "redcode.clearProjectFilter",
-          "when": "redcode.projectFiltered && focusedView == redcode.project"
+          "when": "redcode.projectFiltered && (focusedView == redcode.project || !focusedView && view.redcode.project.visible)"
         },
         {
           "command": "redcode.filterProject",
-          "when": "redcode.projectOpen && focusedView == redcode.project"
+          "when": "redcode.projectOpen && (focusedView == redcode.project || !focusedView && view.redcode.project.visible)"
         },
         {
           "command": "redcode.filterAssets",
-          "when": "redcode.gameLoaded && focusedView == redcode.assets"
+          "when": "redcode.gameLoaded && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
         },
         {
           "command": "redcode.searchGameFiles",

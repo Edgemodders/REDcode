@@ -1,6 +1,6 @@
 // The Game Assets view's search hits and filtered files, as plain data: the words a search takes, the
-// folder tree of a list of files, and whether an item hit passes the filter. No VS Code imports, so
-// scripts/unit.mjs reaches it (dist/assetHits.js).
+// folder tree of a list of files, and whether an item hit passes the filter by its name or id. No VS
+// Code imports, so scripts/unit.mjs reaches it (dist/assetHits.js).
 
 import type { ItemEntry } from "./itemSearch";
 import type { TreeFilter } from "./treeFilter";
@@ -76,18 +76,12 @@ export function folderChildren(index: FileIndex, folderPath: string): { folders:
   return { folders, files: [...here.files].sort((a, b) => a.name.localeCompare(b.name)) };
 }
 
-/** Whether an item passes the filter by its in-game name or TweakDB id. */
-export function itemNamed(filter: TreeFilter, item: ItemEntry): boolean {
+/**
+ * Whether an item hit stays under the filter: by its in-game name or TweakDB id, the item's own name. Its
+ * meshes' paths do not count: reading them for every hit would keep REDbridge busy for half a minute.
+ */
+export function itemPasses(filter: TreeFilter | undefined, item: ItemEntry): boolean {
+  if (!filter) return true;
   const name = item.name ?? "";
   return [name, item.id, `${name} ${item.id}`].some((s) => s && filter.test(s));
-}
-
-/**
- * Whether an item hit stays under the filter: by its name or id, else by one of its meshes' paths.
- * Undefined when that is not known yet, because its meshes are not read.
- */
-export function itemPasses(filter: TreeFilter | undefined, item: ItemEntry, meshPaths?: readonly string[]): boolean | undefined {
-  if (!filter || itemNamed(filter, item)) return true;
-  if (!meshPaths) return undefined;
-  return meshPaths.some((p) => filter.test(p));
 }
