@@ -4055,6 +4055,7 @@ Two of the owner's asks for every EDGE tool, passed on by EDGEweb on 2026-12-19 
 | Run | Result |
 |---|---|
 | 2026-12-20, EDGEweb's session by script (4d38726 in a scratch copy, on EDGEkit) | **CA-1 to CA-3 and CA-5 as expected**; CA-5's Look the owner's, CA-4 not run (it changes the owner's Claude Code settings). In an editor other than VS Code the line and the entry also name REDbridge and the game folder, as they should |
+| 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **CA-5's Look passes** ("Yes": REDcode's buttons answer as EDGEfx's do). CA-4 not run: it changes the owner's own Claude Code settings. With that the test passes |
 
 ## The big man and the camera in a pair (PM4)
 
@@ -4077,6 +4078,7 @@ For [bodies](design/pair-mode.html#bodies-as-built-2026-12-18) and [the Action C
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **B-1 to B-3 as expected, and B-4 as far as Make for Game** ("for a woman and a big man"); B-1's Look the owner's. Open: Pack and Install, and B-5 to B-7 in the game |
 | 2026-12-20, the owner, on the dev PC (19d72c1) | **B-1 to B-4 pass. B-5 fails:** the view went somewhere dark and came back, and the woman in front of V loaded her textures again. Measured in the running game: the camera went to the world's origin, under the city, as the game takes its place as the world's and the script gave it V's own; and its field of view was turned into the one across, which the game does not use. Both put right the same day, with a finer clock (in a long save it moved 32 times a second) and a later removal of the camera's object. Two readers followed the new script from the owner's own keys: within 0.22 cm and 0.18 degrees of the Action view. Retest: B-4 again with the new build, then B-5 to B-7 |
 | 2026-12-20, the owner, on the dev PC (2f666f9) | **B-4 to B-7 pass** ("B-5 to B-7 all worked"): the camera beside V and smooth, with the woman and with the big man; the game read his build as ManBig. With that the test passes |
+| 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **B-1's Look passes** ("Yes": he stands and holds as a big man would). With that every step has passed |
 
 ## Heads and marks in a pair (PM4)
 
@@ -4095,6 +4097,7 @@ For [the pair mode](design/pair-mode.html#marks-as-built-2026-12-18): heads on t
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **M-1 and M-2 as expected**, M-1's Look the owner's. Fixed after it: the names of marks close together were drawn over each other. An empty name box adds a mark named hit, as its grey text says, and Enter adds too. Open: M-3 and M-4, in the game |
 | 2026-12-20, the owner, on the dev PC (ade3302) | **M-1 to M-4 pass** ("RC48 all works now"). On the first try the game stopped with a graphics driver error (nvlddmkm 153, "Gpu Crash for unknown reasons"), two seconds after an Alt+Tab; the second try ran through, and the same error is in Windows' log on two earlier days |
+| 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **M-1's Look passes** in EDGEweb's picture too ("Yes": about as close as in the game) |
 
 ## EDGEanim's own extension (E1)
 
@@ -4121,6 +4124,7 @@ For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **E1-2 to E1-9 as expected**, E1-2's Look the owner's; E1-10 not run, it spends credit. Fixed after it: Remove on a drive with no Recycle Bin failed (it now asks whether to delete for good), and the Clip tab said a figure from scratch was made with Uthana |
 | 2026-12-20, EDGEweb's recheck of Remove with no Recycle Bin (4d38726) | It asks whether to delete for good, and Cancel keeps the animation. Fixed after it: Cancel also left its tab closed (it opens again now), and Create was too short for its New button in a small window (it starts taller) |
 | 2026-12-20, the owner, on the laptop (main, by F5) | **E1-2 passes** ("Sitting 1 worked"). E1-10, optional, not reported. With that the test passes |
+| 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **E1-2's Look passes** in EDGEweb's picture too ("Yes": a figure ready to be posed) |
 
 ## Make for Game and Hold Together (PM2, PM3)
 
@@ -4169,6 +4173,7 @@ For [the pair mode](design/pair-mode.html#pm1-as-built-2026-12-18): a second per
 | Run | Result |
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **PM-1 to PM-8 as expected**, PM-2's Look the owner's. PM-4: the second tab's picture is larger, as its 3D view is taller there (the toolbar fits on one line); the camera is the same: everyone is 1.106 times larger, the two views' heights are 312 and 345 pixels. PM-6: the line "changes not applied yet" stays after a reload, as the changes do |
+| 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **PM-2's Look is not met** in that picture: "One hand is above the other by what looks like 6-8 inches." Ahead and Side only move the man over the floor, so they cannot close a gap in height: the two clips were made apart, and their hands meet at different heights. Hold Together (PM3) is what joins them; not yet looked into whether the clips themselves should meet. Everything else in PM1 passed |
 
 ## A list of pairs of our own (P6)
 
