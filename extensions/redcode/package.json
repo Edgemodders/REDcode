@@ -469,7 +469,7 @@
       },
       {
         "command": "redcode.newProject",
-        "title": "New Project",
+        "title": "New Project...",
         "category": "REDcode",
         "icon": "$(new-folder)"
       },
