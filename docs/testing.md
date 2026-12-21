@@ -4016,6 +4016,7 @@ For [the Action Camera](design/animation-timeline.html#the-action-camera-the-own
 |---|---|
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **AC-1 to AC-6 as expected**, AC-3's Look the owner's. AC-5's "negative Y, Z about 1.5" came out only from a view behind V, as it should: its two views were in front and low. Fixed after it: with the view in V's eyes, the Action Camera showed the inside of V's own head (V has a head since PM4; seen in its pictures), and two lines still said Shot |
 | 2026-12-20, EDGEweb's recheck of AC-3 (4d38726) | **The inside of V's head is gone.** In V's eyes the picture is plain black in this clip: V is alone and nothing is in front of her. The view now says "V's own view" at those moments. Judge the Look on two people, in The big man and the camera, B-3 |
+| 2026-12-20, the owner, on the dev PC (19d72c1, RC49) | **AC-3 passes on two people**, as the recheck asked: B-3 of The big man and the camera, the same glides out of V's eyes and back, passed with B-1 to B-4. With that the test passes |
 
 ## Hands held on another body (P7)
 
