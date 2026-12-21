@@ -24,6 +24,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 **Fixed**
 
 - Refresh, or REDbridge coming back, reads again a filter or a search that could not read while REDbridge was down.
+- A folder you opened in Game Assets, TweakDB or the Library is open again after **Clear the Filter** or **Clear the Search**, where it came back shut; the folders a filter opened by itself go back to how you had them.
 
 ## 0.10.20 (2026-12-20)
 

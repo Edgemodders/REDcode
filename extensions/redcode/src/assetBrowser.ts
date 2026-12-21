@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { folderChildren, indexFiles, itemPasses, searchWords, type FileIndex, type SearchWords } from "./assetHits";
 import type { BridgeClient } from "./bridgeClient";
 import { meshesByBody, type ItemEntry, type ItemIndex } from "./itemSearch";
+import { OpenRows } from "./openRows";
 import { isGameTexture } from "./textureViewer";
 import { compileFilter, type TreeFilter } from "./treeFilter";
 import { count, emptyText, num, viewHeader, type ViewState } from "./viewSearchFilter";
@@ -84,6 +85,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
   private searchState: SearchState | undefined;
   /** The view, for its header (TreeView.message). */
   view?: vscode.TreeView<AssetRow>;
+  /** The plain tree's open folders, so one a filter or a search hid comes back open after Clear (VS Code forgets it). */
+  private readonly opened = new OpenRows();
 
   constructor(
     private readonly getBridge: () => BridgeClient | undefined,
@@ -94,6 +97,11 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
   refresh(): void {
     this.changed.fire(undefined);
     this.updateHeader();
+  }
+
+  /** Follows the modder opening and closing the plain tree's folders; the filtered tree's and the hits' are not kept. */
+  followOpen(view: vscode.TreeView<AssetRow>): vscode.Disposable {
+    return this.opened.follow(view, (row) => (row.kind === "folder" && !row.scope ? row.path.toLowerCase() : undefined));
   }
 
   /**
@@ -419,7 +427,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         return item;
       }
       case "folder": {
-        const open = this.openFolders();
+        // The plain tree's as the modder left them; the filtered tree's and the hits' open when they are few.
+        const open = node.scope ? this.openFolders() : this.opened.isOpen(node.path.toLowerCase());
         const item = new vscode.TreeItem(node.name, open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
         // Filtered, searched and plain folders differ in their children, so their ids must too.
         item.id = `${node.scope ? `${base}${node.scope}:` : ""}${node.path.toLowerCase()}`;

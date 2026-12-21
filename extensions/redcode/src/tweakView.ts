@@ -8,6 +8,7 @@
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { flatIs, matchKey, readClaims, type TweakClaim, type TweakMatch } from "./opens";
+import { OpenRows } from "./openRows";
 import { mainFlats, shortType, shortValue } from "./tweakYaml";
 import type { TweakRecordFull, TweakTypes } from "./types";
 import { showViewInput } from "./viewInputBox";
@@ -175,6 +176,8 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
   readonly onDidChangeTreeData = this.changed.event;
   private filtered: { text: string; total: number; byType: Map<string, TweakRef[]> } | undefined;
   view: vscode.TreeView<TweakNode> | undefined;
+  /** The whole tree's open types and groups, so one the filter hid comes back open after Clear the Filter (VS Code forgets it). */
+  private readonly opened = new OpenRows();
 
   constructor(
     private readonly db: TweakDb,
@@ -183,6 +186,16 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
 
   refresh(): void {
     this.changed.fire(undefined);
+  }
+
+  /** Follows the modder opening and closing types and groups in the whole tree; the filtered tree's types are not kept. */
+  followOpen(view: vscode.TreeView<TweakNode>): vscode.Disposable {
+    return this.opened.follow(view, (node) => (node.kind === "type" && !node.records ? `type:${node.type}` : node.kind === "group" ? `group:${node.type}:${node.prefix}` : undefined));
+  }
+
+  /** A whole tree's type or group as the modder left it. */
+  private state(key: string): vscode.TreeItemCollapsibleState {
+    return this.opened.isOpen(key) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
   }
 
   get filter(): string | undefined {
@@ -282,7 +295,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
   getTreeItem(node: TweakNode): vscode.TreeItem {
     switch (node.kind) {
       case "type": {
-        const item = new vscode.TreeItem(shortType(node.type), this.filtered ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+        const item = new vscode.TreeItem(shortType(node.type), node.records ? vscode.TreeItemCollapsibleState.Expanded : this.state(`type:${node.type}`));
         item.id = `${this.filtered ? `f:${this.filtered.text}:` : ""}type:${node.type}`;
         item.description = num(node.count);
         item.tooltip = `${node.type}\n${num(node.count)} records`;
@@ -291,7 +304,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
         return item;
       }
       case "group": {
-        const item = new vscode.TreeItem(node.prefix, vscode.TreeItemCollapsibleState.Collapsed);
+        const item = new vscode.TreeItem(node.prefix, this.state(`group:${node.type}:${node.prefix}`));
         item.id = `group:${node.type}:${node.prefix}`;
         item.description = num(node.records.length);
         item.iconPath = new vscode.ThemeIcon("folder", new vscode.ThemeColor("redcode.folder"));

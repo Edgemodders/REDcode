@@ -665,6 +665,54 @@ await check("one helper: every REDcode view and EDGEanim take the header and the
   assert.doesNotMatch(src("src/treeFilter.ts"), /export function (viewHeader|emptyText)/, "no second header in treeFilter.ts");
   assert.doesNotMatch(src("src/gameSearch.ts"), /export function wordsInput/, "no second box in gameSearch.ts");
 });
+// ---- open folders across a Filter or a Search (src/openRows.ts; EDGEfx's efccda6): VS Code forgets a row once it is gone ----
+
+const orOut = path.join(tmp, "openRows.cjs");
+await buildSf({ entryPoints: [path.join(import.meta.dirname, "../src/openRows.ts")], outfile: orOut, bundle: true, platform: "node", format: "cjs", logLevel: "error" });
+const { OpenRows } = require(orOut);
+
+await check("open rows: a folder the modder opened is open again after a filter hid it; the filter's own rows are not kept", () => {
+  // A view's events, as vscode.TreeView sends them: the folder is the row's element, a key per row from the view.
+  const fire = { expand: [], collapse: [] };
+  const view = {
+    onDidExpandElement: (fn) => (fire.expand.push(fn), { dispose: () => fire.expand.splice(fire.expand.indexOf(fn), 1) }),
+    onDidCollapseElement: (fn) => (fire.collapse.push(fn), { dispose: () => fire.collapse.splice(fire.collapse.indexOf(fn), 1) }),
+  };
+  const rows = new OpenRows();
+  const sub = rows.follow(view, (row) => (row.filtered ? undefined : row.path));
+  const open = (row) => fire.expand.forEach((fn) => fn({ element: row }));
+  const shut = (row) => fire.collapse.forEach((fn) => fn({ element: row }));
+  assert.equal(rows.isOpen("base\\characters"), false, "folders start shut");
+  open({ path: "base\\characters" });
+  open({ path: "base\\characters\\garment" });
+  // The filter's tree: its rows (another id) open and shut by themselves or by the modder, and are not kept.
+  shut({ path: "base\\characters", filtered: true });
+  open({ path: "ep1", filtered: true });
+  assert.equal(rows.isOpen("base\\characters"), true, "open again after Clear the Filter");
+  assert.equal(rows.isOpen("base\\characters\\garment"), true, "and the folder inside it");
+  assert.equal(rows.isOpen("ep1"), false, "a folder only the filter opened goes back to what the modder had");
+  shut({ path: "base\\characters" });
+  assert.equal(rows.isOpen("base\\characters"), false, "one the modder shut comes back shut");
+  assert.equal(rows.isOpen("base\\characters\\garment"), true, "and the one inside keeps its own state, as VS Code keeps it");
+  sub.dispose();
+  assert.equal(fire.expand.length + fire.collapse.length, 0, "dispose stops following");
+  const openFirst = new OpenRows(true);
+  assert.equal(openFirst.isOpen("anims"), true, "a view whose folders start open (EDGEanim's Desk and Library)");
+  openFirst.note("anims", false);
+  openFirst.note(undefined, false);
+  assert.equal(openFirst.isOpen("anims"), false, "keeps the ones the modder shut");
+  openFirst.note("anims", true);
+  assert.equal(openFirst.isOpen("anims"), true);
+});
+await check("open rows: every view with folders and a Filter or Search follows the modder's open folders", () => {
+  const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  for (const f of ["src/assetBrowser.ts", "src/tweakView.ts", "src/libraryView.ts"]) assert.match(src(f), /openRows"/, `${f} uses openRows.ts`);
+  const ext = src("src/extension.ts");
+  assert.match(ext, /assets\.followOpen\(assetsView\)/, "Game Assets follows its view");
+  assert.match(ext, /tweakTree\.followOpen\(tweakTree\.view\)/, "TweakDB follows its view");
+  assert.match(src("src/libraryView.ts"), /tree\.followOpen\(view\)/, "the Library follows its view");
+  assert.match(ext, /projectView\.onDidExpandElement\(\(e\) => explorer\.remember/, "the Project view keeps its own, across restarts too");
+});
 await check("the palette's Filter the Library... has its key before the view draws; a failed LocKeys search drops the older hits", () => {
   const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   const lib = src("src/libraryView.ts");

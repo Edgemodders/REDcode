@@ -214,6 +214,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     gameFs.register(),
     vscode.commands.registerCommand("redcode.openAssetInEditor", (node: AssetNode) => openAssetInEditor(node)),
     (assetsView = assets.view = vscode.window.createTreeView("redcode.assets", { treeDataProvider: assets, showCollapseAll: true })),
+    assets.followOpen(assetsView),
     (projectView = explorer.view = vscode.window.createTreeView("redcode.project", { treeDataProvider: explorer, showCollapseAll: true })),
     // The folders left open come back open after a reload (VS Code keeps no tree state for an extension's view).
     projectView.onDidExpandElement((e) => explorer.remember(e.element, true)),
@@ -225,6 +226,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState, partActions)).register(),
     new AudioPlayer(context.extensionUri, path.join(storage.fsPath, "cache", "audio"), () => bridge, log, () => (project ? replaceSoundWithWav : undefined), () => lipSync, (file) => (project ? gamePathOf(project, file) : undefined)).register(),
     (tweakTree.view = vscode.window.createTreeView("redcode.tweakdb", { treeDataProvider: tweakTree, showCollapseAll: true })),
+    tweakTree.followOpen(tweakTree.view),
     vscode.languages.registerHoverProvider([{ language: "yaml" }, { language: "tweak" }], new TweakHover(tweakDb)),
     vscode.commands.registerCommand("redcode.openTweakRecord", (arg?: string | TweakNode) => openTweakRecord(arg)),
     vscode.commands.registerCommand("redcode.openTweakRecordIn", (arg?: string | TweakNode) => openTweakRecordIn(arg)),
