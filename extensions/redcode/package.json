@@ -578,7 +578,7 @@
         "command": "redcode.openTweakRecord",
         "title": "Open TweakDB Record...",
         "category": "REDcode",
-        "icon": "$(search)"
+        "icon": "$(go-to-file)"
       },
       {
         "command": "redcode.openTweakRecordIn",
@@ -1114,8 +1114,13 @@
         },
         {
           "command": "redcode.newProject",
-          "when": "view == redcode.project",
+          "when": "view == redcode.project && !redcode.projectOpen",
           "group": "navigation@1"
+        },
+        {
+          "command": "redcode.newProject",
+          "when": "view == redcode.project && redcode.projectOpen",
+          "group": "2_project@0"
         },
         {
           "command": "redcode.refreshProject",
@@ -1676,8 +1681,7 @@
           "when": "redcode.gameLoaded"
         },
         {
-          "command": "redcode.library.filterFromPalette",
-          "when": "redcode.hasLibrary"
+          "command": "redcode.library.filterFromPalette"
         },
         {
           "command": "redcode.browseSounds",

@@ -88,7 +88,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
       if (!fs.existsSync(root)) return [{ kind: "line", label: "The Library's folder is missing", description: root, icon: "warning" }];
       const nodes = this.listing(root);
       if (nodes.length) return nodes;
-      if (this.filter) return [{ kind: "line", label: emptyText({ filter: { words: this.filter.text } }) ?? "", icon: "filter" }];
+      if (this.filter) return [{ kind: "line", label: emptyText({ filter: { words: this.filter.text } }) ?? "", icon: "info" }];
       return [{ kind: "line", label: "Empty so far", description: "Add to Library puts items here", icon: "info" }];
     }
     if (node.kind === "folder") return this.listing(node.dir);
@@ -289,6 +289,8 @@ export function registerLibraryView(context: vscode.ExtensionContext, host: Libr
 
   const filterInput = async () => {
     await vscode.commands.executeCommand("redcode.library.focus");
+    // With no Library set up there is nothing to filter: the view's own Set Up the Library... says what to do.
+    if (!readLibraryRoot()) return;
     showViewInput({
       title: "Filter the Library",
       placeholder: "Words of an item's name or path: jacket, props chair (empty clears the filter)",

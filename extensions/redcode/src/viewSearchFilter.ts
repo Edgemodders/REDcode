@@ -75,8 +75,8 @@ export function emptyText(s: ViewState): string | undefined {
     if (found === undefined) return undefined;
     if (found === 0) return `The search for "${words}" found nothing.`;
     if (!s.filter) return undefined;
-    if (held !== undefined && held < found) return `The search for "${words}" found ${num(found)}, and none of the first ${num(held)} matches the filter "${s.filter.words}".`;
-    return `The search for "${words}" found ${num(found)}, and none matches the filter "${s.filter.words}".`;
+    if (held !== undefined && held < found) return `Nothing matches the filter "${s.filter.words}" in the first ${num(held)} of the ${num(found)} the search for "${words}" found.`;
+    return `Nothing matches the filter "${s.filter.words}" among the ${num(found)} the search for "${words}" found.`;
   }
   if (s.filter) return `Nothing matches the filter "${s.filter.words}"${s.filter.within ? ` ${s.filter.within}` : ""}.`;
   return undefined;

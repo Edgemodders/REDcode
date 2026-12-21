@@ -636,11 +636,11 @@ await check("empty: says which of the two emptied the list", () => {
   assert.equal(sf.emptyText({ search: { words: "zzz", found: 0 } }), 'The search for "zzz" found nothing.');
   assert.equal(sf.emptyText({ search: { words: "zzz", found: 0 }, filter: { words: "a" } }), 'The search for "zzz" found nothing.', "the search emptied it first");
   assert.equal(sf.emptyText({ search: { words: "johnny", found: 40 } }), undefined, "hits and no filter: not empty");
-  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40 }, filter: { words: "zzz" } }), 'The search for "johnny" found 40, and none matches the filter "zzz".');
-  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40, held: 40 }, filter: { words: "zzz" } }), 'The search for "johnny" found 40, and none matches the filter "zzz".', "every hit held");
+  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40 }, filter: { words: "zzz" } }), 'Nothing matches the filter "zzz" among the 40 the search for "johnny" found.');
+  assert.equal(sf.emptyText({ search: { words: "johnny", found: 40, held: 40 }, filter: { words: "zzz" } }), 'Nothing matches the filter "zzz" among the 40 the search for "johnny" found.', "every hit held");
   assert.equal(
     sf.emptyText({ search: { words: "johnny", found: 1234, held: 500 }, filter: { words: "zzz" } }),
-    'The search for "johnny" found 1,234, and none of the first 500 matches the filter "zzz".',
+    'Nothing matches the filter "zzz" in the first 500 of the 1,234 the search for "johnny" found.',
     "a capped search says how many the filter tested",
   );
   assert.equal(sf.emptyText({ search: { words: "jacket" }, filter: { words: "zzz" } }), undefined, "nothing to say while the search reads");
@@ -2847,7 +2847,8 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
   const code = ["extension.ts", "locView.ts", "libraryView.ts", "tweakView.ts"].map((f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
   for (const [id, title] of Object.entries(named)) {
     assert.equal(cmd(id)?.title, title, id);
-    assert.ok(palette(id) && palette(id) !== "false" && !/focusedView/.test(palette(id)), `${id} shows from anywhere (${palette(id)})`);
+    // No when clause shows it always (the Library's, which brings the view forward even before a Library is set up).
+    assert.ok(palette(id) !== "false" && !/focusedView/.test(palette(id) ?? ""), `${id} shows from anywhere (${palette(id)})`);
     assert.ok(code.includes(`"${id}"`), `${id} is registered`);
   }
 });
