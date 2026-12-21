@@ -8,9 +8,9 @@ import * as vscode from "vscode";
 import { libraryItems, readLibraryRoot, type LibraryItem } from "../../redcode/src/library";
 import { addClipToLibrary, libraryChanged } from "../../redcode/src/libraryCommand";
 import { addedSet, projectAt } from "../../../packages/anim-core/src/index";
-import { clipOfFile, clipRows, Rigs, type ClipRow } from "./clips";
+import { clipOfFile, clipRows, Rigs, rowsShown, type ClipRow } from "./clips";
 import { Create } from "./create";
-import { filtered, gameAnims, treeOf, type Folder, type GameFile } from "./games";
+import { filtered, gameAnims, hasWords, treeOf, viewMessage, type Folder, type GameFile } from "./games";
 import { redcode, type RedcodeApi } from "./redcode";
 import * as work from "./work";
 
@@ -19,21 +19,63 @@ const LibraryWiki = "https://edgemodders.ai/wiki/library.html";
 
 const setContext = (key: string, value: unknown) => void vscode.commands.executeCommand("setContext", key, value);
 
+/**
+ * A view's Filter (the owner's rule of 2026-12-20): the words typed, kept until cleared, with the context key
+ * `<view>.filtered` for its Clear button. The matching and the header's words are in src/games.ts.
+ */
+class Filter {
+  words = "";
+  constructor(
+    readonly view: string,
+    private readonly what: string,
+    private readonly hint: string,
+    private readonly placeHolder: string,
+    private readonly redraw: () => void,
+  ) {}
+  async ask(): Promise<void> {
+    const typed = await vscode.window.showInputBox({ title: `EDGEanim: filter ${this.what}`, prompt: `${this.hint}, in any order. Empty clears the filter`, placeHolder: this.placeHolder, value: this.words });
+    if (typed !== undefined) this.set(typed);
+  }
+  set(typed: string): void {
+    this.words = typed.trim();
+    setContext(`${this.view}.filtered`, !!this.words);
+    this.redraw();
+  }
+  /** The view's header with this many showing of all; nothing when the view has nothing to filter, so its welcome shows. */
+  message(shown: number, all: number): string | undefined {
+    return all ? viewMessage({ filter: this.words }, shown) : undefined;
+  }
+}
+
 /** Clips of one project folder: the Desk's, or the open project's. */
 class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
   rows: ClipRow[] = [];
-  constructor(private readonly where: "desk" | "project") {}
+  /** The rows the filter leaves. */
+  private shown: ClipRow[] = [];
+  view: vscode.TreeView<ClipRow> | undefined;
+  readonly filter: Filter;
+  constructor(private readonly where: "desk" | "project") {
+    this.filter = new Filter(`edgeanim.${where}`, where === "desk" ? "the Desk" : "the project's animations", "Words in a name or who it is for", "wave woman", () => this.draw());
+  }
 
   show(rows: ClipRow[]): void {
     this.rows = rows;
+    this.draw();
+  }
+  private draw(): void {
+    this.shown = rowsShown(this.rows, this.filter.words);
+    if (this.view) this.view.message = this.filter.message(this.shown.length, this.rows.length);
     this.changed.fire();
+  }
+  shows(r: ClipRow): boolean {
+    return this.shown.includes(r);
   }
   getChildren(of?: ClipRow): ClipRow[] {
     // An exit clip sits under the clip it plays backwards, when that one is there.
-    if (of) return this.rows.filter((r) => r.exitOf === of.name);
-    return this.rows.filter((r) => !r.exitOf || !this.rows.some((x) => x.name === r.exitOf));
+    if (of) return this.shown.filter((r) => r.exitOf === of.name);
+    return this.shown.filter((r) => !r.exitOf || !this.shown.some((x) => x.name === r.exitOf));
   }
   getParent(r: ClipRow): ClipRow | undefined {
     return r.exitOf ? this.rows.find((x) => x.name === r.exitOf) : undefined;
@@ -61,25 +103,42 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
 
 type LibraryNode = { kind: "folder"; rel: string } | { kind: "item"; item: LibraryItem };
 
+/** A Library item with its folder in the Library, its clip and who that is for: what the filter reads. */
+type LibraryEntry = { item: LibraryItem; rel: string; clip: ReturnType<typeof work.inLibrary>; who?: string };
+
 /** The EDGE Library's animations, in the folders the modder keeps them in. */
 class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
-  private items: { item: LibraryItem; rel: string }[] = [];
+  private items: LibraryEntry[] = [];
+  /** The items the filter leaves: their folders are what shows of the folders. */
+  private shown: LibraryEntry[] = [];
+  view: vscode.TreeView<LibraryNode> | undefined;
+  readonly filter = new Filter("edgeanim.library", "the Library's animations", "Words in a name, its folder or who it is for", "wave woman", () => this.draw());
 
   refresh(): void {
     const root = readLibraryRoot();
     const relOf = (item: LibraryItem) => path.relative(root!, path.dirname(item.dir)).split(path.sep).join("/");
+    const entry = (item: LibraryItem): LibraryEntry => {
+      const clip = work.inLibrary(item.dir);
+      const who = clip && Object.values(Rigs).find((r) => r.rig.toLowerCase() === clip.anim.rig.toLowerCase())?.label;
+      return { item, rel: relOf(item), clip, who };
+    };
     try {
       this.items = root
         ? libraryItems(root)
             .filter((i) => i.kind === "anim")
-            .map((item) => ({ item, rel: relOf(item) }))
+            .map(entry)
         : [];
     } catch {
       this.items = [];
     }
     setContext("edgeanim.library", !root ? "none" : this.items.length ? "items" : "empty");
+    this.draw();
+  }
+  private draw(): void {
+    this.shown = this.items.filter((e) => hasWords([e.item.name, e.rel, e.who], this.filter.words));
+    if (this.view) this.view.message = this.filter.message(this.shown.length, this.items.length);
     this.changed.fire();
   }
   getChildren(of?: LibraryNode): LibraryNode[] {
@@ -87,7 +146,7 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
     const at = of?.rel ?? "";
     const folders = new Set<string>();
     const here: LibraryItem[] = [];
-    for (const { item, rel } of this.items) {
+    for (const { item, rel } of this.shown) {
       if (rel === at) here.push(item);
       else if (!at || rel.startsWith(`${at}/`)) folders.add([at, rel.slice(at ? at.length + 1 : 0).split("/")[0]].filter(Boolean).join("/"));
     }
@@ -101,8 +160,8 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
       t.contextValue = "libfolder";
       return t;
     }
-    const clip = work.inLibrary(n.item.dir);
-    const who = clip && Object.values(Rigs).find((r) => r.rig.toLowerCase() === clip.anim.rig.toLowerCase())?.label;
+    const known = this.items.find((e) => e.item === n.item);
+    const { clip, who } = known ?? { clip: work.inLibrary(n.item.dir), who: undefined };
     const t = new vscode.TreeItem(n.item.name, vscode.TreeItemCollapsibleState.None);
     t.id = `item:${n.item.dir}`;
     t.description = [who, clip && `${clip.anim.seconds.toFixed(1)} s`].filter(Boolean).join(", ");
@@ -192,6 +251,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const projectView = vscode.window.createTreeView("edgeanim.project", { treeDataProvider: project });
   const libraryView = vscode.window.createTreeView("edgeanim.library", { treeDataProvider: library });
   const gameView = vscode.window.createTreeView("edgeanim.game", { treeDataProvider: game, showCollapseAll: true });
+  desk.view = deskView;
+  project.view = projectView;
+  library.view = libraryView;
 
   const read = (dir: string | undefined): ClipRow[] => {
     try {
@@ -217,7 +279,8 @@ export function activate(context: vscode.ExtensionContext): void {
       [project, projectView],
     ] as const) {
       const row = clipOfFile(tree.rows, uri.fsPath);
-      if (row && view.visible) void view.reveal(row, { select: true, focus: false }).then(undefined, () => undefined);
+      // One the filter leaves out stays out: the filter is on until cleared.
+      if (row && view.visible && tree.shows(row)) void view.reveal(row, { select: true, focus: false }).then(undefined, () => undefined);
     }
   };
   const open = (file: string, name?: string) => need().openAnimation!(file, name);
@@ -360,13 +423,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
   // ---- the game's files, asked for until REDbridge has them ----
   let paths: string[] | undefined;
-  let filter = "";
   const showGame = () => {
-    const l = paths && filtered(paths, filter);
-    game.show(l, !!filter && (l?.length ?? 0) <= 400);
-    gameView.message = filter && l ? `${l.length.toLocaleString()} of ${paths!.length.toLocaleString()} files match "${filter}"` : undefined;
-    setContext("edgeanim.filtered", !!filter);
+    const l = paths && filtered(paths, gameFilter.words);
+    game.show(l, !!gameFilter.words && (l?.length ?? 0) <= 400);
+    gameView.message = gameFilter.message(l?.length ?? 0, paths?.length ?? 0);
   };
+  const gameFilter = new Filter("edgeanim.game", "the game's animations", "Parts of a path", "melee fists", showGame);
   /** The list is still to be read, or to be read again for another game folder or REDbridge. */
   let wanted = true;
   /** Tries left close together, while REDbridge starts. After them it is asked now and then, while a view shows. */
@@ -416,12 +478,6 @@ export function activate(context: vscode.ExtensionContext): void {
     clearTimeout(next);
     next = setTimeout(() => void ask(), quick > 0 ? 1500 : 10000);
     if (quick > 0) quick--;
-  };
-  const askFilter = async () => {
-    const typed = await vscode.window.showInputBox({ title: "EDGEanim: filter the game's animations", prompt: "Parts of a path, in any order. Empty shows all", placeHolder: "melee fists", value: filter });
-    if (typed === undefined) return;
-    filter = typed.trim();
-    showGame();
   };
 
   // The clips' records change as the editor works: read again a moment after the last change.
@@ -535,11 +591,15 @@ export function activate(context: vscode.ExtensionContext): void {
       await landed(await busy(`copying ${clip} to the Desk`, () => work.fromGame(b, { rig: info.rig!, set, clip })));
     }),
     on("edgeanim.game.copyPath", (f?: GameFile) => f && vscode.env.clipboard.writeText(f.path)),
-    on("edgeanim.game.filter", askFilter),
-    on("edgeanim.game.clear", () => {
-      filter = "";
-      showGame();
-    }),
+    // Filter... and Clear the Filter on every browsing view (Create is a form).
+    on("edgeanim.desk.filter", () => desk.filter.ask()),
+    on("edgeanim.desk.clearFilter", () => desk.filter.set("")),
+    on("edgeanim.project.filter", () => project.filter.ask()),
+    on("edgeanim.project.clearFilter", () => project.filter.set("")),
+    on("edgeanim.library.filter", () => library.filter.ask()),
+    on("edgeanim.library.clearFilter", () => library.filter.set("")),
+    on("edgeanim.game.filter", () => gameFilter.ask()),
+    on("edgeanim.game.clearFilter", () => gameFilter.set("")),
     on("edgeanim.wiki", () => vscode.env.openExternal(vscode.Uri.parse(Wiki))),
     on("edgeanim.wiki.library", () => vscode.env.openExternal(vscode.Uri.parse(LibraryWiki))),
   );

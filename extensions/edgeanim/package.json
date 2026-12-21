@@ -119,11 +119,6 @@
         "view": "edgeanim.game",
         "contents": "The game's own animations show here once REDcode knows where the game is.\n[Set Game Folder](command:redcode.setGameFolder)\n[Restart REDbridge](command:redcode.restartBridge)",
         "when": "!edgeanim.hasGame"
-      },
-      {
-        "view": "edgeanim.game",
-        "contents": "No animation file matches.\n[Change the Filter](command:edgeanim.game.filter)\n[Show All](command:edgeanim.game.clear)",
-        "when": "edgeanim.hasGame && edgeanim.filtered"
       }
     ],
     "commands": [
@@ -239,13 +234,49 @@
         "category": "EDGEanim"
       },
       {
+        "command": "edgeanim.desk.filter",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgeanim.desk.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEanim",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "edgeanim.project.filter",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgeanim.project.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEanim",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "edgeanim.library.filter",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "edgeanim.library.clearFilter",
+        "title": "Clear the Filter",
+        "category": "EDGEanim",
+        "icon": "$(clear-all)"
+      },
+      {
         "command": "edgeanim.game.filter",
         "title": "Filter...",
         "category": "EDGEanim",
         "icon": "$(filter)"
       },
       {
-        "command": "edgeanim.game.clear",
+        "command": "edgeanim.game.clearFilter",
         "title": "Clear the Filter",
         "category": "EDGEanim",
         "icon": "$(clear-all)"
@@ -281,6 +312,16 @@
           "group": "navigation@2"
         },
         {
+          "command": "edgeanim.desk.filter",
+          "when": "view == edgeanim.desk",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgeanim.desk.clearFilter",
+          "when": "view == edgeanim.desk && edgeanim.desk.filtered",
+          "group": "navigation@4"
+        },
+        {
           "command": "edgeanim.wiki",
           "when": "view == edgeanim.desk",
           "group": "navigation@9"
@@ -289,6 +330,16 @@
           "command": "edgeanim.refresh",
           "when": "view == edgeanim.project",
           "group": "navigation@1"
+        },
+        {
+          "command": "edgeanim.project.filter",
+          "when": "view == edgeanim.project && edgeanim.hasProject",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgeanim.project.clearFilter",
+          "when": "view == edgeanim.project && edgeanim.project.filtered",
+          "group": "navigation@3"
         },
         {
           "command": "edgeanim.library.refreshProject",
@@ -301,6 +352,16 @@
           "group": "navigation@2"
         },
         {
+          "command": "edgeanim.library.filter",
+          "when": "view == edgeanim.library && edgeanim.library == items",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgeanim.library.clearFilter",
+          "when": "view == edgeanim.library && edgeanim.library.filtered",
+          "group": "navigation@4"
+        },
+        {
           "command": "edgeanim.wiki.library",
           "when": "view == edgeanim.library",
           "group": "navigation@9"
@@ -311,8 +372,8 @@
           "group": "navigation@1"
         },
         {
-          "command": "edgeanim.game.clear",
-          "when": "view == edgeanim.game && edgeanim.filtered",
+          "command": "edgeanim.game.clearFilter",
+          "when": "view == edgeanim.game && edgeanim.game.filtered",
           "group": "navigation@2"
         }
       ],
@@ -495,8 +556,36 @@
           "when": "false"
         },
         {
-          "command": "edgeanim.game.clear",
-          "when": "false"
+          "command": "edgeanim.desk.filter",
+          "when": "focusedView == edgeanim.desk"
+        },
+        {
+          "command": "edgeanim.desk.clearFilter",
+          "when": "focusedView == edgeanim.desk && edgeanim.desk.filtered"
+        },
+        {
+          "command": "edgeanim.project.filter",
+          "when": "focusedView == edgeanim.project && edgeanim.hasProject"
+        },
+        {
+          "command": "edgeanim.project.clearFilter",
+          "when": "focusedView == edgeanim.project && edgeanim.project.filtered"
+        },
+        {
+          "command": "edgeanim.library.filter",
+          "when": "focusedView == edgeanim.library && edgeanim.library == items"
+        },
+        {
+          "command": "edgeanim.library.clearFilter",
+          "when": "focusedView == edgeanim.library && edgeanim.library.filtered"
+        },
+        {
+          "command": "edgeanim.game.filter",
+          "when": "focusedView == edgeanim.game && edgeanim.hasGame"
+        },
+        {
+          "command": "edgeanim.game.clearFilter",
+          "when": "focusedView == edgeanim.game && edgeanim.game.filtered"
         },
         {
           "command": "edgeanim.wiki.library",

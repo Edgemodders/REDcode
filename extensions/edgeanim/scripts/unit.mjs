@@ -9,8 +9,8 @@ import * as path from "node:path";
 import Module, { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import * as vm from "node:vm";
-const { clipRows, clipOfFile, Models, cost, Rigs } = createRequire(import.meta.url)("../dist/clips.js");
-const { filtered, treeOf } = createRequire(import.meta.url)("../dist/games.js");
+const { clipRows, clipOfFile, rowsShown, Models, cost, Rigs } = createRequire(import.meta.url)("../dist/clips.js");
+const { filtered, treeOf, hasWords, viewHeader, emptyText, viewMessage } = createRequire(import.meta.url)("../dist/games.js");
 let failed = 0;
 const check = (ok, what) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
@@ -110,7 +110,7 @@ function fakeCode() {
     }
   }
   const seen = { context: {}, errors: [], warnings: [], progress: [], closed: [], copied: "", ran: [] };
-  const answers = { warning: undefined, close: true, pick: undefined };
+  const answers = { warning: undefined, close: true, pick: undefined, input: undefined };
   const settings = {};
   const commands = new Map();
   const views = {};
@@ -159,6 +159,7 @@ function fakeCode() {
         showWarningMessage: async (m) => (seen.warnings.push(m), answers.warning),
         showInformationMessage: async () => undefined,
         showQuickPick: async (items) => items.find((i) => i.action === answers.pick),
+        showInputBox: async (o) => ((seen.boxValue = o.value), answers.input),
       },
       workspace: {
         createFileSystemWatcher: () => ({ onDidChange() {}, onDidCreate() {}, onDidDelete() {}, dispose() {} }),
@@ -282,6 +283,29 @@ async function wholeExtension(home) {
     answers.close = true;
     await commands.get("edgeanim.addToProject")(row);
     check(["give", "take"].every((n) => fs.readFileSync(file(n), "utf8") === "3") && !seen.errors.length, `closed, both are replaced (${seen.errors.join() || "no errors"})`);
+
+    // Filter... on the Animations view and the Desk: the header, the empty text, the box keeping its words, Clear.
+    const filterWith = async (id, typed) => ((answers.input = typed), await commands.get(id)());
+    const gameV = views["edgeanim.game"];
+    check(gameV.message === undefined && !seen.context["edgeanim.game.filtered"], "no filter: nothing in the Animations view's header");
+    await filterWith("edgeanim.game.filter", " C.ANIMS ");
+    check(gameV.message === 'Filter: "C.ANIMS"' && seen.context["edgeanim.game.filtered"] === true, `a filter shows in the header, its Clear button on (${gameV.message})`);
+    await filterWith("edgeanim.game.filter", "zzz");
+    check(seen.boxValue === "C.ANIMS" && gameV.message === 'Nothing matches the filter "zzz".', `the box keeps the words to change; an empty list says the filter emptied it (${gameV.message})`);
+    await filterWith("edgeanim.game.filter", undefined);
+    check(gameV.message === 'Nothing matches the filter "zzz".', "Escape leaves the filter as it was");
+    await filterWith("edgeanim.game.filter", "");
+    check(gameV.message === undefined && seen.context["edgeanim.game.filtered"] === false, "an empty box clears it");
+    await filterWith("edgeanim.game.filter", "b");
+    await commands.get("edgeanim.game.clearFilter")();
+    check(gameV.message === undefined && seen.context["edgeanim.game.filtered"] === false, "and so does Clear the Filter");
+    const deskV = views["edgeanim.desk"];
+    await filterWith("edgeanim.desk.filter", "GIV man");
+    check(deskV.message === 'Filter: "GIV man"' && seen.context["edgeanim.desk.filtered"] === true && views["edgeanim.project"].message === undefined, `the Desk's filter, by name and who it is for, and the project's view untouched (${deskV.message})`);
+    await filterWith("edgeanim.desk.filter", "woman");
+    check(deskV.message === 'Nothing matches the filter "woman".', `nobody on the Desk is for a woman (${deskV.message})`);
+    await commands.get("edgeanim.desk.clearFilter")();
+    check(deskV.message === undefined && seen.context["edgeanim.desk.filtered"] === false, "Clear the Filter on the Desk");
   } finally {
     globalThis.setTimeout = wait;
     for (const s of context.subscriptions) s?.dispose?.();
@@ -437,6 +461,24 @@ try {
   const tree = treeOf(paths);
   check(tree.count === 4 && tree.folders.map((f) => f.label).join() === "base\\animations,ep1\\x\\y" && tree.folders[0].folders.map((f) => `${f.label} ${f.count}`).join() === "npc\\melee 1,ui\\male 2", "the game's files by folder, a folder with only a folder in it drawn as one");
   check(filtered(paths, "FISTS npc").length === 1 && filtered(paths, " ").length === 4 && treeOf([]).count === 0, "filtered by words in any order");
+
+  // ---- Filter and Search in the side bar views (the owner's rule of 2026-12-20) ----
+  check(hasWords(["wave", "V (woman)"], "WOMAN wav") && !hasWords(["wave", "V (woman)"], "wave man2") && hasWords(["x", undefined], "  "), "a filter wants every word, in any of the texts, case not mattering");
+  check(filtered(paths, "melee\\fists").length === 1 && filtered(paths, "fi*ts").length === 0, "it matches exactly what was typed, a backslash too, and no wildcards here");
+  check(viewHeader({}) === undefined && viewHeader({ filter: "fists" }) === 'Filter: "fists"' && viewHeader({ search: "punch", found: 1234 }) === 'Search: "punch" (1,234 found)', "the header says each state on");
+  check(viewHeader({ search: "punch", found: 3, filter: "left" }) === 'Search: "punch" (3 found) · Filter: "left"', "both at once, the search first");
+  check(emptyText({ filter: "zzz" }) === 'Nothing matches the filter "zzz".' && emptyText({ search: "zzz", found: 0, filter: "a" }) === 'The search for "zzz" found nothing.', "an empty list says which emptied it");
+  check(emptyText({ search: "punch", found: 4, filter: "zzz" }) === 'The search for "punch" found 4, and none matches the filter "zzz".' && emptyText({}) === undefined, "the search's hits, none left by the filter");
+  check(viewMessage({ filter: "a" }, 3) === 'Filter: "a"' && viewMessage({ filter: "a" }, 0) === 'Nothing matches the filter "a".' && viewMessage({}, 0) === undefined, "the view's message: the header, or the empty text");
+  const shownNames = (t) => rowsShown(rows, t).map((r) => r.name).sort().join();
+  check(shownNames("") === "throw_man,wave,wave_out" && shownNames("woman") === "wave,wave_out" && shownNames("OUT") === "wave,wave_out" && shownNames("man throw") === "throw_man", `the Desk's filter, by name and who it is for, keeps the clip an exit clip sits under (${shownNames("OUT")})`);
+  check(shownNames("nobody") === "", "and leaves nothing when nothing matches");
+  const titled = (c) => p.contributes.commands.find((x) => x.command === c);
+  const filterViews = ["edgeanim.desk", "edgeanim.project", "edgeanim.library", "edgeanim.game"];
+  check(filterViews.every((v) => titled(`${v}.filter`)?.title === "Filter..." && titled(`${v}.filter`).icon === "$(filter)" && titled(`${v}.clearFilter`)?.title === "Clear the Filter" && titled(`${v}.clearFilter`).icon === "$(clear-all)"), "every browsing view has Filter... and Clear the Filter, with the rule's words and icons");
+  const titleBar = p.contributes.menus["view/title"];
+  check(filterViews.every((v) => titleBar.some((m) => m.command === `${v}.filter` && m.when.startsWith(`view == ${v}`)) && titleBar.some((m) => m.command === `${v}.clearFilter` && m.when === `view == ${v} && ${v}.filtered`)), "each in its view's title bar, Clear only while its filter is on");
+  check(!p.contributes.commands.some((c) => /\bfind\b/i.test(c.title)) && !titleBar.some((m) => m.command.startsWith("edgeanim.create")) && !p.contributes.commands.some((c) => c.command.endsWith(".search")), "no Find, nothing on Create, and no Search (no cheap clip list to search yet)");
 
   await createPage();
   await wholeExtension(path.join(dir, "whole"));
