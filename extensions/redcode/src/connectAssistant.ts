@@ -54,7 +54,11 @@ const editorMcp = () => {
   const Def = (vscode as unknown as { McpStdioServerDefinition?: McpDefinition }).McpStdioServerDefinition;
   return lm?.registerMcpServerDefinitionProvider && Def ? { lm, Def } : undefined;
 };
-export const editorSeesTools = (): boolean => editorMcp() !== undefined;
+/**
+ * Whether the editor's own chat sees the server: it has MCP support and its AI features are on. EDGEkit turns them off on
+ * purpose (chat.disableAIFeatures), and Claude Code never reads the editor's registrations (EDGEfx 1cd8735).
+ */
+export const editorChatSeesTools = (): boolean => !!editorMcp() && vscode.workspace.getConfiguration("chat").get<boolean>("disableAIFeatures") !== true;
 
 /**
  * Registers REDcode's server with the editor's own MCP support, with no click, so any agent inside the editor sees its tools
@@ -114,9 +118,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server's entry for a client's MCP settings file.", action: "json" },
     { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
   ];
-  const placeHolder = editorSeesTools()
-    ? "Agents in this editor already see REDcode's tools. For an assistant outside it, pick one below"
-    : "Agents in this editor don't see REDcode's tools (that needs VS Code 1.101 or later). Pick how to connect an assistant";
+  const placeHolder = editorChatSeesTools() ? "VS Code's own chat already sees REDcode's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to REDcode's tools.";
   const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder });
   if (!picked) return;
   installServer(bundled(context), assistantDir());

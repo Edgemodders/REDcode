@@ -6,7 +6,7 @@ The package lives at `packages/redcode-mcp` and is MIT: it spawns REDbridge and 
 
 ## Setup
 
-**From REDcode** (since REDcode 0.10.20): **Connect an Assistant (MCP)...** in the Project view's "..." menu. It registers the server with Claude Code, or copies the command or a JSON entry for another client. The server ships inside the extension and is copied to `%LOCALAPPDATA%\REDcode\mcp`, where REDcode keeps it up to date. Nothing is registered with an assistant outside the editor before you pick it there. Agents inside VS Code 1.101 or later see the tools with no click (since the release after 0.10.20): REDcode registers the server with the editor's own MCP support at start, and the menu's first line says whether this editor does. With the EDGE plugin for Claude Code the tools are there already.
+**From REDcode** (since REDcode 0.10.20): **Connect an Assistant (MCP)...** in the Project view's "..." menu. It registers the server with Claude Code, or copies the command or a JSON entry for another client. The server ships inside the extension and is copied to `%LOCALAPPDATA%\REDcode\mcp`, where REDcode keeps it up to date. Nothing is registered with an assistant outside the editor before you pick it there. VS Code's own chat (1.101 or later, with its AI features on) sees the tools with no click (since the release after 0.10.20): REDcode registers the server with the editor's own MCP support at start, and the menu's grey line says so when it does. EDGEkit turns the editor's chat off, and Claude Code never reads these registrations, so both connect through the menu. With the EDGE plugin for Claude Code the tools are there already.
 
 **From npm:**
 
