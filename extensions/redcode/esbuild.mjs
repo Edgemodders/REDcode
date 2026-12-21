@@ -50,6 +50,9 @@ const cr2wValues = { ...client, entryPoints: ["src/cr2wValues.ts"], outfile: "di
 const sectorProps = { ...client, entryPoints: ["src/sectorProps.ts"], outfile: "dist/sectorProps.js" };
 // The clip index's search, for scripts/unit.mjs.
 const clipIndex = { ...client, entryPoints: ["src/clipIndex.ts"], outfile: "dist/clipIndex.js" };
+// Search and Filter in Game Assets and Project: the filter, the header and empty text, the hits, for scripts/unit.mjs.
+const treeFilter = { ...client, entryPoints: ["src/treeFilter.ts"], outfile: "dist/treeFilter.js" };
+const assetHits = { ...client, entryPoints: ["src/assetHits.ts"], outfile: "dist/assetHits.js" };
 // For the unit checks and the smoke test too.
 const animsGlb ={ ...client, entryPoints: ["src/animsGlb.ts"], outfile: "dist/animsGlb.js" };
 // Run game's launch, for scripts/unit.mjs.
@@ -105,7 +108,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, assistant, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

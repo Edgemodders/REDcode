@@ -552,9 +552,15 @@
       },
       {
         "command": "redcode.searchGameFiles",
-        "title": "Search game files",
+        "title": "Search...",
         "category": "REDcode",
         "icon": "$(search)"
+      },
+      {
+        "command": "redcode.clearAssetsSearch",
+        "title": "Clear the Search",
+        "category": "REDcode",
+        "icon": "$(close)"
       },
       {
         "command": "redcode.browseSounds",
@@ -863,25 +869,25 @@
       },
       {
         "command": "redcode.filterAssets",
-        "title": "Filter Game Assets",
+        "title": "Filter...",
         "category": "REDcode",
         "icon": "$(filter)"
       },
       {
         "command": "redcode.clearAssetsFilter",
-        "title": "Clear the Game Assets Filter",
+        "title": "Clear the Filter",
         "category": "REDcode",
         "icon": "$(clear-all)"
       },
       {
         "command": "redcode.filterProject",
-        "title": "Filter the Project",
+        "title": "Filter...",
         "category": "REDcode",
         "icon": "$(filter)"
       },
       {
         "command": "redcode.clearProjectFilter",
-        "title": "Clear the Project Filter",
+        "title": "Clear the Filter",
         "category": "REDcode",
         "icon": "$(clear-all)"
       },
@@ -1043,7 +1049,12 @@
         },
         {
           "command": "redcode.searchGameFiles",
-          "when": "view == redcode.assets",
+          "when": "view == redcode.assets && redcode.gameLoaded",
+          "group": "navigation@1"
+        },
+        {
+          "command": "redcode.clearAssetsSearch",
+          "when": "view == redcode.assets && redcode.assetsSearched",
           "group": "navigation@1"
         },
         {
@@ -1501,18 +1512,26 @@
         },
         {
           "command": "redcode.clearAssetsFilter",
-          "when": "redcode.assetsFiltered"
+          "when": "redcode.assetsFiltered && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
+        },
+        {
+          "command": "redcode.clearAssetsSearch",
+          "when": "redcode.assetsSearched && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
         },
         {
           "command": "redcode.clearProjectFilter",
-          "when": "redcode.projectFiltered"
+          "when": "redcode.projectFiltered && (focusedView == redcode.project || !focusedView && view.redcode.project.visible)"
         },
         {
           "command": "redcode.filterProject",
-          "when": "redcode.projectOpen"
+          "when": "redcode.projectOpen && (focusedView == redcode.project || !focusedView && view.redcode.project.visible)"
         },
         {
           "command": "redcode.filterAssets",
+          "when": "redcode.gameLoaded && (focusedView == redcode.assets || !focusedView && view.redcode.assets.visible)"
+        },
+        {
+          "command": "redcode.searchGameFiles",
           "when": "redcode.gameLoaded"
         },
         {

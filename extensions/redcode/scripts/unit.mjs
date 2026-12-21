@@ -2644,6 +2644,103 @@ await check("pair tab: Ctrl+Z in a name being typed is the box's own", async () 
 });
 for (const name of ["document", "window", "Option"]) delete globalThis[name];
 
+// ---- Search and Filter in Game Assets and Project (the owner's rule of 2026-12-20) ----
+// dist/treeFilter.js: the filter, the header line and the empty text; dist/assetHits.js: the search's words, the hits' tree, items.
+
+const tf = require("../dist/treeFilter.js");
+const ah = require("../dist/assetHits.js");
+
+await check("filter: every typed word, in any order, case and slashes not mattering; * and ? kept", () => {
+  const f = tf.compileFilter("  MESH osprey ");
+  assert.equal(f.pattern, "MESH osprey");
+  assert.equal(f.seed, "osprey");
+  assert.ok(f.test("ep1\\weapons\\nokota_osprey\\w_osprey.mesh"));
+  assert.ok(f.test("ep1/weapons/nokota_osprey/w_osprey.MESH"));
+  assert.ok(!f.test("ep1\\weapons\\nokota_osprey\\w_osprey.xbm"), "both words are needed");
+  const w = tf.compileFilter("ep1/weapons/*.mesh");
+  assert.ok(w.test("ep1\\weapons\\a.mesh") && !w.test("ep1\\weapons\\a.mesh.json"));
+  assert.equal(tf.compileFilter("   "), undefined, "an empty filter is no filter");
+});
+
+await check("header: Search and Filter each named, joined with a dot, nothing when neither is on", () => {
+  assert.equal(tf.viewHeader({}), undefined);
+  assert.equal(tf.viewHeader({ search: { words: "osprey", found: 42 } }), 'Search: "osprey" (42 found)');
+  assert.equal(tf.viewHeader({ filter: { words: "*.mesh" } }), 'Filter: "*.mesh"');
+  assert.equal(tf.viewHeader({ search: { words: "jacket", found: 7 }, filter: { words: "leather" } }), 'Search: "jacket" (7 found) · Filter: "leather"');
+  assert.equal(tf.viewHeader({ filter: { words: "base", note: "only the first 5 of 9 looked through" } }), 'Filter: "base" (only the first 5 of 9 looked through)');
+  assert.equal(tf.viewHeader({ search: { words: "osp", found: 3, note: "the first 20 of 31 items kept" } }), 'Search: "osp" (3 found; the first 20 of 31 items kept)');
+  assert.equal(tf.viewHeader({ search: { words: "osp", note: "reading the game's files; loading item names" } }), 'Search: "osp" (reading the game\'s files; loading item names)', "no count while it reads");
+  assert.equal(tf.viewHeader({ search: { words: "osp" } }), 'Search: "osp" (searching)');
+  assert.equal(tf.viewHeader({ search: { words: "os", note: "give it at least 3 letters" } }), 'Search: "os" (give it at least 3 letters)', "a search too short to run claims no count");
+  assert.equal(tf.joinMessage('Filter: "x"', "12 records"), 'Filter: "x" · 12 records', "a view's own message stays, after these");
+  assert.equal(tf.joinMessage(undefined, undefined), undefined);
+});
+
+await check("empty text: says which of Search and Filter emptied the list", () => {
+  assert.equal(tf.emptyText({}), undefined);
+  assert.equal(tf.emptyText({ filter: { words: "zzz" } }), 'Nothing matches the filter "zzz".');
+  assert.equal(tf.emptyText({ search: { words: "zzz", found: 0 } }), 'The search for "zzz" found nothing.');
+  assert.equal(tf.emptyText({ search: { words: "zzz", found: 0 }, filter: { words: "a" } }), 'The search for "zzz" found nothing.', "a search that found nothing is what emptied it");
+  assert.equal(tf.emptyText({ search: { words: "jacket", found: 12 }, filter: { words: "zzz" } }), 'The search for "jacket" found 12, and none matches the filter "zzz".');
+  assert.equal(tf.emptyText({ search: { words: "jacket" }, filter: { words: "zzz" } }), undefined, "nothing to say while the search reads");
+  assert.equal(tf.emptyText({ filter: { words: "base zzz", within: 'in the first 5,000 paths with "base"' } }), 'Nothing matches the filter "base zzz" in the first 5,000 paths with "base".', "a capped filter says where it looked, still in the filter's words");
+});
+
+await check("search words: loose words in any order, partial names, the longest word as the seed", () => {
+  const s = ah.searchWords(" osp  MESH ");
+  assert.equal(s.query, "osp  MESH");
+  assert.deepEqual(s.words, ["osp", "mesh"]);
+  assert.equal(s.seed, "mesh");
+  assert.ok(s.test("ep1\\weapons\\nokota_osprey\\w_osprey.mesh"));
+  assert.ok(!s.test("ep1\\weapons\\nokota_osprey\\w_osprey.xbm"));
+  assert.ok(ah.searchWords("base/vehicles").test("base\\vehicles\\a.ent"), "/ and \\ are the same");
+  assert.equal(ah.searchWords(""), undefined);
+});
+
+await check("hits' tree: folders folded where a chain has one child, counts, files sorted", () => {
+  const f = (name) => ({ name, archive: "basegame_1.archive", size: 1, hash: "1" });
+  const index = ah.indexFiles([f("ep1\\weapons\\firearms\\b.mesh"), f("ep1\\weapons\\firearms\\a.mesh"), f("base\\x\\c.xbm"), f("top.json")]);
+  const root = ah.folderChildren(index, "");
+  assert.deepEqual(root.folders.map((r) => [r.name, r.path, r.files]), [["base\\x", "base\\x", 1], ["ep1\\weapons\\firearms", "ep1\\weapons\\firearms", 2]]);
+  assert.deepEqual(root.files.map((x) => x.name), ["top.json"]);
+  assert.deepEqual(ah.folderChildren(index, "EP1\\Weapons\\Firearms").files.map((x) => x.name), ["ep1\\weapons\\firearms\\a.mesh", "ep1\\weapons\\firearms\\b.mesh"], "case does not matter");
+  assert.deepEqual(ah.folderChildren(index, "nowhere"), { folders: [], files: [] });
+  assert.equal(index.get("").count, 4);
+});
+
+await check("item hits under a filter: by in-game name or TweakDB id only", () => {
+  const item = { id: "Items.Jacket_01_basic_01", name: "Leather Jacket", entityName: "", appearanceName: "", slot: "OuterChest" };
+  assert.equal(ah.itemPasses(undefined, item), true, "no filter: every item");
+  assert.equal(ah.itemPasses(tf.compileFilter("leather"), item), true, "by name");
+  assert.equal(ah.itemPasses(tf.compileFilter("jacket_01"), item), true, "by id");
+  assert.equal(ah.itemPasses(tf.compileFilter("leather jacket_01"), item), true, "one word in the name, one in the id");
+  assert.equal(ah.itemPasses(tf.compileFilter("t1_jacket"), item), false, "a mesh's path does not count: no meshes are read for the filter");
+  assert.equal(ah.itemPasses(tf.compileFilter("leather"), { ...item, name: null }), false, "an item with no name is not matched by a name");
+  assert.equal(ah.itemPasses(tf.compileFilter("items.jacket"), { ...item, name: null }), true, "an item with no name goes by its id");
+});
+
+await check("Game Assets and Project: the rule's titles, icons and buttons shown only while each state is on", () => {
+  const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
+  const titles = { "redcode.filterAssets": ["Filter...", "$(filter)"], "redcode.clearAssetsFilter": ["Clear the Filter", "$(clear-all)"], "redcode.searchGameFiles": ["Search...", "$(search)"], "redcode.clearAssetsSearch": ["Clear the Search", "$(close)"], "redcode.filterProject": ["Filter...", "$(filter)"], "redcode.clearProjectFilter": ["Clear the Filter", "$(clear-all)"] };
+  for (const [id, [title, icon]] of Object.entries(titles)) {
+    assert.equal(cmd(id)?.title, title, id);
+    assert.equal(cmd(id)?.icon, icon, id);
+    assert.equal(cmd(id)?.category, "REDcode", id);
+  }
+  const titleBar = (id) => pkg.contributes.menus["view/title"].find((m) => m.command === id)?.when ?? "";
+  assert.match(titleBar("redcode.clearAssetsFilter"), /view == redcode\.assets && redcode\.assetsFiltered/);
+  assert.match(titleBar("redcode.clearAssetsSearch"), /view == redcode\.assets && redcode\.assetsSearched/);
+  assert.match(titleBar("redcode.clearProjectFilter"), /view == redcode\.project && redcode\.projectFiltered/);
+  assert.match(titleBar("redcode.searchGameFiles"), /view == redcode\.assets/);
+  assert.ok(!pkg.contributes.menus["view/title"].some((m) => m.command === "redcode.searchGameFiles" && /redcode\.project\b/.test(m.when)), "the Project view has no Search");
+  // The palette: each view's entry while its view is focused, or visible with no view focused (the palette may take the focus).
+  const palette = (id) => pkg.contributes.menus.commandPalette.find((m) => m.command === id)?.when ?? "";
+  for (const [id, view] of [["redcode.filterAssets", "assets"], ["redcode.clearAssetsFilter", "assets"], ["redcode.clearAssetsSearch", "assets"], ["redcode.filterProject", "project"], ["redcode.clearProjectFilter", "project"]]) {
+    assert.ok(palette(id).includes(`(focusedView == redcode.${view} || !focusedView && view.redcode.${view}.visible)`), id);
+  }
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);

@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import { folderIcon, iconFor } from "./assetBrowser";
 import { madeClipOf } from "./library";
 import { isExportable, isImportable, sourceFolderOf } from "./modkit";
-import { compileFilter, type TreeFilter } from "./treeFilter";
+import { compileFilter, emptyText, viewHeader, type TreeFilter, type ViewState } from "./treeFilter";
 import { OptionalFolders, ProjectFolders, type ProjectFolderKey, type ProjectInfo } from "./project";
 
 export type ProjectNode =
@@ -14,6 +14,9 @@ export type ProjectNode =
   | { kind: "root"; key: ProjectFolderKey; dir: string }
   | { kind: "folder"; dir: string }
   | { kind: "file"; file: string };
+
+/** A row of the view: a node, or the one row that says the filter left nothing (under the project). */
+export type ProjectRow = ProjectNode | { kind: "empty"; text: string };
 
 const RootLabels: Record<ProjectFolderKey, string> = {
   archive: "Archive",
@@ -33,12 +36,15 @@ const RootHints: Record<ProjectFolderKey, string> = {
   packed: "Build output: the mod as the game loads it.",
 };
 
-export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
-  private readonly changed = new vscode.EventEmitter<ProjectNode | undefined>();
+export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
+  private readonly changed = new vscode.EventEmitter<ProjectRow | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
 
   /** The filter, the matching files and the folders on the way to them, all as lower-case full paths. */
   private filtered: { filter: TreeFilter; files: Set<string>; folders: Set<string> } | undefined;
+
+  /** The view, for its header (TreeView.message): the Project view has Filter only, as nothing beyond names is there to search. */
+  view?: vscode.TreeView<ProjectRow>;
 
   /**
    * Which roots and folders are open, kept in the workspace so the tree comes back as it was after a reload. Keys are
@@ -56,8 +62,8 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
   private static readonly OpenKey = "redcode.projectTreeOpen";
 
   /** Remembers a root or folder opened or shut (the tree view's expand and collapse events). Filtered trees are not kept. */
-  remember(node: ProjectNode, isOpen: boolean): void {
-    if (this.filtered) return;
+  remember(node: ProjectRow, isOpen: boolean): void {
+    if (this.filtered || node.kind === "empty") return;
     const id = node.kind === "root" ? `root:${node.key}` : node.kind === "folder" ? `dir:${node.dir.toLowerCase()}` : undefined;
     if (!id) return;
     if (node.kind === "root" ? isOpen : !isOpen) delete this.open[id];
@@ -70,6 +76,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
     // Files come and go: a filter is matched again on every refresh.
     if (this.filtered) this.match(this.filtered.filter);
     this.changed.fire(undefined);
+    this.updateHeader();
   }
 
   get filter(): { pattern: string; matches: number } | undefined {
@@ -82,7 +89,15 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
     if (filter) this.match(filter);
     else this.filtered = undefined;
     this.changed.fire(undefined);
+    this.updateHeader();
     return this.filter;
+  }
+
+  /** The header line ('Filter: "<words>"') and the context key that shows Clear the Filter. */
+  private updateHeader(): void {
+    const state: ViewState = this.filtered ? { filter: { words: this.filtered.filter.pattern } } : {};
+    if (this.view) this.view.message = viewHeader(state);
+    void vscode.commands.executeCommand("setContext", "redcode.projectFiltered", !!this.filtered);
   }
 
   private match(filter: TreeFilter): void {
@@ -114,7 +129,14 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
     this.filtered = { filter, files, folders };
   }
 
-  getTreeItem(node: ProjectNode): vscode.TreeItem {
+  getTreeItem(node: ProjectRow): vscode.TreeItem {
+    if (node.kind === "empty") {
+      const item = new vscode.TreeItem(node.text, vscode.TreeItemCollapsibleState.None);
+      item.id = `empty:${this.filtered?.filter.pattern ?? ""}`;
+      item.iconPath = new vscode.ThemeIcon("info");
+      item.tooltip = node.text;
+      return item;
+    }
     // Stable ids, so reveal() can find a node built fresh from a path.
     if (node.kind === "project") {
       const project = this.getProject();
@@ -186,7 +208,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
     return "";
   }
 
-  getChildren(node?: ProjectNode): ProjectNode[] {
+  getChildren(node?: ProjectRow): ProjectRow[] {
     const project = this.getProject();
     if (!project) {
       return [];
@@ -198,10 +220,12 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
       const roots = (Object.keys(ProjectFolders) as ProjectFolderKey[])
         .map((key): ProjectNode => ({ kind: "root", key, dir: path.join(project.dir, ProjectFolders[key]) }))
         .filter((r) => r.kind !== "root" || !OptionalFolders.includes(r.key) || fs.existsSync(r.dir));
-      // Filtered, a root without matches is left out.
-      return this.filtered ? roots.filter((r) => r.kind === "root" && this.filtered!.folders.has(r.dir.toLowerCase())) : roots;
+      if (!this.filtered) return roots;
+      // Filtered, a root without matches is left out, and a filter that leaves nothing says so in one row.
+      const shown = roots.filter((r) => r.kind === "root" && this.filtered!.folders.has(r.dir.toLowerCase()));
+      return shown.length ? shown : [{ kind: "empty", text: emptyText({ filter: { words: this.filtered.filter.pattern } })! }];
     }
-    if (node.kind === "file") {
+    if (node.kind === "file" || node.kind === "empty") {
       return [];
     }
     let entries: fs.Dirent[];
@@ -218,7 +242,11 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectNode> {
   }
 
   /** The parent of a node, which TreeView.reveal needs to expand the way down to it. */
-  getParent(node: ProjectNode): ProjectNode | undefined {
+  getParent(node: ProjectRow): ProjectNode | undefined {
+    if (node.kind === "empty") {
+      const project = this.getProject();
+      return project ? { kind: "project", dir: project.dir } : undefined;
+    }
     if (node.kind === "project") {
       return undefined;
     }
