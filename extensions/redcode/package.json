@@ -423,6 +423,11 @@
         "icon": "$(book)"
       },
       {
+        "command": "redcode.openWiki",
+        "title": "Open the REDcode Wiki",
+        "icon": "$(book)"
+      },
+      {
         "command": "redcode.wiki.project",
         "title": "Open the Project View in the Wiki",
         "icon": "$(book)"
@@ -993,6 +998,13 @@
       }
     ],
     "menus": {
+      "viewContainer/title": [
+        {
+          "command": "redcode.openWiki",
+          "when": "viewContainer == workbench.view.extension.redcode",
+          "group": "navigation"
+        }
+      ],
       "editor/title": [
         {
           "command": "redcode.saveJsonToProject",
@@ -1491,6 +1503,7 @@
         }
       ],
       "commandPalette": [
+        { "command": "redcode.openWiki", "when": "false" },
         { "command": "redcode.wiki.project", "when": "false" },
         { "command": "redcode.wiki.assets", "when": "false" },
         { "command": "redcode.wiki.library", "when": "false" },

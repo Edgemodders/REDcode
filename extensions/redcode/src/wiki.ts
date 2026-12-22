@@ -27,6 +27,8 @@ function activeTab(): { viewType?: string; file?: string } {
 
 export function registerWiki(context: vscode.ExtensionContext): void {
   context.subscriptions.push(vscode.commands.registerCommand("redcode.wiki", () => openWiki(WikiHome)));
+  // The book in REDcode's own side bar header (the container's title, a menu only EDGEkit offers; the owner, 2026-12-22).
+  context.subscriptions.push(vscode.commands.registerCommand("redcode.openWiki", () => openWiki(WikiHome)));
   for (const [view, page] of Object.entries(WikiPages)) context.subscriptions.push(vscode.commands.registerCommand(`redcode.wiki.${view}`, () => openWiki(page)));
   context.subscriptions.push(
     vscode.commands.registerCommand("redcode.wiki.editor", (uri?: vscode.Uri) => {

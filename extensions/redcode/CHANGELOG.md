@@ -6,6 +6,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 
+- In EDGEkit, a book at the top of REDcode's side bar opens REDcode's wiki front page (EDGEkit's next release; VS Code itself does not offer that place, and logs a line about it).
 - Game Assets' **Search...** puts its hits in the view itself as you type: the files with every word in their path as a folder tree, and the clothing items by in-game name or TweakDB id, each with its meshes under it. They stay until **Clear the Search**, and the tree's own actions work on them.
 - **Filter...** in the LocKeys view narrows the search's hits by the LocKey, the secondary key or the text, and the Library view has a **Filter...** that keeps its folders.
 - VS Code's own chat (1.101 or later, with its AI features on) sees REDcode's tools with no click: REDcode registers its MCP server with the editor's own MCP support at start. **Connect an Assistant (MCP)...** says so when it does, and is still how Claude Code or any other assistant gets them.

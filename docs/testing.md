@@ -4278,3 +4278,19 @@ A modder reported on 2026-12-21, from reading the code, that EDGEanim 0.1.0 (and
 | Run | Result |
 |---|---|
 | 2026-12-21, by script | **check:safe-names 20 of 20**; check:pair, check:pair-body, check:pair-game, check:pair-hold, check:timeline and check:draft pass; REDcode 141 unit checks and EDGEanim's pass |
+
+## The book in REDcode's side bar header (EDGEkit)
+
+The owner's idea, passed on by EDGEkit's session through EDGEweb on 2026-12-22: a book in the top header of REDcode's side bar opens REDcode's wiki front page. That header's menu (`viewContainer/title`) is a proposed API that only EDGEkit offers, from its main 6b5845e (its next release). REDcode adds `redcode.openWiki` ("Open the REDcode Wiki", the book) with a `viewContainer/title` entry for its own container only, and no `enabledApiProposals`, so publishing is unchanged. In VS Code and VSCodium the book does not show and the editor logs an error about the menu identifier; the extension still works.
+
+**Before:** an EDGEkit built from its main at 6b5845e or later (ask EDGEkit's session for a build; the installed EDGEkit does not have it), with REDcode from this checkout.
+
+| Step | Do | Expected |
+|---|---|---|
+| HB-1 | Click the REDcode icon on the left. Look at the top header of the side bar, beside its title REDCODE | A book button is there, beside the "..." button |
+| HB-2 | Click the book | REDcode's wiki front page opens in an editor tab (https://edgemodders.ai/wiki/redcode/index.html) |
+| HB-3 | Point at the book on the Project view's own title bar and click it | It still opens the Project view's page, as before |
+
+| Run | Result |
+|---|---|
+| 2026-12-22, built, by script | Typecheck, build and 141 unit checks pass. Not run in EDGEkit |
