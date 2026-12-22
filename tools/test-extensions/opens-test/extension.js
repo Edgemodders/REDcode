@@ -4,7 +4,7 @@
 const vscode = require("vscode");
 const fs = require("node:fs");
 const path = require("node:path");
-const { crateGlb } = require("./crate");
+const { crateGlb, flatPng } = require("./crate");
 
 const TraumaCrew = "base\\animations\\quest_custom\\q001\\q001_00c_rescuing_girl\\q001_00c_trauma_arrives\\q001_00c_trauma_arrives_male_average.anims";
 const TraumaSoldiers = "base\\animations\\quest\\main_quests\\prologue\\q001\\q001_00c_rescuing_girl\\anim\\synced\\synced__q001_00c__male_average.anims";
@@ -24,7 +24,79 @@ const TestPartActions = [
   { id: "openstest.where", label: "Say Where I Clicked" },
 ];
 
+/** The section test's crate (REDcode issue #62), and the run stepping through its parts. */
+let sectionModel;
+let sectionRun;
+
+/** The colours the section test "matches" each part to, first try and Again. */
+const MatchColours = { crate_body: ["#b5651d", "#6b8e23"], crate_lid: ["#2f4f8f", "#c0392b"] };
+
+/**
+ * Steps through the crate's two parts as EDGEfab's Match Materials would: each waiting, then working with its bar
+ * filling, then done with a swatch, a picture and Again, its material set in place. Stop keeps what is not done.
+ */
+function runMatch(api, file, dir, only) {
+  const run = { stopped: false, timer: undefined };
+  sectionRun = run;
+  const parts = only ? [only] : ["crate_body", "crate_lid"];
+  const tries = new Map();
+  const rowOf = (material, state, extra = {}) => ({ id: material, material, label: material, state, ...extra });
+  const section = (progress, text) => ({
+    title: "Match Materials",
+    text,
+    progress,
+    buttons: [{ id: "openstest.stop", label: "Stop" }],
+    rows: ["crate_body", "crate_lid"].map((m) => rowOf(m, "waiting")),
+  });
+  const wait = (ms) => new Promise((resolve) => (run.timer = setTimeout(resolve, ms)));
+  const step = async () => {
+    try {
+      if (!only) await api.setModelSection(file, section(0, "Matching 2 parts to game materials"));
+      for (const [i, material] of parts.entries()) {
+        for (let p = 0; p <= 1.0001; p += 0.25) {
+          if (run.stopped) throw new Error("stopped");
+          await api.updateModelRow(file, rowOf(material, "working", { progress: Math.min(1, p), detail: "Looking at the picture" }));
+          await wait(600);
+        }
+        const n = tries.get(material) ?? 0;
+        tries.set(material, n + 1);
+        const hex = MatchColours[material][(n + (only ? 1 : 0)) % 2];
+        const png = flatPng(hex);
+        const picture = path.join(dir, `${material}-${hex.slice(1)}.png`);
+        fs.writeFileSync(picture, png);
+        // The body's map as PNG bytes, the lid's as a base64 string: setModelMaterials takes both.
+        await api.setModelMaterials(file, { [material]: { baseColor: material === "crate_body" ? png : png.toString("base64"), fidelity: "approximate" } });
+        await api.updateModelRow(file, rowOf(material, "done", { detail: `Picked ${hex}`, swatches: [hex], pictures: [{ file: picture, label: "the pick" }], buttons: [{ id: "openstest.again", label: "Again" }] }));
+        // A section without rows moves the bar and the line and keeps the rows (REDcode after 0.10.20).
+        if (!only) await api.setModelSection(file, { ...section((i + 1) / parts.length, i + 1 === parts.length ? "Both parts matched" : `Matched ${i + 1} of 2`), rows: undefined });
+      }
+    } catch (e) {
+      if (run.stopped) {
+        for (const material of parts) if (!tries.has(material)) await api.updateModelRow(file, rowOf(material, "kept", { detail: "Stopped: the GLB's own material stays" })).catch(() => undefined);
+      } else void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      if (sectionRun === run) sectionRun = undefined;
+    }
+  };
+  void step();
+}
+
 exports.activate = (context) => {
+  // REDcodeApi.onModelEvent (REDcode issue #62): each button in the section of a model this extension opened, in a message.
+  void redcode().then((api) => {
+    if (typeof api?.onModelEvent !== "function") return;
+    context.subscriptions.push(
+      api.onModelEvent((e) => {
+        void vscode.window.showInformationMessage(`Opens Test got the button ${e.button}${e.row ? ` on the row ${e.row}` : " in the section"}, in ${path.basename(e.file)}`);
+        if (e.button === "openstest.stop" && sectionRun) {
+          sectionRun.stopped = true;
+          clearTimeout(sectionRun.timer);
+        } else if (e.button === "openstest.again" && e.row && !sectionRun) {
+          runMatch(api, e.file, path.dirname(e.file), e.row);
+        }
+      }),
+    );
+  });
   // REDcodeApi.onPartAction (REDcode issue #57): each pick on a part of a model this extension opened, in a message.
   void redcode().then((api) => {
     if (typeof api?.onPartAction !== "function") return;
@@ -224,6 +296,49 @@ exports.activate = (context) => {
       try {
         await api.openModel(file, { title: which === crate ? "Test crate" : undefined, partActions: TestPartActions });
         partModel = file;
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
+    vscode.commands.registerCommand("openstest.matchModel", async () => {
+      // REDcode issue #62 (EDGEfab's Match Materials): a section of two rows on the crate, stepped through, each part's
+      // material set in place as it is done.
+      const api = await redcode();
+      if (typeof api?.setModelSection !== "function") {
+        void vscode.window.showWarningMessage("This REDcode has no setModelSection (it is newer than 0.10.20).");
+        return;
+      }
+      if (sectionRun) {
+        void vscode.window.showWarningMessage("Opens Test is matching already: press Stop in the section first.");
+        return;
+      }
+      const dir = path.join(context.globalStorageUri.fsPath, "section");
+      fs.mkdirSync(dir, { recursive: true });
+      const file = path.join(dir, "crate.glb");
+      fs.writeFileSync(file, crateGlb());
+      try {
+        await api.openModel(file, { title: "Test crate: Match Materials" });
+        sectionModel = file;
+        runMatch(api, file, dir);
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
+    vscode.commands.registerCommand("openstest.clearMatch", async () => {
+      // The section and the set materials taken away: the crate shows its own colours again, the side list only its submeshes.
+      const api = await redcode();
+      if (!sectionModel || typeof api?.setModelSection !== "function") {
+        void vscode.window.showWarningMessage("Run Opens Test: Match the Crate's Materials first.");
+        return;
+      }
+      if (sectionRun) {
+        sectionRun.stopped = true;
+        clearTimeout(sectionRun.timer);
+      }
+      try {
+        await api.setModelSection(sectionModel, null);
+        await api.setModelMaterials(sectionModel, { crate_body: null, crate_lid: null });
+        void vscode.window.showInformationMessage("Opens Test took its section and materials off the crate.");
       } catch (e) {
         void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
       }
