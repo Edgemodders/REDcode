@@ -157,6 +157,15 @@ export function callerExtension(stack: string | undefined, extensions: readonly 
   return undefined;
 }
 
+/**
+ * Whether a listener added by one extension hears an event on a file another opened: only the opener's own listeners,
+ * unless REDcode could not tell who made one of the two calls, when the listener hears it (each event names its file,
+ * so a tool can still tell its own). The one rule for onPartAction (#57) and onModelEvent (#62).
+ */
+export function heardBy(opener: string | undefined, listener: string | undefined): boolean {
+  return opener === undefined || listener === undefined || opener === listener;
+}
+
 /** A listener of onPartAction, with the extension that added it (undefined when it could not be told). */
 interface Listener {
   owner: string | undefined;
@@ -235,7 +244,7 @@ export class PartActionRegistry {
     if (!event) return 0;
     let n = 0;
     for (const l of [...this.listeners]) {
-      if (entry.owner !== undefined && l.owner !== undefined && entry.owner !== l.owner) continue;
+      if (!heardBy(entry.owner, l.owner)) continue;
       n++;
       try {
         l.fn({ ...event, point: { ...event.point } });

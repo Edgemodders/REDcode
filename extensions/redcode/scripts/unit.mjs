@@ -3066,6 +3066,187 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
   });
 }
 
+// ---- A tool's section and live materials in the 3D view (REDcode issue #62, for EDGEfab's Match Materials) ----
+
+{
+  const ms = require("../dist/modelSection.js");
+  const row = (over = {}) => ({ id: "lid", material: "crate_lid", label: "Lid", state: "waiting", ...over });
+
+  await check("model section: a section is checked and trimmed, null takes it away", () => {
+    assert.equal(ms.checkSection(null), null);
+    const s = ms.checkSection({ title: " Match Materials ", text: "2 parts", progress: 0.5, buttons: [{ id: "stop", label: "Stop" }], rows: [row({ swatches: ["#A0B1C2"], extra: 1 })], other: true });
+    assert.deepEqual(s, { title: "Match Materials", text: "2 parts", progress: 0.5, buttons: [{ id: "stop", label: "Stop" }], rows: [{ id: "lid", material: "crate_lid", label: "Lid", state: "waiting", swatches: ["#a0b1c2"] }] });
+    assert.deepEqual(ms.checkSection({ title: "T" }), { title: "T" });
+  });
+
+  await check("model section: bad input is refused with what is wrong", () => {
+    assert.throws(() => ms.checkSection("Match"), /an object \{ title/);
+    assert.throws(() => ms.checkSection({}), /section\.title needs a string/);
+    assert.throws(() => ms.checkSection({ title: "T", progress: 1.5 }), /section\.progress is a number from 0 to 1/);
+    assert.throws(() => ms.checkSection({ title: "T", progress: NaN }), /from 0 to 1/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ state: "busy" })] }), /rows\[0\]\.state is one of waiting, working, done, kept, failed/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ swatches: ["red"] })] }), /swatches\[0\] is a colour as "#rrggbb"/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ swatches: ["#fff"] })] }), /#rrggbb/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: Array.from({ length: 65 }, (_, i) => row({ id: `r${i}` })) }), /at most 64/);
+    assert.throws(() => ms.checkSection({ title: "T", buttons: Array.from({ length: 7 }, (_, i) => ({ id: `b${i}`, label: "B" })) }), /at most 6 buttons/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ buttons: Array.from({ length: 7 }, (_, i) => ({ id: `b${i}`, label: "B" })) })] }), /at most 6 buttons/);
+    assert.throws(() => ms.checkSection({ title: "T", buttons: [{ id: "a", label: "A" }, { id: "a", label: "B" }] }), /two buttons have the id a/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row(), row()] }), /two rows have the id lid/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ pictures: [{ file: "C:\\pics\\notes.txt", label: "x" }] })] }), /pictures\[0\]\.file is an image file's absolute path/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ pictures: [{ file: "pics\\lid.png", label: "x" }] })] }), /absolute path/);
+    assert.throws(() => ms.checkSection({ title: "T", rows: [row({ pictures: Array.from({ length: 5 }, () => ({ file: "C:\\p.png", label: "" })) })] }), /at most 4/);
+    assert.deepEqual(ms.checkRow(row({ pictures: [{ file: "C:\\pics\\lid.PNG", label: " Picked " }, { file: "/home/m/a.webp" }] })).pictures, [{ file: "C:\\pics\\lid.PNG", label: "Picked" }, { file: "/home/m/a.webp", label: "" }]);
+  });
+
+  await check("model section: a picture is an image by its first bytes, not only its name", () => {
+    assert.equal(ms.imageMime(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
+    assert.equal(ms.imageMime(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0])), "image/jpeg");
+    assert.equal(ms.imageMime(Buffer.from("GIF89a")), "image/gif");
+    assert.equal(ms.imageMime(Buffer.from("RIFF\0\0\0\0WEBPVP8 ")), "image/webp");
+    assert.equal(ms.imageMime(Buffer.from("<svg xmlns=")), undefined);
+    assert.equal(ms.imageMime(Buffer.from("MZ\x90\0")), undefined);
+  });
+
+  await check("model section: an updated row takes its place by id, a new one goes at the end", () => {
+    const s = ms.checkSection({ title: "T", rows: [row(), row({ id: "body", material: "crate_body", label: "Body" })] });
+    const working = ms.checkRow(row({ state: "working", progress: 0.4 }));
+    const merged = ms.mergeRow(s, working);
+    assert.deepEqual(merged.rows.map((r) => [r.id, r.state]), [["lid", "working"], ["body", "waiting"]]);
+    assert.equal(s.rows[0].state, "waiting");
+    assert.deepEqual(ms.mergeRow(s, ms.checkRow(row({ id: "handle", label: "Handle" }))).rows.map((r) => r.id), ["lid", "body", "handle"]);
+    const full = ms.checkSection({ title: "T", rows: Array.from({ length: 64 }, (_, i) => row({ id: `r${i}` })) });
+    assert.throws(() => ms.mergeRow(full, ms.checkRow(row({ id: "r64" }))), /64 rows already/);
+    assert.equal(ms.mergeRow(full, ms.checkRow(row({ id: "r3", state: "done" }))).rows[3].state, "done");
+  });
+
+  await check("model section: an event is made only from a button the section shows", () => {
+    const s = ms.checkSection({ title: "T", buttons: [{ id: "stop", label: "Stop" }], rows: [row({ buttons: [{ id: "again", label: "Again" }] })] });
+    assert.deepEqual(ms.modelEvent("C:\\p\\view.glb", s, { button: "stop" }), { file: "C:\\p\\view.glb", button: "stop" });
+    assert.deepEqual(ms.modelEvent("f.glb", s, { button: "again", row: "lid", extra: 1 }), { file: "f.glb", button: "again", row: "lid" });
+    assert.equal(ms.modelEvent("f.glb", s, { button: "again" }), undefined);
+    assert.equal(ms.modelEvent("f.glb", s, { button: "stop", row: "lid" }), undefined);
+    assert.equal(ms.modelEvent("f.glb", s, { button: "again", row: "body" }), undefined);
+    assert.equal(ms.modelEvent("f.glb", null, { button: "stop" }), undefined);
+    assert.equal(ms.modelEvent("f.glb", s, null), undefined);
+  });
+
+  await check("model section: materials are a name to a material or null", () => {
+    assert.deepEqual(ms.checkModelMaterials({ crate_lid: { baseColor: "iVBORw0KGgo=" }, crate_body: null }), { crate_lid: { baseColor: "iVBORw0KGgo=" }, crate_body: null });
+    assert.throws(() => ms.checkModelMaterials([]), /takes an object/);
+    assert.throws(() => ms.checkModelMaterials(null), /takes an object/);
+    assert.throws(() => ms.checkModelMaterials({ crate_lid: "red" }), /crate_lid is a material/);
+    assert.throws(() => ms.checkModelMaterials({ "": {} }), /1 to 500 characters/);
+    assert.throws(() => ms.checkModelMaterials(Object.fromEntries(Array.from({ length: 257 }, (_, i) => [`m${i}`, null]))), /at most 256/);
+  });
+
+  await check("model section: only the opener changes and hears a file's view, closing drops it, opening again starts clean", () => {
+    const sessions = new ms.ModelSessions();
+    const told = [];
+    const got = { fab: [], mat: [], unknown: [] };
+    const file = "C:\\Props\\Box\\VIEW.glb";
+    sessions.watch(file, (c) => told.push(c.type));
+    assert.throws(() => sessions.setSection(file, "edgemodders.edgefab", { title: "T" }), /not open in a 3D tab of openModel's/);
+    sessions.open(file, "edgemodders.edgefab");
+    sessions.listen("edgemodders.edgefab", (e) => got.fab.push(e));
+    sessions.listen("edgemodders.edgemat", (e) => got.mat.push(e));
+    sessions.setSection("c:/props/box/view.glb", "edgemodders.edgefab", { title: "Match", buttons: [{ id: "stop", label: "Stop" }], rows: [row()] });
+    assert.throws(() => sessions.setSection(file, "edgemodders.edgemat", null), /opened by edgemodders\.edgefab; only that extension/);
+    assert.throws(() => sessions.updateRow(file, "edgemodders.edgemat", row()), /only that extension/);
+    assert.throws(() => sessions.updateRow(file, "edgemodders.edgefab", row({ state: "busy" })), /state is one of/);
+    sessions.updateRow(file, "edgemodders.edgefab", row({ state: "done", swatches: ["#336699"] }));
+    assert.equal(sessions.section(file).rows[0].state, "done");
+    // A section without rows changes the head and keeps the rows; rows: [] clears them.
+    sessions.setSection(file, "edgemodders.edgefab", { title: "Match", text: "1 of 1", progress: 1, buttons: [{ id: "stop", label: "Stop" }] });
+    assert.deepEqual([sessions.section(file).text, sessions.section(file).rows.length, sessions.section(file).rows[0].state], ["1 of 1", 1, "done"]);
+    told.length = 0;
+    told.push("section", "row");
+    sessions.setMaterials(file, "edgemodders.edgefab", { crate_lid: { baseColor: "AAAA" }, crate_body: { baseColor: "BBBB" } });
+    sessions.setMaterials(file, "edgemodders.edgefab", { crate_body: null });
+    assert.deepEqual(Object.keys(sessions.materials(file)), ["crate_lid"]);
+    // A press goes only to the opener's listeners, and to one REDcode could not place.
+    assert.equal(sessions.fire(file, { button: "stop" }), 1);
+    const stop = sessions.listen(undefined, (e) => got.unknown.push(e));
+    assert.equal(sessions.fire(file, { button: "stop" }), 2);
+    stop();
+    assert.equal(sessions.fire(file, { button: "nope" }), 0);
+    assert.deepEqual([got.fab.length, got.mat.length, got.unknown.length], [2, 0, 1]);
+    assert.deepEqual(got.fab[0], { file, button: "stop" });
+    // A listener that throws does not stop the others.
+    sessions.listen("edgemodders.edgefab", () => { throw new Error("boom"); });
+    const errors = [];
+    assert.equal(sessions.fire(file, { button: "stop" }, (e) => errors.push(e.message)), 2);
+    assert.deepEqual(errors, ["boom"]);
+    assert.deepEqual(told, ["section", "row", "materials", "materials"]);
+    // Opened again by the same tool: it keeps what it set. By another tool: it starts clean, and the view hears that.
+    sessions.open(file, "edgemodders.edgefab");
+    assert.equal(sessions.section(file).title, "Match");
+    sessions.open(file, "edgemodders.edgemat");
+    assert.equal(sessions.section(file), null);
+    assert.deepEqual(sessions.materials(file), {});
+    assert.deepEqual(told.slice(4), ["section", "materials"]);
+    assert.equal(sessions.fire(file, { button: "stop" }), 0);
+    // closeModel on the folder (or the tab closing) drops it; opened again it starts clean.
+    sessions.setSection(file, "edgemodders.edgemat", { title: "Mat" });
+    assert.equal(sessions.drop("C:\\Props"), 1);
+    assert.equal(sessions.has(file), false);
+    assert.throws(() => sessions.updateRow(file, "edgemodders.edgemat", row()), /not open/);
+    sessions.open(file, "edgemodders.edgemat");
+    assert.equal(sessions.section(file), null);
+    assert.throws(() => sessions.updateRow(file, "edgemodders.edgemat", row()), /setModelSection first/);
+  });
+
+  await check("model section: an opener REDcode could not tell lets any caller through, as onPartAction does", () => {
+    const pa = require("../dist/partActions.js");
+    assert.equal(pa.heardBy(undefined, "a"), true);
+    assert.equal(pa.heardBy("a", undefined), true);
+    assert.equal(pa.heardBy("a", "a"), true);
+    assert.equal(pa.heardBy("a", "b"), false);
+    const sessions = new ms.ModelSessions();
+    sessions.open("d:\\m.glb", undefined);
+    sessions.setSection("d:\\m.glb", "any.tool", { title: "T" });
+    // The first tool REDcode can tell that opens it then owns it, keeping what was set.
+    sessions.open("d:\\m.glb", "edgemodders.edgefab");
+    assert.equal(sessions.section("d:\\m.glb").title, "T");
+    assert.throws(() => sessions.setSection("d:\\m.glb", "any.tool", null), /only that extension/);
+  });
+
+  await check("model section: the Opens Test's flat PNG is a real PNG of its colour", async () => {
+    const zlib = await import("node:zlib");
+    const { flatPng } = require("../../../tools/test-extensions/opens-test/crate.js");
+    const png = flatPng("#b5651d");
+    assert.equal(ms.imageMime(png), "image/png");
+    // Every chunk's CRC is right, and the pixels inflate to the colour.
+    let at = 8;
+    const chunks = {};
+    while (at < png.length) {
+      const length = png.readUInt32BE(at);
+      const type = png.subarray(at + 4, at + 8).toString("ascii");
+      const data = png.subarray(at + 8, at + 8 + length);
+      assert.equal(png.readUInt32BE(at + 8 + length), zlib.crc32(png.subarray(at + 4, at + 8 + length)), type);
+      chunks[type] = data;
+      at += 12 + length;
+    }
+    assert.deepEqual(Object.keys(chunks), ["IHDR", "IDAT", "IEND"]);
+    const raw = zlib.inflateSync(chunks.IDAT);
+    assert.deepEqual([...raw.subarray(1, 4)], [0xb5, 0x65, 0x1d]);
+  });
+
+  await check("model section: the 3D view's host and page are wired, and the page reads no file", () => {
+    const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    const host = read("src/meshViewer.ts");
+    assert.match(host, /type: "modelEvent", press/);
+    assert.match(host, /this\.sessions\?\.fire\(file, m\.press/);
+    assert.match(host, /this\.sessions\?\.drop\(full\)/);
+    assert.match(host, /data:\$\{mime\};base64,/);
+    const page = read("webview/meshViewer.ts");
+    assert.match(page, /\^data:image\\\/\(png\|jpeg\|gif\|webp\);base64,/);
+    assert.doesNotMatch(page, /innerHTML/);
+    const ext = read("src/extension.ts");
+    for (const m of ["setModelMaterials", "setModelSection", "updateModelRow"]) assert.match(ext, new RegExp(`${m}: async \\(file, \\w+\\) => \\{\\n\\s+const caller = callingExtension\\(\\);`));
+    assert.match(ext, /modelSessions\.open\(full, caller\)/);
+  });
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);

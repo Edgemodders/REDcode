@@ -77,9 +77,21 @@ export async function findEdgemat(): Promise<EDGEmatApi | undefined> {
   }
 }
 
+/**
+ * An image for the webview as base64: PNG bytes, or (from REDcodeApi.setModelMaterials, REDcode #62) a base64 string or
+ * a data: URI of one. Anything else is no image.
+ */
+export function imageBase64(u: unknown): string | undefined {
+  if (u instanceof Uint8Array) return u.length ? Buffer.from(u.buffer, u.byteOffset, u.byteLength).toString("base64") : undefined;
+  if (u instanceof ArrayBuffer) return u.byteLength ? Buffer.from(u).toString("base64") : undefined;
+  if (typeof u !== "string" || !u) return undefined;
+  const s = u.startsWith("data:") ? u.replace(/^data:image\/[a-z+.-]+;base64,/i, "") : u;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(s) ? s : undefined;
+}
+
 /** A rendered material for the webview: each map as base64 PNG. */
 export function mapsForWebview(r: RenderedMaterial): Record<string, unknown> {
-  const b64 = (u?: Uint8Array) => (u ? Buffer.from(u).toString("base64") : undefined);
+  const b64 = (u?: unknown) => imageBase64(u);
   const num = (n?: number) => (typeof n === "number" && Number.isFinite(n) ? n : undefined);
   const live = r.live && typeof r.live === "object" && typeof r.live.glsl === "string" ? r.live : undefined;
   return {

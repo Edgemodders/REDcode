@@ -15,6 +15,17 @@ import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "
 import { createStage } from "../../../packages/world-view/src/stage";
 import { isCoated, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 import { modelPoint, partMenu, type PartAction, type PartPick, type PartSpace } from "../src/partActions";
+import type { ModelButton, ModelRow, ModelSection, RowState } from "../src/modelSection";
+
+/** A row as the page gets it (REDcode #62): the host has read each picture into a data: URI; the page reads no file. */
+export type PageRow = Omit<ModelRow, "pictures"> & { pictures?: { src: string; label: string }[] };
+/** A tool's section as the page gets it. */
+export type PageSection = Omit<ModelSection, "rows"> & { rows?: PageRow[] };
+/** A button pressed in the tool's section: a row's when row is given. */
+export interface ModelPress {
+  button: string;
+  row?: string;
+}
 
 export interface MeshSource {
   /** The bytes of a .glb. */
@@ -67,6 +78,8 @@ export interface MountOptions {
   space?: PartSpace;
   /** An action picked on a part. */
   onPartAction?: (pick: PartPick) => void;
+  /** A button pressed in the section of the tool that opened the file (REDcode issue #62). */
+  onModelEvent?: (press: ModelPress) => void;
 }
 
 /** EDGEmat's change: with `uniforms`, only those numbers of live materials changed (REDcode #43). */
@@ -84,6 +97,12 @@ export interface MeshView {
   showAppearance(name: string): boolean;
   /** The opening tool's actions on a part changed (openModel again, REDcode issue #57); an empty list takes the menu away. */
   setPartActions(actions: PartAction[]): void;
+  /** The opening tool's section in the side list (REDcode issue #62); null takes it away. */
+  setSection(section: PageSection | null): void;
+  /** One row of the section changed, or a new one at its end. */
+  updateRow(row: PageRow): void;
+  /** Materials set in place by name (null puts the file's own back); the camera, LOD and hidden parts stay. */
+  setMaterials(maps: Record<string, RenderedMaps | null>): Promise<void>;
 }
 
 type Shading = "flat" | "own" | "edgemat";
@@ -102,6 +121,11 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const bar = el("div", "toolbar");
   const stage = el("div", "meshstage");
   const side = el("div", "meshside");
+  // The opening tool's section (REDcode issue #62) above the submeshes; renderSide redraws only the submeshes.
+  const sectionBox = el("div", "modelsection");
+  sectionBox.hidden = true;
+  const partsBox = el("div", "meshparts");
+  side.append(sectionBox, partsBox);
   const note = el("div", "note", "Loading the mesh…");
   stage.appendChild(note);
   const body = el("div", "meshbody");
@@ -136,6 +160,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       refreshMaterials: () => undefined,
       showAppearance: () => false,
       setPartActions: () => undefined,
+      setSection: () => undefined,
+      updateRow: () => undefined,
+      setMaterials: async () => undefined,
     };
   }
   note.remove();
@@ -177,7 +204,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const textures: THREE.Texture[] = [];
   let shading: Shading = options.materials ? "edgemat" : hasTextures ? "own" : "flat";
   let note2: HTMLElement | undefined;
-  const texture = async (b64: string | undefined, colour: boolean) => {
+  const texture = async (b64: string | undefined, colour: boolean, into: THREE.Texture[] = textures) => {
     if (!b64) return null;
     const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
@@ -186,7 +213,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       t.flipY = false; // the glTF UV convention
       t.wrapS = t.wrapT = THREE.RepeatWrapping; // the game repeats textures past 0 to 1
       if (colour) t.colorSpace = THREE.SRGBColorSpace;
-      textures.push(t);
+      into.push(t);
       return t;
     } finally {
       URL.revokeObjectURL(url);
@@ -237,11 +264,16 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (note2) note2.textContent = "EDGEmat: " + (e instanceof Error ? e.message : String(e));
     }
   };
-  const allMaterials = () => [...flat.values(), ...rendered.values(), ...parts.flatMap((p) => (Array.isArray(p.own) ? p.own : [p.own]))];
+  // Materials the opening tool set in place (REDcode issue #62), by material name, each with its own textures; shown
+  // over any shading while showSet (the section's Before and After switch).
+  const setMats = new Map<string, { material: THREE.MeshStandardMaterial; textures: THREE.Texture[] }>();
+  let showSet = true;
+  const allMaterials = () => [...flat.values(), ...rendered.values(), ...[...setMats.values()].map((s) => s.material), ...parts.flatMap((p) => (Array.isArray(p.own) ? p.own : [p.own]))];
   const paint = () => {
     for (const p of parts) {
       p.material = nameFor(p);
-      p.object.material = shading === "own" ? p.own : shading === "edgemat" && rendered.has(p.material) ? rendered.get(p.material)! : flatFor(p.material);
+      const set = showSet ? setMats.get(p.material) : undefined;
+      p.object.material = set ? set.material : shading === "own" ? p.own : shading === "edgemat" && rendered.has(p.material) ? rendered.get(p.material)! : flatFor(p.material);
     }
   };
 
@@ -274,7 +306,49 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     const tris = shown.reduce((n, p) => n + p.triangles, 0);
     const verts = shown.reduce((n, p) => n + p.vertices, 0);
     stats.textContent = `${shown.length} submesh${shown.length === 1 ? "" : "es"} · ${Math.round(tris).toLocaleString()} triangles · ${verts.toLocaleString()} vertices · ${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} m`;
+    updateMarks();
   };
+
+  // Parts marked for the tool's section (REDcode issue #62): the parts of the row pointed at, outlined, and of every
+  // working row, outlined with a slow pulse, in #57's cyan, drawn over the model so the eye finds them.
+  const marks: THREE.Box3Helper[] = [];
+  let pulsing: THREE.Box3Helper[] = [];
+  let pointedMaterial: string | undefined;
+  let sectionRows: PageRow[] = [];
+  const markAt = (i: number) => {
+    if (!marks[i]) {
+      const b = new THREE.Box3Helper(new THREE.Box3(), 0x19f3ff);
+      const m = b.material as THREE.LineBasicMaterial;
+      m.transparent = true;
+      m.depthTest = false;
+      b.renderOrder = 10;
+      b.visible = false;
+      scene.add(b);
+      marks[i] = b;
+    }
+    return marks[i];
+  };
+  function updateMarks(): void {
+    const want: { material: string; pulse: boolean }[] = [];
+    if (pointedMaterial) want.push({ material: pointedMaterial, pulse: false });
+    for (const r of sectionRows) if (r.state === "working" && r.material && r.material !== pointedMaterial && !want.some((w) => w.material === r.material)) want.push({ material: r.material, pulse: true });
+    let i = 0;
+    pulsing = [];
+    for (const w of want.slice(0, 16)) {
+      const box = new THREE.Box3();
+      for (const p of visible()) if (p.material === w.material) box.expandByObject(p.object);
+      if (box.isEmpty()) continue;
+      // Padded a little, so the outline stands off the part's own edges and reads as a mark.
+      const size = box.getSize(new THREE.Vector3());
+      box.expandByScalar(Math.max(size.x, size.y, size.z) * 0.03);
+      const b = markAt(i++);
+      b.box.copy(box);
+      (b.material as THREE.LineBasicMaterial).opacity = 1;
+      b.visible = true;
+      if (w.pulse) pulsing.push(b);
+    }
+    for (; i < marks.length; i++) marks[i].visible = false;
+  }
 
   const frame = () => {
     const box = new THREE.Box3();
@@ -382,6 +456,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   // Side list: the submeshes of the current LOD, with their material and counts.
   const renderSide = () => {
+    const side = partsBox;
     side.replaceChildren(el("div", "label", "Submeshes"));
     for (const p of parts.filter((x) => x.lod === lod).sort((a, b) => a.submesh - b.submesh)) {
       const row = el("label", "part");
@@ -395,6 +470,187 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       row.title = `${p.object.name}\n${p.material}`;
       side.appendChild(row);
     }
+  };
+
+  // The opening tool's section (REDcode issue #62): its head (title, line, bar, buttons), the Before and After switch
+  // while it has set materials, and its rows. Every word goes in as text; pictures come as data: URIs from the host.
+  let section: PageSection | null = null;
+  const head = el("div", "modelhead");
+  const switcher = el("div", "modelswitch");
+  const rowsBox = el("div", "modelrows");
+  sectionBox.append(head, switcher, rowsBox);
+  const StateWords: Record<RowState, string> = { waiting: "Waiting", working: "Working", done: "Done", kept: "Kept", failed: "Failed" };
+  const progressBar = (progress: number, cls: string) => {
+    const b = el("div", cls);
+    const fill = el("div");
+    fill.style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10}%`;
+    b.append(fill);
+    b.setAttribute("role", "progressbar");
+    b.setAttribute("aria-valuemin", "0");
+    b.setAttribute("aria-valuemax", "100");
+    b.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
+    return b;
+  };
+  const buttonsOf = (list: ModelButton[] | undefined, row?: string) => {
+    const box = el("div", "modelbuttons");
+    for (const b of list ?? []) {
+      const button = el("button", "", b.label);
+      button.addEventListener("click", (e) => {
+        e.stopPropagation();
+        options.onModelEvent?.(row === undefined ? { button: b.id } : { button: b.id, row });
+      });
+      box.append(button);
+    }
+    return box;
+  };
+  const renderHead = () => {
+    head.replaceChildren();
+    if (!section) return;
+    head.append(el("div", "label", section.title));
+    if (section.text) head.append(el("div", "modeltext", section.text));
+    if (section.progress !== undefined) head.append(progressBar(section.progress, "modelbar"));
+    if (section.buttons?.length) head.append(buttonsOf(section.buttons));
+  };
+  const renderSwitch = () => {
+    switcher.replaceChildren();
+    switcher.hidden = setMats.size === 0;
+    sectionBox.hidden = !section && setMats.size === 0;
+    if (setMats.size === 0) return;
+    if (!section) switcher.append(el("div", "label", "Materials"));
+    const group = el("div", "modelbuttons");
+    const pick = (label: string, on: boolean, tip: string) => {
+      const b = el("button", (showSet ? on : !on) ? "on" : "", label);
+      b.title = tip;
+      b.setAttribute("aria-pressed", String(showSet ? on : !on));
+      b.addEventListener("click", () => {
+        if (showSet === on) return;
+        showSet = on;
+        paint();
+        setWireframe();
+        renderSwitch();
+      });
+      return b;
+    };
+    group.append(pick("Before", false, "The file's own materials"), pick("After", true, "The materials the tool set"));
+    switcher.append(group);
+  };
+  const rowElement = (r: PageRow) => {
+    const row = el("div", `modelrow ${r.state}`);
+    row.dataset.row = r.id;
+    const top = el("div", "modelrowtop");
+    top.append(el("span", "modelstate", StateWords[r.state] ?? r.state), el("span", "modellabel", r.label));
+    for (const s of r.swatches ?? []) {
+      const sw = el("span", "swatch");
+      sw.style.background = /^#[0-9a-f]{6}$/i.test(s) ? s : "transparent";
+      sw.title = s;
+      top.append(sw);
+    }
+    row.append(top);
+    if (r.progress !== undefined) row.append(progressBar(r.progress, "modelbar"));
+    if (r.detail) row.append(el("div", "modeltext", r.detail));
+    const pictures = (r.pictures ?? []).filter((p) => typeof p.src === "string" && /^data:image\/(png|jpeg|gif|webp);base64,/.test(p.src));
+    if (pictures.length) {
+      const box = el("div", "modelpics");
+      for (const p of pictures) {
+        const fig = el("figure");
+        const img = el("img");
+        img.src = p.src;
+        img.alt = p.label;
+        fig.append(img);
+        if (p.label) fig.append(el("figcaption", "", p.label));
+        box.append(fig);
+      }
+      row.append(box);
+    }
+    if (r.buttons?.length) row.append(buttonsOf(r.buttons, r.id));
+    if (r.material) {
+      row.title = r.material;
+      row.addEventListener("pointerenter", () => {
+        pointedMaterial = r.material;
+        updateMarks();
+      });
+      row.addEventListener("pointerleave", () => {
+        if (pointedMaterial === r.material) pointedMaterial = undefined;
+        updateMarks();
+      });
+    }
+    return row;
+  };
+  const renderRows = () => {
+    rowsBox.replaceChildren(...sectionRows.map(rowElement));
+  };
+  const showSection = (s: PageSection | null) => {
+    section = s;
+    sectionRows = s?.rows ? [...s.rows] : [];
+    pointedMaterial = undefined;
+    renderHead();
+    renderSwitch();
+    renderRows();
+    updateMarks();
+  };
+  const changeRow = (r: PageRow) => {
+    if (!section || !r || typeof r.id !== "string") return;
+    const at = sectionRows.findIndex((x) => x.id === r.id);
+    const element = rowElement(r);
+    if (at >= 0) {
+      sectionRows[at] = r;
+      const old = rowsBox.querySelector(`[data-row="${CSS.escape(r.id)}"]`);
+      if (old) old.replaceWith(element);
+      else rowsBox.append(element);
+      if (pointedMaterial && pointedMaterial !== r.material) pointedMaterial = undefined;
+    } else {
+      sectionRows.push(r);
+      rowsBox.append(element);
+    }
+    updateMarks();
+  };
+  // setMaterials: each name built on its own; a later call for the same name wins over one still loading.
+  const setTokens = new Map<string, number>();
+  let alive = true;
+  const dropSet = (name: string) => {
+    const s = setMats.get(name);
+    if (!s) return;
+    setMats.delete(name);
+    disposeLive(s.material);
+    s.material.dispose();
+    for (const t of s.textures) t.dispose();
+  };
+  const setMaterials = async (maps: Record<string, RenderedMaps | null>) => {
+    const jobs: Promise<void>[] = [];
+    for (const [name, r] of Object.entries(maps ?? {})) {
+      const token = (setTokens.get(name) ?? 0) + 1;
+      setTokens.set(name, token);
+      if (!r) {
+        dropSet(name);
+        continue;
+      }
+      jobs.push(
+        (async () => {
+          const own: THREE.Texture[] = [];
+          let m: THREE.MeshStandardMaterial;
+          try {
+            m = await renderedMaterial(r, (png, colour) => texture(png, colour, own));
+          } catch (e) {
+            for (const t of own) t.dispose();
+            (options.log ?? console.warn)(`3D view: the material set for ${name} could not be drawn: ${e instanceof Error ? e.message : String(e)}`);
+            return;
+          }
+          if (!alive || setTokens.get(name) !== token) {
+            disposeLive(m);
+            m.dispose();
+            for (const t of own) t.dispose();
+            return;
+          }
+          dropSet(name);
+          setMats.set(name, { material: m, textures: own });
+        })(),
+      );
+    }
+    await Promise.all(jobs);
+    if (!alive) return;
+    paint();
+    setWireframe();
+    renderSwitch();
   };
 
   if (shading === "edgemat") await loadRendered();
@@ -419,6 +675,11 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     if (!running) return;
     controls.update();
     lighting.update(camera);
+    // A working row's parts pulse softly (#62), about once a second.
+    if (pulsing.length) {
+      const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin((performance.now() / 1000) * 5));
+      for (const b of pulsing) (b.material as THREE.LineBasicMaterial).opacity = a;
+    }
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
   };
@@ -532,6 +793,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       for (const m of rendered.values()) disposeLive(m);
       for (const m of [...flat.values(), ...rendered.values()]) m.dispose();
       for (const t of textures) t.dispose();
+      alive = false;
+      for (const name of [...setMats.keys()]) dropSet(name);
+      for (const b of marks) b.dispose();
     },
     refreshMaterials: (change?: MaterialsChange) => {
       if (shading !== "edgemat") return;
@@ -556,6 +820,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       partActions = Array.isArray(actions) ? actions : [];
       closeMenu();
     },
+    setSection: (s: PageSection | null) => showSection(s && typeof s === "object" ? s : null),
+    updateRow: changeRow,
+    setMaterials,
   };
 }
 

@@ -25,6 +25,8 @@ import type { GenerateAnimationOptions } from "./animCommands";
 import type { MakeLineOptions } from "./lipsync";
 import type { WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { PartAction, PartActionEvent } from "./partActions";
+import type { ModelButton, ModelEvent, ModelPicture, ModelRow, ModelSection, RowState } from "./modelSection";
+import type { RenderedMaterial } from "./edgemat";
 
 /**
  * A sound, as REDcode's player and sound list know it and as EDGEwave's edgewave.openSound takes it:
@@ -167,7 +169,7 @@ export interface REDcodeApi {
   /**
    * Closes the tabs openModel opened for a file, or for every file under a folder (before the folder moves):
    * they have no file URI to find them by. Answers how many closed. Since 0.10.15. After 0.10.20 it also drops the
-   * part actions given for those files, a .mesh's too.
+   * part actions given for those files, a .mesh's too, and the sections and materials tools set on them (#62).
    */
   closeModel(fileOrFolder: string): number;
   /**
@@ -177,6 +179,28 @@ export interface REDcodeApi {
    * the extension that opened that file with those actions hears it. After 0.10.20; absent in an older REDcode.
    */
   readonly onPartAction: vscode.Event<PartActionEvent>;
+  /**
+   * Sets materials on a model the calling extension opened with openModel (a .glb or .gltf), in place: only the named
+   * materials change, and the camera, light, hidden parts, level of detail and selection stay (REDcode issue #62). Names
+   * are the GLB's material names, as the part menu shows them. null puts the GLB's own material back. A material is
+   * what EDGEmat's renderMaterials answers for one name, or the same with its images as base64 PNG strings or data:
+   * URIs. Rejects when the file is not open in openModel's tab, or another extension opened it. After 0.10.20; absent
+   * in an older REDcode: check that it is a function first.
+   */
+  setModelMaterials(file: string, materials: Record<string, ModelMaterial | null>): Promise<void>;
+  /**
+   * Shows the calling extension's own section in the side list of a model it opened with openModel (a .glb or .gltf):
+   * a title, a line of text, a bar for the whole work, buttons and rows (REDcode issue #62). null takes it away.
+   * Replaces the section given before. Rejects a section that is not one, with what is wrong. After 0.10.20.
+   */
+  setModelSection(file: string, section: ModelSection | null): Promise<void>;
+  /** Changes one row of the section by its id, or adds it at the end, without sending the whole section (#62). After 0.10.20. */
+  updateModelRow(file: string, row: ModelRow): Promise<void>;
+  /**
+   * A button pressed in the section (no row) or on a row of a model the calling extension opened (#62). Only the
+   * extension that opened the file hears it, as for onPartAction. After 0.10.20; absent in an older REDcode.
+   */
+  readonly onModelEvent: vscode.Event<ModelEvent>;
   /**
    * Opens a .streamingsector in REDcode's 3D sector view, read-only, with the tree one click away. path is
    * what openFile takes. With options.select, a node data entry (the <entry> in "<sector>#<entry>"), or a list of
@@ -226,6 +250,25 @@ export interface REDcodeApi {
 
 export type { MakeLineOptions, WrittenLine };
 export type { PartAction, PartActionEvent };
+export type { ModelButton, ModelEvent, ModelPicture, ModelRow, ModelSection, RowState };
+
+/** An image setModelMaterials takes: PNG bytes, or a base64 PNG string or data: URI. */
+type ModelImage = Uint8Array | string;
+
+/**
+ * A material for setModelMaterials (REDcode issue #62): what EDGEmat's renderMaterials answers for one name, so a tool
+ * can pass that on as it is, with each image also allowed as a base64 PNG string or a data: URI. Every field is
+ * optional; one with only baseColor is a plain coloured material.
+ */
+export interface ModelMaterial extends Omit<Partial<RenderedMaterial>, "baseColor" | "normal" | "roughness" | "metalness" | "emissive" | "clearcoatMap" | "alphaMap"> {
+  baseColor?: ModelImage;
+  normal?: ModelImage;
+  roughness?: ModelImage;
+  metalness?: ModelImage;
+  emissive?: ModelImage;
+  clearcoatMap?: ModelImage;
+  alphaMap?: ModelImage;
+}
 
 /** What openModel takes besides the file. */
 export interface ModelOptions {
@@ -286,6 +329,11 @@ export interface ApiHost {
   closeModel(fileOrFolder: string): number;
   /** Adds an onPartAction listener for the extension that calls; answers the function that removes it. */
   onPartAction(listener: (e: PartActionEvent) => void): () => void;
+  setModelMaterials(file: string, materials: Record<string, ModelMaterial | null>): Promise<void>;
+  setModelSection(file: string, section: ModelSection | null): Promise<void>;
+  updateModelRow(file: string, row: ModelRow): Promise<void>;
+  /** Adds an onModelEvent listener for the extension that calls; answers the function that removes it. */
+  onModelEvent(listener: (e: ModelEvent) => void): () => void;
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
   openMesh(path: string, options?: { appearance?: string }): Promise<void>;
   generateAnimation(options: GenerateAnimationOptions, caller: string): Promise<MadeAnimation>;
@@ -411,6 +459,15 @@ export function createApi(host: ApiHost): REDcodeApi {
     closeModel: host.closeModel,
     onPartAction: (listener, thisArgs, disposables) => {
       const remove = host.onPartAction((e) => listener.call(thisArgs, e));
+      const d = new vscode.Disposable(remove);
+      disposables?.push(d);
+      return d;
+    },
+    setModelMaterials: host.setModelMaterials,
+    setModelSection: host.setModelSection,
+    updateModelRow: host.updateModelRow,
+    onModelEvent: (listener, thisArgs, disposables) => {
+      const remove = host.onModelEvent((e) => listener.call(thisArgs, e));
       const d = new vscode.Disposable(remove);
       disposables?.push(d);
       return d;

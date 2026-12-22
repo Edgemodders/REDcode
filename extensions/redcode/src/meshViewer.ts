@@ -6,10 +6,14 @@
 // file; and REDcodeApi.openModel (REDcode issue #29), a plain panel with a title of the caller's, for
 // files that all share one name (EDGEfab's props are each a view.glb).
 
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { ModelMaterial } from "./api";
 import { buttonLinks } from "./buttons";
+import { mapsForWebview, type RenderedMaterial } from "./edgemat";
 import { meshPayload } from "./meshExport";
+import { imageMime, MaxPictureBytes, type ModelRow, type ModelSection, type ModelSessions } from "./modelSection";
 import type { PartActionRegistry } from "./partActions";
 
 export const MeshViewType = "redcode.mesh";
@@ -34,7 +38,65 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
     private readonly state?: vscode.Memento,
     /** The actions tools give a model's parts through openModel (REDcode issue #57), for the titled panels. */
     private readonly partActions?: PartActionRegistry,
+    /** The sections and materials tools set on the models they opened (REDcode issue #62), for the titled panels. */
+    private readonly sessions?: ModelSessions<ModelMaterial>,
   ) {}
+
+  /** Pictures read for sections, by file, kept while the file is unchanged. */
+  private readonly pictures = new Map<string, { stamp: string; uri: string }>();
+
+  /**
+   * A picture of a row as a data: URI, read here: the page reads no file and gets no path. Only an image file (by its
+   * first bytes, not only its name) of at most 4 MB. Throws with what is wrong.
+   */
+  pictureUri(file: string): string {
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      throw new Error(`a picture's file does not exist: ${file}`);
+    }
+    if (!stat.isFile()) throw new Error(`a picture is not a file: ${file}`);
+    if (stat.size > MaxPictureBytes) throw new Error(`a picture is larger than 4 MB: ${file}`);
+    const stamp = `${stat.size}:${stat.mtimeMs}`;
+    const known = this.pictures.get(file);
+    if (known?.stamp === stamp) return known.uri;
+    const bytes = fs.readFileSync(file);
+    const mime = imageMime(bytes);
+    if (!mime) throw new Error(`a picture is not a PNG, JPEG, GIF or WebP image: ${file}`);
+    const uri = `data:${mime};base64,${bytes.toString("base64")}`;
+    if (this.pictures.size > 256) this.pictures.clear();
+    this.pictures.set(file, { stamp, uri });
+    return uri;
+  }
+
+  /** Reads every picture of a section or row first, so a bad one refuses the call before anything changes. */
+  checkPictures(rows: (ModelRow | undefined)[]): void {
+    for (const r of rows) for (const p of r?.pictures ?? []) this.pictureUri(p.file);
+  }
+
+  /** A row for the page: its pictures as data: URIs. A picture that cannot be read now is left out. */
+  private pageRow(row: ModelRow): unknown {
+    const { pictures, ...rest } = row;
+    if (!pictures) return rest;
+    const read = pictures.flatMap((p) => {
+      try {
+        return [{ src: this.pictureUri(p.file), label: p.label }];
+      } catch (e) {
+        this.log.appendLine(`3D view: ${e instanceof Error ? e.message : String(e)}`);
+        return [];
+      }
+    });
+    return { ...rest, pictures: read };
+  }
+
+  private pageSection(section: ModelSection | null): unknown {
+    return section ? { ...section, rows: section.rows?.map((r) => this.pageRow(r)) } : null;
+  }
+
+  private pageMaterials(materials: Record<string, ModelMaterial | null>): Record<string, unknown> {
+    return Object.fromEntries(Object.entries(materials).map(([name, m]) => [name, m ? mapsForWebview(m as unknown as RenderedMaterial) : null]));
+  }
 
   register(): vscode.Disposable {
     return vscode.window.registerCustomEditorProvider(MeshViewType, this, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true });
@@ -76,8 +138,9 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
     panel.onDidDispose(() => {
       if (this.models.get(key)?.panel !== panel) return;
       this.models.delete(key);
-      // The tab closed: the tool's actions on its parts go with it (#57).
+      // The tab closed: the tool's actions on its parts go with it (#57), and its section and materials (#62).
       this.partActions?.drop(full);
+      this.sessions?.drop(full);
     });
   }
 
@@ -107,22 +170,36 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
     const send = () => {
       try {
         const partActions = parts ? (this.partActions?.actions(file) ?? []) : [];
-        void panel.webview.postMessage({ type: "mesh", title: title(), light: this.state?.get("redcode.light"), sideWidth: this.state?.get("redcode.sideWidth"), partActions, ...meshPayload(file) });
+        // A tool's section and set materials (#62), so a view mounted again (the file changed on disk) keeps them.
+        const section = parts && this.sessions ? this.pageSection(this.sessions.section(file)) : null;
+        const materials = parts && this.sessions ? this.pageMaterials(this.sessions.materials(file)) : {};
+        void panel.webview.postMessage({ type: "mesh", title: title(), light: this.state?.get("redcode.light"), sideWidth: this.state?.get("redcode.sideWidth"), partActions, section, materials, ...meshPayload(file) });
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         this.log.appendLine(`mesh viewer: ${message}`);
         void panel.webview.postMessage({ type: "error", error: message });
       }
     };
-    panel.webview.onDidReceiveMessage((m: { type?: string; settings?: unknown; width?: unknown; pick?: unknown }) => {
+    panel.webview.onDidReceiveMessage((m: { type?: string; settings?: unknown; width?: unknown; pick?: unknown; press?: unknown }) => {
       if (m?.type === "ready") send();
       else if (m?.type === "light") void this.state?.update("redcode.light", m.settings);
       else if (m?.type === "sideWidth") void this.state?.update("redcode.sideWidth", typeof m.width === "number" ? m.width : undefined);
       else if (m?.type === "partAction" && parts) this.partActions?.fire(file, m.pick, (e) => this.log.appendLine(`onPartAction listener: ${e instanceof Error ? e.message : String(e)}`));
+      else if (m?.type === "modelEvent" && parts) this.sessions?.fire(file, m.press, (e) => this.log.appendLine(`onModelEvent listener: ${e instanceof Error ? e.message : String(e)}`));
     });
     // openModel again on the file: the page's menu follows the tool's new list.
     const unwatch = parts && this.partActions ? this.partActions.watch(file, (actions) => void panel.webview.postMessage({ type: "partActions", actions })) : undefined;
     if (unwatch) panel.onDidDispose(unwatch);
+    // The tool's section, one row, or materials (#62), as it sets them.
+    const unwatchModel =
+      parts && this.sessions
+        ? this.sessions.watch(file, (change) => {
+            if (change.type === "section") void panel.webview.postMessage({ type: "modelSection", section: this.pageSection(change.section) });
+            else if (change.type === "row") void panel.webview.postMessage({ type: "modelRow", row: this.pageRow(change.row) });
+            else void panel.webview.postMessage({ type: "modelMaterials", materials: this.pageMaterials(change.materials) });
+          })
+        : undefined;
+    if (unwatchModel) panel.onDidDispose(unwatchModel);
     // Re-read the file when it changes on disk, such as after a new export.
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
     watcher.onDidChange(send);
@@ -144,16 +221,44 @@ ${buttonLinks(panel.webview, nonce)}
 const vscode = acquireVsCodeApi();
 const host = document.getElementById("mesh");
 let view = null;
+let mounting = 0;
+// A tool's section and set materials (REDcode issue #62), kept here too, so a view mounted again gets them back.
+let section = null;
+let materials = {};
 window.addEventListener("message", async (e) => {
   const m = e.data;
   if (m.type === "error") { host.textContent = "Could not read the file: " + m.error; return; }
   if (m.type === "partActions") { view?.setPartActions(m.actions || []); return; }
+  if (m.type === "modelSection") { section = m.section || null; view?.setSection(section); return; }
+  if (m.type === "modelRow") {
+    if (!section || !m.row) return;
+    const rows = section.rows ? [...section.rows] : [];
+    const at = rows.findIndex((r) => r.id === m.row.id);
+    if (at >= 0) rows[at] = m.row; else rows.push(m.row);
+    section = { ...section, rows };
+    view?.updateRow(m.row);
+    return;
+  }
+  if (m.type === "modelMaterials") {
+    for (const [name, maps] of Object.entries(m.materials || {})) { if (maps) materials[name] = maps; else delete materials[name]; }
+    void view?.setMaterials(m.materials || {});
+    return;
+  }
   if (m.type !== "mesh") return;
+  section = m.section || null;
+  materials = { ...(m.materials || {}) };
   view?.dispose();
+  view = null;
+  const token = ++mounting;
   let source;
   if (m.json) source = { json: m.json };
   else { const bin = atob(m.data); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); source = { data: bytes.buffer }; }
-  view = await window.REDcodeMesh.mount(host, source, m.title, { light: m.light, onLight: (settings) => vscode.postMessage({ type: "light", settings }), sideWidth: m.sideWidth, onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }), partActions: m.partActions || [], onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }) });
+  const mounted = await window.REDcodeMesh.mount(host, source, m.title, { light: m.light, onLight: (settings) => vscode.postMessage({ type: "light", settings }), sideWidth: m.sideWidth, onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }), partActions: m.partActions || [], onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }), onModelEvent: (press) => vscode.postMessage({ type: "modelEvent", press }) });
+  // A newer file arrived while this one was read: it is the one shown.
+  if (token !== mounting) { mounted.dispose(); return; }
+  view = mounted;
+  if (section) view.setSection(section);
+  if (Object.keys(materials).length) void view.setMaterials(materials);
 });
 vscode.postMessage({ type: "ready" });
 </script>

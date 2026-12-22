@@ -54,6 +54,8 @@ import { LocHover, LocTree, locKeyOf, locLanguage, locTextOf, type LocNode } fro
 import type { LocEntry } from "./types";
 import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type REDcodeApi } from "./api";
 import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
+import { checkRow, checkSection, ModelSessions } from "./modelSection";
+import type { ModelMaterial } from "./api";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
 import { registerKeys, type KeysApi } from "./keysView";
 import { registerWiki } from "./wiki";
@@ -86,6 +88,8 @@ const itemIndex = new ItemIndex();
 let meshViewer: MeshViewer;
 /** The actions tools give a model's parts through openModel, and onPartAction's listeners (REDcode issue #57). */
 const partActions = new PartActionRegistry();
+/** Who opened each model with openModel, and the sections and materials tools set on it (REDcode issue #62). */
+const modelSessions = new ModelSessions<ModelMaterial>();
 let storage: vscode.Uri;
 let restartTimer: NodeJS.Timeout | undefined;
 let assets: AssetBrowser;
@@ -223,7 +227,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     cr2w.register(),
     new Cr2wPropertiesView(cr2w).register(),
     new Cr2wPropertiesView(cr2w, Cr2wPropertiesView.treeViewType, "tree").register(),
-    (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState, partActions)).register(),
+    (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState, partActions, modelSessions)).register(),
     new AudioPlayer(context.extensionUri, path.join(storage.fsPath, "cache", "audio"), () => bridge, log, () => (project ? replaceSoundWithWav : undefined), () => lipSync, (file) => (project ? gamePathOf(project, file) : undefined)).register(),
     (tweakTree.view = vscode.window.createTreeView("redcode.tweakdb", { treeDataProvider: tweakTree, showCollapseAll: true })),
     tweakTree.followOpen(tweakTree.view),
@@ -439,9 +443,35 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       if (typeof fileOrFolder !== "string" || !fileOrFolder) return 0;
       // A .mesh's actions too, whose tab is the CR2W editor's and stays open.
       partActions.drop(path.resolve(fileOrFolder));
-      return meshViewer.closeModel(fileOrFolder);
+      const closed = meshViewer.closeModel(fileOrFolder);
+      modelSessions.drop(path.resolve(fileOrFolder));
+      return closed;
     },
     onPartAction: (listener) => partActions.listen(callingExtension(), listener),
+    // A tool's section and live materials on a model it opened (REDcode issue #62). Each reads its caller off the stack
+    // before anything else, while the caller's frames are on it; a bad call rejects.
+    setModelMaterials: async (file, materials) => {
+      const caller = callingExtension();
+      const full = modelFile(file, "setModelMaterials");
+      const set = modelSessions.setMaterials(full, caller, materials);
+      log.appendLine(`setModelMaterials: ${Object.keys(set).length} material(s) on ${path.basename(full)}`);
+    },
+    setModelSection: async (file, section) => {
+      const caller = callingExtension();
+      const full = modelFile(file, "setModelSection");
+      modelSessions.guard(full, caller, "setModelSection");
+      const checked = checkSection(section);
+      meshViewer.checkPictures(checked?.rows ?? []);
+      modelSessions.setSection(full, caller, checked);
+    },
+    updateModelRow: async (file, row) => {
+      const caller = callingExtension();
+      const full = modelFile(file, "updateModelRow");
+      modelSessions.guard(full, caller, "updateModelRow");
+      meshViewer.checkPictures([checkRow(row)]);
+      modelSessions.updateRow(full, caller, row);
+    },
+    onModelEvent: (listener) => modelSessions.listen(callingExtension(), listener),
     openSector: (target: string, options?: { select?: number | number[] }) => openSectorInEditor(target, options),
     openMesh: (target: string, options?: { appearance?: string }) => openMeshInEditor(target, options),
     generateAnimation: (options, caller) => {
@@ -1132,6 +1162,8 @@ async function openModelInView(file: string, options?: ModelOptions, caller?: st
     log.appendLine(`openModel: ${actions.length} part action(s) on ${path.basename(full)} for ${caller ?? "an extension REDcode could not tell"}`);
   }
   if (/\.(glb|gltf)$/i.test(full)) {
+    // Who opened it, for a section and materials it may set later (#62); a file opened again by another tool starts clean.
+    modelSessions.open(full, caller);
     meshViewer.openModel(full, typeof options?.title === "string" ? options.title : undefined);
     return;
   }
@@ -1140,6 +1172,13 @@ async function openModelInView(file: string, options?: ModelOptions, caller?: st
     return;
   }
   throw new Error(`openModel takes a .glb, .gltf or .mesh, not ${path.basename(full)}`);
+}
+
+/** The file a #62 call names, made absolute; a .mesh is refused by name, since its view has no section yet. */
+function modelFile(file: unknown, what: string): string {
+  if (typeof file !== "string" || !file) throw new Error(`${what} takes the file openModel opened`);
+  if (/\.mesh$/i.test(file)) throw new Error(`${what} works on a .glb or .gltf opened with openModel; a .mesh's view has no section or set materials yet`);
+  return path.resolve(file);
 }
 
 /** REDcodeApi.openSector: a .streamingsector in the 3D sector view, at a node data entry when given. */
