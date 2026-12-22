@@ -54,8 +54,12 @@ if (api?.apiVersion === 1) {
 | `makeLine(options)` | Writes a spoken line into a project as the game's lip sync, so a person in the game speaks it with moving lips. `options`: `speaker` (a voice tag, such as `judy`), and `take` (an EDGEwave `.timings.json` with its `.wav` beside it) or `text` (EDGEwave speaks it in the speaker's voice, with its key, consent and credits); optionally `gender` (`"female"`, the default, writes `f_<hex>`, which the game plays when a line has one variant; `"male"` writes `m_<hex>`), `stringId` (decimal, or hex with `0x`), `language` (`en-us`), `project` (REDcode's open project by default), `mod`, `template` (`{ set, clip }`, a game clip on the speaker's head), `register`, `set` (a set's game path your tool names, such as REDnode's try sets `mod\rednode\try\try_<n>.anims`) and `fresh` (the set holds only this line, on this speaker's head). The clip goes into `<mod>\lipsync\<language>\<speaker>.anims`, built on the speaker's own head when the game has their lip sync (else Judy's or Jackie's), with a record beside the set's `.glb` in `source\raw`. With your own `stringId` your tool registers the line (its subtitle and voice-over map); without one REDcode makes the id and registers it in the project's own files and `.xl`. Answers `{ set, setFile, clip, seconds, stringId, hex, text, wav, wem, record, rig, registered, registration, template }`: `set`, `setFile`, `clip`, `stringId` and `seconds` are what REDnode's play call takes. Since 0.10.19 ([Made lines](design/made-lines.html), W1): check `typeof api.makeLine === "function"` first |
 | `gameTab` | The game in an editor tab, as **Run Game in Tab** does it: `available` says whether it can work here now (Windows, and a running REDbridge; read it each time you need it, as it changes while REDbridge starts), and `open({ beside? })` starts the game in a tab, docks the one that runs, or brings an open tab forward where it is. With `beside: true` a new tab goes next to the active editor. `open` resolves once the tab is open, not once the game is on it, which takes a minute or more, and rejects with a message when it cannot open. Since 0.10.20 ([#58](https://github.com/Edgemodders/REDcode/issues/58)): check `api.gameTab?.available` first |
 | `keys` | The AI service keys every EDGE tool shares, in VS Code and in the game: `get(service, caller)`, `ask(service, caller)`, `onDidChange`. See [Keys](#keys). Needs REDbridge 0.18.0. On `main`, not released: no store release carries it until EDGEwave's pilot has run it (the owner's rule, [Keys](design/keys.html#releases-the-owner-2026-11-19)). Check `api.keys` first |
-| `closeModel(fileOrFolder)` | Closes the tabs `openModel` opened for a file, or for every file under a folder, and answers how many it closed: they are plain panels, with no file URI to find them by in `vscode.window.tabGroups`. Call it before moving or deleting a folder that holds models. Since 0.10.15. After 0.10.20 it also drops the part actions given for those files, a `.mesh`'s too |
+| `closeModel(fileOrFolder)` | Closes the tabs `openModel` opened for a file, or for every file under a folder, and answers how many it closed: they are plain panels, with no file URI to find them by in `vscode.window.tabGroups`. Call it before moving or deleting a folder that holds models. Since 0.10.15. After 0.10.20 it also drops the part actions given for those files, a `.mesh`'s too, and the sections and materials tools set on them (#62) |
 | `onPartAction(listener)` | Fires when the modder picks one of your actions on a part of a model your extension opened with `openModel`'s `partActions`: `{ file, action, material, submesh, lod, point, space, appearance? }`. Only your extension hears the picks on files it opened. See [Actions on a clicked part](#actions-on-a-clicked-part). After 0.10.20 (REDcode issue #57), not released: check `typeof api.onPartAction === "function"` first |
+| `setModelMaterials(file, materials)` | Sets materials on a `.glb` or `.gltf` your extension opened with `openModel`, in place, by the GLB's material names: the camera, light, hidden parts and level of detail stay. `null` puts the file's own back. See [A tool's section and live materials](#a-tools-section-and-live-materials). REDcode after 0.10.20 (issue #62), not released: check `typeof api.setModelMaterials === "function"` first |
+| `setModelSection(file, section)` | Shows your section (title, line, bar, buttons, rows) in the side list of a model your extension opened; `null` takes it away. See [A tool's section and live materials](#a-tools-section-and-live-materials). REDcode after 0.10.20 |
+| `updateModelRow(file, row)` | Changes one row of your section by its `id`, or adds it at the end. REDcode after 0.10.20 |
+| `onModelEvent(listener)` | Fires when the modder presses a button of your section: `{ file, button, row? }`. Only the extension that opened the file hears it. REDcode after 0.10.20: check `typeof api.onModelEvent === "function"` first |
 
 ### Sound references
 
@@ -127,6 +131,69 @@ await api.openModel(file, {
 - **No actions, no menu:** a model opened without `partActions` (or by a click in the Explorer) keeps the right button as it was, for panning. A right drag pans in both cases; only a right-click without a drag opens the menu.
 - **The keyboard:** the menu takes it when it opens: Up and Down (and Home, End, Tab) move between the actions, Enter picks, Escape closes. A click elsewhere, the wheel or leaving the window closes it too.
 - **A `.mesh`** opens in the CR2W editor, whose 3D view offers the same menu for a file on disk. A game file (opened read-only by path) has no part actions.
+
+## A tool's section and live materials
+
+A tool that opens a model in REDcode's 3D view can show its own work on it ([REDcode issue #62](https://github.com/Edgemodders/REDcode/issues/62), for EDGEfab's Match Materials): a section above the submeshes in the side list, with a bar, buttons and a row per part, and the parts' materials changed in place as the work goes. The tool hands over data, REDcode draws it, and the buttons come back as events; none of the tool's code runs in the page (the Described depth of [Sector plugins](design/sector-plugins.html)). REDcode after 0.10.20, not released. `REDcodeApi` stays version 1: these are additions. For a `.glb` or `.gltf` opened with `openModel` only; a `.mesh` is refused for now.
+
+```ts
+// An older REDcode has openModel but none of these: check for them first.
+if (typeof api.setModelSection === "function") {
+  context.subscriptions.push(
+    api.onModelEvent((e) => {
+      if (e.button === "edgefab.stop") stopMatching(e.file);
+      if (e.button === "edgefab.again" && e.row) matchPart(e.file, e.row);
+    }),
+  );
+  await api.openModel(file, { title: "Neon vending box" });
+  await api.setModelSection(file, {
+    title: "Match Materials",
+    text: "Matching 3 parts to game materials",
+    progress: 0,
+    buttons: [{ id: "edgefab.stop", label: "Stop" }],
+    rows: parts.map((p) => ({ id: p, material: p, label: p, state: "waiting" })),
+  });
+  // As each part goes:
+  await api.updateModelRow(file, { id: "box_door", material: "box_door", label: "box_door", state: "working", progress: 0.4 });
+  await api.setModelMaterials(file, { box_door: await edgemat.renderMaterials({ mesh, materials: ["box_door"] }).then((r) => r.box_door) });
+  await api.updateModelRow(file, { id: "box_door", material: "box_door", label: "box_door", state: "done", detail: "metal_painted_red", swatches: ["#a32b2b"], pictures: [{ file: pickPng, label: "the pick" }], buttons: [{ id: "edgefab.again", label: "Again" }] });
+  await api.setModelSection(file, { title: "Match Materials", text: "1 of 3 matched", progress: 1 / 3, buttons: [{ id: "edgefab.stop", label: "Stop" }] }); // no rows: the rows stay
+}
+```
+
+| Call | What it does |
+|---|---|
+| `setModelMaterials(file, materials)` | `materials` is `{ [material name]: material or null }`. Only the named materials change, in place: the camera, light, hidden parts and level of detail stay. The names are the GLB's material names, as the part menu shows them. A material is what EDGEmat's `renderMaterials` answers for one name (maps as PNG bytes, `opacity`, `emissive`, `clearcoat` and the rest), so a tool can pass it on as it is; each image may also be a base64 PNG string or a `data:image/png;base64,` URI, so one with only `baseColor` is a plain coloured material. `null` puts back what the view showed for that material before: the GLB's own material, or the view's flat colour for a GLB with no textures. A material set shows over any shading the modder picks |
+| `setModelSection(file, section)` | Shows your section, replacing the one before; `null` takes it away. A section without `rows` keeps the rows shown and changes only its head (its line, bar and buttons), so moving the overall bar does not send every row again; `rows: []` clears them |
+| `updateModelRow(file, row)` | Puts the row in place of the row with its `id`, or adds it at the end. Needs a section first |
+| `onModelEvent(listener)` | `{ file, button, row? }`: `button` is the pressed button's `id`, and `row` the row's `id` for a row's button (absent for the section's own) |
+
+Each call answers a promise, which rejects with what is wrong: the file is not open in `openModel`'s tab, another extension opened it, or the section or row is not one.
+
+| Section field | What it is |
+|---|---|
+| `title` | 1 to 80 characters, in the HUD's yellow |
+| `text` | One line under the title, up to 300 characters |
+| `progress` | 0 to 1: a bar for the whole work |
+| `buttons` | Up to 6, each `{ id, label }` (a label up to 40 characters; ids your tool's name starts) |
+| `rows` | Up to 64 rows, each `id` unique |
+
+| Row field | What it is |
+|---|---|
+| `id` | 1 to 200 characters; `updateModelRow` and `onModelEvent` name the row by it |
+| `material` | One of the model's material names. Pointing at the row outlines those parts in the view, in the part menu's cyan; while the row is `working`, they have an outline that pulses softly |
+| `label` | 1 to 120 characters |
+| `state` | `"waiting"`, `"working"`, `"done"`, `"kept"` or `"failed"`, shown as a word in front of the label |
+| `progress` | 0 to 1: a bar on the row |
+| `detail` | A line under the label, up to 300 characters, such as what was chosen |
+| `swatches` | Up to 8 colours as `"#rrggbb"` |
+| `pictures` | Up to 4 `{ file, label }`: a local image's absolute path (`.png`, `.jpg`, `.jpeg`, `.webp` or `.gif`, at most 4 MB). REDcode reads it, checks by its first bytes that it is one of those images, and gives the page its contents; the page reads no file and is given no path |
+| `buttons` | Up to 6 `{ id, label }`, as the section's |
+
+- **Before and After:** once a material is set, two buttons under the section's head switch between the model's own materials and the set ones, so the modder can compare. After is shown first.
+- **Who changes and hears it:** only the extension that opened the file with `openModel` may change its section and materials, and only its listeners hear its buttons, told from the call stack exactly as for [`onPartAction`](#actions-on-a-clicked-part). Should REDcode not tell who called, the call goes through and every listener hears the press, so check `e.file` against your own. Another extension's `openModel` on the same file starts it clean for that extension.
+- **Closing:** closing the tab, or `closeModel` on the file or its folder, drops the section, its rows and the set materials. The file opened again starts clean. When the file changes on disk the view reads it again and keeps the section and materials, but the camera goes back to the start, so set materials in place rather than writing the GLB again.
+- **Beside the part menu:** a model can have both a section and `partActions`.
 
 ## Open in EDGEwave
 

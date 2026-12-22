@@ -72,7 +72,7 @@ function runMatch(api, file, dir, only) {
       }
     } catch (e) {
       if (run.stopped) {
-        for (const material of parts) if (!tries.has(material)) await api.updateModelRow(file, rowOf(material, "kept", { detail: "Stopped: the GLB's own material stays" })).catch(() => undefined);
+        for (const material of parts) if (!tries.has(material)) await api.updateModelRow(file, rowOf(material, "kept", { detail: "Stopped before it was matched" })).catch(() => undefined);
       } else void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       if (sectionRun === run) sectionRun = undefined;
