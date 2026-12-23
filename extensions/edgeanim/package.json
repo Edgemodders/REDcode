@@ -11,7 +11,7 @@
     "color": "#0b0d12",
     "theme": "dark"
   },
-  "homepage": "https://edgemodders.ai/wiki/redcode/animations.html",
+  "homepage": "https://edgemodders.ai/wiki/edgeanim/",
   "repository": {
     "type": "git",
     "url": "https://github.com/Edgemodders/REDcode",
@@ -307,8 +307,14 @@
         "category": "EDGEanim"
       },
       {
+        "command": "edgeanim.openWiki",
+        "title": "Open the EDGEanim Wiki",
+        "category": "EDGEanim",
+        "icon": "$(book)"
+      },
+      {
         "command": "edgeanim.wiki",
-        "title": "Open Animations in the Wiki",
+        "title": "Open EDGEanim's Views in the Wiki",
         "category": "EDGEanim",
         "icon": "$(book)"
       },
@@ -320,6 +326,13 @@
       }
     ],
     "menus": {
+      "viewContainer/title": [
+        {
+          "command": "edgeanim.openWiki",
+          "when": "viewContainer == workbench.view.extension.edgeanim",
+          "group": "navigation"
+        }
+      ],
       "view/title": [
         {
           "command": "edgeanim.wiki",

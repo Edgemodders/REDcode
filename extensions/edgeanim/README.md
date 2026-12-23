@@ -20,7 +20,7 @@ EDGEanim works over [REDcode](https://marketplace.visualstudio.com/items?itemNam
 4. On the Desk, press **Add to Project** to put it in your mod.
 5. Run **REDcode: Pack and Play** to take it into the game.
 
-The guide, with walkthroughs: https://edgemodders.ai/wiki/redcode/animations.html
+The guide, with walkthroughs: https://edgemodders.ai/wiki/edgeanim/
 
 ## Needs
 

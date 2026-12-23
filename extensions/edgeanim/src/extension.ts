@@ -11,14 +11,15 @@ import { addedSet, projectAt } from "../../../packages/anim-core/src/index";
 import { clipOfFile, clipRows, Rigs, rowsShown, type ClipRow } from "./clips";
 import { Create } from "./create";
 import { OpenRows } from "../../redcode/src/openRows";
+import { openWiki } from "../../redcode/src/openWiki";
 import { showViewInput } from "../../redcode/src/viewInputBox";
 import { viewMessage, wordFilter } from "../../redcode/src/viewSearchFilter";
 import { filtered, gameAnims, hasWords, treeOf, type Folder, type GameFile } from "./games";
 import { redcode, type RedcodeApi } from "./redcode";
 import * as work from "./work";
 
-const Wiki = "https://edgemodders.ai/wiki/redcode/animations.html";
-const LibraryWiki = "https://edgemodders.ai/wiki/library.html";
+/** EDGEanim's section of the EDGE wiki: its front page, the page on its views, and the shared Library page. */
+const Wiki = { home: "edgeanim/index.html", views: "edgeanim/in-vscode.html#the-five-views", library: "library.html" };
 
 const setContext = (key: string, value: unknown) => void vscode.commands.executeCommand("setContext", key, value);
 
@@ -666,8 +667,10 @@ export function activate(context: vscode.ExtensionContext): void {
     on("edgeanim.project.filterFromPalette", () => project.filter.ask()),
     on("edgeanim.library.filterFromPalette", () => library.filter.ask()),
     on("edgeanim.game.filterFromPalette", () => gameFilter.ask()),
-    on("edgeanim.wiki", () => vscode.env.openExternal(vscode.Uri.parse(Wiki))),
-    on("edgeanim.wiki.library", () => vscode.env.openExternal(vscode.Uri.parse(LibraryWiki))),
+    // The book in EDGEanim's own side bar header (a menu only EDGEkit offers; the owner, 2026-12-22).
+    on("edgeanim.openWiki", () => openWiki(Wiki.home)),
+    on("edgeanim.wiki", () => openWiki(Wiki.views)),
+    on("edgeanim.wiki.library", () => openWiki(Wiki.library)),
   );
 
   const connect = async () => {

@@ -24,7 +24,7 @@ const tab = (viewType, file, want, what) => {
   const got = w.wikiPageForTab(viewType, file);
   check(got === want, `${what}: ${got}`);
 };
-tab("redcode.cr2w", "/e:/p/source/archive/x/clip.anims", "redcode/animations.html#the-animation-view", "an .anims");
+tab("redcode.cr2w", "/e:/p/source/archive/x/clip.anims", "edgeanim/watching.html#the-animation-view", "an .anims");
 tab("redcode.cr2w", "/e:/p/x/ex.STREAMINGSECTOR", "redcode/sectors.html", "a sector, in capitals");
 tab("redcode.cr2w", "/e:/p/x/a.mesh", "redcode/viewers.html#meshes-in-3d", "a mesh");
 tab("redcode.cr2w", "/e:/p/x/a.ent", "redcode/editing.html", "another CR2W file");

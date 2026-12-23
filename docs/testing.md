@@ -4303,18 +4303,22 @@ A modder reported on 2026-12-21, from reading the code, that EDGEanim 0.1.0 (and
 |---|---|
 | 2026-12-21, by script | **check:safe-names 20 of 20**; check:pair, check:pair-body, check:pair-game, check:pair-hold, check:timeline and check:draft pass; REDcode 141 unit checks and EDGEanim's pass |
 
-## The book in REDcode's side bar header (EDGEkit)
+## The wiki's books: in the side bar's header, and in the integrated browser
 
-The owner's idea, passed on by EDGEkit's session through EDGEweb on 2026-12-22: a book in the top header of REDcode's side bar opens REDcode's wiki front page. That header's menu (`viewContainer/title`) is a proposed API that only EDGEkit offers, from its main 6b5845e (its next release). REDcode adds `redcode.openWiki` ("Open the REDcode Wiki", the book) with a `viewContainer/title` entry for its own container only, and no `enabledApiProposals`, so publishing is unchanged. In VS Code and VSCodium the book does not show and the editor logs an error about the menu identifier; the extension still works.
+Two of the owner's asks of 2026-12-22, passed on through EDGEweb, for every EDGE tool. A book in the top header of REDcode's and of EDGEanim's side bar opens the tool's wiki front page; and every wiki book opens in a tab of the editor's integrated browser. The header's menu (`viewContainer/title`) is a proposed API that only EDGEkit offers, from its main 6b5845e (its next release); each tool names only its own container, with no `enabledApiProposals`, so publishing is unchanged. In plain VS Code that book does not show and leaves one line in the renderer log. `src/openWiki.ts` (EDGEanim bundles it) tries `workbench.action.browser.open`, then the Simple Browser, then the system browser. EDGEhack's test of the same calls passed in VS Code 1.151.1 on 2026-12-22.
 
-**Before:** an EDGEkit built from its main at 6b5845e or later (ask EDGEkit's session for a build; the installed EDGEkit does not have it), with REDcode from this checkout.
+If a book seems dead, wait a minute and click again: right after a start the extensions can be busy.
+
+**Before:** for BK-1 to BK-4, VS Code: open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug and press F5. In the new window use File > Open Folder on C:\Users\VYRAL\Documents\PairGame. No game is needed. For BK-5, an EDGEkit built from its main at 6b5845e or later (ask EDGEkit's session), with REDcode and EDGEanim from this checkout.
 
 | Step | Do | Expected |
 |---|---|---|
-| HB-1 | Click the REDcode icon on the left. Look at the top header of the side bar, beside its title REDCODE | A book button is there, beside the "..." button |
-| HB-2 | Click the book | REDcode's wiki front page opens in an editor tab (https://edgemodders.ai/wiki/redcode/index.html) |
-| HB-3 | Point at the book on the Project view's own title bar and click it | It still opens the Project view's page, as before |
+| BK-1 | Click the REDcode icon on the left. Point at the title of the Project view and click the book there | A browser tab opens in the editor with the wiki's page on projects, at The Project view. It has an address bar and its own way to open the page in your browser |
+| BK-2 | In Project open source\archive\pairgame\anims\stand_v\stand_v.anims. Click the book at the top right of the editor, level with the tab's name, beside the split button and "..." | The wiki's page The animation view, in EDGEanim's section |
+| BK-3 | Click the EDGEanim icon on the left (a small figure, waving). Point at the title of the Desk view and click the book | The wiki's page EDGEanim in VS Code, at The five views |
+| BK-4 | Point at the title of the Library view under it and click the book | The wiki's page The Library |
+| BK-5 | In EDGEkit: click the REDcode icon and look at the top header of the side bar; click the book beside "...". Then the same with the EDGEanim icon | REDcode's wiki front page opens in a tab, then EDGEanim's |
 
 | Run | Result |
 |---|---|
-| 2026-12-22, built, by script | Typecheck, build and 141 unit checks pass. Not run in EDGEkit |
+| 2026-12-22, built, by script | Typecheck, build and unit checks pass in both. Not run in VS Code or EDGEkit |

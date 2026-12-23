@@ -4,6 +4,14 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 ## Unreleased
 
+**New**
+
+- In EDGEkit, a book at the top of EDGEanim's side bar opens EDGEanim's own section of the wiki (EDGEkit's next release).
+
+**Changed**
+
+- The wiki's books open their page in a tab of the editor, not in your browser, and go to EDGEanim's own section: https://edgemodders.ai/wiki/edgeanim/
+
 ## 0.1.1 (2026-12-21)
 
 A safety fix for animations carried between the Library, the Desk and a project, and Filter on every view. Needs REDcode 0.10.20 or later.

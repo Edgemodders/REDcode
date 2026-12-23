@@ -20,9 +20,9 @@ export const WikiHome = "redcode/index.html";
 
 /** The CR2W editor's page by the file's extension: the view it opens on. */
 const ByExtension: Record<string, string> = {
-  anims: "redcode/animations.html#the-animation-view",
-  workspot: "redcode/animations.html#the-animation-view",
-  rig: "redcode/animations.html#the-animation-view",
+  anims: "edgeanim/watching.html#the-animation-view",
+  workspot: "edgeanim/watching.html#the-animation-view",
+  rig: "edgeanim/watching.html#the-animation-view",
   streamingsector: "redcode/sectors.html",
   streamingblock: "redcode/sectors.html",
   mesh: "redcode/viewers.html#meshes-in-3d",

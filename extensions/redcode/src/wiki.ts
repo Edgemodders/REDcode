@@ -1,21 +1,10 @@
 // The EDGE wiki's pages on REDcode, in an editor tab: a book button on each REDcode view opens that view's section,
 // one on REDcode's editor tabs opens the page on what the tab shows, and REDcode: Open the Wiki opens REDcode's front
-// page. The pages show in VS Code's own Simple Browser (the wiki allows being framed); without it, in the browser.
+// page (openWiki.ts: the editor's integrated browser).
 
 import * as vscode from "vscode";
+import { openWiki } from "./openWiki";
 import { WikiHome, WikiPages, wikiPageForTab } from "./wikiPages";
-
-export const WikiBase = "https://edgemodders.ai/wiki/";
-
-/** Opens a wiki page (relative to the wiki's root) in an editor tab, or in the browser when that cannot be done. */
-export async function openWiki(page: string): Promise<void> {
-  const url = WikiBase + page;
-  try {
-    await vscode.commands.executeCommand("simpleBrowser.show", url);
-  } catch {
-    await vscode.env.openExternal(vscode.Uri.parse(url));
-  }
-}
 
 /** The active tab's view type and file, for its wiki page. */
 function activeTab(): { viewType?: string; file?: string } {
