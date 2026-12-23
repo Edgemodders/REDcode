@@ -35,8 +35,22 @@ const MatchColours = { crate_body: ["#b5651d", "#6b8e23"], crate_lid: ["#2f4f8f"
  * Steps through the crate's two parts as EDGEfab's Match Materials would: each waiting, then working with its bar
  * filling, then done with a swatch, a picture and Again, its material set in place. Stop keeps what is not done.
  */
+/**
+ * How fast the section test goes: a wait before the first part, so the tab has loaded and the steps can be read, then
+ * each part works for about ten seconds in steps. A script that checks this file may set it faster.
+ */
+exports.pace = { start: 3000, step: 1000, steps: 10 };
+
 function runMatch(api, file, dir, only) {
-  const run = { stopped: false, timer: undefined };
+  // Stop wakes the wait it is in, so the run ends at once and the rows not done turn to kept.
+  const run = {
+    stopped: false,
+    wake: undefined,
+    stop() {
+      this.stopped = true;
+      this.wake?.();
+    },
+  };
   sectionRun = run;
   const parts = only ? [only] : ["crate_body", "crate_lid"];
   const tries = new Map();
@@ -48,16 +62,30 @@ function runMatch(api, file, dir, only) {
     buttons: [{ id: "openstest.stop", label: "Stop" }],
     rows: ["crate_body", "crate_lid"].map((m) => rowOf(m, "waiting")),
   });
-  const wait = (ms) => new Promise((resolve) => (run.timer = setTimeout(resolve, ms)));
+  const wait = (ms) =>
+    new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        run.wake = undefined;
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      run.wake = done;
+    });
+  const pace = exports.pace;
   const step = async () => {
     try {
-      if (!only) await api.setModelSection(file, section(0, "Matching 2 parts to game materials"));
+      if (!only) {
+        await api.setModelSection(file, section(0, "Matching 2 parts to game materials"));
+        await wait(pace.start);
+      }
       for (const [i, material] of parts.entries()) {
-        for (let p = 0; p <= 1.0001; p += 0.25) {
+        for (let s = 0; s <= pace.steps; s++) {
           if (run.stopped) throw new Error("stopped");
-          await api.updateModelRow(file, rowOf(material, "working", { progress: Math.min(1, p), detail: "Looking at the picture" }));
-          await wait(600);
+          await api.updateModelRow(file, rowOf(material, "working", { progress: s / pace.steps, detail: "Looking at the picture" }));
+          await wait(pace.step);
         }
+        if (run.stopped) throw new Error("stopped");
         const n = tries.get(material) ?? 0;
         tries.set(material, n + 1);
         const hex = MatchColours[material][(n + (only ? 1 : 0)) % 2];
@@ -89,8 +117,7 @@ exports.activate = (context) => {
       api.onModelEvent((e) => {
         void vscode.window.showInformationMessage(`Opens Test got the button ${e.button}${e.row ? ` on the row ${e.row}` : " in the section"}, in ${path.basename(e.file)}`);
         if (e.button === "openstest.stop" && sectionRun) {
-          sectionRun.stopped = true;
-          clearTimeout(sectionRun.timer);
+          sectionRun.stop();
         } else if (e.button === "openstest.again" && e.row && !sectionRun) {
           runMatch(api, e.file, path.dirname(e.file), e.row);
         }
@@ -315,7 +342,9 @@ exports.activate = (context) => {
       const dir = path.join(context.globalStorageUri.fsPath, "section");
       fs.mkdirSync(dir, { recursive: true });
       const file = path.join(dir, "crate.glb");
-      fs.writeFileSync(file, crateGlb());
+      // Written only when it differs: writing it again would make the open view read it again and move the camera.
+      const glb = crateGlb();
+      if (!fs.existsSync(file) || !fs.readFileSync(file).equals(glb)) fs.writeFileSync(file, glb);
       try {
         await api.openModel(file, { title: "Test crate: Match Materials" });
         sectionModel = file;
@@ -331,10 +360,7 @@ exports.activate = (context) => {
         void vscode.window.showWarningMessage("Run Opens Test: Match the Crate's Materials first.");
         return;
       }
-      if (sectionRun) {
-        sectionRun.stopped = true;
-        clearTimeout(sectionRun.timer);
-      }
+      sectionRun?.stop();
       try {
         await api.setModelSection(sectionModel, null);
         await api.setModelMaterials(sectionModel, { crate_body: null, crate_lid: null });
