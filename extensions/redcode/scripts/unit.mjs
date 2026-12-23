@@ -2854,7 +2854,7 @@ await check("item hits under a filter: by in-game name or TweakDB id only", () =
 await check("Game Assets and Project: the rule's titles, icons and buttons shown only while each state is on", () => {
   const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
-  const titles = { "redcode.filterAssets": ["Filter...", "$(filter)"], "redcode.clearAssetsFilter": ["Clear the Filter", "$(clear-all)"], "redcode.searchGameFiles": ["Search...", "$(search)"], "redcode.clearAssetsSearch": ["Clear the Search", "$(close)"], "redcode.filterProject": ["Filter...", "$(filter)"], "redcode.clearProjectFilter": ["Clear the Filter", "$(clear-all)"] };
+  const titles = { "redcode.filterAssets": ["Filter...", "$(filter)"], "redcode.clearAssetsFilter": ["Clear the Filter", "$(clear-all)"], "redcode.searchGameFiles": ["Search...", "$(search)"], "redcode.clearAssetsSearch": ["Clear the Search", "$(clear-all)"], "redcode.filterProject": ["Filter...", "$(filter)"], "redcode.clearProjectFilter": ["Clear the Filter", "$(clear-all)"] };
   for (const [id, [title, icon]] of Object.entries(titles)) {
     assert.equal(cmd(id)?.title, title, id);
     assert.equal(cmd(id)?.icon, icon, id);
@@ -2862,7 +2862,13 @@ await check("Game Assets and Project: the rule's titles, icons and buttons shown
   }
   const titleBar = (id) => pkg.contributes.menus["view/title"].find((m) => m.command === id)?.when ?? "";
   assert.match(titleBar("redcode.clearAssetsFilter"), /view == redcode\.assets && redcode\.assetsFiltered/);
-  assert.match(titleBar("redcode.clearAssetsSearch"), /view == redcode\.assets && redcode\.assetsSearched/);
+  // One Clear at a time, in one place: the filter's while a filter is on, then the search's (the owner, 2026-12-23).
+  const entry = (id) => pkg.contributes.menus["view/title"].find((m) => m.command === id);
+  for (const [search, filter, on] of [["redcode.clearAssetsSearch", "redcode.clearAssetsFilter", "redcode.assets"], ["redcode.clearLocKeySearch", "redcode.clearLocKeysFilter", "redcode.lockeys"]]) {
+    assert.equal(entry(search).when, `view == ${on} && ${on}Searched && !${on}Filtered`);
+    assert.equal(entry(search).group, entry(filter).group);
+  }
+  for (const c of pkg.contributes.commands) if (/^Clear the (Filter|Search)$/.test(c.title)) assert.equal(c.icon, "$(clear-all)", c.command);
   assert.match(titleBar("redcode.clearProjectFilter"), /view == redcode\.project && redcode\.projectFiltered/);
   assert.match(titleBar("redcode.searchGameFiles"), /view == redcode\.assets/);
   assert.ok(!pkg.contributes.menus["view/title"].some((m) => m.command === "redcode.searchGameFiles" && /redcode\.project\b/.test(m.when)), "the Project view has no Search");

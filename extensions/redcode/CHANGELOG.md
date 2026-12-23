@@ -16,6 +16,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- A view shows one Clear button at a time: **Clear the Filter** while a filter is on, then **Clear the Search**. To clear only the search, use **Clear the Game Assets Search** or **Clear the LocKeys Search** in the Command Palette.
 - The wiki's books open their page in the editor's integrated browser, in a tab with its own way out to your browser. An editor without one uses the simple browser tab as before. The book on an animation opens EDGEanim's new section of the wiki.
 - Every side bar view searches and filters the same way: **Search...** decides what is in the view, **Filter...** narrows whatever it shows, the whole list or the search's hits, by every word you type. The filter stays on until **Clear the Filter**.
 - The line above a view shows the search and the filter at once, such as `Search: "jacket" (42 found) · Filter: "leather"`, and an empty list says which of the two emptied it.

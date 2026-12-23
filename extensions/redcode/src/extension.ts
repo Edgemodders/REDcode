@@ -248,6 +248,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     ),
     vscode.commands.registerCommand("redcode.searchLocKeys", (query?: string) => withBridge(() => searchLocKeys(typeof query === "string" ? query : undefined))),
     vscode.commands.registerCommand("redcode.clearLocKeySearch", () => locTree.search("")),
+    vscode.commands.registerCommand("redcode.clearLocKeySearchFromPalette", () => locTree.search("")),
     ...locTree.commands(),
     vscode.commands.registerCommand("redcode.locKeyLanguage", () => withBridge(pickLocLanguage)),
     vscode.commands.registerCommand("redcode.copyLocKey", (node?: LocNode) => node?.kind === "entry" && copyText(locKeyOf(node.entry))),
@@ -311,6 +312,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.filterAssetsFromPalette", () => filterAssets()),
     vscode.commands.registerCommand("redcode.clearAssetsFilter", () => assets.setFilter("")),
     vscode.commands.registerCommand("redcode.clearAssetsSearch", () => assets.setSearch("")),
+    // The view shows one Clear at a time, the filter's first; the palette clears a search alone.
+    vscode.commands.registerCommand("redcode.clearAssetsSearchFromPalette", () => assets.setSearch("")),
     vscode.commands.registerCommand("redcode.filterProject", () => filterProject()),
     vscode.commands.registerCommand("redcode.filterProjectFromPalette", () => filterProject()),
     vscode.commands.registerCommand("redcode.clearProjectFilter", () => explorer.setFilter("")),

@@ -571,7 +571,7 @@
         "command": "redcode.clearAssetsSearch",
         "title": "Clear the Search",
         "category": "REDcode",
-        "icon": "$(close)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "redcode.browseSounds",
@@ -624,7 +624,7 @@
         "command": "redcode.clearLocKeySearch",
         "title": "Clear the Search",
         "category": "REDcode",
-        "icon": "$(close)"
+        "icon": "$(clear-all)"
       },
       {
         "command": "redcode.filterLocKeys",
@@ -656,6 +656,16 @@
       {
         "command": "redcode.filterTweakDBFromPalette",
         "title": "Filter TweakDB...",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.clearAssetsSearchFromPalette",
+        "title": "Clear the Game Assets Search",
+        "category": "REDcode"
+      },
+      {
+        "command": "redcode.clearLocKeySearchFromPalette",
+        "title": "Clear the LocKeys Search",
         "category": "REDcode"
       },
       {
@@ -1146,8 +1156,8 @@
         },
         {
           "command": "redcode.clearAssetsSearch",
-          "when": "view == redcode.assets && redcode.assetsSearched",
-          "group": "navigation@1"
+          "when": "view == redcode.assets && redcode.assetsSearched && !redcode.assetsFiltered",
+          "group": "navigation@0"
         },
         {
           "command": "redcode.refreshAssets",
@@ -1216,8 +1226,8 @@
         },
         {
           "command": "redcode.clearLocKeySearch",
-          "when": "view == redcode.lockeys && redcode.lockeysSearched",
-          "group": "navigation@1"
+          "when": "view == redcode.lockeys && redcode.lockeysSearched && !redcode.lockeysFiltered",
+          "group": "navigation@0"
         },
         {
           "command": "redcode.locKeyLanguage",
@@ -1684,6 +1694,14 @@
         {
           "command": "redcode.filterTweakDBFromPalette",
           "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.clearAssetsSearchFromPalette",
+          "when": "redcode.assetsSearched"
+        },
+        {
+          "command": "redcode.clearLocKeySearchFromPalette",
+          "when": "redcode.lockeysSearched"
         },
         {
           "command": "redcode.searchLocKeysFromPalette",
