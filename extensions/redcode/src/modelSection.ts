@@ -214,31 +214,219 @@ export function modelEvent(file: string, section: ModelSection | null, press: un
   return row?.buttons?.some((b) => b.id === p.button) ? { file, button: p.button, row: row.id } : undefined;
 }
 
+/** A material as the page draws it: every image as base64, every value checked (the page's RenderedMaps). */
+export type PageMaterial = Record<string, unknown>;
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** Bytes as base64, here so this file needs no Node or browser global (the page's type check reads it too). */
+export function toBase64(bytes: Uint8Array): string {
+  const out: string[] = [];
+  let chunk = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    chunk += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (i + 1 < bytes.length ? B64[(n >> 6) & 63] : "=") + (i + 2 < bytes.length ? B64[n & 63] : "=");
+    if (chunk.length >= 8192) {
+      out.push(chunk);
+      chunk = "";
+    }
+  }
+  out.push(chunk);
+  return out.join("");
+}
+
+/** The first bytes of base64 text (whole groups of four), for telling what image it is. */
+function fromBase64Start(s: string, chars = 24): Uint8Array {
+  const text = s.slice(0, chars - (chars % 4)).replace(/=+$/, "");
+  const out: number[] = [];
+  let bits = 0;
+  let value = 0;
+  for (const ch of text) {
+    const v = B64.indexOf(ch);
+    if (v < 0) break;
+    value = (value << 6) | v;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out.push((value >> bits) & 255);
+    }
+  }
+  return Uint8Array.from(out);
+}
+
 /**
- * setModelMaterials' map, checked: an object of material name to a material (an object, as EDGEmat's renderMaterials
- * answers each) or null (the GLB's own back). Names are kept as given, since they must match the GLB's.
+ * An image of a material as base64, checked: PNG or other image bytes (a Uint8Array or ArrayBuffer), or a base64 string
+ * or data:image URI of one, line breaks allowed. Throws with where it is when it is none of those, or not an image.
  */
-export function checkModelMaterials<M extends object>(materials: unknown): Record<string, M | null> {
-  if (!materials || typeof materials !== "object" || Array.isArray(materials)) throw new Error("setModelMaterials takes an object of material name to a material, or null");
-  const entries = Object.entries(materials as Record<string, unknown>);
-  if (entries.length > MaxMaterials) throw new Error(`setModelMaterials: at most ${MaxMaterials} materials at once`);
-  const out: Record<string, M | null> = {};
-  for (const [name, value] of entries) {
-    if (!name || name.length > 500) throw new Error("setModelMaterials: a material name is 1 to 500 characters");
-    if (value !== null && (typeof value !== "object" || Array.isArray(value))) throw new Error(`setModelMaterials: ${name} is a material (an object, as EDGEmat's renderMaterials gives) or null`);
-    out[name] = value as M | null;
+export function base64Image(v: unknown, where: string): string {
+  let b64: string;
+  if (v instanceof Uint8Array || v instanceof ArrayBuffer) {
+    const bytes = v instanceof Uint8Array ? v : new Uint8Array(v);
+    if (!imageMime(bytes)) throw new Error(`${where} is not a PNG, JPEG, GIF or WebP image`);
+    return toBase64(bytes);
+  }
+  if (typeof v !== "string") throw new Error(`${where} is an image: PNG bytes, a base64 string or a data:image URI`);
+  b64 = v.startsWith("data:") ? v.replace(/^data:image\/[a-z0-9+.-]+;base64,/i, "") : v;
+  b64 = b64.replace(/\s+/g, "");
+  if (!b64 || b64.startsWith("data:") || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 === 1) throw new Error(`${where} is not base64 (nor a data:image URI)`);
+  if (!imageMime(fromBase64Start(b64))) throw new Error(`${where} is not a PNG, JPEG, GIF or WebP image`);
+  return b64;
+}
+
+const ImageFields = ["baseColor", "normal", "roughness", "metalness", "emissive", "clearcoatMap", "alphaMap"] as const;
+const NumberFields = ["opacity", "emissiveIntensity", "clearcoat", "clearcoatRoughness"] as const;
+
+/** A finite number, or a list of them; throws with where it is. */
+function numbers(v: unknown, where: string, list: boolean): number | number[] {
+  const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+  if (ok(v)) return v as number;
+  if (list && Array.isArray(v) && v.length && v.length <= 4096 && v.every(ok)) return [...(v as number[])];
+  throw new Error(`${where} is a number${list ? " or a list of numbers" : ""}`);
+}
+
+/** A plain object; throws with where it is. */
+function record(v: unknown, where: string): Record<string, unknown> {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(`${where} is an object`);
+  return v as Record<string, unknown>;
+}
+
+/**
+ * One material for setModelMaterials, converted for the page and checked whole, so a bad one is refused before anything is
+ * kept: what EDGEmat's renderMaterials answers (images as bytes), with images also as base64 or data:image URIs. Fields
+ * this REDcode does not know are left out.
+ */
+export function checkMaterial(material: unknown, name: string): PageMaterial {
+  const m = record(material, `setModelMaterials: ${name}`);
+  const at = (f: string) => `setModelMaterials: ${name}.${f}`;
+  const out: PageMaterial = {};
+  for (const f of ImageFields) if (m[f] !== undefined && m[f] !== null) out[f] = base64Image(m[f], at(f));
+  for (const f of NumberFields) if (m[f] !== undefined && m[f] !== null) out[f] = numbers(m[f], at(f), false);
+  if (m.fidelity !== undefined && m.fidelity !== null) {
+    if (m.fidelity !== "approximate" && m.fidelity !== "checked") throw new Error(`${at("fidelity")} is "approximate" or "checked"`);
+    out.fidelity = m.fidelity;
+  }
+  if (m.decal !== undefined && m.decal !== null) {
+    if (typeof m.decal !== "boolean") throw new Error(`${at("decal")} is true or false`);
+    if (m.decal) out.decal = true;
+  }
+  if (m.coatTint !== undefined && m.coatTint !== null) {
+    const t = record(m.coatTint, at("coatTint"));
+    const three = (v: unknown, f: string) => {
+      const n = numbers(v, at(`coatTint.${f}`), true);
+      if (!Array.isArray(n) || n.length < 3) throw new Error(`${at(`coatTint.${f}`)} is a list of three numbers`);
+      return n;
+    };
+    out.coatTint = { facing: three(t.facing, "facing"), grazing: three(t.grazing, "grazing"), bias: numbers(t.bias, at("coatTint.bias"), false) };
+  }
+  if (m.live !== undefined && m.live !== null) {
+    const live = record(m.live, at("live"));
+    if (typeof live.glsl !== "string" || !live.glsl) throw new Error(`${at("live.glsl")} is GLSL text`);
+    const arrays = Object.entries(record(live.arrays ?? {}, at("live.arrays"))).map(([k, a]) => {
+      const arr = record(a, at(`live.arrays.${k}`));
+      if (!Array.isArray(arr.layers) || !arr.layers.length) throw new Error(`${at(`live.arrays.${k}.layers`)} is a list of images`);
+      return [k, { layers: arr.layers.map((l, i) => base64Image(l, at(`live.arrays.${k}.layers[${i}]`))), colour: !!arr.colour, repeat: arr.repeat !== false }];
+    });
+    const textures = Object.entries(record(live.textures ?? {}, at("live.textures"))).map(([k, t]) => {
+      const tex = record(t, at(`live.textures.${k}`));
+      return [k, { png: base64Image(tex.png, at(`live.textures.${k}.png`)), colour: !!tex.colour, repeat: tex.repeat !== false }];
+    });
+    const uniforms = Object.entries(record(live.uniforms ?? {}, at("live.uniforms"))).map(([k, u]) => [k, numbers(u, at(`live.uniforms.${k}`), true)]);
+    out.live = { version: numbers(live.version, at("live.version"), false), glsl: live.glsl, arrays: Object.fromEntries(arrays), textures: Object.fromEntries(textures), uniforms: Object.fromEntries(uniforms) };
   }
   return out;
 }
 
-/** What a view showing a file hears: the section, one row, or materials (a null puts the GLB's own back). */
-export type ModelChange<M> = { type: "section"; section: ModelSection | null } | { type: "row"; row: ModelRow } | { type: "materials"; materials: Record<string, M | null> };
+/**
+ * setModelMaterials' map, checked and converted whole: an object of material name to a material (checkMaterial) or null
+ * (the GLB's own back). Names are kept as given, since they must match the GLB's. Throws before anything is kept.
+ */
+export function checkModelMaterials(materials: unknown): Record<string, PageMaterial | null> {
+  if (!materials || typeof materials !== "object" || Array.isArray(materials)) throw new Error("setModelMaterials takes an object of material name to a material, or null");
+  const entries = Object.entries(materials as Record<string, unknown>);
+  if (entries.length > MaxMaterials) throw new Error(`setModelMaterials: at most ${MaxMaterials} materials at once`);
+  const out: Record<string, PageMaterial | null> = {};
+  for (const [name, value] of entries) {
+    if (!name || name.length > 500) throw new Error("setModelMaterials: a material name is 1 to 500 characters");
+    if (value !== null && (typeof value !== "object" || Array.isArray(value))) throw new Error(`setModelMaterials: ${name} is a material (an object, as EDGEmat's renderMaterials gives) or null`);
+    out[name] = value === null ? null : checkMaterial(value, name);
+  }
+  return out;
+}
 
-interface Session<M> {
+/** A section's head: everything but its rows. */
+export type ModelHead = Omit<ModelSection, "rows">;
+
+/**
+ * What a view showing a file hears: the whole section, its head alone (a section given without rows), one row, or
+ * materials, converted for the page (a null puts the GLB's own back).
+ */
+export type ModelChange =
+  | { type: "section"; section: ModelSection | null }
+  | { type: "head"; head: ModelHead }
+  | { type: "row"; row: ModelRow }
+  | { type: "materials"; materials: Record<string, PageMaterial | null> };
+
+/**
+ * Pictures read into data: URIs, by file, while the file is unchanged (its stamp), up to a total size: the oldest go
+ * first past it. Each model that used a picture is noted, so closing the model forgets its pictures.
+ */
+export class PictureCache {
+  private readonly entries = new Map<string, { stamp: string; uri: string; models: Set<string> }>();
+  private size = 0;
+  constructor(private readonly maxBytes = 64 * 1024 * 1024) {}
+
+  /** The cached URI of a picture at this stamp, noting the model that uses it. */
+  get(picture: string, stamp: string, model?: string): string | undefined {
+    const e = this.entries.get(picture);
+    if (!e || e.stamp !== stamp) return undefined;
+    if (model) e.models.add(fileKey(model));
+    // Used again: the newest.
+    this.entries.delete(picture);
+    this.entries.set(picture, e);
+    return e.uri;
+  }
+
+  set(picture: string, stamp: string, uri: string, model?: string): void {
+    this.remove(picture);
+    if (uri.length > this.maxBytes) return;
+    this.entries.set(picture, { stamp, uri, models: new Set(model ? [fileKey(model)] : []) });
+    this.size += uri.length;
+    for (const [key] of this.entries) {
+      if (this.size <= this.maxBytes) break;
+      this.remove(key);
+    }
+  }
+
+  /** Forgets the pictures a model used (its tab closed), unless another open model uses them too. */
+  forget(model: string): void {
+    const m = fileKey(model);
+    for (const [key, e] of [...this.entries]) {
+      if (!e.models.delete(m)) continue;
+      if (e.models.size === 0) this.remove(key);
+    }
+  }
+
+  /** The bytes held, and how many pictures. */
+  get bytes(): number {
+    return this.size;
+  }
+  get count(): number {
+    return this.entries.size;
+  }
+
+  private remove(key: string): void {
+    const e = this.entries.get(key);
+    if (!e) return;
+    this.entries.delete(key);
+    this.size -= e.uri.length;
+  }
+}
+
+interface Session {
   file: string;
   opener: string | undefined;
   section: ModelSection | null;
-  materials: Map<string, M>;
+  materials: Map<string, PageMaterial>;
 }
 
 interface Listener {
@@ -251,10 +439,10 @@ interface Listener {
  * Only the opener may change a file's view, and only its listeners hear the file's events (heardBy: when REDcode cannot
  * tell who made one of the calls, it lets it through). Closing the tab or closeModel drops a file whole.
  */
-export class ModelSessions<M extends object = object> {
-  private readonly sessions = new Map<string, Session<M>>();
+export class ModelSessions {
+  private readonly sessions = new Map<string, Session>();
   private readonly listeners = new Set<Listener>();
-  private readonly watchers = new Map<string, Set<(change: ModelChange<M>) => void>>();
+  private readonly watchers = new Map<string, Set<(change: ModelChange) => void>>();
 
   /** openModel on a file: a new file starts clean; the same file opened by another tool starts clean for it. */
   open(file: string, opener: string | undefined): void {
@@ -282,15 +470,22 @@ export class ModelSessions<M extends object = object> {
   }
 
   /** The materials set, by name. */
-  materials(file: string): Record<string, M> {
+  materials(file: string): Record<string, PageMaterial> {
     return Object.fromEntries(this.sessions.get(fileKey(file))?.materials ?? []);
   }
 
   setSection(file: string, caller: string | undefined, section: unknown): ModelSection | null {
     const s = this.session(file, caller, "setModelSection");
     const checked = checkSection(section);
-    // A section without rows keeps the rows shown, so the head (its line, bar and buttons) changes alone; rows: [] clears them.
-    if (checked && checked.rows === undefined && s.section?.rows) checked.rows = s.section.rows;
+    // A section without rows keeps the rows shown, so the head (its line, bar and buttons) changes alone and the view is
+    // sent only that; rows: [] clears them.
+    if (checked && checked.rows === undefined && s.section) {
+      const head: ModelHead = { ...checked };
+      if (s.section.rows) checked.rows = s.section.rows;
+      s.section = checked;
+      this.tell(fileKey(file), { type: "head", head });
+      return s.section;
+    }
     s.section = checked;
     this.tell(fileKey(file), { type: "section", section: s.section });
     return s.section;
@@ -305,9 +500,9 @@ export class ModelSessions<M extends object = object> {
     return checked;
   }
 
-  setMaterials(file: string, caller: string | undefined, materials: unknown): Record<string, M | null> {
+  setMaterials(file: string, caller: string | undefined, materials: unknown): Record<string, PageMaterial | null> {
     const s = this.session(file, caller, "setModelMaterials");
-    const checked = checkModelMaterials<M>(materials);
+    const checked = checkModelMaterials(materials);
     for (const [name, m] of Object.entries(checked)) {
       if (m === null) s.materials.delete(name);
       else s.materials.set(name, m);
@@ -330,7 +525,7 @@ export class ModelSessions<M extends object = object> {
   }
 
   /** Follows a file's view, for the panel that shows it; answers the function that stops. */
-  watch(file: string, fn: (change: ModelChange<M>) => void): () => void {
+  watch(file: string, fn: (change: ModelChange) => void): () => void {
     const key = fileKey(file);
     let set = this.watchers.get(key);
     if (!set) this.watchers.set(key, (set = new Set()));
@@ -376,7 +571,7 @@ export class ModelSessions<M extends object = object> {
   }
 
   /** The file's session for a change by caller: open, and the caller is its opener (or one of them cannot be told). */
-  private session(file: string, caller: string | undefined, what: string): Session<M> {
+  private session(file: string, caller: string | undefined, what: string): Session {
     if (typeof file !== "string" || !file) throw new Error(`${what} takes the file openModel opened`);
     const s = this.sessions.get(fileKey(file));
     if (!s) throw new Error(`${what}: ${file} is not open in a 3D tab of openModel's (a .glb or .gltf; open it with openModel first)`);
@@ -384,7 +579,7 @@ export class ModelSessions<M extends object = object> {
     return s;
   }
 
-  private tell(key: string, change: ModelChange<M>): void {
+  private tell(key: string, change: ModelChange): void {
     for (const fn of [...(this.watchers.get(key) ?? [])]) fn(change);
   }
 }

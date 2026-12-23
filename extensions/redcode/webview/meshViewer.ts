@@ -99,6 +99,8 @@ export interface MeshView {
   setPartActions(actions: PartAction[]): void;
   /** The opening tool's section in the side list (REDcode issue #62); null takes it away. */
   setSection(section: PageSection | null): void;
+  /** A section given without rows: its head (title, line, bar, buttons) changes, the rows stay. */
+  setHead(head: Omit<PageSection, "rows">): void;
   /** One row of the section changed, or a new one at its end. */
   updateRow(row: PageRow): void;
   /** Materials set in place by name (null puts the file's own back); the camera, LOD and hidden parts stay. */
@@ -161,6 +163,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       showAppearance: () => false,
       setPartActions: () => undefined,
       setSection: () => undefined,
+      setHead: () => undefined,
       updateRow: () => undefined,
       setMaterials: async () => undefined,
     };
@@ -313,7 +316,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   // working row, outlined with a slow pulse, in #57's cyan, drawn over the model so the eye finds them.
   const marks: THREE.Box3Helper[] = [];
   let pulsing: THREE.Box3Helper[] = [];
-  let pointedMaterial: string | undefined;
+  /** The row the pointer is on, by id: its material is read when the marks are drawn, so a row changed under it still marks right. */
+  let pointedRow: string | undefined;
   let sectionRows: PageRow[] = [];
   const markAt = (i: number) => {
     if (!marks[i]) {
@@ -330,6 +334,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   };
   function updateMarks(): void {
     const want: { material: string; pulse: boolean }[] = [];
+    const pointedMaterial = pointedRow === undefined ? undefined : sectionRows.find((r) => r.id === pointedRow)?.material;
     if (pointedMaterial) want.push({ material: pointedMaterial, pulse: false });
     for (const r of sectionRows) if (r.state === "working" && r.material && r.material !== pointedMaterial && !want.some((w) => w.material === r.material)) want.push({ material: r.material, pulse: true });
     let i = 0;
@@ -474,156 +479,253 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   // The opening tool's section (REDcode issue #62): its head (title, line, bar, buttons), the Before and After switch
   // while it has set materials, and its rows. Every word goes in as text; pictures come as data: URIs from the host.
+  // Updates change the elements in place: a button stays the same element while its list is unchanged, so a click that
+  // spans an update is not lost and the keyboard stays on it.
   let section: PageSection | null = null;
-  const head = el("div", "modelhead");
-  const switcher = el("div", "modelswitch");
-  const rowsBox = el("div", "modelrows");
-  sectionBox.append(head, switcher, rowsBox);
   const StateWords: Record<RowState, string> = { waiting: "Waiting", working: "Working", done: "Done", kept: "Kept", failed: "Failed" };
-  const progressBar = (progress: number, cls: string) => {
-    const b = el("div", cls);
+  /** A bar whose fill is set in place. */
+  const progressBar = () => {
+    const b = el("div", "modelbar");
     const fill = el("div");
-    fill.style.width = `${Math.round(Math.min(1, Math.max(0, progress)) * 1000) / 10}%`;
     b.append(fill);
     b.setAttribute("role", "progressbar");
     b.setAttribute("aria-valuemin", "0");
     b.setAttribute("aria-valuemax", "100");
-    b.setAttribute("aria-valuenow", String(Math.round(progress * 100)));
+    const set = (progress: number | undefined) => {
+      b.hidden = progress === undefined;
+      if (progress === undefined) return;
+      const p = Math.min(1, Math.max(0, progress));
+      fill.style.width = `${Math.round(p * 1000) / 10}%`;
+      b.setAttribute("aria-valuenow", String(Math.round(p * 100)));
+    };
+    return { element: b, set };
+  };
+  /** A line of text shown only when it has words. */
+  const textLine = (cls: string) => {
+    const e = el("div", cls);
+    const set = (s: string | undefined) => {
+      e.hidden = !s;
+      if (e.textContent !== (s ?? "")) e.textContent = s ?? "";
+    };
+    return { element: e, set };
+  };
+  /** Buttons rebuilt only when their ids or labels change. */
+  const buttonRow = (row?: string) => {
+    const box = el("div", "modelbuttons");
+    let key = "";
+    const set = (list: ModelButton[] | undefined) => {
+      const next = JSON.stringify((list ?? []).map((b) => [b.id, b.label]));
+      box.hidden = !list?.length;
+      if (next === key) return;
+      key = next;
+      box.replaceChildren(
+        ...(list ?? []).map((b) => {
+          const button = el("button", "", b.label);
+          button.addEventListener("click", (e) => {
+            e.stopPropagation();
+            options.onModelEvent?.(row === undefined ? { button: b.id } : { button: b.id, row });
+          });
+          return button;
+        }),
+      );
+    };
+    return { element: box, set };
+  };
+  const headTitle = el("div", "label");
+  const headText = textLine("modeltext");
+  const headBar = progressBar();
+  const headButtons = buttonRow();
+  const head = el("div", "modelhead");
+  head.append(headTitle, headText.element, headBar.element, headButtons.element);
+  const setHead = (h: Omit<PageSection, "rows"> | null) => {
+    head.hidden = !h;
+    if (!h) return;
+    if (headTitle.textContent !== h.title) headTitle.textContent = h.title;
+    headText.set(h.text);
+    headBar.set(h.progress);
+    headButtons.set(h.buttons);
+  };
+  // Before and After, made once and switched in place.
+  const switcher = el("div", "modelswitch");
+  const switchLabel = el("div", "label", "Materials");
+  const switchGroup = el("div", "modelbuttons");
+  const switchButton = (label: string, on: boolean, tip: string) => {
+    const b = el("button", "", label);
+    b.title = tip;
+    b.addEventListener("click", () => {
+      if (showSet === on) return;
+      showSet = on;
+      paint();
+      setWireframe();
+      renderSwitch();
+    });
     return b;
   };
-  const buttonsOf = (list: ModelButton[] | undefined, row?: string) => {
-    const box = el("div", "modelbuttons");
-    for (const b of list ?? []) {
-      const button = el("button", "", b.label);
-      button.addEventListener("click", (e) => {
-        e.stopPropagation();
-        options.onModelEvent?.(row === undefined ? { button: b.id } : { button: b.id, row });
-      });
-      box.append(button);
-    }
-    return box;
-  };
-  const renderHead = () => {
-    head.replaceChildren();
-    if (!section) return;
-    head.append(el("div", "label", section.title));
-    if (section.text) head.append(el("div", "modeltext", section.text));
-    if (section.progress !== undefined) head.append(progressBar(section.progress, "modelbar"));
-    if (section.buttons?.length) head.append(buttonsOf(section.buttons));
-  };
+  const before = switchButton("Before", false, "The file's own materials");
+  const after = switchButton("After", true, "The materials the tool set");
+  switchGroup.append(before, after);
+  switcher.append(switchLabel, switchGroup);
   const renderSwitch = () => {
-    switcher.replaceChildren();
-    switcher.hidden = setMats.size === 0;
-    sectionBox.hidden = !section && setMats.size === 0;
-    if (setMats.size === 0) return;
-    if (!section) switcher.append(el("div", "label", "Materials"));
-    const group = el("div", "modelbuttons");
-    const pick = (label: string, on: boolean, tip: string) => {
-      const b = el("button", (showSet ? on : !on) ? "on" : "", label);
-      b.title = tip;
-      b.setAttribute("aria-pressed", String(showSet ? on : !on));
-      b.addEventListener("click", () => {
-        if (showSet === on) return;
-        showSet = on;
-        paint();
-        setWireframe();
-        renderSwitch();
-      });
-      return b;
-    };
-    group.append(pick("Before", false, "The file's own materials"), pick("After", true, "The materials the tool set"));
-    switcher.append(group);
+    const none = setMats.size === 0;
+    switcher.hidden = none;
+    sectionBox.hidden = !section && none;
+    switchLabel.hidden = !!section;
+    for (const [b, on] of [[before, !showSet], [after, showSet]] as const) {
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
   };
-  const rowElement = (r: PageRow) => {
-    const row = el("div", `modelrow ${r.state}`);
-    row.dataset.row = r.id;
+  // The rows, each kept by its id with its parts, changed in place.
+  const rowsBox = el("div", "modelrows");
+  sectionBox.append(head, switcher, rowsBox);
+  interface RowView {
+    element: HTMLElement;
+    update: (r: PageRow) => void;
+  }
+  const rowViews = new Map<string, RowView>();
+  const sameList = <T>(a: T[] | undefined, b: T[] | undefined, same: (x: T, y: T) => boolean) => (a ?? []).length === (b ?? []).length && (a ?? []).every((x, i) => same(x, (b ?? [])[i]));
+  const makeRow = (id: string): RowView => {
+    const row = el("div", "modelrow");
+    row.dataset.row = id;
     const top = el("div", "modelrowtop");
-    top.append(el("span", "modelstate", StateWords[r.state] ?? r.state), el("span", "modellabel", r.label));
-    for (const s of r.swatches ?? []) {
-      const sw = el("span", "swatch");
-      sw.style.background = /^#[0-9a-f]{6}$/i.test(s) ? s : "transparent";
-      sw.title = s;
-      top.append(sw);
-    }
-    row.append(top);
-    if (r.progress !== undefined) row.append(progressBar(r.progress, "modelbar"));
-    if (r.detail) row.append(el("div", "modeltext", r.detail));
-    const pictures = (r.pictures ?? []).filter((p) => typeof p.src === "string" && /^data:image\/(png|jpeg|gif|webp);base64,/.test(p.src));
-    if (pictures.length) {
-      const box = el("div", "modelpics");
-      for (const p of pictures) {
-        const fig = el("figure");
-        const img = el("img");
-        img.src = p.src;
-        img.alt = p.label;
-        fig.append(img);
-        if (p.label) fig.append(el("figcaption", "", p.label));
-        box.append(fig);
+    const state = el("span", "modelstate");
+    const label = el("span", "modellabel");
+    top.append(state, label);
+    const bar = progressBar();
+    const detail = textLine("modeltext");
+    const pics = el("div", "modelpics");
+    const buttons = buttonRow(id);
+    row.append(top, bar.element, detail.element, pics, buttons.element);
+    let shown: PageRow | undefined;
+    let swatches: HTMLElement[] = [];
+    row.addEventListener("pointerenter", () => {
+      pointedRow = id;
+      updateMarks();
+    });
+    row.addEventListener("pointerleave", () => {
+      if (pointedRow === id) pointedRow = undefined;
+      updateMarks();
+    });
+    const update = (r: PageRow) => {
+      row.className = `modelrow ${r.state}`;
+      if (r.material) row.title = r.material;
+      else row.removeAttribute("title");
+      const word = StateWords[r.state] ?? r.state;
+      if (state.textContent !== word) state.textContent = word;
+      if (label.textContent !== r.label) label.textContent = r.label;
+      if (!shown || !sameList(shown.swatches, r.swatches, (a, b) => a === b)) {
+        for (const s of swatches) s.remove();
+        swatches = (r.swatches ?? []).map((s) => {
+          const sw = el("span", "swatch");
+          sw.style.background = /^#[0-9a-f]{6}$/i.test(s) ? s : "transparent";
+          sw.title = s;
+          return sw;
+        });
+        top.append(...swatches);
       }
-      row.append(box);
-    }
-    if (r.buttons?.length) row.append(buttonsOf(r.buttons, r.id));
-    if (r.material) {
-      row.title = r.material;
-      row.addEventListener("pointerenter", () => {
-        pointedMaterial = r.material;
-        updateMarks();
-      });
-      row.addEventListener("pointerleave", () => {
-        if (pointedMaterial === r.material) pointedMaterial = undefined;
-        updateMarks();
-      });
-    }
-    return row;
+      bar.set(r.progress);
+      detail.set(r.detail);
+      const pictures = (r.pictures ?? []).filter((p) => typeof p.src === "string" && /^data:image\/(png|jpeg|gif|webp);base64,/.test(p.src));
+      if (!shown || !sameList(shown.pictures, pictures, (a, b) => a.src === b.src && a.label === b.label)) {
+        pics.replaceChildren(
+          ...pictures.map((p) => {
+            const fig = el("figure");
+            const img = el("img");
+            img.src = p.src;
+            img.alt = p.label;
+            fig.append(img);
+            if (p.label) fig.append(el("figcaption", "", p.label));
+            return fig;
+          }),
+        );
+      }
+      pics.hidden = pictures.length === 0;
+      buttons.set(r.buttons);
+      shown = { ...r, pictures };
+    };
+    return { element: row, update };
   };
   const renderRows = () => {
-    rowsBox.replaceChildren(...sectionRows.map(rowElement));
+    const ids = new Set(sectionRows.map((r) => r.id));
+    for (const [id, v] of [...rowViews]) {
+      if (ids.has(id)) continue;
+      v.element.remove();
+      rowViews.delete(id);
+    }
+    const order: HTMLElement[] = [];
+    for (const r of sectionRows) {
+      let v = rowViews.get(r.id);
+      if (!v) rowViews.set(r.id, (v = makeRow(r.id)));
+      v.update(r);
+      order.push(v.element);
+    }
+    // Moved only when the order changed: moving an element takes the keyboard off it.
+    const now = [...rowsBox.children];
+    if (now.length !== order.length || order.some((e, i) => now[i] !== e)) rowsBox.replaceChildren(...order);
+    if (pointedRow !== undefined && !ids.has(pointedRow)) pointedRow = undefined;
   };
   const showSection = (s: PageSection | null) => {
     section = s;
     sectionRows = s?.rows ? [...s.rows] : [];
-    pointedMaterial = undefined;
-    renderHead();
+    setHead(s);
     renderSwitch();
     renderRows();
     updateMarks();
   };
+  /** A section given without rows: its head changes, the rows stay. */
+  const changeHead = (h: Omit<PageSection, "rows">) => {
+    if (!h || typeof h !== "object") return;
+    section = { ...h, rows: sectionRows };
+    setHead(h);
+    renderSwitch();
+  };
   const changeRow = (r: PageRow) => {
     if (!section || !r || typeof r.id !== "string") return;
     const at = sectionRows.findIndex((x) => x.id === r.id);
-    const element = rowElement(r);
-    if (at >= 0) {
-      sectionRows[at] = r;
-      const old = rowsBox.querySelector(`[data-row="${CSS.escape(r.id)}"]`);
-      if (old) old.replaceWith(element);
-      else rowsBox.append(element);
-      if (pointedMaterial && pointedMaterial !== r.material) pointedMaterial = undefined;
-    } else {
-      sectionRows.push(r);
-      rowsBox.append(element);
+    if (at >= 0) sectionRows[at] = r;
+    else sectionRows.push(r);
+    let v = rowViews.get(r.id);
+    if (!v) {
+      rowViews.set(r.id, (v = makeRow(r.id)));
+      rowsBox.append(v.element);
     }
+    v.update(r);
     updateMarks();
   };
-  // setMaterials: each name built on its own; a later call for the same name wins over one still loading.
+  // setMaterials: each name built on its own and swapped in as soon as it is ready; the one it replaces is disposed only
+  // after the parts were painted with the new one. A later call for a name wins over one still loading.
   const setTokens = new Map<string, number>();
   let alive = true;
-  const dropSet = (name: string) => {
-    const s = setMats.get(name);
+  const disposeSet = (s: { material: THREE.MeshStandardMaterial; textures: THREE.Texture[] } | undefined) => {
     if (!s) return;
-    setMats.delete(name);
     disposeLive(s.material);
     s.material.dispose();
     for (const t of s.textures) t.dispose();
   };
+  /** Puts a material in (or takes it out, with undefined), paints, then disposes the one it replaced. */
+  const swapSet = (name: string, next: { material: THREE.MeshStandardMaterial; textures: THREE.Texture[] } | undefined) => {
+    const old = setMats.get(name);
+    if (next) setMats.set(name, next);
+    else setMats.delete(name);
+    // With none left, After is what shows next time (a clean start, or every material taken back).
+    if (setMats.size === 0) showSet = true;
+    paint();
+    setWireframe();
+    renderSwitch();
+    disposeSet(old);
+  };
+  const known = () => new Set(parts.map((p) => nameFor(p)));
   const setMaterials = async (maps: Record<string, RenderedMaps | null>) => {
+    const names = known();
     const jobs: Promise<void>[] = [];
     for (const [name, r] of Object.entries(maps ?? {})) {
       const token = (setTokens.get(name) ?? 0) + 1;
       setTokens.set(name, token);
       if (!r) {
-        dropSet(name);
+        swapSet(name, undefined);
         continue;
       }
+      if (!names.has(name)) (options.log ?? console.warn)(`3D view: the model has no material named ${name}; it is kept, and shows if a part comes to use that name`);
       jobs.push(
         (async () => {
           const own: THREE.Texture[] = [];
@@ -632,25 +734,18 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
             m = await renderedMaterial(r, (png, colour) => texture(png, colour, own));
           } catch (e) {
             for (const t of own) t.dispose();
-            (options.log ?? console.warn)(`3D view: the material set for ${name} could not be drawn: ${e instanceof Error ? e.message : String(e)}`);
+            (options.log ?? console.warn)(`3D view: the material set for ${name} could not be drawn: ${e instanceof Error ? e.message : "one of its images does not decode"}`);
             return;
           }
           if (!alive || setTokens.get(name) !== token) {
-            disposeLive(m);
-            m.dispose();
-            for (const t of own) t.dispose();
+            disposeSet({ material: m, textures: own });
             return;
           }
-          dropSet(name);
-          setMats.set(name, { material: m, textures: own });
+          swapSet(name, { material: m, textures: own });
         })(),
       );
     }
     await Promise.all(jobs);
-    if (!alive) return;
-    paint();
-    setWireframe();
-    renderSwitch();
   };
 
   if (shading === "edgemat") await loadRendered();
@@ -794,7 +889,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       for (const m of [...flat.values(), ...rendered.values()]) m.dispose();
       for (const t of textures) t.dispose();
       alive = false;
-      for (const name of [...setMats.keys()]) dropSet(name);
+      for (const s of setMats.values()) disposeSet(s);
+      setMats.clear();
       for (const b of marks) b.dispose();
     },
     refreshMaterials: (change?: MaterialsChange) => {
@@ -821,6 +917,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       closeMenu();
     },
     setSection: (s: PageSection | null) => showSection(s && typeof s === "object" ? s : null),
+    setHead: changeHead,
     updateRow: changeRow,
     setMaterials,
   };

@@ -55,7 +55,6 @@ import type { LocEntry } from "./types";
 import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type REDcodeApi } from "./api";
 import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
 import { checkRow, checkSection, ModelSessions } from "./modelSection";
-import type { ModelMaterial } from "./api";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
 import { registerKeys, type KeysApi } from "./keysView";
 import { registerWiki } from "./wiki";
@@ -89,7 +88,7 @@ let meshViewer: MeshViewer;
 /** The actions tools give a model's parts through openModel, and onPartAction's listeners (REDcode issue #57). */
 const partActions = new PartActionRegistry();
 /** Who opened each model with openModel, and the sections and materials tools set on it (REDcode issue #62). */
-const modelSessions = new ModelSessions<ModelMaterial>();
+const modelSessions = new ModelSessions();
 let storage: vscode.Uri;
 let restartTimer: NodeJS.Timeout | undefined;
 let assets: AssetBrowser;
@@ -461,14 +460,14 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       const full = modelFile(file, "setModelSection");
       modelSessions.guard(full, caller, "setModelSection");
       const checked = checkSection(section);
-      meshViewer.checkPictures(checked?.rows ?? []);
+      meshViewer.checkPictures(checked?.rows ?? [], full);
       modelSessions.setSection(full, caller, checked);
     },
     updateModelRow: async (file, row) => {
       const caller = callingExtension();
       const full = modelFile(file, "updateModelRow");
       modelSessions.guard(full, caller, "updateModelRow");
-      meshViewer.checkPictures([checkRow(row)]);
+      meshViewer.checkPictures([checkRow(row)], full);
       modelSessions.updateRow(full, caller, row);
     },
     onModelEvent: (listener) => modelSessions.listen(callingExtension(), listener),

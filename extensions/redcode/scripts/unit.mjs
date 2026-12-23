@@ -3130,13 +3130,63 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
     assert.equal(ms.modelEvent("f.glb", s, null), undefined);
   });
 
-  await check("model section: materials are a name to a material or null", () => {
-    assert.deepEqual(ms.checkModelMaterials({ crate_lid: { baseColor: "iVBORw0KGgo=" }, crate_body: null }), { crate_lid: { baseColor: "iVBORw0KGgo=" }, crate_body: null });
+  const { flatPng } = require("../../../tools/test-extensions/opens-test/crate.js");
+  const pngBytes = flatPng("#336699");
+  const png64 = pngBytes.toString("base64");
+
+  await check("model section: materials are a name to a material or null, converted for the page whole", () => {
+    // Bytes, base64 with line breaks and a data: URI all come out as plain base64; unknown fields are left out.
+    const wrapped = png64.replace(/(.{20})/g, "$1\r\n");
+    assert.deepEqual(ms.checkModelMaterials({ crate_lid: { baseColor: pngBytes, normal: wrapped, roughness: `data:image/png;base64,${png64}`, opacity: 0.5, fidelity: "approximate", newField: 1 }, crate_body: null }), { crate_lid: { baseColor: png64, normal: png64, roughness: png64, opacity: 0.5, fidelity: "approximate" }, crate_body: null });
+    assert.equal(ms.toBase64(Uint8Array.from([1, 2, 3, 4, 250])), Buffer.from([1, 2, 3, 4, 250]).toString("base64"));
+    assert.equal(ms.toBase64(pngBytes), png64);
+    const live = { version: 1, glsl: "void edgematSurface(vec2 uv, inout vec4 color, inout float roughness, inout float metalness, inout vec3 normal) {}", arrays: { layers: { layers: [pngBytes], colour: true } }, textures: { mask: { png: png64 } }, uniforms: { tint: [1, 0.5, 0.2], amount: 0.3 } };
+    assert.deepEqual(ms.checkMaterial({ live }, "m").live, { version: 1, glsl: live.glsl, arrays: { layers: { layers: [png64], colour: true, repeat: true } }, textures: { mask: { png: png64, colour: false, repeat: true } }, uniforms: { tint: [1, 0.5, 0.2], amount: 0.3 } });
     assert.throws(() => ms.checkModelMaterials([]), /takes an object/);
     assert.throws(() => ms.checkModelMaterials(null), /takes an object/);
     assert.throws(() => ms.checkModelMaterials({ crate_lid: "red" }), /crate_lid is a material/);
     assert.throws(() => ms.checkModelMaterials({ "": {} }), /1 to 500 characters/);
     assert.throws(() => ms.checkModelMaterials(Object.fromEntries(Array.from({ length: 257 }, (_, i) => [`m${i}`, null]))), /at most 256/);
+    // What is wrong is said, not dropped.
+    assert.throws(() => ms.checkModelMaterials({ lid: { baseColor: "not base64!" } }), /lid\.baseColor is not base64/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { baseColor: "SGVsbG8gd29ybGQ=" } }), /lid\.baseColor is not a PNG, JPEG, GIF or WebP image/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { baseColor: Uint8Array.from([1, 2, 3]) } }), /not a PNG/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { baseColor: 7 } }), /lid\.baseColor is an image/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { opacity: "half" } }), /lid\.opacity is a number/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { fidelity: "great" } }), /lid\.fidelity is "approximate" or "checked"/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { live: { ...live, arrays: { x: null } } } }), /lid\.live\.arrays\.x is an object/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { live: { ...live, uniforms: { u: "1" } } } }), /lid\.live\.uniforms\.u is a number or a list of numbers/);
+    assert.throws(() => ms.checkModelMaterials({ lid: { coatTint: { facing: [1, 1], grazing: [1, 1, 1], bias: 1 } } }), /coatTint\.facing is a list of three numbers/);
+  });
+
+  await check("model section: a bad material is refused before anything is kept", () => {
+    const sessions = new ms.ModelSessions();
+    const told = [];
+    sessions.open("c:\\p\\m.glb", "a.tool");
+    sessions.watch("c:\\p\\m.glb", (c) => told.push(c.type));
+    sessions.setMaterials("c:\\p\\m.glb", "a.tool", { body: { baseColor: pngBytes } });
+    assert.throws(() => sessions.setMaterials("c:\\p\\m.glb", "a.tool", { lid: { baseColor: png64 }, body: { live: { glsl: "x", arrays: { x: null } } } }), /body\.live\.arrays\.x is an object/);
+    assert.deepEqual(sessions.materials("c:\\p\\m.glb"), { body: { baseColor: png64 } });
+    assert.deepEqual(told, ["materials"]);
+  });
+
+  await check("model section: the picture cache keeps under its size, newest used last, and forgets a closed model's", () => {
+    const cache = new ms.PictureCache(100);
+    cache.set("a.png", "1", "x".repeat(40), "c:\\m1.glb");
+    cache.set("b.png", "1", "y".repeat(40), "c:\\m2.glb");
+    assert.equal(cache.get("a.png", "1", "c:\\m2.glb"), "x".repeat(40));
+    assert.equal(cache.get("a.png", "2"), undefined);
+    // Past 100 characters the oldest used goes first: b, since a was just read.
+    cache.set("c.png", "1", "z".repeat(40), "c:\\m1.glb");
+    assert.deepEqual([cache.get("b.png", "1"), cache.count, cache.bytes], [undefined, 2, 80]);
+    // a is used by m1 and m2: closing m1 keeps it, closing m2 too lets it go; c was m1's alone.
+    cache.forget("C:\\M1.glb");
+    assert.deepEqual([cache.get("a.png", "1") !== undefined, cache.get("c.png", "1")], [true, undefined]);
+    cache.forget("c:\\m2.glb");
+    assert.deepEqual([cache.count, cache.bytes], [0, 0]);
+    // A picture larger than the whole cache is not kept.
+    cache.set("big.png", "1", "w".repeat(101));
+    assert.equal(cache.count, 0);
   });
 
   await check("model section: only the opener changes and hears a file's view, closing drops it, opening again starts clean", () => {
@@ -3155,12 +3205,14 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
     assert.throws(() => sessions.updateRow(file, "edgemodders.edgefab", row({ state: "busy" })), /state is one of/);
     sessions.updateRow(file, "edgemodders.edgefab", row({ state: "done", swatches: ["#336699"] }));
     assert.equal(sessions.section(file).rows[0].state, "done");
-    // A section without rows changes the head and keeps the rows; rows: [] clears them.
+    // A section without rows changes the head and keeps the rows, and the view hears only the head; rows: [] clears them.
+    const heads = [];
+    const stopHeads = sessions.watch(file, (c) => c.type === "head" && heads.push(c.head));
     sessions.setSection(file, "edgemodders.edgefab", { title: "Match", text: "1 of 1", progress: 1, buttons: [{ id: "stop", label: "Stop" }] });
+    stopHeads();
     assert.deepEqual([sessions.section(file).text, sessions.section(file).rows.length, sessions.section(file).rows[0].state], ["1 of 1", 1, "done"]);
-    told.length = 0;
-    told.push("section", "row");
-    sessions.setMaterials(file, "edgemodders.edgefab", { crate_lid: { baseColor: "AAAA" }, crate_body: { baseColor: "BBBB" } });
+    assert.deepEqual(heads, [{ title: "Match", text: "1 of 1", progress: 1, buttons: [{ id: "stop", label: "Stop" }] }]);
+    sessions.setMaterials(file, "edgemodders.edgefab", { crate_lid: { baseColor: pngBytes }, crate_body: { baseColor: png64 } });
     sessions.setMaterials(file, "edgemodders.edgefab", { crate_body: null });
     assert.deepEqual(Object.keys(sessions.materials(file)), ["crate_lid"]);
     // A press goes only to the opener's listeners, and to one REDcode could not place.
@@ -3176,14 +3228,14 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
     const errors = [];
     assert.equal(sessions.fire(file, { button: "stop" }, (e) => errors.push(e.message)), 2);
     assert.deepEqual(errors, ["boom"]);
-    assert.deepEqual(told, ["section", "row", "materials", "materials"]);
+    assert.deepEqual(told, ["section", "row", "head", "materials", "materials"]);
     // Opened again by the same tool: it keeps what it set. By another tool: it starts clean, and the view hears that.
     sessions.open(file, "edgemodders.edgefab");
     assert.equal(sessions.section(file).title, "Match");
     sessions.open(file, "edgemodders.edgemat");
     assert.equal(sessions.section(file), null);
     assert.deepEqual(sessions.materials(file), {});
-    assert.deepEqual(told.slice(4), ["section", "materials"]);
+    assert.deepEqual(told.slice(5), ["section", "materials"]);
     assert.equal(sessions.fire(file, { button: "stop" }), 0);
     // closeModel on the folder (or the tab closing) drops it; opened again it starts clean.
     sessions.setSection(file, "edgemodders.edgemat", { title: "Mat" });
@@ -3238,6 +3290,11 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
     assert.match(host, /this\.sessions\?\.fire\(file, m\.press/);
     assert.match(host, /this\.sessions\?\.drop\(full\)/);
     assert.match(host, /data:\$\{mime\};base64,/);
+    // A head alone goes to the page as one, and the page's lines reach REDcode's output.
+    assert.match(host, /type: "modelHead", head: change\.head/);
+    assert.match(host, /m\?\.type === "log" && typeof m\.line === "string"/);
+    assert.match(host, /log: \(line\) => vscode\.postMessage\(\{ type: "log"/);
+    assert.match(host, /this\.pictures\.forget\(full\)/);
     const page = read("webview/meshViewer.ts");
     assert.match(page, /\^data:image\\\/\(png\|jpeg\|gif\|webp\);base64,/);
     assert.doesNotMatch(page, /innerHTML/);
