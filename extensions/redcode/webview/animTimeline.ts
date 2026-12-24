@@ -2050,12 +2050,15 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item("Trim Left, All Tracks", () => trim("all", "left"));
     item("Trim Right, All Tracks", () => trim("all", "right"));
     menu!.append(el("div", "tlmenusep"));
-    // The Camera track: its own blocks; the other tracks offer to make it.
+    // What can be added at the time marker, together (the owner, 2026-12-24): the Camera track's own blocks, and a blend.
     if (cameraTrackOf(display()) === track) {
       item("Add Look Here", () => addCameraBlock("look"));
       item("Add Follow Head Here", () => addCameraBlock("follow"));
-      menu!.append(el("div", "tlmenusep"));
-    } else if (cameraTrackOf(display()) === undefined) {
+    }
+    item("Add Blend Here", () => addBlend(host.now(), 0.5, track));
+    menu!.append(el("div", "tlmenusep"));
+    // The other tracks offer to make the Camera track.
+    if (cameraTrackOf(display()) === undefined) {
       item("New Camera Track", () => {
         const list = working();
         selLane = ensureCameraTrack(list);
@@ -2079,7 +2082,6 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item("Move Up (wins over the one above)", () => swapTracks(track, lanes[i - 1].track), i <= 0);
     item("Move Down", () => swapTracks(track, lanes[i + 1].track), i >= lanes.length - 1);
     item("Rename…", () => renameTrack(track));
-    item("Add Blend Here", () => addBlend(host.now(), 0.5, track));
     // PS3: the first mark opens the Props lane under the tracks.
     if (host.pickItem) item("Equip an Item at the Marker…", () => void equipAt(host.now()));
     item("Remove Track", () => deleteTrack(track));

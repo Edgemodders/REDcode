@@ -427,7 +427,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
    * The form, empty for a new step or filled from a step to change (the owner's AE2 run: a step could only be
    * taken out and made again). Its button adds the step, or puts it in place of the one being changed.
    */
-  const buildForm = (fill?: EditStep) => {
+  const buildForm = (fill?: EditStep, chosenKind = false) => {
     form.replaceChildren();
     boneTarget = null;
     view.showBone(null);
@@ -537,8 +537,10 @@ Click: go to its time, mark its bone, and change it in the form below`;
       buttons.append(fresh);
     }
     form.append(buttons);
-    // The form's bone is marked at once, not only after it changes.
-    if (boneTarget) view.showBone(boneTarget.value);
+    // The bone of a step being changed, or of a kind just chosen, is marked at once, not only after it changes. The
+    // empty form's own is not: nobody chose it, and a tab that opens on Edit had a yellow square on the left foot (the
+    // owner, 2026-12-24).
+    if (boneTarget && (fill || chosenKind)) view.showBone(boneTarget.value);
   };
   /** Back to adding: no step chosen, the form empty. */
   const startNew = () => {
@@ -550,7 +552,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
   kind.addEventListener("change", () => {
     // Another kind is another step: the form adds it.
     editing = -1;
-    buildForm();
+    buildForm(undefined, true);
   });
   buildForm();
 

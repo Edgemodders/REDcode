@@ -17,6 +17,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- A timeline track's right-click menu keeps its Add entries together: **Add Blend Here** is now beside **Add Look Here** and **Add Follow Head Here**.
 - The 3D view's Submeshes list leaves out the start all the material names share, so a narrow panel still tells the parts apart; the tooltip has the whole name.
 - In the 3D view's Submeshes list only the checkbox shows and hides a part; a click on the rest of the row selects it.
 - A view shows one Clear button at a time: **Clear the Filter** while a filter is on, then **Clear the Search**. To clear only the search, use **Clear the Game Assets Search** or **Clear the LocKeys Search** in the Command Palette.
@@ -30,6 +31,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- An animation with changes not applied yet no longer opens with a yellow square on its left foot. The Edit tab marks a bone in the view once you choose one.
 - Timeline changes not applied yet keep playing after a save with Ctrl+S, or when an animation's tab opens again. The view could go back to the applied animation, such as a camera that no longer followed its Camera track, while the timeline said it was playing the changes.
 - A pair or animation record whose own name points outside the project can no longer make REDcode write or delete there: names come from the file names, and every copy checks it stays inside the project (reported by a modder for EDGEanim; the shared code is REDcode's too).
 - Refresh, or REDbridge coming back, reads again a filter or a search that could not read while REDbridge was down.
