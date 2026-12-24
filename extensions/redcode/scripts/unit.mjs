@@ -2948,6 +2948,16 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
     assert.equal(ps.choose({ row: "door" }, null, rows, parts), null);
   });
 
+  await check("the 3D view's Submeshes: the start all names share is left out", () => {
+    assert.equal(ps.sharedStart(["neon_box_front", "neon_box_body", "neon_box_back"]), "neon_box_");
+    assert.equal(ps.sharedStart(["neon_box_front", "neon_box_front", "neon_box_frame"]), "neon_box_");
+    assert.equal(ps.sharedStart(["metal1", "metal2"]), "");
+    assert.equal(ps.sharedStart(["box_", "box_door"]), "");
+    assert.equal(ps.sharedStart(["box", "box_door"]), "");
+    assert.equal(ps.sharedStart(["neon_box", "neon_box"]), "");
+    assert.equal(ps.sharedStart([]), "");
+  });
+
   await check("the 3D view's selection: the keys that move it", () => {
     assert.deepEqual(["ArrowDown", "ArrowUp", "Home", "End", " "].map((k) => ps.step(k, 1, 3)), [2, 0, 0, 2, undefined]);
     assert.deepEqual([ps.step("ArrowDown", -1, 3), ps.step("ArrowUp", -1, 3), ps.step("ArrowDown", 2, 3), ps.step("End", 0, 0)], [0, 2, 2, undefined]);

@@ -36,6 +36,20 @@ export function choose(now: PartChoice, clicked: PartChoice, rows: ChoiceRow[], 
   return JSON.stringify(chosen(now, rows, parts)) === JSON.stringify(chosen(clicked, rows, parts)) ? null : clicked;
 }
 
+/**
+ * The start all these names share, up to a separator, to leave out where every row would be cut to the same text
+ * ("neon_box_front", "neon_box_back": "neon_box_"). Empty when they share none, or when there is one name only.
+ */
+export function sharedStart(names: string[]): string {
+  const all = [...new Set(names)];
+  if (all.length < 2) return "";
+  let n = 0;
+  while (all.every((s) => n < s.length && s[n] === all[0][n])) n++;
+  while (n > 0 && !/[\s_.\-/\\]/.test(all[0][n - 1])) n--;
+  // A name that is no more than the start would be left with nothing.
+  return all.some((s) => s.length === n) ? "" : all[0].slice(0, n);
+}
+
 /** The place in a list that a key moves to, from the marked one (-1 for none); undefined for any other key. */
 export function step(key: string, at: number, count: number): number | undefined {
   if (!count) return undefined;

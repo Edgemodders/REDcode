@@ -15,7 +15,8 @@ import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSetti
 import { createStage } from "../../../packages/world-view/src/stage";
 import { isCoated, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 import { modelPoint, partMenu, type PartAction, type PartPick, type PartSpace } from "../src/partActions";
-import { choose, chosen, step, type PartChoice } from "../src/partSelection";
+import { createPartOutline } from "./partOutline";
+import { choose, chosen, sharedStart, step, type PartChoice } from "../src/partSelection";
 import type { ModelButton, ModelRow, ModelSection, RowState } from "../src/modelSection";
 
 /** A row as the page gets it (REDcode #62): the host has read each picture into a data: URI; the page reads no file. */
@@ -330,6 +331,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   let sectionRows: PageRow[] = [];
   /** The one selection (REDcode issue #64): what was clicked, in a list or on the model. What it marks is worked out as it is drawn. */
   let choice: PartChoice = null;
+  /** The selected parts, outlined on the model, and their boxes, shown only for a part too small on the screen to see. */
+  const outline = createPartOutline(renderer);
+  let outlined = new Set<THREE.Mesh>();
+  let chosenBoxes: { helper: THREE.Box3Helper; middle: THREE.Vector3; across: number }[] = [];
   const levelParts = () => parts.filter((p) => p.lod === lod);
   const markedNow = () => chosen(choice, sectionRows, levelParts());
   const markAt = (i: number) => {
@@ -352,9 +357,12 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     for (const r of sectionRows) if (r.state === "working" && r.material && r.material !== pointedMaterial && !want.some((w) => w.material === r.material)) want.push({ material: r.material, pulse: true });
     let i = 0;
     pulsing = [];
-    // The selected parts first, each with its own box, in the HUD's yellow and closer to the part: a working row's
-    // cyan pulse, or the row pointed at, still shows round it.
-    const chosenParts = markedNow().submeshes.slice(0, 64).map((submesh) => ({ submesh, material: undefined, pulse: false }));
+    // The selected parts are outlined in the HUD's yellow (partOutline.ts); a box of their own shows only on a part
+    // too small to see. A working row's parts, and those of the row pointed at, have cyan boxes.
+    const marked = markedNow().submeshes;
+    outlined = new Set(visible().filter((p) => marked.includes(p.submesh)).map((p) => p.object));
+    chosenBoxes = [];
+    const chosenParts = marked.slice(0, 64).map((submesh) => ({ submesh, material: undefined, pulse: false }));
     for (const w of [...chosenParts, ...want.slice(0, 16)]) {
       const box = new THREE.Box3();
       for (const p of visible()) if (w.submesh === undefined ? p.material === w.material : p.submesh === w.submesh) box.expandByObject(p.object);
@@ -369,6 +377,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       line.color.set(w.submesh === undefined ? 0x19f3ff : 0xfcee0a);
       b.visible = true;
       if (w.pulse) pulsing.push(b);
+      if (w.submesh !== undefined) chosenBoxes.push({ helper: b, middle: box.getCenter(new THREE.Vector3()), across: size.length() });
     }
     for (; i < marks.length; i++) marks[i].visible = false;
   }
@@ -562,7 +571,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     revealChoice();
   };
   const clickChoice = (clicked: PartChoice) => setChoice(choose(choice, clicked, sectionRows, levelParts()));
-  /** A click on a row selects it, but not on its buttons or checkbox, nor while its words are being marked to copy. */
+  /** A click on a row selects it, but not on its checkbox (its buttons see to it themselves), nor while its words are being marked to copy. */
   const rowClicks = (row: HTMLElement, clicked: () => PartChoice, itsParts: () => Part[]) => {
     const own = (e: Event) => !(e.target as HTMLElement).closest("button, input");
     row.addEventListener("click", (e) => {
@@ -598,6 +607,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const renderSide = () => {
     partsTitle.hidden = !!section; // the tab says it
     partRows = [];
+    // The start every name shares is left out, so a narrow list tells the parts apart; the tooltip has the whole name.
+    const start = sharedStart(parts.map((p) => p.material)).length;
     for (const p of levelParts().sort((a, b) => a.submesh - b.submesh)) {
       const row = el("div", "part");
       row.id = `meshpart-${p.submesh}`;
@@ -610,7 +621,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       rowClicks(row, () => ({ submesh: p.submesh }), () => [p]);
       const swatch = el("span", "swatch");
       swatch.style.background = `#${colourFor(p.material).getHexString()}`;
-      row.append(box, swatch, el("span", "name", `${p.submesh}  ${p.material}`), el("span", "size", `${Math.round(p.triangles).toLocaleString()} tris`));
+      row.append(box, swatch, el("span", "name", `${p.submesh}  ${p.material.slice(start)}`), el("span", "size", `${Math.round(p.triangles).toLocaleString()} tris`));
       row.title = `${p.object.name}\n${p.material}`;
       partRows.push({ part: p, element: row, box });
     }
@@ -664,6 +675,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
           const button = el("button", "", b.label);
           button.addEventListener("click", (e) => {
             e.stopPropagation();
+            // A row's button works on that row, so it is the one selected (#64): never cleared by it.
+            if (row !== undefined) setChoice({ row });
             options.onModelEvent?.(row === undefined ? { button: b.id } : { button: b.id, row });
           });
           return button;
@@ -951,6 +964,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   resize();
   frame();
   let running = true;
+  const extent = new THREE.Vector3();
   const tick = () => {
     if (!running) return;
     controls.update();
@@ -960,7 +974,14 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       const a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin((performance.now() / 1000) * 5));
       for (const b of pulsing) (b.material as THREE.LineBasicMaterial).opacity = a;
     }
+    for (const { helper, middle, across } of chosenBoxes) {
+      // Under 24 pixels the outline is a dot: a box that stays about 40 pixels across says where the part is.
+      const pixel = (2 * middle.distanceTo(camera.position) * Math.tan((camera.fov * Math.PI) / 360)) / (stage.clientHeight || 1);
+      helper.visible = across < 24 * pixel;
+      if (helper.visible) helper.box.setFromCenterAndSize(middle, extent.setScalar(24 * pixel));
+    }
     renderer.render(scene, camera);
+    outline.render(root, camera, visible().map((p) => p.object), outlined);
     requestAnimationFrame(tick);
   };
   tick();
@@ -1094,6 +1115,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       for (const s of setMats.values()) disposeSet(s);
       setMats.clear();
       for (const b of marks) b.dispose();
+      outline.dispose();
     },
     refreshMaterials: (change?: MaterialsChange) => {
       if (shading !== "edgemat") return;
