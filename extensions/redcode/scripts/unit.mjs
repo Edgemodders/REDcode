@@ -2924,6 +2924,37 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
 // ---- Actions on a clicked part of the 3D view (REDcode issue #57, from EDGEfab's GM3) ----
 
 {
+  const ps = require("../dist/partSelection.js");
+  const rows = [{ id: "door", material: "metal" }, { id: "trim", material: "metal" }, { id: "glass", material: "glass" }, { id: "note" }];
+  const parts = [{ submesh: 0, material: "metal" }, { submesh: 1, material: "glass" }, { submesh: 2, material: "metal" }];
+
+  await check("the 3D view's selection: what a row and a part mark (#64)", () => {
+    assert.deepEqual(ps.chosen(null, rows, parts), { rows: [], submeshes: [] });
+    assert.deepEqual(ps.chosen({ row: "door" }, rows, parts), { rows: ["door"], submeshes: [0, 2] });
+    assert.deepEqual(ps.chosen({ submesh: 2 }, rows, parts), { rows: ["door", "trim"], submeshes: [2] });
+    // A row with no material, a row that is gone, a submesh not at this level of detail.
+    assert.deepEqual(ps.chosen({ row: "note" }, rows, parts), { rows: ["note"], submeshes: [] });
+    assert.deepEqual(ps.chosen({ row: "gone" }, rows, parts), { rows: [], submeshes: [] });
+    assert.deepEqual(ps.chosen({ submesh: 9 }, rows, parts), { rows: [], submeshes: [] });
+  });
+
+  await check("the 3D view's selection: a click on what is marked already clears it", () => {
+    assert.deepEqual(ps.choose(null, { row: "door" }, rows, parts), { row: "door" });
+    assert.equal(ps.choose({ row: "door" }, { row: "door" }, rows, parts), null);
+    // The glass is one row and one part: its part clears what its row selected.
+    assert.equal(ps.choose({ row: "glass" }, { submesh: 1 }, rows, parts), null);
+    // One of the metal parts narrows the row's selection.
+    assert.deepEqual(ps.choose({ row: "door" }, { submesh: 0 }, rows, parts), { submesh: 0 });
+    assert.equal(ps.choose({ row: "door" }, null, rows, parts), null);
+  });
+
+  await check("the 3D view's selection: the keys that move it", () => {
+    assert.deepEqual(["ArrowDown", "ArrowUp", "Home", "End", " "].map((k) => ps.step(k, 1, 3)), [2, 0, 0, 2, undefined]);
+    assert.deepEqual([ps.step("ArrowDown", -1, 3), ps.step("ArrowUp", -1, 3), ps.step("ArrowDown", 2, 3), ps.step("End", 0, 0)], [0, 2, 2, undefined]);
+  });
+}
+
+{
   const pa = require("../dist/partActions.js");
 
   await check("part actions: openModel's list is checked and trimmed", () => {

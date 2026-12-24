@@ -172,7 +172,7 @@ Each call answers a promise, which rejects with what is wrong: the file is not o
 
 | Section field | What it is |
 |---|---|
-| `title` | 1 to 80 characters, the name of the section's tab: keep it to a word or two. The tab shows when the section first appears; after that only the modder changes tabs |
+| `title` | 1 to 80 characters, the name of the section's tab: keep it to a word or two. The tab shows when the section first appears; after that only the modder changes tabs. A click on a row (not on its buttons) selects it: the row, the submeshes with its `material` and their outlines on the model stay marked together, and a click on the model or in Submeshes marks the row with that part's material ([#64](https://github.com/Edgemodders/REDcode/issues/64)). The tool gets no event for it |
 | `text` | One line under the title, up to 300 characters |
 | `progress` | 0 to 1: a bar for the whole work |
 | `buttons` | Up to 6, each `{ id, label }` (a label up to 40 characters; ids your tool's name starts) |

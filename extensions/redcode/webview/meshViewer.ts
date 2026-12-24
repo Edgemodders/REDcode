@@ -11,10 +11,11 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mountAnimations } from "./animViewer";
 import { mountSector } from "./sectorViewer";
-import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
+import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
 import { isCoated, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 import { modelPoint, partMenu, type PartAction, type PartPick, type PartSpace } from "../src/partActions";
+import { choose, chosen, step, type PartChoice } from "../src/partSelection";
 import type { ModelButton, ModelRow, ModelSection, RowState } from "../src/modelSection";
 
 /** A row as the page gets it (REDcode #62): the host has read each picture into a data: URI; the page reads no file. */
@@ -327,6 +328,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   /** The row the pointer is on, by id: its material is read when the marks are drawn, so a row changed under it still marks right. */
   let pointedRow: string | undefined;
   let sectionRows: PageRow[] = [];
+  /** The one selection (REDcode issue #64): what was clicked, in a list or on the model. What it marks is worked out as it is drawn. */
+  let choice: PartChoice = null;
+  const levelParts = () => parts.filter((p) => p.lod === lod);
+  const markedNow = () => chosen(choice, sectionRows, levelParts());
   const markAt = (i: number) => {
     if (!marks[i]) {
       const b = new THREE.Box3Helper(new THREE.Box3(), 0x19f3ff);
@@ -341,22 +346,27 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     return marks[i];
   };
   function updateMarks(): void {
-    const want: { material: string; pulse: boolean }[] = [];
+    const want: { material?: string; submesh?: number; pulse: boolean }[] = [];
     const pointedMaterial = pointedRow === undefined ? undefined : sectionRows.find((r) => r.id === pointedRow)?.material;
     if (pointedMaterial) want.push({ material: pointedMaterial, pulse: false });
     for (const r of sectionRows) if (r.state === "working" && r.material && r.material !== pointedMaterial && !want.some((w) => w.material === r.material)) want.push({ material: r.material, pulse: true });
     let i = 0;
     pulsing = [];
-    for (const w of want.slice(0, 16)) {
+    // The selected parts first, each with its own box, in the HUD's yellow and closer to the part: a working row's
+    // cyan pulse, or the row pointed at, still shows round it.
+    const chosenParts = markedNow().submeshes.slice(0, 64).map((submesh) => ({ submesh, material: undefined, pulse: false }));
+    for (const w of [...chosenParts, ...want.slice(0, 16)]) {
       const box = new THREE.Box3();
-      for (const p of visible()) if (p.material === w.material) box.expandByObject(p.object);
+      for (const p of visible()) if (w.submesh === undefined ? p.material === w.material : p.submesh === w.submesh) box.expandByObject(p.object);
       if (box.isEmpty()) continue;
       // Padded a little, so the outline stands off the part's own edges and reads as a mark.
       const size = box.getSize(new THREE.Vector3());
-      box.expandByScalar(Math.max(size.x, size.y, size.z) * 0.03);
+      box.expandByScalar(Math.max(size.x, size.y, size.z) * (w.submesh === undefined ? 0.03 : 0.012));
       const b = markAt(i++);
       b.box.copy(box);
-      (b.material as THREE.LineBasicMaterial).opacity = 1;
+      const line = b.material as THREE.LineBasicMaterial;
+      line.opacity = 1;
+      line.color.set(w.submesh === undefined ? 0x19f3ff : 0xfcee0a);
       b.visible = true;
       if (w.pulse) pulsing.push(b);
     }
@@ -381,6 +391,23 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     controls.update();
   };
 
+  /** Moves the camera to some parts, from the side it looks from now; the whole model stays in its reach. */
+  const frameParts = (some: Part[]) => {
+    const box = new THREE.Box3();
+    for (const p of some) box.expandByObject(p.object);
+    if (box.isEmpty()) return;
+    const centre = box.getCenter(new THREE.Vector3());
+    const radius = box.getBoundingSphere(new THREE.Sphere()).radius || 1;
+    const distance = (radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.3;
+    const side = camera.position.clone().sub(controls.target).normalize();
+    camera.near = Math.min(camera.near, Math.max(0.001, distance / 1000));
+    camera.far = Math.max(camera.far, distance * 100);
+    camera.position.copy(centre).add(side.multiplyScalar(distance));
+    camera.updateProjectionMatrix();
+    controls.target.copy(centre);
+    controls.update();
+  };
+
   // Toolbar: LOD, wireframe, bounds, grid, frame.
   if (title) bar.appendChild(el("span", "name", title));
   if (lods.length > 1) {
@@ -390,7 +417,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       o.value = String(l);
       pick.appendChild(o);
     }
-    pick.addEventListener("change", () => { lod = Number(pick.value); renderSide(); apply(); });
+    pick.addEventListener("change", () => { lod = Number(pick.value); renderSide(); apply(); revealChoice(); });
     bar.appendChild(pick);
   }
   let lookPick: HTMLSelectElement | undefined;
@@ -468,24 +495,128 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   bar.append(...lightControls(lighting, options.onLight), stats, note2);
 
   let section: PageSection | null = null;
+  interface RowView {
+    element: HTMLElement;
+    update: (r: PageRow) => void;
+  }
+  const rowsBox = el("div", "modelrows");
+  const rowViews = new Map<string, RowView>();
   // Side list: the submeshes of the current LOD, with their material and counts.
+  // The checkbox shows and hides a part and answers only its own click; a click anywhere else on a row selects it (#64).
+  const partsHead = el("div", "partshead");
+  const partsTitle = el("div", "label", "Submeshes");
+  const allOn = iconButton("rect 2.5 2.5 11 11|path M5 8.2 7.2 10.4 11 5.8", "Select All: show every part");
+  const allOff = iconButton("rect 2.5 2.5 11 11", "De-select All: hide every part");
+  const partsButtons = el("div", "partsbuttons");
+  partsButtons.append(allOn, allOff);
+  partsHead.append(partsTitle, partsButtons);
+  const partsList = el("div", "partslist");
+  const listBox = (list: HTMLElement, name: string) => {
+    list.tabIndex = 0;
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", name);
+  };
+  listBox(partsList, "Submeshes");
+  partsBox.append(partsHead, partsList);
+  let partRows: { part: Part; element: HTMLElement; box: HTMLInputElement }[] = [];
+  /** The checkboxes as the parts are shown; a button that would change nothing is off. */
+  const renderChecks = () => {
+    for (const r of partRows) r.box.checked = !hidden.has(r.part.submesh);
+    allOn.disabled = partRows.every((r) => r.box.checked);
+    allOff.disabled = partRows.every((r) => !r.box.checked);
+  };
+  const showParts = (list: Part[], on: boolean) => {
+    for (const p of list) if (on) hidden.delete(p.submesh); else hidden.add(p.submesh);
+    renderChecks();
+    apply();
+  };
+  allOn.addEventListener("click", () => showParts(levelParts(), true));
+  allOff.addEventListener("click", () => showParts(levelParts(), false));
+  // A list scrolls to the selection when it changes, or when its tab is opened after that.
+  let revealIn = { rows: false, parts: false };
+  /** Marks the selection in both lists and on the model. */
+  const renderChoice = () => {
+    const { rows, submeshes } = markedNow();
+    const mark = (list: HTMLElement, items: { element: HTMLElement; on: boolean }[]) => {
+      for (const x of items) x.element.setAttribute("aria-selected", String(x.on));
+      const first = items.find((x) => x.on)?.element.id;
+      if (first) list.setAttribute("aria-activedescendant", first);
+      else list.removeAttribute("aria-activedescendant");
+    };
+    mark(partsList, partRows.map((r) => ({ element: r.element, on: submeshes.includes(r.part.submesh) })));
+    mark(rowsBox, sectionRows.flatMap((r) => { const v = rowViews.get(r.id); return v ? [{ element: v.element, on: rows.includes(r.id) }] : []; }));
+    updateMarks();
+  };
+  const revealNow = () => {
+    const show = (list: HTMLElement) => list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    if (revealIn.rows && !sectionBox.hidden) { revealIn.rows = false; show(rowsBox); }
+    if (revealIn.parts && !partsBox.hidden) { revealIn.parts = false; show(partsList); }
+  };
+  function revealChoice(): void {
+    revealIn = { rows: true, parts: true };
+    revealNow();
+  }
+  const setChoice = (next: PartChoice) => {
+    choice = next;
+    renderChoice();
+    revealChoice();
+  };
+  const clickChoice = (clicked: PartChoice) => setChoice(choose(choice, clicked, sectionRows, levelParts()));
+  /** A click on a row selects it, but not on its buttons or checkbox, nor while its words are being marked to copy. */
+  const rowClicks = (row: HTMLElement, clicked: () => PartChoice, itsParts: () => Part[]) => {
+    const own = (e: Event) => !(e.target as HTMLElement).closest("button, input");
+    row.addEventListener("click", (e) => {
+      const words = getSelection();
+      if (!own(e) || e.detail > 1 || (words?.toString() && row.contains(words.anchorNode))) return;
+      clickChoice(clicked());
+    });
+    row.addEventListener("dblclick", (e) => {
+      if (!own(e)) return;
+      getSelection()?.removeAllRanges();
+      setChoice(clicked());
+      frameParts(itsParts().filter((p) => !hidden.has(p.submesh)));
+    });
+  };
+  partsList.addEventListener("keydown", (e) => {
+    if (e.target !== partsList) return;
+    const marked = markedNow().submeshes;
+    const to = step(e.key, partRows.findIndex((r) => marked.includes(r.part.submesh)), partRows.length);
+    if (to !== undefined) setChoice({ submesh: partRows[to].part.submesh });
+    else if (e.key === " " && marked.length) {
+      const some = levelParts().filter((p) => marked.includes(p.submesh));
+      showParts(some, some.some((p) => hidden.has(p.submesh)));
+    } else return;
+    e.preventDefault();
+  });
+  const onEscape = (e: KeyboardEvent) => {
+    // The part menu's Escape closes the menu, and a field's or a hidden view's is its own.
+    if (e.key !== "Escape" || e.defaultPrevented || !choice || !container.getClientRects().length) return;
+    if ((e.target as HTMLElement | null)?.closest?.('select, textarea, input:not([type="checkbox"])')) return;
+    setChoice(null);
+  };
+  document.addEventListener("keydown", onEscape);
   const renderSide = () => {
-    const side = partsBox;
-    const title = el("div", "label", "Submeshes");
-    title.hidden = !!section; // the tab says it
-    side.replaceChildren(title);
-    for (const p of parts.filter((x) => x.lod === lod).sort((a, b) => a.submesh - b.submesh)) {
-      const row = el("label", "part");
+    partsTitle.hidden = !!section; // the tab says it
+    partRows = [];
+    for (const p of levelParts().sort((a, b) => a.submesh - b.submesh)) {
+      const row = el("div", "part");
+      row.id = `meshpart-${p.submesh}`;
+      row.setAttribute("role", "option");
       const box = el("input");
       box.type = "checkbox";
-      box.checked = !hidden.has(p.submesh);
-      box.addEventListener("change", () => { if (box.checked) hidden.delete(p.submesh); else hidden.add(p.submesh); apply(); });
+      box.title = "Show this part";
+      box.setAttribute("aria-label", `Show ${p.submesh} ${p.material}`);
+      box.addEventListener("change", () => showParts([p], box.checked));
+      rowClicks(row, () => ({ submesh: p.submesh }), () => [p]);
       const swatch = el("span", "swatch");
       swatch.style.background = `#${colourFor(p.material).getHexString()}`;
       row.append(box, swatch, el("span", "name", `${p.submesh}  ${p.material}`), el("span", "size", `${Math.round(p.triangles).toLocaleString()} tris`));
       row.title = `${p.object.name}\n${p.material}`;
-      side.appendChild(row);
+      partRows.push({ part: p, element: row, box });
     }
+    partsList.replaceChildren(...partRows.map((r) => r.element));
+    renderChecks();
+    renderChoice();
   };
 
   // The opening tool's section (REDcode issue #62): its title on its tab, its head (line, bar, buttons), the Before and
@@ -549,6 +680,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     pointedRow = undefined;
     updateMarks();
     renderTabs();
+    revealNow();
     options.onPartsTab?.(!tool);
   };
   const toolTab = el("button", "sidetab");
@@ -563,8 +695,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     // Without a section both are in one list: the Before and After switch, when there is one, over the submeshes.
     sectionBox.hidden = section ? !toolShown : setMats.size === 0;
     partsBox.hidden = !!section && toolShown;
-    const title = partsBox.querySelector<HTMLElement>(".label");
-    if (title) title.hidden = !!section;
+    partsTitle.hidden = !!section;
     for (const [b, on] of [[toolTab, toolShown], [partsTab, !toolShown]] as const) {
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
@@ -614,17 +745,25 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     }
   };
   // The rows, each kept by its id with its parts, changed in place.
-  const rowsBox = el("div", "modelrows");
   sectionBox.append(head, switcher, rowsBox);
-  interface RowView {
-    element: HTMLElement;
-    update: (r: PageRow) => void;
-  }
-  const rowViews = new Map<string, RowView>();
   const sameList = <T>(a: T[] | undefined, b: T[] | undefined, same: (x: T, y: T) => boolean) => (a ?? []).length === (b ?? []).length && (a ?? []).every((x, i) => same(x, (b ?? [])[i]));
+  let rowCount = 0;
+  listBox(rowsBox, "Parts");
+  rowsBox.addEventListener("keydown", (e) => {
+    if (e.target !== rowsBox) return;
+    const marked = markedNow().rows;
+    const to = step(e.key, sectionRows.findIndex((r) => marked.includes(r.id)), sectionRows.length);
+    if (to === undefined) return;
+    e.preventDefault();
+    setChoice({ row: sectionRows[to].id });
+  });
   const makeRow = (id: string): RowView => {
     const row = el("div", "modelrow");
     row.dataset.row = id;
+    row.id = `modelrow-${++rowCount}`;
+    row.setAttribute("role", "option");
+    const material = () => sectionRows.find((r) => r.id === id)?.material;
+    rowClicks(row, () => ({ row: id }), () => levelParts().filter((p) => !!p.material && p.material === material()));
     const top = el("div", "modelrowtop");
     const state = el("span", "modelstate");
     const label = el("span", "modellabel");
@@ -710,10 +849,13 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     if (s && !section) toolShown = !partsTab;
     section = s;
     sectionRows = s?.rows ? [...s.rows] : [];
+    // A row that is gone takes its selection with it, so one of that name later does not come up selected.
+    const at = choice;
+    if (at && "row" in at && !sectionRows.some((r) => r.id === at.row)) choice = null;
     setHead(s);
     renderSwitch();
     renderRows();
-    updateMarks();
+    renderChoice();
   };
   /** A section given without rows: its head changes, the rows stay. */
   const changeHead = (h: Omit<PageSection, "rows">) => {
@@ -733,7 +875,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       rowsBox.append(v.element);
     }
     v.update(r);
-    updateMarks();
+    renderChoice();
   };
   // setMaterials: each name built on its own and swapped in as soon as it is ready; the one it replaces is disposed only
   // after the parts were painted with the new one. A later call for a name wins over one still loading.
@@ -841,8 +983,12 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     document.removeEventListener("pointerdown", outside, true);
     window.removeEventListener("blur", closeMenu);
   };
+  /** The press that closed the menu: it does only that, and selects nothing. */
+  let closedBy: Event | null = null;
   const outside = (e: Event) => {
-    if (menu && !menu.contains(e.target as Node)) closeMenu();
+    if (!menu || menu.contains(e.target as Node)) return;
+    closedBy = e;
+    closeMenu();
   };
   const partAt = (clientX: number, clientY: number) => {
     const r = renderer.domElement.getBoundingClientRect();
@@ -904,7 +1050,17 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("blur", closeMenu);
   };
+  // A left click without a drag selects the part under it, and beside the model nothing (REDcode issue #64).
+  let leftDown: { x: number; y: number } | null = null;
+  renderer.domElement.addEventListener("click", (e) => {
+    const from = leftDown;
+    leftDown = null;
+    if (!from || e.detail > 1 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
+    const found = partAt(e.clientX, e.clientY);
+    clickChoice(found ? { submesh: found.part.submesh } : null);
+  });
   renderer.domElement.addEventListener("pointerdown", (e) => {
+    leftDown = e.button === 0 && e !== closedBy ? { x: e.clientX, y: e.clientY } : null;
     if (e.button === 2) rightDown = { x: e.clientX, y: e.clientY };
   });
   renderer.domElement.addEventListener("contextmenu", (e) => {
@@ -915,8 +1071,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     // A right drag pans the view; only a click without one opens the menu.
     if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4) return;
     const found = partAt(e.clientX, e.clientY);
-    if (found) openMenu(e.clientX, e.clientY, found.part, found.point);
-    else closeMenu();
+    if (found) {
+      setChoice({ submesh: found.part.submesh });
+      openMenu(e.clientX, e.clientY, found.part, found.point);
+    } else closeMenu();
   });
   renderer.domElement.addEventListener("wheel", closeMenu, { passive: true });
 
@@ -924,6 +1082,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     dispose: () => {
       running = false;
       closeMenu();
+      document.removeEventListener("keydown", onEscape);
       observer.disconnect();
       controls.dispose();
       lighting.dispose();

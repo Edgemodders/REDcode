@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import { createWorldView, type CameraMove, type PageAppearance, type PageMarker, type PagePlacement, type WorldView } from "../../../packages/world-view/src/page";
-import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
+import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { disposeLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 
 /** The selected list's icons, drawn on a 16 px grid (see iconButton). */
@@ -298,28 +298,6 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const button = (label: string, title: string, on?: boolean) => {
     const b = el("button", on ? "on" : "", label);
     b.title = title;
-    return b;
-  };
-  /** A button drawn as a 16 px line icon in the text colour; the title names it and says what it does. */
-  const iconButton = (shapes: string, title: string) => {
-    const b = el("button", "icon");
-    b.title = title;
-    b.setAttribute("aria-label", title.split(":")[0]);
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 16 16");
-    svg.setAttribute("aria-hidden", "true");
-    // Each shape: "path d" or "circle cx cy r" or "rect x y w h", separated by "|".
-    for (const shape of shapes.split("|")) {
-      const [kind, ...v] = shape.trim().split(" ");
-      const e = document.createElementNS("http://www.w3.org/2000/svg", kind);
-      if (kind === "path") e.setAttribute("d", v.join(" "));
-      else if (kind === "circle") ["cx", "cy", "r"].forEach((k, i) => e.setAttribute(k, v[i]));
-      else if (kind === "rect") ["x", "y", "width", "height"].forEach((k, i) => e.setAttribute(k, v[i]));
-      if (v.includes("dashed")) e.setAttribute("stroke-dasharray", "2 1.6");
-      if (v.includes("filled")) e.setAttribute("fill", "currentColor");
-      svg.appendChild(e);
-    }
-    b.appendChild(svg);
     return b;
   };
   const fit = button("Frame", "Fit the view to the sector, or to the thing picked");

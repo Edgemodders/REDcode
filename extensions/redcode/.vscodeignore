@@ -11,6 +11,7 @@ dist/gameRun.js
 *.vsix
 webview/**
 dist/opens.js
+dist/partSelection.js
 dist/assistant.js
 dist/animsGlb.js
 dist/animPair.js

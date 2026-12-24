@@ -46,6 +46,8 @@ const assistant = { ...client, entryPoints: ["src/assistant.ts"], outfile: "dist
 const opens = { ...client, entryPoints: ["src/opens.ts"], outfile: "dist/opens.js" };
 // Actions on a clicked part of the 3D view (REDcode issue #57): the menu, the event and the point, for scripts/unit.mjs.
 const partActions = { ...client, entryPoints: ["src/partActions.ts"], outfile: "dist/partActions.js" };
+// The 3D view's one selection (REDcode issue #64), for scripts/unit.mjs.
+const partSelection = { ...client, entryPoints: ["src/partSelection.ts"], outfile: "dist/partSelection.js" };
 // A tool's section and live materials on a model it opened (REDcode issue #62): the checks, the merge, the event and who hears it.
 const modelSection = { ...client, entryPoints: ["src/modelSection.ts"], outfile: "dist/modelSection.js" };
 // Values REDbridge cannot walk into, as nodes (the CR2W editor), for scripts/unit.mjs.
@@ -112,7 +114,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, partActions, modelSection, assistant, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, assistant, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

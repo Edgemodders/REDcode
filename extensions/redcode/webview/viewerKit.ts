@@ -105,3 +105,26 @@ export function sideSplitter(body: HTMLElement, side: HTMLElement, width?: numbe
   });
   return splitter;
 }
+
+/** A button drawn as a 16 px line icon in the text colour; the title names it and says what it does. */
+export const iconButton = (shapes: string, title: string) => {
+  const b = el("button", "icon");
+  b.title = title;
+  b.setAttribute("aria-label", title.split(":")[0]);
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  // Each shape: "path d" or "circle cx cy r" or "rect x y w h", separated by "|".
+  for (const shape of shapes.split("|")) {
+    const [kind, ...v] = shape.trim().split(" ");
+    const e = document.createElementNS("http://www.w3.org/2000/svg", kind);
+    if (kind === "path") e.setAttribute("d", v.join(" "));
+    else if (kind === "circle") ["cx", "cy", "r"].forEach((k, i) => e.setAttribute(k, v[i]));
+    else if (kind === "rect") ["x", "y", "width", "height"].forEach((k, i) => e.setAttribute(k, v[i]));
+    if (v.includes("dashed")) e.setAttribute("stroke-dasharray", "2 1.6");
+    if (v.includes("filled")) e.setAttribute("fill", "currentColor");
+    svg.appendChild(e);
+  }
+  b.appendChild(svg);
+  return b;
+};
