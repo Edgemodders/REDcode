@@ -1093,7 +1093,7 @@
         {
           "command": "redcode.library.clearFilter",
           "when": "view == redcode.library && redcode.libraryFiltered",
-          "group": "navigation@2"
+          "group": "navigation@2.5"
         },
         {
           "command": "redcode.library.setUp",
@@ -1157,7 +1157,7 @@
         {
           "command": "redcode.clearAssetsSearch",
           "when": "view == redcode.assets && redcode.assetsSearched && !redcode.assetsFiltered",
-          "group": "navigation@0"
+          "group": "navigation@0.5"
         },
         {
           "command": "redcode.refreshAssets",
@@ -1172,7 +1172,7 @@
         {
           "command": "redcode.clearAssetsFilter",
           "when": "view == redcode.assets && redcode.assetsFiltered",
-          "group": "navigation@0"
+          "group": "navigation@0.5"
         },
         {
           "command": "redcode.filterProject",
@@ -1182,7 +1182,7 @@
         {
           "command": "redcode.clearProjectFilter",
           "when": "view == redcode.project && redcode.projectFiltered",
-          "group": "navigation@3"
+          "group": "navigation@3.5"
         },
         {
           "command": "redcode.browseSounds",
@@ -1197,7 +1197,7 @@
         {
           "command": "redcode.clearTweakDBFilter",
           "when": "view == redcode.tweakdb && redcode.tweakdbFiltered",
-          "group": "navigation@0"
+          "group": "navigation@0.5"
         },
         {
           "command": "redcode.openTweakRecord",
@@ -1217,7 +1217,7 @@
         {
           "command": "redcode.clearLocKeysFilter",
           "when": "view == redcode.lockeys && redcode.lockeysFiltered",
-          "group": "navigation@0"
+          "group": "navigation@0.5"
         },
         {
           "command": "redcode.searchLocKeys",
@@ -1227,7 +1227,7 @@
         {
           "command": "redcode.clearLocKeySearch",
           "when": "view == redcode.lockeys && redcode.lockeysSearched && !redcode.lockeysFiltered",
-          "group": "navigation@0"
+          "group": "navigation@0.5"
         },
         {
           "command": "redcode.locKeyLanguage",

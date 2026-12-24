@@ -2869,6 +2869,15 @@ await check("Game Assets and Project: the rule's titles, icons and buttons shown
     assert.equal(entry(search).group, entry(filter).group);
   }
   for (const c of pkg.contributes.commands) if (/^Clear the (Filter|Search)$/.test(c.title)) assert.equal(c.icon, "$(clear-all)", c.command);
+  // Directly right of the funnel (the owner, 2026-12-23): the same number would sort by title, Clear first.
+  for (const p of [pkg, JSON.parse(fs.readFileSync(new URL("../../edgeanim/package.json", import.meta.url), "utf8"))]) {
+    const bar = p.contributes.menus["view/title"].map((m) => ({ title: p.contributes.commands.find((c) => c.command === m.command)?.title ?? "", view: /view == ([\w.]+)/.exec(m.when)?.[1], order: Number(/^navigation@([\d.]+)$/.exec(m.group ?? "")?.[1]) })).filter((m) => !Number.isNaN(m.order));
+    for (const c of bar.filter((m) => /^Clear the (Filter|Search)$/.test(m.title))) {
+      const funnel = bar.find((m) => m.view === c.view && m.title === "Filter...");
+      assert.ok(c.order > funnel.order, `${c.view}: ${c.title} right of the funnel`);
+      assert.deepEqual(bar.filter((m) => m.view === c.view && m.order > funnel.order && m.order <= c.order && !/^Clear the /.test(m.title)).map((m) => m.title), [], `${c.view}: nothing between`);
+    }
+  }
   assert.match(titleBar("redcode.clearProjectFilter"), /view == redcode\.project && redcode\.projectFiltered/);
   assert.match(titleBar("redcode.searchGameFiles"), /view == redcode\.assets/);
   assert.ok(!pkg.contributes.menus["view/title"].some((m) => m.command === "redcode.searchGameFiles" && /redcode\.project\b/.test(m.when)), "the Project view has no Search");
