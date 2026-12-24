@@ -1632,6 +1632,12 @@ The owner's next steps for the phone scene, from this run:
 - The view closes in on the phone, so its UI is large and clear. **Done by the owner** with the Camera track (2026-12-06; C2 passed 2026-12-12). C8 found the game's view closer in than Eyes; the field of view was fixed, and the eye's place is the Camera composition probe (K0 to K4, RC28).
 - EDGEphone's content, without the window border, is drawn on the phone's screen. Not REDcode's: REDnode's `world.surface` (#67, R67-1 passed 2026-12-05) with EDGEmobile; the screen's place on the phone is measured in the [design page](design/animation-timeline.html). No test for it yet.
 
+### Unapplied changes after a save (the owner, 2026-12-24)
+
+Found by the owner in EDGEanim: a Camera track with a Look clip played in Eyes, and after Ctrl+S the view was fixed ahead again, its steps still on the timeline. The view reads the applied animation and works out the unapplied timeline at the same time; the applied one, exported again after a save, came last and took the preview's place (`pick` in `webview/animViewer.ts`). Now the timeline's frames are put back when the edited animation has been read.
+
+Checked in Chrome on a harness page with a copy of the owner's animation at 1.50 s in Eyes: the old build showed the fixed view when the applied animation was slow to read; the new one shows the Look in both orders, and after going to another animation and back. Not yet run in VS Code.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

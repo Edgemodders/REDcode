@@ -1541,7 +1541,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   let previewClip: THREE.AnimationClip | undefined;
   /** Puts the Curl and Fist sliders where the pose now shown has them (set with the sliders below). */
   let refreshCurls = () => undefined as void;
+  /** The timeline's frames playing in place of the edited clip's own (previewFrames), kept so that clip read again shows them. */
+  let timelinePlays: Frames | null = null;
   const previewFrames = (given: Frames | null) => {
+    timelinePlays = given;
     const t = action?.time ?? 0;
     // On V: the control bones worked out as Apply does, the Camera track with them (its smoothing too). Without it the
     // camera's parents (the COG and chest controls) sat 12 cm from where Apply puts them, so Eyes changed on Apply
@@ -2815,6 +2818,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       fitted = true;
       frame(gridOnly);
     }
+    // The timeline's changes not applied yet play on this clip. They are worked out while the clip is read, and a clip
+    // read last (after a save it is exported again) put the applied one back over them, with the timeline still saying
+    // it played as changed (the owner, 2026-12-24: the Camera track did nothing after Ctrl+S).
+    if (timelinePlays && a.name === editInfo?.clip) {
+      previewFrames(timelinePlays);
+      if (at !== undefined && at > a.duration) seek(at);
+    } else previewDuration = undefined;
   }
   /** Whether the view is fitted yet; "grid": built again after Apply, so only the floor grid is fitted, not the camera. */
   let fitted: boolean | "grid" = false;
