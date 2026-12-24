@@ -359,6 +359,9 @@ A REDnode mod: **Talk** on anyone in the street opens choices like a quest's, RE
 | 3. The Talk press | The scripts switch it on with `EnableInteraction('GenericTalk', true)` (`scriptedPuppet.script`); can a mod take the press and hold the bark? |
 | 4. The choices | `UIInteractions.DialogChoiceHubs` on the blackboard fills the game's own menu; can a mod fill it and hear the choice? |
 | 5. REDagent | The profile, the choices and the reply |
+| 6. Waiting for a puff (the owner, 2026-12-24) | Speak after the hand leaves the mouth: a cigarette, food, a drink. `GetExtendedInfo` says someone is in a workspot, not which clip plays, so read the hand's distance to the head (a slot or two bones: the whole skeleton took 70 to 300 ms). It also covers the wait for the reply. Then: can `SendJumpToAnimEnt` make a street NPC take a puff while the reply is made? Unverified: jumps were only tried on people REDnode spawned |
+
+The changed face graph stays in the game all the time and must change nothing until a shape is sent: people walking by and in workspots keep their faces (the owner, 2026-12-24). Swapping it in for a talk would mean reloading the person.
 
 The voice is one of ElevenLabs' own (the owner, 2026-12-24): the person's bark is suppressed, so it need not match.
 
