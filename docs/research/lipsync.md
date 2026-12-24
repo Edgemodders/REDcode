@@ -348,6 +348,20 @@ Smallest first within each; LS1 decides the path. LS3 and LS4 need no game and c
 
 **Order:** LS1 steps 1 to 3 first. LS3 and LS4 beside it. LS2 and LS5 only after LS1 passes.
 
+### The talking crowd (the owner, 2026-12-24)
+
+A REDnode mod: **Talk** on anyone in the street opens choices like a quest's, REDagent writes them and the replies from a made-up profile, and an ElevenLabs stock voice speaks the reply with the lips moving. Experimental, to see whether the loop works at all; the delay comes later. These people are the game's own, so route A (the face graph) fits, not `world.speak`, which needs a person the package spawned.
+
+| Step | Question |
+|---|---|
+| 1. LS2, on a spawned woman and on a passer-by | Do whole shapes read as speech, and does the feature reach a face REDnode did not spawn? |
+| 2. LS5 with a typed line | EDGEwave Voice for REDnode speaks (a first line took 1 to 2 s, 2026-11-06), but gives no letter timings yet: to ask of EDGEwave. Each delay timed. Heard flat, not from the person |
+| 3. The Talk press | The scripts switch it on with `EnableInteraction('GenericTalk', true)` (`scriptedPuppet.script`); can a mod take the press and hold the bark? |
+| 4. The choices | `UIInteractions.DialogChoiceHubs` on the blackboard fills the game's own menu; can a mod fill it and hear the choice? |
+| 5. REDagent | The profile, the choices and the reply |
+
+The voice is one of ElevenLabs' own (the owner, 2026-12-24): the person's bark is suppressed, so it need not match.
+
 ### Open, and who owns it
 
 | Point | State |

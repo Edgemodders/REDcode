@@ -4,7 +4,8 @@
 // `edgefab_mouth`, eased inside the graph (or used as sent, with Raw), and spread over the shape's lip sync
 // tracks. One ApplyFeature carries every shape, so a change costs the same whatever the shape.
 //
-//   1 Person   a woman beside V, facing V, holding still
+//   1 Person   a woman beside V, facing V, holding still; or a woman of the game's own who is near V (the owner's
+//              talking crowd idea, 2026-12-24: LS1 only ever moved a face REDnode spawned)
 //   2 Shapes   one button per shape: that shape at 1, the others at 0. Does each look like its sound?
 //   3 Steps    every shape in turn, 4 or 8 a second: do they flow into each other?
 //   4 A line   "Hello there, how are you" as a hand-timed sequence of shapes, no sound: does it read as speech?
@@ -43,6 +44,8 @@ const LINE = [
 
 let record = 'Character.civilianguard_corporat_ranged1_wa';
 let person = null;
+/** A woman of the game's own, near V: never spawned, moved or removed here. */
+let passer = null;
 let busy = '';
 let raw = false;
 let strength = 1;
@@ -81,9 +84,10 @@ async function inFront(metres) {
 }
 
 async function personRef() {
-  if (!person) throw new Error('Spawn the person first (1)');
-  const e = await world.entity(person);
-  if (!e) throw new Error('The person is not in the world');
+  const id = passer ?? person;
+  if (!id) throw new Error('Spawn the person, or take a woman walking by, first (1)');
+  const e = await world.entity(id);
+  if (!e) throw new Error(passer ? 'She has gone: take another woman walking by' : 'The person is not in the world');
   return e;
 }
 
@@ -101,6 +105,7 @@ async function show(e, id) {
 const spawn = () =>
   step(`Spawn ${record}`, async () => {
     stopRun();
+    await letGo();
     if (person) await world.remove(person).catch(() => false);
     person = null;
     const { id, entity } = await world.spawn({ record, ...(await inFront(1.6)), npc: { hold: true, friendly: true } });
@@ -109,9 +114,37 @@ const spawn = () =>
     return `${id.hash}, appearance ${await entity.GetCurrentAppearanceName().catch(() => '?')}`;
   });
 
+/** The passer-by's face back to rest, and her forgotten. */
+async function letGo() {
+  if (!passer) return;
+  const e = await world.entity(passer).catch(() => null);
+  if (e) await show(e, '').catch(() => undefined);
+  passer = null;
+}
+
+/** The nearest living woman within 6 m that this app did not spawn. */
+const takePasser = () =>
+  step('A woman walking by', async () => {
+    stopRun();
+    await letGo();
+    const near = (await world.near({ radius: 6 })).filter((n) => n.type === 'NPCPuppet' && n.id.hash !== person?.hash);
+    const seen = [];
+    for (const n of near.slice(0, 12)) {
+      const gender = String(await n.entity.GetResolvedGenderName().catch(() => '?'));
+      const body = String(await n.entity.GetBodyType().catch(() => '?'));
+      seen.push(`${gender} ${body} ${n.distance.toFixed(1)} m`);
+      if (/female|woman/i.test(`${gender} ${body}`) && !(await n.entity.IsDead().catch(() => false))) {
+        passer = n.id;
+        return `${n.id.hash}, ${body}, appearance ${n.appearance}, ${n.distance.toFixed(1)} m away. The buttons below move her face now`;
+      }
+    }
+    throw new Error(`No woman within 6 m. People seen: ${seen.join('; ') || 'none'}`);
+  });
+
 const remove = () =>
   step('Remove the person', async () => {
     stopRun();
+    await letGo();
     if (person) await world.remove(person).catch(() => false);
     person = null;
   });
@@ -194,7 +227,7 @@ ui.window({
     requires,
     ui.heading('1. Person'),
     recordInput,
-    ui.row(ui.button('Spawn the person', spawn), ui.button('Remove', remove, { variant: 'ghost' })),
+    ui.row(ui.button('Spawn the person', spawn), ui.button('A woman walking by', takePasser), ui.button('Remove', remove, { variant: 'ghost' })),
     ui.heading('2. One shape at a time'),
     now,
     ui.row(...SHAPES.slice(0, 5).map(shapeButton)),
@@ -223,4 +256,4 @@ async function checkWorld() {
 }
 await checkWorld();
 setInterval(checkWorld, 5000);
-say('LS2 0.1.0 ready. Without edgefab_ls2_shapes.archive in the game, nothing here moves the face.');
+say('LS2 0.2.0 ready. Without edgefab_ls2_shapes.archive in the game, nothing here moves the face.');
