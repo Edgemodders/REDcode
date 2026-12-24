@@ -3825,7 +3825,7 @@ After LS1 ([Made lip sync](research/lipsync.html#live-lip-sync-a-line-made-while
 
 1. `npm run build --workspace packages/lipsync-core`, then `node tools/probes/lipsync-live/build-shapes.mjs <outFolder>` (a folder outside the repo). **Expected:** every line `ok`, then `ok`; `<outFolder>\tests\edgefab_ls2_shapes.archive`.
 2. With the game closed: take `edgefab_ls1_jaw.archive` out of the game's `archive\pc\mod` and put `edgefab_ls2_shapes.archive` in; the app `tools\probes\lipsync-live\ls2-shapes` into REDnode's apps folder as `edgefab-ls2-shapes` (or as a development folder). Start the game, load a save.
-3. **The control:** women in the street. **Expected:** faces as always.
+3. **The control:** women in the street, before the app is switched on. **Expected:** faces as always, mouths closed. If mouths hang open, stop and take the archive out.
 4. Switch on **EDGEfab spike LS2**, **Spawn the person**. After step 8, stand within 6 m of a woman of the game's own and press **A woman walking by**, then repeat steps 5 to 8 on her (app 0.2.0, for the owner's talking crowd idea, 2026-12-24: LS1 moved only a face REDnode spawned).
 5. Press each shape's button in turn, then **Rest**. For each, say whether the mouth looks like the sound on the button (and which look wrong, too strong or too weak).
 6. Switch on **As sent** and press a few shapes: say whether the change is a snap now, and a glide with it off.
@@ -3839,6 +3839,7 @@ After LS1 ([Made lip sync](research/lipsync.html#live-lip-sync-a-line-made-while
 |---|---|
 | 2026-11-20, REDbridge 0.16.0, game 2.5 | Step 1 **passes**: 13 shapes, 56 pose weights, 298 new nodes (475 to 773), the graph 79,225 bytes, the archive 24,576. Found: a new node's `$type` must be its first key or WolvenKit's reader refuses the file; a value used in several places is written once and pointed at (13 damp nodes, not 56). The damp and math nodes are new to this graph (none to copy), so their fields are from the type dump: **untried in the game**. The app has not run. Steps 2 to 9 not run |
 | 2026-12-24, REDbridge 0.24.0, game 2.51 | Step 1 **passes** on 2.51 with the calmer shapes (version 1): 13 shapes, 44 pose weights, 262 new nodes (475 to 737), the archive 24,576 bytes. The app 0.2.0 run against a stand-in: a passer-by is taken past a man and the spawned woman, the line sends 15 changes, and her face goes back to rest. Steps 2 to 9 not run |
+| 2026-12-24, before it went into the game | **Why the archive held every woman's jaw open** (2026-11-20 to 12-11): the aa shape used the feature's `fov` field, which the game starts at 51, not 0, so the jaw was full open with nothing sent. It also spoilt REDnode's lip tests of 2026-12-11. aa is on `resetPitchSpeed` now, the builder fails if a slot does not start at 0, and the app is 0.2.1. Built again on 2.51, every check `ok` |
 
 ### The head in the Lip Sync tab (without VS Code)
 

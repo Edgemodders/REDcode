@@ -48,8 +48,9 @@ export const MouthFeature = {
   /** The game class, as the graph names it and as scripts make it. */
   className: "animAnimFeature_FPPCamera",
   scriptName: "AnimFeature_FPPCamera",
-  /** One slot per shape, in MouthShapes' order. */
-  fields: ["fov", "deltaYaw", "deltaYawExternal", "deltaYawInput", "yawSpeed", "yawMaxLeft", "yawMaxRight", "deltaPitch", "deltaPitchExternal", "deltaPitchInput", "pitchSpeed", "pitchMin", "pitchMax"],
+  /** One slot per shape, in MouthShapes' order. Only fields that are 0 by default: `fov` starts at 51, and as the aa
+   *  shape it held every woman's jaw open while the changed graph was in the game (2026-11-20 to 12-11). */
+  fields: ["resetPitchSpeed", "deltaYaw", "deltaYawExternal", "deltaYawInput", "yawSpeed", "yawMaxLeft", "yawMaxRight", "deltaPitch", "deltaPitchExternal", "deltaPitchInput", "pitchSpeed", "pitchMin", "pitchMax"],
   /** 0: the graph eases each number toward what was sent; 1: it uses the number as sent. */
   raw: "resetYawSpeed",
 } as const;

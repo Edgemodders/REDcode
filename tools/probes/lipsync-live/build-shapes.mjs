@@ -56,6 +56,12 @@ try {
   const constant = ofType("animAnimNode_FloatConstant")[0];
   check(!!sermo && !!modifier && !!floatInput && !!constant, "the graph has the nodes to copy (Sermo, a track modifier, a float input, a constant)");
 
+  // Nobody talks most of the time: every slot must be 0 until a script sends one, or the face is held in a shape.
+  const slots = [...MouthFeature.fields, MouthFeature.raw];
+  const type = await call("cr2w.describeType", { type: MouthFeature.className });
+  const start = Object.fromEntries((type.properties ?? []).map((p) => [p.name, p.default]));
+  check(new Set(slots).size === MouthShapes.length + 1 && slots.every((f) => start[f] === 0), `every slot is 0 before anything is sent (${slots.filter((f) => start[f] !== 0).map((f) => `${f} starts at ${start[f]}`).join(", ") || slots.length + " slots"})`);
+
   // What every float node shares (its debug and drawing fields), taken from the game's own constant.
   const { value: _value, $type: _type, ...floatBase } = constant.Data;
   let next = Math.max(...[...byId.keys()].map(Number)) + 1;

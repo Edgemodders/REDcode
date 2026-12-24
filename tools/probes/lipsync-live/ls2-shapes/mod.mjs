@@ -17,7 +17,7 @@ import { api, game, kernel, ui, world } from 'rednode';
 
 const FEATURE = 'edgefab_mouth';
 const CLASS = 'AnimFeature_FPPCamera';
-const FIELDS = ['fov', 'deltaYaw', 'deltaYawExternal', 'deltaYawInput', 'yawSpeed', 'yawMaxLeft', 'yawMaxRight', 'deltaPitch', 'deltaPitchExternal', 'deltaPitchInput', 'pitchSpeed', 'pitchMin', 'pitchMax'];
+const FIELDS = ['resetPitchSpeed', 'deltaYaw', 'deltaYawExternal', 'deltaYawInput', 'yawSpeed', 'yawMaxLeft', 'yawMaxRight', 'deltaPitch', 'deltaPitchExternal', 'deltaPitchInput', 'pitchSpeed', 'pitchMin', 'pitchMax'];
 const RAW = 'resetYawSpeed';
 const SHAPES = [
   ['aa', 'father'],
@@ -256,4 +256,4 @@ async function checkWorld() {
 }
 await checkWorld();
 setInterval(checkWorld, 5000);
-say('LS2 0.2.0 ready. Without edgefab_ls2_shapes.archive in the game, nothing here moves the face.');
+say('LS2 0.2.1 ready. Without edgefab_ls2_shapes.archive in the game, nothing here moves the face.');
