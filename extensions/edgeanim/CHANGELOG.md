@@ -6,6 +6,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 **New**
 
+- **Pack and Play** at the top of the Project view, REDcode's own command: it packs the open project and gets it into the game, with no trip to REDcode's side bar.
 - In EDGEkit, a book at the top of EDGEanim's side bar opens EDGEanim's own section of the wiki (EDGEkit's next release).
 
 **Changed**

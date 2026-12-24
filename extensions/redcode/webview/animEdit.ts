@@ -192,7 +192,7 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
   const list = el("div", "editsteps");
   const status = el("div", "dim makestatus", info.edited ? `Edited ${new Date(info.edited).toLocaleString()}.` : "As made: no edits yet.");
   const apply = el("button", "on", "Apply");
-  apply.title = "Rebuild the clip from these steps; the clip as made is kept, so any step can change later";
+  apply.title = "Rebuild the animation from these steps (Ctrl+S); the unedited one is kept, so any step can change later";
   const revert = el("button", "", "Revert");
   revert.title = "Back to the steps applied last";
   const undo = el("button", "", "Undo");

@@ -405,6 +405,8 @@ export interface AnimMaker {
   draft(file: string, steps: import("../../../packages/anim-core/src/index").EditStep[] | null): void;
   /** AE2: the clip rebuilt from these steps; its tab opens again on the new set. */
   edit(file: string, steps: import("../../../packages/anim-core/src/index").EditStep[]): Promise<unknown>;
+  /** A save (Ctrl+S): the timeline's and the Edit tab's changes not applied yet are applied, as the Apply button does. */
+  applyWaiting(file: string): Promise<"none" | "running" | "applied">;
   /** AE2: the steps before the last edit, put back. */
   undo(file: string): Promise<unknown>;
   /** The last Undo taken back. */
@@ -752,6 +754,11 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   async reloadFromDisk(uri: vscode.Uri): Promise<void> {
     const document = this.documents.get(uri.toString());
     if (document) await document.revert(this.requireBridge(), "edit");
+  }
+
+  /** An open document with changes in its tree not saved yet. */
+  hasUnsaved(uri: vscode.Uri): boolean {
+    return !!this.documents.get(uri.toString())?.log.length;
   }
 
   /** The open document for an editor tab's URI, for the Properties view. */
@@ -2411,6 +2418,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
 
   async saveCustomDocument(document: Cr2wDocument): Promise<void> {
     await this.flush(document);
+    // A made animation's timeline changes wait for Apply, and the file itself has none: Ctrl+S is Apply (the owner,
+    // 2026-12-24, who saved, and found the camera's track not in the animation). With changes in the tree, the file is
+    // saved as ever, and the timeline's go on waiting: Apply rebuilds the file, and would lose the tree's.
+    if (this.animMaker && !document.gamePath && document.log.length === 0) {
+      const did = await this.animMaker.applyWaiting(document.uri.fsPath);
+      if (did === "applied") await document.revert(this.requireBridge(), "edit");
+      if (did !== "none") return this.saved.fire(document);
+    }
     await document.save(this.requireBridge());
     this.saved.fire(document);
   }

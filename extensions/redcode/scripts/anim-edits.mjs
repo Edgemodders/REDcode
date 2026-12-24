@@ -54,13 +54,16 @@ try {
   const project = core.ensureProject(path.join(dir, "project"), "Edits Check");
   const { registerAnimCommands } = createRequire(import.meta.url)(path.join(dir, "animCommands.cjs"));
   let blender;
-  const { maker } = registerAnimCommands({ subscriptions: [] }, {
+  let dirty = false;
+  const reloaded = [];
+  const { maker, beforePack } = registerAnimCommands({ subscriptions: [] }, {
     deps: { bridge: () => client, projectDir: () => project.dir, cacheDir, uthanaKey: async () => undefined, log: { appendLine() {} }, refresh() {} },
     projectDir: () => project.dir,
     open: async () => undefined,
     keyFor: async () => undefined,
     blender: async (o) => ((blender = o), true),
-    reload: async () => undefined,
+    reload: async (file) => void reloaded.push(file),
+    unsaved: () => dirty,
     pairChanged: () => undefined,
   });
 
@@ -137,6 +140,30 @@ try {
   answer = "Match";
   const info = await maker.pair.match(big);
   check(now("throw_big") === "1.5" && !info.behind && !clip("throw_big").reshaped, "matched, it is made again");
+
+  // 4. Ctrl+S: what waits on the timeline is applied, once, and Undo takes it back.
+  const cut = [{ step: "trim", to: 1 }];
+  maker.draft(nod, cut);
+  const both = await Promise.all([maker.applyWaiting(nod), maker.applyWaiting(nod)]);
+  check(now("nod") === "1 trim" && !clip("nod").draft && both.join() === "applied,running", `a save applies what waits, and a second save does not start it twice (${now("nod")}, ${both.join()})`);
+  check((await maker.applyWaiting(nod)) === "none", "with nothing waiting, a save rebuilds nothing");
+  await maker.undo(nod);
+  check(now("nod") === "1.5 trim", `Undo takes the save's Apply back (${now("nod")})`);
+
+  // 5. Pack and Play: an animation with changes waiting is asked about, since the game gets it as last applied.
+  asked.length = 0;
+  reloaded.length = 0;
+  check((await beforePack()) === true && !asked.length, "nothing waiting: it packs, and asks nothing");
+  maker.draft(nod, cut);
+  answer = undefined;
+  check((await beforePack()) === false && asked.length === 1 && /^nod has changes/.test(asked[0]) && clip("nod").draft, `Cancel stops it, the changes kept (${asked[0]})`);
+  answer = "Pack Without Them";
+  check((await beforePack()) === true && now("nod") === "1.5 trim" && clip("nod").draft, "Pack Without Them leaves the changes waiting");
+  answer = "Apply First";
+  dirty = true;
+  check(/nod has unsaved changes in its tree/.test(await said(beforePack())) && now("nod") === "1.5 trim", "changes in its tree are not written over");
+  dirty = false;
+  check((await beforePack()) === true && now("nod") === "1 trim" && !clip("nod").draft && reloaded.join() === nod, `Apply First puts them in, and its open view reads it again (${now("nod")})`);
 } finally {
   client.stop();
   fs.rmSync(dir, { recursive: true, force: true });

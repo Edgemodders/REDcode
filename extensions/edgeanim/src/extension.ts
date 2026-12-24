@@ -618,6 +618,8 @@ export function activate(context: vscode.ExtensionContext): void {
       if (pick) await open(pick.r.file, pick.r.name);
     }),
     over("edgeanim.edit", (r?: ClipRow) => r && open(r.file, r.name)),
+    // REDcode's own, beside the animations (the owner, 2026-12-24): it asks about changes not applied, and says how it went.
+    over("edgeanim.packAndPlay", () => (need(), vscode.commands.executeCommand("redcode.packAndPlay"))),
     over("edgeanim.addToProject", (r?: ClipRow) => r && addToProject(r)),
     over("edgeanim.addToLibrary", (r?: ClipRow) => r && addToLibrary(r)),
     over("edgeanim.remove", (r?: ClipRow) => r && remove(r)),

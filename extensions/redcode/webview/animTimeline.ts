@@ -1402,7 +1402,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     bar.replaceChildren();
     const list = display();
-    const apply = button("Apply", "Rebuild the clip from the timeline and the steps; the clip as made is kept", () => host.apply(), host.dirty());
+    const apply = button("Apply", "Rebuild the animation from the timeline and the steps (Ctrl+S); the unedited one is kept", () => host.apply(), host.dirty());
     apply.disabled = !host.dirty();
     const undo = button("↶", "Undo on the timeline (Ctrl+Z)", () => undoStep());
     undo.disabled = !history.length;

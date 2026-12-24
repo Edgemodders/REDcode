@@ -278,6 +278,8 @@ async function wholeExtension(home) {
     start();
     await pressed;
     check(opened.join() === row.file && !seen.errors.length, "and goes on once REDcode is there");
+    await commands.get("edgeanim.packAndPlay")();
+    check(seen.ran.at(-1) === "redcode.packAndPlay" && !seen.errors.length, "Pack and Play on the Project view runs REDcode's");
     await until(() => posted.at(-1).starting === false);
     check(posted.at(-1).starting === false && posted.at(-1).key === "unknown", "Create is filled in, with no REDbridge yet");
 

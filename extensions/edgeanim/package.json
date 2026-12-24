@@ -156,6 +156,12 @@
         "icon": "$(edit)"
       },
       {
+        "command": "edgeanim.packAndPlay",
+        "title": "Pack and Play",
+        "category": "EDGEanim",
+        "icon": "$(flame)"
+      },
+      {
         "command": "edgeanim.addToProject",
         "title": "Add to Project",
         "category": "EDGEanim",
@@ -365,6 +371,11 @@
           "group": "navigation@9"
         },
         {
+          "command": "edgeanim.packAndPlay",
+          "when": "view == edgeanim.project && edgeanim.hasProject",
+          "group": "navigation@0"
+        },
+        {
           "command": "edgeanim.refresh",
           "when": "view == edgeanim.project",
           "group": "navigation@1"
@@ -533,6 +544,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "edgeanim.packAndPlay",
+          "when": "false"
+        },
         {
           "command": "edgeanim.edit",
           "when": "false"

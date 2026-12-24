@@ -23,6 +23,8 @@ export interface AnimCommandsHost {
   blender(o: { glb: string; label: string; onSave: () => Promise<void> }): Promise<boolean>;
   /** Reads an open .anims again from disk, its view rebuilt in place. */
   reload(file: string): Promise<void>;
+  /** An open .anims with changes in its tree not saved yet, which a rebuild would lose. */
+  unsaved(file: string): boolean;
   /** The pair mode (PM1): the pair of the clip in this file changed, so its open view reads it again. */
   pairChanged(file: string): void;
 }
@@ -93,7 +95,7 @@ function withStages(title: string, deps: MakeDeps, req: MakeRequest): Promise<Ma
   );
 }
 
-export function registerAnimCommands(context: vscode.ExtensionContext, host: AnimCommandsHost): { maker: AnimMaker; generateAnimation: (options: GenerateAnimationOptions, caller: string) => Promise<MakeResult> } {
+export function registerAnimCommands(context: vscode.ExtensionContext, host: AnimCommandsHost): { maker: AnimMaker; generateAnimation: (options: GenerateAnimationOptions, caller: string) => Promise<MakeResult>; beforePack: () => Promise<boolean> } {
   const run = (fn: () => Promise<unknown>) => async () => {
     try {
       await fn();
@@ -361,8 +363,20 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       }
     },
   });
+  /** The rebuilds running now, by file: a save (Ctrl+S) while Apply runs waits for it and does not start a second one. */
+  const rebuilding = new Map<string, Promise<unknown>>();
   /** Rebuilds the clip from its steps, then reopens its tab at it (the set on disk is new). */
-  const applySteps = async (file: string, steps: EditStep[], remember: boolean) => {
+  const applySteps = (file: string, steps: EditStep[], remember: boolean) => {
+    const key = path.resolve(file).toLowerCase();
+    const run = rebuildFrom(file, steps, remember);
+    rebuilding.set(key, run);
+    const done = () => {
+      if (rebuilding.get(key) === run) rebuilding.delete(key);
+    };
+    run.then(done, done);
+    return run;
+  };
+  const rebuildFrom = async (file: string, steps: EditStep[], remember: boolean) => {
     dropDraft(file);
     const m = madeOf(file);
     if (!m) throw new Error("This file is not a made clip's own set: only made clips can be edited here for now");
@@ -482,6 +496,20 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       drafts.set(key, { file, steps, timer: setTimeout(() => writeDraft(key, file, steps), 400) });
     },
     edit: (file, steps) => applySteps(file, steps, true),
+    applyWaiting: async (file) => {
+      const running = rebuilding.get(path.resolve(file).toLowerCase());
+      if (running) {
+        // Its own caller shows the result, or says why it failed.
+        await running.catch(() => undefined);
+        return "running";
+      }
+      settle(file);
+      const m = madeOf(file);
+      if (!m || !stepsDiffer(m.draft, m.edits, m.anim.seconds)) return "none";
+      checkSteps(m.name, m.edits, m.draft);
+      await applySteps(file, m.draft as EditStep[], true);
+      return "applied";
+    },
     undo: (file) => travel(file, history, future, "Nothing to undo"),
     redo: (file) => travel(file, future, history, "Nothing to redo"),
     blender: async (file) => {
@@ -549,5 +577,34 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     if (o.open !== false) await host.open(r.file, r.clip);
     return r;
   };
-  return { maker, generateAnimation };
+  /**
+   * Before Pack and Play and Pack and Install: the game gets an animation as last applied, so ask about the open
+   * project's with changes waiting on their timelines. False to stop.
+   */
+  const beforePack = async (): Promise<boolean> => {
+    const dir = host.projectDir();
+    if (!dir) return true;
+    for (const d of [...drafts.values()]) settle(d.file);
+    const { archiveDir } = projectAt(dir);
+    const waiting = madeClips(projectAt(dir))
+      .filter((c) => stepsDiffer(c.draft, c.edits, c.anim.seconds))
+      .map((c) => ({ name: c.name, file: path.join(archiveDir, ...c.set.split("\\")) }));
+    if (!waiting.length) return true;
+    const one = waiting.length === 1;
+    const names = waiting.map((w) => w.name);
+    const listed = names.length > 6 ? `${names.slice(0, 5).join(", ")} and ${names.length - 5} more` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+    const pick = await vscode.window.showWarningMessage(
+      `${listed} ${one ? "has" : "have"} changes you have not applied.`,
+      { modal: true, detail: `The game gets an animation as it was last applied. Apply First puts the changes in, then packs. Undo in the animation's view takes them out again.` },
+      "Apply First",
+      "Pack Without Them",
+    );
+    if (!pick) return false;
+    if (pick !== "Apply First") return true;
+    const unsaved = waiting.find((w) => host.unsaved(w.file));
+    if (unsaved) throw new Error(`${unsaved.name} has unsaved changes in its tree: save or revert them first`);
+    for (const w of waiting) if ((await maker.applyWaiting(w.file)) === "applied") await host.reload(w.file);
+    return true;
+  };
+  return { maker, generateAnimation, beforePack };
 }

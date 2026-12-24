@@ -293,9 +293,9 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.closeProject", () => closeProject()),
     vscode.commands.registerCommand("redcode.pack", () => packCommand()),
     vscode.commands.registerCommand("redcode.install", () => shipCommand(() => installCommand())),
-    vscode.commands.registerCommand("redcode.packAndInstall", () => shipCommand(async () => (await packCommand(true)) && installCommand())),
+    vscode.commands.registerCommand("redcode.packAndInstall", () => shipCommand(async () => (await anims.beforePack()) && (await packCommand(true)) && installCommand())),
     vscode.commands.registerCommand("redcode.uninstall", () => shipCommand(() => uninstallCommand())),
-    vscode.commands.registerCommand("redcode.packAndPlay", () => shipCommand(() => packAndPlayCommand())),
+    vscode.commands.registerCommand("redcode.packAndPlay", () => shipCommand(async () => (await anims.beforePack()) && packAndPlayCommand())),
     // Pack and Play's old name and id (REDcode issue #14), kept for keybindings and other tools.
     vscode.commands.registerCommand("redcode.packAndTry", () => shipCommand(() => packAndPlayCommand())),
     vscode.commands.registerCommand("redcode.editInBlender", (node?: ProjectNode) => shipCommand(() => editInBlenderCommand(node))),
@@ -400,6 +400,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     keyFor: async (caller) => (await keys?.api.get("uthana", caller)) ?? (await keys?.api.ask("uthana", caller)),
     blender: (o) => editAnimationInBlender(o),
     reload: (file) => cr2w.reloadFromDisk(vscode.Uri.file(file)),
+    unsaved: (file) => cr2w.hasUnsaved(vscode.Uri.file(file)),
     pairChanged: (file) => cr2w.pairChanged(vscode.Uri.file(file)),
   });
   cr2w.animMaker = anims.maker;

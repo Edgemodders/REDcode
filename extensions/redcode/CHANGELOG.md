@@ -17,6 +17,8 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- **Ctrl+S** on an animation applies the changes waiting on its timeline and in its Edit tab, as **Apply** does. Undo takes them back.
+- **Pack and Play** and **Pack and Install** ask when an animation in the project has changes not applied yet, since the game gets it as last applied: **Apply First**, or **Pack Without Them**.
 - A timeline track's right-click menu keeps its Add entries together: **Add Blend Here** is now beside **Add Look Here** and **Add Follow Head Here**.
 - The 3D view's Submeshes list leaves out the start all the material names share, so a narrow panel still tells the parts apart; the tooltip has the whole name.
 - In the 3D view's Submeshes list only the checkbox shows and hides a part; a click on the rest of the row selects it.

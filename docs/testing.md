@@ -1638,6 +1638,12 @@ Found by the owner in EDGEanim: a Camera track with a Look clip played in Eyes, 
 
 Checked in Chrome on a harness page with a copy of the owner's animation at 1.50 s in Eyes: the old build showed the fixed view when the applied animation was slow to read; the new one shows the Look in both orders, and after going to another animation and back. Not yet run in VS Code.
 
+### Ctrl+S applies, and Pack and Play asks (the owner, 2026-12-24)
+
+Asked by the owner: Ctrl+S on an animation applies what waits on its timeline, as Apply does; and EDGEanim's Project view has a **Pack and Play** button (REDcode's own command). Pack and Play and Pack and Install ask first when an animation in the project has changes not applied, since the game gets it as last applied.
+
+Checked by script against REDbridge (`node scripts/anim-edits.mjs` in `extensions/redcode`): a save applies what waits, once; with nothing waiting it rebuilds nothing; Undo takes it back; Cancel, **Pack Without Them** and **Apply First** each do what they say; unsaved changes in the file's tree are not written over. EDGEanim's `npm test`: the button runs REDcode's command. Not yet run in VS Code.
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.
