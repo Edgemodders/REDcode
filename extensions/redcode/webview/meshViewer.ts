@@ -80,6 +80,8 @@ export interface MountOptions {
   onPartAction?: (pick: PartPick) => void;
   /** A button pressed in the section of the tool that opened the file (REDcode issue #62). */
   onModelEvent?: (press: ModelPress) => void;
+  /** The modder picked a tab of the side list (REDcode issue #63): true for Submeshes, false for the tool's section. */
+  onPartsTab?: (parts: boolean) => void;
 }
 
 /** EDGEmat's change: with `uniforms`, only those numbers of live materials changed (REDcode #43). */
@@ -97,8 +99,11 @@ export interface MeshView {
   showAppearance(name: string): boolean;
   /** The opening tool's actions on a part changed (openModel again, REDcode issue #57); an empty list takes the menu away. */
   setPartActions(actions: PartAction[]): void;
-  /** The opening tool's section in the side list (REDcode issue #62); null takes it away. */
-  setSection(section: PageSection | null): void;
+  /**
+   * The opening tool's section in the side list (REDcode issue #62); null takes it away. A section that was not there
+   * shows its tab, or Submeshes with partsTab (the modder's choice, in a view mounted again).
+   */
+  setSection(section: PageSection | null, partsTab?: boolean): void;
   /** A section given without rows: its head (title, line, bar, buttons) changes, the rows stay. */
   setHead(head: Omit<PageSection, "rows">): void;
   /** One row of the section changed, or a new one at its end. */
@@ -123,11 +128,14 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const bar = el("div", "toolbar");
   const stage = el("div", "meshstage");
   const side = el("div", "meshside");
-  // The opening tool's section (REDcode issue #62) above the submeshes; renderSide redraws only the submeshes.
-  const sectionBox = el("div", "modelsection");
+  // The opening tool's section (REDcode issue #62) and the submeshes, as tabs while there is a section (issue #63);
+  // renderSide redraws only the submeshes.
+  const tabRow = el("div", "sidetabs");
+  tabRow.hidden = true;
+  const sectionBox = el("div", "modelsection sidepane");
   sectionBox.hidden = true;
-  const partsBox = el("div", "meshparts");
-  side.append(sectionBox, partsBox);
+  const partsBox = el("div", "meshparts sidepane");
+  side.append(tabRow, sectionBox, partsBox);
   const note = el("div", "note", "Loading the mesh…");
   stage.appendChild(note);
   const body = el("div", "meshbody");
@@ -459,10 +467,13 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   }
   bar.append(...lightControls(lighting, options.onLight), stats, note2);
 
+  let section: PageSection | null = null;
   // Side list: the submeshes of the current LOD, with their material and counts.
   const renderSide = () => {
     const side = partsBox;
-    side.replaceChildren(el("div", "label", "Submeshes"));
+    const title = el("div", "label", "Submeshes");
+    title.hidden = !!section; // the tab says it
+    side.replaceChildren(title);
     for (const p of parts.filter((x) => x.lod === lod).sort((a, b) => a.submesh - b.submesh)) {
       const row = el("label", "part");
       const box = el("input");
@@ -477,11 +488,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     }
   };
 
-  // The opening tool's section (REDcode issue #62): its head (title, line, bar, buttons), the Before and After switch
-  // while it has set materials, and its rows. Every word goes in as text; pictures come as data: URIs from the host.
+  // The opening tool's section (REDcode issue #62): its title on its tab, its head (line, bar, buttons), the Before and
+  // After switch while it has set materials, and its rows, which scroll under them. Every word goes in as text; pictures come as data: URIs from the host.
   // Updates change the elements in place: a button stays the same element while its list is unchanged, so a click that
   // spans an update is not lost and the keyboard stays on it.
-  let section: PageSection | null = null;
   const StateWords: Record<RowState, string> = { waiting: "Waiting", working: "Working", done: "Done", kept: "Kept", failed: "Failed" };
   /** A bar whose fill is set in place. */
   const progressBar = () => {
@@ -531,16 +541,44 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     };
     return { element: box, set };
   };
-  const headTitle = el("div", "label");
+  // The tabs (REDcode issue #63): the tool's shows when its section first appears, then the modder's choice stays.
+  let toolShown = true;
+  const pickTab = (tool: boolean) => {
+    toolShown = tool;
+    // A row hidden under the mouse sends no pointerleave, so its outline is taken off here.
+    pointedRow = undefined;
+    updateMarks();
+    renderTabs();
+    options.onPartsTab?.(!tool);
+  };
+  const toolTab = el("button", "sidetab");
+  toolTab.addEventListener("click", () => pickTab(true));
+  const partsTab = el("button", "sidetab", "Submeshes");
+  partsTab.title = "The model's parts, each shown or hidden by its box";
+  partsTab.addEventListener("click", () => pickTab(false));
+  tabRow.append(toolTab, partsTab);
+  const renderTabs = () => {
+    tabRow.hidden = !section;
+    side.classList.toggle("tabbed", !!section);
+    // Without a section both are in one list: the Before and After switch, when there is one, over the submeshes.
+    sectionBox.hidden = section ? !toolShown : setMats.size === 0;
+    partsBox.hidden = !!section && toolShown;
+    const title = partsBox.querySelector<HTMLElement>(".label");
+    if (title) title.hidden = !!section;
+    for (const [b, on] of [[toolTab, toolShown], [partsTab, !toolShown]] as const) {
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+  };
   const headText = textLine("modeltext");
   const headBar = progressBar();
   const headButtons = buttonRow();
   const head = el("div", "modelhead");
-  head.append(headTitle, headText.element, headBar.element, headButtons.element);
+  head.append(headText.element, headBar.element, headButtons.element);
   const setHead = (h: Omit<PageSection, "rows"> | null) => {
     head.hidden = !h;
     if (!h) return;
-    if (headTitle.textContent !== h.title) headTitle.textContent = h.title;
+    if (toolTab.textContent !== h.title) toolTab.textContent = toolTab.title = h.title;
     headText.set(h.text);
     headBar.set(h.progress);
     headButtons.set(h.buttons);
@@ -568,7 +606,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const renderSwitch = () => {
     const none = setMats.size === 0;
     switcher.hidden = none;
-    sectionBox.hidden = !section && none;
+    renderTabs();
     switchLabel.hidden = !!section;
     for (const [b, on] of [[before, !showSet], [after, showSet]] as const) {
       b.classList.toggle("on", on);
@@ -590,14 +628,17 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     const top = el("div", "modelrowtop");
     const state = el("span", "modelstate");
     const label = el("span", "modellabel");
-    top.append(state, label);
+    const name = el("span", "modelname");
+    name.append(state, label);
+    // The swatches take a line of their own when the label needs the room.
+    const colours = el("span", "modelswatches");
+    top.append(name, colours);
     const bar = progressBar();
     const detail = textLine("modeltext");
     const pics = el("div", "modelpics");
     const buttons = buttonRow(id);
     row.append(top, bar.element, detail.element, pics, buttons.element);
     let shown: PageRow | undefined;
-    let swatches: HTMLElement[] = [];
     row.addEventListener("pointerenter", () => {
       pointedRow = id;
       updateMarks();
@@ -614,15 +655,16 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (state.textContent !== word) state.textContent = word;
       if (label.textContent !== r.label) label.textContent = r.label;
       if (!shown || !sameList(shown.swatches, r.swatches, (a, b) => a === b)) {
-        for (const s of swatches) s.remove();
-        swatches = (r.swatches ?? []).map((s) => {
-          const sw = el("span", "swatch");
-          sw.style.background = /^#[0-9a-f]{6}$/i.test(s) ? s : "transparent";
-          sw.title = s;
-          return sw;
-        });
-        top.append(...swatches);
+        colours.replaceChildren(
+          ...(r.swatches ?? []).map((s) => {
+            const sw = el("span", "swatch");
+            sw.style.background = /^#[0-9a-f]{6}$/i.test(s) ? s : "transparent";
+            sw.title = s;
+            return sw;
+          }),
+        );
       }
+      colours.hidden = !r.swatches?.length;
       bar.set(r.progress);
       detail.set(r.detail);
       const pictures = (r.pictures ?? []).filter((p) => typeof p.src === "string" && /^data:image\/(png|jpeg|gif|webp);base64,/.test(p.src));
@@ -664,7 +706,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     if (now.length !== order.length || order.some((e, i) => now[i] !== e)) rowsBox.replaceChildren(...order);
     if (pointedRow !== undefined && !ids.has(pointedRow)) pointedRow = undefined;
   };
-  const showSection = (s: PageSection | null) => {
+  const showSection = (s: PageSection | null, partsTab = false) => {
+    if (s && !section) toolShown = !partsTab;
     section = s;
     sectionRows = s?.rows ? [...s.rows] : [];
     setHead(s);
@@ -916,7 +959,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       partActions = Array.isArray(actions) ? actions : [];
       closeMenu();
     },
-    setSection: (s: PageSection | null) => showSection(s && typeof s === "object" ? s : null),
+    setSection: (s: PageSection | null, partsTab?: boolean) => showSection(s && typeof s === "object" ? s : null, partsTab),
     setHead: changeHead,
     updateRow: changeRow,
     setMaterials,

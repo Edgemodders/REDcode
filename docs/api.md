@@ -134,7 +134,7 @@ await api.openModel(file, {
 
 ## A tool's section and live materials
 
-A tool that opens a model in REDcode's 3D view can show its own work on it ([REDcode issue #62](https://github.com/Edgemodders/REDcode/issues/62), for EDGEfab's Match Materials): a section above the submeshes in the side list, with a bar, buttons and a row per part, and the parts' materials changed in place as the work goes. The tool hands over data, REDcode draws it, and the buttons come back as events; none of the tool's code runs in the page (the Described depth of [Sector plugins](design/sector-plugins.html)). REDcode after 0.10.20, not released. `REDcodeApi` stays version 1: these are additions. For a `.glb` or `.gltf` opened with `openModel` only; a `.mesh` is refused for now.
+A tool that opens a model in REDcode's 3D view can show its own work on it ([REDcode issue #62](https://github.com/Edgemodders/REDcode/issues/62), for EDGEfab's Match Materials): a section in the side panel, on a tab of its own beside **Submeshes** ([#63](https://github.com/Edgemodders/REDcode/issues/63)), with a bar, buttons and a row per part, and the parts' materials changed in place as the work goes. The tool hands over data, REDcode draws it, and the buttons come back as events; none of the tool's code runs in the page (the Described depth of [Sector plugins](design/sector-plugins.html)). REDcode after 0.10.20, not released. `REDcodeApi` stays version 1: these are additions. For a `.glb` or `.gltf` opened with `openModel` only; a `.mesh` is refused for now.
 
 ```ts
 // An older REDcode has openModel but none of these: check for them first.
@@ -172,7 +172,7 @@ Each call answers a promise, which rejects with what is wrong: the file is not o
 
 | Section field | What it is |
 |---|---|
-| `title` | 1 to 80 characters, in the HUD's yellow |
+| `title` | 1 to 80 characters, the name of the section's tab: keep it to a word or two. The tab shows when the section first appears; after that only the modder changes tabs |
 | `text` | One line under the title, up to 300 characters |
 | `progress` | 0 to 1: a bar for the whole work |
 | `buttons` | Up to 6, each `{ id, label }` (a label up to 40 characters; ids your tool's name starts) |

@@ -223,11 +223,13 @@ let mounting = 0;
 // A tool's section and set materials (REDcode issue #62), kept here too, so a view mounted again gets them back.
 let section = null;
 let materials = {};
+// The side list's tab the modder picked (issue #63), kept over a view mounted again, until the section goes.
+let partsTab = false;
 window.addEventListener("message", async (e) => {
   const m = e.data;
   if (m.type === "error") { host.textContent = "Could not read the file: " + m.error; return; }
   if (m.type === "partActions") { view?.setPartActions(m.actions || []); return; }
-  if (m.type === "modelSection") { section = m.section || null; view?.setSection(section); return; }
+  if (m.type === "modelSection") { section = m.section || null; if (!section) partsTab = false; view?.setSection(section); return; }
   if (m.type === "modelHead") {
     if (!m.head) return;
     section = { ...m.head, rows: section?.rows };
@@ -250,6 +252,7 @@ window.addEventListener("message", async (e) => {
   }
   if (m.type !== "mesh") return;
   section = m.section || null;
+  if (!section) partsTab = false;
   materials = { ...(m.materials || {}) };
   view?.dispose();
   view = null;
@@ -257,11 +260,11 @@ window.addEventListener("message", async (e) => {
   let source;
   if (m.json) source = { json: m.json };
   else { const bin = atob(m.data); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); source = { data: bytes.buffer }; }
-  const mounted = await window.REDcodeMesh.mount(host, source, m.title, { light: m.light, onLight: (settings) => vscode.postMessage({ type: "light", settings }), sideWidth: m.sideWidth, onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }), partActions: m.partActions || [], onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }), onModelEvent: (press) => vscode.postMessage({ type: "modelEvent", press }), log: (line) => vscode.postMessage({ type: "log", line: String(line) }) });
+  const mounted = await window.REDcodeMesh.mount(host, source, m.title, { light: m.light, onLight: (settings) => vscode.postMessage({ type: "light", settings }), sideWidth: m.sideWidth, onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }), partActions: m.partActions || [], onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }), onModelEvent: (press) => vscode.postMessage({ type: "modelEvent", press }), onPartsTab: (parts) => { partsTab = parts; }, log: (line) => vscode.postMessage({ type: "log", line: String(line) }) });
   // A newer file arrived while this one was read: it is the one shown.
   if (token !== mounting) { mounted.dispose(); return; }
   view = mounted;
-  if (section) view.setSection(section);
+  if (section) view.setSection(section, partsTab);
   if (Object.keys(materials).length) void view.setMaterials(materials);
 });
 vscode.postMessage({ type: "ready" });

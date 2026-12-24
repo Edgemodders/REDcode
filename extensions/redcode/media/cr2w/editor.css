@@ -288,9 +288,16 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshside .swatch { width: 10px; height: 10px; flex: none; border: 1px solid var(--line); }
 .meshside .part .name { flex: 1; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
 .meshside .part .size { color: var(--dim); font-family: var(--mono); font-size: 11px; }
-/* A tool's own section above the submeshes (REDcode issue #62): a head, the Before and After switch, and its rows. */
+/* A tool's own section (REDcode issue #62) and the submeshes as tabs (issue #63), each with the panel's whole height. */
+.meshside.tabbed { display: flex; flex-direction: column; overflow: hidden; }
+.meshside.tabbed > .modelsection { display: flex; flex-direction: column; border-bottom: 0; padding: 6px 0 0; }
+.meshside.tabbed .modelhead, .meshside.tabbed .modelswitch { flex: none; }
+.meshside.tabbed .modelrows { flex: 1 0 0; min-height: 90px; overflow: auto; border-top: 1px solid var(--line); padding-bottom: 6px; }
+.meshside.tabbed .meshparts { padding-top: 4px; }
+.meshside .label[hidden] { display: none; }
+/* The section: a head, the Before and After switch, and its rows. */
 .modelsection { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
-.modelsection[hidden], .modelswitch[hidden] { display: none; }
+.meshside > .modelsection[hidden], .modelswitch[hidden] { display: none; }
 .modelsection .label { position: static; color: var(--accent); white-space: normal; }
 .modelsection .modeltext { padding: 0 12px 4px; font-size: 12px; color: var(--dim); white-space: normal; overflow-wrap: anywhere; }
 .modelsection .modelbar { height: 4px; margin: 2px 12px 6px; background: var(--line); }
@@ -299,8 +306,11 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .modelsection .modelbuttons button { font-size: 12px; }
 .modelrow { padding: 4px 0 2px; border-left: 2px solid transparent; }
 .modelrow[title]:hover { background: var(--vscode-list-hoverBackground); border-left-color: var(--cyan); }
-.modelrow .modelrowtop { display: flex; gap: 6px; align-items: center; padding: 0 10px; font-size: 12px; }
-.modelrow .modellabel { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+.modelrow .modelrowtop { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 0 10px; font-size: 12px; }
+.modelrow .modelname { display: flex; gap: 6px; align-items: center; flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.modelrow .modelswatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.modelrow .modelswatches[hidden] { display: none; }
+.modelrow .modellabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
 .modelrow .modelstate { flex: none; min-width: 52px; font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .modelrow.working .modelstate { color: var(--accent); }
 .modelrow.done .modelstate { color: var(--cyan); }
@@ -316,12 +326,12 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .animside { display: flex; flex-direction: column; overflow: hidden; }
 .animlist { flex: 1; min-height: 0; overflow: auto; }
 /* Clip, Edit and Animations as tabs, each with the column's whole height (the owner, 2026-11-25). */
-.animside .sidetabs { display: flex; border-bottom: 1px solid var(--line); flex: none; }
-.animside .sidetabs[hidden] { display: none; }
-.animside .sidetab { flex: 1; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 5px 6px; font-size: 12px; color: var(--vscode-descriptionForeground); }
-.animside .sidetab.on { color: var(--vscode-foreground); border-bottom-color: var(--accent); }
-.animside > .sidepane { flex: 1; min-height: 0; overflow: auto; }
-.animside > .sidepane[hidden] { display: none; }
+:is(.animside, .meshside) .sidetabs { display: flex; border-bottom: 1px solid var(--line); flex: none; }
+:is(.animside, .meshside) .sidetabs[hidden] { display: none; }
+:is(.animside, .meshside) .sidetab { flex: 1; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 5px 6px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+:is(.animside, .meshside) .sidetab.on { color: var(--vscode-foreground); border-bottom-color: var(--accent); }
+:is(.animside, .meshside.tabbed) > .sidepane { flex: 1; min-height: 0; overflow: auto; }
+:is(.animside, .meshside) > .sidepane[hidden] { display: none; }
 .animside > .animmake { border-bottom: 0; }
 .animside > .animmake > * { flex: none; }
 .animside > .animpane { display: flex; flex-direction: column; overflow: hidden; }
