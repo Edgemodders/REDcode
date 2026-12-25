@@ -109,6 +109,8 @@ export interface PairPanel {
   refresh(first?: boolean): Promise<void>;
   /** The other person for the timeline: their name, length and steps. */
   other(): { name: string; who: string; seconds: number; steps: EditStep[]; leads: boolean; holds: { label: string; from: number; to: number; blend: number }[]; marks: { name: string; at: number }[] } | null;
+  /** From the other person's space into this one's, when the animation of this name is theirs (a position copied in their tab). */
+  from(clip: string): number[] | null;
   /** The other person's clip in its own tab. */
   open(): void;
   /** Whether the pointer is over the placing handles. */
@@ -515,6 +517,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       const o = other();
       return pair && person && o ? { name: o.name, who: o.who, seconds: view.shownSeconds() ?? o.seconds, steps: person.steps, leads: pair.me === 1, holds: (pair.holds ?? []).map((h) => ({ label: `${pair!.people[h.by].name}'s ${h.hand === "RightHand" ? "right" : "left"} hand on the ${h.point.name}`, from: h.from, to: h.to, blend: h.blend })), marks: (pair.marks ?? []).map((m) => ({ name: m.name, at: m.at })) } : null;
     },
+    from: (clip) => (pair && other()?.name === clip && pair.people[pair.me].name !== clip ? placeMatrix(shownPlace(pair)) : null),
     open: openOther,
     over: () => !!mode && !!handles?.axis,
     left: () => setMode(null),

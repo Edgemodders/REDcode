@@ -354,6 +354,8 @@ interface Request {
   source?: import("../../../packages/anim-core/src/index").LayerSource | null;
   /** animsCopy: what Ctrl+C took in an animation tab (webview/animViewer.ts AnimCopy). */
   animCopy?: unknown;
+  /** animsPaste: "place" for the copied position, else what Ctrl+C took. */
+  what?: string;
   /** animsHandPose: the pose's id (fist, relaxed, open, phone) and the hand. */
   pose?: string;
   side?: string;
@@ -450,6 +452,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    */
   private readonly timelinePages = new Map<vscode.Webview, Cr2wDocument>();
   /** TL10: the last Ctrl+C in any animation tab (a block, a pose, a motion), for Ctrl+V in another. For this window only. */
+  /** Copy Position's own: a bone's place in the animation's space (webview/animViewer.ts CopiedPlace). */
+  private animPlace: unknown = null;
   private animCopy: { kind: string; clip?: string; source?: unknown } | null = null;
   private readonly panelOf = new Map<vscode.Webview, vscode.WebviewPanel>();
   private recentPages: vscode.Webview[] = [];
@@ -1228,6 +1232,11 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             // TL10: a copy from any animation tab. A motion copied from a game clip is named by this file's set.
             const c = m.animCopy as { kind: string; clip?: string; source?: unknown } | undefined;
             if (!c || typeof c.kind !== "string") throw new Error("Nothing to copy");
+            // Copy Position keeps its own slot, so a copied clip or pose is still there to paste.
+            if (c.kind === "place") {
+              this.animPlace = c;
+              return reply(m.id, {});
+            }
             if (c.kind === "motion" && !c.source) {
               // A workspot's clip is named by its own .anims, which the workspot's sets hold.
               const set = (workspotPlay && c.clip ? workspotPlay.setOf(c.clip) : undefined) ?? document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
@@ -1238,7 +1247,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             return reply(m.id, {});
           }
           case "animsPaste":
-            return reply(m.id, this.animCopy);
+            return reply(m.id, m.what === "place" ? this.animPlace : this.animCopy);
           case "copyText":
             // The Properties heading's copy button: the selected path, for another tree's search box.
             await vscode.env.clipboard.writeText(m.text ?? "");

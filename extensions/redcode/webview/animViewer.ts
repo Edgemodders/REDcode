@@ -12,7 +12,7 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
-import { timelinePanel, type Block, type ClipSearch, type TimelinePanel } from "./animTimeline";
+import { timelinePanel, type Block, type ClipSearch, type GrabValue, type TimelinePanel } from "./animTimeline";
 import { coveredFrom } from "./bonePick";
 import { boneUnder, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
 import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
@@ -21,7 +21,7 @@ import { pairPanel, type PairPanel, type PairPerson, type PairSource } from "./a
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { rigProfile, viewLookAt, type LayerSource } from "../../../packages/anim-core/src/timeline";
-import { cameraBlockAt, cameraLookAt, cameraPlan, cameraPoseAt, lookOnPose, shownCameraPlace } from "../../../packages/anim-core/src/camera";
+import { cameraLookShown, cameraPlan, cameraPoseAt, lookOnPose, shownCameraPlace } from "../../../packages/anim-core/src/camera";
 import { applyControlRig, type HeadView } from "../../../packages/anim-core/src/controls";
 import { renderedMaterial, type RenderedMaps } from "./renderedMaterial";
 
@@ -185,7 +185,7 @@ export interface AnimsSource {
   /** A lip sync set (docs/design/lipsync.md): opens the Lip Sync editor at the shown clip's line. */
   lipSync?: (clip: string | undefined) => void;
   /** Copy and paste across clips (TL10): the copy kept by the host, so a paste in another tab finds it. */
-  clipboard?: { put(copy: AnimCopy): Promise<unknown>; get(): Promise<AnimCopy | null> };
+  clipboard?: { put(copy: AnimCopy | CopiedPlace): Promise<unknown>; get(): Promise<AnimCopy | null>; place?(): Promise<CopiedPlace | null> };
   /** A workspot (the phone scene's PS0): its entry tree in place of the plain list, the bodies it plays on, its walk. */
   workspot?: WorkspotSource;
   /**
@@ -221,6 +221,18 @@ export type AnimCopy =
   | { kind: "pose"; turns: Record<string, number[]>; label: string }
   /** `source` is the made clip when copied from one; else the host fills in the game clip by its set. */
   | { kind: "motion"; clip: string; from: number; length: number; bones: string[]; label: string; source?: LayerSource };
+
+/**
+ * Copy Position (the owner, 2026-12-24): where a bone was, in metres from the floor where its animation's person starts.
+ * Kept by the host beside what Ctrl+C took, for any limb, time, animation or tab. `made`: the made clip whose tab it was
+ * copied in, since the other person of a pair measures from another place.
+ */
+export interface CopiedPlace {
+  kind: "place";
+  at: [number, number, number];
+  bone: string;
+  made?: string;
+}
 
 /** What the Make panel asks of the host. */
 export interface MakeApi {
@@ -1433,6 +1445,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   stage.tabIndex = -1;
   const onKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
+    if (e.key === "Escape" && theirBone) return showTheirs(null);
     // The timeline's keys first (Delete, S, Ctrl+Z, W and E for the grabbed bone, Esc), while the view has the keyboard.
     if (timeline?.key(e)) return;
     // Without a timeline (a game clip's tab), Ctrl+C copies the chosen bones' pose or motion; Ctrl+V says where it goes.
@@ -1594,6 +1607,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     refreshCurls();
     moveDots();
     showTime();
+    sayAsked();
   };
   // The grabbed bone's buttons in the view itself, where the eye is (the owner, 2026-11-26: Turn was not found in the
   // timeline's bar). Move only where it means something: a hand or foot, the root or hips.
@@ -1602,20 +1616,165 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   stage.appendChild(grabBox);
   /** The Bones tab's row for the bone selected in the view, set once the tab is built. */
   let markBone: (name: string | null) => void = () => undefined;
+  const grabButton = (label: string, title: string, on: boolean, run: () => void) => {
+    const x = el("button", on ? "on" : "", label);
+    x.title = title;
+    x.addEventListener("click", (e) => {
+      e.stopPropagation();
+      run();
+    });
+    return x;
+  };
+  // ---- a bone's position in numbers, copied and pasted (the owner, 2026-12-24) ----
+  /** The bone of the other person of a pair picked in the view: its position can be read and copied here. */
+  let theirBone: THREE.Bone | null = null;
+  /** The boxes of the row shown, and the bone they read. */
+  let placeRow: { bone: THREE.Bone; inputs: HTMLInputElement[] } | null = null;
+  const placeV = new THREE.Vector3();
+  const cm = (v: number) => (Math.abs(v) < 0.0005 ? "0.000" : v.toFixed(3));
+  /** The boxes follow the bone as it moves; one being typed in is left alone. */
+  const showPlace = () => {
+    if (!placeRow || grabBox.hidden) return;
+    placeRow.bone.getWorldPosition(placeV);
+    placeRow.inputs.forEach((input, i) => {
+      if (document.activeElement === input) return;
+      const text = cm(placeV.getComponent(i));
+      if (input.value !== text) input.value = text;
+    });
+  };
+  let copiedPlace: CopiedPlace | null = null;
+  const placeControls = (bone: THREE.Bone, mine: boolean): HTMLElement => {
+    const row = el("div", "animplace");
+    const settable = mine && !!timeline?.canMove(bone.name);
+    const axes: [string, string][] = [
+      ["X", "X: metres to the right of the spot where this animation's person starts; below zero, to the left (the red arrow)"],
+      ["Y", "Y: metres above the floor (the green arrow)"],
+      ["Z", "Z: metres behind the spot where this animation's person starts; below zero, in front (the blue arrow)"],
+    ];
+    const inputs = axes.map(([name, title], i) => {
+      const wrap = el("label", `animaxis axis${name.toLowerCase()}`);
+      wrap.title = settable ? `${title}. Type a number and press Enter to put ${bone.name} there at the time marker` : title;
+      const input = el("input");
+      input.type = "text";
+      input.inputMode = "decimal";
+      input.spellcheck = false;
+      input.readOnly = !settable;
+      if (settable) {
+        input.addEventListener("focus", () => {
+          setPlaying(false);
+          input.select();
+        });
+        const enter = () => {
+          const v = Number(input.value.trim().replace(",", "."));
+          bone.getWorldPosition(placeV);
+          if (input.value.trim() === "" || !Number.isFinite(v)) return void (input.value = cm(placeV.getComponent(i)));
+          if (Math.abs(v - placeV.getComponent(i)) < 0.0005) return;
+          putBone(placeV.clone().setComponent(i, v), "Moved");
+        };
+        input.addEventListener("change", enter);
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") input.value = cm(bone.getWorldPosition(placeV).getComponent(i));
+          if (e.key === "Enter" || e.key === "Escape") stage.focus({ preventScroll: true });
+          e.stopPropagation();
+        });
+      }
+      wrap.append(document.createTextNode(name), input);
+      row.append(wrap);
+      return input;
+    });
+    placeRow = { bone, inputs };
+    row.append(grabButton("Copy Position", `Copy Position: where ${bone.name} is now, to paste on any hand, foot or hips, here or in another animation`, false, () => {
+      const at = bone.getWorldPosition(new THREE.Vector3()).toArray().map((v) => Math.round(v * 1e4) / 1e4) as [number, number, number];
+      const c: CopiedPlace = { kind: "place", at, bone: bone.name, ...(editInfo ? { made: editInfo.clip } : {}) };
+      copiedPlace = c;
+      source.clipboard?.put(c).catch(() => undefined);
+      source.say?.(`Copied the position of ${mine ? bone.name : `${bone.name} of ${pair?.other()?.name ?? "the other person"}`}: ${at.map(cm).join(", ")}`, true);
+    }));
+    if (settable) {
+      row.append(
+        grabButton("Paste Position", `Paste Position: ${bone.name} goes to the copied position at the time marker; drag it from there to adjust it`, false, () => void pastePlace(bone.name)),
+        grabButton("Hold Here", `Hold Here: ${bone.name} stays where it is from the time marker for a second, while the body moves; drag its clip on the timeline to hold it longer`, false, () => {
+          setPlaying(false);
+          toFrame();
+          const v = grabValue(true);
+          if (v) timeline?.holdHere(v);
+        }),
+      );
+    }
+    showPlace();
+    return row;
+  };
+  /** The time marker on a whole frame, where the timeline's keys are, so the pose read is the one keyed. */
+  const toFrame = () => {
+    const t = action?.time ?? 0;
+    const f = Math.min(Math.round(t * 30) / 30, info()?.duration ?? t);
+    if (Math.abs(f - t) > 1e-4) seek(f);
+    animated.updateMatrixWorld(true);
+  };
+  const pastePlace = async (name: string) => {
+    const c = (source.clipboard?.place ? await source.clipboard.place().catch(() => null) : null) ?? copiedPlace;
+    if (!c) return source.say?.("No position copied yet: click a bone, then Copy Position");
+    if (grabbedBone?.name !== name) return;
+    const at = new THREE.Vector3().fromArray(c.at);
+    // Copied in the tab of the other person of this pair, whose numbers start at their feet: the same spot, from here.
+    const from = c.made && c.made !== editInfo?.clip ? pair?.from(c.made) : null;
+    if (from) at.applyMatrix4(new THREE.Matrix4().fromArray(from));
+    putBone(at, "Pasted");
+  };
+  /** Where a bone was asked to go: once the timeline has worked the pose out, how far off it ended is said. */
+  let asked: { bone: THREE.Bone; at: THREE.Vector3; did: string } | null = null;
+  /** The grabbed bone to this spot at the time marker, as a drag of its handles would: keyed, one Undo. */
+  const putBone = (at: THREE.Vector3, did: string) => {
+    if (!grabbedBone || !timeline?.canMove(grabbedBone.name)) return;
+    setPlaying(false);
+    toFrame();
+    timeline.setGrabMode("move");
+    timeline.grabStart(true);
+    handleAt.position.copy(at);
+    const v = grabValue();
+    asked = { bone: grabbedBone, at: at.clone(), did };
+    if (v) timeline.grabMove(v);
+    timeline.grabEnd();
+  };
+  const sayAsked = () => {
+    const a = asked;
+    asked = null;
+    if (!a) return;
+    animated.updateMatrixWorld(true);
+    const miss = a.bone.getWorldPosition(placeV).distanceTo(a.at);
+    const text = `${a.did} ${a.bone.name} at ${(action?.time ?? 0).toFixed(2)} s`;
+    if (miss < 0.01) return source.say?.(text, true);
+    // An arm or a leg too short for it, or something above it on the timeline.
+    const chain = timeline?.profile()?.chains[a.bone.name]?.bones.map(boneNamed);
+    let reach = "";
+    if (chain?.every((b) => !!b)) {
+      const [top, mid, end] = chain.map((b) => b!.getWorldPosition(new THREE.Vector3()));
+      if (top.distanceTo(a.at) > top.distanceTo(mid) + mid.distanceTo(end) - 0.005) reach = `the ${/Foot/.test(a.bone.name) ? "leg" : "arm"} is too short to reach it. Move the hips closer${timeline?.staysPut() ? "" : ", then do this again"}`;
+    }
+    source.say?.(`${text}, but it stops ${(miss * 100).toFixed(0)} cm away: ${reach || "another clip on the timeline moves it too"}`);
+  };
+  /** A bone of the other person: its position to read and copy, no handles (their animation is edited in its own tab). */
+  const showTheirs = (bone: THREE.Bone | null) => {
+    if (bone) timeline?.grab(null);
+    if (!bone && !theirBone) return;
+    theirBone = bone;
+    marker.removeFromParent();
+    grabBox.hidden = !bone;
+    if (!bone) return;
+    bone.add(marker);
+    const name = el("span", "animgrabname", `${bone.name} · ${pair?.other()?.name ?? "the other person"}`);
+    name.title = "A bone of the other person: copy its position here; double-click them to edit their animation";
+    grabBox.replaceChildren(name, grabButton("Let Go", "Let Go (Esc)", false, () => showTheirs(null)), placeControls(bone, false));
+  };
   const showGrabBox = (bone: string | null, mode: "move" | "turn") => {
     markBone(bone);
+    theirBone = null;
+    placeRow = null;
     grabBox.hidden = !bone || !timeline;
     if (!bone || !timeline) return;
     const t = timeline;
-    const b = (label: string, title: string, on: boolean, run: () => void) => {
-      const x = el("button", on ? "on" : "", label);
-      x.title = title;
-      x.addEventListener("click", (e) => {
-        e.stopPropagation();
-        run();
-      });
-      return x;
-    };
+    const b = grabButton;
+    const own = boneNamed(bone);
     const chain = t.isChain(bone);
     const hand = handOf(bone);
     const curls: HTMLElement[] = [];
@@ -1631,6 +1790,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       b("Turn", "Turn: drag a ring to turn the bone about that axis (E)", mode === "turn", () => t.setGrabMode("turn")),
       ...curls,
       b("Let Go", "Let Go: take the handles away (Esc)", false, () => t.grab(null)),
+      ...(own ? [placeControls(own, true)] : []),
     );
   };
 
@@ -1821,16 +1981,27 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const boneNamed = (name: string) => bones.find((b) => b.name === name);
   /** The grabbed bone's value at the playhead, as the timeline's keys hold it (TL1's rules). */
-  const grabValue = (): { place?: number[]; turn?: number[] } | undefined => {
+  const grabValue = (whole = false): GrabValue | undefined => {
     if (!grabbedBone || !timeline) return undefined;
+    // The animation's own space, for a hold: what the skeleton's top bone hangs from.
+    let top: THREE.Object3D = grabbedBone;
+    while ((top.parent as THREE.Bone | null)?.isBone) top = top.parent!;
+    const space = top.parent ?? animated;
+    if (whole) {
+      grabbedBone.getWorldPosition(handleAt.position);
+      grabbedBone.getWorldQuaternion(handleAt.quaternion);
+    }
+    const inside = (o: THREE.Object3D) => {
+      o.updateWorldMatrix(true, false);
+      const place = () => o.worldToLocal(handleAt.position.clone()).toArray();
+      const turn = () => o.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(handleAt.quaternion).toArray();
+      return whole ? { place: place(), turn: turn() } : grabMode === "move" ? { place: place() } : { turn: turn() };
+    };
     const profile = timeline.profile();
     const chain = profile?.chains[grabbedBone.name];
     const anchor = chain ? (chain.space === "root" ? boneNamed(profile!.root) : boneNamed(chain.bones[0])?.parent) : grabbedBone.parent;
     if (!anchor) return undefined;
-    anchor.updateMatrixWorld(true);
-    if (grabMode === "move") return { place: anchor.worldToLocal(handleAt.position.clone()).toArray() };
-    const q = anchor.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(handleAt.quaternion);
-    return { turn: q.toArray() };
+    return { ...inside(anchor), scene: inside(space) };
   };
   const timelineHost = editor && editInfo && source.edit?.clip
     ? {
@@ -1922,35 +2093,63 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       /** The camera block's look at the time marker (zero outside one), which a key adds the drag to. */
       const blockLook = () => {
         const plan = cameraPlan(timeline?.cameraSteps() ?? []);
-        const t = action?.time ?? 0;
-        // As the view draws it: a block still holds its end frame, where a frozen clip parks.
-        const b = plan ? cameraBlockAt(plan, t) : undefined;
-        return b ? cameraLookAt(b, t - b.start) : { yaw: 0, pitch: 0, roll: 0, right: 0, up: 0, forward: 0 };
+        // As the view draws it: a block still holds its end frame, where a frozen clip parks, and an ease is part way.
+        return plan ? cameraLookShown(plan, action?.time ?? 0) : { yaw: 0, pitch: 0, roll: 0, right: 0, up: 0, forward: 0 };
       };
       const keyViewButton = el("button", "", "Key View") as HTMLButtonElement;
       keyViewButton.title = "In Eyes, drag to aim, the wheel moves closer or further, a right-drag slides; Key View keys it at the time marker on the Camera track (double-click the view to drop the drag)";
-      keyViewButton.addEventListener("click", () => {
+      const keyLook = () => {
         const b = blockLook();
         timeline!.keyCamera({ yaw: b.yaw + lookLive.yaw, pitch: b.pitch + lookLive.pitch, roll: b.roll, right: b.right + lookLive.right, up: b.up + lookLive.up, forward: b.forward + lookLive.forward });
         clearLive();
+      };
+      keyViewButton.addEventListener("click", keyLook);
+      // Auto Key (the owner, 2026-12-24): letting go of a drag, or the wheel at rest, keys the look by itself.
+      const AutoKeyName = "redcode.autoKey";
+      let autoKey = false;
+      try {
+        autoKey = localStorage.getItem(AutoKeyName) === "1";
+      } catch {
+        // Off.
+      }
+      const autoButton = el("button", autoKey ? "on" : "", "Auto Key") as HTMLButtonElement;
+      autoButton.title = "Auto Key: while this is on, letting go of a drag in Eyes keys the look at the time marker, with no press of Key View";
+      autoButton.addEventListener("click", () => {
+        autoKey = !autoKey;
+        autoButton.classList.toggle("on", autoKey);
+        try {
+          localStorage.setItem(AutoKeyName, autoKey ? "1" : "");
+        } catch {
+          // Not kept.
+        }
+        // A drag waiting for Key View is keyed as it is switched on.
+        if (autoKey && liveMoved()) keyLook();
       });
-      const showViewButtons = () => (keyViewButton.hidden = view !== "eyes");
+      let wheelRest: ReturnType<typeof setTimeout> | undefined;
+      const autoKeyNow = () => {
+        clearTimeout(wheelRest);
+        if (autoKey && view === "eyes" && liveMoved() && !lookFrom) keyLook();
+      };
+      const showViewButtons = () => (keyViewButton.hidden = autoButton.hidden = view !== "eyes");
       timeline.onDraw(showViewButtons);
       viewPick.addEventListener("change", showViewButtons);
       showViewButtons();
-      bar.append(keyViewButton);
+      bar.append(keyViewButton, autoButton);
       /** The look and place as a drag leaves them, said on the line under the view. */
       const sayLook = () => {
         const b = blockLook();
         const p = b.pitch + lookLive.pitch;
         const y = b.yaw + lookLive.yaw;
         const f = b.forward + lookLive.forward;
-        source.say?.(`Look: ${Math.abs(p).toFixed(0)}° ${p < 0 ? "down" : "up"}, ${Math.abs(y).toFixed(0)}° ${y > 0 ? "left" : "right"}${Math.abs(f) >= 0.005 ? `, ${Math.abs(f).toFixed(2)} m ${f > 0 ? "closer" : "back"}` : ""}. Key View keeps it at the time marker`, true);
+        source.say?.(`Look: ${Math.abs(p).toFixed(0)}° ${p < 0 ? "down" : "up"}, ${Math.abs(y).toFixed(0)}° ${y > 0 ? "left" : "right"}${Math.abs(f) >= 0.005 ? `, ${Math.abs(f).toFixed(2)} m ${f > 0 ? "closer" : "back"}` : ""}. ${autoKey ? "Let go to key it" : "Key View keeps it"} at the time marker`, true);
       };
       // A left drag aims, a right drag slides the eye (right and up); not keyed until Key View.
       let lookFrom: { x: number; y: number; slide: boolean } | null = null;
       renderer.domElement.addEventListener("pointerdown", (e) => {
-        if (view === "eyes" && (e.button === 0 || e.button === 2)) lookFrom = { x: e.clientX, y: e.clientY, slide: e.button === 2 };
+        if (view !== "eyes" || (e.button !== 0 && e.button !== 2)) return;
+        // The key goes where the drag began, not where the animation has played on to.
+        if (autoKey) setPlaying(false);
+        lookFrom = { x: e.clientX, y: e.clientY, slide: e.button === 2 };
       });
       renderer.domElement.addEventListener("contextmenu", (e) => {
         if (view === "eyes") e.preventDefault();
@@ -1969,7 +2168,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         lookFrom = { ...lookFrom, x: e.clientX, y: e.clientY };
         sayLook();
       });
-      window.addEventListener("pointerup", () => (lookFrom = null));
+      window.addEventListener("pointerup", () => {
+        if (!lookFrom) return;
+        lookFrom = null;
+        autoKeyNow();
+      });
       // The wheel moves the eye along the look: closer (forward) or further, a centimetre a notch.
       renderer.domElement.addEventListener(
         "wheel",
@@ -1978,6 +2181,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
           e.preventDefault();
           lookLive.forward = Math.max(-1, Math.min(1, lookLive.forward - Math.sign(e.deltaY) * 0.01));
           sayLook();
+          if (!autoKey) return;
+          setPlaying(false);
+          clearTimeout(wheelRest);
+          wheelRest = setTimeout(autoKeyNow, 400);
         },
         { passive: false },
       );
@@ -2006,11 +2213,29 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** Bones that mean the one they hang from to someone who clicks on a body: the foot, the head, the hand. */
   const Minor = /Heel$|Eye$|^Weapon|InHand/;
   const bodySeen = () => !!bodyRoot && bodyShown && !onlyChosen;
+  /** The bone of the other person under the pointer, when they stand in front (boneAt sets it). */
+  let overTheirs: THREE.Bone | null = null;
+  const theirsAt = (e: PointerEvent, skin: THREE.Bone): THREE.Bone => {
+    const r = renderer.domElement.getBoundingClientRect();
+    let best: { bone: THREE.Bone; d: number } | null = null;
+    // A hand or a foot near the pointer, as on this animation's own person; else the part clicked.
+    pairMember!.root.traverse((o) => {
+      if (!(o as THREE.Bone).isBone || !timeline?.isChain(o.name)) return;
+      const p = o.getWorldPosition(new THREE.Vector3()).project(camera);
+      const d = Math.hypot(((p.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - p.y) / 2) * r.height - (e.clientY - r.top));
+      if (p.z <= 1 && d < 14 && (!best || d < best.d)) best = { bone: o as THREE.Bone, d };
+    });
+    if (best) return (best as { bone: THREE.Bone }).bone;
+    let b: THREE.Object3D = skin;
+    while (Minor.test(b.name) && (b.parent as THREE.Bone | null)?.isBone) b = b.parent!;
+    return b as THREE.Bone;
+  };
   /**
    * The bone a click here takes, always one a clip moves: never a muscle's or a twist's helper joint. On the body it is the
    * part clicked, a hand or a foot when its joint is near; with the joints shown, or beside the body, the nearest joint.
    */
   const boneAt = (e: PointerEvent): string | null => {
+    overTheirs = null;
     const r = renderer.domElement.getBoundingClientRect();
     const ray = rayFrom(e);
     const seen = bodySeen();
@@ -2018,7 +2243,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // The other person of a pair, when they are drawn and stand in front: their clip is edited in its own tab.
     const theirs = pairMember?.meshes.length && bodyShown ? boneUnder(pairMember.root, ray) : null;
     const covered = coveredFrom(theirs?.distance ?? null, seen, skin?.distance ?? null);
-    if (covered === 0) return null;
+    if (covered === 0) {
+      overTheirs = theirsAt(e, theirs!.bone);
+      return null;
+    }
     let best: { name: string; d: number } | null = null;
     let chain: { name: string; d: number } | null = null;
     for (const b of framed.length ? framed : bones) {
@@ -2049,11 +2277,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   hoverName.hidden = true;
   stage.appendChild(hoverName);
   let hovered: string | null = null;
-  const showHover = (name: string | null, e?: PointerEvent) => {
+  const showHover = (name: string | null, e?: PointerEvent, theirs?: THREE.Bone | null) => {
+    if (theirs) name = `${theirs.name} · ${pair?.other()?.name ?? "the other person"}`;
     if (name !== hovered) {
       hovered = name;
       hoverDot.removeFromParent();
-      const b = name ? bones.find((x) => x.name === name) : undefined;
+      const b = theirs ?? (name ? bones.find((x) => x.name === name) : undefined);
       if (b) b.add(hoverDot);
       hoverName.textContent = name ?? "";
       hoverName.hidden = !name;
@@ -2078,7 +2307,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       if (!at || !picks()) return hovered ? showHover(null) : undefined;
       // Turning the view, or on the handles of a bone or of the other person.
       if (at.buttons || handles?.axis || handles?.dragging || pair?.over()) return showHover(null);
-      showHover(boneAt(at), at);
+      const own = boneAt(at);
+      showHover(own, at, overTheirs);
     });
   });
   renderer.domElement.addEventListener("pointerleave", () => showHover(null));
@@ -2092,6 +2322,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // TL10: Ctrl+click on a joint adds it to the chosen bones, or takes it out, as in the Bones tab.
     const choosing = e.ctrlKey || e.metaKey;
     const name = boneAt(e);
+    // The other person's: its position to copy (the owner, 2026-12-24: a fist put where the other's jaw is).
+    if (!name && overTheirs && !choosing) return showTheirs(overTheirs);
     if (!name) return;
     if (choosing) return toggleChosen(name);
     if (!editor) return viewOnly(name);
@@ -3150,6 +3382,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     placeItems();
     placeEyeMarker();
     placeHandles();
+    // The other person went, or came back on another body: the bone read is no longer in the view.
+    if (theirBone && !pairMember?.root.getObjectById(theirBone.id)) showTheirs(null);
+    showPlace();
     if (view === "eyes") placeEyes();
     else if (view === "shot") placeShot();
     else controls.update();

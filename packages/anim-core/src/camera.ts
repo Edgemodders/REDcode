@@ -125,6 +125,24 @@ export function cameraLookAt(block: CameraBlock, t: number): CamLook {
   return { yaw: mix("yaw"), pitch: mix("pitch"), roll: mix("roll"), right: mix("right"), up: mix("up"), forward: mix("forward") };
 }
 
+/**
+ * The look the plan shows at t, its blends worked in: what a drag in Eyes starts from, so a key on an ease in or out
+ * lands where the view was. A block's Follow Head is not in it.
+ */
+export function cameraLookShown(plan: CameraPlan, t: number): CamLook {
+  const raw = (at: number): CamLook => {
+    const b = cameraBlockAt(plan, at);
+    return b ? cameraLookAt(b, at - b.start) : Zero;
+  };
+  const blend = plan.blends.find((b) => t >= b.start - 1e-6 && t < b.start + b.length);
+  if (!blend || blend.length <= 0) return raw(t);
+  const from = raw(blend.start - 1 / 60);
+  const to = cameraBlockAt(plan, t) ? raw(t) : raw(blend.start + blend.length);
+  const w = easeBy(blend.ease, (t - blend.start) / blend.length);
+  const mix = (k: keyof CamLook) => from[k] + (to[k] - from[k]) * w;
+  return { yaw: mix("yaw"), pitch: mix("pitch"), roll: mix("roll"), right: mix("right"), up: mix("up"), forward: mix("forward") };
+}
+
 /** A look on a pose: turned about the eye, then moved along the view's own axes (forward is along the new look). */
 export function lookOnPose(view: HeadView, pose: CamPose, look: CamLook): CamPose {
   const { lr, lp } = lookTurn(view, pose.r, pose.p, look);

@@ -6,6 +6,7 @@ What changed in each release of `@edgemodders/anim-core`. Changes are grouped as
 
 **New**
 
+- **A hand or foot kept on one spot** (REDcode's Hold Here and Paste Position): `space: "scene"` on a move by IK keeps its keys in the animation's own space. A track above that moves the body under it leaves it on its spot; one that moves the same arm or leg still wins. `cameraLookShown(plan, t)` gives the camera's look with its blends worked in. `scripts/check-timeline.mjs` covers them.
 - **Hands held on the other person** (REDcode's Hold Together): `pairHold.ts` (no Node imports) has `PairHold` and `HoldPoint`, `solveHolds` for one moment, `bakeHolds` for two clips, and `endAsBegan`. A pair's record keeps `holds`, `endAsBegan` and `marks` (`PairMark`: a name and a moment, sent to V by the script as an event), and `makePairForGame` works them in. `check:pair-hold` covers them.
 - **Pairs for the game** (REDcode's pair mode, Make for Game): `makePairForGame`, `removePairForGame`, `pairGameProblem`, `pairGamePaths` and `endJump` in `pairGame.ts`; `check:pair-game` covers them against the game.
 - **Pairs** (REDcode's pair mode): `pairData.ts` (no Node imports) has the record (`PairRecord`: two made clips, the leader first, and the other's `PairPlace` in the game's axes) and its placing (`placeMatrix`, `placeOf`, `inversePlace`, `swapLead`). `pair.ts` keeps them in `source\raw\<mod>\pairs\<name>.pair.json`: `newPair`, `pairsOf`, `pairOf`, `savePair`, `removePair`, and `standingGlb`, a person standing still to start from. `clipAsShown` gives a made clip with its unapplied steps. `check:pair` covers them.
@@ -39,4 +40,5 @@ What changed in each release of `@edgemodders/anim-core`. Changes are grouped as
 
 **Fixed**
 
+- A blend no longer takes in a track above it that plays on through the whole blend: the other arm's pose went into it and was let go in one frame at its end.
 - `madeClips` and `pairsOf` take a name from its file name, not from the record, and skip a file whose name is not letters, digits, _ and -; `copyClip`, `savePair`, `layerGlb` and `removePairForGame` refuse a name that is not safe and a path outside the project (`isSafeName`, `isInside`). A tampered record from a shared Library could name a folder outside the project, which `copyClip` emptied (reported by a modder). Checked by `npm run check:safe-names`.

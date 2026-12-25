@@ -6,6 +6,11 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 
+- **Positions in numbers** in the animation view: click a bone and its box shows where it is, in metres from the spot on the floor where the animation's person starts. **Copy Position** copies it from any bone. On a hand, a foot, the hips or another bone that can move, type a number or use **Paste Position** to put it on the very same spot at any time, or in another animation, and drag it from there. If an arm or a leg is too short to reach, it says by how much.
+- In a pair, click the other person to read and copy the position of their bones, such as the chest a punch should land on. A position copied in one person's tab lands on the same spot in the other's.
+- **Hold Here** keeps a hand or a foot on its spot while the body moves, such as a finger on a button or a planted foot. Drag its clip on the timeline to hold it longer. Moving the hips afterwards leaves a held or pasted hand where it is.
+- **Auto Key**, beside **Key View** in Eyes: letting go of a drag, or resting the wheel, keys the look at the time marker by itself.
+- **H** hides and shows the timeline's tracks.
 - In EDGEkit, a book at the top of REDcode's side bar opens REDcode's wiki front page (EDGEkit's next release; VS Code itself does not offer that place, and logs a line about it).
 - Game Assets' **Search...** puts its hits in the view itself as you type: the files with every word in their path as a folder tree, and the clothing items by in-game name or TweakDB id, each with its meshes under it. They stay until **Clear the Search**, and the tree's own actions work on them.
 - **Filter...** in the LocKeys view narrows the search's hits by the LocKey, the secondary key or the text, and the Library view has a **Filter...** that keeps its folders.
@@ -17,6 +22,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- A new Look or Follow Head clip on the Camera track eases in and out by itself, half a second each way. Drag the eases, or delete them for a hard cut.
 - The animation view uses one word for each thing: an **animation** is the whole thing you open and save, a **clip** is a piece on one of its tracks. The **Clip** tab is now **Make**, **Exit Clip** is **Exit Animation**, and what was "as made" is **unedited**. The commands are **Add an Animation from GLB** and **Replace a Game Animation**. Your files are the same.
 - The timeline's **Add** dropdown is in two groups, **Pose** and **Add a clip from**, names the track a blend goes on, and says so when a blend had to go on another track.
 - **Ctrl+S** on an animation applies the changes waiting on its timeline and in its Edit tab, as **Apply** does. Undo takes them back.
@@ -35,6 +41,9 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- One arm no longer snaps when another arm's clip blends out while its own is still playing. An animation already applied gets this the next time you press **Apply** on it.
+- A pose, a drag or a pasted clip goes above the clip that covers that arm or leg, where it shows, and never on the Camera track.
+- **Key View** on a Look that is still easing in or out starts from the look you see.
 - An animation with changes not applied yet no longer opens with a yellow square on its left foot. The Edit tab marks a bone in the view once you choose one.
 - Timeline changes not applied yet keep playing after a save with Ctrl+S, or when an animation's tab opens again. The view could go back to the applied animation, such as a camera that no longer followed its Camera track, while the timeline said it was playing the changes.
 - A pair or animation record whose own name points outside the project can no longer make REDcode write or delete there: names come from the file names, and every copy checks it stays inside the project (reported by a modder for EDGEanim; the shared code is REDcode's too).

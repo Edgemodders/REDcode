@@ -120,7 +120,7 @@ export function stepText(s: EditStep): string {
     case "anim":
       return `${s.clip && s.clip !== "base" ? `Animation ${sourceName(s.clip)}` : "This animation, unedited,"} on track ${s.track}, ${s2(s.start)}${s.length !== undefined ? `–${s2(s.start + s.length * Math.max(1, s.repeat ?? 1))}` : ""}${s.from ? ` (from ${s2(s.from)})` : ""}${(s.repeat ?? 1) > 1 ? `, ×${s.repeat}` : ""}${s.loop ? ", loops" : ""}`;
     case "move":
-      return `Move ${moveOnText(s.on)} on track ${s.track}, ${s2(s.start)}–${s2(s.start + s.length)}, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"}`;
+      return `${moveText(s)} on track ${s.track}, ${s2(s.start)}–${s2(s.start + s.length)}, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"}`;
     case "blend":
       return `Blend on track ${s.track}, ${s2(s.start)}–${s2(s.start + s.length)} (${s.ease ?? "smooth"})`;
     case "track":
@@ -143,6 +143,16 @@ export function stepText(s: EditStep): string {
 /** A clip's name for a line: a made clip's, a game clip's, or a file's. */
 export function sourceName(src: LayerSource): string {
   return "made" in src ? src.made : "game" in src ? src.game.clip : src.file.split(/[\\/]/).pop() ?? src.file;
+}
+
+type MoveLike = { on: Parameters<typeof moveOnText>[0]; space?: "scene"; keys?: { at: number }[] };
+
+/** A hand or foot kept on one spot from its clip's start (Hold Here). */
+export const isHold = (s: MoveLike): s is MoveLike & { on: { ik: string } } => s.space === "scene" && "ik" in s.on && s.keys?.length === 1 && s.keys[0].at === 0;
+
+/** A move's name: Hold or Move, then what it drives. */
+export function moveText(s: MoveLike): string {
+  return isHold(s) ? `Hold ${s.on.ik}` : `Move ${moveOnText(s.on)}`;
 }
 
 /** What a move drives, in words. */

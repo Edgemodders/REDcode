@@ -12,7 +12,7 @@ import { framesOfData, parseGlb } from "../../../packages/anim-core/src/clipData
 import type { Frames } from "../../../packages/anim-core/src/pose";
 import { ActionCameraDefaults, evaluateTimeline, rigProfile, type LayerSource, type MoveKey, type RigProfile, type ShotKey, type TimelineStep, type Transition } from "../../../packages/anim-core/src/timeline";
 import { skeletonOf } from "../../../packages/anim-core/src/pose";
-import { moveOnText, sourceName, type EditInfo, type EditStep } from "./animEdit";
+import { moveOnText, isHold, moveText, sourceName, type EditInfo, type EditStep } from "./animEdit";
 import { el } from "./viewerKit";
 
 export interface TimelineHost {
@@ -81,6 +81,13 @@ export interface ClipSearch {
   hits?: { set: string; clip: string; seconds: number; rig: string | null; fits: "same" | "person" | "other" }[];
 }
 
+/** A grabbed bone's place and turn at the playhead, as a move keys them; `scene`: the same in the animation's own space, for a hold. */
+export interface GrabValue {
+  place?: number[];
+  turn?: number[];
+  scene?: { place?: number[]; turn?: number[] };
+}
+
 export interface TimelinePanel {
   box: HTMLElement;
   /** The steps changed in the Edit panel: drawn and worked out again. */
@@ -117,10 +124,20 @@ export interface TimelinePanel {
   onDraw(cb: () => void): void;
   /** The Bones tab's chosen bones changed: the block's On list and the Add form offer them. */
   chosenChanged(): void;
-  /** A drag of the grabbed bone starts, goes on (with its new value at the playhead) and ends. */
-  grabStart(): void;
-  grabMove(value: { place?: number[]; turn?: number[] }): void;
+  /**
+   * A drag of the grabbed bone starts, goes on (with its new value at the playhead) and ends. `exact`: a position pasted
+   * or typed, keyed where nothing above it on the timeline moves the bone away again.
+   */
+  grabStart(exact?: boolean): void;
+  /** Whether the selected move keeps its hand or foot on a spot of the room while the body moves. */
+  staysPut(): boolean;
+  grabMove(value: GrabValue): void;
   grabEnd(): void;
+  /**
+   * Hold Here (the owner, 2026-12-24): the grabbed bone stays where it is from the time marker for a second, with a
+   * blend after it; a hand or a foot on its spot in the animation's space, whatever the body does.
+   */
+  holdHere(value: GrabValue): void;
   /** The keys of the timeline, while the 3D view or the timeline has the keyboard: true when taken. */
   key(e: KeyboardEvent): boolean;
   /** The selected block, as in the list, or null (copy). */
@@ -233,7 +250,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     folded = to;
     box.classList.toggle("folded", to);
     foldButton.textContent = to ? "Show" : "Hide";
-    foldButton.title = to ? "Show the tracks again" : "Hide the tracks, for more height in the view. Apply, Undo and Redo stay here";
+    foldButton.title = to ? "Show the tracks again (H)" : "Hide the tracks, for more height in the view (H). Apply, Undo and Redo stay here";
     try {
       localStorage.setItem(FoldKey, to ? "1" : "");
     } catch {
@@ -690,7 +707,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     if (s.step === "blend") return [`Blend (${s.ease ?? "smooth"})`, where, "From what shows before it into what shows after it"].join("\n");
     if (isCam(s)) return [`Camera: ${camLabel(s)}`, where, "V's first person camera only. In Eyes, drag to aim, the wheel moves closer or further, then Key View keys it here"].join("\n");
-    return [`Move: ${moveOnText(s.on)}`, where, `${s.keys.length} key${s.keys.length === 1 ? "" : "s"}${hit.kind === "key" ? `; key ${hit.key + 1}` : ""}`].join("\n");
+    return [s.space === "scene" ? `${moveText(s)}: it keeps to its spot in the room while the body moves` : `Move: ${moveOnText(s.on)}`, where, `${s.keys.length} key${s.keys.length === 1 ? "" : "s"}${hit.kind === "key" ? `; key ${hit.key + 1}` : ""}`].join("\n");
   };
   const fit = () => {
     const total = Math.max(clipEnd(display()), resultSeconds, baseSeconds, 1);
@@ -734,7 +751,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         g.beginPath();
         g.rect(x0, y, x1 - x0, OtherLane);
         g.clip();
-        g.fillText(s.step === "anim" ? (s.clip && s.clip !== "base" ? sourceName(s.clip) : "unedited") : s.step === "blend" ? "" : isCam(s) ? camLabel(s) : moveOnText(s.on), Math.max(x0 + 4, 4), y + 13);
+        g.fillText(s.step === "anim" ? (s.clip && s.clip !== "base" ? sourceName(s.clip) : "unedited") : s.step === "blend" ? "" : isCam(s) ? camLabel(s) : isHold(s) ? moveText(s) : moveOnText(s.on), Math.max(x0 + 4, 4), y + 13);
         g.restore();
         g.globalAlpha = 1;
       }
@@ -1109,7 +1126,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // A move: its stretches (the chosen one lit), its keys as diamonds.
       const keys = [...b.keys].sort((p, q) => p.at - q.at);
       g.fillStyle = k.fg;
-      const on = isCam(b) ? camLabel(b) : moveOnText(b.on);
+      const on = isCam(b) ? camLabel(b) : isHold(b) ? moveText(b) : moveOnText(b.on);
       clipText(() => g.fillText(on, Math.max(x0 + 4, 4), y0 + 8));
       if (sel?.index === index && sel.stretch !== undefined) {
         const a = sel.stretch === 0 ? 0 : keys[sel.stretch - 1]?.at ?? 0;
@@ -1535,7 +1552,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         );
         smooth.disabled = !s.follow;
         bar.append(el("span", "trackname", `Camera: ${camLabel(s)}`), ...common(), label("Follow head %"), pct, label("Smooth"), smooth);
-      } else bar.append(el("span", "trackname", `Move ${moveOnText(s.on)}`), ...common(), modePick(s), label("Weight"), weightBox(s));
+      } else bar.append(el("span", "trackname", moveText(s)), ...common(), modePick(s), label("Weight"), weightBox(s));
       const k = sel!.stretch ?? (sel!.key !== undefined ? sel!.key : undefined);
       if (k !== undefined && keys.length && k >= keys.length) {
         // After the last key (the owner, 2026-11-26: a click there seemed to do nothing): it holds, with no ease to set.
@@ -1605,13 +1622,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
 
   // ---- making blocks ----
   /** A track whose lane is free from a to b, top first; else a new track above every other. */
-  const freeTrack = (list: EditStep[], a: number, b: number, prefer?: number): number => {
+  const freeTrack = (list: EditStep[], a: number, b: number, prefer?: number, above = -1): number => {
     const blocks = blocksOf(list);
     const free = (t: number) => blocks.every((x) => x.s.track !== t || endOf(x.s) <= a + 1e-6 || x.s.start >= b - 1e-6);
     if (prefer !== undefined && free(prefer)) return prefer;
     const lanes = lanesOf(list).map((l) => l.track);
-    for (const t of lanes) if (free(t)) return t;
+    // Never the Camera track: a clip there moves V's camera, not the body.
+    const camera = cameraTrackOf(list);
+    for (const t of lanes) if (t !== camera && t > above && free(t)) return t;
     return lanes.length ? Math.max(...lanes) + 1 : 0;
+  };
+  /** The highest track that moves this bone (its whole arm or leg) between a and b: a pose of it goes above that, or it would not show. */
+  const coverOf = (list: EditStep[], a: number, b: number, bone: string): number => {
+    const limb = profile?.chains[bone]?.bones ?? [bone];
+    const off = new Set(lanesOf(list).filter((l) => l.off).map((l) => l.track));
+    const has = (names: string[] | undefined) => !!names && limb.some((n) => names.includes(n));
+    const moves = (s: Block) =>
+      s.step === "anim"
+        ? s.bones?.length ? has(s.bones) : s.group && s.group !== "all" ? has(profile?.groups[s.group]) : true
+        : s.step === "move" && !("camera" in s.on) && ("ik" in s.on ? has(profile?.chains[s.on.ik]?.bones) : "bones" in s.on ? has(s.on.bones) : has(profile?.groups[s.on.group]));
+    return Math.max(-1, ...blocksOf(list).filter((x) => !off.has(x.s.track) && x.s.start < b - 1e-6 && endOf(x.s) > a + 1e-6 && moves(x.s)).map((x) => x.s.track));
   };
   const addAt = (list: EditStep[], s: Block) => {
     list.push(s);
@@ -1701,7 +1731,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   /** A new move around t on a free track, with its blend after it (moveSpan). */
   const newMove = (list: EditStep[], bone: string, t: number) => {
     const { start, length, blend } = moveSpan(list, t);
-    const track = freeTrack(list, start, start + length + blend);
+    const track = freeTrack(list, start, start + length + blend, undefined, coverOf(list, start, start + length + blend, bone));
     const on = profile?.chains[bone] ? { ik: bone } : { bones: [bone] };
     const move: Block = { step: "move", track, start, length, on, keys: [] };
     if (blend) list.push({ step: "blend", track, start: r3(start + length), length: blend, ease: "smooth" });
@@ -1711,7 +1741,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   /** A move on several bones (Curl's fingers, a hand pose), shaped as newMove's. */
   const newBonesMove = (list: EditStep[], bones: string[], t: number) => {
     const { start, length, blend } = moveSpan(list, t);
-    const track = freeTrack(list, start, start + length + blend);
+    const track = freeTrack(list, start, start + length + blend, undefined, Math.max(...bones.map((b) => coverOf(list, start, start + length + blend, b))));
     const move: Block = { step: "move", track, start, length, on: { bones: [...bones] }, keys: [] };
     if (blend) list.push({ step: "blend", track, start: r3(start + length), length: blend, ease: "smooth" });
     addAt(list, move);
@@ -1744,7 +1774,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const list = working();
     const s = list[sel.index];
     if (!s || !isTimeline(s)) return;
-    list.splice(sel.index, 1);
+    // A camera clip takes its own eases with it; a blend shared with the camera clip next to it stays.
+    const eases = isCam(s) ? [easeBefore(list, s as Block), list.findIndex((x) => isTimeline(x) && x.step === "blend" && x.track === (s as Block).track && Math.abs(x.start - endOf(s as Block)) < 2e-3)] : [];
+    const last = eases.length ? (list[eases[1]] as Block | undefined) : undefined;
+    if (last && blocksOf(list).some((b) => b.s.track === last.track && b.s.step === "move" && Math.abs(b.s.start - endOf(last)) < 2e-3)) eases.pop();
+    const gone = new Set([sel.index, ...eases].filter((i) => i >= 0).map((i) => list[i]));
+    for (const x of gone) list.splice(list.indexOf(x), 1);
     // Its track stays, empty, until it is removed.
     if ("track" in s) keepTrack(list, s.track);
     sel = null;
@@ -1778,6 +1813,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     sel = { index: sel.index };
     redraw();
   };
+  /** A move's keys from a on, timed from there; past the last key, that key at the start, so the pose it held goes on. */
+  const keysFrom = (keys: MoveKey[], a: number): MoveKey[] => {
+    const rest = keys.filter((k) => k.at > a);
+    const held = [...keys].sort((p, q) => p.at - q.at).pop();
+    return rest.length || !held ? rest.map((k) => ({ ...k, at: r3(k.at - a) })) : [{ ...clone(held), at: 0 }];
+  };
   /** S: the selected block cut in two at the playhead; an animation block's second piece keeps its frames. */
   /**
    * A block cut in two at t, in place: it keeps the part before t and the part after is returned. An animation
@@ -1790,7 +1831,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (s.step === "anim") second = { ...clone(s), start: r3(t), length: r3(len - a), from: r3((s.from ?? 0) + a) };
     else if (s.step === "blend") second = { ...clone(s), start: r3(t), length: r3(len - a) };
     else {
-      second = { ...clone(s), start: r3(t), length: r3(len - a), keys: s.keys.filter((k) => k.at > a).map((k) => ({ ...k, at: r3(k.at - a) })) };
+      second = { ...clone(s), start: r3(t), length: r3(len - a), keys: keysFrom(s.keys, a) };
       s.keys = s.keys.filter((k) => k.at <= a);
       delete s.ease;
       delete (second as Extract<Block, { step: "move" }>).ease;
@@ -1973,7 +2014,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       length = Math.max(2 / Fps, snapFrame(room - blendOut));
     }
     if (blendOut < 1 / Fps) blendOut = 0;
-    const track = freeTrack(list, t - blendIn, t + length + blendOut);
+    const track = freeTrack(list, t - blendIn, t + length + blendOut, undefined, Math.max(...Object.keys(turns).map((b) => coverOf(list, t - blendIn, t + length + blendOut, b))));
     const [first, ...rest] = bones;
     const key: MoveKey = { at: 0, turn: r4(turns[first]) };
     if (rest.length) key.bones = Object.fromEntries(rest.map((b) => [b, { turn: r4(turns[b]) }]));
@@ -2266,6 +2307,87 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const next = Math.min(clipEnd(list), ...blocksOf(list).filter((b) => b.s.track === track && b.s.start > t + 1e-6).map((b) => b.s.start));
     return r3(Math.max(0.5, Math.min(3, next - t)));
   };
+  // A new camera clip eases in before it and out after it (the owner, 2026-12-24: a Look jumped to its key and back):
+  // half a second each, less where there is less room, as blends of their own that can be shortened or deleted.
+  type CamMove = Extract<Block, { step: "move" }>;
+  const EaseSeconds = 0.5;
+  const besides = (list: EditStep[], m: CamMove) => blocksOf(list).filter((b) => b.s.track === m.track && b.s !== m);
+  const easeIn = (list: EditStep[], m: CamMove) => {
+    const before = Math.max(0, ...besides(list, m).filter((b) => endOf(b.s) <= m.start + 1e-3).map((b) => endOf(b.s)));
+    const l = r3(Math.min(EaseSeconds, m.start - before));
+    if (l >= 3 / Fps) list.push({ step: "blend", track: m.track, start: r3(m.start - l), length: l, ease: "smooth" });
+  };
+  /** Whether something already takes over where this camera clip ends: a blend, or another camera clip. */
+  const easedOut = (list: EditStep[], m: CamMove) => besides(list, m).some((b) => Math.abs(b.s.start - endOf(m)) < 2e-3);
+  /** shorten: a new clip gives up some of its length for the ease; one the modder has set keeps it. */
+  const easeOut = (list: EditStep[], m: CamMove, shorten: boolean) => {
+    const loop = loopOf(list);
+    const held = !!loop && m.start < loop.e;
+    const stop = held ? loop!.e : clipEnd(list.filter((s) => s !== m));
+    const next = Math.min(stop, ...besides(list, m).filter((b) => b.s.start >= endOf(m) - 1e-3).map((b) => b.s.start));
+    const room = next - m.start;
+    // Up to where the animation freezes or loops: the look stays, as the last frame does.
+    if (held && next === stop && m.length + EaseSeconds > room - 1e-3) {
+      if (shorten && room > 0) m.length = r3(Math.max(m.length, room));
+      return;
+    }
+    const last = Math.max(0, ...m.keys.map((k) => k.at));
+    const least = Math.max(last + 1 / Fps, Math.min(0.5, room / 2));
+    const length = shorten ? Math.min(m.length, Math.max(least, room - EaseSeconds)) : m.length;
+    const out = r3(Math.min(EaseSeconds, room - length));
+    if (out < 3 / Fps) return;
+    m.length = r3(length);
+    list.push({ step: "blend", track: m.track, start: r3(endOf(m)), length: out, ease: "smooth" });
+  };
+  /**
+   * A key on the ease in or out of a camera clip (or right after it) belongs to that clip: the clip grows to the key and
+   * its ease moves along. The clip's place in the list, or undefined when the key is by no ease.
+   */
+  const growLook = (list: EditStep[], track: number, now: number): number | undefined => {
+    const on = blocksOf(list).filter((b) => b.s.track === track).map((b) => b.s);
+    const blend = on.find((s): s is Extract<Block, { step: "blend" }> => s.step === "blend" && now >= s.start - 1e-6 && now <= endOf(s) + 2 / Fps);
+    if (!blend) return undefined;
+    const meets = (a: number, b: number) => Math.abs(a - b) < 2e-3;
+    const cams = on.filter((s): s is CamMove => s.step === "move");
+    const prev = cams.find((s) => meets(endOf(s), blend.start));
+    const next = cams.find((s) => meets(s.start, endOf(blend)));
+    const drop = () => void list.splice(list.indexOf(blend), 1);
+    if (prev) {
+      prev.length = r3(now - prev.start);
+      if (next && endOf(blend) - now >= 2 / Fps) {
+        const end = endOf(blend);
+        blend.start = now;
+        blend.length = r3(end - now);
+      } else {
+        drop();
+        // It holds the new look a little before it eases out.
+        if (!next) {
+          const room = Math.min(clipEnd(list), ...besides(list, prev).filter((b) => b.s.start >= now - 1e-3).map((b) => b.s.start)) - now;
+          prev.length = r3(prev.length + Math.max(0, Math.min(0.5, room - EaseSeconds)));
+        }
+      }
+      return list.indexOf(prev);
+    }
+    if (!next || now >= next.start) return undefined;
+    const by = r3(next.start - now);
+    next.start = now;
+    next.length = r3(next.length + by);
+    for (const k of next.keys) k.at = r3(k.at + by);
+    const before = Math.max(0, ...on.filter((s) => s !== blend && s !== next && endOf(s) <= now + 1e-3).map(endOf));
+    const l = r3(Math.min(blend.length, now - before));
+    if (l >= 3 / Fps) {
+      blend.start = r3(now - l);
+      blend.length = l;
+    } else drop();
+    return list.indexOf(next);
+  };
+  /** The ease into a camera clip, when it is that clip's alone (not a blend between two). */
+  const easeBefore = (list: EditStep[], s: Block) => {
+    if (!isCam(s)) return -1;
+    const i = list.findIndex((x) => isTimeline(x) && x.step === "blend" && x.track === s.track && Math.abs(endOf(x) - s.start) < 2e-3);
+    if (i < 0) return -1;
+    return blocksOf(list).some((b) => b.s.track === s.track && b.s.step === "move" && Math.abs(endOf(b.s) - (list[i] as Block).start) < 2e-3) ? -1 : i;
+  };
   /** Add Look Here or Add Follow Head Here: a camera block at the time marker. */
   const addCameraBlock = (kind: "look" | "follow", t = host.now()) => {
     const list = working();
@@ -2275,6 +2397,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     list.push({ step: "move", track, start: at, length: cameraRoom(list, track, at), on: { camera: true }, keys: [], ...(kind === "follow" ? { follow: { amount: 0.4, smooth: 0.3 } } : {}) });
     sel = { index: list.length - 1 };
     selLane = track;
+    const made = list[list.length - 1] as Extract<Block, { step: "move" }>;
+    easeIn(list, made);
+    easeOut(list, made, true);
     commit(list);
     host.say(kind === "follow" ? "Follow head 40%: the camera takes 40% of the head's turn, its sway averaged over 0.3 s (set both in the bar)" : "A Look clip: in Eyes, drag to aim and use the wheel to move closer, then Key View keys it here", true);
   };
@@ -2435,7 +2560,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   let drag:
     | { kind: "scrub" }
     | { kind: "end"; before: EditStep[] }
-    | { kind: "block"; index: number; part: "body" | "left" | "right"; x0: number; y0: number; mode: "time" | "lane" | null; orig: Block; list: EditStep[]; laneAt0: number; before: EditStep[]; follower?: number }
+    | { kind: "block"; index: number; part: "body" | "left" | "right"; x0: number; y0: number; mode: "time" | "lane" | null; orig: Block; list: EditStep[]; laneAt0: number; before: EditStep[]; follower?: number; /** The ease into a camera clip, which goes along with its start. */ leader?: number }
     | { kind: "key"; index: number; key: number; x0: number; orig: Block; list: EditStep[]; before: EditStep[] }
     /** Empty track space: a click moves the playhead; a drag up or down takes the track to another place in the order. */
     | { kind: "lane"; track: number; x0: number; y0: number; moved: boolean; at: number; before: EditStep[] }
@@ -2602,7 +2727,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         }
         // The blend after a move or an animation (starting where it ends, on its track) goes along with its end.
         const follower = s.step === "blend" ? -1 : list.findIndex((x, i) => i !== hit.index && isTimeline(x) && x.step === "blend" && x.track === s.track && Math.abs(x.start - endOf(s)) < 1e-3);
-        drag = { kind: "block", index: hit.index, part: hit.part, x0: px, y0: py, mode: hit.part === "body" ? null : "time", orig: clone(s), list, laneAt0: laneAt(py), before: clone(list), ...(follower >= 0 ? { follower } : {}) };
+        const leader = easeBefore(list, s);
+        drag = { kind: "block", index: hit.index, part: hit.part, x0: px, y0: py, mode: hit.part === "body" ? null : "time", orig: clone(s), list, laneAt0: laneAt(py), before: clone(list), ...(follower >= 0 ? { follower } : {}), ...(leader >= 0 ? { leader } : {}) };
         redraw();
         break;
       }
@@ -2726,6 +2852,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         const from = s.track;
         s.track = target;
         if (follower) follower.track = target;
+        if (drag.leader !== undefined) (drag.list[drag.leader] as Block).track = target;
         keepTrack(drag.list, from);
         selLane = target;
         host.setSteps(clone(drag.list));
@@ -2763,7 +2890,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         (s as Extract<Block, { step: "anim" }>).from = r3(Math.max(0, from + by)) || undefined;
       }
       // A move's keys stay where they are in time.
-      if (s.step === "move") s.keys = (o as Extract<Block, { step: "move" }>).keys.map((k) => ({ ...k, at: r3(k.at - by) })).filter((k) => k.at >= 0 && k.at <= s.length!);
+      if (s.step === "move") s.keys = keysFrom((o as Extract<Block, { step: "move" }>).keys, by - 1e-6).map((k) => ({ ...k, at: Math.max(0, r3(k.at)) })).filter((k) => k.at <= s.length!);
     } else s.length = r3(Math.max(1 / Fps, snap(o.start + len + dt, e.altKey, drag.index) - s.start));
     // Its blend follows its end (not when only its start was dragged).
     const fi = drag.follower;
@@ -2771,12 +2898,29 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (follower && drag.part !== "left") follower.start = r3(endOf(s));
     // No overlap on its lane: it stops at its neighbours.
     const moving = drag.index;
-    const others = blocksOf(drag.list).filter((b) => b.index !== moving && b.index !== fi && b.s.track === s.track);
+    const li = drag.leader;
+    const lead = li === undefined ? undefined : (drag.list[li] as Extract<Block, { step: "blend" }>);
+    const leadLength = li === undefined ? 0 : (drag.before[li] as Extract<Block, { step: "blend" }>).length;
+    const others = blocksOf(drag.list).filter((b) => b.index !== moving && b.index !== fi && b.index !== li && b.s.track === s.track);
+    const placeLead = () => {
+      if (!lead) return;
+      // Near the animation's start the ease in is as long as there is room for.
+      const l = Math.max(1 / Fps, Math.min(leadLength, s.start));
+      lead.length = r3(l);
+      lead.start = r3(Math.max(0, s.start - l));
+    };
+    if (lead && s.start < 1 / Fps) {
+      if (drag.part === "left") s.length = r3(lengthOf(s) - (1 / Fps - s.start));
+      s.start = r3(1 / Fps);
+      if (follower && drag.part !== "left") follower.start = r3(endOf(s));
+    }
+    placeLead();
     const overlaps = (x: Block) => others.some((b) => b.s.start < endOf(x) - 1e-6 && endOf(b.s) > x.start + 1e-6);
-    const clash = overlaps(s) || (!!follower && overlaps(follower));
+    const clash = overlaps(s) || (!!follower && overlaps(follower)) || (!!lead && overlaps(lead));
     if (clash) {
       Object.assign(s, clone(prevOk.get(drag.index) ?? o));
       if (follower) follower.start = r3(endOf(s));
+      placeLead();
     } else prevOk.set(drag.index, clone(s));
     host.setSteps(clone(drag.list));
     draw();
@@ -2886,6 +3030,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     };
     if (ctrl && e.key.toLowerCase() === "z") return run(e.shiftKey ? redoStep : undoStep);
     if (ctrl && e.key.toLowerCase() === "y") return run(redoStep);
+    if (!ctrl && !e.altKey && !e.shiftKey && !e.repeat && e.key.toLowerCase() === "h") return run(() => fold(!folded));
     // With the tracks hidden, no key changes a block that cannot be seen; the grabbed bone's two still work.
     if (folded && !(grabbedBone && /^[we]$/i.test(e.key))) return false;
     if (ctrl && e.key.toLowerCase() === "c") return run(copy);
@@ -2916,12 +3061,16 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const drives = (s: Block, bone: string) =>
     s.step === "move" && !("camera" in s.on) && ("ik" in s.on ? s.on.ik === bone : "bones" in s.on ? s.on.bones.includes(bone) : (profile?.groups[s.on.group] ?? []).includes(bone));
   const covers = (s: Block, t: number) => t >= s.start - 1e-6 && t <= endOf(s) + 1e-6;
-  const findMove = (list: EditStep[], bone: string, t: number): number => {
+  const findMove = (list: EditStep[], bone: string, t: number, forGrab = false): number => {
+    // A hand's or a foot's own drag keys its arm's or leg's end, which only a move by IK holds; and a drag says where the
+    // bone is, not a change on top, so a move set to Add is left alone.
+    const chain = !!profile?.chains[bone];
+    const takes = (s: Block) => drives(s, bone) && covers(s, t) && !(s.step === "move" && s.mode === "add") && (!forGrab || !chain || (s.step === "move" && "ik" in s.on));
     const chosen = sel ? list[sel.index] : undefined;
-    if (chosen && isBlock(chosen) && chosen.step === "move" && drives(chosen, bone) && covers(chosen, t)) return sel!.index;
+    if (chosen && isBlock(chosen) && takes(chosen)) return sel!.index;
     const lanes = lanesOf(list).map((l) => l.track);
     const hit = blocksOf(list)
-      .filter((b) => drives(b.s, bone) && covers(b.s, t))
+      .filter((b) => takes(b.s))
       .sort((a, b) => lanes.indexOf(a.s.track) - lanes.indexOf(b.s.track))[0];
     return hit ? hit.index : -1;
   };
@@ -3039,15 +3188,26 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       showBar();
       showStatus();
     },
-    grabStart: () => {
+    grabStart: (exact = false) => {
       if (!grabbedBone) return;
       const before = clone(display());
       const list = clone(before);
       const t = snapFrame(host.now());
-      let index = findMove(list, grabbedBone, t);
-      if (index < 0) index = newMove(list, grabbedBone, t);
+      let index = findMove(list, grabbedBone, t, true);
+      // Under a clip that moves the same arm or leg, its key would not show: a new one goes above, unless the modder
+      // selected this one to drag.
+      if (index >= 0 && (exact || sel?.index !== index) && (list[index] as Block).track < coverOf(list, t, t + 1 / Fps, grabbedBone)) index = -1;
+      if (index < 0) {
+        index = newMove(list, grabbedBone, t);
+        // A position given in numbers is a spot in the room: the hand stays on it when the hips are moved closer after.
+        if (exact && profile?.chains[grabbedBone]) (list[index] as Extract<Block, { step: "move" }>).space = "scene";
+      }
       sel = { index };
       grabTarget = { index, list, before };
+    },
+    staysPut: () => {
+      const s = sel ? display()[sel.index] : undefined;
+      return !!s && "space" in s && s.space === "scene";
     },
     grabMove: (value) => {
       if (!grabTarget || !grabbedBone) return;
@@ -3064,9 +3224,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         if (Array.isArray(m.ease)) m.ease.splice(k, 0, "smooth");
       }
       const key = m.keys[k];
+      const v = m.space === "scene" ? value.scene ?? {} : value;
       const put = (into: { place?: MoveKey["place"]; turn?: MoveKey["turn"] }) => {
-        if (value.place) into.place = r4(value.place);
-        if (value.turn) into.turn = r4(value.turn);
+        if (v.place) into.place = r4(v.place);
+        if (v.turn) into.turn = r4(v.turn);
       };
       if (grabbedBone === main) put(key);
       else {
@@ -3089,6 +3250,25 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       redraw();
       showStatus();
     },
+    holdHere: (value) => {
+      const bone = grabbedBone;
+      if (!bone || !canMove(bone)) return;
+      const chain = !!profile?.chains[bone];
+      const v = chain ? value.scene : value;
+      if (!v?.place || !v.turn) return;
+      const list = working();
+      const t = r3(Math.max(0, snapFrame(host.now())));
+      // A second, with half a second of blend after it, cut to what is left of the animation.
+      const room = clipEnd(list) - t;
+      if (room < 4 / Fps) return host.say("The animation ends here: move the time marker earlier, then Hold Here");
+      const blend = r3(Math.min(0.5, room / 3));
+      const length = r3(Math.min(1, room - blend));
+      const track = freeTrack(list, t, t + length + blend, undefined, coverOf(list, t, t + length + blend, bone));
+      list.push({ step: "blend", track, start: r3(t + length), length: blend, ease: "smooth" });
+      addAt(list, { step: "move", track, start: t, length, on: chain ? { ik: bone } : { bones: [bone] }, ...(chain ? { space: "scene" as const } : {}), keys: [{ at: 0, place: r4(v.place), turn: r4(v.turn) }] });
+      commit(list);
+      host.say(`${bone} stays here from ${s2(t)} to ${s2(t + length)}: drag the right edge of its clip on ${trackName(track)} to hold it longer`, true);
+    },
     key,
     props: () => propMarks(display()).map((m) => m.s),
     viewStep: () => viewStepOf(display()),
@@ -3101,6 +3281,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       // On the clip's last frame, or the frame a frozen clip holds, the block that ends there still plays: the key is its.
       const stop = Math.min(clipEnd(list), loopOf(list)?.e ?? Infinity);
       if (index === undefined && now >= stop - 0.5 / Fps) index = on.find((b) => endOf(b.s) >= now - 0.5 / Fps)?.index;
+      const grown = index === undefined;
+      if (index === undefined) index = growLook(list, track, now);
+      const fresh = index === undefined;
       if (index === undefined) {
         list.push({ step: "move", track, start: now, length: cameraRoom(list, track, now), on: { camera: true }, keys: [] });
         index = list.length - 1;
@@ -3113,7 +3296,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const place = { right: r2(look.right), up: r2(look.up), forward: r2(look.forward) };
       const key = { at, turn, ...(place.right || place.up || place.forward ? { place } : {}) };
       m.keys = [...m.keys.filter((k) => Math.abs(k.at - at) >= 1 / Fps - 1e-6), key].sort((a, b) => a.at - b.at);
-      sel = { index, key: m.keys.indexOf(key) };
+      if (fresh) easeIn(list, m);
+      // Only a clip made or grown by this key: an ease the modder took off a clip stays off.
+      if (fresh || (grown && !easedOut(list, m))) easeOut(list, m, fresh);
+      sel = { index: list.indexOf(m), key: m.keys.indexOf(key) };
       selLane = track;
       commit(list);
       const moved = place.forward ? `, ${Math.abs(place.forward).toFixed(2)} m ${place.forward > 0 ? "closer" : "back"}` : "";

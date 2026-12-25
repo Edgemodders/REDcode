@@ -99,6 +99,12 @@ export type TimelineStep =
       on: MoveOn;
       keys: MoveKey[];
       ease?: Transition | Transition[];
+      /**
+       * "scene": a hand's or a foot's places and turns are kept in the animation's own space (from the floor where its
+       * person starts), not in the shoulder's or the root's, so the hand stays on one spot while the body moves under it
+       * (Hold Here, the owner, 2026-12-24). Only on an arm or a leg by IK.
+       */
+      space?: "scene";
       mode?: "replace" | "add";
       weight?: number;
       /** A camera move (on `{ camera: true }`): it follows the head by this amount (0 to 1), averaged over smooth seconds (camera.ts). */
@@ -299,6 +305,64 @@ interface Store {
 }
 
 /**
+ * A hand or foot kept in the animation's own space (space "scene") stays on its spot when a track above moves the body
+ * under it, such as the hips moved closer after the hand was put on a button. Worked out on its own track, that clip
+ * would carry it along. So its run of moves and blends is worked out above every track over it that leaves the same
+ * arm or leg alone in that time; one that moves it too still wins, as an upper track does.
+ */
+function liftHeld(blocks: Block[], profile: RigProfile): void {
+  const all = "all" as const;
+  /** The bones a block sets: "all" for a whole animation, null for a blend, whose neighbours say. */
+  const sets = (b: Block): Set<string> | typeof all | null => {
+    if (b.step === "blend") return null;
+    if (b.step === "anim") return b.bones?.length ? new Set(b.bones) : b.group ? new Set(profile.groups[b.group] ?? []) : all;
+    const on = b.on as Partial<{ ik: string; bones: string[]; group: string }>;
+    const names = new Set(on.ik ? profile.chains[on.ik]?.bones ?? [] : on.bones ?? profile.groups[on.group ?? ""] ?? []);
+    for (const k of b.keys) for (const n of Object.keys(k.bones ?? {})) names.add(n);
+    return names;
+  };
+  /** The unbroken run of moves and blends a block is in, on its own track. */
+  const runOf = (b: Block, list: Block[]): Block[] => {
+    let i = list.indexOf(b);
+    let j = i;
+    while (i > 0 && list[i - 1].step !== "anim" && list[i - 1].e === list[i].s) i--;
+    while (j < list.length - 1 && list[j + 1].step !== "anim" && list[j].e === list[j + 1].s) j++;
+    return list.slice(i, j + 1);
+  };
+  const given = new Map<number, Block[]>();
+  for (const b of blocks) given.set(b.track, [...(given.get(b.track) ?? []), b]);
+  for (const list of given.values()) list.sort((a, b) => a.s - b.s);
+  const above = [...given.keys()].sort((a, b) => a - b);
+  const moved = new Map<Block, number>();
+  for (const [track, list] of given) {
+    for (const held of list) {
+      if (held.step !== "move" || held.space !== "scene" || moved.has(held)) continue;
+      const run = runOf(held, list);
+      const limb = new Set(run.flatMap((b) => [...((sets(b) as Set<string> | null) ?? [])]));
+      const from = run[0].s;
+      const to = run[run.length - 1].e;
+      const wins = (b: Block): boolean => {
+        const on = sets(b);
+        if (on === all) return true;
+        if (on) return [...on].some((n) => limb.has(n));
+        // A blend eases what it touches; on its own it smooths what is under it, this run's own edges too.
+        const near = runOf(b, given.get(b.track)!).filter((x) => x.step !== "blend");
+        return !near.length || near.some(wins);
+      };
+      let top: number | undefined;
+      for (const t of above) {
+        if (t <= track) continue;
+        const over = given.get(t)!.filter((b) => b.s < to && b.e > from);
+        if (over.some(wins)) break;
+        if (over.length) top = t;
+      }
+      if (top !== undefined) for (const b of run) moved.set(b, top + 0.5 + (run[0].id + 1) / (4 * (blocks.length + 2) * 1000));
+    }
+  }
+  for (const [b, t] of moved) b.track = t;
+}
+
+/**
  * Works out the timeline's steps into frames: every block on its track from the bottom up, at the base clip's frame
  * rate. Steps other than the timeline's are ignored here (applyEdits runs them after).
  */
@@ -338,12 +402,16 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
   const seconds = end ? end.at : blocks.length ? Math.max(...blocks.map((b) => b.start + b.length!)) : (base.count - 1) / fps;
   const count = Math.max(1, frameOf(seconds) + 1);
   const last = count - 1;
-  const tracks = [...new Set(blocks.map((b) => b.track))].sort((a, b) => a - b);
-  const byTrack = tracks.map((t) => blocks.filter((b) => b.track === t).sort((a, b) => a.s - b.s));
-  byTrack.forEach((list, k) => {
+  const onTrack = (t: number) => blocks.filter((b) => b.track === t).sort((a, b) => a.s - b.s);
+  for (const t of new Set(blocks.map((b) => b.track))) {
+    const list = onTrack(t);
     for (let j = 1; j < list.length; j++)
-      if (list[j].s < list[j - 1].e) throw new Error(`Track ${tracks[k]}: the ${list[j - 1].step} at ${list[j - 1].start} s and the ${list[j].step} at ${list[j].start} s overlap`);
-  });
+      if (list[j].s < list[j - 1].e) throw new Error(`Track ${t}: the ${list[j - 1].step} at ${list[j - 1].start} s and the ${list[j].step} at ${list[j].start} s overlap`);
+  }
+  liftHeld(blocks, profile);
+  const tracks = [...new Set(blocks.map((b) => b.track))].sort((a, b) => a - b);
+  const byTrack = tracks.map(onTrack);
+
   const covers = (b: Block, i: number) => i >= b.s && (i < b.e || (i === b.e && i === last));
   const blockAt = (k: number, i: number) => byTrack[k].find((b) => covers(b, i));
 
@@ -411,6 +479,8 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
     const anchor = chain.space === "root" ? profile.root : sk.parent.get(chain.bones[0]) ?? profile.root;
     return { r: world.r.get(anchor) ?? [0, 0, 0, 1], p: world.p.get(anchor) ?? [0, 0, 0] };
   };
+  /** The animation's own space, for a move with space "scene". */
+  const Still: { r: V; p: V } = { r: [0, 0, 0, 1], p: [0, 0, 0] };
   const toLocal = (fr: { r: V; p: V }, p: V) => qrot(qconj(fr.r), sub(p, fr.p));
   const toWorld = (fr: { r: V; p: V }, p: V) => add(fr.p, qrot(fr.r, p));
   /** A change about the character's axes as a quaternion in a frame whose world rotation is `fr`. */
@@ -471,7 +541,7 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       const ik = !!chain && bone === main;
       // The property's frame and its value in a pose: at the start, and beneath the move.
       const frameIn = (w: typeof world): { r: V; p: V } => {
-        if (ik) return frameFor(chain!, w);
+        if (ik) return b.space === "scene" ? Still : frameFor(chain!, w);
         const par = sk.parent.get(bone);
         return { r: par ? w.r.get(par)! : [0, 0, 0, 1], p: par ? w.p.get(par)! : [0, 0, 0] };
       };
@@ -548,7 +618,9 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       const turn = m.tracks.find((t) => t.ik && t.kind === "turn");
       if (place || turn) {
         const w = worldAt(frames, sk, 0);
-        const fr = frameFor(m.chain, w);
+        // The way the elbow or knee points goes with the body, on a hold too.
+        const body = frameFor(m.chain, w);
+        const fr = b.space === "scene" ? Still : body;
         const end = m.main;
         let endRot: V | undefined;
         if (turn) {
@@ -558,7 +630,7 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
         if (place) {
           const v = sampleTrack(place, f);
           const target = add_ ? add(w.p.get(end)!, qrot(fr.r, v)) : toWorld(fr, v);
-          solveTwoBone(frames, sk, m.chain.bones, 0, target, endRot, m.pole ? qrot(fr.r, m.pole) : undefined);
+          solveTwoBone(frames, sk, m.chain.bones, 0, target, endRot, m.pole ? qrot(body.r, m.pole) : undefined);
         } else if (endRot) setWorldRot(frames, sk, w, end, 0, endRot);
       }
     }
@@ -625,7 +697,8 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
 
   /**
    * A blend's two offsets from the motion below it: at its start, what showed just before it (the block it touches,
-   * else nothing); at its end, what shows through there with the blend left out (the block after it, on any track).
+   * else nothing); at its end, what shows through there with the blend left out (the block after it, on any track, but
+   * not a track above that plays on through the whole blend).
    */
   function startBlend(st: Store, b: Block, k: number, start: Pose, transparent: Set<number>): { from: Pose; to: Pose } {
     const e = Math.min(b.e, last);
@@ -639,7 +712,19 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       moves: new Map([...st.moves].filter(([id]) => blocks.find((x) => x.id === id)!.s < b.s)),
       blends: new Map([...st.blends].filter(([id]) => blocks.find((x) => x.id === id)!.s < b.s)),
     };
-    run(fork, b.s, e, new Set([...transparent, b.id]));
+    // A track above that plays on from before this blend to its end is not what the blend goes into: it shows over the
+    // blend by itself. Counted here, the blend took the other arm's pose with it and let it go in one frame at its end.
+    const past = tracks.flatMap((_, j) => {
+      if (j <= k || b.s === 0) return [];
+      const ids = new Set<number>();
+      for (let i = b.s - 1; i <= e; i++) {
+        const over = blockAt(j, i);
+        if (!over) return [];
+        ids.add(over.id);
+      }
+      return [...ids];
+    });
+    run(fork, b.s, e, new Set([...transparent, b.id, ...past]));
     // The earlier pose against the motion below just before the blend, so a blend over continuous motion starts with
     // nothing added. Where a lower track changes blocks at the blend's first frame (two animation blocks back to back,
     // the phone scene's PS1), the motion below is cut there: against its first frame after the cut, so the blend

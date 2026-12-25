@@ -625,7 +625,7 @@
         useInTimeline: (clip) => request("animsUseInTimeline", { clip }),
         timelineHere: () => vscode.postMessage({ type: "timelineHere" }),
         // TL10: copy and paste across clips, the copy kept by the host for every animation tab.
-        clipboard: { put: (copy) => request("animsCopy", { animCopy: copy }), get: () => request("animsPaste") },
+        clipboard: { put: (copy) => request("animsCopy", { animCopy: copy }), get: () => request("animsPaste"), place: () => request("animsPaste", { what: "place" }) },
         // The game clip search (the clip index, built once on the modder's word) and a found clip in its own tab.
         clipSearch: (query) => request("clipSearch", { query, rig: payload.rig }),
         buildClipIndex: () => request("clipIndexBuild", {}, false),

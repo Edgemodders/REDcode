@@ -523,6 +523,22 @@ For kicks and other whole-body moves that drop V's head, the view pulls back int
 
 **Not yet:** a mod's script that plays `actionCamera` (S1 had its camera fixed in its file; the next test reads the record), the check for a wall behind V, and a camera that follows V when the clip moves V far. On a clip not on V's skeleton there are no eyes to glide from, so the view holds the first key before it and the last after it.
 
+## Positions, Hold Here and Auto Key, as built (2026-12-24)
+
+Asked by the owner for pairs and fights: a bone's position copied and pasted, to press one button from several animations, or to land a strike on the other person.
+
+| Part | What |
+|---|---|
+| The numbers | Metres from the spot on the floor where the open animation's person starts: X to the right, Y up, Z behind, as the red, green and blue arrows point. The spot stays where it is when the person walks |
+| Copy Position | From any bone, the other person of a pair included. It keeps its own place beside the clipboard, so a copied clip or pose is still there to paste |
+| Paste Position | On a hand, a foot, the hips or another bone that can move, at the time marker, as one Undo. Between the tabs of a pair it is turned into the other person's numbers, so it lands on the same spot; anywhere else the numbers are used as they are |
+| Hold Here | A hand or foot stays on its spot for a second, with a blend after it. On the timeline: `Hold RightHand` |
+| The data | `space: "scene"` on a move by IK, for a hold and for a pasted hand or foot. It is worked out after a track above that moves only the body, so bringing the hips closer leaves the hand on its spot. A track above that moves the same arm or leg still wins |
+| Auto Key | In Eyes: letting go of a drag, or the wheel at rest, keys the look. Kept for the next time |
+| Eases | A new Look or Follow Head clip gets half a second in and out. One the modder deletes stays off |
+
+Next, planned with the owner: two or four views at once, a Cameras tab, and a **Timeline Only** button.
+
 ## Decisions
 
 | # | Question | Agreed |

@@ -328,6 +328,92 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(set?.glideIn === 0 && set.glideOut === 0.5, "glides set on the step are kept, 0 included");
 }
 
+// 14c. Hold Here: a hand kept on a spot of the animation's own space while the body moves under it.
+{
+  const at = 1;
+  const { position, rotation: turn } = world(base, "RightHand", at);
+  // The arm bent: hanging almost straight, it cannot follow the hips up.
+  const spot = [position[0], position[1] + 0.15, position[2]];
+  const handPath = (frames) => core.worldPath(frames, "RightHand").slice(at * fps, 2.5 * fps).map((p) => p.position);
+  const hold = { step: "move", track: 1, start: at, length: 1.5, on: { ik: "RightHand" }, space: "scene", keys: [{ at: 0, place: spot, turn }] };
+  const r = run([baseBlock, hold]).frames;
+  const off = Math.max(...handPath(r).map((p) => dist(p, spot)));
+  const free = Math.max(...handPath(base).map((p) => dist(p, spot)));
+  check(free > 0.02 && off < 0.001, `a held hand stays on its spot (${(off * 1000).toFixed(2)} mm off at most; without the hold it drifts ${(free * 100).toFixed(1)} cm)`);
+  const { space, ...shoulder } = hold;
+  const s = run([baseBlock, { ...shoulder, keys: [{ at: 0, place: [0.1, -0.3, 0.1] }] }]).frames;
+  const drift = Math.max(...handPath(s).map((p, _, all) => dist(p, all[0])));
+  check(space === "scene" && drift > 0.02, `without "scene" a key still goes with the shoulder (${(drift * 100).toFixed(1)} cm)`);
+  // The body moved by a clip on a track above, made after the hold: it does not carry the hand along.
+  const hipsAt = world(base, "Hips", at).position;
+  const hips = (track, bones = ["Hips"], more = {}) => ({ step: "move", track, start: at + 0.3, length: 0.8, on: { bones }, keys: [{ at: 0.4, place: { up: -0.1, forward: 0.05 } }], ...more });
+  const after = (track) => ({ step: "blend", track, start: at + 1.1, length: 0.3, ease: "smooth" });
+  const holdBlend = { step: "blend", track: 1, start: at + 1.5, length: 0.5, ease: "smooth" };
+  const over = run([baseBlock, hold, holdBlend, hips(2), after(2)]);
+  const offOver = Math.max(...handPath(over.frames).map((p) => dist(p, spot)));
+  const sunk = Math.max(...core.worldPath(over.frames, "Hips").slice(at * fps, 2.5 * fps).map((p) => dist(p.position, hipsAt)));
+  check(sunk > 0.08 && offOver < 0.001 && over.jumps.every((j) => j === at), `hips moved ${(sunk * 100).toFixed(0)} cm on a track above leave the held hand on its spot (${(offOver * 1000).toFixed(2)} mm off, no jump but the check's own at ${at} s)`);
+  const under = run([baseBlock, hips(1), after(1), { ...hold, track: 2 }, { ...holdBlend, track: 2 }]).frames;
+  const names = [...over.frames.rot.keys()];
+  const apart = Math.max(...names.flatMap((n) => over.frames.rot.get(n).map((q, i) => core.angleBetween ? core.angleBetween(q, under.rot.get(n)[i]) : dist(q, under.rot.get(n)[i]))));
+  check(apart < 0.01, `the same as with the hold on the track above (${apart.toFixed(4)} apart at most)`);
+  // A clip above that moves the same arm still wins, and one under another arm's hold leaves both on their spots.
+  const other = { step: "move", track: 2, start: at + 0.3, length: 0.8, on: { ik: "RightHand" }, space: "scene", keys: [{ at: 0, place: [spot[0], spot[1] + 0.1, spot[2]] }] };
+  const won = run([baseBlock, hold, other]).frames;
+  const mid = core.worldPath(won, "RightHand")[Math.round((at + 0.7) * fps)].position;
+  check(Math.abs(mid[1] - spot[1] - 0.1) < 0.001, "a clip above that moves the same arm still wins over the hold");
+  const left = world(base, "LeftHand", at);
+  const leftSpot = [left.position[0], left.position[1] + 0.15, left.position[2]];
+  const both = run([baseBlock, hold, { ...hold, track: 2, on: { ik: "LeftHand" }, keys: [{ at: 0, place: leftSpot, turn: left.rotation }] }, hips(3)]).frames;
+  const offLeft = Math.max(...core.worldPath(both, "LeftHand").slice(at * fps, 2.5 * fps).map((p) => dist(p.position, leftSpot)));
+  const offRight = Math.max(...handPath(both).map((p) => dist(p, spot)));
+  check(offLeft < 0.001 && offRight < 0.001, `both hands held under one hips clip stay (${(offLeft * 1000).toFixed(2)} and ${(offRight * 1000).toFixed(2)} mm off)`);
+  let said = "";
+  try {
+    run([baseBlock, hold, { ...hold, start: at + 0.5 }, hips(2)]);
+  } catch (e) {
+    said = e.message;
+  }
+  check(/Track 1/.test(said), "two holds over each other on one track are still refused by the track's own number");
+  const far = run([baseBlock, { ...hold, keys: [{ at: 0, place: [spot[0] - 3, spot[1], spot[2]] }] }]).frames;
+  check([...far.rot.values()].flat(2).every(Number.isFinite), "a spot out of reach stretches the arm toward it, with no broken numbers");
+}
+
+// 14c2. One arm blending out while the other's clip above plays on: the other arm does not jump at the blend's end.
+{
+  const right = [
+    { step: "move", track: 1, start: 0, length: 1, on: { bones: ["RightArm"] }, keys: [{ at: 0.5, turn: { pitch: 40 } }] },
+    { step: "blend", track: 1, start: 1, length: 0.5, ease: "smooth" },
+  ];
+  const left = (length) => [
+    { step: "move", track: 2, start: 0.4, length, on: { ik: "LeftHand" }, keys: [{ at: 0.4, place: { up: 0.2 } }] },
+    { step: "blend", track: 2, start: 0.4 + length, length: 0.5, ease: "smooth" },
+  ];
+  const steps = (frames, bone) => core.worldPath(frames, bone).map((p, i, all) => (i ? dist(p.position, all[i - 1].position) : 0));
+  const alone = run([baseBlock, ...left(0.8)]);
+  const both = run([baseBlock, ...right, ...left(0.8)]);
+  const worst = Math.max(...steps(both.frames, "LeftHand"));
+  const usual = Math.max(...steps(alone.frames, "LeftHand"));
+  check(!both.jumps.length && worst < usual * 1.05, `the left hand keeps its own path while the right arm blends out (${(worst * 100).toFixed(1)} cm in a frame at most, ${(usual * 100).toFixed(1)} alone)`);
+  // Into a clip that starts on the track above where the blend ends, the blend still eases.
+  const next = { step: "move", track: 2, start: 1.5, length: 0.8, on: { bones: ["RightArm"] }, keys: [{ at: 0, turn: { pitch: 60 } }] };
+  check(!run([baseBlock, ...right, next]).jumps.some((j) => Math.abs(j - 1.5) < 1e-6), "a blend still eases into the clip that starts at its end on the track above");
+}
+
+// 14d. The look the Camera track shows, its eases worked in (Auto Key and Key View start from it).
+{
+  const steps = [
+    { step: "track", track: 5, camera: true },
+    { step: "blend", track: 5, start: 0.5, length: 0.5, ease: "linear" },
+    { step: "move", track: 5, start: 1, length: 1, on: { camera: true }, keys: [{ at: 0, turn: { yaw: 40 } }] },
+    { step: "blend", track: 5, start: 2, length: 0.5, ease: "linear" },
+  ];
+  const plan = core.cameraPlan(steps);
+  const yaw = (t) => core.cameraLookShown(plan, t).yaw;
+  check(yaw(0.4) === 0 && Math.abs(yaw(0.75) - 20) < 0.01 && yaw(1) === 40 && yaw(1.9) === 40, "a look eases in before its clip and holds in it");
+  check(Math.abs(yaw(2.25) - 20) < 0.01 && yaw(2.6) === 0, "and eases out after it");
+}
+
 // 15. The timeline runs in a page: its bundle for the browser needs nothing from Node.
 {
   const here = path.dirname(fileURLToPath(import.meta.url));
