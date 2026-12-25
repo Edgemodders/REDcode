@@ -47,6 +47,8 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 - A file that is already open comes forward where it is. Opening it from another place, or from another EDGE tool, could open a second tab of it in another pane.
 - A model's 3D view is made again when an older copy of its file is put in its place, such as one from a backup.
+- The size in a file's header follows a save, **Apply** and **Undo**.
+- The tabs beside a 3D view go on a second row when they do not fit; the last one was cut off.
 - One arm no longer snaps when another arm's clip blends out while its own is still playing. An animation already applied gets this the next time you press **Apply** on it.
 - A pose, a drag or a pasted clip goes above the clip that covers that arm or leg, where it shows, and never on the Camera track.
 - **Key View** on a Look that is still easing in or out starts from the look you see.

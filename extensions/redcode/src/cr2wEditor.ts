@@ -269,7 +269,10 @@ export class Cr2wDocument implements vscode.CustomDocument {
       const result = await bridge.saveDocument(this.doc, outFile);
       this.logChannel.appendLine(`cr2w.save ${this.doc} -> ${result.file} (${result.bytes.toLocaleString()} bytes)`);
       this.log = [];
-      if (!outFile) this.diskStamp = this.stampNow();
+      if (!outFile) {
+        this.diskStamp = this.stampNow();
+        if (this.info) this.info = { ...this.info, bytes: result.bytes };
+      }
       this.reloaded.fire("save");
     });
   }
@@ -1096,7 +1099,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     }
     this.pages.get(document)!.add(webview);
 
-    const reload = document.onDidReload((reason) => post({ type: "reload", reason }));
+    const reload = document.onDidReload((reason) => post({ type: "reload", reason, bytes: document.info?.bytes }));
     // A .mesh on disk opened by openModel with part actions (#57): the 3D view follows the tool's list.
     const partFile = document.gamePath || document.uri.scheme !== "file" ? undefined : document.uri.fsPath;
     const partWatch = partFile && this.partActions ? this.partActions.watch(partFile, (actions) => post({ type: "partActions", actions })) : undefined;

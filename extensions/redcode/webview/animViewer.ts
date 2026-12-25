@@ -1242,6 +1242,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
   };
   const viewPick = el("select", "animview") as HTMLSelectElement;
+  /** Set by the timeline's buttons that go with a view: called whenever the main view changes, its list, Swap or code. */
+  let viewChanged = () => {};
   viewPick.title =
     "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Action: the Action Camera, one of your own, keyed on the timeline's Action Camera lane (Key Camera in Orbit), gliding out of V's eyes and back as the game will show it; Apply keeps it in the animation's record for the game";
   const addViewOption = (value: string, label: string) => {
@@ -1295,6 +1297,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     fovBox.hidden = eyeFrame.hidden = to !== "eyes";
     keyShotButton.hidden = !timeline || to !== "orbit";
     timeline?.showShotLane(to === "shot");
+    viewChanged();
     if (to === "shot" && !timeline?.shotKeys().length) source.say?.("No Action Camera keys yet: in Orbit, place the view, then Key Camera at each moment", true);
   };
   viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes" | "shot"));
@@ -2216,7 +2219,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       };
       const showViewButtons = () => (keyViewButton.hidden = autoButton.hidden = view !== "eyes");
       timeline.onDraw(showViewButtons);
-      viewPick.addEventListener("change", showViewButtons);
+      viewChanged = showViewButtons;
       showViewButtons();
       bar.append(keyViewButton, autoButton);
       /** The look and place as a drag leaves them, said on the line under the view. */

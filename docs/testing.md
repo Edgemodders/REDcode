@@ -1702,6 +1702,10 @@ By hand (RC56). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 
 Results: MV-1 and MV-2 passed, the owner, 2026-12-24 (the views play smoothly together).
 
+2026-12-24, by EDGEweb's script on fd9f324, in EDGEkit 1.143.4 with scratch projects, no game: **MV-4, MV-5, MV-7, MV-8 and MV-10 as expected.** MV-6 not: after **Swap** to Eyes, **Key View** and **Auto Key** came only when the time moved, and stayed after the swap back. MV-3's Look is the owner's; MV-9 not run.
+
+**MV-6 fixed the same day**, by script in a test copy of VS Code (PairGame's stand_v): Swap to Eyes shows both buttons at once, Swap back hides them at once, and the main view's own list does as before. Also from the run: the side panel's tabs go on a second row when they do not fit (**Bones** was cut off), and the size in the header follows a save, Apply and Undo.
+
 MV-9 and MV-10 are the side panel's drawer, built the same day at the owner's word. Checked in Chrome on harness pages: the arrow, P (not in a text box, not with Ctrl), a drag to the edge and back, a click on the strip and on a name; the width kept; hidden still after a reload, with four views too; in the mesh view a tool's own tab that comes while the drawer is closed is named on the strip, and that view's 28 selection checks and its tab checks pass. The sector view has the same drawer, not opened yet.
 
 ## Animation Timeline TL2 to TL4
@@ -4246,9 +4250,9 @@ For [the pair mode](design/pair-mode.html#pm1-as-built-2026-12-18): a second per
 |---|---|---|
 | PM-1 | In REDcode's Project view open source\archive\pairprobe\anims\handshake_v\handshake_v.anims. Click the **Pair** tab on the right, then **Add a Person**, and pick handshake_man at the bottom of the list | A second, sand-colored man faces V a metre away. The Pair tab lists both, handshake_v leading. His track shows under V's on the timeline |
 | PM-2 | In the Pair tab type 1.00 in Ahead and 0.20 in Side, then press Play under the view | Both move on one clock. Around 2.5 s their right palms are level along the line between them, V's about 10 cm higher (the clips were made apart; Hold Together in PM3 joins them). **Look:** Are the palms one above the other, about a hand's width apart in height and no more? |
-| PM-3 | Press **Move** and drag the green square at the man's feet; press **Turn** and drag the green ring; press **Undo** twice | He follows the drags over the floor and turns on the spot, the numbers changing with him; after the two Undos they say 0.93, 0.28, 0, 180 again |
+| PM-3 | Press **Move** and drag the green square at the man's feet; press **Turn** and drag the green ring; press **Undo** twice | He follows the drags over the floor and turns on the spot, the numbers changing with him; after the two Undos they say what they said before (1 and 0.2 in PairProbe as it is now) |
 | PM-4 | Pause at about 2.5 s. On the timeline click the name handshake_man | His clip opens in its own tab at the same moment, seen from the same spot: the same picture, now with him grey and V sand-colored |
-| PM-5 | In handshake_man's tab, on the timeline, pick Move in Add…, on the right hand, and turn the hand clearly. Do not press Apply. Wait a second and go back to handshake_v's tab | His hand is turned here too, and the Pair tab says he has changes not applied yet |
+| PM-5 | In handshake_man's tab, on the timeline, pick **Move a Bone** in the **Add** dropdown, on the right hand, and turn the hand clearly. Do not press Apply. Wait a second and go back to handshake_v's tab | His hand is turned here too, and the Pair tab says he has changes not applied yet |
 | PM-6 | Close both tabs, run **Developer: Reload Window**, and open handshake_v.anims again | Both are there, in the same place |
 | PM-7 | In the Pair tab press **Swap Lead**, then press it again | The man is listed first as leading, and nobody moves in the view; then V leads again |
 | PM-8 | Press **Take Apart** and confirm. Then **Add a Person**, pick **Woman (average)** and keep the name it offers | V is alone; then a woman stands still facing V, and the project has a new clip handshake_v_partner, 5 s long |
@@ -4258,6 +4262,7 @@ For [the pair mode](design/pair-mode.html#pm1-as-built-2026-12-18): a second per
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **PM-1 to PM-8 as expected**, PM-2's Look the owner's. PM-4: the second tab's picture is larger, as its 3D view is taller there (the toolbar fits on one line); the camera is the same: everyone is 1.106 times larger, the two views' heights are 312 and 345 pixels. PM-6: the line "changes not applied yet" stays after a reload, as the changes do |
 | 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **PM-2's Look is not met** in that picture: "One hand is above the other by what looks like 6-8 inches." Ahead and Side only move the man over the floor, so they cannot close a gap in height: the two clips were made apart, and their hands meet at different heights. Hold Together (PM3) is what joins them; not yet looked into whether the clips themselves should meet. Everything else in PM1 passed |
 | 2026-12-20, this session, measured (anim-core's `worldAt` and `placeMatrix`, cross-checked on the bodies and on REDbridge's read-back, all within 0.01 cm) | **The gap is in the clips, and the view draws them exactly.** From 2 to 3 s V's right wrist is 9.2 to 10.1 cm above the man's (1.334 m against 1.236 m at 2.5 s); the bodies are the same size. 0.93 and 0.28 came from P3's probe, fitted over the floor on the wrists (its note already said 7 to 10 cm in height), so the palms sat 7 cm apart along the line and the knuckles 19 cm apart, which is the owner's 6 to 8 inches. No Ahead or Side can close a gap in height. PM-2 now says 1.00 and 0.20 (the palms level along the line) and expects the 10 cm; the meeting is Hold Together's (PM3), which passed in the game |
+| 2026-12-24, by EDGEweb's script on fd9f324, in EDGEkit 1.143.4 with scratch projects, no game | **PM-1 to PM-8 as expected**; the texts of PM-3 and PM-5 were out of date, put right. PM-2's Look is the owner's |
 
 ## A list of pairs of our own (P6)
 
@@ -4328,7 +4333,7 @@ From EDGEfab, for its GM3 ([REDcode issue #57](https://github.com/Edgemodders/RE
 
 | Step | Do | Expected |
 |---|---|---|
-| PA-1 | Press Ctrl+Shift+P, run **Opens Test: Open a Model with Part Actions** and pick **The test crate** | A tab titled **Test crate** opens on a 3D view of a box with a thinner slab on top. The side list on the right reads `0 crate_body` and `1 crate_lid` |
+| PA-1 | Press Ctrl+Shift+P, run **Opens Test: Open a Model with Part Actions** and pick **The test crate** | A tab titled **Test crate** opens on a 3D view of a box with a thinner slab on top. The side list on the right reads `0 body` and `1 lid` (the start the names share is left out; the tooltip has the whole name) |
 | PA-2 | Right-click the top face of the slab on top (the lid), not its thin side, without moving the mouse while the button is down | A small menu opens at the cursor: `crate_lid` in yellow on top, then **Paint This Part** and **Say Where I Clicked**. The lid has a cyan box around it, and Paint This Part has the keyboard (a thin cyan ring). **Look:** Does the menu name the part you clicked, in REDcode's own look? |
 | PA-3 | Click **Say Where I Clicked** | The menu and the cyan box go. A message at the bottom right reads `Opens Test got openstest.where on crate_lid (submesh 1, LOD 1) at (x, 0.900, z) in the GLB's axes, Y up, in crate.glb`, x and z between -0.52 and 0.52. A click on the lid's thin side is a right pick too: its middle number is then between 0.800 and 0.900 |
 | PA-4 | Right-click the side of the big box (the body). Press the Down arrow key, then Enter | The menu is named `crate_body`. Down moves the ring to Say Where I Clicked; Enter picks it: the message names `openstest.where on crate_body (submesh 0, LOD 1)`, with its middle number between 0 and 0.8 |
@@ -4341,6 +4346,7 @@ From EDGEfab, for its GM3 ([REDcode issue #57](https://github.com/Edgemodders/RE
 | Run | Result |
 |---|---|
 | 2026-12-21, built (this commit), by script | Typecheck, build and unit checks pass; the GLB viewer page with the crate in Chrome as in PA-2 to PA-7. Not run in VS Code; PA-9 not run at all |
+| 2026-12-24, by EDGEweb's script on fd9f324, in EDGEkit 1.143.4 with scratch projects, no game | **PA-2 to PA-9 as expected**, PA-1 too but for the names in the list, which leave out what they share since #64 (the step says so now). PA-2's Look is the owner's |
 
 ## A tool's section and live materials in the 3D view (#62)
 

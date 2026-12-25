@@ -55,6 +55,10 @@
     } else if (m.type === "document") {
       onDocument(m);
     } else if (m.type === "reload") {
+      if (info && typeof m.bytes === "number") {
+        info.bytes = m.bytes;
+        showSize();
+      }
       reloadAll(m.reason);
       // The sector view's Properties tab shows values: after undo and redo it reads them again, and a script's
       // line about what it applied no longer holds.
@@ -227,12 +231,19 @@
     openNote = null;
   };
 
+  /** The open file is the game's own copy. */
+  let game = false;
+  const showSize = () => {
+    $("size").textContent = `${info.bytes.toLocaleString()} B` + (info.embeddedFiles ? `, ${info.embeddedFiles} embedded` : "") + (game ? "  ·  game copy, read-only" : "");
+  };
+
   async function onDocument(m) {
     info = m.info;
     columnWidths = m.columns && typeof m.columns === "object" ? { ...m.columns } : {};
     $("file").textContent = m.file;
     $("type").textContent = m.info.type;
-    $("size").textContent = `${m.info.bytes.toLocaleString()} B` + (m.info.embeddedFiles ? `, ${m.info.embeddedFiles} embedded` : "") + (m.game ? "  ·  game copy, read-only" : "");
+    game = !!m.game;
+    showSize();
     // A game file is read-only here; Add to Project makes the copy that can be edited (the owner, 2026-11-20).
     $("addToProject").hidden = sidebar || !m.game;
     document.title = m.file;
