@@ -1641,7 +1641,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const sector = meshGamePath();
             if (!sector) throw new Error("A sector is read by its game path: open the game's file, or a copy under the project's Archive folder");
             this.sectorGame?.opened();
-            return reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame });
+            return reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame });
           }
           case "sectorGame": {
             // Show in Game, and each pick sent along to EDGEbuilder (docs/design/sector-tools.md, L1).

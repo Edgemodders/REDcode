@@ -586,6 +586,8 @@
         // The selected list's actions for many things (docs/design/sector-selection.md).
         addMeshes: (meshes) => request("sectorAction", { action: "addMeshes", meshes }),
         copy: (text) => request("sectorAction", { action: "copy", text }),
+        sideWidth: payload.sideWidth,
+        onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }),
         // Sector scripts (docs/design/sector-scripts.md): the host's menu, and Stop.
         scripts: (entries, ids) => request("sectorScripts", { entries, ids }),
         // Sector layers L3: the picked panel's Links, a layer's thing in its own tab, a file a thing uses.

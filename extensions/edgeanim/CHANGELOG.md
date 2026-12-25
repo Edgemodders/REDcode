@@ -16,6 +16,10 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 - With the next REDcode, the animation editor calls the whole thing an **animation** and a piece on a track a **clip**, Ctrl+S applies what waits on the timeline, and the timeline's **Add** dropdown is in two groups.
 - The wiki's books open their page in a tab of the editor, not in your browser, and go to EDGEanim's own section: https://edgemodders.ai/wiki/edgeanim/
 
+**Fixed**
+
+- A filter left on an empty view, such as the Desk before its first animation, is named above the view.
+
 ## 0.1.1 (2026-12-21)
 
 A safety fix for animations carried between the Library, the Desk and a project, and Filter on every view. Needs REDcode 0.10.20 or later.

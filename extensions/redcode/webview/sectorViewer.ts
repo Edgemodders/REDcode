@@ -129,6 +129,9 @@ export interface SectorSource {
   addMeshes?(meshes: string[]): Promise<unknown>;
   /** The selected list's Copy: the text goes to the clipboard. */
   copy?(text: string): Promise<unknown>;
+  /** The side panel's width in pixels, kept for the window as the mesh and animation views keep it; none for the default. */
+  sideWidth?: number;
+  onSideWidth?(width: number | undefined): void;
   /** The light kept for the window (REDcode issue #31), and where a change goes to be kept. */
   light?: Partial<LightSettings>;
   onLight?: (settings: LightSettings) => void;
@@ -282,7 +285,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const side = el("div", "meshside sectorside");
   const body = el("div", "meshbody");
   body.append(stage, side);
-  sideSplitter(body, side, { view: "sector", name: "Selections" });
+  sideSplitter(body, side, { view: "sector", name: "Selections", width: source.sideWidth, onWidth: source.onSideWidth });
   container.append(bar, camBar, camHelp, body, info);
 
   const view: WorldView = createWorldView(canvas, {

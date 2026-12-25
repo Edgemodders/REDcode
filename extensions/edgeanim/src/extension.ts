@@ -62,9 +62,9 @@ class Filter {
     setContext(`${this.view}.filtered`, !!this.words);
     this.redraw();
   }
-  /** The view's header with this many showing of all; nothing when the view has nothing to filter, so its welcome shows. */
+  /** The view's header with this many showing of all: a filter is named even over an empty view, whose welcome shows under it. */
   message(shown: number, all: number): string | undefined {
-    return all ? viewMessage(this.words ? { filter: { words: this.words } } : {}, { empty: shown === 0 }) : undefined;
+    return viewMessage(this.words ? { filter: { words: this.words } } : {}, { empty: all > 0 && shown === 0 });
   }
 }
 

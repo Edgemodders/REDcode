@@ -50,6 +50,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A model's 3D view is made again when an older copy of its file is put in its place, such as one from a backup.
 - The size in a file's header follows a save, **Apply** and **Undo**.
 - The tabs beside a 3D view go on a second row when they do not fit; the last one was cut off.
+- A sector's 3D view keeps the width you gave the panel beside it, as the mesh and animation views do.
 - One arm no longer snaps when another arm's clip blends out while its own is still playing. An animation already applied gets this the next time you press **Apply** on it.
 - A pose, a drag or a pasted clip goes above the clip that covers that arm or leg, where it shows, and never on the Camera track.
 - **Key View** on a Look that is still easing in or out starts from the look you see.
