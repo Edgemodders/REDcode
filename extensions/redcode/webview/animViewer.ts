@@ -16,7 +16,7 @@ import { timelinePanel, type Block, type ClipSearch, type GrabValue, type Timeli
 import { animViews, type PaneState, type Views } from "./animViews";
 import { coveredFrom } from "./bonePick";
 import { boneUnder, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
-import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
+import { holdWeight, type HoldPoint, type PairHold } from "../../../packages/anim-core/src/pairHold";
 import type { PairPlace } from "../../../packages/anim-core/src/pairData";
 import { pairPanel, type PairPanel, type PairPerson, type PairSource } from "./animPair";
 import { createDeformer, type DeformGraph, type Deformer } from "./deformGraph";
@@ -1782,6 +1782,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         grabButton("Hold Here", `Hold Here: ${bone.name} stays where it is from the time marker for a second, while the body moves; drag its clip on the timeline to hold it longer`, false, () => {
           setPlaying(false);
           toFrame();
+          if (sayHeld(bone.name)) return;
           const v = grabValue(true);
           if (v) timeline?.holdHere(v);
         }),
@@ -1809,11 +1810,20 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   /** Where a bone was asked to go: once the timeline has worked the pose out, how far off it ended is said. */
   let asked: { bone: THREE.Bone; at: THREE.Vector3; did: string } | null = null;
+  /** The pair's hold that has this hand now (set with the Pair tab below), as words. */
+  let heldNow: (bone: string, turning: boolean) => string | null = () => null;
+  /** Says so when a hold of the Pair tab has this hand now: the hold comes after every clip, so a move would not show. */
+  const sayHeld = (bone: string, turning = false): boolean => {
+    const why = heldNow(bone, turning);
+    if (why) source.say?.(why);
+    return !!why;
+  };
   /** The grabbed bone to this spot at the time marker, as a drag of its handles would: keyed, one Undo. */
   const putBone = (at: THREE.Vector3, did: string) => {
     if (!grabbedBone || !timeline?.canMove(grabbedBone.name)) return;
     setPlaying(false);
     toFrame();
+    if (sayHeld(grabbedBone.name)) return showPlace();
     timeline.setGrabMode("move");
     timeline.grabStart(true);
     handleAt.position.copy(at);
@@ -2058,6 +2068,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   // The grabbed bone's handles (TL4): three.js's TransformControls on a stand-in that sits on the bone.
   let handles: TransformControls | undefined;
   const handleAt = new THREE.Object3D();
+  /** The handles are dragged on a hand that a hold has: nothing is keyed, and they go back when let go. */
+  let heldDrag = false;
   let grabbedBone: THREE.Bone | undefined;
   let grabMode: "move" | "turn" = "turn";
   const placeHandles = () => {
@@ -2130,7 +2142,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
               controls.enabled = !ev.value;
               if (ev.value) {
                 setPlaying(false);
-                timeline?.grabStart();
+                heldDrag = !!grabbedBone && sayHeld(grabbedBone.name, grabMode === "turn");
+                if (!heldDrag) timeline?.grabStart();
+              } else if (heldDrag) {
+                heldDrag = false;
+                placeHandles();
               } else timeline?.grabEnd();
             });
             handles.addEventListener("objectChange", () => {
@@ -2520,6 +2536,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const miss = holdOnScreen(holding.me === 0 ? [mine, theirs] : [theirs, mine], holding.place, holding.holds, action?.time ?? 0);
     moveDots();
     return miss;
+  };
+  heldNow = (bone, turning) => {
+    const h = pairMember && holding?.holds.find((x) => x.by === holding!.me && x.hand === bone && (!turning || x.flat) && holdWeight(x, action?.time ?? 0) > 0.999);
+    return h ? `${bone} is held on ${pair?.other()?.name ?? "the other person"}'s ${h.point.name} (${h.from.toFixed(2)} to ${h.to.toFixed(2)} s), so it stays there. Change that hold in the Pair tab to move it` : null;
   };
   const places = new WeakMap<THREE.Object3D, HoldPoint[]>();
   if (source.pair && editInfo) {

@@ -6,6 +6,7 @@
 //
 // Uses dist/hotSwap.js, dist/exportCache.js, dist/library.js, dist/opens.js and dist/animsGlb.js, which the build writes.
 import assert from "node:assert/strict";
+import { fork } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -19,9 +20,41 @@ const hs = require("../dist/hotSwap.js");
 const ec = require("../dist/exportCache.js");
 const lib = require("../dist/library.js");
 
+// The slowest checks wait on timers or unpack a program, and none needs another: they run in processes of their own,
+// beside the rest. Each process walks the whole file and skips the others' checks; the first counts that all ran.
+const Parts = [
+  (name) => name.startsWith("bridge install: "),
+  (name) => name.startsWith("game tab: ") || name.startsWith("redcode service: "),
+];
+const part = process.argv[2] === "--part" ? Number(process.argv[3]) : undefined;
+if (part === undefined) {
+  const run = (n) =>
+    new Promise((done) => {
+      const child = fork(fileURLToPath(import.meta.url), ["--part", String(n)]);
+      let said;
+      child.on("message", (m) => (said = m));
+      child.on("exit", () => done(said));
+    });
+  const results = await Promise.all([0, 1, 2].map(run));
+  if (results.some((r) => !r)) {
+    console.error("FAIL a part of the checks ended before its end");
+    process.exit(1);
+  }
+  const sum = (key) => results.reduce((n, r) => n + r[key], 0);
+  const all = results[0].seen;
+  const failed = sum("failed");
+  const missed = all - sum("passed") - failed;
+  console.log(`${sum("passed")} passed${failed ? `, ${failed} failed` : ""}${missed ? `, ${missed} not run` : ""}`);
+  process.exit(failed || missed ? 1 : 0);
+}
+
 let passed = 0;
+let seen = 0;
 const failures = [];
 async function check(name, fn) {
+  seen++;
+  const own = Parts.findIndex((is) => is(name));
+  if ((own < 0 ? Parts.length : own) !== part) return;
   try {
     await fn();
     passed++;
@@ -31,7 +64,10 @@ async function check(name, fn) {
   }
 }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-unit-"));
+// Beside the checkout, not in the system's temp folder, whose drive may be a slow or busy one (2026-12-24: 1 minute or 5).
+const cache = path.join(import.meta.dirname, "../../../node_modules/.cache");
+fs.mkdirSync(cache, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(cache, "redcode-unit-"));
 const write = (rel, content) => {
   const f = path.join(tmp, rel);
   fs.mkdirSync(path.dirname(f), { recursive: true });
@@ -3527,5 +3563,4 @@ await check("EDGEkit's side bar header: its proposed menu is put in when packagi
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
-process.exit(failures.length ? 1 : 0);
+process.send({ passed, failed: failures.length, seen }, () => process.exit(failures.length ? 1 : 0));

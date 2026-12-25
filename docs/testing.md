@@ -134,7 +134,7 @@ npm run build
 npm test
 ```
 
-Expected: `39 passed`. `scripts/unit.mjs` runs `dist/hotSwap.js`, `dist/exportCache.js`, `dist/library.js`, `dist/opens.js` and `dist/animsGlb.js` with no VS Code or game: REDnode's settings, what Pack and Play says when it installs, REDnode's replies, the export cache's stamp, and Add to Library's walk and item, the open contract's reader and matcher (#22), and the animation view's list, skeleton and clips (#21). Added 2026-10-25 for issue #11; pass.
+Expected: `167 passed` (2026-12-24), in about 20 seconds: the slowest checks run in processes of their own beside the rest, and their scratch folder is in `node_modules/.cache`. `scripts/unit.mjs` runs `dist/hotSwap.js`, `dist/exportCache.js`, `dist/library.js`, `dist/opens.js` and `dist/animsGlb.js` with no VS Code or game: REDnode's settings, what Pack and Play says when it installs, REDnode's replies, the export cache's stamp, and Add to Library's walk and item, the open contract's reader and matcher (#22), and the animation view's list, skeleton and clips (#21). Added 2026-10-25 for issue #11; pass.
 
 ### Smoke test: the bridge client against the game
 
@@ -1680,6 +1680,8 @@ By hand (RC55). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 | NP-7 | **Look:** Go back to the stand_v tab. In the list that says **Orbit** above the view pick **Eyes**, and press **Auto Key** at the right end of that row. Drag the slider to about 4.00 s, drag the view down with the left mouse button and let go. Then press play and watch from 3 to 6 s | As you let go, a Look clip appears on the **Camera** track, with a striped ease before and after it. You press no key button Does the view glide down and back up, with no jump? |
 | NP-8 | Press **Auto Key** again to switch it off. Click an empty part of the timeline and press **H** twice. Then press **Revert** in the **Edit** tab, here and in the woman's tab | The first H hides the tracks and the view grows; the second shows them again. Revert takes out every change made in this test |
 
+2026-12-24, by EDGEweb's script on 144734e: at 3.67 s a number typed for V's right hand left the hand where it was, said it had moved and added a clip. stand_v's pair holds that hand on the woman's shoulder from 0.73 to 5.00 s, and a hold comes after every clip, so the hand is right and the words were not. Since then a held hand says it is held, by whom and until when, and no clip is added: for a number, Paste Position, Hold Here and a drag. By script in a test copy of VS Code: the right hand at 3.67 s is refused with that message, also for Hold Here; the left hand there and the right hand at 6.00 s move by the 5 cm typed. The drag and Paste Position were not tried.
+
 ### Two or four views at once (the owner, 2026-12-24)
 
 Built 2026-12-24 ([design](design/animation-timeline.html#more-than-one-view-as-built-2026-12-24)): **1 View**, **2 Views** or **4 Views** above the 3D view of an animation. The main view is unchanged; each other view picks Orbit, Eyes, Action, Front, Side or Top.
@@ -1704,6 +1706,8 @@ By hand (RC56). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 Results: MV-1 and MV-2 passed, the owner, 2026-12-24 (the views play smoothly together).
 
 2026-12-24, by EDGEweb's script on fd9f324, in EDGEkit 1.143.4 with scratch projects, no game: **MV-4, MV-5, MV-7, MV-8 and MV-10 as expected.** MV-6 not: after **Swap** to Eyes, **Key View** and **Auto Key** came only when the time moved, and stayed after the swap back. MV-3's Look is the owner's; MV-9 not run.
+
+**MV-6 rerun by EDGEweb's script on 144734e: as expected**, the header's size and the narrow tabs too.
 
 **MV-6 fixed the same day**, by script in a test copy of VS Code (PairGame's stand_v): Swap to Eyes shows both buttons at once, Swap back hides them at once, and the main view's own list does as before. Also from the run: the side panel's tabs go on a second row when they do not fit (**Bones** was cut off), and the size in the header follows a save, Apply and Undo.
 
