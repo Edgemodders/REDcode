@@ -13,7 +13,7 @@ import { mountAnimations } from "./animViewer";
 import { mountSector } from "./sectorViewer";
 import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { createStage } from "../../../packages/world-view/src/stage";
-import { isCoated, disposeLive, isLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
+import { isCoated, disposeLive, isLive, renderedMaterial, setColourOnly, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 import { modelPoint, partMenu, type PartAction, type PartPick, type PartSpace } from "../src/partActions";
 import { createPartOutline } from "./partOutline";
 import { choose, chosen, sharedStart, step, type PartChoice } from "../src/partSelection";
@@ -102,6 +102,8 @@ export interface MeshViewState {
   lod: number;
   shading: string;
   hidden: number[];
+  /** Colour only (REDcode issue #56). */
+  colourOnly?: boolean;
 }
 
 export interface MeshView {
@@ -345,8 +347,13 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   const visible = () => parts.filter((p) => p.lod === lod && !hidden.has(p.submesh));
   let wireframe = false;
-  const setWireframe = () => {
-    for (const m of allMaterials()) (m as THREE.MeshStandardMaterial).wireframe = wireframe;
+  let colourOnly = options.state?.colourOnly === true;
+  /** Wireframe and Colour only, on every material there is: after each paint, which can make new ones. */
+  const setModes = () => {
+    for (const m of allMaterials()) {
+      (m as THREE.MeshStandardMaterial).wireframe = wireframe;
+      setColourOnly(m, colourOnly);
+    }
   };
   const apply = () => {
     for (const p of parts) p.object.visible = p.lod === lod && !hidden.has(p.submesh);
@@ -477,7 +484,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     if (shading === "edgemat") await loadRendered();
     else dropRendered();
     paint();
-    setWireframe();
+    setModes();
     renderSide();
   };
   const pickLook = (lookPick = el("select"));
@@ -513,7 +520,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       // EDGEmat's note speaks of its look: shown only while that look is chosen.
       if (note2) note2.hidden = shading !== "edgemat";
       paint();
-      setWireframe();
+      setModes();
       renderSide();
     });
     bar.appendChild(pick);
@@ -524,8 +531,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     let on = initial;
     b.addEventListener("click", () => { on = !on; b.classList.toggle("on", on); onChange(on); });
     bar.appendChild(b);
+    return b;
   };
-  toggle("Wireframe", false, (on) => { wireframe = on; setWireframe(); }, "Show the triangles");
+  toggle("Wireframe", false, (on) => { wireframe = on; setModes(); }, "Show the triangles");
   toggle("Bounds", false, (on) => { bounds.visible = on; }, "The box around what is shown");
   toggle("Grid", true, (on) => { grid.visible = on; }, "A ground grid, one metre per line at this scale");
   const fit = el("button", "", "Frame");
@@ -546,7 +554,13 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     });
     bar.appendChild(b);
   }
-  bar.append(...lightControls(lighting, options.onLight), stats, note2);
+  const lights = lightControls(lighting, options.onLight) as (HTMLButtonElement | HTMLSelectElement)[];
+  // With Colour only there is no light to set.
+  const lightsOff = () => lights.forEach((c) => (c.disabled = colourOnly));
+  bar.append(...lights);
+  toggle("Colour only", colourOnly, (on) => { colourOnly = on; setModes(); lightsOff(); }, "The colours as the textures have them, with no light, shine, shadow or glow, to compare with another picture");
+  lightsOff();
+  bar.append(stats, note2);
 
   let section: PageSection | null = null;
   interface RowView {
@@ -783,7 +797,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (showSet === on) return;
       showSet = on;
       paint();
-      setWireframe();
+      setModes();
       renderSwitch();
     });
     return b;
@@ -953,7 +967,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     // With none left, After is what shows next time (a clean start, or every material taken back).
     if (setMats.size === 0) showSet = true;
     paint();
-    setWireframe();
+    setModes();
     renderSwitch();
     disposeSet(old);
   };
@@ -993,6 +1007,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   if (shading === "edgemat") await loadRendered();
   paint();
+  setModes();
   renderSide();
   apply();
   const resize = () => {
@@ -1178,7 +1193,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       }
       void loadRendered().then(() => {
         paint();
-        setWireframe();
+        setModes();
       });
     },
     /** Shows an appearance by name, without case (REDcodeApi.openMesh on an open view); false when the mesh has none of that name. */
@@ -1195,10 +1210,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (next !== undefined) return showLook(next);
       appearance = undefined;
       paint();
-      setWireframe();
+      setModes();
       renderSide();
     },
-    state: () => ({ camera: camera.position.toArray(), target: controls.target.toArray(), lod, shading, hidden: [...hidden] }),
+    state: () => ({ camera: camera.position.toArray(), target: controls.target.toArray(), lod, shading, hidden: [...hidden], colourOnly }),
     setPartActions: (actions: PartAction[]) => {
       partActions = Array.isArray(actions) ? actions : [];
       closeMenu();

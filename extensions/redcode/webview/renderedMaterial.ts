@@ -272,6 +272,23 @@ export function watchShaderErrors(renderer: THREE.WebGLRenderer, log: (line: str
   };
 }
 
+// The colour before any light: read last, so it holds for three's own materials, EDGEmat's live ones and coats alike.
+THREE.ShaderChunk.opaque_fragment = `#ifdef REDCODE_COLOUR_ONLY
+	outgoingLight = diffuseColor.rgb;
+#endif
+${THREE.ShaderChunk.opaque_fragment}`;
+
+/** Colour only (REDcode issue #56): the colour as the maps have it, with no light, shine, shadow or glow, to hold beside another picture. */
+export function setColourOnly(m: THREE.Material, on: boolean): void {
+  if ((m.defines?.REDCODE_COLOUR_ONLY !== undefined) === on) return;
+  const defines = { ...m.defines };
+  if (on) defines.REDCODE_COLOUR_ONLY = "";
+  else delete defines.REDCODE_COLOUR_ONLY;
+  m.defines = defines;
+  m.toneMapped = !on;
+  m.needsUpdate = true;
+}
+
 /** The material without the live shader: three.js's own, with a car body's finish when it has a coat. */
 function asBaked(m: THREE.MeshStandardMaterial): void {
   const coated = isCoated(m);

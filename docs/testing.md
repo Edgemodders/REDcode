@@ -111,6 +111,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-20 | Passed by script (EDGEweb) but PM-2's Look, the owner's |
 | [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | Not run | Built 2026-12-21; unit checks pass. SF-11 and SF-20 (TweakDB) wait for the game folder's repair; SF-17 to SF-23 (open folders after Clear) built the same day |
+| [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | Not run | Built 2026-12-24; passed in Chrome on the view's own page, by the pixel |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4451,3 +4452,19 @@ From REDnode, asked by the owner on 2026-12-16 ([REDcode issue #55](https://gith
 | Run | Result |
 |---|---|
 | 2026-12-24, built, by script | Typecheck, build and unit checks pass (167, six new, with a stand-in server). REDcode's calls against REDnode's own `editor.js` (0.103.0, its host made up): a swap, a Deny, no game linked, a bad token, EDGEbuilder's focus and a missing package all read right. **In VS Code, a test copy with a stand-in channel, 12 of 12:** the F10 hint while it waits, `rednode` after a late Allow with nothing installed, no save said in REDnode's words, a Deny and an older REDnode install for the next start and say why. Not run in the game |
+
+## Colour only in the 3D view (#56)
+
+From EDGEmat ([REDcode issue #56](https://github.com/Edgemodders/REDcode/issues/56), its second point): the colour maps as they are, to compare a colour with the game apart from the light. Built 2026-12-24 (`setColourOnly` in `webview/renderedMaterial.ts`). The first point, how hair shines and shades itself, waits until the game's own hair shading is measured.
+
+**Before:** In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode with Opens Test and EDGEmat (no other extensions)** in Run and Debug (the list at the top of that view) and press F5. Do every step in the new window. CO-1 and CO-2 need no project; CO-3 needs REDbridge running (the status bar at the bottom shows it with a file count). The game is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| CO-1 | Press Ctrl+Shift+P, run **Opens Test: Match the Crate's Materials** and wait about 25 seconds, until both rows say they are done. In the row above the 3D view press **Colour only**, then turn the crate by dragging with the left mouse button | Each part is one flat colour, with no shine and no darker side, and it stays the same while the crate turns. The light's brightness, **Fixed light** and **Room** are faded |
+| CO-2 | Press **Colour only** again | The light, the shading and the three light controls are back as they were |
+| CO-3 | Click the magnifying glass at the top of **Game Assets**, type `hh_085_ma__takemura.mesh`, press Enter and click the file. On its 3D view pick **EDGEmat** in the list that says **Flat colours** and wait for the hair to be drawn. Press **Colour only**, change **Light 1×** if you can, then click **Tree** and **3D** | The hair shows its colours with no highlight. The light cannot be changed. Back from the tree, **Colour only** is still on |
+
+| Run | Result |
+|---|---|
+| 2026-12-24, built, by script | Typecheck and build pass. In Chrome on the 3D view's own page, read by the pixel: two parts with the colours `#d9822b` and `#2bb5d9` draw exactly those (217, 130, 43 and 43, 181, 217), the first with a full coat and a glow; a live EDGEmat shader's colour comes out as its own number; off again, the picture is the same as before to the pixel; a view built again keeps it. No page errors. Not run in VS Code |
