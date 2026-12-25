@@ -4407,3 +4407,4 @@ If a book seems dead, wait a minute and click again: right after a start the ext
 | Run | Result |
 |---|---|
 | 2026-12-22, built, by script | Typecheck, build and unit checks pass in both. Not run in VS Code or EDGEkit |
+| 2026-12-24, the entry out of the source (ca5ec7a) | **Passed, the owner**: after a reload of the F5 window (Run REDcode and EDGEanim) neither extension shows the error any more. By script: the plain copy has no entry, EDGEkit's has it. The release workflow's extra step has not run yet |
