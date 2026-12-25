@@ -282,7 +282,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     const into = new THREE.Matrix4().fromArray(placeMatrix(shownPlace(pair))).invert();
     const s = view.state();
     const move = (v: number[]) => new THREE.Vector3().fromArray(v).applyMatrix4(into).toArray();
-    void api.open({ ...s, camera: move(s.camera), target: move(s.target), view: "orbit" }).catch((e) => view.say(words(e)));
+    void api.open({ ...s, camera: move(s.camera), target: move(s.target), view: "orbit", panes: undefined }).catch((e) => view.say(words(e)));
   };
 
   const holds = holdsSection({

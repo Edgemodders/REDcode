@@ -1679,6 +1679,25 @@ By hand (RC55). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 | NP-7 | **Look:** Go back to the stand_v tab. In the list that says **Orbit** above the view pick **Eyes**, and press **Auto Key** at the right end of that row. Drag the slider to about 4.00 s, drag the view down with the left mouse button and let go. Then press play and watch from 3 to 6 s | As you let go, a Look clip appears on the **Camera** track, with a striped ease before and after it. You press no key button Does the view glide down and back up, with no jump? |
 | NP-8 | Press **Auto Key** again to switch it off. Click an empty part of the timeline and press **H** twice. Then press **Revert** in the **Edit** tab, here and in the woman's tab | The first H hides the tracks and the view grows; the second shows them again. Revert takes out every change made in this test |
 
+### Two or four views at once (the owner, 2026-12-24)
+
+Built 2026-12-24 ([design](design/animation-timeline.html#more-than-one-view-as-built-2026-12-24)): **1 View**, **2 Views** or **4 Views** above the 3D view of an animation. The main view is unchanged; each other view picks Orbit, Eyes, Action, Front, Side or Top.
+
+Checked on 2026-12-24 in Chrome on a harness page with a copy of the owner's animation and a second person, both with bodies and heads: every kind draws the same moment; V's head is gone through V's eyes and there from outside, whichever of the two the main view is; the Action view is black with a note until there is a key; Front, Side and Top slide and zoom and an Orbit turns; Swap in Top, Eyes and Orbit; a bone picked and its handles in the main view only; the kinds kept after a reload and the cameras after a rebuild; two views side by side, and stacked when tall; one view the same size as before. A frame took 7 ms with one view, 10 ms with two and 12 ms with four (2320 x 976 pixels in all, on this PC). No page errors. Typecheck, build, unit checks, `anim-edits` and EDGEanim's checks pass. Not yet run in VS Code.
+
+By hand (RC56). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug (the list at the top of that view) and press F5. If that window is open already, close it and press F5 again. Do every step in the new window. The game is not needed, and nothing goes into it.
+
+| # | Do | Expected |
+|---|---|---|
+| MV-1 | File > Open Folder..., C:\Users\VYRAL\Documents\PairGame. Click the EDGEanim icon at the far left, and in its **Project** view click **stand_v**. In the row above the 3D view, in the list that says **1 View**, pick **4 Views** | Four views in a square. The top left one has a yellow border and says **Main view** in its bottom corner; the other three say Eyes, Front and Side in lists of their own |
+| MV-2 | **Look:** Press play under the views and watch all four for one round | All four show the same moment. In Eyes, V's own head is not in the way; in the others V has a head. Do all four move smoothly? |
+| MV-3 | **Look:** Press pause. In the main view click V's left hand. If rings show and not arrows, press **Move** in the box at the top left. Then drag one of the arrows | The arrows show in the main view only. The hand moves in all four views while you drag, before any **Apply**. Is it easy to see in Front and Side where the hand is going? |
+| MV-4 | In the Front view drag with the left mouse button, then turn the wheel. Then pick **Orbit** in that view's own list and drag again | Front slides and zooms but never turns. As Orbit it turns. The main view does not move with either |
+| MV-5 | In the view that says Side, pick **Action** in its list. Then drag the slider under the views slowly from 1.00 s to 4.50 s | That view goes round the two people, along the animation's own Action Camera. The other views stay where they are |
+| MV-6 | In the view that says Eyes, press **Swap**. Then press **Swap** in that same view again | V's eyes become the main view, with **Key View** and **Auto Key** in the row above, and the main view's Orbit goes to the small one. The second press puts both back as they were |
+| MV-7 | Press **Apply** on the timeline and wait until the views are back. Then close the stand_v tab and click **stand_v** in the Project view again | After Apply each view has the same kind and the same camera as before. After opening it again there are four views of the same kinds, each fitted afresh |
+| MV-8 | Pick **2 Views**, then drag the edge of the side bar or the window until the 3D part is taller than wide. Then pick **1 View**, and press **Undo** in the **Edit** tab once | Two views stand side by side, and one over the other when it is tall. With 1 View the view fills the whole space again, and Undo takes V's left hand back to where it was before this test |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

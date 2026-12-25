@@ -13,6 +13,7 @@ import { cssColour, el, lightControls, sideSplitter, type LightSettings } from "
 import { createStage } from "../../../packages/world-view/src/stage";
 import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type GrabValue, type TimelinePanel } from "./animTimeline";
+import { animViews, type PaneState, type Views } from "./animViews";
 import { coveredFrom } from "./bonePick";
 import { boneUnder, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
 import type { HoldPoint, PairHold } from "../../../packages/anim-core/src/pairHold";
@@ -360,6 +361,8 @@ export interface AnimsViewState {
   /** PS2: the view the modder was in (Orbit when left out), and the Eyes view's field of view. */
   view?: "orbit" | "eyes" | "shot";
   fov?: number;
+  /** The other views beside the main one (webview/animViews.ts), none with one view. */
+  panes?: PaneState[];
 }
 
 export interface AnimsView {
@@ -429,7 +432,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const drawn = () => new Promise<void>((resolve) => setTimeout(resolve, 30));
   busy("Loading the rig…");
   const body = el("div", "meshbody");
-  body.append(stage, side);
+  // The main view, and beside it the other views when the modder asks for them (animViews.ts takes the stage in).
+  const viewsBox = el("div", "animviewsbox");
+  viewsBox.append(stage);
+  body.append(viewsBox, side);
   sideSplitter(body, side, source.sideWidth, source.onSideWidth);
   const transport = el("div", "toolbar animtransport");
   container.append(bar, body, transport);
@@ -617,6 +623,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       moveDots();
     }
     if (box.isEmpty()) return;
+    fittedTo = { centre: box.getCenter(new THREE.Vector3()), radius: Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.25) };
     if (gridOnly) {
       const size = box.getSize(new THREE.Vector3());
       span = Math.ceil(Math.max(size.x, size.z, 1) * 2);
@@ -638,7 +645,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     sizeGrid();
     grid.position.y = box.min.y;
     followed = undefined;
+    views?.fit();
   };
+  /** What the view was last fitted to, for the other views. */
+  let fittedTo: { centre: THREE.Vector3; radius: number } | undefined;
+  let views: Views | undefined;
   let span = 1;
   // With root motion the grid stays where it is and spans more, so the rig's travel shows against it.
   const sizeGrid = () => grid.scale.setScalar(rootMotion && members().length === 0 ? Math.max(span, 50) : span);
@@ -659,6 +670,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const by = now.clone().sub(followed);
       camera.position.add(by);
       controls.target.add(by);
+      views?.moveBy(by);
     }
     followed = now;
   };
@@ -973,12 +985,16 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const placeEyes = () => {
     if (!eyeAim || !eyeTarget) return;
     if (headBone) headBone.scale.copy(headKeep);
-    animated.updateMatrixWorld(true);
-    const rolled = eyePose();
+    eyesInto(camera, eyeFrame);
     if (headBone) {
       headKeep.copy(headBone.scale);
       headBone.scale.setScalar(1e-4);
     }
+  };
+  /** V's eye into a camera, its game picture marked by the frame. The head must have its own size. */
+  const eyesInto = (camera: THREE.PerspectiveCamera, eyeFrame: HTMLElement) => {
+    animated.updateMatrixWorld(true);
+    const rolled = eyePose();
     // The game's 16:9 picture fitted inside the view: its full height on a wider view, its full width on a narrower one.
     const w = stage.clientWidth || 1;
     const h = stage.clientHeight || 1;
@@ -1014,8 +1030,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   scene.add(eyeHelper, eyeRay);
   /** V's own head is away: the Action Camera is in V's eyes, or just out of them. */
   let shotInHead = false;
-  const placeEyeMarker = () => {
-    const show = !!eyeAim && !!eyeTarget && view !== "eyes" && !shotInHead;
+  const placeEyeMarker = (show = !!eyeAim && !!eyeTarget && view !== "eyes" && !shotInHead) => {
     eyeHelper.visible = eyeRay.visible = show;
     if (!show) return;
     animated.updateMatrixWorld(true);
@@ -1063,8 +1078,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const placeShot = () => {
     shotHead(false);
+    if (shotInto(camera, orbitKept?.near ?? camera.near)) shotHead(true);
+  };
+  /** The Action Camera into a camera: whether it is in V's head, or null with no keys. The head must have its own size. */
+  const shotInto = (camera: THREE.PerspectiveCamera, usualNear: number): boolean | null => {
+    let inHead = false;
     const keys = timeline?.shotKeys() ?? [];
-    if (!keys.length) return;
+    if (!keys.length) return null;
     const t = action?.time ?? 0;
     let i = keys.findIndex((k) => k.at > t);
     if (i < 0) i = keys.length;
@@ -1092,10 +1112,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         shotFrom.lerpVectors(eyeFrom, eyeVec.copy(shotFrom), s);
         shotTo.lerpVectors(eyeTo, eyeVec.copy(shotTo), s);
         fov = eyeFovV() + (fov - eyeFovV()) * s;
-        shotHead(shotFrom.distanceTo(eyeFrom) < 0.25);
+        inHead = shotFrom.distanceTo(eyeFrom) < 0.25;
       }
     }
-    const near = shotInHead ? 0.02 : (orbitKept?.near ?? camera.near);
+    const near = inHead ? 0.02 : usualNear;
     if (Math.abs(camera.fov - fov) > 1e-4 || camera.near !== near) {
       camera.fov = fov;
       camera.near = near;
@@ -1104,6 +1124,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     camera.position.copy(shotFrom);
     camera.up.set(0, 1, 0);
     camera.lookAt(shotTo);
+    return inHead;
   };
 
   // ---- PS3: the Props lane's items, each hung on its slot's bone (AttachmentSlots.WeaponRight on the bone
@@ -1286,6 +1307,68 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     timeline?.keyShot({ position: r(camera.position), target: r(controls.target), fov: Math.round(camera.fov * 10) / 10 });
   });
   if (eyeAim && eyeTarget) bar.append(viewPick, fovBox);
+  // ---- V2: two or four views at once (animViews.ts). Each is drawn like the main one, on the same renderer: the head
+  // away through V's eyes and on from outside, whatever the main view shows, and no handles, which are the main view's.
+  const drawView = (camera: THREE.Camera, place: () => boolean | null): boolean => {
+    const away = view === "eyes" || shotInHead;
+    const scale = headBone?.scale.clone();
+    const seen = ownHead.map((o) => o.visible);
+    if (headBone && away) headBone.scale.copy(headKeep);
+    const hide = place();
+    if (hide !== null) {
+      if (headBone && hide) headBone.scale.setScalar(1e-4);
+      if (hide || away) ownHead.forEach((o) => (o.visible = bodyShown && !hide));
+      const tools = scene.children.filter((o) => (o as { isTransformControlsRoot?: boolean }).isTransformControlsRoot && o.visible);
+      tools.forEach((o) => (o.visible = false));
+      lighting.update(camera);
+      renderer.render(scene, camera);
+      tools.forEach((o) => (o.visible = true));
+    }
+    if (headBone && scale) headBone.scale.copy(scale);
+    ownHead.forEach((o, i) => (o.visible = seen[i]));
+    return hide !== null;
+  };
+  views = animViews(
+    {
+      renderer,
+      scene,
+      stage,
+      kinds: () => ["orbit", ...(eyeAim && eyeTarget ? (["eyes"] as const) : []), ...(timeline ? (["shot"] as const) : [])],
+      main: {
+        kind: () => view,
+        set: setView,
+        camera: () => {
+          const s = viewState();
+          return { position: s.camera, target: s.target, fov: view !== "orbit" && orbitKept ? orbitKept.fov : camera.fov };
+        },
+        setCamera: (position, target) => {
+          camera.position.fromArray(position);
+          controls.target.fromArray(target);
+          controls.update();
+        },
+      },
+      bounds: () => {
+        if (fittedTo) return fittedTo;
+        const box = poseBox();
+        return { centre: box.getCenter(new THREE.Vector3()), radius: Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.25) };
+      },
+      drawOwn: (kind, camera, frame) =>
+        drawView(camera, () => {
+          eyeHelper.visible = eyeRay.visible = false;
+          if (kind === "shot") return shotInto(camera, 0.01);
+          eyesInto(camera, frame);
+          return true;
+        }),
+      drawOutside: (camera) =>
+        void drawView(camera, () => {
+          placeEyeMarker(!!eyeAim && !!eyeTarget);
+          return false;
+        }),
+    },
+    source.restore?.panes,
+  );
+  viewsBox.replaceWith(views.box);
+  bar.append(views.pick);
   const ws = source.workspot;
   if (ws) {
     // A workspot plays in place, as the game plays it; who it plays on, and its walk.
@@ -3328,6 +3411,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       target: (view !== "orbit" && orbitKept ? orbitKept.target : controls.target).toArray(),
       view,
       fov: eyeFov,
+      panes: views?.state(),
     };
   }
 
@@ -3388,6 +3472,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (view === "eyes") placeEyes();
     else if (view === "shot") placeShot();
     else controls.update();
+    // The other views first: the canvas keeps the main one's picture.
+    const marked = eyeHelper.visible;
+    views?.draw();
+    eyeHelper.visible = eyeRay.visible = marked;
     lighting.update(camera);
     renderer.render(scene, camera);
     requestAnimationFrame(tick);
@@ -3436,6 +3524,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       if (pairMember) disposeMember(pairMember);
       pairMember = undefined;
       observer.disconnect();
+      views?.dispose();
       controls.dispose();
       mixer.stopAllAction();
       lighting.dispose();

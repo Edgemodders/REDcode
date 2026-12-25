@@ -6,6 +6,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **New**
 
+- **Two or four views at once** in the animation view: pick **2 Views** or **4 Views** above it, and in each extra view Orbit, Eyes, Action, or a flat Front, Side or Top. They all show the same moment, changes not applied yet included. You pose and key in the main view, the one with the yellow border; **Swap** makes another view the main one. REDcode remembers the layout.
 - **Positions in numbers** in the animation view: click a bone and its box shows where it is, in metres from the spot on the floor where the animation's person starts. **Copy Position** copies it from any bone. On a hand, a foot, the hips or another bone that can move, type a number or use **Paste Position** to put it on the very same spot at any time, or in another animation, and drag it from there. If an arm or a leg is too short to reach, it says by how much.
 - In a pair, click the other person to read and copy the position of their bones, such as the chest a punch should land on. A position copied in one person's tab lands on the same spot in the other's.
 - **Hold Here** keeps a hand or a foot on its spot while the body moves, such as a finger on a button or a planted foot. Drag its clip on the timeline to hold it longer. Moving the hips afterwards leaves a held or pasted hand where it is.

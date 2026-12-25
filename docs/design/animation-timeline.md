@@ -537,7 +537,20 @@ Asked by the owner for pairs and fights: a bone's position copied and pasted, to
 | Auto Key | In Eyes: letting go of a drag, or the wheel at rest, keys the look. Kept for the next time |
 | Eases | A new Look or Follow Head clip gets half a second in and out. One the modder deletes stays off |
 
-Next, planned with the owner: two or four views at once, a Cameras tab, and a **Timeline Only** button.
+## More than one view, as built (2026-12-24)
+
+Asked by the owner for large screens: the camera views at the same time. It comes in three rounds; this is the first.
+
+| Part | What |
+|---|---|
+| The list | **1 View**, **2 Views** (side by side, or one over the other when the space is tall) or **4 Views**, above the 3D view |
+| The main view | The one with the yellow border, unchanged: posing, aiming and keying happen there |
+| The others | Each picks **Orbit**, **Eyes**, **Action**, **Front**, **Side** or **Top**. The last three are flat (no perspective), so a height or a distance can be compared by eye. They slide and zoom; an Orbit also turns |
+| Swap | A view changes places with the main one, camera included |
+| Kept | How many and which kinds, for every animation. Their cameras are kept through Apply; another animation is fitted afresh |
+| How it draws | `webview/animViews.ts`: the main view's renderer draws each other view first and the picture is copied into it, the main view last. Nothing loads twice, and a change not applied yet shows in all of them |
+
+Next, planned with the owner: a Cameras tab with the same layouts, to move to another part of VS Code or another screen, and a **Timeline Only** button.
 
 ## Decisions
 
