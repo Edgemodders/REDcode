@@ -128,8 +128,10 @@
     } else if (m.type === "showAppearance") {
       // REDcodeApi.openMesh's appearance (REDcode issue #38): the open 3D view switches; before it is up, it waits.
       if (sidebar) return;
-      if (mode === "mesh" && meshShown && meshView?.showAppearance) meshView.showAppearance(m.name);
-      else pendingAppearance = m.name;
+      if (mode === "mesh" && meshShown && meshView?.showAppearance) {
+        // A look the view does not know yet: a tool that just wrote it asks before the file is read again (#59).
+        newLook = meshView.showAppearance(m.name) ? null : { name: m.name, until: Date.now() + 10000 };
+      } else pendingAppearance = m.name;
     } else if (m.type === "timelineAddGameClip") {
       // Use in Timeline from another tab: the clip goes on this page's timeline at its time marker.
       meshView?.addGameClip?.(m.set, m.clip);
@@ -320,7 +322,8 @@
       await fetchNode("");
       renderTree();
       await render(true);
-      status(reason === "open" ? "" : reason === "edit" ? "Rebuilt from its steps" : `Reloaded after ${reason}`);
+      if (reason === "disk") await readMeshAgain();
+      status(reason === "open" ? "" : reason === "edit" ? "Rebuilt from its steps" : reason === "disk" ? "Read again: the file changed on disk" : `Reloaded after ${reason}`);
     } catch (e) {
       status(e.message, "error");
     }
@@ -420,6 +423,28 @@
     return mountOnce(buildMesh);
   }
 
+  /** How the mesh view looked (camera, level of detail, hidden parts), for one built again after a change on disk. */
+  let keptMeshState = null;
+  /** A look asked for that the view did not know, waiting a few seconds for the file that has it. */
+  let newLook = null;
+
+  /**
+   * Another tool changed the mesh on disk (REDcode issue #59): the view that is up takes the new looks where it is, and
+   * is built again, with its camera, only when the shape changed too.
+   */
+  async function readMeshAgain() {
+    if (meshMounting) await meshMounting.catch(() => undefined);
+    if (home !== "mesh" || !meshShown || !meshView?.setAppearances) return;
+    const { appearances } = await request("meshLooks");
+    await meshView?.setAppearances?.(appearances);
+    if (newLook && Date.now() < newLook.until && meshView?.showAppearance(newLook.name)) newLook = null;
+    const { changed } = await request("meshShape");
+    if (!changed || !meshView?.state) return;
+    keptMeshState = meshView.state() ?? null;
+    meshShown = false;
+    if (mode === "mesh") await renderMesh();
+  }
+
   /**
    * The note a 3D view shows while its file is read and exported: a spinner, what it is doing, the seconds so far and a
    * moving bar, so a half-minute wait is seen to be working (the owner, 2026-12-15). The host names the step with
@@ -462,6 +487,7 @@
       meshView = await window.REDcodeMesh.mount(grid, source, payload.dirty ? "Shows the saved file; save to see your edits" : "", {
         appearances: payload.appearances,
         appearance,
+        state: keptMeshState ?? undefined,
         onAppearance: keepLook,
         light: payload.light,
         onLight: (settings) => vscode.postMessage({ type: "light", settings }),
@@ -479,6 +505,7 @@
         ],
       });
       meshShown = true;
+      keptMeshState = null;
       status(payload.cached ? "" : `Exported to ${payload.path}`);
     } catch (e) {
       grid.replaceChildren(el("div", "error", `Could not show the mesh: ${e.message}`));

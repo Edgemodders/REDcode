@@ -24,7 +24,8 @@ import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
 import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, openWorldIndex, sectorsOver, texturedGlb, worldIndexStatus, type SectorLoader, type SectorRef, type WorldIndex } from "../../../packages/world-view/src/host";
 import { offerWorldIndex } from "./worldIndexCommand";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
-import { cachedExport, gameCacheReady, stampFolder } from "./exportCache";
+import { cachedExport, gameCacheReady, glbShape, stampFolder } from "./exportCache";
+import { openTab } from "./openTab";
 import { itemMesh } from "./itemMesh";
 import { pickItem } from "./itemPick";
 import { buildClipIndex, loadClipIndex, searchClips, type ClipIndex } from "./clipIndex";
@@ -139,6 +140,10 @@ export class Cr2wDocument implements vscode.CustomDocument {
   /** The forward operations since the last save. Replayed from a backup or after the bridge restarts. */
   log: PatchOp[] = [];
   private openedOn: BridgeClient | undefined;
+  /** The file's size and time when this document last read or wrote it, to tell another program's change (#59). */
+  private diskStamp: string | undefined;
+  /** Raised when the file is read again after another program changed it: an undo from before no longer fits it. */
+  private diskReads = 0;
   /** Edits, saves and reverts run one after another, so a save never overlaps an edit on the bridge. */
   private chain: Promise<unknown> = Promise.resolve();
 
@@ -175,8 +180,10 @@ export class Cr2wDocument implements vscode.CustomDocument {
     if (this.info && this.openedOn === bridge) {
       return this.info;
     }
+    const stamp = this.stampNow();
     this.info = await bridge.openDocument(this.gamePath ? { path: this.gamePath } : { file: this.uri.fsPath });
     this.openedOn = bridge;
+    this.diskStamp = stamp;
     if (this.log.length > 0) {
       await bridge.patch(this.info.doc, this.log);
       this.logChannel.appendLine(`cr2w editor: replayed ${this.log.length} operation(s) on ${path.basename(this.uri.fsPath)}`);
@@ -184,16 +191,57 @@ export class Cr2wDocument implements vscode.CustomDocument {
     return this.info;
   }
 
+  private stampNow(): string | undefined {
+    if (this.gamePath || this.uri.scheme !== "file") return undefined;
+    try {
+      const s = fs.statSync(this.uri.fsPath);
+      return `${s.size}:${s.mtimeMs}`;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * Reads the file again when another program changed it on disk and nothing is unsaved here (REDcode issue #59).
+   * The new file opens beside the old one first, so a file caught half written leaves the old one standing (it
+   * throws; try again). Answers whether it read it. The pages hear "disk".
+   */
+  readAgain(bridge: BridgeClient): Promise<boolean> {
+    return this.enqueue(async () => {
+      if (!this.info || this.openedOn !== bridge || this.log.length > 0) return false;
+      const stamp = this.stampNow();
+      if (!stamp || stamp === this.diskStamp) return false;
+      const next = await bridge.openDocument({ file: this.uri.fsPath });
+      const old = this.info.doc;
+      this.info = next;
+      this.diskStamp = stamp;
+      this.diskReads++;
+      await bridge.closeDocument(old).catch(() => undefined);
+      this.logChannel.appendLine(`cr2w editor: ${path.basename(this.uri.fsPath)} changed on disk, read again`);
+      this.reloaded.fire("disk");
+      return true;
+    });
+  }
+
+  /** False for an undo or redo of an edit made before the file was read again from disk: its paths may mean other things now. */
+  private stillFits(reads: number): boolean {
+    if (reads === this.diskReads) return true;
+    void vscode.window.showWarningMessage(`REDcode: ${this.name} was changed on disk by another program since that edit, so the edit can't be undone or redone.`);
+    return false;
+  }
+
   edit(bridge: BridgeClient, ops: PatchOp[], label: string): Promise<PatchResult> {
     return this.enqueue(async () => {
       await this.ensureOpen(bridge);
       const result = await bridge.patch(this.doc, ops);
       this.log.push(...ops);
+      const reads = this.diskReads;
       this.changed.fire({
         document: this,
         label,
         undo: () =>
           this.enqueue(async () => {
+            if (!this.stillFits(reads)) return;
             await this.ensureOpen(bridge);
             await bridge.patch(this.doc, result.inverse);
             this.log.push(...result.inverse);
@@ -201,6 +249,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
           }),
         redo: () =>
           this.enqueue(async () => {
+            if (!this.stillFits(reads)) return;
             await this.ensureOpen(bridge);
             await bridge.patch(this.doc, ops);
             this.log.push(...ops);
@@ -220,6 +269,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
       const result = await bridge.saveDocument(this.doc, outFile);
       this.logChannel.appendLine(`cr2w.save ${this.doc} -> ${result.file} (${result.bytes.toLocaleString()} bytes)`);
       this.log = [];
+      if (!outFile) this.diskStamp = this.stampNow();
       this.reloaded.fire("save");
     });
   }
@@ -586,7 +636,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       if (item?.build) {
         void this.buildWorkspotIndex().then((built) => (built ? this.findWorkspots(value) : undefined), (e) => void vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`));
       } else if (item?.path) {
-        void vscode.commands.executeCommand("vscode.openWith", gameUri(item.path), cr2wViewTypeFor(item.path));
+        void openTab(gameUri(item.path), cr2wViewTypeFor(item.path));
       }
     });
     qp.onDidHide(() => qp.dispose());
@@ -738,7 +788,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const ready = wasOpen && (this.pages.get(wasOpen)?.size ?? 0) > 0;
     if (!ready) this.pendingScriptLines.set(key, line);
     if (entries.length) this.showSectorEntry(uri, entries);
-    await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(file));
+    await openTab(uri, cr2wViewTypeFor(file));
     // The editor opens its document first, then its page: wait for both (a large sector takes a few seconds).
     let document: Cr2wDocument | undefined;
     for (let i = 0; i < 600; i++) {
@@ -870,6 +920,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       this.selection.delete(document);
       if (this.documents.size === 0) void vscode.commands.executeCommand("setContext", "redcode.cr2wOpen", false);
     });
+    this.watchMesh(document);
     if (openContext.backupId) {
       try {
         const backup = JSON.parse(fs.readFileSync(vscode.Uri.parse(openContext.backupId).fsPath, "utf8")) as Backup;
@@ -884,6 +935,39 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       await document.ensureOpen(bridge);
     }
     return document;
+  }
+
+  /**
+   * A mesh on disk that another tool writes while its tab is open, such as EDGEmat adding a look (REDcode issue #59):
+   * read again a moment after the last write, when nothing is unsaved in the tab. REDcode's own saves do not count.
+   */
+  private watchMesh(document: Cr2wDocument): void {
+    if (document.gamePath || document.uri.scheme !== "file" || !/\.mesh$/i.test(document.uri.fsPath)) return;
+    const file = document.uri.fsPath;
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
+    let timer: NodeJS.Timeout | undefined;
+    const read = async (tries: number): Promise<void> => {
+      const bridge = this.getBridge();
+      if (!bridge?.running || this.documents.get(document.uri.toString()) !== document) return;
+      try {
+        // A value being typed becomes an edit first, and an edited mesh is left as it is.
+        await this.flush(document);
+        await document.readAgain(bridge);
+      } catch (e) {
+        if (tries > 0) later(tries - 1, 700);
+        else this.log.appendLine(`cr2w editor: could not read ${file} again after it changed: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    };
+    const later = (tries: number, ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void read(tries), ms);
+    };
+    watcher.onDidChange(() => later(3, 300));
+    watcher.onDidCreate(() => later(3, 300));
+    document.onDidDispose(() => {
+      clearTimeout(timer);
+      watcher.dispose();
+    });
   }
 
   private readonly opened = new vscode.EventEmitter<Cr2wDocument>();
@@ -1018,6 +1102,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const partWatch = partFile && this.partActions ? this.partActions.watch(partFile, (actions) => post({ type: "partActions", actions })) : undefined;
     // The mesh as EDGEmat knows it: its game path, or the file on disk.
     const meshRef = () => document.gamePath ?? document.uri.fsPath;
+    /** The shape the page's mesh view draws (glbShape), to tell a mesh whose looks alone changed on disk (#59). */
+    let meshShape: string | undefined;
     /** This page's exported .anims, read when its animations mode asks: the JSON can be large. */
     let anims: AnimsGlb | undefined;
     /** The same with root motion on, exported when the page first asks for it. */
@@ -1314,6 +1400,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const cache = path.join(this.textures.root.fsPath, "mesh");
             const r = await meshGlbFor(this.requireBridge(), cache, document.gamePath ? { gamePath: document.gamePath } : { file: document.uri.fsPath });
             if (!r.cached) this.log.appendLine(`cr2w editor: exported ${document.name} to ${r.glb} for the 3D view`);
+            meshShape = glbShape(fs.readFileSync(r.glb));
             const appearances = await this.meshAppearances(document).catch(() => []);
             // EDGEmat renders materials when it is installed (REDcode issue #6).
             const edgemat = await findEdgemat();
@@ -1324,6 +1411,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             }
             const partActions = partFile ? (this.partActions?.actions(partFile) ?? []) : [];
             return reply(m.id, { ...meshPayload(r.glb), path: r.glb, cached: r.cached, dirty: document.log.length > 0, appearances, materialProvider: !!edgemat, findItems: !!meshGamePath(), light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), partActions });
+          }
+          case "meshLooks":
+            // The mesh changed on disk (#59): its appearances as they are now, for the view that is up.
+            return reply(m.id, { appearances: await this.meshAppearances(document) });
+          case "meshShape": {
+            // And whether its shape changed too, so the view must be built again.
+            const r = await meshGlbFor(this.requireBridge(), path.join(this.textures.root.fsPath, "mesh"), { file: document.uri.fsPath });
+            return reply(m.id, { changed: glbShape(fs.readFileSync(r.glb)) !== meshShape });
           }
           case "animsPayload": {
             // A workspot (PS0): its clips from its sets, on the body picked for it.
@@ -1702,7 +1797,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (!m.path || !/\.streamingsector$/i.test(m.path)) throw new Error("No sector to open");
             const own = layerRef(m.path);
             const uri = own.root ? vscode.Uri.file(path.join(own.root, m.path)) : gameUri(m.path);
-            await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(m.path));
+            await openTab(uri, cr2wViewTypeFor(m.path));
             return reply(m.id, null);
           }
           case "sectorLinks": {
@@ -1724,7 +1819,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const uri = own.root ? vscode.Uri.file(path.join(own.root, m.sector)) : gameUri(m.sector);
             // An instanced mesh's copy by its number, so the same copy is picked there.
             if (Number.isInteger(m.entry)) this.showSectorEntry(uri, Number.isInteger(m.copy) ? `${m.entry}.${m.copy}` : m.entry!);
-            await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(m.sector));
+            await openTab(uri, cr2wViewTypeFor(m.sector));
             return reply(m.id, null);
           }
           case "sectorFile": {
@@ -1733,7 +1828,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const root = sectorRef(meshGamePath() ?? "").root;
             const loose = root ? path.join(root, ...m.path.split(/[\\/]/)) : undefined;
             if (loose && fs.existsSync(loose)) {
-              if (opensInCr2wEditor(loose)) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(loose), cr2wViewTypeFor(loose));
+              if (opensInCr2wEditor(loose)) await openTab(vscode.Uri.file(loose), cr2wViewTypeFor(loose));
               else await vscode.commands.executeCommand("vscode.open", vscode.Uri.file(loose));
             } else await this.openGameFile(m.path);
             return reply(m.id, null);
@@ -1958,7 +2053,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               case "openMesh":
                 // View in 3D: on the appearance the thing has in the sector, in a tab already open too.
                 if (m.appearance) this.showMeshAppearance(inProject ? vscode.Uri.file(loose!) : gameUri(mesh), m.appearance);
-                if (inProject) await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(loose!), cr2wViewTypeFor(mesh));
+                if (inProject) await openTab(vscode.Uri.file(loose!), cr2wViewTypeFor(mesh));
                 else await this.openGameFile(mesh);
                 break;
               case "addMesh": {
@@ -2257,7 +2352,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   }
 
   private async openGameFile(gamePath: string): Promise<void> {
-    await vscode.commands.executeCommand("vscode.openWith", gameUri(gamePath), cr2wViewTypeFor(gamePath));
+    await openTab(gameUri(gamePath), cr2wViewTypeFor(gamePath));
   }
 
   /**

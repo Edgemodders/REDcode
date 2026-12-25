@@ -4408,3 +4408,21 @@ If a book seems dead, wait a minute and click again: right after a start the ext
 |---|---|
 | 2026-12-22, built, by script | Typecheck, build and unit checks pass in both. Not run in VS Code or EDGEkit |
 | 2026-12-24, the entry out of the source (ca5ec7a) | **Passed, the owner**: after a reload of the F5 window (Run REDcode and EDGEanim) neither extension shows the error any more. By script: the plain copy has no entry, EDGEkit's has it. The release workflow's extra step has not run yet |
+
+## An open file is one tab, and a mesh follows its file (#61, #59)
+
+Two requests from EDGEmat ([REDcode issue #61](https://github.com/Edgemodders/REDcode/issues/61), [REDcode issue #59](https://github.com/Edgemodders/REDcode/issues/59)). A file that is open comes forward in the pane it is in, whichever tool asks for it. A `.mesh` open in the editor with nothing unsaved is read again when another program changes the file; tools check `api.readsMeshAgain === true` and then need not close the tab.
+
+**Run by script, no step for the owner.** A test copy of VS Code with REDcode from this checkout, its own profile and settings, a stand-in game folder and made copies of one game mesh (a look with another material, a renamed look, the first look removed, another shape), read through the pages themselves.
+
+| Check | Expected |
+|---|---|
+| FO-1 | `openFile` and `openMesh` on a mesh open in the second pane, asked from the first: its own tab comes forward, and there is no second one |
+| FO-2 | A new look written into the file: in the Appearance list within about a second, the look on show wearing its new material, the camera as it was, the tab not marked as edited |
+| FO-3 | `openMesh` right after writing a look: shows that look once the file is read. A look that is gone falls back to the first one |
+| FO-4 | Another shape in the file: the model is drawn again, a part hidden before still hidden |
+| FO-5 | A mesh with an unsaved edit is left alone; REDcode's own save is not read again; Undo of an edit from before the file was read again changes nothing and says so |
+
+| Run | Result |
+|---|---|
+| 2026-12-24, by script in VS Code | FO-1 to FO-5: **22 of 22 checks pass**, after one fix the first run raised: a file older than the last export did not draw again, so an export now notes the size and date of the file it was made from. Typecheck and unit checks pass (161, three new) |

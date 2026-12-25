@@ -21,6 +21,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A tool can show its own work on a model it opened in REDcode's 3D view, such as EDGEfab matching a prop's parts to game materials: a tab beside **Submeshes** with a bar, buttons and a row per part (waiting, working, done), each part changing colour in place as it is done, with the camera left where you put it. The part being worked on has a pulsing outline, pointing at a row outlines its part, and **Before** and **After** switch between the model's own materials and the new ones. For tool makers: `setModelMaterials`, `setModelSection`, `updateModelRow` and the `onModelEvent` event (https://github.com/Edgemodders/REDcode/issues/62, https://github.com/Edgemodders/REDcode/issues/63).
 - Select a part in the 3D view by clicking it on the model or its row in **Submeshes**: it stays marked in both, outlined along its own edges and fainter behind other parts, and in the rows of a tool that shows its work there, until you select another, click beside the model or press Esc. A double click on a row brings the camera to its part. The arrow keys move the selection and Space shows or hides it. Submeshes has **Select All** and **De-select All** to show and hide every part (https://github.com/Edgemodders/REDcode/issues/64).
 - Each view has a named command in the Command Palette that works from anywhere: **Filter Game Assets...**, **Search Game Files...**, **Filter the Project...**, **Filter TweakDB...**, **Search LocKeys...**, **Filter LocKeys...** and **Filter the Library...**.
+- **An open mesh follows its file**: when another tool or program changes a `.mesh` you have open, such as EDGEmat adding an appearance, its tab reads the file again by itself. The 3D view shows the new look with the camera, the light and the hidden parts where you left them. A mesh with changes you have not saved is left alone.
 
 **Changed**
 
@@ -43,6 +44,8 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A file that is already open comes forward where it is. Opening it from another place, or from another EDGE tool, could open a second tab of it in another pane.
+- A model's 3D view is made again when an older copy of its file is put in its place, such as one from a backup.
 - One arm no longer snaps when another arm's clip blends out while its own is still playing. An animation already applied gets this the next time you press **Apply** on it.
 - A pose, a drag or a pasted clip goes above the clip that covers that arm or leg, where it shows, and never on the Camera track.
 - **Key View** on a Look that is still easing in or out starts from the look you see.

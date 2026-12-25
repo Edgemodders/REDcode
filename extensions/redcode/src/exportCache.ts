@@ -90,6 +90,23 @@ export async function gameCacheReady(bridge: BridgeClient, cacheRoot: string): P
   return stamp;
 }
 
+/**
+ * What a mesh's .glb draws, as a hash: its geometry and its parts' names, without the materials' names. So a mesh whose
+ * looks changed and whose shape did not gives the same one (REDcode issue #59). The whole file when it is no .glb.
+ */
+export function glbShape(bytes: Buffer): string {
+  const hash = crypto.createHash("sha1");
+  try {
+    if (bytes.readUInt32LE(0) !== 0x46546c67) throw new Error("not a .glb");
+    const json = bytes.readUInt32LE(12);
+    const doc = JSON.parse(bytes.toString("utf8", 20, 20 + json)) as { nodes?: { name?: string; mesh?: number }[]; meshes?: { name?: string }[] };
+    hash.update(JSON.stringify([(doc.nodes ?? []).map((n) => [n.name, n.mesh]), (doc.meshes ?? []).map((m) => m.name)]));
+    return hash.update(bytes.subarray(20 + json)).digest("hex");
+  } catch {
+    return crypto.createHash("sha1").update(bytes).digest("hex");
+  }
+}
+
 /** Where a source sits for the exporter: a game path is extracted into cacheRoot/game/archive first. */
 export async function sourceFile(bridge: BridgeClient, cacheRoot: string, source: ExportSource): Promise<{ file: string; archiveDir: string }> {
   if (source.gamePath) {
@@ -107,6 +124,46 @@ export async function sourceFile(bridge: BridgeClient, cacheRoot: string, source
   return { file, archiveDir: at >= 0 ? file.slice(0, at + marker.length - 1) : path.dirname(file) };
 }
 
+/** The source an export was made from, by its size and time, in a small file beside the export. */
+const madeFrom = (out: string): string => `${out}.from`;
+
+function fileStamp(file: string): string {
+  try {
+    const s = fs.statSync(file);
+    return `${s.size}:${s.mtimeMs}`;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Whether an export still stands for its source: made from the very file there now. A newer time is not enough, since a
+ * file put back from a backup is older than the export and is another file (found 2026-12-24, REDcode issue #59). An
+ * export from before the note beside it goes by its time.
+ */
+function stillStands(out: string, file: string): boolean {
+  if (mtime(out) < 0) return false;
+  let note: string | undefined;
+  try {
+    note = fs.readFileSync(madeFrom(out), "utf8");
+  } catch {
+    // none: made by an older REDcode
+  }
+  if (note !== undefined) return note === fileStamp(file);
+  if (mtime(out) <= mtime(file)) return false;
+  // Taken over with a note from now on, so the next change is seen whatever its time.
+  noteSource(out, fileStamp(file));
+  return true;
+}
+
+function noteSource(out: string, stamp: string): void {
+  try {
+    fs.writeFileSync(madeFrom(out), stamp);
+  } catch {
+    // Without the note it goes by its time.
+  }
+}
+
 /**
  * The export of a source with the extension ext (".glb", ".ogg"), from the cache when it is newer
  * than the source. what names the format in the error, for a file WolvenKit could not convert.
@@ -119,10 +176,12 @@ export async function cachedExport(bridge: BridgeClient, cacheRoot: string, sour
   const rawDir = path.join(cacheRoot, "raw", variant ? `${key}-${variant}` : key);
   const rel = path.relative(archiveDir, file);
   const out = path.join(rawDir, rel.slice(0, rel.length - path.extname(rel).length) + ext);
-  if (mtime(out) > mtime(file)) return { file: out, cached: true };
+  if (stillStands(out, file)) return { file: out, cached: true };
+  const stamp = fileStamp(file);
   const r = await bridge.exportFile(file, archiveDir, rawDir, options);
   if (!r.ok || !fs.existsSync(out)) {
     throw new Error(`WolvenKit could not export ${path.basename(file)} to ${what}${r.written.length ? `; it wrote ${r.written.join(", ")}` : ""}`);
   }
+  noteSource(out, stamp);
   return { file: out, cached: false, result: r };
 }

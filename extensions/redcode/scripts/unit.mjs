@@ -3360,6 +3360,67 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
   });
 }
 
+await check("cache: an export stands only for the file it was made from, an older one put in its place included (#59)", async () => {
+  const src = write("cacheFrom/source/archive/base/a.mesh", "first");
+  const root = path.join(tmp, "cacheFrom", "cache");
+  let made = 0;
+  const bridge = {
+    exportFile: async (file, archiveDir, rawDir) => {
+      made++;
+      const out = path.join(rawDir, path.relative(archiveDir, file).replace(/\.mesh$/, ".glb"));
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, `glb of ${fs.readFileSync(file, "utf8")}`);
+      return { ok: true, written: [out] };
+    },
+  };
+  const get = () => ec.cachedExport(bridge, root, { file: src }, ".glb", {}, "glTF");
+  const first = await get();
+  assert.equal(first.cached, false);
+  assert.equal((await get()).cached, true);
+  fs.writeFileSync(src, "backup!");
+  const old = new Date(Date.now() - 86400000);
+  fs.utimesSync(src, old, old);
+  const again = await get();
+  assert.equal(again.cached, false, "an older file is another file");
+  assert.equal(fs.readFileSync(again.file, "utf8"), "glb of backup!");
+  // An export an older REDcode made has no note: it goes by its time once, then by the note.
+  fs.rmSync(`${again.file}.from`);
+  assert.equal((await get()).cached, true);
+  fs.writeFileSync(src, "older still");
+  fs.utimesSync(src, old, old);
+  assert.equal((await get()).cached, false);
+  assert.equal(made, 3);
+});
+await check("a mesh's shape: the same when only its looks changed, another with other geometry (#59)", () => {
+  const glb = (material, name, bin) => {
+    let json = Buffer.from(JSON.stringify({ materials: [{ name: material }], meshes: [{ name, extras: { materialNames: [material] } }], nodes: [{ name, mesh: 0 }] }));
+    json = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, 32)]);
+    const head = Buffer.alloc(20);
+    head.writeUInt32LE(0x46546c67, 0);
+    head.writeUInt32LE(2, 4);
+    head.writeUInt32LE(20 + json.length + 8 + bin.length, 8);
+    head.writeUInt32LE(json.length, 12);
+    head.write("JSON", 16);
+    const chunk = Buffer.alloc(8);
+    chunk.writeUInt32LE(bin.length, 0);
+    chunk.write("BIN\0", 4);
+    return Buffer.concat([head, json, chunk, bin]);
+  };
+  const a = ec.glbShape(glb("red", "submesh_00_LOD_1", Buffer.from([1, 2, 3, 4])));
+  assert.equal(ec.glbShape(glb("a_new_look", "submesh_00_LOD_1", Buffer.from([1, 2, 3, 4]))), a);
+  assert.notEqual(ec.glbShape(glb("red", "submesh_00_LOD_1", Buffer.from([1, 2, 3, 5]))), a);
+  assert.notEqual(ec.glbShape(glb("red", "submesh_00_LOD_2", Buffer.from([1, 2, 3, 4]))), a);
+  assert.ok(ec.glbShape(Buffer.from("not a glb")));
+});
+await check("an open file is shown in the pane that has it: every plain open goes through openTab (#61)", () => {
+  const src = new URL("../src/", import.meta.url);
+  for (const f of fs.readdirSync(src).filter((x) => x.endsWith(".ts") && x !== "openTab.ts")) {
+    const text = fs.readFileSync(new URL(f, src), "utf8");
+    // A call of its own names the pane it wants.
+    for (const line of text.split("\n")) if (/executeCommand\("vscode\.openWith"/.test(line)) assert.match(line, /viewColumn/, `${f}: use openTab, or name the pane: ${line.trim()}`);
+  }
+});
+
 await check("EDGEkit's side bar header: its proposed menu is put in when packaging, never in the source, where F5 shows an error for it", () => {
   const tool = fs.readFileSync(new URL("../../../tools/package-extension.mjs", import.meta.url), "utf8");
   for (const name of ["redcode", "edgeanim"]) {

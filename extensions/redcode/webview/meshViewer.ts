@@ -59,6 +59,8 @@ export interface MountOptions {
   appearance?: string;
   /** The appearance shown changed: picked in the bar, or asked for by REDcodeApi.openMesh. */
   onAppearance?: (name: string) => void;
+  /** How the view looked before it was built again (MeshView.state), after another tool changed the mesh's shape (#59). */
+  state?: MeshViewState;
   /** Renderable materials by name for an appearance, when EDGEmat is there. */
   materials?: (appearance: string | undefined, names: string[]) => Promise<Record<string, RenderedMaps>>;
   /** Toolbar buttons after Frame; each gets the appearance shown. Find Items is one. */
@@ -93,8 +95,24 @@ export interface MaterialsChange {
   uniforms?: Record<string, Record<string, number | number[]>>;
 }
 
+/** What the modder set in a mesh view, kept while it is built again: the camera, the level of detail, the shading and the hidden parts. */
+export interface MeshViewState {
+  camera: number[];
+  target: number[];
+  lod: number;
+  shading: string;
+  hidden: number[];
+}
+
 export interface MeshView {
   dispose(): void;
+  /**
+   * The mesh's appearances as they are now, after another tool changed them on disk (REDcode issue #59): the list and
+   * the one shown are drawn again, camera and light left alone; the first shows when the one shown is gone.
+   */
+  setAppearances(list: { name: string; chunkMaterials: string[] }[]): Promise<void>;
+  /** How the view looks now, for one mounted in its place. */
+  state(): MeshViewState | undefined;
   /** Asks for the rendered materials again, such as after EDGEmat changed one; a live material's numbers are set in place. */
   refreshMaterials(change?: MaterialsChange): void;
   /** Shows the mesh's appearance of this name (matched without case); false when the mesh has none such (#38). */
@@ -176,6 +194,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       setHead: () => undefined,
       updateRow: () => undefined,
       setMaterials: async () => undefined,
+      setAppearances: async () => undefined,
+      state: () => undefined,
     };
   }
   note.remove();
@@ -206,7 +226,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   });
 
   // Appearances: each submesh's material is the one the appearance names for its index.
-  const appearances = options.appearances ?? [];
+  let appearances = options.appearances ?? [];
   // REDcodeApi.openMesh's appearance (REDcode issue #38), matched without case; the first when it is not in the mesh.
   const lookNamed = (name: string | undefined) => (name ? appearances.find((a) => a.name.toLowerCase() === name.toLowerCase())?.name : undefined);
   let appearance: string | undefined = lookNamed(options.appearance) ?? appearances[0]?.name;
@@ -215,7 +235,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   // Rendered materials from EDGEmat, by name, for the current appearance.
   const rendered = new Map<string, THREE.MeshStandardMaterial>();
   const textures: THREE.Texture[] = [];
-  let shading: Shading = options.materials ? "edgemat" : hasTextures ? "own" : "flat";
+  const canShade: Record<Shading, boolean> = { flat: true, own: hasTextures, edgemat: !!options.materials };
+  const keptShading = options.state?.shading as Shading | undefined;
+  let shading: Shading = keptShading && canShade[keptShading] ? keptShading : options.materials ? "edgemat" : hasTextures ? "own" : "flat";
   let note2: HTMLElement | undefined;
   const texture = async (b64: string | undefined, colour: boolean, into: THREE.Texture[] = textures) => {
     if (!b64) return null;
@@ -232,21 +254,29 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       URL.revokeObjectURL(url);
     }
   };
+  /** Raised by each load, so one overtaken by a later (a mesh's new looks and EDGEmat's change arrive together) stops. */
+  let loadTurn = 0;
   const loadRendered = async () => {
     if (!options.materials) return;
+    const turn = ++loadTurn;
     const names = [...new Set(parts.map(nameFor))];
     try {
       const maps = await options.materials(appearance, names);
-      for (const m of rendered.values()) {
+      if (turn !== loadTurn) return;
+      let approximate = false;
+      const made = new Map<string, THREE.MeshStandardMaterial>();
+      for (const [name, r] of Object.entries(maps)) {
+        made.set(name, await renderedMaterial(r, texture));
+        if (r.fidelity !== "checked") approximate = true;
+      }
+      const drop = turn === loadTurn ? [...rendered.values()] : [...made.values()];
+      for (const m of drop) {
         disposeLive(m);
         m.dispose();
       }
+      if (turn !== loadTurn) return;
       rendered.clear();
-      let approximate = false;
-      for (const [name, r] of Object.entries(maps)) {
-        rendered.set(name, await renderedMaterial(r, texture));
-        if (r.fidelity !== "checked") approximate = true;
-      }
+      for (const [name, m] of made) rendered.set(name, m);
       // Car paint reads as paint only with a sky and ground to reflect; the modder's own pick wins.
       lighting.suggest([...rendered.values()].some(isCoated) ? "outdoors" : "room");
       if (note2) {
@@ -277,6 +307,15 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (note2) note2.textContent = "EDGEmat: " + (e instanceof Error ? e.message : String(e));
     }
   };
+  /** Forgets the rendered materials, for a look or a file they are not of: the EDGEmat shading asks again when it is picked. */
+  const dropRendered = () => {
+    loadTurn++;
+    for (const m of rendered.values()) {
+      disposeLive(m);
+      m.dispose();
+    }
+    rendered.clear();
+  };
   // Materials the opening tool set in place (REDcode issue #62), by material name, each with its own textures; shown
   // over any shading while showSet (the section's Before and After switch).
   const setMats = new Map<string, { material: THREE.MeshStandardMaterial; textures: THREE.Texture[] }>();
@@ -295,8 +334,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const lodTris = new Map<number, number>();
   for (const p of parts) lodTris.set(p.lod, (lodTris.get(p.lod) ?? 0) + p.triangles);
   const lods = [...lodTris.keys()].sort((a, b) => lodTris.get(b)! - lodTris.get(a)! || a - b);
-  let lod = lods[0] ?? 1;
-  const hidden = new Set<number>();
+  let lod = options.state && lods.includes(options.state.lod) ? options.state.lod : (lods[0] ?? 1);
+  const hidden = new Set<number>(options.state?.hidden ?? []);
   const bounds = new THREE.Box3Helper(new THREE.Box3(), 0xfcee0a);
   bounds.visible = false;
   scene.add(bounds);
@@ -424,6 +463,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     for (const l of lods) {
       const o = el("option", "", `LOD ${l}${l === lods[0] ? " (most detail)" : ""}`);
       o.value = String(l);
+      o.selected = l === lod;
       pick.appendChild(o);
     }
     pick.addEventListener("change", () => { lod = Number(pick.value); renderSide(); apply(); revealChoice(); });
@@ -435,22 +475,27 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     options.onAppearance?.(name);
     if (lookPick) lookPick.value = name;
     if (shading === "edgemat") await loadRendered();
+    else dropRendered();
     paint();
     setWireframe();
     renderSide();
   };
-  if (appearances.length > 0) {
-    const pick = (lookPick = el("select"));
-    pick.title = "The appearance: which material each submesh shows";
-    for (const a of appearances) {
-      const o = el("option", "", a.name);
-      o.value = a.name;
-      o.selected = a.name === appearance;
-      pick.appendChild(o);
-    }
-    pick.addEventListener("change", () => void showLook(pick.value));
-    bar.appendChild(pick);
-  }
+  const pickLook = (lookPick = el("select"));
+  pickLook.title = "The appearance: which material each submesh shows";
+  const fillLooks = () => {
+    pickLook.hidden = appearances.length === 0;
+    pickLook.replaceChildren(
+      ...appearances.map((a) => {
+        const o = el("option", "", a.name);
+        o.value = a.name;
+        o.selected = a.name === appearance;
+        return o;
+      }),
+    );
+  };
+  fillLooks();
+  pickLook.addEventListener("change", () => void showLook(pickLook.value));
+  bar.appendChild(pickLook);
   const shadings: [Shading, string, boolean][] = [["flat", "Flat colours", true], ["own", "Own textures", hasTextures], ["edgemat", "EDGEmat", !!options.materials]];
   if (shadings.filter((s) => s[2]).length > 1) {
     const pick = el("select");
@@ -963,6 +1008,12 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   observer.observe(stage);
   resize();
   frame();
+  const kept = options.state;
+  if (kept) {
+    camera.position.fromArray(kept.camera);
+    controls.target.fromArray(kept.target);
+    controls.update();
+  }
   let running = true;
   const extent = new THREE.Vector3();
   const tick = () => {
@@ -1118,7 +1169,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       outline.dispose();
     },
     refreshMaterials: (change?: MaterialsChange) => {
-      if (shading !== "edgemat") return;
+      // Another shading shows: EDGEmat's is drawn anew when it is picked.
+      if (shading !== "edgemat") return dropRendered();
       // Only a live material's numbers changed: set them, no new render (a slider drag redraws as it moves).
       const live = change?.uniforms ? Object.entries(change.uniforms) : [];
       if (live.length && live.every(([name]) => rendered.has(name) && isLive(rendered.get(name)!))) {
@@ -1136,6 +1188,17 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       if (found !== appearance) void showLook(found);
       return true;
     },
+    setAppearances: async (list: { name: string; chunkMaterials: string[] }[]) => {
+      appearances = list;
+      const next = lookNamed(appearance) ?? appearances[0]?.name;
+      fillLooks();
+      if (next !== undefined) return showLook(next);
+      appearance = undefined;
+      paint();
+      setWireframe();
+      renderSide();
+    },
+    state: () => ({ camera: camera.position.toArray(), target: controls.target.toArray(), lod, shading, hidden: [...hidden] }),
     setPartActions: (actions: PartAction[]) => {
       partActions = Array.isArray(actions) ? actions : [];
       closeMenu();

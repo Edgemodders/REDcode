@@ -246,6 +246,12 @@ export interface REDcodeApi {
    * timeline. Since 0.10.20; not there in an older REDcode, where such a clip only plays.
    */
   readonly editsAnyClip: true;
+  /**
+   * An open .mesh with no unsaved edits is read again when another program changes the file: its 3D view shows the new
+   * appearances with the camera and light where they were (REDcode issue #59), so a tool need not close the tab and open
+   * it again. Since 0.10.21; not there in an older REDcode, which shows the mesh as it was when its tab opened.
+   */
+  readonly readsMeshAgain: true;
 }
 
 export type { MakeLineOptions, WrittenLine };
@@ -478,5 +484,6 @@ export function createApi(host: ApiHost): REDcodeApi {
     openLipSync: host.openLipSync,
     makeLine: host.makeLine,
     editsAnyClip: true,
+    readsMeshAgain: true,
   };
 }

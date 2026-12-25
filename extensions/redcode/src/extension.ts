@@ -39,6 +39,7 @@ import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
 import { askRedmod } from "./redmodAsk";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
 import { pauseGameTab, registerGameView } from "./gameView";
+import { openTab } from "./openTab";
 import { callArchivesReload, installedNote, looseNote, looseNotInGame, readRednodeMcp, summarize, type ReloadResult } from "./hotSwap";
 import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
 import { MeshViewer } from "./meshViewer";
@@ -259,7 +260,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("redcode.loc.language")) void locTree.rerun().catch(() => undefined);
     }),
-    vscode.commands.registerCommand("redcode.browseSounds", () => withBridge(async () => void (await vscode.commands.executeCommand("vscode.openWith", gameUri(GameSoundIndex), SoundsViewType)))),
+    vscode.commands.registerCommand("redcode.browseSounds", () => withBridge(async () => void (await openTab(gameUri(GameSoundIndex), SoundsViewType)))),
     vscode.commands.registerCommand("redcode.openTexture", (node: AssetNode) => withBridge((b) => openTexture(b, node))),
     vscode.commands.registerCommand("redcode.openGameFileAsJson", () => withBridge(openGameFileAsJson)),
     // Search... on Game Assets; the palette's "Search Game Files..." is the same, named for the view. Other tools call this id.
@@ -279,7 +280,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.copyAssetPath", (node: AssetNode) => copyAssetPath(node)),
     vscode.commands.registerCommand("redcode.openProjectFile", (node: ProjectNode) => openProjectFile(node)),
     vscode.commands.registerCommand("redcode.openProjectFileAsJson", (node: ProjectNode) => withBridge((b) => openProjectFileAsJson(b, node))),
-    vscode.commands.registerCommand("redcode.openProjectFileInEditor", (node: ProjectNode) => node.kind === "file" && vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(node.file), cr2wViewTypeFor(node.file))),
+    vscode.commands.registerCommand("redcode.openProjectFileInEditor", (node: ProjectNode) => node.kind === "file" && openTab(vscode.Uri.file(node.file), cr2wViewTypeFor(node.file))),
     vscode.commands.registerCommand("redcode.setGameFolder", () => setGameFolder()),
     vscode.commands.registerCommand("redcode.copyProjectPath", (node: ProjectNode) => copyProjectPath(node)),
     vscode.commands.registerCommand("redcode.openProjectFileWith", (node: ProjectNode) => openProjectFileWith(node)),
@@ -1030,7 +1031,7 @@ async function openFileInEditor(target: string, node?: string): Promise<void> {
   // A scheme of two letters or more is a URI; C:\... is a path on disk; anything else relative is a game path.
   const uri = /^[a-z][\w+.-]+:/i.test(target) ? vscode.Uri.parse(target) : path.isAbsolute(target) ? vscode.Uri.file(target) : gameUri(target);
   if (node) cr2wEditor.revealNode(uri, node);
-  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
+  await openTab(uri, cr2wViewTypeFor(uri.path));
 }
 
 /**
@@ -1171,7 +1172,7 @@ async function openModelInView(file: string, options?: ModelOptions, caller?: st
     return;
   }
   if (/\.mesh$/i.test(full)) {
-    await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(full), cr2wViewTypeFor(full));
+    await openTab(vscode.Uri.file(full), cr2wViewTypeFor(full));
     return;
   }
   throw new Error(`openModel takes a .glb, .gltf or .mesh, not ${path.basename(full)}`);
@@ -1194,7 +1195,7 @@ async function openSectorInEditor(target: string, options?: { select?: number | 
   for (const e of entries) if (!Number.isInteger(e) || e < 0) throw new Error(`openSector's select takes node data entries (0 or more), not ${e}`);
   if (Array.isArray(select) && !select.length) throw new Error("openSector's select takes at least one node data entry");
   if (select !== undefined) cr2wEditor.showSectorEntry(uri, select);
-  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
+  await openTab(uri, cr2wViewTypeFor(uri.path));
 }
 
 /** REDcodeApi.openMesh (REDcode issue #38): a .mesh in the 3D view, on an appearance when given. */
@@ -1205,7 +1206,7 @@ async function openMeshInEditor(target: string, options?: { appearance?: string 
   const appearance = options?.appearance;
   if (appearance !== undefined && (typeof appearance !== "string" || !appearance)) throw new Error("openMesh's appearance takes an appearance name");
   if (appearance) cr2wEditor.showMeshAppearance(uri, appearance);
-  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
+  await openTab(uri, cr2wViewTypeFor(uri.path));
 }
 
 /** REDcodeApi.openAnimation: an .anims file on its animations, at one animation when given, on an entity when given. */
@@ -1219,7 +1220,7 @@ async function openAnimationInEditor(target: string, animationName?: string, opt
   }
   const set = options?.set ? { ...(options.entities ? { entities: options.entities } : {}) } : undefined;
   if (animationName || body || set) cr2wEditor.showAnimation(uri, animationName, body, set, state);
-  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(uri.path));
+  await openTab(uri, cr2wViewTypeFor(uri.path));
 }
 
 async function editInBlenderCommand(arg?: ProjectNode | string): Promise<void> {
@@ -1622,7 +1623,7 @@ async function addLocKeyToProject(b: BridgeClient, entry: LocEntry): Promise<voi
   }
   const uri = vscode.Uri.file(file);
   cr2wEditor.showRow(uri, index);
-  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(file));
+  await openTab(uri, cr2wViewTypeFor(file));
   // Show where the entry lives, a new file especially, as an import shows what it wrote.
   await revealWritten(file);
   vscode.window.setStatusBarMessage(`$(edit) REDcode: ${locKeyOf(entry)} is row ${index} of ${path.basename(file)}; change its text, then pack`, 6000);
@@ -1646,7 +1647,7 @@ async function openLocEntry(entry: LocEntry): Promise<void> {
     uri = gameUri(entry.file);
   }
   cr2wEditor.showRow(uri, entry.index);
-  await vscode.commands.executeCommand("vscode.openWith", uri, cr2wViewTypeFor(entry.file));
+  await openTab(uri, cr2wViewTypeFor(entry.file));
 }
 
 /** Opens the record page; without a record, asks for one. */
@@ -1771,7 +1772,7 @@ async function newTweakFromRecord(arg?: string | TweakNode): Promise<void> {
 
 /** A game file by its path, in the editor that suits it, read-only from the archives. */
 async function openGameFileByPath(gamePath: string): Promise<void> {
-  await withBridge(async () => void (await vscode.commands.executeCommand("vscode.openWith", gameUri(gamePath), soundViewTypeFor(gamePath) ?? cr2wViewTypeFor(gamePath))));
+  await withBridge(async () => void (await openTab(gameUri(gamePath), soundViewTypeFor(gamePath) ?? cr2wViewTypeFor(gamePath))));
 }
 
 // ---- extract to project, for EDGEdeck ----------------------------------------------------------
@@ -2446,7 +2447,7 @@ async function openAssetInEditor(node: AssetNode): Promise<void> {
     await withBridge(async () => undefined);
     return;
   }
-  await vscode.commands.executeCommand("vscode.openWith", gameUri(node.file.name), soundViewTypeFor(node.file.name) ?? cr2wViewTypeFor(node.file.name));
+  await openTab(gameUri(node.file.name), soundViewTypeFor(node.file.name) ?? cr2wViewTypeFor(node.file.name));
 }
 
 /** The audio player for a .wem or .opus, the sound list for an .opusinfo, else undefined. */
@@ -2705,16 +2706,16 @@ async function openProjectFile(node: ProjectNode): Promise<void> {
     return;
   }
   if (isTexture(node.file)) {
-    await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(node.file), textureViewTypeFor(node.file));
+    await openTab(vscode.Uri.file(node.file), textureViewTypeFor(node.file));
     return;
   }
   const sound = soundViewTypeFor(node.file);
   if (sound) {
-    await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(node.file), sound);
+    await openTab(vscode.Uri.file(node.file), sound);
     return;
   }
   if (opensInCr2wEditor(node.file)) {
-    await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.file(node.file), cr2wViewTypeFor(node.file));
+    await openTab(vscode.Uri.file(node.file), cr2wViewTypeFor(node.file));
     return;
   }
   const ext = path.extname(node.file).toLowerCase();
