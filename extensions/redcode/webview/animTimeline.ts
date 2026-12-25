@@ -220,7 +220,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const canvas = el("canvas") as HTMLCanvasElement;
   canvas.tabIndex = 0;
   lanesBox.append(checks, canvas);
-  const status = el("div", "dim tlstatus", "Reading the clip as made…");
+  const status = el("div", "dim tlstatus", "Reading the unedited animation…");
   /** The Add form for another clip (a made one, or a game clip with its search), in its own row so a redraw keeps its focus. */
   const form = el("div", "toolbar tlbar tlform");
   const found = el("div", "tlfound");
@@ -439,7 +439,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const list = display();
     for (const b of blocksOf(list)) if (b.s.step === "anim" && b.s.clip && b.s.clip !== "base") readSource(b.s.clip);
     if (reading.size) {
-      status.textContent = "Reading the animation blocks' clips…";
+      status.textContent = "Reading the clips' animations…";
       return;
     }
     try {
@@ -460,7 +460,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const others = legacy(list).length;
     const parts: string[] = [];
     if (error) parts.push(error);
-    else if (host.dirty()) parts.push(`Playing the timeline as changed${others ? `, without the ${others} other step${others === 1 ? "" : "s"} in the Steps lane (Apply puts them on top)` : ""}. Apply rebuilds the clip.`);
+    else if (host.dirty()) parts.push(`Playing the timeline as changed${others ? `, without the ${others} other step${others === 1 ? "" : "s"} in the Steps lane (Apply puts them on top)` : ""}. Apply rebuilds the animation.`);
     else parts.push("As applied.");
     if (jumps.length) parts.push(`${jumps.length} jump${jumps.length === 1 ? "" : "s"} (red on the ruler: click one for a blend).`);
     if (grabbedBone) parts.push(`${grabbedBone} grabbed: drag its handles to key it at the playhead (${grabMode === "move" ? "W" : "E"}; W moves a hand or foot, E turns, Esc lets go).`);
@@ -478,7 +478,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       schedule();
     },
     (e) => {
-      status.textContent = `Could not read the clip as made: ${e instanceof Error ? e.message : String(e)}`;
+      status.textContent = `Could not read the unedited animation: ${e instanceof Error ? e.message : String(e)}`;
     },
   );
 
@@ -514,7 +514,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const t = host.now();
     const all = boundaries();
     const to = way > 0 ? all.find((b) => b > t + 1e-3) : [...all].reverse().find((b) => b < t - 1e-3);
-    if (to === undefined) return host.say(way > 0 ? "No block boundary after the time marker" : "No block boundary before the time marker", true);
+    if (to === undefined) return host.say(way > 0 ? "No clip edge after the time marker" : "No clip edge before the time marker", true);
     host.seek(to);
     bringIntoView(to, to);
   };
@@ -528,7 +528,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const selectedStretch = (): { s: number; e: number } | string => {
     const list = display();
     const s = sel ? list[sel.index] : undefined;
-    if (!s || !isBlock(s)) return "Select a block on the timeline to play it alone";
+    if (!s || !isBlock(s)) return "Select a clip on the timeline to play it alone";
     return { s: s.start, e: endOf(s) };
   };
   /** Play Block on and off: the selected block round and round, from its start. */
@@ -585,7 +585,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     }
     sel = { index };
     commit(list);
-    host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The clip as made"} freezes: the animation plays up to its end, then holds its last pose still; nothing after it plays` : "No clip freezes", true);
+    host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The unedited clip"} freezes: the animation plays up to its end, then holds its last pose still; nothing after it plays` : "No clip freezes", true);
   };
   /** Loop This Clip on or off: one block loops at most, so marking one takes the mark off any other. */
   const toggleLoop = (index: number) => {
@@ -607,7 +607,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     } else delete s.loopBlend;
     sel = { index };
     commit(list);
-    host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The clip as made"} loops: the animation plays up to its end, then it repeats; nothing after it plays` : "No clip loops", true);
+    host.say(on ? `${s.clip && s.clip !== "base" ? sourceName(s.clip) : "The unedited clip"} loops: the animation plays up to its end, then it repeats; nothing after it plays` : "No clip loops", true);
   };
   /** The time at the last frame: a jump from near the end back to near the start is the view looping round. */
   let lastNow = 0;
@@ -666,9 +666,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   /** The tooltip for what is under the pointer. */
   const tipFor = (hit: ReturnType<typeof hitAt>): string => {
     if (!hit) return "";
-    if (hit.kind === "end") return "The clip's end: drag it to make the clip longer or shorter";
+    if (hit.kind === "end") return "The animation's end: drag it to make the animation longer or shorter";
     if (hit.kind === "jump") return `The pose jumps at ${s2(hit.t)}: click to put a blend there`;
-    if (hit.kind === "other") return hit.head ? "Edit this person: opens their clip in its own tab, seen from the same place at the same moment" : "The other person's tracks, to read: click their name to edit them";
+    if (hit.kind === "other") return hit.head ? "Edit this person: opens their animation in its own tab, seen from the same place at the same moment" : "The other person's tracks, to read: click their name to edit them";
     if (hit.kind === "ruler") return "Click or drag to move the time marker; Shift+drag marks a range (I and O at the marker)";
     if (hit.kind !== "block" && hit.kind !== "key") return "";
     const list = display();
@@ -680,12 +680,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const src = s.clip && s.clip !== "base" ? s.clip : undefined;
       const twins = blocksOf(list).filter((b) => b.s.step === "anim" && sourceKey(b.s) === sourceKey(s)).length;
       return [
-        src ? sourceName(src) : "The clip as made",
-        src && "game" in src ? src.game.set : src && "made" in src ? `The made clip ${src.made}` : src && "file" in src ? src.file : "",
+        src ? sourceName(src) : "This animation, unedited",
+        src && "game" in src ? src.game.set : src && "made" in src ? `The animation ${src.made}` : src && "file" in src ? src.file : "",
         where,
-        `Plays the clip from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.freeze ? ", then holds its last pose still: nothing after it plays" : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} ${s.bones.length === 1 ? "bone" : "bones"}` : s.group ? `, on ${s.group}` : ""}`,
-        twins > 1 ? `${twins} blocks play this clip: with one selected, the others are outlined` : "",
-        "Click to select it; Play Block plays it alone; [ and ] go to the block edges",
+        `Plays its animation from ${s2(s.from ?? 0)} to ${s2((s.from ?? 0) + passOf(s))}${timesOf(s) > 1 ? `, ${timesOf(s)} times in a row (Repeat)` : ""}${s.loop ? `, then loops: nothing after it plays${(s.loopBlend ?? 0) > 0 ? `; its last ${s2(s.loopBlend!)} blend back into its start (the hatched end)` : ""}` : ""}${s.freeze ? ", then holds its last pose still: nothing after it plays" : ""}${s.mode === "add" ? ", added to what is below" : ""}${s.weight !== undefined && s.weight !== 1 ? `, weight ${s.weight}` : ""}${s.bones?.length ? `, on ${s.bones.length} ${s.bones.length === 1 ? "bone" : "bones"}` : s.group ? `, on ${s.group}` : ""}`,
+        twins > 1 ? `${twins} clips play this animation: with one selected, the others are outlined` : "",
+        "Click to select it; Play Clip plays it alone; [ and ] go to the clip edges",
       ].filter(Boolean).join("\n");
     }
     if (s.step === "blend") return [`Blend (${s.ease ?? "smooth"})`, where, "From what shows before it into what shows after it"].join("\n");
@@ -734,7 +734,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         g.beginPath();
         g.rect(x0, y, x1 - x0, OtherLane);
         g.clip();
-        g.fillText(s.step === "anim" ? (s.clip && s.clip !== "base" ? sourceName(s.clip) : "as made") : s.step === "blend" ? "" : isCam(s) ? camLabel(s) : moveOnText(s.on), Math.max(x0 + 4, 4), y + 13);
+        g.fillText(s.step === "anim" ? (s.clip && s.clip !== "base" ? sourceName(s.clip) : "unedited") : s.step === "blend" ? "" : isCam(s) ? camLabel(s) : moveOnText(s.on), Math.max(x0 + 4, 4), y + 13);
         g.restore();
         g.globalAlpha = 1;
       }
@@ -1059,7 +1059,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.fillRect(x0, y0, x1 - x0, hgt);
       g.globalAlpha /= 0.22;
       g.fillStyle = chosen ? k.accent : k.fg;
-      const name = b.clip && b.clip !== "base" ? sourceName(b.clip) : "as made";
+      const name = b.clip && b.clip !== "base" ? sourceName(b.clip) : "unedited";
       const stretch = `${s2(b.from ?? 0)}–${s2((b.from ?? 0) + passOf(b))}`;
       const extra = `${b.mode === "add" ? " · add" : ""}${b.weight !== undefined && b.weight !== 1 ? ` · ${b.weight}` : ""}`;
       const tx = Math.max(x0 + 4, 4);
@@ -1154,7 +1154,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         const boxIn = el("input") as HTMLInputElement;
         boxIn.type = "checkbox";
         boxIn.checked = !lane.off;
-        boxIn.title = "In the clip: off, the track is left out (right-click a lane for Only This Track and All Tracks)";
+        boxIn.title = "In the animation: off, the track is left out (right-click a lane for Only This Track and All Tracks)";
         boxIn.addEventListener("change", () => setOff(lane.track, !boxIn.checked));
         row.append(boxIn);
         return row;
@@ -1248,22 +1248,40 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     fn(s, list);
     commit(list);
   };
+  /** The track a blend is added on, by name, or none selected. */
+  const trackName = (track: number) => lanesOf(display()).find((l) => l.track === track)?.name || `Track ${track}`;
+  const blendText = () => (selLane === null || selLane === undefined ? "Blend" : `Blend on ${trackName(selLane)}`);
   const addMenu = () => {
     const pick = choice(
-      [["", "Add…"], ["move", "Move (pose a bone)"], ["blend", "Blend"], ["anim-made", "Animation: a made clip…"], ["anim-game", "Animation: a game clip…"], ["anim-base", "Animation: this clip as made"]],
+      [["", "Add…"]],
       "",
-      "Add a block at the playhead",
+      "Add a clip at the time marker, or a blend on the selected track. A clip from this animation, unedited, is the motion as it was before any step here; a save from Blender becomes the new unedited one",
       (v) => {
         pick.value = "";
         if (v === "move") addMove();
         else if (v === "blend") addBlend(host.now());
         else if (v === "anim-base") addAnim("base");
         else if (v === "anim-made") {
-          if (!info.others.length) return host.say("The project has no other made clips on this rig");
+          if (!info.others.length) return host.say("The project has no other animations for this body");
           showAnimForm("made");
         } else if (v === "anim-game") showAnimForm("game");
       },
     );
+    const group = (name: string, options: [string, string][]) => {
+      const g = el("optgroup") as HTMLOptGroupElement;
+      g.label = name;
+      for (const [v, l] of options) {
+        const o = el("option", "", l) as HTMLOptionElement;
+        o.value = v;
+        g.append(o);
+      }
+      pick.append(g);
+    };
+    group("Pose", [["move", "Move a Bone"], ["blend", blendText()]]);
+    group("Add a clip from", [["anim-made", "Another Animation in My Project…"], ["anim-game", "A Game Animation…"], ["anim-base", "This Animation, Unedited"]]);
+    pick.value = "";
+    // As wide as its own word, not its longest entry.
+    pick.style.width = "5.5em";
     return pick;
   };
   const closeForm = () => {
@@ -1281,29 +1299,29 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const onChosenBox = el("input") as HTMLInputElement;
     onChosenBox.type = "checkbox";
     onChosenBox.checked = chosen.length > 0;
-    onChosen.title = `Play the clip on the bones chosen in the Bones tab only: ${chosen.join(", ")}. Off: on every bone`;
+    onChosen.title = `Play it on the bones chosen in the Bones tab only: ${chosen.join(", ")}. Off: on every bone`;
     onChosen.append(onChosenBox, document.createTextNode(` On ${chosen.length} chosen bone${chosen.length === 1 ? "" : "s"}`));
     const chosenPart = chosen.length ? [onChosen] : [];
     const add = (src: LayerSource | null) => {
-      if (!src) return host.say("Name the clip");
+      if (!src) return host.say("Name the animation");
       closeForm();
       addAnim(src, chosen.length && onChosenBox.checked ? chosen : undefined);
     };
     const cancel = button("Cancel", "", () => closeForm());
     if (kind === "made") {
-      const made = choice(info.others.map((o): [string, string] => [o, o]), info.others[0] ?? "", "The made clip", () => undefined);
-      form.append(label("Made clip"), made, ...chosenPart, button("Add", "Add it at the playhead on a new track", () => add(made.value ? { made: made.value } : null), true), cancel);
+      const made = choice(info.others.map((o): [string, string] => [o, o]), info.others[0] ?? "", "The animation", () => undefined);
+      form.append(label("Animation"), made, ...chosenPart, button("Add", "Add it at the playhead on a new track", () => add(made.value ? { made: made.value } : null), true), cancel);
       return;
     }
     const find = el("input", "tlfind") as HTMLInputElement;
     const set = el("input", "tlset") as HTMLInputElement;
     const clip = el("input") as HTMLInputElement;
     find.placeholder = "find by words: fist, wave, sit, phone…";
-    find.title = "Words in the clip's name or its set's path, any order; clips on this rig first, then other people's rigs";
+    find.title = "Words in the animation's name or its set's path, any order; those for this body first, then other people's rigs";
     set.placeholder = "the game's .anims set, by game path";
-    clip.placeholder = "the clip in it, by name";
+    clip.placeholder = "the animation in it, by name";
     const ok = button("Add", "Add it at the playhead on a new track", () => add(set.value.trim() && clip.value.trim() ? { game: { set: set.value.trim(), clip: clip.value.trim() } } : null), true);
-    form.append(label("Game clip"), ...(host.clipSearch ? [find] : []), set, clip, ...chosenPart, ok, cancel);
+    form.append(label("Game animation"), ...(host.clipSearch ? [find] : []), set, clip, ...chosenPart, ok, cancel);
     let asked = 0;
     let wait: ReturnType<typeof setTimeout> | undefined;
     const search = async () => {
@@ -1325,7 +1343,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       found.hidden = false;
       found.replaceChildren();
       if (r.missing) {
-        const build = button(r.building ? "Reading…" : "Read Clips", "Reads every game .anims file's clip names, rigs and lengths through REDbridge: about two minutes, once for each game build. Kept in REDcode's cache; nothing is added to a project", () => {
+        const build = button(r.building ? "Reading…" : "Read Animations", "Reads every game .anims file's animation names, rigs and lengths through REDbridge: about two minutes, once for each game build. Kept in REDcode's cache; nothing is added to a project", () => {
           build.disabled = true;
           build.textContent = "Reading…";
           host.buildClipIndex!().then(
@@ -1334,10 +1352,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
                 // Cancelled: the button again at once. A search now would wait for REDbridge, still on the batch it
                 // was reading when Cancel came (EDGEweb's S8: Reading… for 11 s after Cancel).
                 build.disabled = false;
-                build.textContent = "Read Clips";
+                build.textContent = "Read Animations";
                 return;
               }
-              host.say(`Read ${done.clips.toLocaleString()} clips in ${done.files.toLocaleString()} files`, true);
+              host.say(`Read ${done.clips.toLocaleString()} animations in ${done.files.toLocaleString()} files`, true);
               void search();
             },
             (e) => {
@@ -1347,17 +1365,17 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
           );
         }, true);
         build.disabled = !!r.building;
-        found.append(el("div", "dim tlfoundnote", "To find clips by words, REDcode reads the game's 14,000 animation files once (about two minutes)."), build);
+        found.append(el("div", "dim tlfoundnote", "To find animations by words, REDcode reads the game's 14,000 animation files once (about two minutes)."), build);
         return;
       }
       const hits = r.hits ?? [];
       if (!hits.length) {
-        found.append(el("div", "dim tlfoundnote", "No game clip has all of those words in its name or path"));
+        found.append(el("div", "dim tlfoundnote", "No game animation has all of those words in its name or path"));
         return;
       }
       const fitText = { same: "this rig", person: "a person's rig", other: "another rig" } as const;
       const fitTitle = {
-        same: "On the same rig as this clip",
+        same: "On the same rig as this animation",
         person: "On another person's rig: the same bones by name, so it plays on this body",
         other: "On a rig whose bones differ (a face, a creature, a vehicle): only the bones both rigs have would move",
       } as const;
@@ -1408,14 +1426,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     undo.disabled = !history.length;
     const redo = button("↷", "Redo on the timeline (Ctrl+Y)", () => redoStep());
     redo.disabled = !future.length;
-    const fitButton = button("Fit", "Fit the whole clip in the timeline (Ctrl+wheel zooms; Shift+wheel scrolls time; the wheel scrolls the tracks when they do not all show)", () => {
+    const fitButton = button("Fit", "Fit the whole animation in the timeline (Ctrl+wheel zooms; Shift+wheel scrolls time; the wheel scrolls the tracks when they do not all show)", () => {
       fit();
       byHand = false;
       redraw();
     });
-    const prev = button("|◂", "The time marker to the block boundary before it ([)", () => toBoundary(-1));
-    const next = button("▸|", "The time marker to the next block boundary (])", () => toBoundary(1));
-    const loopIt = button(loopBlock ? "Stop Block" : "Play Block", loopBlock ? "Stop playing the block alone" : "Play the selected block alone, round and round; selecting another block plays that one (B)", () => playBlock());
+    const prev = button("|◂", "The time marker to the clip edge before it ([)", () => toBoundary(-1));
+    const next = button("▸|", "The time marker to the next clip edge (])", () => toBoundary(1));
+    const loopIt = button(loopBlock ? "Stop Clip" : "Play Clip", loopBlock ? "Stop playing the clip alone" : "Play the selected clip alone, round and round; selecting another clip plays that one (B)", () => playBlock());
     if (loopBlock) loopIt.classList.add("on");
     for (const b of [apply, undo, redo]) b.classList.add("tlkeep");
     bar.append(el("span", "label tlkeep", "Timeline"), addMenu(), apply, undo, redo, fitButton, prev, loopIt, next);
@@ -1435,12 +1453,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         num(shot.glideIn ?? ActionCameraDefaults.glideIn, "Seconds the view takes to glide out of V's eyes to the first key, ending at it (0: it cuts)", (v) => glide("glideIn", v)),
         label("Glide out"),
         num(shot.glideOut ?? ActionCameraDefaults.glideOut, "Seconds the view takes to glide from the last key back into V's eyes, starting at it (0: it cuts)", (v) => glide("glideOut", v)),
-        label(`Key ${selShot + 1} of ${shot.keys.length}: Apply keeps the camera in the clip's record for the game`),
+        label(`Key ${selShot + 1} of ${shot.keys.length}: Apply keeps the camera in the animation's record for the game`),
       );
       return;
     }
     if (!s) {
-      bar.append(label(grabbedBone ? `Grabbed ${grabbedBone}` : "Click a block, or a part of the body to pose it"));
+      bar.append(label(grabbedBone ? `Grabbed ${grabbedBone}` : "Click a clip, or a part of the body to pose it"));
       if (grabbedBone) bar.append(...grabButtons());
       else if (selLane !== null && lanesOf(display()).some((l) => l.track === selLane)) {
         const lane = selLane;
@@ -1457,14 +1475,14 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       label("Start"),
       num(s.start, "Where it starts, in seconds", (v) => change((x) => ((x as Block).start = Math.max(0, r3(v))))),
       label(timesOf(s) > 1 ? "Pass" : "Length"),
-      num(passOf(s), timesOf(s) > 1 ? "How long one pass is, in seconds: the block spans it times Repeat" : "How long it is, in seconds", (v) => change((x) => ((x as Block).length = Math.max(1 / Fps, r3(v))))),
+      num(passOf(s), timesOf(s) > 1 ? "How long one pass is, in seconds: the clip spans it times Repeat" : "How long it is, in seconds", (v) => change((x) => ((x as Block).length = Math.max(1 / Fps, r3(v))))),
     ];
     if (s.step === "anim") {
-      bar.append(el("span", "trackname", s.clip && s.clip !== "base" ? sourceName(s.clip) : "Clip as made"), ...common(),
-        label("From"), num(s.from ?? 0, "Where in the clip it starts, in seconds: a cut piece keeps its frames", (v) => change((x) => ((x as Extract<Block, { step: "anim" }>).from = Math.max(0, r3(v)) || undefined))),
+      bar.append(el("span", "trackname", s.clip && s.clip !== "base" ? sourceName(s.clip) : "Unedited"), ...common(),
+        label("From"), num(s.from ?? 0, "Where in its animation it starts, in seconds: a cut piece keeps its frames", (v) => change((x) => ((x as Extract<Block, { step: "anim" }>).from = Math.max(0, r3(v)) || undefined))),
         label("On"), groupPick(s), modePick(s), label("Weight"), weightBox(s));
       // Repeat: this many times in a row, written into the clip (the owner, 2026-12-05). A looping clip repeats anyway.
-      const repeat = num(timesOf(s), "How many times it plays in a row: written into the clip, so the game plays it the same; what comes after it moves along. Dragging its right edge sets it too", (v) => {
+      const repeat = num(timesOf(s), "How many times it plays in a row: written into the animation, so the game plays it the same; what comes after it moves along. Dragging its right edge sets it too", (v) => {
           const list = working();
           setRepeat(list, sel!.index, Math.max(1, Math.min(99, Math.round(v))));
           commit(list);
@@ -1522,7 +1540,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       if (k !== undefined && keys.length && k >= keys.length) {
         // After the last key (the owner, 2026-11-26: a click there seemed to do nothing): it holds, with no ease to set.
         const hold = el("span", "", `Segment after key ${keys.length}: holds it to the clip's end`);
-        hold.title = "A move ends on its last pose. The blend after the clip carries it back into the motion; select the blend to set its ease";
+        hold.title = "A move ends on its last pose. The blend after it carries it back into the motion; select the blend to set its ease";
         bar.append(hold);
       } else if (k !== undefined && keys.length) {
         const ease = Array.isArray(s.ease) ? s.ease[k] ?? s.ease[s.ease.length - 1] : s.ease;
@@ -1537,7 +1555,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       bar.append(label(`${keys.length} key${keys.length === 1 ? "" : "s"}`));
       if (grabbedBone) bar.append(...grabButtons());
     }
-    bar.append(button("Delete", "Take the block out (Delete)", () => deleteSelected()));
+    bar.append(button("Delete", "Take the clip out (Delete)", () => deleteSelected()));
   };
   const stepLine = (s: EditStep) => JSON.stringify(s).slice(0, 120);
   const grabButtons = () => {
@@ -1615,13 +1633,13 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const prev = blocks[meets - 1].s as Extract<Block, { step: "move" }>;
       const edge = blocks[meets].s.start;
       const l = r3(Math.min(length, prev.length - 2 / Fps));
-      if (l < 2 / Fps) return host.say("The camera block before this one is too short for a blend: make it longer first");
+      if (l < 2 / Fps) return host.say("The camera clip before this one is too short for a blend: make it longer first");
       prev.length = r3(prev.length - l);
       addAt(list, { step: "blend", track, start: r3(edge - l), length: l, ease: "smooth" });
       commit(list);
-      return host.say(`Camera blend ${s2(edge - l)}–${s2(edge)}: the earlier block's end eases into the next`, true);
+      return host.say(`Camera blend ${s2(edge - l)}–${s2(edge)}: the earlier clip's end eases into the next`, true);
     }
-    if (blocks.some((b) => b.s.start <= at + 1e-6 && endOf(b.s) > at + 1e-6)) return host.say("For a camera blend, put the time marker where two camera blocks meet, or in a gap between them");
+    if (blocks.some((b) => b.s.start <= at + 1e-6 && endOf(b.s) > at + 1e-6)) return host.say("For a camera blend, put the time marker where two camera clips meet, or in a gap between them");
     const next = blocks.find((b) => b.s.start >= at - 1e-6);
     const l = r3(Math.min(length, next ? next.s.start - at : length));
     if (l < 2 / Fps) return host.say("No room for a camera blend at the time marker");
@@ -1634,9 +1652,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const cam = cameraTrackOf(list);
     if (cam !== undefined && (prefer ?? selLane) === cam) return addCameraBlend(list, cam, t, length);
     const start = Math.max(0, r3(t));
-    const track = freeTrack(list, start, start + length, prefer ?? selLane ?? undefined);
+    const asked = prefer ?? selLane ?? undefined;
+    const track = freeTrack(list, start, start + length, asked);
     addAt(list, { step: "blend", track, start, length, ease: "smooth" });
     commit(list);
+    // It goes where there is room: say so when that is not the track it was asked for.
+    if (asked !== undefined && asked !== track) host.say(`${trackName(asked)} has no room at ${s2(start)}: the blend went on ${trackName(track)}`, true);
   };
   const addAnim = (clip: "base" | LayerSource, bones?: string[]) => {
     const list = working();
@@ -1782,7 +1803,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const list = working();
     const s = list[sel.index];
     const t = snapFrame(host.now());
-    if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the playhead inside the selected block to split it");
+    if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the playhead inside the selected clip to split it");
     // A repeated block is one block per pass first, and the pass under the marker is cut.
     const pieces = unroll(s);
     list.splice(sel.index, 1, ...pieces);
@@ -2145,7 +2166,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       selProp = list.length - 1;
     }
     commit(list);
-    host.say(`Equip ${shortItem(picked.item)} on ${shortSlot(picked.slot)} at ${s2(old?.at ?? at)}: written into the clip as the game's item event on Apply`, true);
+    host.say(`Equip ${shortItem(picked.item)} on ${shortSlot(picked.slot)} at ${s2(old?.at ?? at)}: written into the animation as the game's item event on Apply`, true);
   };
   const unequipAt = (t: number, slot: string) => {
     const list = working();
@@ -2185,7 +2206,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     if (on) v.follow = true;
     else delete v.follow;
     commit(v.follow || v.keys?.length ? list : list.filter((s) => s.step !== "view"));
-    host.say(on ? "V's view follows the head: a move on the head and neck turns it (Apply writes it into the clip)" : "V's view no longer follows the head", true);
+    host.say(on ? "V's view follows the head: a move on the head and neck turns it (Apply writes it into the animation)" : "V's view no longer follows the head", true);
   };
   /** The View lane's menu: its key's, the head switch, and the whole lane. */
   const openViewMenu = (ev: MouseEvent, key: number) => {
@@ -2196,7 +2217,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     item("Remove V's View Steps", () => {
       selView = -1;
       commit(working().filter((s) => s.step !== "view"));
-      host.say("V's view is back as the clip had it (Undo puts the steps back)", true);
+      host.say("V's view is back as the animation had it (Undo puts the steps back)", true);
     }, !v);
     placeMenu(ev);
   };
@@ -2250,12 +2271,12 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const list = working();
     const track = ensureCameraTrack(list);
     const at = r3(Math.max(0, snapFrame(t)));
-    if (blocksOf(list).some((b) => b.s.track === track && b.s.start <= at + 1e-6 && endOf(b.s) > at + 1e-6)) return host.say("A camera block is already at the time marker: move the marker past it, or select it to change it");
+    if (blocksOf(list).some((b) => b.s.track === track && b.s.start <= at + 1e-6 && endOf(b.s) > at + 1e-6)) return host.say("A camera clip is already at the time marker: move the marker past it, or select it to change it");
     list.push({ step: "move", track, start: at, length: cameraRoom(list, track, at), on: { camera: true }, keys: [], ...(kind === "follow" ? { follow: { amount: 0.4, smooth: 0.3 } } : {}) });
     sel = { index: list.length - 1 };
     selLane = track;
     commit(list);
-    host.say(kind === "follow" ? "Follow head 40%: the camera takes 40% of the head's turn, its sway averaged over 0.3 s (set both in the bar)" : "A Look block: in Eyes, drag to aim and use the wheel to move closer, then Key View keys it here", true);
+    host.say(kind === "follow" ? "Follow head 40%: the camera takes 40% of the head's turn, its sway averaged over 0.3 s (set both in the bar)" : "A Look clip: in Eyes, drag to aim and use the wheel to move closer, then Key View keys it here", true);
   };
   const newTrack = (track: number, where: "above" | "below") => {
     const list = working();
@@ -3096,7 +3117,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       selLane = track;
       commit(list);
       const moved = place.forward ? `, ${Math.abs(place.forward).toFixed(2)} m ${place.forward > 0 ? "closer" : "back"}` : "";
-      host.say(`Camera key at ${s2(now)}: ${lookText(turn)}${moved} (${m.keys.length} in this block)`, true);
+      host.say(`Camera key at ${s2(now)}: ${lookText(turn)}${moved} (${m.keys.length} in this clip)`, true);
     },
     cameraSteps: () => {
       const list = display();
@@ -3113,7 +3134,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const keys = (v.keys ?? []).map((k) => ({ at: k.at, turn: { yaw: k.yaw ?? 0, pitch: k.pitch ?? 0, ...(k.roll ? { roll: k.roll } : {}) } }));
       list.push({ step: "move", track, start: 0, length: r3(clipEnd(list)), on: { camera: true }, keys, ...(v.follow ? { follow: { amount: 1 } } : {}) });
       commit(list.filter((s) => s.step !== "view"));
-      host.say("V's view keys are now a block on the Camera track", true);
+      host.say("V's view keys are now a clip on the Camera track", true);
       return true;
     },
     setViewFollow,

@@ -110,7 +110,7 @@ function entries(root: { animations?: unknown[] }): { entry: Record<string, unkn
 export async function readClipEvents(bridge: Bridge, file: string, clip: string, fps = 30): Promise<ClipEvent[]> {
   const root = await setJson(bridge, file, (j) => j);
   const e = entries(root.Data.RootChunk).find((x) => x.name.toLowerCase() === clip.toLowerCase());
-  if (!e) throw new Error(`${path.basename(file)} has no clip ${clip}`);
+  if (!e) throw new Error(`${path.basename(file)} has no animation ${clip}`);
   const list = ((e.entry.events as { Data?: { events?: unknown[] } } | undefined)?.Data?.events ?? []) as { Data?: Record<string, unknown> }[];
   const out: ClipEvent[] = [];
   for (const h of list) {

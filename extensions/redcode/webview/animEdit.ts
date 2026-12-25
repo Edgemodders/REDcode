@@ -118,7 +118,7 @@ export function stepText(s: EditStep): string {
     }
     // The timeline's steps (docs/design/animation-timeline.md): shown here as lines, changed on the timeline.
     case "anim":
-      return `Animation ${s.clip && s.clip !== "base" ? sourceName(s.clip) : "as made"} on track ${s.track}, ${s2(s.start)}${s.length !== undefined ? `–${s2(s.start + s.length * Math.max(1, s.repeat ?? 1))}` : ""}${s.from ? ` (from ${s2(s.from)})` : ""}${(s.repeat ?? 1) > 1 ? `, ×${s.repeat}` : ""}${s.loop ? ", loops" : ""}`;
+      return `${s.clip && s.clip !== "base" ? `Animation ${sourceName(s.clip)}` : "This animation, unedited,"} on track ${s.track}, ${s2(s.start)}${s.length !== undefined ? `–${s2(s.start + s.length * Math.max(1, s.repeat ?? 1))}` : ""}${s.from ? ` (from ${s2(s.from)})` : ""}${(s.repeat ?? 1) > 1 ? `, ×${s.repeat}` : ""}${s.loop ? ", loops" : ""}`;
     case "move":
       return `Move ${moveOnText(s.on)} on track ${s.track}, ${s2(s.start)}–${s2(s.start + s.length)}, ${s.keys.length} key${s.keys.length === 1 ? "" : "s"}`;
     case "blend":
@@ -190,7 +190,7 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
 
   // ---- the steps -------------------------------------------------------------------------------
   const list = el("div", "editsteps");
-  const status = el("div", "dim makestatus", info.edited ? `Edited ${new Date(info.edited).toLocaleString()}.` : "As made: no edits yet.");
+  const status = el("div", "dim makestatus", info.edited ? `Edited ${new Date(info.edited).toLocaleString()}.` : "Unedited: no steps yet.");
   const apply = el("button", "on", "Apply");
   apply.title = "Rebuild the animation from these steps (Ctrl+S); the unedited one is kept, so any step can change later";
   const revert = el("button", "", "Revert");
@@ -203,19 +203,19 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
   redo.disabled = !info.canRedo;
   redo.hidden = !api.redo;
   const clear = el("button", "", "Clear");
-  clear.title = "No steps: the clip as made (Apply to rebuild)";
+  clear.title = "No steps: the unedited animation (Apply to rebuild)";
   // AE5: Edit in Blender, for what the panel cannot do.
   const blender = el("button", "", "Edit in Blender");
-  blender.title = "Open the clip as it plays now in Blender, on the base body. Each save there (Ctrl+S) becomes the clip's new starting point, its steps folded in; Undo here puts the old one back";
+  blender.title = "Open the animation as it plays now in Blender, on the base body. Each save there (Ctrl+S) becomes the new unedited animation, its steps folded in; Undo here puts the old one back";
   blender.hidden = !api.blender;
   blender.addEventListener("click", () => {
-    if (dirty()) return view.say("Apply or Revert the steps first: Blender opens the clip as it plays now");
+    if (dirty()) return view.say("Apply or Revert the steps first: Blender opens the animation as it plays now");
     blender.disabled = true;
     status.textContent = "Opening Blender…";
     api.blender!().then(
       (opened) => {
         blender.disabled = false;
-        status.textContent = opened ? "In Blender: save there (Ctrl+S) and the clip here rebuilds from it, its steps folded in." : "Blender was not found: set redcode.blenderPath.";
+        status.textContent = opened ? "In Blender: save there (Ctrl+S) and the animation here rebuilds from it, its steps folded in." : "Blender was not found: set redcode.blenderPath.";
       },
       (e) => {
         blender.disabled = false;
@@ -224,15 +224,15 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
     );
   });
   // The phone scene's end (the owner, 2026-12-07): the whole clip as applied, every track together, played backwards.
-  const exitButton = el("button", "", "Exit Clip");
+  const exitButton = el("button", "", "Exit Animation");
   exitButton.title = info.exitOf
-    ? `This clip is the exit of ${info.exitOf}: it plays that clip backwards. Make it again from ${info.exitOf}`
-    : `A new clip, ${info.clip}_out: this clip as applied (every track, blend, camera and prop mark together) played backwards, to end a workspot by putting things away. A loop or freeze is left out: the exit starts from the held pose. Its prop marks are reversed`;
+    ? `This animation is the exit of ${info.exitOf}: it plays that animation backwards. Make it again from ${info.exitOf}`
+    : `A new animation, ${info.clip}_out: this animation as applied (every track, blend, camera and prop mark together) played backwards, to end a workspot by putting things away. A loop or freeze is left out: the exit starts from the held pose. Its prop marks are reversed`;
   exitButton.hidden = !api.exit || !!info.exitOf;
   exitButton.addEventListener("click", () => {
-    if (dirty()) return view.say("Apply or Revert the steps first: the exit clip plays the clip as applied");
+    if (dirty()) return view.say("Apply or Revert the steps first: the exit animation plays the animation as applied");
     exitButton.disabled = true;
-    status.textContent = "Making the exit clip…";
+    status.textContent = "Making the exit animation…";
     api.exit!().then(
       (r) => {
         exitButton.disabled = false;
@@ -305,7 +305,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
       }
       const parts = [added ? `${added} step${added === 1 ? "" : "s"} added or changed` : "", left.length ? `${left.length} taken out` : ""].filter(Boolean);
       const what = parts.length ? parts.join(", ") : "the steps' new order";
-      status.textContent = `Not applied yet: ${what}, ${steps.length} step${steps.length === 1 ? "" : "s"} in all. Apply rebuilds the clip; until then they are kept if the tab closes.`;
+      status.textContent = `Not applied yet: ${what}, ${steps.length} step${steps.length === 1 ? "" : "s"} in all. Apply rebuilds the animation; until then they are kept if the tab closes.`;
       shownPending = true;
     } else if (shownPending && !busy) {
       // Revert, or steps changed back by hand: the line said they waited (EDGEweb's D4).
@@ -332,7 +332,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
       renderSteps();
     }
   };
-  apply.addEventListener("click", () => void run("Rebuilding the clip", () => api.apply(steps)));
+  apply.addEventListener("click", () => void run("Rebuilding the animation", () => api.apply(steps)));
   undo.addEventListener("click", () => void run("Putting the last steps back", () => api.undo()));
   redo.addEventListener("click", () => void run("Taking back the Undo", () => api.redo!()));
   revert.addEventListener("click", () => { steps = JSON.parse(applied); startNew(); });
@@ -421,7 +421,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
     return s;
   };
 
-  const kind = select([["pin", "Pin a foot or hand"], ["key", "Key a bone"], ["layer", "Layer another clip"], ["trim", "Trim"], ["loop", "Loop"]], "pin", "What the step does");
+  const kind = select([["pin", "Pin a foot or hand"], ["key", "Key a bone"], ["layer", "Layer another animation"], ["trim", "Trim"], ["loop", "Loop"]], "pin", "What the step does");
   const form = el("div", "editform");
   /**
    * The form, empty for a new step or filled from a step to change (the owner's AE2 run: a step could only be
@@ -433,7 +433,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
     view.showBone(null);
     formLabel.textContent = editing >= 0 ? `Change Step ${editing + 1}` : "Add a Step";
     const addButton = el("button", "on", editing >= 0 ? "Update Step" : "Add Step");
-    addButton.title = editing >= 0 ? `Put these values in step ${editing + 1}; Apply rebuilds the clip` : "Add this step at the end of the list; Apply rebuilds the clip";
+    addButton.title = editing >= 0 ? `Put these values in step ${editing + 1}; Apply rebuilds the animation` : "Add this step at the end of the list; Apply rebuilds the animation";
     const f = fill as Record<string, any> | undefined;
     switch (kind.value) {
       case "pin": {
@@ -479,15 +479,15 @@ Click: go to its time, mark its bone, and change it in the form below`;
         // A source the list does not offer (a made clip since renamed, a .glb an assistant named) stays as it was.
         if (src && "made" in src && !info.others.includes(src.made)) choices.unshift([`made:${src.made}`, src.made]);
         if (src && "file" in src) choices.unshift([`file:${src.file}`, src.file.split(/[\\/]/).pop() ?? src.file]);
-        choices.push(["game", "A game clip…"]);
+        choices.push(["game", "A game animation…"]);
         const first = src ? ("made" in src ? `made:${src.made}` : "file" in src ? `file:${src.file}` : "game") : info.others.length ? `made:${info.others[0]}` : "game";
-        const source = select(choices, first, "The clip whose motion goes on the bones");
+        const source = select(choices, first, "The animation whose motion goes on the bones");
         const gameSet = el("input");
         gameSet.type = "text";
         gameSet.placeholder = "the game's .anims set, by game path";
         const gameClip = el("input");
         gameClip.type = "text";
-        gameClip.placeholder = "the clip in it, by name";
+        gameClip.placeholder = "the animation in it, by name";
         if (src && "game" in src) {
           gameSet.value = src.game.set;
           gameClip.value = src.game.clip;
@@ -508,7 +508,7 @@ Click: go to its time, mark its bone, and change it in the form below`;
         addButton.addEventListener("click", () => {
           const v = source.value;
           const picked: LayerSource | null = v === "game" ? (gameSet.value.trim() && gameClip.value.trim() ? { game: { set: gameSet.value.trim(), clip: gameClip.value.trim() } } : null) : v.startsWith("file:") ? { file: v.slice(5) } : { made: v.slice("made:".length) };
-          if (!picked) return view.say("Name the game's set and the clip in it");
+          if (!picked) return view.say("Name the game's set and the animation in it");
           const on = group.value ? { group: group.value as BoneGroup } : { bones: keptBones ?? [] };
           commit({ step: "layer", source: picked, ...on, at: read(at.input), weight: Math.min(1, Math.max(0, read(weight))), blendIn: read(blendIn), blendOut: read(blendOut) });
         });

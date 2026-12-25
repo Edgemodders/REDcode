@@ -82,7 +82,7 @@ export function readGlbHead(file: string): { json: GlbJson; binOffset: number } 
 export function clipOf(file: string, name: string): Glb {
   const { json, binOffset } = readGlbHead(file);
   const animation = json.animations?.find((a) => a.name === name);
-  if (!animation) throw new Error(`No clip ${name} in ${file}`);
+  if (!animation) throw new Error(`No animation ${name} in ${file}`);
   const accessors = json.accessors ?? [];
   const views = json.bufferViews ?? [];
   const outAccessors: GlbAccessor[] = [];

@@ -556,9 +556,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const source = index ?? this.workspotPaths!.paths;
     type Item = vscode.QuickPickItem & { path?: string; build?: boolean };
     const qp = vscode.window.createQuickPick<Item>();
-    qp.placeholder = index ? "Words in a workspot's path or in the clips it plays: cellphone, smoke, lean" : "Words in a workspot's path: cellphone, smoke, lean";
+    qp.placeholder = index ? "Words in a workspot's path or in the animations it plays: cellphone, smoke, lean" : "Words in a workspot's path: cellphone, smoke, lean";
     qp.value = initial;
-    const readItem: Item = { label: "$(database) Read Clip Names", description: "search the clips each workspot plays too: about 3 minutes, once per game build", build: true, alwaysShow: true };
+    const readItem: Item = { label: "$(database) Read Animation Names", description: "search the animations each workspot plays too: about 3 minutes, once per game build", build: true, alwaysShow: true };
     const update = () => {
       const r = searchWorkspots(source, qp.value);
       qp.title = `Find Workspots: ${r.total.toLocaleString()} of ${(Array.isArray(source) ? source.length : source.items.length).toLocaleString()}`;
@@ -643,7 +643,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       if (!stamp) throw new Error("No game is loaded: Set Game Folder first");
       const t0 = Date.now();
       const index = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: "Reading the game's animation clips", cancellable: true },
+        { location: vscode.ProgressLocation.Notification, title: "Reading the game's animations", cancellable: true },
         async (progress, token) => {
           let last = 0;
           const build = buildClipIndex(bridge, cache, (done, total) => {
@@ -1216,9 +1216,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "animsUseInTimeline": {
             // A clip of this file onto the timeline last worked on, in its own tab, at its time marker; a workspot's by its own set.
             const set = (workspotPlay && m.clip ? workspotPlay.setOf(m.clip) : undefined) ?? document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
-            if (!set || !m.clip) throw new Error("This file has no game path to name the clip by");
+            if (!set || !m.clip) throw new Error("This file has no game path to name the animation by");
             const target = this.recentPages.find((w) => w !== webview && this.timelinePages.has(w));
-            if (!target) throw new Error("Open a made clip in the animation view first: its timeline takes the clip");
+            if (!target) throw new Error("Open an animation of your project first: this one goes on its timeline");
             void target.postMessage({ type: "timelineAddGameClip", set, clip: m.clip });
             const panel = this.panelOf.get(target);
             panel?.reveal(panel.viewColumn, false);
@@ -1231,7 +1231,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             if (c.kind === "motion" && !c.source) {
               // A workspot's clip is named by its own .anims, which the workspot's sets hold.
               const set = (workspotPlay && c.clip ? workspotPlay.setOf(c.clip) : undefined) ?? document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
-              if (!set || !c.clip) throw new Error("This file has no game path to name the clip by");
+              if (!set || !c.clip) throw new Error("This file has no game path to name the animation by");
               c.source = { game: { set, clip: c.clip } };
             }
             this.animCopy = c;
@@ -1353,7 +1353,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             }
             const { body, deform, bodyNote } = await this.animsBody(document, rig);
             // Making clips (AT2): offered on the rigs anim-core knows, with a project open.
-            const makeWhy = this.animMaker ? this.animMaker.why(rig, document.gamePath ? undefined : document.uri.fsPath) : "Making clips is not available";
+            const makeWhy = this.animMaker ? this.animMaker.why(rig, document.gamePath ? undefined : document.uri.fsPath) : "Making animations is not available";
             const madeClip = document.gamePath ? undefined : this.animMaker?.madeClipOf(document.uri.fsPath);
             return reply(m.id, {
               make: {
@@ -1408,7 +1408,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "animsMake": {
             // Generate with Uthana, or a clip from a .glb, as a new clip or in place of the clip shown (AT2).
-            if (!this.animMaker) throw new Error("Making clips is not available");
+            if (!this.animMaker) throw new Error("Making animations is not available");
             const want = m.make;
             if (!want) throw new Error("Nothing to make");
             const setRig = await this.animsRig(document);
@@ -1418,7 +1418,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const replace = want.replace && !madeClip ? (set ? { set, clip: want.replace } : undefined) : undefined;
             // A new clip is for whom the panel says (an NPC or V); a replacement stays on the set's own rig.
             const rig = (!want.replace && want.for && this.animMaker.rigs().find((x) => x.id === want.for)?.rig) || setRig;
-            if (want.replace && !madeClip && !replace) throw new Error("This file is not under a project's Archive folder or in the game, so its clips cannot be replaced");
+            if (want.replace && !madeClip && !replace) throw new Error("This file is not under a project's Archive folder or in the game, so its animations cannot be replaced");
             const result = await this.animMaker.run(
               {
                 action: want.action,
@@ -1451,7 +1451,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const f = document.uri.fsPath;
             if (!pair || document.gamePath || !this.animMaker?.madeClipOf(f)) {
               if (m.act === "info") return reply(m.id, null);
-              throw new Error("Only a project's made clip can have a second person");
+              throw new Error("Only a project's animation can have a second person");
             }
             switch (m.act) {
               case "info":
@@ -1484,26 +1484,26 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             }
           }
           case "animsEditClip":
-            if (!this.animMaker || document.gamePath) throw new Error("Only a project's made clip has a timeline");
+            if (!this.animMaker || document.gamePath) throw new Error("Only a project's animation has a timeline");
             return reply(m.id, await this.animMaker.clipBytes(document.uri.fsPath, m.source ?? undefined));
           case "animsHandPose":
             // TL10: a hand pose from the game's own clips, read from the modder's game (only references ship).
-            if (!this.animMaker || document.gamePath) throw new Error("Only a project's made clip has a timeline");
+            if (!this.animMaker || document.gamePath) throw new Error("Only a project's animation has a timeline");
             return reply(m.id, await this.animMaker.handPose(document.uri.fsPath, String(m.pose ?? ""), m.side === "Left" ? "Left" : "Right"));
           case "animsBlender": {
-            if (!this.animMaker) throw new Error("Editing clips is not available");
+            if (!this.animMaker) throw new Error("Editing animations is not available");
             if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
             return reply(m.id, await this.animMaker.blender(document.uri.fsPath));
           }
           case "animsExit": {
-            if (!this.animMaker) throw new Error("Making clips is not available");
+            if (!this.animMaker) throw new Error("Making animations is not available");
             if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
             return reply(m.id, await this.animMaker.exit(document.uri.fsPath));
           }
           case "animsEdit":
           case "animsEditUndo":
           case "animsEditRedo": {
-            if (!this.animMaker) throw new Error("Editing clips is not available");
+            if (!this.animMaker) throw new Error("Editing animations is not available");
             if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
             const f = document.uri.fsPath;
             const r = m.type === "animsEdit" ? await this.animMaker.edit(f, m.steps ?? []) : m.type === "animsEditUndo" ? await this.animMaker.undo(f) : await this.animMaker.redo(f);
@@ -1980,7 +1980,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "animsEditCopy": {
             // The clip shown as a clip of the modder's own, on the same body: on EDGEanim's Desk when it is here, else in the project.
-            if (!this.animMaker) throw new Error("Making clips is not available");
+            if (!this.animMaker) throw new Error("Making animations is not available");
             const set = document.gamePath;
             const clip = typeof m.clip === "string" ? m.clip : undefined;
             if (!set || !clip) throw new Error("Pick an animation in the list first");
@@ -1996,7 +1996,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "animsMakeForV": {
             // PS1, Make for V: game clips as a new clip for V in the project, each a block on its timeline, joined by blends.
-            if (!this.animMaker) throw new Error("Making clips is not available");
+            if (!this.animMaker) throw new Error("Making animations is not available");
             const clip = typeof m.clip === "string" ? m.clip : undefined;
             let vRig: "player_woman" | "player_man" | undefined;
             let pieces: GamePiece[];
@@ -2006,15 +2006,15 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               const { info, body } = workspotShown;
               // V's clips are made from the NPC rig of the same body, so the clips shown must be on V or on that rig.
               vRig = body.v ?? (Object.values(AnimRigs).find((r) => r.madeOn && AnimRigs[r.madeOn].rig.toLowerCase() === body.source.toLowerCase())?.id as "player_woman" | "player_man" | undefined);
-              if (!vRig) throw new Error(`V's clips are made from the man's or woman's base rig: pick V in the body list first (it shows ${body.label})`);
+              if (!vRig) throw new Error(`V's animations are made from the man's or woman's base rig: pick V in the body list first (it shows ${body.label})`);
               const walk = playThrough(info);
               const idles = new Set(info.rows.filter((r) => r.kind === "Sequence" && r.anim).map((r) => r.anim!.toLowerCase()));
               const choice = await vscode.window.showQuickPick(
                 [
-                  { label: "The walk", description: `${walk.length} clips as Play Through plays them, each idle cut to 2 s`, walk: true },
-                  ...(clip ? [{ label: "This clip", description: clip, walk: false }] : []),
+                  { label: "The walk", description: `${walk.length} animations as Play Through plays them, each idle cut to 2 s`, walk: true },
+                  ...(clip ? [{ label: "This animation", description: clip, walk: false }] : []),
                 ],
-                { title: "Make for V", placeHolder: "What becomes the new clip: each game clip a block on its timeline, joined by blends" },
+                { title: "Make for V", placeHolder: "What becomes the new animation: each game animation a clip on its timeline, joined by blends" },
               );
               if (!choice) return reply(m.id, null);
               const names = choice.walk ? walk : [clip!];
@@ -2026,20 +2026,20 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               from = { workspot: document.gamePath ?? document.uri.fsPath };
             } else {
               const set = document.gamePath ?? archiveGamePathOf(document.uri.fsPath);
-              if (!set || !clip) throw new Error("Make for V takes a game clip: the game's .anims, or a copy under the project's Archive folder");
+              if (!set || !clip) throw new Error("Make for V takes a game animation: the game's .anims, or a copy under the project's Archive folder");
               const rig = (await this.animsRig(document)).toLowerCase();
               const v = Object.values(AnimRigs).find((r) => r.madeOn && (r.rig.toLowerCase() === rig || AnimRigs[r.madeOn].rig.toLowerCase() === rig));
-              if (!v) throw new Error("Make for V takes clips on the man's or woman's base rig, or on V's own skeleton");
+              if (!v) throw new Error("Make for V takes animations on the man's or woman's base rig, or on V's own skeleton");
               vRig = v.id as "player_woman" | "player_man";
               pieces = [{ set, clip }];
             }
             const rigPath = AnimRigs[vRig].rig;
             const why = this.animMaker.why(rigPath);
             if (why) throw new Error(why);
-            const name = await vscode.window.showInputBox({ title: `Make for V (${AnimRigs[vRig].label})`, prompt: "The new clip's name (lowercase letters, digits and _); from the first clip's name when empty", ignoreFocusOut: true });
+            const name = await vscode.window.showInputBox({ title: `Make for V (${AnimRigs[vRig].label})`, prompt: "The new animation's name (lowercase letters, digits and _); from the first animation's name when empty", ignoreFocusOut: true });
             if (name === undefined) return reply(m.id, null);
             const r = await this.animMaker.run({ action: "game", rig: rigPath, pieces, from, name: name || undefined }, () => undefined);
-            void vscode.window.showInformationMessage([`Made ${r.clip} for V in ${r.set}, ${pieces.length} game clip(s) on its timeline.`, ...r.notes].join(" "));
+            void vscode.window.showInformationMessage([`Made ${r.clip} for V in ${r.set}, ${pieces.length} clip(s) on its timeline.`, ...r.notes].join(" "));
             return reply(m.id, { clip: r.clip });
           }
           case "workspotBody":

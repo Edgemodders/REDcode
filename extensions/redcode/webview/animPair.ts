@@ -305,14 +305,14 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
   const draw = () => {
     const out: HTMLElement[] = [el("div", "label", "Pair")];
     if (!pair) {
-      const add = button(busy || "Add a Person", "A second person in this view: standing still with a new clip to edit, or with another made clip of this project", () =>
+      const add = button(busy || "Add a Person", "A second person in this view: standing still with a new animation to edit, or with another animation of this project", () =>
         void doing("Adding…", async () => {
           const made = await api.add();
           if (made) await refresh(true);
         }),
       );
       add.disabled = !!busy;
-      out.push(el("div", "dim", "Two people who move together: a handshake, a throw, a counter. Each has a clip of their own, and both play on one clock."), row(add));
+      out.push(el("div", "dim", "Two people who move together: a handshake, a throw, a counter. Each has an animation of their own, and both play on one clock."), row(add));
       box.replaceChildren(...out);
       return;
     }
@@ -321,9 +321,9 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
       const line = el("div", `pairperson${me ? " self" : ""}`);
       line.title = `${p.name}\n${p.who}${p.gone ? "\nNot in the project any more" : ""}${i === 0 ? "\nLeads: the other person is placed from them" : ""}`;
       line.append(el("span", "name", p.name), el("span", "dim", `${p.who}${i === 0 ? ", leads" : ""}`));
-      if (me) line.append(el("span", "dim", "this clip"));
+      if (me) line.append(el("span", "dim", "this animation"));
       else {
-        const edit = button("Edit", "Edit: opens this person's clip in its own tab, seen from the same place at the same moment", openOther);
+        const edit = button("Edit", "Edit: opens this person's animation in its own tab, seen from the same place at the same moment", openOther);
         edit.disabled = p.gone || !!busy;
         line.append(edit);
       }
@@ -339,7 +339,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
         await refresh();
       });
     const bodyPick = el("select");
-    bodyPick.title = `Who ${pair.people[1 - pair.changes].name} does this with. Each body has a clip, a place and holds of its own, and a mod plays the one that fits`;
+    bodyPick.title = `Who ${pair.people[1 - pair.changes].name} does this with. Each body has an animation, a place and holds of its own, and a mod plays the one that fits`;
     for (const b of pair.bodies) bodyPick.append(new Option(b.label, b.id, false, b.id === pair.id));
     bodyPick.value = pair.id;
     bodyPick.disabled = pair.bodies.length < 2 || !!busy;
@@ -383,7 +383,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
         if (mode) setMode(mode);
       }),
     );
-    const apart = button("Take Apart", "Take the pair apart: both clips stay, and where they stand from each other is forgotten (asks first)", () =>
+    const apart = button("Take Apart", "Take the pair apart: both animations stay, and where they stand from each other is forgotten (asks first)", () =>
       void doing("…", async () => {
         if (await api.remove()) await refresh();
       }),
@@ -392,7 +392,7 @@ export function pairPanel(api: PairSource, view: PairView): PairPanel {
     out.push(row(swap, apart));
     holds.draw(!person || !!busy);
     out.push(holds.box);
-    const game = button("Make for Game", "Make for Game: writes this pair into the project as files a mod plays in the game, and a script with the call. Nothing of the game is replaced. The clips go in as applied, on every body, with the Action Camera of V's clip", () =>
+    const game = button("Make for Game", "Make for Game: writes this pair into the project as files a mod plays in the game, and a script with the call. Nothing of the game is replaced. The animations go in as applied, on every body, with the Action Camera of V's animation", () =>
       void doing("Making…", async () => {
         pair = await api.game();
       }),

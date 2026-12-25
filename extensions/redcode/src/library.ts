@@ -493,7 +493,7 @@ function itemById(root: string, kind: string, id: string): string | undefined {
 export async function writeAnimAsset(clip: MadeClip, project: { name: string; dir: string }, opts: AddOptions): Promise<AddResult> {
   const root = path.resolve(opts.root);
   if (opts.gameDir && isInside(root, opts.gameDir)) throw new Error(`The Library must not be inside the game's folder: ${root}`);
-  if (isInside(clip.rawDir, root)) throw new Error("That clip is in the Library already.");
+  if (isInside(clip.rawDir, root)) throw new Error("That animation is in the Library already.");
   const folderName = `${clip.name.toLowerCase()}.anim.asset`;
   const gameFolders = opts.gamePathFolders ? clip.rel.split("/") : [];
   const wanted = path.join(root, ...safeFolder(opts.folder).split("/").filter(Boolean), ...gameFolders, folderName);

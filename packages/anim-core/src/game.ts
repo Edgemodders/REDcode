@@ -554,9 +554,9 @@ export async function addClip(
 /** An animation block's or a Layer's clip, as a one-clip Glb: a made clip of the project, a game clip, or a .glb. */
 export async function layerGlb(bridge: Bridge, project: Project, src: LayerSource, cacheDir: string): Promise<Glb> {
   if ("made" in src) {
-    if (!isSafeName(src.made)) throw new Error(`a step names a made clip that is not a safe name: ${JSON.stringify(src.made)}`);
+    if (!isSafeName(src.made)) throw new Error(`a clip names an animation that is not a safe name: ${JSON.stringify(src.made)}`);
     const other = path.join(path.dirname(path.join(project.rawDir, ...addedSet(project, src.made).split(BS))), `${src.made}.glb`);
-    if (!fs.existsSync(other)) throw new Error(`the made clip ${src.made} is not in ${project.name}: add it there too`);
+    if (!fs.existsSync(other)) throw new Error(`the animation ${src.made} is not in ${project.name}: add it there too`);
     return readGlb(fs.readFileSync(other));
   }
   if ("game" in src) return clipOf(await exportGame(bridge, cacheDir, src.game.set, ".anims.glb", {}, "anims"), src.game.clip);
@@ -614,7 +614,7 @@ async function stepsOn(bridge: Bridge, project: Project, rig: Rig, base: Buffer,
 export async function clipAsShown(bridge: Bridge, project: Project, clip: string, options: { cacheDir: string; set?: string }): Promise<{ glb: Buffer; draft: boolean }> {
   const set = options.set ?? addedSet(project, clip);
   const r = recordOf(project, clip, set);
-  if (!r) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
+  if (!r) throw new Error(`${clip} is not an animation in ${project.name}: no record`);
   const file = path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.glb`);
   const rig = rigFor(r.anim.rig);
   if (!Array.isArray(r.draft) || !rig) return { glb: fs.readFileSync(file), draft: false };
@@ -648,7 +648,7 @@ export async function editClip(
 ): Promise<ImportResult & { record: AnimRecord; report: EditReport }> {
   const set = options.set ?? addedSet(project, clip);
   const old = recordOf(project, clip, set);
-  if (!old) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
+  if (!old) throw new Error(`${clip} is not an animation in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
   if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; edits work on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
@@ -681,7 +681,7 @@ export async function editClip(
   if (loopTo !== undefined && loopTo < report.seconds - 0.5 / 30) {
     const cut = await applyEdits(readGlb(whole), [{ step: "trim", to: loopTo }], { name: clip });
     glb = cut.glb;
-    report.steps.push({ step: "loop", did: `the clip ends with its loop at ${loopTo.toFixed(2)} s; what came after it is left out` });
+    report.steps.push({ step: "loop", did: `the animation ends with its loop at ${loopTo.toFixed(2)} s; what came after it is left out` });
     report.seconds = cut.report.seconds;
     report.frames = cut.report.frames;
   }
@@ -711,7 +711,7 @@ export async function editClip(
     }
     await writeClipEvents(bridge, path.join(project.archiveDir, ...set.split(BS)), byClip, fps);
     const n = Object.values(byClip).reduce((a, b) => a + b.length, 0);
-    report.steps.push({ step: "prop", did: `${n} item ${n === 1 ? "event" : "events"} written into the clip` });
+    report.steps.push({ step: "prop", did: `${n} item ${n === 1 ? "event" : "events"} written into the animation` });
   }
   const edited = steps.length > 0;
   const anim: AnimRecord["anim"] = { ...old.anim, seconds: Math.round(report.seconds * 1000) / 1000, loop: steps.some((x) => x.step === "loop") };
@@ -755,9 +755,9 @@ export async function rebaseClip(
 ): Promise<ImportResult & { record: AnimRecord; report: EditReport; before?: { file: string; steps: EditStep[] } }> {
   const set = options.set ?? addedSet(project, clip);
   const old = recordOf(project, clip, set);
-  if (!old) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
+  if (!old) throw new Error(`${clip} is not an animation in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
-  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; only clips on the rigs anim-core knows can be edited`);
+  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; only animations on the rigs anim-core knows can be edited`);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
   const clipFile = path.join(dir, `${clip}.glb`);
   const baseFile = path.join(dir, `${clip}.base.glb`);
@@ -842,7 +842,7 @@ export async function makeFromGame(
   pieces: GamePiece[],
   options: { cacheDir: string; blend?: number; overwriteEdited?: boolean; source?: Record<string, unknown> },
 ): Promise<ImportResult & { record: AnimRecord; report: EditReport; steps: EditStep[] }> {
-  if (pieces.length === 0) throw new Error("No game clip to make it from");
+  if (pieces.length === 0) throw new Error("No game animation to make it from");
   const fps = 30;
   const blend = options.blend ?? 0.4;
   const round = (s: number) => Math.round(s * 1000) / 1000;
@@ -903,16 +903,16 @@ export async function makeExitClip(
 ): Promise<ImportResult & { record: AnimRecord; name: string; seconds: number; marks: number }> {
   const set = options.set ?? addedSet(project, clip);
   const old = recordOf(project, clip, set);
-  if (!old) throw new Error(`${clip} is not a made clip in ${project.name}: no record`);
+  if (!old) throw new Error(`${clip} is not an animation in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
-  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; exit clips are made on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
+  if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; exit animations are made on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
   const clipFile = path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.glb`);
   if (!fs.existsSync(clipFile)) throw new Error(`${clip}: its .glb is missing (${clipFile})`);
   // The exit it has is made again, whatever its name; a new one takes no other clip's name (two long names can be cut to
   // the same one).
   const has = exitsOf(project, clip);
   const name = options.name ?? (has.find((m) => m.name === exitNameOf(clip)) ?? has[0])?.name ?? freeName(clip, (n) => !!recordOf(project, n), "out");
-  if (name.toLowerCase() === clip.toLowerCase()) throw new Error("An exit clip needs a name of its own");
+  if (name.toLowerCase() === clip.toLowerCase()) throw new Error("An exit animation needs a name of its own");
   const exitSet = addedSet(project, name);
   const was = recordOf(project, name, exitSet);
   // An older exit with only its own steps (its marks, and its camera ease at the end, marked exit) is made again unasked.

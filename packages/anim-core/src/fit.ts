@@ -325,7 +325,7 @@ export function compressedHints(extras: Record<string, unknown>): Record<string,
 export function fitClip(motion: Glb, reference: Glb, name: string, options: FitOptions = {}): { glb: Buffer; report: FitReport } {
   const gj = reference.json;
   const gameClip = gj.animations?.[0];
-  if (!gameClip) throw new Error("The reference has no clip");
+  if (!gameClip) throw new Error("The reference has no animation");
   const animated = new Set(gameClip.channels.map((c) => gj.nodes[c.target.node!].name!));
   const mj = motion.json;
   const names = new Set(mj.nodes.map((n) => n.name));
@@ -382,7 +382,7 @@ export function fitClip(motion: Glb, reference: Glb, name: string, options: FitO
   const duration = Math.max(...channels.map((c) => c.times[c.times.length - 1] - base[0]));
 
   const extras = JSON.parse(JSON.stringify(gameClip.extras ?? {})) as Record<string, any>;
-  if (extras.schema?.type !== "wkit.cp2077.gltf.anims") throw new Error("The reference clip has no WolvenKit extras: export it with REDbridge");
+  if (extras.schema?.type !== "wkit.cp2077.gltf.anims") throw new Error("The reference animation has no WolvenKit extras: export it with REDbridge");
   // The rig's float tracks: the game clip's values, held constant from the start, since a set's numTracks stays
   // whether or not a clip keys them.
   const constant = new Map<number, number>();

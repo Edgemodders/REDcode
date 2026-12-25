@@ -72,7 +72,7 @@ export const StageText: Record<anim.Stage, string> = {
   running: "Uthana is making the motion…",
   downloading: "Downloading the motion…",
   fitting: "Fitting it onto the game's rig…",
-  importing: "Writing the clip into the project…",
+  importing: "Writing the animation into the project…",
   done: "Done",
 };
 
@@ -81,7 +81,7 @@ export function makeRig(rigPath: string): { rig?: anim.Rig; why?: string } {
   const rig = anim.rigFor(rigPath);
   if (rig) return { rig };
   const name = rigPath.split("\\").pop() || "this file's rig";
-  return { why: `Clips are made for an average man or woman, a big man and V for now (man_base, woman_base, man_big and V's skeletons), not on ${name}.` };
+  return { why: `Animations are made for an average man or woman, a big man and V for now (man_base, woman_base, man_big and V's skeletons), not on ${name}.` };
 }
 
 /** Closes every editor tab on a file; false when one was not closed (its unsaved changes kept). */
@@ -112,7 +112,7 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
 
   let file = req.file;
   if (req.action === "glb" && !file) {
-    const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { glTF: ["glb"] }, title: req.replace ? `A .glb to replace ${req.replace.clip} with` : "A .glb with a clip on the game's rig", defaultUri: vscode.Uri.file(project.rawDir) });
+    const picked = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { glTF: ["glb"] }, title: req.replace ? `A .glb to replace ${req.replace.clip} with` : "A .glb with an animation on the game's rig", defaultUri: vscode.Uri.file(project.rawDir) });
     if (!picked?.[0]) throw cancelled();
     file = picked[0].fsPath;
   }
@@ -130,8 +130,8 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
     if (old) {
       const edited = anim.hasEdits(old);
       const pick = await vscode.window.showWarningMessage(
-        edited ? `${name} has edits made in EDGEfab. Making it again loses them.` : `The project already has a clip named ${name}.`,
-        { modal: true, detail: edited ? "Keep Both makes a new clip beside it." : "Make It Again keeps its id, so EDGEdirector's scenes that use it get the new take. Keep Both makes a new clip beside it." },
+        edited ? `${name} has edits made in EDGEfab. Making it again loses them.` : `The project already has an animation named ${name}.`,
+        { modal: true, detail: edited ? "Keep Both makes a new animation beside it." : "Make It Again keeps its id, so EDGEdirector's scenes that use it get the new take. Keep Both makes a new animation beside it." },
         "Make It Again",
         "Keep Both",
       );
@@ -175,8 +175,8 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
     deps.log.appendLine(`Make: ${name} from Uthana (${made.cost.toFixed(2)} USD, motion ${made.motionId}), lift ${(made.report.grounding.lift * 100).toFixed(1)} cm`);
   } else if (req.action === "game") {
     // Make for V (PS1): the game clips as blocks on the new clip's timeline, joined by blends, applied at once.
-    if (req.replace) throw new Error("A clip made from game clips is a new clip, never a replacement");
-    if (!req.pieces?.length) throw new Error("No game clip to make it from");
+    if (req.replace) throw new Error("An animation made from the game's is a new one, never a replacement");
+    if (!req.pieces?.length) throw new Error("No game animation to make it from");
     onStage("fitting");
     const made = await anim.makeFromGame(bridge, project, rig, name, req.pieces, { cacheDir: deps.cacheDir, overwriteEdited, source: req.from });
     onStage("done", name);
@@ -198,7 +198,7 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
       : await anim.addClip(bridge, project, rig, name, glb, { seconds: report.duration, fps: 30, overwriteEdited, license: { source: "own", note: `From ${path.basename(file!)}, imported in REDcode` } }, source);
     onStage("done", name);
   }
-  if (req.replace) notes.push("The project's copy of the set replaces the game's whole file: another mod that replaces a clip of the same set conflicts with it, and the first one loaded wins.");
+  if (req.replace) notes.push("The project's copy of the set replaces the game's whole file: another mod that replaces an animation of the same set conflicts with it, and the first one loaded wins.");
   notes.push(...result.notes);
   deps.refresh();
   return {

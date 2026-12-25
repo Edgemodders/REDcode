@@ -86,7 +86,7 @@ export function holdsSection(host: HoldsHost): { box: HTMLElement; draw: (busy: 
     const by = Number(who) as 0 | 1;
     const on = (1 - by) as 0 | 1;
     const head = el("div", "label", "Hold Together");
-    head.title = "A hand kept on a place of the other person's body while both move. It is worked into the clips by Make for Game; the clips themselves stay as they are";
+    head.title = "A hand kept on a place of the other person's body while both move. It is worked into the animations by Make for Game; the animations themselves stay as they are";
     const out: HTMLElement[] = [head];
 
     const points = host.points(on);
@@ -150,7 +150,7 @@ export function holdsSection(host: HoldsHost): { box: HTMLElement; draw: (busy: 
           number("Blend", "Seconds to get there before, and to come away after", h.blend, 0.05, (v) => set({ blend: v }), "s"),
         ),
         row(
-          check("Palm flat", "The palm lies flat on the body. Off, the hand keeps the turn its clip gives it", h.flat, (v) => set({ flat: v })),
+          check("Palm flat", "The palm lies flat on the body. Off, the hand keeps the turn its animation gives it", h.flat, (v) => set({ flat: v })),
           number("Twist", "Degrees: turns the hand on the spot, so the fingers point another way", h.twist ?? 0, 5, (v) => set({ twist: v || undefined }), "°"),
         ),
       );
@@ -161,7 +161,7 @@ export function holdsSection(host: HoldsHost): { box: HTMLElement; draw: (busy: 
       out.push(line);
     });
     const end = host.endAsBegan();
-    out.push(row(check("End as It Began", "Both clips come back to their first pose over their last 0.4 s. A paired animation in the game has no blend at its end, so V's view jumps when a clip stops elsewhere", !!end, (v) => host.change({ endAsBegan: v ? 0.4 : null }))));
+    out.push(row(check("End as It Began", "Both animations come back to their first pose over their last 0.4 s. A paired animation in the game has no blend at its end, so V's view jumps when an animation stops elsewhere", !!end, (v) => host.change({ endAsBegan: v ? 0.4 : null }))));
     // ---- marks: moments the mod's script is told ----
     const marksHead = el("div", "label", "Marks");
     marksHead.title = "Moments with a name, such as a hit or a grab. In the game, your mod's script is told each one as the move reaches it, to do damage or play a sound";

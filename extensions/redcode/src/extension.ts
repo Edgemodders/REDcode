@@ -1350,7 +1350,7 @@ async function editAnimationInBlender(o: { glb: string; label: string; onSave: (
       const size = fs.existsSync(o.glb) ? fs.statSync(o.glb).size : -1;
       await new Promise((r) => setTimeout(r, 400));
       if (!fs.existsSync(o.glb) || fs.statSync(o.glb).size !== size) return;
-      log.appendLine(`Blender saved ${o.label}; rebuilding the clip from it`);
+      log.appendLine(`Blender saved ${o.label}; rebuilding the animation from it`);
       try {
         await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${o.label} from Blender` }, () => o.onSave());
       } catch (e) {

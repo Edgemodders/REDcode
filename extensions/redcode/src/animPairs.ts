@@ -87,7 +87,7 @@ export interface PairHost {
 export function animPairs(host: PairHost): PairApi {
   const project = (file: string) => {
     const dir = host.projectOf(file);
-    if (!dir) throw new Error("This clip is in no project: a pair is kept in one.");
+    if (!dir) throw new Error("This animation is in no project: a pair is kept in one.");
     return projectAt(dir);
   };
   const fileOf = (c: MadeClip) => path.join(host.projectOf(c.record)!, ProjectFolders.archive, ...c.set.split("\\"));
@@ -97,7 +97,7 @@ export function animPairs(host: PairHost): PairApi {
   const mine = (file: string): { pair: FoundPair; person: 0 | 1; clip: MadeClip } => {
     const clip = host.madeOf(file);
     const found = clip && pairOf(project(file), clip, shown.get(clip.id));
-    if (!clip || !found) throw new Error("This clip is in no pair");
+    if (!clip || !found) throw new Error("This animation is in no pair");
     return { ...found, clip };
   };
   const tell = (pair: FoundPair) => pair.clips.forEach((c) => c && host.changed(fileOf(c)));
@@ -149,15 +149,15 @@ export function animPairs(host: PairHost): PairApi {
     add: async (file) => {
       const p = project(file);
       const m = host.madeOf(file);
-      if (!m) throw new Error("Only a made clip of this project can have a second person");
+      if (!m) throw new Error("Only an animation of this project can have a second person");
       const old = info(file);
       if (old) return old;
       type Pick = vscode.QuickPickItem & { rig?: (typeof Rigs)[keyof typeof Rigs]; clip?: MadeClip };
       const free = madeClips(p).filter((c) => c.id !== m.id && rigFor(c.anim.rig) && !pairOf(p, c));
       const items: Pick[] = [
         { label: "Standing still, to edit", kind: vscode.QuickPickItemKind.Separator },
-        ...Object.values(Rigs).map((rig) => ({ label: rig.label, description: `a new clip, ${m.anim.seconds.toFixed(2)} s as ${m.name}`, rig })),
-        ...(free.length ? [{ label: "A clip of this project", kind: vscode.QuickPickItemKind.Separator }, ...free.map((c) => ({ label: c.name, description: `${rigFor(c.anim.rig)!.label}, ${c.anim.seconds.toFixed(2)} s`, clip: c }))] : []),
+        ...Object.values(Rigs).map((rig) => ({ label: rig.label, description: `a new animation, ${m.anim.seconds.toFixed(2)} s as ${m.name}`, rig })),
+        ...(free.length ? [{ label: "An animation of this project", kind: vscode.QuickPickItemKind.Separator }, ...free.map((c) => ({ label: c.name, description: `${rigFor(c.anim.rig)!.label}, ${c.anim.seconds.toFixed(2)} s`, clip: c }))] : []),
       ];
       const pick = await vscode.window.showQuickPick(items, { title: `The second person with ${m.name}`, placeHolder: "Who stands with them", matchOnDescription: true });
       if (!pick) return null;
@@ -166,11 +166,11 @@ export function animPairs(host: PairHost): PairApi {
         const rig = pick.rig!;
         const base = freeName(m.name, (n) => !!recordOf(p, n), "partner");
         const typed = await vscode.window.showInputBox({
-          title: `The second person's clip: ${rig.label}`,
+          title: `The second person's animation: ${rig.label}`,
           prompt: "Its name in the project (lowercase letters, digits and _)",
           value: base,
           ignoreFocusOut: true,
-          validateInput: (v) => (!v.trim() ? "Give it a name" : recordOf(p, slug(v.trim())) ? `The project already has a clip named ${slug(v.trim())}` : undefined),
+          validateInput: (v) => (!v.trim() ? "Give it a name" : recordOf(p, slug(v.trim())) ? `The project already has an animation named ${slug(v.trim())}` : undefined),
         });
         if (typed === undefined) return null;
         const name = slug(typed.trim());
@@ -180,7 +180,7 @@ export function animPairs(host: PairHost): PairApi {
           await addClip(bridge, p, rig, name, s.glb, { seconds: s.seconds, license: { source: "game", note: `Standing still, from the game's own ${rig.referenceClip}: for mods of the game, as any game file` } }, { record: { source: "standing", set: rig.referenceSet, clip: rig.referenceClip, made: new Date().toISOString() } });
         });
         other = madeClips(p).find((c) => c.name === name);
-        if (!other) throw new Error(`${name} was made but is not among the project's clips`);
+        if (!other) throw new Error(`${name} was made but is not among the project's animations`);
       }
       // V leads when only one of them is V (the owner, 2026-12-18); else the clip that was open.
       const isV = (c: MadeClip) => !!rigFor(c.anim.rig) && isPlayerRig(rigFor(c.anim.rig)!);
@@ -253,7 +253,7 @@ export function animPairs(host: PairHost): PairApi {
       if (from && stepsDiffer(from.draft, from.edits, from.anim.seconds)) throw new Error(`${from.name} has changes not applied yet: open it and press Apply first, so the other body moves the same`);
       const pick = await vscode.window.showQuickPick(
         missing(family).map((rig) => ({ label: rig.label, rig })),
-        { title: `${family[0].name} with someone else`, placeHolder: "The same move, with a clip for this body. The place, holds and marks come along" },
+        { title: `${family[0].name} with someone else`, placeHolder: "The same move, with an animation for this body. The place, holds and marks come along" },
       );
       if (!pick) return null;
       const made = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making ${family[0].name} for: ${pick.label}` }, () => pairOnBody(asBridge(host.deps.bridge()), p, pair, pick.rig, { cacheDir: host.deps.cacheDir }));
@@ -271,7 +271,7 @@ export function animPairs(host: PairHost): PairApi {
       const c = was && madeClips(p).find((x) => x.id === was.id);
       const from = c && bodySourceChanged(p, c);
       const rig = c && bodyOfClip(c);
-      if (!c || !from || !rig) throw new Error("This clip is up to date already");
+      if (!c || !from || !rig) throw new Error("This animation is up to date already");
       if (stepsDiffer(c.draft, c.edits, c.anim.seconds)) throw new Error(`${c.name} has changes not applied yet: Apply or Revert them first`);
       // The clip is made again from the other one, with its own steps on top. What Blender did is no step.
       if (c.reshaped) {
@@ -311,7 +311,7 @@ export function animPairs(host: PairHost): PairApi {
     remove: async (file) => {
       const { pair } = mine(file);
       const bodies = bodiesOf(project(file), pair).length;
-      const go = await vscode.window.showWarningMessage(`Take the pair ${pair.name} apart?`, { modal: true, detail: `Both clips stay in the project. Where they stand from each other (${path.basename(pair.file)}) is deleted${pair.game ? ", and so are its files for the game" : ""}.${bodies > 1 ? " The same move on its other bodies stays." : ""}` }, "Take Apart");
+      const go = await vscode.window.showWarningMessage(`Take the pair ${pair.name} apart?`, { modal: true, detail: `Both animations stay in the project. Where they stand from each other (${path.basename(pair.file)}) is deleted${pair.game ? ", and so are its files for the game" : ""}.${bodies > 1 ? " The same move on its other bodies stays." : ""}` }, "Take Apart");
       if (go !== "Take Apart") return false;
       removePair(pair, project(file));
       if (pair.game) await removePairForGame(asBridge(host.deps.bridge()), project(file), pair.name);

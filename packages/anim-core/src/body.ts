@@ -50,7 +50,7 @@ export function frameOnBody(clip: Glb, onto: Glb): { frames: Frames; report: Bod
   const restB = restOf(own);
   const wa = worldAt(restA, ska, 0);
   const wb = worldAt(restB, skb, 0);
-  for (const b of ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot"]) if (!a.rot.has(b) || !own.rot.has(b)) throw new Error(`The clip cannot go on another body: ${b} is missing`);
+  for (const b of ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot"]) if (!a.rot.has(b) || !own.rot.has(b)) throw new Error(`The animation cannot go on another body: ${b} is missing`);
   const legs = legOf(restB) / legOf(restA);
 
   const hold = (m: Map<string, V[]>) => new Map([...m].map(([k, v]) => [k, Array.from({ length: a.count }, () => [...v[0]])]));
@@ -123,7 +123,7 @@ export interface BodySource {
 export async function clipForBody(bridge: Bridge, project: Project, from: MadeClip, rig: Rig, name: string, options: { cacheDir: string }): Promise<{ clip: MadeClip; report: BodyReport; notes: string[] }> {
   const old = madeClips(project).find((c) => c.name === name);
   const was = old?.source as BodySource | undefined;
-  if (old && (was?.source !== "body" || was.id !== from.id)) throw new Error(`The project already has a clip named ${name}`);
+  if (old && (was?.source !== "body" || was.id !== from.id)) throw new Error(`The project already has an animation named ${name}`);
   // Made again, its record is a new one: steps waiting in the old one would go with it.
   if (old && stepsDiffer(old.draft, old.edits, old.anim.seconds)) throw new Error(`${name} has changes not applied yet: Apply or Revert them first`);
   const { glb, report } = await clipOnRig(bridge, options.cacheDir, from, rig, name);

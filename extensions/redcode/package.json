@@ -531,12 +531,12 @@
       },
       {
         "command": "redcode.anims.addClip",
-        "title": "Add a Clip from GLB",
+        "title": "Add an Animation from GLB",
         "category": "REDcode"
       },
       {
         "command": "redcode.anims.replaceClip",
-        "title": "Replace a Game Clip",
+        "title": "Replace a Game Animation",
         "category": "REDcode"
       },
       {

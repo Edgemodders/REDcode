@@ -97,7 +97,7 @@ try {
   const kept = JSON.stringify(recordOf());
   const motion = fs.readFileSync(clip("throw_big").glb);
   const lost = await match();
-  check(/made clip gone is not in/.test(lost) && JSON.stringify(recordOf()) === kept && motion.equals(fs.readFileSync(clip("throw_big").glb)) && fs.existsSync(path.join(project.archiveDir, ...now.set.split("\\"))), `a step that cannot be done again leaves it as it was (${lost})`);
+  check(/the animation gone is not in/.test(lost) && JSON.stringify(recordOf()) === kept && motion.equals(fs.readFileSync(clip("throw_big").glb)) && fs.existsSync(path.join(project.archiveDir, ...now.set.split("\\"))), `a step that cannot be done again leaves it as it was (${lost})`);
   fs.writeFileSync(clip("throw_big").record, JSON.stringify(whole, null, 2));
 
   // Every rebuild is a change, also one that leaves no steps, as an Undo or a save from Blender does.

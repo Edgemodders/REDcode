@@ -114,7 +114,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const pickRig = async (): Promise<string | undefined> => {
     const pick = await vscode.window.showQuickPick(
       Object.values(Rigs).map((r) => ({ label: r.label, description: r.id, rig: r.rig })),
-      { title: "Who the clip is for", placeHolder: "NPCs on the base man's or woman's rig, or V (NPC clips do not play on V)" },
+      { title: "Who the animation is for", placeHolder: "NPCs on the base man's or woman's rig, or V (NPC animations do not play on V)" },
     );
     return pick?.rig;
   };
@@ -167,9 +167,9 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
         const file = given && /\.glb$/i.test(given) ? given : undefined;
         const rig = await pickRig();
         if (!rig) return;
-        const name = await vscode.window.showInputBox({ title: "Add a Clip from GLB", prompt: "The clip's name (lowercase letters, digits and _); from the file's name when empty", ignoreFocusOut: true });
+        const name = await vscode.window.showInputBox({ title: "Add an Animation from GLB", prompt: "The animation's name (lowercase letters, digits and _); from the file's name when empty", ignoreFocusOut: true });
         if (name === undefined) return;
-        await done(await withStages("Adding the clip", host.deps, { action: "glb", rig, file, name: name || undefined }));
+        await done(await withStages("Adding the animation", host.deps, { action: "glb", rig, file, name: name || undefined }));
       })(),
     ),
     vscode.commands.registerCommand("redcode.anims.replaceClip", (args?: { set?: string; clip?: string; file?: string; prompt?: string; length?: number }) =>
@@ -177,14 +177,14 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
         const set =
           args?.set ??
           (await vscode.window.showInputBox({
-            title: "Replace a Game Clip",
-            prompt: "The game's .anims set that holds the clip",
+            title: "Replace a Game Animation",
+            prompt: "The game's .anims set that holds the animation",
             value: setPathOf(activeAnims()) ?? "",
             ignoreFocusOut: true,
             validateInput: (v) => (/\.anims$/i.test(v.trim()) ? undefined : "An .anims game path"),
           }));
         if (!set) return;
-        const clip = args?.clip ?? (await vscode.window.showInputBox({ title: "Replace a Game Clip", prompt: `The clip in ${set.split("\\").pop()} to replace, by name`, ignoreFocusOut: true }));
+        const clip = args?.clip ?? (await vscode.window.showInputBox({ title: "Replace a Game Animation", prompt: `The animation in ${set.split("\\").pop()} to replace, by name`, ignoreFocusOut: true }));
         if (!clip) return;
         const how = args?.file ? "glb" : args?.prompt ? "generate" : (await vscode.window.showQuickPick([{ label: "Generate with Uthana", how: "generate" as const }, { label: "From a GLB…", how: "glb" as const }], { title: `Replace ${clip} with` }))?.how;
         if (!how) return;
@@ -379,7 +379,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const rebuildFrom = async (file: string, steps: EditStep[], remember: boolean) => {
     dropDraft(file);
     const m = madeOf(file);
-    if (!m) throw new Error("This file is not a made clip's own set: only made clips can be edited here for now");
+    if (!m) throw new Error("This file is not an animation's own set: only animations in a project can be edited here for now");
     const dir = projectOf(file)!;
     const before = (m.edits ?? []) as EditStep[];
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Editing ${m.name}` }, () =>
@@ -392,14 +392,14 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       history.set(m.id, list);
       future.delete(m.id);
     }
-    host.deps.log.appendLine(`Animation Editor: ${m.name}, ${steps.length} step(s): ${r.report.steps.map((x) => x.did).join("; ") || "as made"}`);
+    host.deps.log.appendLine(`Animation Editor: ${m.name}, ${steps.length} step(s): ${r.report.steps.map((x) => x.did).join("; ") || "unedited"}`);
     host.deps.refresh();
     tellPartner(file);
     rebuilt = { file: path.resolve(file).toLowerCase(), at: Date.now() };
     // Its exit clip plays the clip as it was: offered again, not made behind the modder's back.
     const exits = m.exitOf ? [] : exitsOf(projectAt(dir), m.name);
     if (exits.length) {
-      void vscode.window.showInformationMessage(`${exits.map((x) => x.name).join(", ")} still plays ${m.name} as it was before this Apply.`, "Make Exit Clip Again").then((go) => {
+      void vscode.window.showInformationMessage(`${exits.map((x) => x.name).join(", ")} still plays ${m.name} as it was before this Apply.`, "Make Exit Animation Again").then((go) => {
         const now = go ? madeOf(file) : undefined;
         if (now) makeExit(now).catch((e) => void vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`));
       });
@@ -412,12 +412,12 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
    * its own tab. An exit with steps of the modder's is made again only on their word.
    */
   const makeExit = async (m: MadeClip): Promise<{ clip: string } | null> => {
-    if (making) throw new Error("Another clip is being made; wait for it to finish.");
+    if (making) throw new Error("Another animation is being made; wait for it to finish.");
     const dir = projectOf(m.record)!;
     const project = projectAt(dir);
     const bridge = asBridge(host.deps.bridge());
     const once = (overwriteEdited: boolean) =>
-      vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making the exit clip of ${m.name}` }, () =>
+      vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Making the exit animation of ${m.name}` }, () =>
         makeExitClip(bridge, project, m.name, { cacheDir: host.deps.cacheDir, set: m.set, overwriteEdited }),
       );
     making = true;
@@ -434,7 +434,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     } finally {
       making = false;
     }
-    host.deps.log.appendLine(`Exit clip: ${r.name}, ${m.name} played backwards, ${r.seconds.toFixed(2)} s, ${r.marks} prop mark(s)`);
+    host.deps.log.appendLine(`Exit animation: ${r.name}, ${m.name} played backwards, ${r.seconds.toFixed(2)} s, ${r.marks} prop mark(s)`);
     host.deps.refresh();
     const exitFile = path.join(dir, ProjectFolders.archive, ...r.set.split("\\"));
     await host.reload(exitFile).catch(() => undefined);
@@ -448,15 +448,15 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
   const makesIn = (file?: string): string | undefined => (file && madeOf(file) ? projectOf(file) : host.projectDir());
   const maker: AnimMaker = {
     pair: animPairs({ deps: host.deps, projectDir: () => host.projectDir(), projectOf, madeOf, settle, open: (file, clip, state) => host.open(file, clip, state), changed: (file) => host.pairChanged(file), reload: (file) => host.reload(file) }),
-    why: (rig, file) => (!makesIn(file) ? "Open a project first: made clips go into it." : makeRig(rig).why),
+    why: (rig, file) => (!makesIn(file) ? "Open a project first: animations go into it." : makeRig(rig).why),
     rigs: () => Object.values(Rigs).map((r) => ({ id: r.id, label: r.label, rig: r.rig })),
     run: async (req, onStage, file) => {
-      if (making) throw new Error("Another clip is being made; wait for it to finish.");
+      if (making) throw new Error("Another animation is being made; wait for it to finish.");
       making = true;
       try {
         // A notification with each stage too, seen from any tab while the panel waits.
         const r = await vscode.window.withProgress(
-          { location: vscode.ProgressLocation.Notification, title: req.action === "generate" ? "Generating with Uthana" : "Making the clip" },
+          { location: vscode.ProgressLocation.Notification, title: req.action === "generate" ? "Generating with Uthana" : "Making the animation" },
           (progress) =>
             makeClip(makesIn(file) === host.projectDir() ? host.deps : { ...host.deps, projectDir: () => makesIn(file)! }, req, (stage, detail) => {
               progress.report({ message: StageText[stage] });
@@ -478,14 +478,14 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     // The Animation Timeline (TL2): the clip as made, or an animation block's clip, for the page's live preview.
     clipBytes: async (file, source) => {
       const m = madeOf(file);
-      if (!m) throw new Error("This file is not a made clip's own set");
+      if (!m) throw new Error("This file is not an animation's own set");
       const bytes = await editSourceGlb(asBridge(host.deps.bridge()), projectAt(projectOf(file)!), m.name, source, { cacheDir: host.deps.cacheDir, set: m.set });
       return bytes.toString("base64");
     },
     // TL10: a hand pose from the game's own clips, on this made clip's body (the woman's for woman_base and V's female skeleton).
     handPose: async (file, pose, side) => {
       const m = madeOf(file);
-      if (!m) throw new Error("This file is not a made clip's own set");
+      if (!m) throw new Error("This file is not an animation's own set");
       const r = await readHandPose(asBridge(host.deps.bridge()), host.deps.cacheDir, pose as HandPoseId, handBodyOf(m.anim.rig), side);
       return { clip: r.ref.clip, bones: r.bones };
     },
@@ -514,9 +514,9 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     redo: (file) => travel(file, future, history, "Nothing to redo"),
     blender: async (file) => {
       const m = madeOf(file);
-      if (!m) throw new Error("This file is not a made clip's own set");
+      if (!m) throw new Error("This file is not an animation's own set");
       const rig = rigFor(m.anim.rig);
-      if (!rig) throw new Error(`${m.name} is on ${m.anim.rig}; only clips on the base man's and woman's rigs and V's open in Blender`);
+      if (!rig) throw new Error(`${m.name} is on ${m.anim.rig}; only animations on the base man's and woman's rigs and V's open in Blender`);
       const dir = projectOf(file)!;
       const bridge = asBridge(host.deps.bridge());
       // The clip as it plays now, on the base body, for Blender (decision 7 of docs/design/animation-timeline.md).
@@ -555,12 +555,12 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     },
     exit: async (file) => {
       const m0 = madeOf(file);
-      if (!m0) throw new Error("This file is not a made clip's own set");
-      if (m0.exitOf) throw new Error(`${m0.name} is the exit of ${m0.exitOf.clip}: make the exit from that clip`);
+      if (!m0) throw new Error("This file is not an animation's own set");
+      if (m0.exitOf) throw new Error(`${m0.name} is the exit of ${m0.exitOf.clip}: make the exit from that one`);
       // A change on its way into the record is written first, so the check below sees it.
       settle(file);
       const m = madeOf(file)!;
-      if (stepsDiffer(m.draft, m.edits, m.anim.seconds)) throw new Error(`${m.name} has changes not applied yet: Apply or Revert them first (the exit plays the clip as applied)`);
+      if (stepsDiffer(m.draft, m.edits, m.anim.seconds)) throw new Error(`${m.name} has changes not applied yet: Apply or Revert them first (the exit plays the animation as applied)`);
       return makeExit(m);
     },
   };

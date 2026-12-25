@@ -42,6 +42,10 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `viewers.md` and `other-tools.md` (#62, 204b5b1; #63): a tool's own tab beside Submeshes in the 3D view of a model it opened (EDGEfab's Match Materials: a row per part, waiting, working, done, each part changing material in place, the working part pulsing in cyan, Before and After). Only once EDGEfab ships its side, or say it as coming.
   - `viewers.md` (#64): one selection in the 3D view of a mesh or GLB (click the model or a Submeshes row, Esc clears, a double click frames, arrows and Space), the checkbox answers only its own click, Select All and De-select All, the names' shared start left out of the list. Retake a picture that shows the Submeshes list.
 
+  - The words (the owner, 2026-12-24): **animation** = the whole thing you open, play and save, **clip** = a piece on a track, **track** = a row of clips; no "block", no "as made" (**unedited**). Every page of `docs/wiki/edgeanim/` and the animation parts of `redcode/` (`other-tools.md`, `projects.md`, `settings.md`): the **Make** tab (was Clip), **Exit Animation**, **Play Clip**, **Add an Animation from GLB**, **Replace a Game Animation**. The same words in new UI text; files, record fields and MCP tools keep "clip".
+  - `edgeanim/timeline.md` and `editing.md`: Ctrl+S applies (as **Apply**), the **Add** dropdown's two groups, a blend that goes on another track says so, Add Blend Here beside the other Add entries, no bone marked on opening. Retake the pictures of the timeline bar and the Edit tab.
+  - `edgeanim/in-vscode.md` and `game.md`, `redcode/projects.md`: **Pack and Play** (the flame) on EDGEanim's Project view, and the question about changes not applied (**Apply First**, **Pack Without Them**), for Pack and Install too.
+
   The wiki was brought to 0.10.20 on 2026-12-20 (EDGEweb ab839d9, from `redcode-wiki-next`): animations, edgeanim, edgeanim-vscode (new, with four pictures), index, viewers, game-assets, settings, assistants, other-tools, install, troubleshooting, the shared pages, REDcode's card and platform section.
 
 ## Conventions

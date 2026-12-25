@@ -205,7 +205,7 @@ function keys(f: Frames, sk: Skeleton, list: Extract<EditStep, { step: "key" }>[
   };
   const moving = sorted.some((k) => k.move && len(k.move) > 0);
   const chain = moving ? chainOf(bone) : undefined;
-  if (!f.rot.has(bone)) throw new Error(`key: no bone ${bone} in the clip`);
+  if (!f.rot.has(bone)) throw new Error(`key: no bone ${bone} in the animation`);
   let miss = 0;
   for (let i = 0; i < f.count; i++) {
     const c = at(i);
@@ -220,13 +220,13 @@ function keys(f: Frames, sk: Skeleton, list: Extract<EditStep, { step: "key" }>[
 }
 
 async function layer(f: Frames, s: Extract<EditStep, { step: "layer" }>, options: EditOptions): Promise<string> {
-  if (!options.layer) throw new Error("layer: no way to read the layer's clip here");
+  if (!options.layer) throw new Error("layer: no way to read the layer's animation here");
   const src = framesOf(await options.layer(s.source), f.fps);
   const names = [...f.rot.keys()];
   const bones = s.bones?.length ? s.bones : s.group ? bonesOf(s.group, names) : [];
   if (!bones.length) throw new Error("layer: name the bones or a group");
   const missing = bones.filter((b) => !f.rot.has(b) || !src.rot.has(b));
-  if (missing.length) throw new Error(`layer: ${missing.slice(0, 5).join(", ")} not on both clips' rig`);
+  if (missing.length) throw new Error(`layer: ${missing.slice(0, 5).join(", ")} not on both animations' rig`);
   const start = frameAt(f, s.at ?? 0);
   const inF = Math.round((s.blendIn ?? 0.2) * f.fps);
   const outF = Math.round((s.blendOut ?? 0.2) * f.fps);
@@ -245,7 +245,7 @@ async function layer(f: Frames, s: Extract<EditStep, { step: "layer" }>, options
  * the new clip (named as the input) with what each step did.
  */
 export async function applyEdits(clip: Glb, steps: EditStep[], options: EditOptions = {}): Promise<{ glb: Buffer; frames: Frames; report: EditReport }> {
-  checkSteps(options.name ?? "The clip", steps);
+  checkSteps(options.name ?? "The animation", steps);
   let f = copyFrames(framesOf(clip));
   const report: EditReport = { seconds: 0, frames: 0, steps: [] };
   // The timeline's blocks first (each animation block's clip read beforehand), then the other steps on the result,
@@ -258,14 +258,14 @@ export async function applyEdits(clip: Glb, steps: EditStep[], options: EditOpti
     const read = new Map<string, Frames>();
     for (const s of timeline) {
       if (s.step !== "anim" || s.clip === undefined || s.clip === "base") continue;
-      if (!options.layer) throw new Error("anim: no way to read another clip here");
+      if (!options.layer) throw new Error("anim: no way to read another animation here");
       const key = JSON.stringify(s.clip);
       if (!read.has(key)) read.set(key, framesOf(await options.layer(s.clip), f.fps));
     }
     const t = evaluateTimeline(f, timeline, { sources: (c) => read.get(JSON.stringify(c)) });
     f = t.frames;
     const blocks = timeline.filter((s) => s.step === "anim" || s.step === "move" || s.step === "blend").length;
-    report.steps.push({ step: "timeline", did: `${blocks} block(s) on ${t.profile.kind === "person" ? "a person's" : "a"} rig${t.jumps.length ? `; the pose jumps at ${t.jumps.map((x) => `${x.toFixed(2)} s`).join(", ")}` : ""}` });
+    report.steps.push({ step: "timeline", did: `${blocks} clip(s) on ${t.profile.kind === "person" ? "a person's" : "a"} rig${t.jumps.length ? `; the pose jumps at ${t.jumps.map((x) => `${x.toFixed(2)} s`).join(", ")}` : ""}` });
     rest = [...rest.filter((s) => s.step !== "pin"), ...rest.filter((s) => s.step === "pin")];
   }
   const sk = skeletonOf(f.json.nodes);
@@ -344,7 +344,7 @@ export function clipOnBody(body: Glb, clip: Glb, name: string): Buffer {
     samplers.push({ input, output, interpolation: "LINEAR" });
     channels.push({ sampler: samplers.length - 1, target: { node, path: p } });
   }
-  if (!channels.length) throw new Error("The body has none of the clip's bones");
+  if (!channels.length) throw new Error("The body has none of the animation's bones");
   json.animations = [{ name, channels, samplers }] as never;
   json.buffers = [{ byteLength: length }];
   return writeGlb(json, Buffer.concat(parts));
@@ -353,7 +353,7 @@ export function clipOnBody(body: Glb, clip: Glb, name: string): Buffer {
 /** A bone's world place and turn at every frame (glTF axes, metres). */
 export function worldPath(clip: Glb | Frames, bone: string): { position: number[]; rotation: number[] }[] {
   const f = "rot" in clip ? clip : framesOf(clip);
-  if (!f.rot.has(bone)) throw new Error(`No bone ${bone} in the clip`);
+  if (!f.rot.has(bone)) throw new Error(`No bone ${bone} in the animation`);
   const sk = skeletonOf(f.json.nodes);
   return Array.from({ length: f.count }, (_, i) => {
     const w = worldAt(f, sk, i);

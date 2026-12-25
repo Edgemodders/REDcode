@@ -268,7 +268,7 @@ function madeFromText(from: Record<string, unknown>): string {
   if (typeof from.prompt !== "string") {
     const at = when ? `, ${when}` : "";
     if (from.source === "standing") return `Started from scratch, from a figure standing still${at}.`;
-    if (from.source === "body") return `Made from ${String(from.clip ?? "another clip")}, for this body${at}.`;
+    if (from.source === "body") return `Made from ${String(from.clip ?? "another animation")}, for this body${at}.`;
     return `Made from the game's animations${at}.`;
   }
   const m = MakeModels.find((x) => x.id === from.model);
@@ -296,8 +296,8 @@ const MakeStages: Record<string, string> = {
   running: "Uthana is making the motion…",
   downloading: "Downloading the motion…",
   fitting: "Fitting it onto the game's rig…",
-  importing: "Writing the clip into the project…",
-  done: "Opening the clip…",
+  importing: "Writing the animation into the project…",
+  done: "Opening the animation…",
 };
 
 /** A member of a synced moment, as the host lists it. */
@@ -508,7 +508,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
   };
   stage.appendChild(renderer.domElement);
-  busy(source.edit ? "Getting the editor ready…" : "Getting the clip ready…");
+  busy(source.edit ? "Getting the editor ready…" : "Getting the animation ready…");
   await drawn();
   // An environment for reflections, tone mapping and the modder's light (REDcode issue #31).
   const lighting = createStage(renderer, scene, source.light);
@@ -1210,7 +1210,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   const viewPick = el("select", "animview") as HTMLSelectElement;
   viewPick.title =
-    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Action: the Action Camera, one of your own, keyed on the timeline's Action Camera lane (Key Camera in Orbit), gliding out of V's eyes and back as the game will show it; Apply keeps it in the clip's record for the game";
+    "Orbit: the camera round the rig. Eyes: V's own first person camera, from the camera joints the game uses, with the head hidden; look down to see V's body. Action: the Action Camera, one of your own, keyed on the timeline's Action Camera lane (Key Camera in Orbit), gliding out of V's eyes and back as the game will show it; Apply keeps it in the animation's record for the game";
   const addViewOption = (value: string, label: string) => {
     const o = el("option", "", label) as HTMLOptionElement;
     o.value = value;
@@ -1267,7 +1267,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes" | "shot"));
   /** Key Shot (in Orbit, on a clip with a timeline): the camera as it is now, a key on the Shot lane at the playhead. */
   const keyShotButton = el("button", "", "Key Camera") as HTMLButtonElement;
-  keyShotButton.title = "A key of the Action Camera at the playhead, from the view as it is now: the Action view moves between the keys, and Apply keeps the camera in the clip's record for the game";
+  keyShotButton.title = "A key of the Action Camera at the playhead, from the view as it is now: the Action view moves between the keys, and Apply keeps the camera in the animation's record for the game";
   keyShotButton.hidden = true;
   keyShotButton.addEventListener("click", () => {
     const r = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 10000) / 10000) as [number, number, number];
@@ -1279,7 +1279,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // A workspot plays in place, as the game plays it; who it plays on, and its walk.
     rootMotionButton.hidden = true;
     const who = el("select", "animwho");
-    who.title = "Who plays the workspot: V (its clips fitted to V's skeleton, in memory) or one of the bodies it has clips for";
+    who.title = "Who plays the workspot: V (its animations fitted to V's skeleton, in memory) or one of the bodies it has animations for";
     for (const b of ws.bodies) {
       const o = el("option", "", b.label);
       o.value = b.id;
@@ -1288,7 +1288,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     }
     who.addEventListener("change", () => void ws.setBody(who.value));
     const through = el("button", "", "Play Through");
-    through.title = "Play the workspot as the game does for someone who walks up standing: the entry, its idle, each clip of its sequences back to the idle, then the exit. A click on a row stops it";
+    through.title = "Play the workspot as the game does for someone who walks up standing: the entry, its idle, each animation of its sequences back to the idle, then the exit. A click on a row stops it";
     through.disabled = ws.through.length === 0;
     through.addEventListener("click", () => {
       throughAt = 0;
@@ -1302,8 +1302,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   if (source.makeForV) {
     const forV = el("button", "", "Make for V");
     forV.title = ws
-      ? "A new clip for V in the project: the workspot's walk, or the clip shown, each game clip a block on its timeline, joined by blends. Then paste, pose and trim it there"
-      : "A new clip for V in the project from the clip shown, on its own timeline. Then paste, pose and trim it there";
+      ? "A new animation for V in the project: the workspot's walk, or the animation shown, each game animation a clip on its timeline, joined by blends. Then paste, pose and trim it there"
+      : "A new animation for V in the project from the animation shown, on its own timeline. Then paste, pose and trim it there";
     forV.addEventListener("click", () => {
       forV.disabled = true;
       source.makeForV!(source.animations[current]?.name).then(
@@ -1324,7 +1324,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     else bar.prepend(forV);
   }
   if (ws) {
-    if (ws.missing.length) source.say?.(`${ws.missing.length} of the workspot's clips are not in its sets for this body: ${ws.missing.slice(0, 3).join(", ")}${ws.missing.length > 3 ? ", …" : ""}`);
+    if (ws.missing.length) source.say?.(`${ws.missing.length} of the workspot's animations are not in its sets for this body: ${ws.missing.slice(0, 3).join(", ")}${ws.missing.length > 3 ? ", …" : ""}`);
   }
   if (bodyRoot && source.body) {
     const bodyName = el("span", "dim animrig", `On ${source.body.label}`);
@@ -1766,7 +1766,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** The Pose list, its Amount and Wrist, for a grabbed hand (TL10). */
   const handPoseControls = (side: "Left" | "Right"): HTMLElement[] => {
     const select = el("select", "animposelist");
-    select.title = "Pose: a hand from the game's own clips, read from your game. Amount turns the hand toward it";
+    select.title = "Pose: a hand from the game's own animations, read from your game. Amount turns the hand toward it";
     for (const [id, label] of HandPoseList) {
       const o = el("option", "", label);
       o.value = id;
@@ -1988,7 +1988,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       });
     }
     const timelineButton = el("button", "on", "Timeline");
-    timelineButton.title = "Show the timeline under the view: the clip's blocks on tracks, its keys and blends";
+    timelineButton.title = "Show the timeline under the view: the animation's clips on tracks, its keys and blends";
     timelineButton.addEventListener("click", () => {
       timeline!.box.hidden = !timeline!.box.hidden;
       timelineButton.classList.toggle("on", !timeline!.box.hidden);
@@ -2180,10 +2180,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   side.append(tabRow);
   const clipTab = make
-    ? addTab("Clip", source.make!.why ?? "Make a clip from words with Uthana, or from a .glb, as a new clip or in place of the one shown", make.box, () => make.focus())
+    ? addTab("Make", source.make!.why ?? "Make an animation from words with Uthana, or from a .glb, as a new animation or in place of the one shown", make.box, () => make.focus())
     : undefined;
   const editTab = editor
-    ? addTab("Edit", "Edit this made clip: pin a sliding foot, key a bone, lay another clip on some bones, trim, loop. The clip as made is kept", editor.box, undefined, () => showBone(null))
+    ? addTab("Edit", "Edit this animation: pin a sliding foot, key a bone, lay another animation on some bones, trim, loop. The unedited animation is kept", editor.box, undefined, () => showBone(null))
     : undefined;
   // ---- the pair mode (docs/design/pair-mode.md, PM1): a second person on this clip's clock ----
   // Hold Together (PM3): the pair's holds worked into both poses after the clips have set them.
@@ -2280,7 +2280,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
             ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), camera);
             const hit = pointUnder((mine ? d.mine : d.theirs).root, ray);
             if (hit) end(hit.point);
-            else source.say?.(`That click missed ${mine ? "this clip's person" : "the other person"}: click on their body, or Esc to give up`, true);
+            else source.say?.(`That click missed ${mine ? "this animation's person" : "the other person"}: click on their body, or Esc to give up`, true);
           };
           const key = (e: KeyboardEvent) => {
             if (e.key === "Escape") end(null);
@@ -2337,7 +2337,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       if (!mine || theirs.distance < mine.distance) pair!.open();
     });
   }
-  const animsTab = addTab("Animations", "The clips in this file", animPane);
+  const animsTab = addTab("Animations", "The animations in this file", animPane);
   // ---- the Bones tab (the owner, 2026-11-26): every bone by name, filtered; a click selects it in the view ----
   // A collapsible tree as REDcode's other trees, a filter with its clear button, and Add Clip under the list.
   const bonesPane = el("div", "animpane bonepane");
@@ -2513,7 +2513,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         if (!(o as THREE.Bone).isBone || !o.name || out.has(o.name)) return;
         const away = strayedSlot(o.name);
         if (away === undefined) out.add(o.name);
-        else left.push(`${o.name} left out: this clip keeps the weapon slot ${away.toFixed(1)} m from the hand. Ctrl+click it in the list to add it`);
+        else left.push(`${o.name} left out: this animation keeps the weapon slot ${away.toFixed(1)} m from the hand. Ctrl+click it in the list to add it`);
       });
     setChosen(out);
     if (left.length) source.say?.(left.join(". "), true);
@@ -2534,10 +2534,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const copyNow = () => {
     const block = timeline?.selectedBlock() ?? null;
     const names = chosenBones.map((b) => b.name);
-    const clip = info()?.name ?? "this clip";
+    const clip = info()?.name ?? "this animation";
     let c: AnimCopy;
     if (block && (lastPick === "block" || !names.length)) {
-      const what = block.step === "anim" ? `animation block${block.clip && block.clip !== "base" ? ` of ${sourceName(block.clip)}` : ""}` : block.step;
+      const what = block.step === "anim" ? `clip${block.clip && block.clip !== "base" ? ` of ${sourceName(block.clip)}` : ""}` : block.step;
       c = { kind: "block", block, made: editInfo?.clip ?? clip, label: `Copied: the ${what}, ${(block.length ?? 0).toFixed(2)} s, from ${clip}` };
       if (block.step === "anim" && block.length === undefined) c.label = `Copied: the ${what}, from ${clip}`;
     } else if (names.length && range) {
@@ -2555,19 +2555,19 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const turns: Record<string, number[]> = {};
       for (const b of chosenBones) turns[b.name] = b.quaternion.toArray().map((v) => Math.round(v * 1e6) / 1e6);
       c = { kind: "pose", turns, label: `Copied: a pose of ${bonesText(names)}, at ${(action?.time ?? 0).toFixed(2)} s, from ${clip}` };
-    } else return source.say?.("Nothing to copy: select a block on the timeline, or choose bones in the Bones tab (with I and O for a range, their motion)");
+    } else return source.say?.("Nothing to copy: select a clip on the timeline, or choose bones in the Bones tab (with I and O for a range, their motion)");
     localCopy = c;
     source.say?.(c.label, true);
     source.clipboard?.put(c).catch((e) => source.say?.(`The copy stays in this tab: ${e instanceof Error ? e.message : String(e)}`));
   };
   const pasteNow = async () => {
-    if (!timeline) return source.say?.("Paste goes on a made clip's timeline: open a made clip, then Ctrl+V there");
+    if (!timeline) return source.say?.("Paste goes on an animation's timeline: open one from your project, then Ctrl+V there");
     const c = (source.clipboard ? await source.clipboard.get().catch(() => null) : null) ?? localCopy;
-    if (!c) return source.say?.("Nothing copied yet: select a block or choose bones, then Ctrl+C");
+    if (!c) return source.say?.("Nothing copied yet: select a clip or choose bones, then Ctrl+C");
     // Bones are matched by name; those this rig lacks are left out and named (decision 13).
     const here = (n: string) => !!boneByName(n) && clipBone(n);
     // A pasted block stays inside the clip; when it was cut to fit, say so and how to make room.
-    const cutText = (cut: number | undefined) => (cut === undefined ? "" : ` Cut to ${cut.toFixed(2)} s to end with the clip: drag the end marker (▼) later, then the block's edge, for the rest.`);
+    const cutText = (cut: number | undefined) => (cut === undefined ? "" : ` Cut to ${cut.toFixed(2)} s to end with the animation: drag the end marker (▼) later, then the clip's edge, for the rest.`);
     const missingText = (gone: string[]) => (gone.length ? ` ${gone.length} bone${gone.length === 1 ? "" : "s"} not on this rig, left out: ${gone.slice(0, 4).join(", ")}${gone.length > 4 ? ", …" : ""}.` : "");
     if (c.kind === "pose") {
       const turns = Object.fromEntries(Object.entries(c.turns).filter(([n]) => here(n)));
@@ -2577,7 +2577,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       return source.say?.(`Pasted a pose of ${bonesText(Object.keys(turns))}, held a second from the time marker with a blend in and out: drag its ends to cover any stretch.${missingText(gone)}`, !gone.length);
     }
     if (c.kind === "motion") {
-      if (!c.source) return source.say?.("This copy names no clip to play: copy it again");
+      if (!c.source) return source.say?.("This copy names no animation to play: copy it again");
       const bones = c.bones.filter(here);
       const gone = c.bones.filter((n) => !here(n));
       if (!bones.length) return source.say?.(`None of the copied bones is on this rig.${missingText(gone)}`);
@@ -2592,7 +2592,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (!self && b.step === "anim" && b.bones) {
       gone = b.bones.filter((n) => !here(n));
       b.bones = b.bones.filter(here);
-      if (!b.bones.length) return source.say?.(`None of the block's bones is on this rig.${missingText(gone)}`);
+      if (!b.bones.length) return source.say?.(`None of the clip's bones is on this rig.${missingText(gone)}`);
     }
     if (!self && b.step === "move") {
       const on = "ik" in b.on ? [b.on.ik] : "bones" in b.on ? b.on.bones : [];
@@ -2600,7 +2600,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       if (gone.length) return source.say?.(`This move turns bones this rig lacks, so it was not pasted.${missingText(gone)} Copy those bones' pose or motion instead`);
     }
     const cut = timeline.pasteBlock(b);
-    source.say?.(`Pasted the ${b.step === "anim" ? "animation block" : b.step} at the time marker.${cutText(cut)}${missingText(gone)}`, !gone.length && cut === undefined);
+    source.say?.(`Pasted the ${b.step === "anim" ? "clip" : b.step} at the time marker.${cutText(cut)}${missingText(gone)}`, !gone.length && cut === undefined);
   };
   /** Ctrl+C and Ctrl+V where the timeline does not take them (a game clip's tab, the Bones tab): true when taken. */
   const copyKeys = (e: KeyboardEvent): boolean => {
@@ -2658,7 +2658,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const showAddClip = () => {
     if (!timeline) {
       addClipButton.disabled = true;
-      addClipButton.title = "Add Clip works on a made clip, with its timeline";
+      addClipButton.title = "Add Clip works on an animation with a timeline";
       return;
     }
     const room = timeline.addClipRoom(markedBone);
@@ -2698,7 +2698,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const i = w.index;
       row.addEventListener("click", () => {
         // Play Through's "n of 17" goes too (EDGEweb's W4: it stayed while one clip played alone).
-        if (throughAt >= 0) source.say?.(`Plays ${source.animations[i]?.name ?? "this clip"} alone`, true);
+        if (throughAt >= 0) source.say?.(`Plays ${source.animations[i]?.name ?? "this animation"} alone`, true);
         throughAt = -1;
         void pick(i);
       });
@@ -2718,7 +2718,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // Use in Timeline: this clip onto the made clip being edited in another tab (docs/design/animation-timeline.md).
     if (source.useInTimeline) {
       const use = el("button", "animuse", "Use");
-      use.title = "Use in Timeline: put this clip on the timeline of the made clip you are editing in another tab, at its time marker, on a new track";
+      use.title = "Use in Timeline: put this animation on the timeline of the one you are editing in another tab, at its time marker, on a new track";
       use.addEventListener("click", (e) => {
         e.stopPropagation();
         source.useInTimeline!(a.name).then(
@@ -2758,7 +2758,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     let clip = clips.get(index);
     if (!clip) {
       // Read, and on V fitted: some seconds the first time.
-      time.replaceChildren(el("span", "makespin"), document.createTextNode(" Getting the clip ready…"));
+      time.replaceChildren(el("span", "makespin"), document.createTextNode(" Getting the animation ready…"));
       try {
         const parsed = await loader.parseAsync(await source.clip(index, rootMotion), "");
         clip = parsed.animations[0];
@@ -2807,8 +2807,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       stillSaid = true;
       source.say?.(
         a.rootMotion && !rootMotion
-          ? "No bone moves in this clip: it carries the whole rig. Turn on Root motion to see it"
-          : "Nothing moves in this clip: it holds one pose",
+          ? "No bone moves in this animation: it carries the whole rig. Turn on Root motion to see it"
+          : "Nothing moves in this animation: it holds one pose",
         true,
       );
     }
@@ -2910,7 +2910,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const p = placing.get(i);
       if (p && !m.self) {
         const state = el("span", "dim why", p.matrix ? (p.ambiguous ? "placed, unsure" : "placed") : "not placed");
-        state.title = p.matrix ? `From ${p.from}${p.spread !== null ? `; it stays within ${p.spread.toFixed(3)} m over the clip` : ""}${p.ambiguous ? ". Another member fits that track as well, so the two may be swapped" : ""}` : (p.problem ?? "");
+        state.title = p.matrix ? `From ${p.from}${p.spread !== null ? `; it stays within ${p.spread.toFixed(3)} m over the animation` : ""}${p.ambiguous ? ". Another member fits that track as well, so the two may be swapped" : ""}` : (p.problem ?? "");
         row.append(state);
       }
       rowsOut.push(row);
@@ -2984,7 +2984,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   async function showPair(person: PairPerson, matrix: number[]): Promise<void> {
     if (!person.body && pairMember) {
       const clip = (await loader.parseAsync(person.glb, "")).animations[0];
-      if (!clip) throw new Error("the clip holds no keys");
+      if (!clip) throw new Error("the animation holds no keys");
       asGameShowsCamera(clip);
       const m = pairMember;
       if (!m) return;
@@ -3243,7 +3243,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
 function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLElement; refresh: () => void; stage: (stage: string, detail?: string) => void; focus: () => void } {
   const box = el("div", "animmake");
   box.hidden = true;
-  box.append(el("div", "label", "Make a Clip"));
+  box.append(el("div", "label", "Make an Animation"));
   // The clip picked in the list, in the accent colour: what Replace acts on.
   const target = el("div", "maketarget", "");
   if (api.why) {
@@ -3292,7 +3292,7 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
   name.type = "text";
   name.placeholder = "Name: from the words";
   name.spellcheck = false;
-  name.title = "The new clip's name: lowercase letters, digits and _";
+  name.title = "The new animation's name: lowercase letters, digits and _";
   // Where the clip goes, as two choices in sight (a dropdown hid Replace: AT2's hand test).
   const goesName = `goesto${Math.random().toString(36).slice(2)}`;
   const choice = (label: string, title: string, on: boolean) => {
@@ -3306,13 +3306,13 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
     wrap.append(input, document.createTextNode(" "), text);
     return { wrap, input, text };
   };
-  const asNew = choice("New Clip", "A new clip, in its own set in the project", true);
-  const asReplace = choice("Replace Clip", "In place of the clip picked in the list", false);
+  const asNew = choice("New Animation", "A new animation, in its own set in the project", true);
+  const asReplace = choice("Replace Animation", "In place of the animation picked in the list", false);
   const replacingNow = () => asReplace.input.checked;
   // Who a new clip is for: NPC clips do not play on V, nor V's on NPCs (REDnode #47's test), so each is made on
   // its own skeleton. One motion serves either: a V clip is made on the NPC rig and given V's control bones.
   const forRig = el("select");
-  forRig.title = "Who the new clip is for: an NPC on the base man's or woman's rig, or V. A replacement stays on the set's own rig";
+  forRig.title = "Who the new animation is for: an NPC on the base man's or woman's rig, or V. A replacement stays on the set's own rig";
   for (const r of api.rigs ?? []) {
     const o = el("option", "", `For ${r.label}`);
     o.value = r.id;
@@ -3323,7 +3323,7 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
 
   const generate = el("button", "on", "Generate");
   const fromGlb = el("button", "", "From a GLB…");
-  fromGlb.title = "A .glb with a clip already on the game's rig (from Blender, say), through the same fit";
+  fromGlb.title = "A .glb with an animation already on the game's rig (from Blender, say), through the same fit";
   const status = el("div", "dim makestatus", "");
   // While a make runs: how far along (a bar through the stages) and how long so far, in the button.
   const bar = el("div", "makebar");
@@ -3360,8 +3360,8 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
   const refresh = () => {
     const clip = shown();
     target.textContent = api.made ?? clip ?? "";
-    target.title = api.made ? "Replace makes this clip again, keeping its name and id" : clip ? `Replace puts the new motion in place of this clip${api.game ? ", in a copy of this game set in the project" : ""}` : "";
-    asReplace.wrap.title = api.made ? `Make ${api.made} again, keeping its name and id` : clip ? `In place of ${clip}${api.game ? ", in a copy of this game set in the project" : ""}` : "Pick a clip in the list first";
+    target.title = api.made ? "Replace makes this animation again, keeping its name and id" : clip ? `Replace puts the new motion in place of this animation${api.game ? ", in a copy of this game set in the project" : ""}` : "";
+    asReplace.wrap.title = api.made ? `Make ${api.made} again, keeping its name and id` : clip ? `In place of ${clip}${api.game ? ", in a copy of this game set in the project" : ""}` : "Pick an animation in the list first";
     if (!busy) asReplace.input.disabled = !clip && !api.made;
     if (asReplace.input.disabled && asReplace.input.checked) asNew.input.checked = true;
     generate.textContent = `Generate, $${price().toFixed(2)}`;
@@ -3412,7 +3412,7 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
       timer = undefined;
       bar.hidden = true;
       fromGlb.textContent = "From a GLB…";
-      fromGlb.title = "A .glb with a clip already on the game's rig (from Blender, say), through the same fit";
+      fromGlb.title = "A .glb with an animation already on the game's rig (from Blender, say), through the same fit";
       refresh();
     }
   };
@@ -3423,7 +3423,7 @@ function makePanel(api: MakeApi, shown: () => string | undefined): { box: HTMLEl
       prompt.focus();
       return;
     }
-    setBusy(true, action === "generate" ? generate : fromGlb, action === "generate" ? "Generating" : "Making the clip from the .glb");
+    setBusy(true, action === "generate" ? generate : fromGlb, action === "generate" ? "Generating" : "Making the animation from the .glb");
     status.textContent = action === "generate" ? "Starting…" : "Pick the .glb…";
     try {
       const replacing = replacingNow();

@@ -1644,6 +1644,22 @@ Asked by the owner: Ctrl+S on an animation applies what waits on its timeline, a
 
 Checked by script against REDbridge (`node scripts/anim-edits.mjs` in `extensions/redcode`): a save applies what waits, once; with nothing waiting it rebuilds nothing; Undo takes it back; Cancel, **Pack Without Them** and **Apply First** each do what they say; unsaved changes in the file's tree are not written over. EDGEanim's `npm test`: the button runs REDcode's command. Not yet run in VS Code.
 
+### The words animation, clip and track, and the Add dropdown (the owner, 2026-12-24)
+
+Agreed with the owner: an **animation** is the whole thing you open, play and save, a **clip** is a piece on a track, a **track** is a row of clips. The animation view, its messages and the pair tab said "clip" for both, "block" for a piece, and "as made" for what is now **unedited**. The Clip tab is **Make**, Exit Clip is **Exit Animation**. Files, record fields and the MCP tools keep their names. The timeline's **Add** dropdown is in two groups, names the track a blend goes on, and says so when that track has no room and the blend goes on another.
+
+Checked: type check, both builds, the unit checks, anim-core's checks and `anim-edits.mjs`; the page in Chrome on a copy of the owner's animation (the words, the dropdown, "Track 3 has no room at 2.30 s: the blend went on Track 2"). Not yet run in VS Code.
+
+By hand, with the four changes above it (RC54). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug (the list at the top of that view) and press F5. If that window is open already, close it and press F5 again: Ctrl+S and the new button need a fresh start. Do every step in the new window. The game is not needed, and nothing goes into it.
+
+| # | Do | Expected |
+|---|---|---|
+| EA-1 | **Look:** Click the EDGEanim icon at the far left. In the **Create** view press **New**, then look at the tab that opens: the tabs of its side panel, the timeline and its tooltips | A new standing animation opens. The side tabs are **Make**, **Edit**, **Pair**, **Animations** and **Bones**. The whole thing is called an animation, and a piece on a track is a clip: nothing says "block" or "as made" Is it clear from the words what is the whole animation and what is a clip? |
+| EA-2 | **Look:** At the bottom left of the timeline, open the **Add...** dropdown | Two groups. **Pose**: `Move a Bone` and `Blend`. **Add a clip from**: `Another Animation in My Project...`, `A Game Animation...` and `This Animation, Unedited` Can you tell what each entry does without the tooltip? |
+| EA-3 | Pick **Move a Bone** in that dropdown, then press Ctrl+S | The yellow line in the Edit tab (`Not applied yet: ...`) goes away by itself after a moment, as if you had pressed **Apply**. The timeline keeps its clips, and **Undo** in the Edit tab is lit |
+| EA-4 | Pick **Move a Bone** once more and do not save. Close the animation's tab, then click the animation in the **Desk** view to open it again | It opens on the Edit tab with the yellow `Not applied yet` line and the new clip still on the timeline. No yellow square is on the left foot or anywhere else on the figure |
+| EA-5 | File > Open Folder..., C:\Users\VYRAL\Documents\PairGame. Click the EDGEanim icon, and in the **Project** view click any animation. Pick **Move a Bone** in its Add dropdown and do not save. Then press the flame button (**Pack and Play**) at the top of EDGEanim's **Project** view | A question names the animation and says it has changes you have not applied, with **Apply First**, **Pack Without Them** and Cancel. Press **Cancel**: nothing is packed. Press **Revert** in the Edit tab to take the change out |
+
 ## Animation Timeline TL2 to TL4
 
 Built 2026-11-25 ([design](design/animation-timeline.html#tl2-to-tl4-as-built-2026-11-25)): the timeline under the animation view on a made clip, its live preview, editing blocks, and grabbing a joint.

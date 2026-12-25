@@ -150,7 +150,7 @@ export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project:
     const rel = path.relative(root, own.dir).split(path.sep).join("/");
     const answer = await vscode.window.showWarningMessage(
       `${clip.name} is in the Library already, as ${rel}.`,
-      { modal: true, detail: "Update It puts this copy of the clip in its item and raises the item's version, keeping its id, so EDGEdirector's clips that use it get the new one.\n\nAdd Another makes a second item, a separate animation with an id of its own." },
+      { modal: true, detail: "Update It puts this copy of the animation in its item and raises the item's version, keeping its id, so EDGEdirector's clips that use it get the new one.\n\nAdd Another makes a second item, a separate animation with an id of its own." },
       update,
       another,
     );
@@ -169,7 +169,7 @@ export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project:
       // Another animation of the same name in that folder: never written over, but one beside it is offered.
       if (!(e instanceof ItemExists)) throw e;
       const another = "Add Another";
-      const answer = await vscode.window.showWarningMessage(`Another animation called ${clip.name} is in this Library folder.`, { modal: true, detail: "Add Another puts this clip beside it, as a separate animation." }, another);
+      const answer = await vscode.window.showWarningMessage(`Another animation called ${clip.name} is in this Library folder.`, { modal: true, detail: "Add Another puts this animation beside it, as a separate animation." }, another);
       return answer === another ? write("another") : undefined;
     })
     .catch((e: unknown) => {
@@ -186,7 +186,7 @@ export async function addClipToLibrary(b: BridgeClient, clip: MadeClip, project:
   const long = result.longPaths ? ` ${result.longPaths} path(s) are past Windows' old limit of 259 characters, which Explorer and some tools refuse.` : "";
   const shown = "Show in Explorer";
   const say = long ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
-  const pick = await say(`${result.version > 1 ? "Updated" : "Added"} ${result.relative} in the Library: the clip ${clip.name}, ${result.files} file(s).${note ? ` ${note}` : ""}${long}`, shown);
+  const pick = await say(`${result.version > 1 ? "Updated" : "Added"} ${result.relative} in the Library: the animation ${clip.name}, ${result.files} file(s).${note ? ` ${note}` : ""}${long}`, shown);
   if (pick === shown) await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(path.join(result.item, "asset.json")));
 }
 

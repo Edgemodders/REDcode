@@ -120,8 +120,8 @@ export function pairGameProblem(pair: FoundPair): string | undefined {
   const [a, b] = pair.clips;
   if (!a || !b) return `${pair.people[a ? 1 : 0].clip} is not in the project any more`;
   const players = [a, b].filter((c) => rigFor(c.anim.rig) && isPlayerRig(rigFor(c.anim.rig)!));
-  if (players.length === 0) return "neither of the two is V: the game plays a pair like this from V's side, so one clip has to be V's";
-  if (players.length === 2) return "both clips are V's: the other person needs a clip of their own, on a man or a woman";
+  if (players.length === 0) return "neither of the two is V: the game plays a pair like this from V's side, so one animation has to be V's";
+  if (players.length === 2) return "both animations are V's: the other person needs an animation of their own, on a man or a woman";
   return undefined;
 }
 
@@ -161,7 +161,7 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   const jump = endJump(glbs[vAt]);
   if (jump.cm > 1 || jump.degrees > 3) notes.push(`V's view will jump at the end: ${v.name} stops ${jump.cm.toFixed(0)} cm and ${jump.degrees.toFixed(0)}° from the pose it began in. Turn on End as It Began.`);
   const apart = Math.abs(v.anim.seconds - other.anim.seconds);
-  if (apart > 0.5) notes.push(`The two clips differ by ${apart.toFixed(1)} s, so one person is let go before the other.`);
+  if (apart > 0.5) notes.push(`The two animations differ by ${apart.toFixed(1)} s, so one person is let go before the other.`);
 
   const camera = cameraOf(v);
   if (!camera && cameraOf(other)) notes.push(`${other.name} has an Action Camera, but the game plays V's: key it in ${v.name} instead.`);
@@ -186,7 +186,7 @@ export async function makePairForGame(bridge: Bridge, project: Project, pair: Fo
   for (const [clip, set] of [[v, sets.v], [other, sets.other]] as const) {
     const doc = await back(clip.set);
     const own = (doc.Data.RootChunk.animations as any[]).find((e) => text(e.Data.animation.Data.name) === clip.name);
-    if (!own) throw new Error(`${clip.set} holds no clip named ${clip.name}: Apply it again`);
+    if (!own) throw new Error(`${clip.set} holds no animation named ${clip.name}: Apply it again`);
     own.Data.animation.Data.name = cname(pair.name);
     await save(set, doc);
     // The worked keys go into the clip now there, so its events (a prop in the hand) stay.

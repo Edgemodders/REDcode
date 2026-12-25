@@ -317,7 +317,7 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
   const sourceOf = (clip: "base" | LayerSource | undefined): Frames => {
     if (clip === undefined || clip === "base") return base;
     const f = options.sources?.(clip);
-    if (!f) throw new Error(`anim: the clip ${JSON.stringify(clip)} was not read`);
+    if (!f) throw new Error(`anim: the animation ${JSON.stringify(clip)} was not read`);
     return f;
   };
   const blocks: Block[] = [];

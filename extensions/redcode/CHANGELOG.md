@@ -17,6 +17,8 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- The animation view uses one word for each thing: an **animation** is the whole thing you open and save, a **clip** is a piece on one of its tracks. The **Clip** tab is now **Make**, **Exit Clip** is **Exit Animation**, and what was "as made" is **unedited**. The commands are **Add an Animation from GLB** and **Replace a Game Animation**. Your files are the same.
+- The timeline's **Add** dropdown is in two groups, **Pose** and **Add a clip from**, names the track a blend goes on, and says so when a blend had to go on another track.
 - **Ctrl+S** on an animation applies the changes waiting on its timeline and in its Edit tab, as **Apply** does. Undo takes them back.
 - **Pack and Play** and **Pack and Install** ask when an animation in the project has changes not applied yet, since the game gets it as last applied: **Apply First**, or **Pack Without Them**.
 - A timeline track's right-click menu keeps its Add entries together: **Add Blend Here** is now beside **Add Look Here** and **Add Follow Head Here**.

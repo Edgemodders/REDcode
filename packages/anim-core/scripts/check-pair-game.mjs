@@ -120,7 +120,7 @@ try {
   const two = core.newPair(project, "both_v", v, v2);
   let why = "";
   try { await core.makePairForGame(bridge, project, two, { cacheDir }); } catch (e) { why = e.message; }
-  check(/both clips are V's/.test(why), `two Vs are refused (${why})`);
+  check(/both animations are V's/.test(why), `two Vs are refused (${why})`);
   why = "";
   try { await core.makePairForGame(bridge, project, core.newPair(project, "no_v", man, woman), { cacheDir }); } catch (e) { why = e.message; }
   check(/neither of the two is V/.test(why), `no V is refused (${why})`);
