@@ -157,6 +157,96 @@ await check("call: nothing listening is unreachable", async () => {
   assert.equal(r.kind, "unreachable");
 });
 
+// ---- REDnode's editor channel (REDcode issue #55) ----
+
+/** A stand-in for REDnode's editor channel: what it was sent, answering as REDnode's editor.js does. */
+async function editorServer(reply) {
+  const seen = [];
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      seen.push({ method: req.method, url: req.url, auth: req.headers.authorization, origin: req.headers.origin, body });
+      const [status, answer, wait = 0] = reply(req.url, body);
+      setTimeout(() => res.writeHead(status, { "content-type": "application/json" }).end(typeof answer === "string" ? answer : JSON.stringify(answer)), wait);
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return { ch: { port: server.address().port, token: "tok" }, seen, close: () => new Promise((r) => server.close(r)) };
+}
+const swapWith = async (status, answer, wait, timeoutMs = 5000) => {
+  const s = await editorServer(() => [status, answer, wait]);
+  try {
+    return { r: await hs.swapThroughChannel(s.ch, ["C:\\p\\MyMod.archive"], "MyMod", timeoutMs), seen: s.seen };
+  } finally {
+    await s.close();
+  }
+};
+
+await check("editor channel: read from editor.json only while its REDnode runs", () => {
+  const f = write(path.join("channel", "editor.json"), JSON.stringify({ port: 5555, token: "tok", version: "0.101.0", pid: process.pid }));
+  assert.deepEqual(hs.readEditorChannel(f), { port: 5555, token: "tok", version: "0.101.0", pid: process.pid });
+  for (const bad of [{ port: 5555, token: "tok", pid: 99999999 }, { port: 5555, token: "", pid: process.pid }, { port: 0, token: "tok", pid: process.pid }, { port: 5555, token: "tok" }]) {
+    fs.writeFileSync(f, JSON.stringify(bad));
+    assert.equal(hs.readEditorChannel(f), undefined, JSON.stringify(bad));
+  }
+  fs.writeFileSync(f, "{ not json");
+  assert.equal(hs.readEditorChannel(f), undefined);
+  assert.equal(hs.readEditorChannel(path.join(tmp, "channel", "none.json")), undefined);
+  assert.equal(hs.editorChannelFile("C:\\L"), path.join("C:\\L", "REDnode", "editor.json"));
+});
+await check("editor channel: a swap names REDcode, the archives and the mod, and its answer reads as MCP's does", async () => {
+  const { r, seen } = await swapWith(200, { ok: true, reloaded: ["C:\\p\\MyMod.archive"], failed: [], via: "redswap", ms: 40 });
+  assert.equal(r.kind, "answer");
+  assert.match(hs.summarize(r.answer), /REDnode swapped MyMod\.archive into the running game in 40 ms/);
+  assert.deepEqual(seen, [{ method: "POST", url: "/editor/archives.reload", auth: "Bearer tok", origin: undefined, body: { editor: "REDcode", files: ["C:\\p\\MyMod.archive"], label: "MyMod" } }]);
+});
+await check("editor channel: denied, too old, no save, not swapped, and a broken answer", async () => {
+  assert.deepEqual((await swapWith(403, { ok: false, reason: "The player denied REDcode archive swaps for this session" })).r, { kind: "denied", why: "The player denied REDcode archive swaps for this session" });
+  assert.equal((await swapWith(404, { ok: false, reason: "No call /editor/archives.reload" })).r.kind, "unavailable");
+  assert.equal((await swapWith(401, { ok: false, reason: "Send the token" })).r.kind, "unavailable");
+  assert.deepEqual((await swapWith(409, { ok: false, reason: "Load a save first" })).r, { kind: "refused", why: "Load a save first" });
+  const failed = (await swapWith(422, { ok: false, reason: "REDswap did not take it", reloaded: [], failed: [{ file: "C:\\p\\MyMod.archive", why: "REDswap did not take it" }] })).r;
+  assert.equal(failed.kind, "answer");
+  assert.match(hs.summarize(failed.answer), /MyMod\.archive was not swapped: REDswap did not take it/);
+  assert.deepEqual((await swapWith(422, { ok: false, reason: "The game is saving" })).r, { kind: "refused", why: "The game is saving" });
+  assert.equal((await swapWith(200, "<html>")).r.kind, "refused");
+});
+await check("editor channel: waits for a slow Allow, gives up in time, and takes a closed port as no game", async () => {
+  assert.equal((await swapWith(200, { ok: true, reloaded: ["a"], failed: [] }, 400)).r.kind, "answer");
+  const late = (await swapWith(200, { ok: true, reloaded: ["a"], failed: [] }, 600, 150)).r;
+  assert.equal(late.kind, "refused");
+  assert.match(late.why, /no answer/);
+  const s = await editorServer(() => [200, {}]);
+  await s.close();
+  assert.equal((await hs.swapThroughChannel(s.ch, ["a"], "m", 2000)).kind, "unavailable");
+});
+await check("editor channel: a package's service, answered, refused in words, and missing in an older REDnode", async () => {
+  const call = async (status, answer) => {
+    const s = await editorServer(() => [status, answer]);
+    try {
+      return { r: await hs.callServiceThroughChannel(s.ch, "edgebuilder", "focus", [{ sector: "a", entry: 3 }], 5000), body: s.seen[0].body };
+    } finally {
+      await s.close();
+    }
+  };
+  const ok = await call(200, { ok: true, result: { focused: true } });
+  assert.deepEqual(ok.r, { kind: "answer", value: { focused: true } });
+  assert.deepEqual(ok.body, { editor: "REDcode", package: "edgebuilder", call: "focus", args: [{ sector: "a", entry: 3 }] });
+  assert.equal((await call(403, { ok: false, reason: "denied" })).r.kind, "denied");
+  assert.deepEqual((await call(422, { ok: false, reason: "EDGEbuilder is not running" })).r, { kind: "refused", why: "EDGEbuilder is not running" });
+  assert.equal((await call(404, { ok: false, reason: 'No package "edgebuilder" is installed' })).r.kind, "refused");
+  assert.equal((await call(404, { ok: false, reason: "No call /editor/service.call" })).r.kind, "unavailable");
+});
+await check("installed: a Deny is said in REDnode's words, and an old channel leaves the MCP hint", () => {
+  const on = { installed: true, enabled: false, port: 41820, token: "t" };
+  const denied = hs.installedNote(on, { kind: "denied", why: "The player denied REDcode archive swaps for this session" });
+  assert.match(denied, /not swapped into the running game\. The player denied REDcode archive swaps for this session\. Restart the game/);
+  assert.doesNotMatch(denied, /MCP/);
+  assert.match(hs.installedNote(on, { kind: "unavailable", why: "" }), /switch on MCP server.*0\.101\.0 or later needs no switch/);
+});
+
 // ---- the export cache's game stamp ----
 
 const fakeGame = (dir, exeBytes) => write(path.join(dir, "bin", "x64", "Cyberpunk2077.exe"), "x".repeat(exeBytes));

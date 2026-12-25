@@ -4426,3 +4426,22 @@ Two requests from EDGEmat ([REDcode issue #61](https://github.com/Edgemodders/RE
 | Run | Result |
 |---|---|
 | 2026-12-24, by script in VS Code | FO-1 to FO-5: **22 of 22 checks pass**, after one fix the first run raised: a file older than the last export did not draw again, so an export now notes the size and date of the file it was made from. Typecheck and unit checks pass (161, three new) |
+
+## Pack and Play with REDnode's MCP server off (#55)
+
+From REDnode, asked by the owner on 2026-12-16 ([REDcode issue #55](https://github.com/Edgemodders/REDcode/issues/55)): a modder who uses no assistant can leave the MCP server off. Pack and Play sends its swap to REDnode's editor channel (`archives.reload`, REDnode 0.101.0), which asks the player once per game session. An older REDnode gets it through its MCP server as before. The sector view's Show in Game calls EDGEbuilder the same way (`service.call`, REDnode 0.70.0); a pick alone never opens the question. To be released after REDnode 0.101.0 or later is out.
+
+**Before:** Start the game with REDnode 0.101.0 or later (0.102.2 is in the game now) and load a save. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug (the list at the top of that view) and press F5. In the new window: File > Open Folder..., C:\Users\VYRAL\Documents\PairGame, and click the REDcode icon at the far left. PairGame's archive is in the game already, so the swap puts the same mod back.
+
+| Step | Do | Expected |
+|---|---|---|
+| EC-1 | In the game press **F10**, open the launcher's **Settings** drawer and switch **MCP server** off | The switch is off |
+| EC-2 | In VS Code press the flame button at the top of REDcode's **Project** view (**Pack and Play**) and wait about 5 seconds | A notification at the bottom right: `REDcode: swapping through REDnode`, and after about 3 seconds `If the game asks, press F10 there and allow REDcode.` In the game an **Editor request** window names REDcode and PairGame |
+| EC-3 | In the game press **F10** for the mouse, then **Allow** in the **Editor request** window | Within a few seconds VS Code says `REDnode swapped PairGame.archive into the running game in ... ms`. It may add that scripts are not in the game yet, with **Install for Next Start**: leave that. The game runs on |
+| EC-4 | Press the flame button again | The same message, with no question in the game |
+| EC-5 | In the game open **EDGEbuilder** from the launcher (F10). In VS Code click the magnifying glass at the top of **Game Assets**, type `exterior_-6_4_0_2`, press Enter, and click the file **exterior_-6_4_0_2.streamingsector**. When the 3D view shows the place, click any object in it and press **Show in Game** | In the game an **Editor request** window names REDcode and EDGEbuilder. After **Allow**, EDGEbuilder's camera flies to the object. A second object with **Show in Game** goes there with no question |
+| EC-6 | In the game press **F10**, open **Settings** and switch **MCP server** on again | The switch is on, as it was |
+
+| Run | Result |
+|---|---|
+| 2026-12-24, built, by script | Typecheck, build and unit checks pass (167, six new, with a stand-in server). REDcode's calls against REDnode's own `editor.js` (0.103.0, its host made up): a swap, a Deny, no game linked, a bad token, EDGEbuilder's focus and a missing package all read right. **In VS Code, a test copy with a stand-in channel, 12 of 12:** the F10 hint while it waits, `rednode` after a late Allow with nothing installed, no save said in REDnode's words, a Deny and an older REDnode install for the next start and say why. Not run in the game |

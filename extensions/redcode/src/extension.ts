@@ -40,7 +40,7 @@ import { askRedmod } from "./redmodAsk";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
 import { pauseGameTab, registerGameView } from "./gameView";
 import { openTab } from "./openTab";
-import { callArchivesReload, installedNote, looseNote, looseNotInGame, readRednodeMcp, summarize, type ReloadResult } from "./hotSwap";
+import { callArchivesReload, installedNote, looseNote, looseNotInGame, readEditorChannel, readRednodeMcp, summarize, swapThroughChannel, type ChannelMiss, type ReloadResult } from "./hotSwap";
 import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
 import { MeshViewer } from "./meshViewer";
 import { AudioPlayer, AudioViewType, SoundsViewType } from "./audioPlayer";
@@ -927,9 +927,9 @@ function packedArchives(p: ProjectInfo): string[] {
 }
 
 /**
- * REDcode: Pack and Play (REDcode issues #7 and #11): pack, then get it into the game as fast as the game allows.
- * With REDnode running and its MCP server on, REDnode's archives_reload swaps it through REDswap (sound archives
- * too). Otherwise Pack and Install (through EDGEdeck when it is there), and the game needs a restart. RED Hot Tools'
+ * REDcode: Pack and Play (REDcode issues #7, #11 and #55): pack, then get it into the game as fast as the game allows.
+ * With REDnode running, REDnode swaps it through REDswap (sound archives too): asked through its editor channel,
+ * or in a REDnode older than 0.101.0 through its MCP server when that is on. Otherwise Pack and Install (through EDGEdeck when it is there), and the game needs a restart. RED Hot Tools'
  * hot folder was a third way until 0.10.7; it has no build for game 2.5.
  */
 async function packAndPlayCommand(): Promise<"rednode" | "installed" | undefined> {
@@ -941,11 +941,21 @@ async function packAndPlayCommand(): Promise<"rednode" | "installed" | undefined
   }
   const archives = packedArchives(p);
   const mcp = readRednodeMcp();
-  let tried: ReloadResult | undefined;
-  if (archives.length > 0 && mcp.token) {
-    const token = mcp.token;
-    tried = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode: swapping through REDnode" }, () => callArchivesReload({ port: mcp.port, token }, archives));
-    if (tried.kind === "answer") {
+  let tried: ReloadResult | ChannelMiss | undefined;
+  const channel = archives.length > 0 ? readEditorChannel() : undefined;
+  if (archives.length > 0 && (channel || mcp.token)) {
+    tried = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode: swapping through REDnode" }, async (progress) => {
+      let first: ReloadResult | ChannelMiss | undefined;
+      if (channel) {
+        // The first swap of a game session waits for the player: say where the question is.
+        const hint = setTimeout(() => progress.report({ message: "If the game asks, press F10 there and allow REDcode." }), 2500);
+        first = await swapThroughChannel(channel, archives, p.name).finally(() => clearTimeout(hint));
+        if (first.kind !== "unavailable") return first;
+        log.appendLine(`Pack and Play: REDnode ${channel.version} did not take the swap through its editor channel (${first.why})${mcp.token ? "; trying its MCP server" : ""}.`);
+      }
+      return mcp.token ? callArchivesReload({ port: mcp.port, token: mcp.token }, archives) : first;
+    });
+    if (tried?.kind === "answer") {
       const a = tried.answer;
       log.appendLine(`Pack and Play through REDnode: ${JSON.stringify(a)}`);
       const summary = summarize(a);
@@ -976,8 +986,8 @@ async function packAndPlayCommand(): Promise<"rednode" | "installed" | undefined
       else void vscode.window.showInformationMessage(`REDcode: ${summary} Respawn or re-equip what uses it to see the change.`);
       return a.reloaded.length > 0 ? "rednode" : undefined;
     }
-    if (tried.kind === "refused") throw new Error(`REDnode did not swap the archive: ${tried.why}`);
-    log.appendLine(`Pack and Play: REDnode did not take the swap (${tried.kind === "unauthorized" ? "the token was refused" : tried.why}); installing for the next start.`);
+    if (tried?.kind === "refused") throw new Error(`REDnode did not swap the archive: ${tried.why}`);
+    if (tried) log.appendLine(`Pack and Play: REDnode did not take the swap (${tried.kind === "unauthorized" ? "the token was refused" : tried.why}); installing for the next start.`);
   }
   if (archives.length === 0) {
     // Only loose files (resources, ArchiveXL files): nothing to swap.

@@ -2,14 +2,15 @@
 // - the game opens a sector in REDcode: the redcode REDnode package's openSector writes open-request.json,
 //   and the window that takes it opens the sector at the entry;
 // - REDcode: Open Sector Here: V's place from the package, the sector V stands in, the nearest thing;
-// - Show in Game: EDGEbuilder's focus (and select, as things are picked) through REDnode's MCP server;
+// - Show in Game: EDGEbuilder's focus (and select, as things are picked) through REDnode's editor channel, which
+//   needs only the player's Allow in the game, or its MCP server when that is on (REDcode issue #55);
 // - EDGEbuilder offered once, when a sector opens and REDnode's game has no EDGEbuilder.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
-import { callRednodeTool, readRednodeMcp, rednodeHint, type ToolResult } from "./hotSwap";
+import { callRednodeTool, callServiceThroughChannel, readEditorChannel, readRednodeMcp, rednodeHint, type ChannelMiss, type ToolResult } from "./hotSwap";
 import { rednodeAppsDir, requestPlace, watchOpenRequests, type OpenRequest } from "./rednodeService";
 import { entryInCopy, sectorHere } from "./sectorHere";
 
@@ -138,12 +139,51 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
     const apps = gamePath ? rednodeAppsDir(gamePath) : undefined;
     return !!apps && fs.existsSync(path.join(apps, "edgebuilder", "rednode-app.json"));
   };
-  const missing = (r: ToolResult): boolean => r.kind === "refused" && /not found|not in the game/i.test(r.why);
+  type Shown = ToolResult | Extract<ChannelMiss, { kind: "denied" }>;
+  // MCP leaves out a closed package's tools; the editor channel says that it is off, not running or not installed.
+  const missing = (r: Shown): boolean => r.kind === "refused" && /not found|not in the game|is not running|is off: |^No package /i.test(r.why);
+  /** The REDnode process whose player allowed REDcode to call EDGEbuilder; an Allow lasts as long as it runs. */
+  let allowedPid = 0;
+  /**
+   * EDGEbuilder's focus or select. The editor channel first: its first call asks the player in the game, so only
+   * Show in Game, which the modder pressed, may make it. A pick goes that way once it is allowed, else over MCP.
+   */
+  const callEdgebuilder = async (how: "focus" | "select", args: { sector: string; entry: number }): Promise<Shown> => {
+    const channel = readEditorChannel();
+    if (channel && (how === "focus" || allowedPid === channel.pid)) {
+      const call = callServiceThroughChannel(channel, "edgebuilder", how, [args]);
+      let done = false;
+      const settled = call.finally(() => (done = true));
+      if (how === "focus") {
+        setTimeout(() => {
+          if (!done) void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode: waiting for the game." }, (progress) => {
+            progress.report({ message: "If it asks, press F10 there and allow REDcode." });
+            return settled;
+          });
+        }, 2500);
+      }
+      const r = await settled;
+      if (r.kind === "answer") allowedPid = channel.pid;
+      if (r.kind !== "unavailable") return r;
+      host.log.appendLine(`Show in Game: REDnode ${channel.version} did not take the call through its editor channel (${r.why}).`);
+    }
+    const mcp = readRednodeMcp();
+    if (!mcp.token || !mcp.enabled) {
+      if (channel) return { kind: "refused", why: `REDnode ${channel.version} is too old for it. Update REDnode, or switch on MCP server in its launcher's Settings drawer (F10 shows the launcher).` };
+      return { kind: "unreachable", why: "REDnode's MCP server is off" };
+    }
+    return callRednodeTool({ port: mcp.port, token: mcp.token }, `edgebuilder__${how}`, args);
+  };
   /**
    * Installed but closed: REDnode lists a package's tools only while it runs, so the call says "not found" (the owner,
    * 2026-12-16, told that EDGEbuilder was not in the game). Offers to open it, then asks again until it answers.
    */
-  const openAndAsk = async (ask: () => Promise<ToolResult>, at: { port: number; token: string }): Promise<ToolResult | undefined> => {
+  const openAndAsk = async (ask: () => Promise<Shown>, at: { port: number; token: string } | undefined): Promise<Shown | undefined> => {
+    // Only REDnode's MCP server can open a package, so with it off the player opens EDGEbuilder.
+    if (!at) {
+      void vscode.window.showWarningMessage("REDcode: open EDGEbuilder in the game (F10, then its icon in the launcher), then press Show in Game again.");
+      return undefined;
+    }
     const pick = await vscode.window.showWarningMessage("Open EDGEbuilder in the game to show objects from REDcode.", "Open EDGEbuilder");
     if (!pick) return undefined;
     return vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode: opening EDGEbuilder in the game" }, async () => {
@@ -157,17 +197,26 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       return r;
     });
   };
+  const startGame = async (): Promise<void> => {
+    const pick = await vscode.window.showWarningMessage("Start the game with REDnode to show objects from REDcode.", "Run Game");
+    if (pick) await vscode.commands.executeCommand("redcode.runGame");
+  };
   const show = async (sector: string, picked: number, how: "focus" | "select", root?: string): Promise<void> => {
     if (how === "select" && Date.now() < quietUntil) return;
     const mcp = readRednodeMcp();
-    if (!mcp.installed || !mcp.token || !mcp.enabled) {
+    const overMcp = mcp.installed && !!mcp.token && mcp.enabled;
+    const channel = readEditorChannel();
+    if (!overMcp && !channel) {
       quietUntil = Date.now() + 60_000;
       if (how === "select") return;
       if (!mcp.installed) return notInGame("Install REDnode and EDGEbuilder in the game to show objects from REDcode.");
+      if (mcp.token) return startGame();
       void vscode.window.showWarningMessage(`REDcode: ${rednodeHint(mcp) || "REDnode's MCP server is not ready."}`.replace("so Pack and Play can swap through it", "so Show in Game can reach EDGEbuilder"));
       return;
     }
-    const at = { port: mcp.port, token: mcp.token };
+    // Quiet, and not allowed yet through the channel: nothing to ask.
+    if (how === "select" && !overMcp && allowedPid !== channel?.pid) return;
+    const at = overMcp && mcp.token ? { port: mcp.port, token: mcp.token } : undefined;
     const entry = await entryInOwn(sector, picked, root).catch((e: unknown) => {
       host.log.appendLine(`Show in Game: could not compare the copies of ${name(sector)}: ${e instanceof Error ? e.message : String(e)}`);
       return picked;
@@ -176,8 +225,8 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       if (how === "focus") void vscode.window.showWarningMessage(`REDcode: #${picked} is not in your project's copy of ${name(sector)}, which EDGEbuilder shows in place of the game's. Open the project's copy to pick things from it.`);
       return;
     }
-    const ask = () => callRednodeTool(at, `edgebuilder__${how}`, { sector, entry });
-    let r: ToolResult = await ask();
+    const ask = () => callEdgebuilder(how, { sector, entry });
+    let r: Shown = await ask();
     if (how === "focus" && missing(r) && edgebuilderInstalled()) {
       const again = await openAndAsk(ask, at);
       if (!again) return;
@@ -194,11 +243,11 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       return;
     }
     switch (r.kind) {
-      case "unreachable": {
-        const pick = await vscode.window.showWarningMessage("Start the game with REDnode to show objects from REDcode.", "Run Game");
-        if (pick) await vscode.commands.executeCommand("redcode.runGame");
+      case "unreachable":
+        return startGame();
+      case "denied":
+        void vscode.window.showWarningMessage(`REDcode: ${r.why.replace(/[.]?$/, ".")}`);
         return;
-      }
       case "unauthorized":
         void vscode.window.showWarningMessage(`REDcode: ${rednodeHint(mcp, { kind: "unauthorized" }).replace("then press Pack and Play again", "then Show in Game again")}`);
         return;

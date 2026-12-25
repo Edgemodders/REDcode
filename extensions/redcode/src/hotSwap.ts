@@ -1,5 +1,7 @@
 // Getting a packed archive into the running game without a restart (REDcode issue #11). With REDnode
-// running, the swap goes to its kernel MCP server's archives_reload, which checks the archive, swaps it
+// running, the swap goes to its editor channel (REDcode issue #55, REDnode 0.101.0 and later), which needs
+// no switch, only the player's Allow in the game, and works with REDnode's MCP server off. An older REDnode
+// takes it through its kernel MCP server's archives_reload. Either way REDnode checks the archive, swaps it
 // through REDswap (REDnode 0.41.0 and later, game 2.5) and, for an archive with the game's sound paks,
 // pauses the game and loads the sound index again. Without REDnode, Pack and Play installs for the next
 // start. RED Hot Tools' hot folder was the other way until 0.10.7; it has no build for game 2.5.
@@ -184,12 +186,137 @@ export function summarize(answer: ReloadAnswer): string {
   return parts.join(" ") || "REDnode swapped nothing.";
 }
 
+// ---- REDnode's editor channel ------------------------------------------------------------------
+
+/** Where REDnode writes its editor channel's port and token at each start: %LOCALAPPDATA%\REDnode\editor.json. */
+export function editorChannelFile(local = process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local")): string {
+  return path.join(local, "REDnode", "editor.json");
+}
+
+export interface EditorChannel {
+  port: number;
+  token: string;
+  version: string;
+  /** REDnode's process, so an Allow, which lasts as long as that process, can be remembered. */
+  pid: number;
+}
+
+/** A process that runs, also one this user may not signal. */
+function runs(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** The running REDnode's editor channel, or undefined. The file stays behind when the game ends, so its process is checked. */
+export function readEditorChannel(file = editorChannelFile()): EditorChannel | undefined {
+  try {
+    const c = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<EditorChannel>;
+    const port = Number(c.port);
+    const pid = Number(c.pid);
+    if (typeof c.token !== "string" || !c.token || !Number.isInteger(port) || port <= 0 || port > 65535) return undefined;
+    if (!Number.isInteger(pid) || pid <= 0 || !runs(pid)) return undefined;
+    return { port, token: c.token, version: String(c.version ?? ""), pid };
+  } catch {
+    return undefined;
+  }
+}
+
+/** What the player sees as the tool's name in REDnode's Editor request window. */
+const EditorName = "REDcode";
+/** REDnode waits up to 5 minutes for the player's Allow, then works; ask for longer than that. */
+const EditorTimeoutMs = 6 * 60_000;
+
+/** One POST to the editor channel: the status and its JSON answer. Rejects when nothing usable answered. */
+function postEditor(ch: { port: number; token: string }, call: string, body: Record<string, unknown>, timeoutMs: number): Promise<{ status: number; body: Record<string, unknown> }> {
+  const text = JSON.stringify({ editor: EditorName, ...body });
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port: ch.port,
+        path: `/editor/${call}`,
+        method: "POST",
+        headers: { Authorization: `Bearer ${ch.token}`, "Content-Type": "application/json", "Content-Length": Buffer.byteLength(text) },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("error", reject);
+        res.on("end", () => {
+          try {
+            const json: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+            if (!json || typeof json !== "object") throw new Error("not an object");
+            resolve({ status: res.statusCode ?? 0, body: json as Record<string, unknown> });
+          } catch {
+            reject(new Error(`REDnode's editor channel sent something other than JSON (HTTP ${res.statusCode})`));
+          }
+        });
+      },
+    );
+    req.on("timeout", () => req.destroy(new Error(`no answer in ${Math.round(timeoutMs / 1000)} s`)));
+    req.on("error", reject);
+    req.end(text);
+  });
+}
+
+/** An editor channel call that did not go through. */
+export type ChannelMiss =
+  /** The player pressed Deny, or did not answer in 5 minutes. */
+  | { kind: "denied"; why: string }
+  /** Nothing listens, the token is old, or this REDnode has no such call: its MCP server is the other way. */
+  | { kind: "unavailable"; why: string };
+
+const missOf = (e: unknown): ChannelMiss | { kind: "refused"; why: string } => {
+  const err = e as NodeJS.ErrnoException;
+  if (err.code === "ECONNREFUSED") return { kind: "unavailable", why: "nothing listens on REDnode's editor channel" };
+  return { kind: "refused", why: `REDnode did not answer: ${err.message}` };
+};
+
+/** Swaps archives into the running game through the editor channel. The first swap of a game session waits for the player's Allow. */
+export async function swapThroughChannel(ch: { port: number; token: string }, files: string[], label: string, timeoutMs = EditorTimeoutMs): Promise<Extract<ReloadResult, { kind: "answer" | "refused" }> | ChannelMiss> {
+  let r: Awaited<ReturnType<typeof postEditor>>;
+  try {
+    r = await postEditor(ch, "archives.reload", { files, label: label.slice(0, 80) }, timeoutMs);
+  } catch (e) {
+    return missOf(e);
+  }
+  const a = r.body as Partial<ReloadAnswer> & { reason?: string };
+  const why = a.reason ?? `HTTP ${r.status}`;
+  if (r.status === 403) return { kind: "denied", why };
+  if (r.status === 404 || r.status === 401) return { kind: "unavailable", why };
+  // 422 names each file that was not swapped, in the shape a swap answers in.
+  if (Array.isArray(a.reloaded) && Array.isArray(a.failed) && (a.reloaded.length > 0 || a.failed.length > 0)) return { kind: "answer", answer: a as ReloadAnswer };
+  return { kind: "refused", why };
+}
+
+/** Calls a package's service function through the editor channel (REDnode 0.70.0 and later), such as EDGEbuilder's focus. */
+export async function callServiceThroughChannel(ch: { port: number; token: string }, pkg: string, fn: string, args: unknown[], timeoutMs = EditorTimeoutMs): Promise<Extract<ToolResult, { kind: "answer" | "refused" }> | ChannelMiss> {
+  let r: Awaited<ReturnType<typeof postEditor>>;
+  try {
+    r = await postEditor(ch, "service.call", { package: pkg, call: fn, args }, timeoutMs);
+  } catch (e) {
+    return missOf(e);
+  }
+  const a = r.body as { ok?: boolean; result?: unknown; reason?: string };
+  const why = a.reason ?? `HTTP ${r.status}`;
+  if (r.status === 200 && a.ok) return { kind: "answer", value: a.result };
+  if (r.status === 403) return { kind: "denied", why };
+  // A 404 is also "no such package", which REDnode says in words: that one is an answer, not an older REDnode.
+  if (r.status === 401 || (r.status === 404 && !/^No package |offers no service/i.test(why))) return { kind: "unavailable", why };
+  return { kind: "refused", why };
+}
+
 /** What to tell the user about REDnode when its MCP server could not take the swap, or "" when REDnode is not on this PC. */
 export function rednodeHint(mcp: RednodeMcp, result?: ReloadResult): string {
   if (!mcp.installed) return "";
   if (!mcp.token) return "REDnode has not made its MCP token yet: start the game with REDnode once.";
   if (result?.kind === "unauthorized") return "REDnode is running but refused REDcode: switch on MCP server in its launcher's Settings drawer (F10 shows the launcher), then press Pack and Play again.";
-  if (!mcp.enabled) return "If the game is running with REDnode, switch on MCP server in its launcher's Settings drawer (F10 shows the launcher) so Pack and Play can swap through it.";
+  if (!mcp.enabled) return "If the game is running with REDnode, switch on MCP server in its launcher's Settings drawer (F10 shows the launcher) so Pack and Play can swap through it. REDnode 0.101.0 or later needs no switch.";
   return "";
 }
 
@@ -265,7 +392,10 @@ export function looseNote(files: string[]): string {
 export const RedswapUrl = "https://edgemodders.ai/wiki/rednode/redswap.html";
 
 /** What Pack and Play says when it installed the mod instead of swapping it into the running game. */
-export function installedNote(mcp: RednodeMcp, result?: ReloadResult): string {
+export function installedNote(mcp: RednodeMcp, result?: ReloadResult | ChannelMiss): string {
+  // The player's own answer, in REDnode's words. A Deny lasts until the game is started again.
+  if (result?.kind === "denied") return `REDcode: packed and installed, not swapped into the running game. ${result.why.replace(/[.]?$/, ".")} Restart the game to see the change.`;
+  if (result?.kind === "unavailable") result = undefined;
   const next = !mcp.installed
     ? `Swapping into the running game needs REDnode 0.41.0 or later, which brings REDswap: ${RedswapUrl}`
     : rednodeHint(mcp, result) || "To see changes without a restart, start the game with REDnode and press Pack and Play again.";
