@@ -332,13 +332,6 @@
       }
     ],
     "menus": {
-      "viewContainer/title": [
-        {
-          "command": "edgeanim.openWiki",
-          "when": "viewContainer == workbench.view.extension.edgeanim",
-          "group": "navigation"
-        }
-      ],
       "view/title": [
         {
           "command": "edgeanim.wiki",

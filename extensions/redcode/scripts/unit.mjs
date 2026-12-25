@@ -3360,6 +3360,21 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
   });
 }
 
+await check("EDGEkit's side bar header: its proposed menu is put in when packaging, never in the source, where F5 shows an error for it", () => {
+  const tool = fs.readFileSync(new URL("../../../tools/package-extension.mjs", import.meta.url), "utf8");
+  for (const name of ["redcode", "edgeanim"]) {
+    const pkg = JSON.parse(fs.readFileSync(new URL(`../../${name}/package.json`, import.meta.url), "utf8"));
+    assert.ok(!("viewContainer/title" in pkg.contributes.menus), `${name}: take viewContainer/title out of package.json`);
+    assert.ok(!pkg.enabledApiProposals, `${name}: the Marketplace refuses enabledApiProposals`);
+    assert.match(tool, new RegExp(`${name}: "${name}\\.openWiki"`));
+    assert.ok(pkg.contributes.commands.some((c) => c.command === `${name}.openWiki`));
+    assert.equal(pkg.contributes.viewsContainers.activitybar[0].id, name);
+  }
+  const flow = fs.readFileSync(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8");
+  assert.match(flow, /vsce publish --packagePath "\$\{VSIX\}"/, "the Marketplace gets the plain copy");
+  assert.match(flow, /ovsx publish "\$\{OPENVSX:-\$\{VSIX\}\}"/, "Open VSX gets EDGEkit's");
+});
+
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${passed} passed${failures.length ? `, ${failures.length} failed` : ""}`);
 process.exit(failures.length ? 1 : 0);

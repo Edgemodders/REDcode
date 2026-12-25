@@ -1008,13 +1008,6 @@
       }
     ],
     "menus": {
-      "viewContainer/title": [
-        {
-          "command": "redcode.openWiki",
-          "when": "viewContainer == workbench.view.extension.redcode",
-          "group": "navigation"
-        }
-      ],
       "editor/title": [
         {
           "command": "redcode.saveJsonToProject",

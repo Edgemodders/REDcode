@@ -232,6 +232,18 @@ jobs:
           cd "${DIR}"
           "${GITHUB_WORKSPACE}/node_modules/.bin/vsce" package --no-dependencies ${TARGET} --out "${VSIX}"
 
+      # Open VSX, where EDGEkit gets its extensions, takes a copy with the book in EDGEkit's side bar header. The
+      # Marketplace, GitHub and Nexus get the plain one: VS Code reports that menu as an error of the extension.
+      - name: Package it for EDGEkit
+        if: env.DIR == 'extensions/redcode' || env.DIR == 'extensions/edgeanim'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/open-vsx
+          out="${GITHUB_WORKSPACE}/dist/open-vsx/$(basename "${VSIX}")"
+          node tools/package-extension.mjs "${DIR}" ${TARGET} --out "${out}"
+          echo "OPENVSX=${out}" >> "$GITHUB_ENV"
+
       - name: Nexus zip
         if: env.NEXUSDIR != ''
         run: node tools/nexus-zip.mjs "${DIR}"
@@ -266,6 +278,7 @@ jobs:
           name: ${{ inputs.what }}
           path: |
             dist/*.vsix
+            dist/open-vsx/*.vsix
             dist/*-nexus.zip
             dist/*.tgz
             dist/EDGEanim-*.zip
@@ -288,7 +301,7 @@ jobs:
             echo "::warning::OVSX_PAT is not set; not published to Open VSX"
             exit 0
           fi
-          node_modules/.bin/ovsx publish "${VSIX}" --pat "${OVSX_PAT}" --skip-duplicate
+          node_modules/.bin/ovsx publish "${OPENVSX:-${VSIX}}" --pat "${OVSX_PAT}" --skip-duplicate
 
       # npm stages a new publish: a 0.0.0-stage placeholder shows for about six minutes before the version.
       - name: npm

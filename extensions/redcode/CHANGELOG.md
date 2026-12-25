@@ -13,7 +13,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Hold Here** keeps a hand or a foot on its spot while the body moves, such as a finger on a button or a planted foot. Drag its clip on the timeline to hold it longer. Moving the hips afterwards leaves a held or pasted hand where it is.
 - **Auto Key**, beside **Key View** in Eyes: letting go of a drag, or resting the wheel, keys the look at the time marker by itself.
 - **H** hides and shows the timeline's tracks.
-- In EDGEkit, a book at the top of REDcode's side bar opens REDcode's wiki front page (EDGEkit's next release; VS Code itself does not offer that place, and logs a line about it).
+- In EDGEkit, a book at the top of REDcode's side bar opens REDcode's wiki front page (EDGEkit's next release; VS Code itself does not offer that place).
 - Game Assets' **Search...** puts its hits in the view itself as you type: the files with every word in their path as a folder tree, and the clothing items by in-game name or TweakDB id, each with its meshes under it. They stay until **Clear the Search**, and the tree's own actions work on them.
 - **Filter...** in the LocKeys view narrows the search's hits by the LocKey, the secondary key or the text, and the Library view has a **Filter...** that keeps its folders.
 - VS Code's own chat (1.101 or later, with its AI features on) sees REDcode's tools with no click: REDcode registers its MCP server with the editor's own MCP support at start. **Connect an Assistant (MCP)...** says so when it does, and is still how Claude Code or any other assistant gets them.
