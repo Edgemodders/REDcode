@@ -111,6 +111,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-25 | **Passed** (by EDGEweb's script; PM-2's Look, the owner's) |
 | [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | 2026-12-25 | SF-1 to SF-23 **passed** (EDGEweb's script; SF-3's Look, the owner's); SF-24 to SF-27 by script in part |
+| [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | Not run | Built 2026-12-24; passed in Chrome on the view's own page, by the pixel |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -4398,6 +4399,23 @@ From EDGEfab, for its Match Materials demo ([REDcode issue #62](https://github.c
 | 2026-12-24, one selection for the rows, Submeshes and the model ([REDcode issue #64](https://github.com/Edgemodders/REDcode/issues/64)), by script | Typecheck, build and unit checks pass (156; three for what a click marks and clears, and the keys). In Chrome with the stand-in host: 28 checks on a made model of 30 parts, 28 materials and two levels of detail (a row marks every submesh of its material, a submesh its material's row; kept over row, section and material updates and a change of level; the box answers only its own click; Select All and De-select All; the other tab opens scrolled to the selection; arrows, End, Space, Esc), #63's 17 again, and real mouse clicks on the crate (a part, a drag that changes nothing, beside the model, the part menu, whose closing click selects nothing). Not run in VS Code |
 | 2026-12-24, by EDGEfab in VS Code on 6db4eb0, with a prop of six parts | #64 works as asked, real clicks on the model included. Three suggestions, built the same day: the part itself marked, the names' shared start left out, a row's button selecting its row |
 | 2026-12-24, those three, by script | Typecheck, build and unit checks pass (157). In Chrome: the 28 and 17 checks again; seen: the body outlined along the lid's lower edge with its hidden back faint, three parts of one material each outlined, a part a few pixels wide with a box of about 40 pixels. The outline took under 1 ms a frame on a model of 3 million triangles at 2342 by 1454 (RTX 4090). Not run in VS Code |
+
+## A tool's 3D tab after a window reload (#66)
+
+From EDGEfab, found by the owner on 2026-12-25 ([REDcode issue #66](https://github.com/Edgemodders/REDcode/issues/66)): a prop opened from EDGEfab's Desk lost its tab when the VS Code window reloaded. `openModel`'s tabs come back now, and the tool that opened them is told (`onModelRestored`, `openModels()`, `openModel`'s `reveal: false`). A script ran every step; the owner's look at it comes with EDGEfab's half.
+
+**Before:** in VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode with Opens Test (no other extensions)** in Run and Debug and press F5. Do every step in the new window. The game is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| RS-1 | Press Ctrl+Shift+P, run **Opens Test: Match the Crate's Materials** and wait until both rows say done. Run **Opens Test: Open a Model with Part Actions** and pick **The test crate**. In **Test crate** turn the wheel to come closer and untick `0 body`. Open any text file to the side and click in it. Press Ctrl+Shift+P and run **Developer: Reload Window** | The tabs are where they were, and the cursor is still in the text file. **Test crate** shows the lid alone, from as near as before |
+| RS-2 | Right-click the lid in **Test crate** | The menu has **Paint This Part** and **Show Position**: the Opens Test gave them again |
+| RS-3 | Click the tab **Test crate: Match Materials** | It comes back with the **Match Materials** tab, two rows done and the crate in the matched colours |
+| RS-4 | Click **Test crate**, reload the window, run **Opens Test: Match the Crate's Materials** without clicking its old tab, then click the old tab (the left one of the two) | The old tab closes and the newer one comes forward |
+
+| Run | Result |
+|---|---|
+| 2026-12-25, by script in a test copy of VS Code | **RS-1 to RS-4 as expected**, the camera and the hidden part the same to the millimetre. Also: with the file deleted the tab says it is not there any more and shows the model again when it is back; `closeModel` closes a tab that came back. Typechecks, build and 168 unit checks pass. Not tried: EDGEfab's own props, a window restored after VS Code was closed |
 
 ## A tampered record stays inside the project (a modder's report)
 

@@ -434,6 +434,29 @@ interface Listener {
   fn: (e: ModelEvent) => void;
 }
 
+/** What onModelRestored fires with (REDcode issue #66). */
+export interface ModelRestoredEvent {
+  /** The file openModel opened, made absolute. */
+  file: string;
+}
+
+/** What openModel's tab keeps of itself in its page's state, for a window reload (REDcode issue #66). */
+export interface KeptModel {
+  file: string;
+  title: string;
+  /** The extension that opened it; undefined when REDcode could not tell. */
+  opener?: string;
+}
+
+/** A tab's kept state as VS Code hands it back, checked: undefined when it names no model file. */
+export function keptModel(state: unknown): KeptModel | undefined {
+  const s = (state && typeof state === "object" ? state : {}) as Record<string, unknown>;
+  // An absolute path, as openModel made it (the page's typecheck reads this file too, so no node:path here).
+  if (typeof s.file !== "string" || !/^([a-z]:)?[\\/].*\.(glb|gltf)$/i.test(s.file)) return undefined;
+  const title = typeof s.title === "string" && s.title.trim() ? s.title : s.file.split(/[\\/]/).pop()!;
+  return { file: s.file, title, opener: typeof s.opener === "string" && s.opener ? s.opener : undefined };
+}
+
 /**
  * Each model openModel opened: who opened it, the tool's section and the materials it set, and onModelEvent's listeners.
  * Only the opener may change a file's view, and only its listeners hear the file's events (heardBy: when REDcode cannot
@@ -442,6 +465,7 @@ interface Listener {
 export class ModelSessions {
   private readonly sessions = new Map<string, Session>();
   private readonly listeners = new Set<Listener>();
+  private readonly restoredListeners = new Set<{ owner: string | undefined; fn: (e: ModelRestoredEvent) => void }>();
   private readonly watchers = new Map<string, Set<(change: ModelChange) => void>>();
 
   /** openModel on a file: a new file starts clean; the same file opened by another tool starts clean for it. */
@@ -462,6 +486,40 @@ export class ModelSessions {
 
   has(file: string): boolean {
     return this.sessions.has(fileKey(file));
+  }
+
+  /** Who opened a file, when it is open and REDcode could tell. */
+  opener(file: string): string | undefined {
+    return this.sessions.get(fileKey(file))?.opener;
+  }
+
+  /** The files a caller has open (openModels, REDcode issue #66). */
+  files(caller: string | undefined): string[] {
+    return [...this.sessions.values()].filter((s) => heardBy(s.opener, caller)).map((s) => s.file);
+  }
+
+  /** Adds an onModelRestored listener for an extension; answers the function that removes it. */
+  listenRestored(owner: string | undefined, fn: (e: ModelRestoredEvent) => void): () => void {
+    const l = { owner, fn };
+    this.restoredListeners.add(l);
+    return () => void this.restoredListeners.delete(l);
+  }
+
+  /** Tells a file's opener that a window reload brought its tab back; answers how many listeners got it. */
+  fireRestored(file: string, onError?: (e: unknown) => void): number {
+    const s = this.sessions.get(fileKey(file));
+    if (!s) return 0;
+    let n = 0;
+    for (const l of [...this.restoredListeners]) {
+      if (!heardBy(s.opener, l.owner)) continue;
+      n++;
+      try {
+        l.fn({ file: s.file });
+      } catch (e) {
+        onError?.(e);
+      }
+    }
+    return n;
   }
 
   /** The section shown, or null. */

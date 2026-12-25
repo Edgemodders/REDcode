@@ -11,7 +11,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { buttonLinks } from "./buttons";
 import { meshPayload } from "./meshExport";
-import { imageMime, MaxPictureBytes, PictureCache, type ModelRow, type ModelSection, type ModelSessions } from "./modelSection";
+import { imageMime, keptModel, MaxPictureBytes, PictureCache, type ModelRow, type ModelSection, type ModelSessions } from "./modelSection";
 import type { PartActionRegistry } from "./partActions";
 
 export const MeshViewType = "redcode.mesh";
@@ -38,6 +38,8 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
     private readonly partActions?: PartActionRegistry,
     /** The sections and materials tools set on the models they opened (REDcode issue #62), for the titled panels. */
     private readonly sessions?: ModelSessions,
+    /** A titled tab came back after a window reload (REDcode issue #66). */
+    private readonly onRestored?: (file: string, opener: string | undefined) => void,
   ) {}
 
   /** Pictures read for sections, by file, kept while the file is unchanged, up to 64 MB; a model's go when its tab closes. */
@@ -92,7 +94,32 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
   }
 
   register(): vscode.Disposable {
-    return vscode.window.registerCustomEditorProvider(MeshViewType, this, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true });
+    return vscode.Disposable.from(
+      vscode.window.registerCustomEditorProvider(MeshViewType, this, { webviewOptions: { retainContextWhenHidden: true }, supportsMultipleEditorsPerDocument: true }),
+      // openModel's tabs come back after a window reload (REDcode issue #66), each when it is first shown.
+      vscode.window.registerWebviewPanelSerializer(ModelViewType, { deserializeWebviewPanel: async (panel, state) => this.restore(panel, state) }),
+    );
+  }
+
+  /** A titled tab VS Code brings back: its model and title from the page's state, and its opener told. */
+  private restore(panel: vscode.WebviewPanel, state: unknown): void {
+    const kept = keptModel(state);
+    if (!kept) {
+      this.log.appendLine("3D view: a tab came back without its file, and was closed");
+      panel.dispose();
+      return;
+    }
+    const known = this.models.get(kept.file.toLowerCase());
+    if (known) {
+      // The tool opened the file again before this tab was shown: one tab per file, the newer one.
+      panel.dispose();
+      known.panel.reveal();
+      return;
+    }
+    this.sessions?.open(kept.file, kept.opener);
+    this.adopt(panel, kept.file, kept.title);
+    this.log.appendLine(`3D view: ${path.basename(kept.file)} (${kept.title}) came back${kept.opener ? ` for ${kept.opener}` : ""}`);
+    this.onRestored?.(kept.file, kept.opener);
   }
 
   openCustomDocument(uri: vscode.Uri): vscode.CustomDocument {
@@ -106,24 +133,32 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
 
   /**
    * Shows a .glb or .gltf in a panel titled title (the file's name without one). The same file again
-   * shows its open panel, with the new title. The panel redraws when the file changes on disk.
+   * shows its open panel, with the new title. The panel redraws when the file changes on disk. With reveal false an
+   * open panel stays where it is, its title kept when none is given, and a new one does not take the focus.
    */
-  openModel(file: string, title?: string): void {
+  openModel(file: string, title?: string, reveal = true): void {
     const full = path.resolve(file);
     const key = full.toLowerCase();
     const label = title?.trim() || path.basename(full);
     const known = this.models.get(key);
     if (known) {
-      if (known.title !== label) {
+      if (known.title !== label && (reveal || title?.trim())) {
         known.title = label;
         known.panel.title = label;
         known.send();
       }
-      known.panel.reveal();
+      if (reveal) known.panel.reveal();
       return;
     }
     const media = vscode.Uri.joinPath(this.extensionUri, "media");
-    const panel = vscode.window.createWebviewPanel(ModelViewType, label, vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
+    const panel = vscode.window.createWebviewPanel(ModelViewType, label, { viewColumn: vscode.ViewColumn.Active, preserveFocus: !reveal }, { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
+    this.adopt(panel, full, label);
+  }
+
+  /** Fills a titled panel, new or brought back, and follows it until it closes. */
+  private adopt(panel: vscode.WebviewPanel, full: string, label: string): void {
+    const key = full.toLowerCase();
+    panel.title = label;
     panel.iconPath = vscode.Uri.joinPath(this.extensionUri, "images", "icon.png");
     const model: ModelPanel = { panel, file: full, title: label, send: () => undefined };
     model.send = this.fill(panel, full, () => model.title, true);
@@ -163,12 +198,17 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
     const style = panel.webview.asWebviewUri(vscode.Uri.joinPath(media, "cr2w", "editor.css"));
     const send = () => {
       try {
+        // Such as a tab a window reload brought back after the file went (REDcode issue #66).
+        if (!fs.existsSync(file)) {
+          void panel.webview.postMessage({ type: "error", error: `${file} is not there any more`, gone: true });
+          return;
+        }
         const partActions = parts ? (this.partActions?.actions(file) ?? []) : [];
         // A tool's section and set materials (#62), so a view mounted again (the file changed on disk) keeps them.
         const section = parts && this.sessions ? this.pageSection(this.sessions.section(file), file) : null;
         // Converted and checked when the tool set them, so they cannot fail here.
         const materials = parts && this.sessions ? this.sessions.materials(file) : {};
-        void panel.webview.postMessage({ type: "mesh", title: title(), light: this.state?.get("redcode.light"), sideWidth: this.state?.get("redcode.sideWidth"), partActions, section, materials, ...meshPayload(file) });
+        void panel.webview.postMessage({ type: "mesh", title: title(), light: this.state?.get("redcode.light"), sideWidth: this.state?.get("redcode.sideWidth"), partActions, section, materials, kept: parts ? { file, title: title(), opener: this.sessions?.opener(file) } : undefined, ...meshPayload(file) });
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         this.log.appendLine(`mesh viewer: ${message}`);
@@ -225,11 +265,27 @@ let section = null;
 let materials = {};
 // The side list's tab the modder picked (issue #63), kept over a view mounted again, until the section goes.
 let partsTab = false;
+// Kept for a window reload (REDcode issue #66): openModel's file, title and opener, and how the view looked (the
+// camera, the level of detail, the shading, the hidden parts, the side list's tab), saved a moment after each touch.
+let kept = vscode.getState() || {};
+let first = kept.view;
+let wantParts = kept.partsTab === true;
+const keep = (more) => { kept = { ...kept, ...more }; vscode.setState(kept); };
+let keeping = 0;
+const keepLook = () => { clearTimeout(keeping); keeping = setTimeout(() => { const look = view?.state(); if (look) keep({ view: look, partsTab: partsTab || wantParts }); }, 700); };
+for (const type of ["pointerup", "wheel", "keyup", "change"]) window.addEventListener(type, keepLook, { capture: true, passive: true });
 window.addEventListener("message", async (e) => {
   const m = e.data;
-  if (m.type === "error") { host.textContent = "Could not read the file: " + m.error; return; }
+  if (m.type === "error") { view?.dispose(); view = null; mounting++; host.textContent = m.gone ? m.error + "." : "Could not read the file: " + m.error; return; }
   if (m.type === "partActions") { view?.setPartActions(m.actions || []); return; }
-  if (m.type === "modelSection") { section = m.section || null; if (!section) partsTab = false; view?.setSection(section); return; }
+  if (m.type === "modelSection") {
+    section = m.section || null;
+    if (!section) partsTab = false;
+    // The tab the modder had picked before the window was reloaded, for the first section that comes back.
+    else if (wantParts) { partsTab = true; wantParts = false; }
+    view?.setSection(section, partsTab);
+    return;
+  }
   if (m.type === "modelHead") {
     if (!m.head) return;
     section = { ...m.head, rows: section?.rows };
@@ -251,8 +307,10 @@ window.addEventListener("message", async (e) => {
     return;
   }
   if (m.type !== "mesh") return;
+  if (m.kept) keep(m.kept);
   section = m.section || null;
   if (!section) partsTab = false;
+  else if (wantParts) { partsTab = true; wantParts = false; }
   materials = { ...(m.materials || {}) };
   view?.dispose();
   view = null;
@@ -260,10 +318,11 @@ window.addEventListener("message", async (e) => {
   let source;
   if (m.json) source = { json: m.json };
   else { const bin = atob(m.data); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i); source = { data: bytes.buffer }; }
-  const mounted = await window.REDcodeMesh.mount(host, source, m.title, { light: m.light, onLight: (settings) => vscode.postMessage({ type: "light", settings }), sideWidth: m.sideWidth, onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }), partActions: m.partActions || [], onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }), onModelEvent: (press) => vscode.postMessage({ type: "modelEvent", press }), onPartsTab: (parts) => { partsTab = parts; }, log: (line) => vscode.postMessage({ type: "log", line: String(line) }) });
+  const mounted = await window.REDcodeMesh.mount(host, source, m.title, { state: first, light: m.light, onLight: (settings) => vscode.postMessage({ type: "light", settings }), sideWidth: m.sideWidth, onSideWidth: (width) => vscode.postMessage({ type: "sideWidth", width }), partActions: m.partActions || [], onPartAction: (pick) => vscode.postMessage({ type: "partAction", pick }), onModelEvent: (press) => vscode.postMessage({ type: "modelEvent", press }), onPartsTab: (parts) => { partsTab = parts; wantParts = false; }, log: (line) => vscode.postMessage({ type: "log", line: String(line) }) });
   // A newer file arrived while this one was read: it is the one shown.
   if (token !== mounting) { mounted.dispose(); return; }
   view = mounted;
+  first = undefined;
   if (section) view.setSection(section, partsTab);
   if (Object.keys(materials).length) void view.setMaterials(materials);
 });

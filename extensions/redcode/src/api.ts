@@ -25,7 +25,7 @@ import type { GenerateAnimationOptions } from "./animCommands";
 import type { MakeLineOptions } from "./lipsync";
 import type { WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { PartAction, PartActionEvent } from "./partActions";
-import type { ModelButton, ModelEvent, ModelPicture, ModelRow, ModelSection, RowState } from "./modelSection";
+import type { ModelButton, ModelEvent, ModelPicture, ModelRestoredEvent, ModelRow, ModelSection, RowState } from "./modelSection";
 import type { RenderedMaterial } from "./edgemat";
 
 /**
@@ -164,6 +164,9 @@ export interface REDcodeApi {
    * extension that called openModel. Each file keeps its own list: openModel on the same file again with
    * partActions replaces it ([] takes it away), without leaves it as it is. Closing the tab, or closeModel, drops it.
    * An older REDcode ignores partActions: check that onPartAction is there first.
+   *
+   * With options.reveal false (REDcode issue #66, after 0.10.20) a tab that is open already stays where it is, in the
+   * background too, and nothing takes the focus: for giving a tab its actions again after onModelRestored.
    */
   openModel(file: string, options?: ModelOptions): Promise<void>;
   /**
@@ -172,6 +175,19 @@ export interface REDcodeApi {
    * part actions given for those files, a .mesh's too, and the sections and materials tools set on them (#62).
    */
   closeModel(fileOrFolder: string): number;
+  /**
+   * A tab openModel opened for the calling extension (a .glb or .gltf) came back after a window reload (REDcode issue
+   * #66), with its title, camera, level of detail and hidden parts. VS Code brings a tab in the background back only
+   * when it is first shown, so this can come long after the start. REDcode starts the extension first when it is not
+   * running. Part actions, the section and set materials are not kept: give them again with openModel and
+   * reveal: false, setModelSection and setModelMaterials. After 0.10.20; absent in an older REDcode.
+   */
+  readonly onModelRestored: vscode.Event<ModelRestoredEvent>;
+  /**
+   * The models the calling extension has open in openModel's tabs (a .glb or .gltf), such as one that came back before
+   * the extension listened (REDcode issue #66). A tab not shown since a window reload is not in it yet. After 0.10.20.
+   */
+  openModels(): string[];
   /**
    * An action picked on a part of a model the calling extension opened with openModel's partActions (REDcode issue
    * #57): which file, which action, the part's material, submesh and level of detail, and where the click met it,
@@ -256,7 +272,7 @@ export interface REDcodeApi {
 
 export type { MakeLineOptions, WrittenLine };
 export type { PartAction, PartActionEvent };
-export type { ModelButton, ModelEvent, ModelPicture, ModelRow, ModelSection, RowState };
+export type { ModelButton, ModelEvent, ModelPicture, ModelRestoredEvent, ModelRow, ModelSection, RowState };
 
 /** An image setModelMaterials takes: PNG bytes, or a base64 PNG string or data: URI. */
 type ModelImage = Uint8Array | string;
@@ -286,6 +302,11 @@ export interface ModelOptions {
    * ("Use a Game Material..."). The picked one fires onPartAction.
    */
   partActions?: PartAction[];
+  /**
+   * false leaves a tab that is open already where it is, and takes no focus (REDcode issue #66, after 0.10.20). Its
+   * title stays when none is given. A model not open yet still gets its tab. true when not given.
+   */
+  reveal?: boolean;
 }
 
 /** What generateAnimation answers. */
@@ -333,6 +354,9 @@ export interface ApiHost {
   revealInProject(file: string): Promise<boolean>;
   openModel(file: string, options?: ModelOptions): Promise<void>;
   closeModel(fileOrFolder: string): number;
+  /** Adds an onModelRestored listener for the extension that calls; answers the function that removes it. */
+  onModelRestored(listener: (e: ModelRestoredEvent) => void): () => void;
+  openModels(): string[];
   /** Adds an onPartAction listener for the extension that calls; answers the function that removes it. */
   onPartAction(listener: (e: PartActionEvent) => void): () => void;
   setModelMaterials(file: string, materials: Record<string, ModelMaterial | null>): Promise<void>;
@@ -463,6 +487,13 @@ export function createApi(host: ApiHost): REDcodeApi {
     revealInProject: host.revealInProject,
     openModel: host.openModel,
     closeModel: host.closeModel,
+    onModelRestored: (listener, thisArgs, disposables) => {
+      const remove = host.onModelRestored((e) => listener.call(thisArgs, e));
+      const d = new vscode.Disposable(remove);
+      disposables?.push(d);
+      return d;
+    },
+    openModels: host.openModels,
     onPartAction: (listener, thisArgs, disposables) => {
       const remove = host.onPartAction((e) => listener.call(thisArgs, e));
       const d = new vscode.Disposable(remove);

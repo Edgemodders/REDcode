@@ -47,7 +47,8 @@
     "onStartupFinished",
     "workspaceContains:**/*.cpmodproj",
     "onWebviewPanel:redcode.lipsync",
-    "onWebviewPanel:redcode.cr2wTree"
+    "onWebviewPanel:redcode.cr2wTree",
+    "onWebviewPanel:redcode.model"
   ],
   "contributes": {
     "mcpServerDefinitionProviders": [

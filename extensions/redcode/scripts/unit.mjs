@@ -3460,6 +3460,29 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
     assert.throws(() => sessions.updateRow(file, "edgemodders.edgemat", row()), /setModelSection first/);
   });
 
+  await check("restored tabs: the page's kept state is checked; the opener alone hears of it and lists it", () => {
+    const file = path.resolve("props/neon/view.glb");
+    assert.deepEqual(ms.keptModel({ file, title: "Neon box", opener: "edgemodders.edgefab", view: {} }), { file, title: "Neon box", opener: "edgemodders.edgefab" });
+    assert.deepEqual(ms.keptModel({ file }), { file, title: "view.glb", opener: undefined });
+    for (const bad of [undefined, null, "x", {}, { file: 3 }, { file: "view.glb" }, { file: path.resolve("a.exe") }]) assert.equal(ms.keptModel(bad), undefined);
+    const sessions = new ms.ModelSessions();
+    sessions.open(file, "edgemodders.edgefab");
+    const heard = [];
+    sessions.listenRestored("edgemodders.edgemat", () => heard.push("mat"));
+    const stop = sessions.listenRestored("edgemodders.edgefab", (e) => heard.push(e.file));
+    assert.equal(sessions.fireRestored(file), 1);
+    assert.deepEqual(heard, [file]);
+    assert.deepEqual([sessions.files("edgemodders.edgefab"), sessions.files("edgemodders.edgemat"), sessions.files(undefined)], [[file], [], [file]]);
+    sessions.setSection(file, "edgemodders.edgefab", { title: "T" });
+    stop();
+    assert.equal(sessions.fireRestored(file), 0);
+    sessions.drop(file);
+    assert.deepEqual(sessions.files("edgemodders.edgefab"), []);
+    assert.equal(sessions.fireRestored(file), 0, "a closed tab is not restored");
+    const pkg = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    assert.ok(pkg.activationEvents.includes("onWebviewPanel:redcode.model"), "REDcode wakes for its tab");
+  });
+
   await check("model section: an opener REDcode could not tell lets any caller through, as onPartAction does", () => {
     const pa = require("../dist/partActions.js");
     assert.equal(pa.heardBy(undefined, "a"), true);

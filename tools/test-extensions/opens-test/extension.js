@@ -109,7 +109,46 @@ function runMatch(api, file, dir, only) {
   void step();
 }
 
+/**
+ * REDcode issue #66: what this stand-in gives a crate's tab again after a window reload, without bringing it forward, as
+ * EDGEfab would: the part actions test's crate its actions, the section test's its finished section and materials.
+ */
+async function restored(api, file) {
+  const matched = path.basename(path.dirname(file)) === "section";
+  if (!matched) {
+    await api.openModel(file, { reveal: false, partActions: TestPartActions });
+    partModel = file;
+    return;
+  }
+  await api.openModel(file, { reveal: false });
+  sectionModel = file;
+  const names = ["crate_body", "crate_lid"];
+  const materials = Object.fromEntries(names.map((n) => [n, { baseColor: flatPng(MatchColours[n][0]), fidelity: "approximate" }]));
+  await api.setModelMaterials(file, materials);
+  await api.setModelSection(file, {
+    title: "Match Materials",
+    text: "Both parts matched, given again after the reload",
+    rows: names.map((n) => ({ id: n, material: n, label: n, state: "done", detail: `Picked ${MatchColours[n][0]}`, swatches: [MatchColours[n][0]] })),
+  });
+}
+
 exports.activate = (context) => {
+  // REDcodeApi.onModelRestored and openModels (REDcode issue #66): the tabs a window reload brings back.
+  void redcode().then((api) => {
+    if (typeof api?.onModelRestored !== "function") return;
+    const back = new Set();
+    const again = (file) => {
+      if (back.has(file)) return;
+      back.add(file);
+      restored(api, file).then(
+        () => void vscode.window.showInformationMessage(`Opens Test got ${path.basename(path.dirname(file))}/${path.basename(file)} back after the reload`),
+        (e) => void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    };
+    context.subscriptions.push(api.onModelRestored((e) => again(e.file)));
+    // One that came back before this extension listened.
+    for (const file of api.openModels()) again(file);
+  });
   // REDcodeApi.onModelEvent (REDcode issue #62): each button in the section of a model this extension opened, in a message.
   void redcode().then((api) => {
     if (typeof api?.onModelEvent !== "function") return;

@@ -227,7 +227,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     cr2w.register(),
     new Cr2wPropertiesView(cr2w).register(),
     new Cr2wPropertiesView(cr2w, Cr2wPropertiesView.treeViewType, "tree").register(),
-    (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState, partActions, modelSessions)).register(),
+    (meshViewer = new MeshViewer(context.extensionUri, log, context.workspaceState, partActions, modelSessions, (file, opener) => void tellRestored(file, opener))).register(),
     new AudioPlayer(context.extensionUri, path.join(storage.fsPath, "cache", "audio"), () => bridge, log, () => (project ? replaceSoundWithWav : undefined), () => lipSync, (file) => (project ? gamePathOf(project, file) : undefined)).register(),
     (tweakTree.view = vscode.window.createTreeView("redcode.tweakdb", { treeDataProvider: tweakTree, showCollapseAll: true })),
     tweakTree.followOpen(tweakTree.view),
@@ -454,6 +454,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       modelSessions.drop(path.resolve(fileOrFolder));
       return closed;
     },
+    onModelRestored: (listener) => modelSessions.listenRestored(callingExtension(), listener),
+    openModels: () => modelSessions.files(callingExtension()),
     onPartAction: (listener) => partActions.listen(callingExtension(), listener),
     // A tool's section and live materials on a model it opened (REDcode issue #62). Each reads its caller off the stack
     // before anything else, while the caller's frames are on it; a bad call rejects.
@@ -1181,14 +1183,35 @@ async function openModelInView(file: string, options?: ModelOptions, caller?: st
   if (/\.(glb|gltf)$/i.test(full)) {
     // Who opened it, for a section and materials it may set later (#62); a file opened again by another tool starts clean.
     modelSessions.open(full, caller);
-    meshViewer.openModel(full, typeof options?.title === "string" ? options.title : undefined);
+    meshViewer.openModel(full, typeof options?.title === "string" ? options.title : undefined, options?.reveal !== false);
     return;
   }
   if (/\.mesh$/i.test(full)) {
-    await openTab(vscode.Uri.file(full), cr2wViewTypeFor(full));
+    const uri = vscode.Uri.file(full);
+    if (options?.reveal === false && isOpenInTab(uri)) return;
+    await openTab(uri, cr2wViewTypeFor(full));
     return;
   }
   throw new Error(`openModel takes a .glb, .gltf or .mesh, not ${path.basename(full)}`);
+}
+
+/** Whether a file has a custom editor's tab in any pane. */
+function isOpenInTab(uri: vscode.Uri): boolean {
+  const key = uri.toString().toLowerCase();
+  return vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputCustom && t.input.uri.toString().toLowerCase() === key));
+}
+
+/**
+ * A tab of openModel's came back after a window reload (REDcode issue #66): the tool that opened it is started when it
+ * is not running, then told, so it can give its actions, section and materials again.
+ */
+async function tellRestored(file: string, opener: string | undefined): Promise<void> {
+  try {
+    if (opener) await vscode.extensions.getExtension(opener)?.activate();
+  } catch (e) {
+    log.appendLine(`onModelRestored: ${opener} did not start: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  modelSessions.fireRestored(file, (e) => log.appendLine(`onModelRestored listener: ${e instanceof Error ? e.message : String(e)}`));
 }
 
 /** The file a #62 call names, made absolute; a .mesh is refused by name, since its view has no section yet. */
