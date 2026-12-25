@@ -11,7 +11,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 **Changed**
 
-- With the next REDcode, the animation editor can show two or four views at once: V's eyes, the Action Camera, an orbit, and flat front, side and top views.
+- With the next REDcode, the animation editor can show two or four views at once: V's eyes, the Action Camera, an orbit, and flat front, side and top views. The panel on its right hides like a drawer (**P**).
 - With the next REDcode, the animation editor shows a bone's position in numbers to copy and paste, also between the two people of a pair, and has **Hold Here** for a hand or foot, **Auto Key** for V's camera, eases on new camera clips, and **H** to hide the tracks.
 - With the next REDcode, the animation editor calls the whole thing an **animation** and a piece on a track a **clip**, Ctrl+S applies what waits on the timeline, and the timeline's **Add** dropdown is in two groups.
 - The wiki's books open their page in a tab of the editor, not in your browser, and go to EDGEanim's own section: https://edgemodders.ai/wiki/edgeanim/

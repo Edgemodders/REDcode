@@ -142,7 +142,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   stage.appendChild(note);
   const body = el("div", "meshbody");
   body.append(stage, side);
-  sideSplitter(body, side, options.sideWidth, options.onSideWidth);
+  sideSplitter(body, side, { view: "mesh", name: "Submeshes", width: options.sideWidth, onWidth: options.onSideWidth });
   container.append(bar, body);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });

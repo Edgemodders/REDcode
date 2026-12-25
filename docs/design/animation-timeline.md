@@ -550,7 +550,11 @@ Asked by the owner for large screens: the camera views at the same time. It come
 | Kept | How many and which kinds, for every animation. Their cameras are kept through Apply; another animation is fitted afresh |
 | How it draws | `webview/animViews.ts`: the main view's renderer draws each other view first and the picture is copied into it, the main view last. Nothing loads twice, and a change not applied yet shows in all of them |
 
-Next, planned with the owner: a Cameras tab with the same layouts, to move to another part of VS Code or another screen, and a **Timeline Only** button.
+The owner, 2026-12-24, after trying them: these views are enough for now, so the Cameras tab is not built.
+
+**The side panel is a drawer** (the owner, the same day): the arrow on its divider, **P**, or a drag to the edge hides it, and a strip with the tabs' names stays at the edge; a click on a name opens it there. The mesh and sector views have it too, each remembering its own (`sideSplitter` in `webview/viewerKit.ts`). Choosing a step from the timeline opens it.
+
+**Might do later** (the owner, the same day): the timeline in a tab of its own, for one monitor, with the 3D view on the next, since both want the height of the screen. Not a **Timeline Only** button. What it needs: the timeline and the 3D view are one page today and read each other every frame; in two tabs each would have its own page, with the pose, the marker and the grabbed bone sent between them, and VS Code pauses a tab that cannot be seen.
 
 ## Decisions
 

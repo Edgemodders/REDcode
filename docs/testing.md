@@ -1697,6 +1697,12 @@ By hand (RC56). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 | MV-6 | In the view that says Eyes, press **Swap**. Then press **Swap** in that same view again | V's eyes become the main view, with **Key View** and **Auto Key** in the row above, and the main view's Orbit goes to the small one. The second press puts both back as they were |
 | MV-7 | Press **Apply** on the timeline and wait until the views are back. Then close the stand_v tab and click **stand_v** in the Project view again | After Apply each view has the same kind and the same camera as before. After opening it again there are four views of the same kinds, each fitted afresh |
 | MV-8 | Pick **2 Views**, then drag the edge of the side bar or the window until the 3D part is taller than wide. Then pick **1 View**, and press **Undo** in the **Edit** tab once | Two views stand side by side, and one over the other when it is tall. With 1 View the view fills the whole space again, and Undo takes V's left hand back to where it was before this test |
+| MV-9 | **Look:** Close the stand_v tab and click **stand_v** in EDGEanim's **Project** view again. Click the small arrow in the middle of the divider between the 3D view and the panel on its right (Edit, Pair, Animations, Bones). Then click **Pair** in the narrow strip that is left at the right edge | The panel slides away and the 3D view takes its space. The strip has the four tab names, one under the other. A click on **Pair** brings the panel back on the Pair tab, as wide as before. Does it feel like a drawer? |
+| MV-10 | Click an empty part of the timeline and press **P** twice. Then drag the divider to the right edge of the view and let go. Then close the stand_v tab and open it again from the Project view | The first P hides the panel, the second shows it. The drag hides it too. The tab opens again with the panel still hidden; press **P** to have it back |
+
+Results: MV-1 and MV-2 passed, the owner, 2026-12-24 (the views play smoothly together).
+
+MV-9 and MV-10 are the side panel's drawer, built the same day at the owner's word. Checked in Chrome on harness pages: the arrow, P (not in a text box, not with Ctrl), a drag to the edge and back, a click on the strip and on a name; the width kept; hidden still after a reload, with four views too; in the mesh view a tool's own tab that comes while the drawer is closed is named on the strip, and that view's 28 selection checks and its tab checks pass. The sector view has the same drawer, not opened yet.
 
 ## Animation Timeline TL2 to TL4
 

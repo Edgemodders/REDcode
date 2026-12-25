@@ -436,7 +436,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const viewsBox = el("div", "animviewsbox");
   viewsBox.append(stage);
   body.append(viewsBox, side);
-  sideSplitter(body, side, source.sideWidth, source.onSideWidth);
+  const drawer = sideSplitter(body, side, { view: "anim", name: "Animations", width: source.sideWidth, onWidth: source.onSideWidth });
   const transport = el("div", "toolbar animtransport");
   container.append(bar, body, transport);
 
@@ -2106,6 +2106,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         togglePlay: () => (playing ? setPlaying(false) : playWay(direction)),
         preview: previewFrames,
         chooseStep: (index: number) => {
+          drawer.open();
           if (editTab) showTab(editTab);
           editor.choose(index);
         },

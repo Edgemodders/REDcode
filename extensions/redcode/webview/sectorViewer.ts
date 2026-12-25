@@ -282,7 +282,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const side = el("div", "meshside sectorside");
   const body = el("div", "meshbody");
   body.append(stage, side);
-  sideSplitter(body, side);
+  sideSplitter(body, side, { view: "sector", name: "Selections" });
   container.append(bar, camBar, camHelp, body, info);
 
   const view: WorldView = createWorldView(canvas, {
