@@ -309,13 +309,16 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.refreshProject", () => detectProject()),
     vscode.commands.registerCommand("redcode.refreshAssets", () => assets.reload()),
     // Filter... on Game Assets and the Project view, and the palette's ways in named for each view, which show the view first.
+    // Each view's Filter... twice: "On" is the filled funnel its title bar shows while the filter is on.
     vscode.commands.registerCommand("redcode.filterAssets", () => filterAssets()),
+    vscode.commands.registerCommand("redcode.filterAssetsOn", () => filterAssets()),
     vscode.commands.registerCommand("redcode.filterAssetsFromPalette", () => filterAssets()),
     vscode.commands.registerCommand("redcode.clearAssetsFilter", () => assets.setFilter("")),
     vscode.commands.registerCommand("redcode.clearAssetsSearch", () => assets.setSearch("")),
     // The view shows one Clear at a time, the filter's first; the palette clears a search alone.
     vscode.commands.registerCommand("redcode.clearAssetsSearchFromPalette", () => assets.setSearch("")),
     vscode.commands.registerCommand("redcode.filterProject", () => filterProject()),
+    vscode.commands.registerCommand("redcode.filterProjectOn", () => filterProject()),
     vscode.commands.registerCommand("redcode.filterProjectFromPalette", () => filterProject()),
     vscode.commands.registerCommand("redcode.clearProjectFilter", () => explorer.setFilter("")),
     vscode.commands.registerCommand("redcode.restartBridge", () => restartBridge(context)),

@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import { folderIcon, iconFor } from "./assetBrowser";
 import { madeClipOf } from "./library";
 import { isExportable, isImportable, sourceFolderOf } from "./modkit";
+import { OpenRows } from "./openRows";
 import { compileFilter, type TreeFilter } from "./treeFilter";
 import { emptyText, num, viewHeader, type ViewState } from "./viewSearchFilter";
 import { OptionalFolders, ProjectFolders, type ProjectFolderKey, type ProjectInfo } from "./project";
@@ -52,6 +53,8 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
    * the items' ids (root:archive, dir:<lower-case path>); a root is open unless it says false, a folder shut unless true.
    */
   private open: Record<string, boolean>;
+  /** The folders shut and opened while the filter is on, which else opens every one. */
+  private readonly narrowed = new OpenRows();
 
   constructor(
     private readonly getProject: () => ProjectInfo | undefined,
@@ -62,11 +65,12 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
 
   private static readonly OpenKey = "redcode.projectTreeOpen";
 
-  /** Remembers a root or folder opened or shut (the tree view's expand and collapse events). Filtered trees are not kept. */
+  /** Remembers a root or folder opened or shut (the tree view's expand and collapse events), under a filter too. */
   remember(node: ProjectRow, isOpen: boolean): void {
-    if (this.filtered || node.kind === "empty") return;
+    if (node.kind === "empty") return;
     const id = node.kind === "root" ? `root:${node.key}` : node.kind === "folder" ? `dir:${node.dir.toLowerCase()}` : undefined;
     if (!id) return;
+    this.narrowed.note(id, isOpen);
     if (node.kind === "root" ? isOpen : !isOpen) delete this.open[id];
     else this.open[id] = isOpen;
     void this.state?.update(ProjectExplorer.OpenKey, this.open);
@@ -89,6 +93,7 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
     const filter = compileFilter(pattern);
     if (filter) this.match(filter);
     else this.filtered = undefined;
+    this.narrowed.narrow(!!filter);
     this.changed.fire(undefined);
     this.updateHeader();
     return this.filter;
@@ -160,11 +165,11 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
       return item;
     }
     if (node.kind === "folder") {
-      // Filtered, the folders on the way to matches start open; the id differs so VS Code does not reuse the old state.
-      const item = new vscode.TreeItem(
-        path.basename(node.dir),
-        this.filtered || this.open[`dir:${node.dir.toLowerCase()}`] ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed,
-      );
+      // Filtered, the folders on the way to matches are open, but for one the modder shut; the id differs so VS Code
+      // does not reuse the old state.
+      const key = `dir:${node.dir.toLowerCase()}`;
+      const open = this.filtered ? this.narrowed.isOpenNarrowed(key, true) : !!this.open[key];
+      const item = new vscode.TreeItem(path.basename(node.dir), open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       item.id = `${this.filtered ? `f:${this.filtered.filter.pattern}:` : ""}dir:${node.dir.toLowerCase()}`;
       item.iconPath = folderIcon();
       item.contextValue = "projectFolder" + this.tags(node.dir, true);

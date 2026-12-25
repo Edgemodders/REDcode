@@ -21,7 +21,7 @@ let partModel;
 /** The two actions the part actions test offers (REDcode issue #57). */
 const TestPartActions = [
   { id: "openstest.paint", label: "Paint This Part" },
-  { id: "openstest.where", label: "Say Where I Clicked" },
+  { id: "openstest.where", label: "Show Position" },
 ];
 
 /** The section test's crate (REDcode issue #62), and the run stepping through its parts. */

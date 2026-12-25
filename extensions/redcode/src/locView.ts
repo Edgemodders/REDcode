@@ -129,6 +129,7 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
     };
     return [
       vscode.commands.registerCommand("redcode.filterLocKeys", filterInput),
+      vscode.commands.registerCommand("redcode.filterLocKeysOn", filterInput),
       vscode.commands.registerCommand("redcode.clearLocKeysFilter", () => this.setFilter("")),
       // A bare "Search..." or "Filter..." says nothing in the palette: these carry the view's name and show it first.
       vscode.commands.registerCommand("redcode.searchLocKeysFromPalette", () => vscode.commands.executeCommand("redcode.searchLocKeys")),

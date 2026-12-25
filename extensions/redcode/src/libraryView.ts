@@ -62,25 +62,24 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private holds = new Map<string, boolean>();
   private root: string | undefined;
   /**
-   * The folders and items the modder left open without a filter. VS Code forgets a row once the filter hid it, and the
-   * filter opens every folder by itself, so after Clear the Filter each comes back as the modder had it.
+   * The folders and items the modder left open. VS Code forgets a row once the filter hid it, and the filter opens every
+   * folder by itself, so after Clear the Filter each comes back as the modder had it.
    */
   private readonly opened = new OpenRows();
 
-  /** Follows the modder opening and closing folders and items; nothing is kept while the filter is on. */
+  /** Follows the modder opening and closing folders and items, under a filter too. */
   followOpen(view: vscode.TreeView<LibraryNode>): vscode.Disposable {
     return this.opened.follow(view, (node) => this.openKey(node));
   }
 
   private openKey(node: LibraryNode): string | undefined {
-    if (this.filter) return undefined;
     return node.kind === "folder" ? `dir:${node.dir}` : node.kind === "item" ? `item:${node.item.dir}` : undefined;
   }
 
-  /** A row with children: open as the filter wants it, else as the modder left it. */
+  /** A row with children: as the modder left it; filtered, a folder is open but for one the modder shut under the filter. */
   private state(node: LibraryNode, filtered: boolean): vscode.TreeItemCollapsibleState {
-    const key = this.openKey(node);
-    return filtered || (key !== undefined && this.opened.isOpen(key)) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+    const key = this.openKey(node) ?? "";
+    return (filtered ? this.opened.isOpenNarrowed(key, true) : this.opened.isOpen(key)) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
   }
 
   refresh(): void {
@@ -96,6 +95,7 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   /** Narrows the tree in place, keeping its folders; an empty text clears it. */
   setFilter(text: string): void {
     this.filter = wordFilter(text);
+    this.opened.narrow(!!this.filter);
     void vscode.commands.executeCommand("setContext", "redcode.libraryFiltered", !!this.filter);
     if (this.view) this.view.message = viewMessage(this.filter ? { filter: { words: this.filter.text } } : {});
     this.refresh();
@@ -153,7 +153,8 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   getTreeItem(node: LibraryNode): vscode.TreeItem {
     switch (node.kind) {
       case "folder": {
-        // Filtered, the folders open, so the matches show; the id changes with the filter so they open again for a new one.
+        // Filtered, the folders open, so the matches show, but for one the modder shut; the id changes with the filter, so
+        // each takes its state from here.
         // Without it, each is as the modder left it (VS Code would bring it back shut after Clear the Filter).
         const t = new vscode.TreeItem(path.basename(node.dir), this.state(node, !!this.filter));
         if (this.filter) t.id = `f:${this.filter.text}:${node.dir}`;
@@ -329,6 +330,7 @@ export function registerLibraryView(context: vscode.ExtensionContext, host: Libr
     view,
     vscode.commands.registerCommand("redcode.library.refresh", () => tree.refresh()),
     vscode.commands.registerCommand("redcode.library.filter", filterInput),
+    vscode.commands.registerCommand("redcode.library.filterOn", filterInput),
     // The palette's way in, named for the view; it shows the view first, as the button's does.
     vscode.commands.registerCommand("redcode.library.filterFromPalette", filterInput),
     vscode.commands.registerCommand("redcode.library.clearFilter", () => tree.setFilter("")),

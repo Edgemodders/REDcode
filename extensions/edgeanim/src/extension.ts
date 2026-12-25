@@ -91,6 +91,7 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
     this.draw();
   }
   private draw(): void {
+    this.opened.narrow(!!this.filter.words);
     this.shown = rowsShown(this.rows, this.filter.words);
     if (this.view) this.view.message = this.filter.message(this.shown.length, this.rows.length);
     // The view's "nothing here yet" welcome hides while the filter is what emptied it: the header says so.
@@ -109,9 +110,10 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
     return r.exitOf ? this.rows.find((x) => x.name === r.exitOf) : undefined;
   }
   getTreeItem(r: ClipRow): vscode.TreeItem {
-    // Filtered, a clip's exit clips show: one the filter hid and brings back is a new row, drawn open whatever the modder
-    // left it (a row that stayed keeps VS Code's own state). The ids stay the same, so a selected clip stays selected.
-    const open = !!this.filter.words || this.opened.isOpen(r.id);
+    // Filtered, a clip's exit clips show: one the filter hid and brings back is a new row, drawn open unless the modder
+    // shut it under the filter (a row that stayed keeps VS Code's own state). The ids stay the same, so a selected clip
+    // stays selected.
+    const open = this.filter.words ? this.opened.isOpenNarrowed(r.id, true) : this.opened.isOpen(r.id);
     const item = new vscode.TreeItem(r.name, !this.getChildren(r).length ? vscode.TreeItemCollapsibleState.None : open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
     item.id = `${this.where}:${r.id}`;
     item.contextValue = this.where;
@@ -147,16 +149,16 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   view: vscode.TreeView<LibraryNode> | undefined;
   readonly filter = new Filter("edgeanim.library", "Filter the Library", "Words of a name, its folder or who it is for", "wave woman", () => this.draw());
   /**
-   * Folders start open; one the modder shut stays shut after the filter hid it and Clear the Filter brought it back. Only
-   * the whole tree's folders are kept: filtered, a folder is another row (`f:`), always open so its matches show.
+   * Folders start open; one the modder shut stays shut after the filter hid it and Clear the Filter brought it back.
+   * Filtered, a folder is another row (`f:`), open so its matches show unless the modder shut it under the filter.
    */
   readonly opened = new OpenRows(true);
   constructor() {
     this.filter.ready = () => this.items.length > 0;
   }
-  /** The key of a folder as the modder opens or shuts it in the whole tree; a filter's own rows are not kept. */
+  /** The key of a folder as the modder opens or shuts it. */
   keyOf(n: LibraryNode): string | undefined {
-    return n.kind === "folder" && !this.filter.words ? n.rel : undefined;
+    return n.kind === "folder" ? n.rel : undefined;
   }
 
   refresh(): void {
@@ -180,6 +182,7 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
     this.draw();
   }
   private draw(): void {
+    this.opened.narrow(!!this.filter.words);
     this.shown = this.items.filter((e) => hasWords([e.item.name, e.rel, e.who], this.filter.words));
     if (this.view) this.view.message = this.filter.message(this.shown.length, this.items.length);
     this.changed.fire();
@@ -198,8 +201,9 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   getTreeItem(n: LibraryNode): vscode.TreeItem {
     if (n.kind === "folder") {
       const filtered = !!this.filter.words;
-      const t = new vscode.TreeItem(n.rel.split("/").pop()!, filtered || this.opened.isOpen(n.rel) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
-      // Filtered, the same folder is another row, drawn open; after Clear the whole tree's row is new again and takes
+      const open = filtered ? this.opened.isOpenNarrowed(n.rel, true) : this.opened.isOpen(n.rel);
+      const t = new vscode.TreeItem(n.rel.split("/").pop()!, open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      // Filtered, the same folder is another row; after Clear the whole tree's row is new again and takes
       // the state the modder left it in (VS Code keeps a row's state by its id).
       t.id = `${filtered ? "f:" : ""}folder:${n.rel}`;
       t.iconPath = vscode.ThemeIcon.Folder;
@@ -234,12 +238,14 @@ class GameTree implements vscode.TreeDataProvider<Folder | GameFile> {
   private open = false;
   /** The whole tree's open folders, so one the filter hid comes back open after Clear the Filter (VS Code forgets it). */
   readonly opened = new OpenRows();
-  /** The key of a folder as the modder opens it: the unfolded rows a short filter draws are not kept. */
+  /** The key of a folder as the modder opens or shuts it. */
   keyOf(n: Folder | GameFile): string | undefined {
-    return n.kind === "folder" && !this.open ? n.path : undefined;
+    return n.kind === "folder" ? n.path : undefined;
   }
 
-  show(paths: string[] | undefined, open: boolean): void {
+  /** open: whether the folders open by themselves, as a filter that leaves few files wants; filtered: whether one is on. */
+  show(paths: string[] | undefined, open: boolean, filtered: boolean): void {
+    this.opened.narrow(filtered);
     this.tree = paths && treeOf(paths);
     this.open = open;
     this.changed.fire();
@@ -250,7 +256,8 @@ class GameTree implements vscode.TreeDataProvider<Folder | GameFile> {
   }
   getTreeItem(n: Folder | GameFile): vscode.TreeItem {
     if (n.kind === "folder") {
-      const t = new vscode.TreeItem(n.label, this.open || this.opened.isOpen(n.path) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+      const open = this.open ? this.opened.isOpenNarrowed(n.path, true) : this.opened.isOpen(n.path);
+      const t = new vscode.TreeItem(n.label, open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
       // Filtered, the same folder is another row: unfolded, where the whole tree's was not.
       t.id = `${this.open ? "f" : "a"}:${n.path}`;
       t.iconPath = vscode.ThemeIcon.Folder;
@@ -485,7 +492,7 @@ export function activate(context: vscode.ExtensionContext): void {
   let paths: string[] | undefined;
   const showGame = () => {
     const l = paths && filtered(paths, gameFilter.words);
-    game.show(l, !!gameFilter.words && (l?.length ?? 0) <= 400);
+    game.show(l, !!gameFilter.words && (l?.length ?? 0) <= 400, !!gameFilter.words);
     gameView.message = gameFilter.message(l?.length ?? 0, paths?.length ?? 0);
   };
   const gameFilter = new Filter("edgeanim.game", "Filter Animations", "Words of a path", "melee fists", showGame);
@@ -655,14 +662,19 @@ export function activate(context: vscode.ExtensionContext): void {
       await landed(await busy(`copying ${clip} to the Desk`, () => work.fromGame(b, { rig: info.rig!, set, clip })));
     }),
     on("edgeanim.game.copyPath", (f?: GameFile) => f && vscode.env.clipboard.writeText(f.path)),
-    // Filter... and Clear the Filter on every browsing view (Create is a form).
+    // Filter... and Clear the Filter on every browsing view (Create is a form). "On" is the filled funnel a view shows
+    // while its filter is on.
     on("edgeanim.desk.filter", () => desk.filter.ask()),
+    on("edgeanim.desk.filterOn", () => desk.filter.ask()),
     on("edgeanim.desk.clearFilter", () => desk.filter.set("")),
     on("edgeanim.project.filter", () => project.filter.ask()),
+    on("edgeanim.project.filterOn", () => project.filter.ask()),
     on("edgeanim.project.clearFilter", () => project.filter.set("")),
     on("edgeanim.library.filter", () => library.filter.ask()),
+    on("edgeanim.library.filterOn", () => library.filter.ask()),
     on("edgeanim.library.clearFilter", () => library.filter.set("")),
     on("edgeanim.game.filter", () => gameFilter.ask()),
+    on("edgeanim.game.filterOn", () => gameFilter.ask()),
     on("edgeanim.game.clearFilter", () => gameFilter.set("")),
     // The palette's ways in, named for each view since a bare "Filter..." there says nothing; each shows its view first.
     on("edgeanim.desk.filterFromPalette", () => desk.filter.ask()),

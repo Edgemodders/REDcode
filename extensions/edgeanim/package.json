@@ -251,6 +251,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "edgeanim.desk.filterOn",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter-filled)"
+      },
+      {
         "command": "edgeanim.desk.clearFilter",
         "title": "Clear the Filter",
         "category": "EDGEanim",
@@ -261,6 +267,12 @@
         "title": "Filter...",
         "category": "EDGEanim",
         "icon": "$(filter)"
+      },
+      {
+        "command": "edgeanim.project.filterOn",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter-filled)"
       },
       {
         "command": "edgeanim.project.clearFilter",
@@ -275,6 +287,12 @@
         "icon": "$(filter)"
       },
       {
+        "command": "edgeanim.library.filterOn",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter-filled)"
+      },
+      {
         "command": "edgeanim.library.clearFilter",
         "title": "Clear the Filter",
         "category": "EDGEanim",
@@ -285,6 +303,12 @@
         "title": "Filter...",
         "category": "EDGEanim",
         "icon": "$(filter)"
+      },
+      {
+        "command": "edgeanim.game.filterOn",
+        "title": "Filter...",
+        "category": "EDGEanim",
+        "icon": "$(filter-filled)"
       },
       {
         "command": "edgeanim.game.clearFilter",
@@ -350,7 +374,12 @@
         },
         {
           "command": "edgeanim.desk.filter",
-          "when": "view == edgeanim.desk",
+          "when": "view == edgeanim.desk && !edgeanim.desk.filtered",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgeanim.desk.filterOn",
+          "when": "view == edgeanim.desk && edgeanim.desk.filtered",
           "group": "navigation@3"
         },
         {
@@ -375,7 +404,12 @@
         },
         {
           "command": "edgeanim.project.filter",
-          "when": "view == edgeanim.project && edgeanim.hasProject",
+          "when": "view == edgeanim.project && edgeanim.hasProject && !edgeanim.project.filtered",
+          "group": "navigation@2"
+        },
+        {
+          "command": "edgeanim.project.filterOn",
+          "when": "view == edgeanim.project && edgeanim.hasProject && edgeanim.project.filtered",
           "group": "navigation@2"
         },
         {
@@ -395,7 +429,12 @@
         },
         {
           "command": "edgeanim.library.filter",
-          "when": "view == edgeanim.library && edgeanim.library == items",
+          "when": "view == edgeanim.library && edgeanim.library == items && !edgeanim.library.filtered",
+          "group": "navigation@3"
+        },
+        {
+          "command": "edgeanim.library.filterOn",
+          "when": "view == edgeanim.library && edgeanim.library == items && edgeanim.library.filtered",
           "group": "navigation@3"
         },
         {
@@ -410,7 +449,12 @@
         },
         {
           "command": "edgeanim.game.filter",
-          "when": "view == edgeanim.game && edgeanim.hasGame",
+          "when": "view == edgeanim.game && edgeanim.hasGame && !edgeanim.game.filtered",
+          "group": "navigation@1"
+        },
+        {
+          "command": "edgeanim.game.filterOn",
+          "when": "view == edgeanim.game && edgeanim.hasGame && edgeanim.game.filtered",
           "group": "navigation@1"
         },
         {
@@ -606,11 +650,19 @@
           "when": "false"
         },
         {
+          "command": "edgeanim.desk.filterOn",
+          "when": "false"
+        },
+        {
           "command": "edgeanim.desk.clearFilter",
           "when": "false"
         },
         {
           "command": "edgeanim.project.filter",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.project.filterOn",
           "when": "false"
         },
         {
@@ -622,11 +674,19 @@
           "when": "false"
         },
         {
+          "command": "edgeanim.library.filterOn",
+          "when": "false"
+        },
+        {
           "command": "edgeanim.library.clearFilter",
           "when": "false"
         },
         {
           "command": "edgeanim.game.filter",
+          "when": "false"
+        },
+        {
+          "command": "edgeanim.game.filterOn",
           "when": "false"
         },
         {

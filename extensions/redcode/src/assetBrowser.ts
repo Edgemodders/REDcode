@@ -95,13 +95,26 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
   ) {}
 
   refresh(): void {
+    this.opened.narrow(!!this.filterState || !!this.searchState);
     this.changed.fire(undefined);
     this.updateHeader();
   }
 
-  /** Follows the modder opening and closing the plain tree's folders; the filtered tree's and the hits' are not kept. */
+  /** Follows the modder opening and closing rows, the filtered tree's and the hits' too. */
   followOpen(view: vscode.TreeView<AssetRow>): vscode.Disposable {
-    return this.opened.follow(view, (row) => (row.kind === "folder" && !row.scope ? row.path.toLowerCase() : undefined));
+    return this.opened.follow(view, (row) => this.openKey(row));
+  }
+
+  private openKey(row: AssetRow): string | undefined {
+    if (row.kind === "folder") return row.path.toLowerCase();
+    if (row.kind === "group") return `group:${row.which}`;
+    if (row.kind === "item") return `item:${row.item.id}`;
+    return row.kind === "body" ? `item:${row.item.id}:${row.body}` : undefined;
+  }
+
+  /** A hit's or a filtered folder's state: as the modder left it since the filter or search came on, else as given. */
+  private narrowed(row: AssetRow, byItself: boolean): vscode.TreeItemCollapsibleState {
+    return this.opened.isOpenNarrowed(this.openKey(row) ?? "", byItself) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
   }
 
   /**
@@ -402,7 +415,7 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         return item;
       }
       case "group": {
-        const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.Expanded);
+        const item = new vscode.TreeItem(node.label, this.narrowed(node, true));
         item.id = `${base}group:${node.which}`;
         item.iconPath = new vscode.ThemeIcon(node.which === "items" ? "tag" : "files");
         item.tooltip = node.which === "items" ? "Clothing items by in-game name or TweakDB id, each with the meshes it wears" : "Game files whose path holds every word";
@@ -411,7 +424,7 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
       }
       case "item": {
         const it = node.item;
-        const item = new vscode.TreeItem(it.name ?? it.id, vscode.TreeItemCollapsibleState.Collapsed);
+        const item = new vscode.TreeItem(it.name ?? it.id, this.narrowed(node, false));
         item.id = `${base}item:${it.id}`;
         item.description = [it.name ? it.id : "", it.slot].filter(Boolean).join("  ");
         item.tooltip = `${it.name ? `${it.name}\n` : ""}${it.id}${it.slot ? `\nSlot: ${it.slot}` : ""}\nOpen it to see the meshes it wears.`;
@@ -420,16 +433,17 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
         return item;
       }
       case "body": {
-        const item = new vscode.TreeItem(BodyNames[node.body], vscode.TreeItemCollapsibleState.Expanded);
+        const item = new vscode.TreeItem(BodyNames[node.body], this.narrowed(node, true));
         item.id = `${base}item:${node.item.id}:${node.body}`;
         item.iconPath = new vscode.ThemeIcon("person");
         item.contextValue = "searchBody";
         return item;
       }
       case "folder": {
-        // The plain tree's as the modder left them; the filtered tree's and the hits' open when they are few.
-        const open = node.scope ? this.openFolders() : this.opened.isOpen(node.path.toLowerCase());
-        const item = new vscode.TreeItem(node.name, open ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed);
+        // The plain tree's as the modder left them; the filtered tree's and the hits' open when they are few, but for
+        // the ones the modder shut.
+        const plain = this.opened.isOpen(node.path.toLowerCase()) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+        const item = new vscode.TreeItem(node.name, node.scope ? this.narrowed(node, this.openFolders()) : plain);
         // Filtered, searched and plain folders differ in their children, so their ids must too.
         item.id = `${node.scope ? `${base}${node.scope}:` : ""}${node.path.toLowerCase()}`;
         item.description = num(node.files);

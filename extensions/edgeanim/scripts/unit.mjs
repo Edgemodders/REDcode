@@ -354,7 +354,14 @@ async function wholeExtension(home) {
     check(stateOf(base()) === 2, "a short filter opens its folders by itself");
     gameV.collapsed.fire({ element: base() });
     await commands.get("edgeanim.game.clearFilter")();
-    check(stateOf(base()) === 2, "shutting one of those leaves the modder's own state alone");
+    check(stateOf(base()) === 1, "one shut while the filter is on stays shut after Clear");
+    await filterWith("edgeanim.game.filter", "c.anims");
+    check(stateOf(base()) === 2, "a new filter opens it again, so its matches show");
+    gameV.collapsed.fire({ element: base() });
+    await filterWith("edgeanim.game.filter", "c.anim");
+    check(stateOf(base()) === 1, "and one shut under it stays shut as the filter's words change");
+    await commands.get("edgeanim.game.clearFilter")();
+    gameV.expanded.fire({ element: base() });
     gameV.collapsed.fire({ element: base() });
     await filterWith("edgeanim.game.filter", "zzz");
     await commands.get("edgeanim.game.clearFilter")();
@@ -393,9 +400,10 @@ async function wholeExtension(home) {
     await filterWith("edgeanim.library.filter", "wave");
     check(libItem().collapsibleState === 2 && libItem().id === "f:folder:Waves", `filtered, the folder is another row, open so its match shows (${libItem().id})`);
     libV.collapsed.fire({ element: waves() });
-    libV.expanded.fire({ element: waves() });
+    await filterWith("edgeanim.library.filter", "wav");
+    check(libItem().collapsibleState === 1, "one shut while the filter is on stays shut for its next words");
     await commands.get("edgeanim.library.clearFilter")();
-    check(libItem().collapsibleState === 1 && libItem().id === "folder:Waves", "after Clear the Filter it is shut, as the modder left it; the filter's own rows are not kept");
+    check(libItem().collapsibleState === 1 && libItem().id === "folder:Waves", "after Clear the Filter it is shut, as the modder left it");
     libV.expanded.fire({ element: waves() });
     await filterWith("edgeanim.library.filter", "zzz");
     await commands.get("edgeanim.library.clearFilter")();
@@ -572,6 +580,13 @@ try {
   const filterViews = ["edgeanim.desk", "edgeanim.project", "edgeanim.library", "edgeanim.game"];
   check(filterViews.every((v) => titled(`${v}.filter`)?.title === "Filter..." && titled(`${v}.filter`).icon === "$(filter)" && titled(`${v}.clearFilter`)?.title === "Clear the Filter" && titled(`${v}.clearFilter`).icon === "$(clear-all)"), "every browsing view has Filter... and Clear the Filter, with the rule's words and icons");
   const titleBar = p.contributes.menus["view/title"];
+  check(
+    filterViews.every((v) => {
+      const [off, on] = [`${v}.filter`, `${v}.filterOn`].map((c) => titleBar.find((m) => m.command === c));
+      return titled(`${v}.filterOn`)?.title === "Filter..." && titled(`${v}.filterOn`).icon === "$(filter-filled)" && off.group === on.group && off.when.endsWith(` && !${v}.filtered`) && on.when === off.when.replace("!", "") && p.contributes.menus.commandPalette.some((m) => m.command === `${v}.filterOn` && m.when === "false");
+    }),
+    "the funnel is filled while the view's filter is on, in the same place",
+  );
   check(filterViews.every((v) => titleBar.some((m) => m.command === `${v}.filter` && m.when.startsWith(`view == ${v}`)) && titleBar.some((m) => m.command === `${v}.clearFilter` && m.when === `view == ${v} && ${v}.filtered`)), "each in its view's title bar, Clear only while its filter is on");
   check(!p.contributes.commands.some((c) => /\bfind\b/i.test(c.title)) && !titleBar.some((m) => m.command.startsWith("edgeanim.create")) && !p.contributes.commands.some((c) => c.command.endsWith(".search")), "no Find, nothing on Create, and no Search (no cheap clip list to search yet)");
   // One palette shape with REDcode's: the title bar's buttons stay off the palette; each view has a named way in from anywhere.

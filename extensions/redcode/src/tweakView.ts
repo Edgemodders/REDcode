@@ -188,14 +188,14 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     this.changed.fire(undefined);
   }
 
-  /** Follows the modder opening and closing types and groups in the whole tree; the filtered tree's types are not kept. */
+  /** Follows the modder opening and closing types and groups, under a filter too. */
   followOpen(view: vscode.TreeView<TweakNode>): vscode.Disposable {
-    return this.opened.follow(view, (node) => (node.kind === "type" && !node.records ? `type:${node.type}` : node.kind === "group" ? `group:${node.type}:${node.prefix}` : undefined));
+    return this.opened.follow(view, (node) => (node.kind === "type" ? `type:${node.type}` : node.kind === "group" ? `group:${node.type}:${node.prefix}` : undefined));
   }
 
-  /** A whole tree's type or group as the modder left it. */
-  private state(key: string): vscode.TreeItemCollapsibleState {
-    return this.opened.isOpen(key) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
+  /** A type or group as the modder left it; filtered, open but for one they shut under the filter. */
+  private state(key: string, filtered = false): vscode.TreeItemCollapsibleState {
+    return (filtered ? this.opened.isOpenNarrowed(key, true) : this.opened.isOpen(key)) ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.Collapsed;
   }
 
   get filter(): string | undefined {
@@ -211,6 +211,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
   commands(): vscode.Disposable[] {
     return [
       vscode.commands.registerCommand("redcode.filterTweakDB", () => this.filterInput()),
+      vscode.commands.registerCommand("redcode.filterTweakDBOn", () => this.filterInput()),
       vscode.commands.registerCommand("redcode.clearTweakDBFilter", () => this.applyFilter("")),
       // The palette's way in, named for the view since a bare "Filter..." there says nothing; it shows the view first.
       vscode.commands.registerCommand("redcode.filterTweakDBFromPalette", async () => {
@@ -265,6 +266,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     } catch (e) {
       this.note = `Filter failed: ${e instanceof Error ? e.message : String(e)}`;
     }
+    this.opened.narrow(!!this.filtered);
     void vscode.commands.executeCommand("setContext", "redcode.tweakdbFiltered", !!this.filtered);
     this.showHeader();
     this.refresh();
@@ -295,7 +297,7 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
   getTreeItem(node: TweakNode): vscode.TreeItem {
     switch (node.kind) {
       case "type": {
-        const item = new vscode.TreeItem(shortType(node.type), node.records ? vscode.TreeItemCollapsibleState.Expanded : this.state(`type:${node.type}`));
+        const item = new vscode.TreeItem(shortType(node.type), this.state(`type:${node.type}`, !!node.records));
         item.id = `${this.filtered ? `f:${this.filtered.text}:` : ""}type:${node.type}`;
         item.description = num(node.count);
         item.tooltip = `${node.type}\n${num(node.count)} records`;

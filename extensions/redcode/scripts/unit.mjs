@@ -797,7 +797,7 @@ const orOut = path.join(tmp, "openRows.cjs");
 await buildSf({ entryPoints: [path.join(import.meta.dirname, "../src/openRows.ts")], outfile: orOut, bundle: true, platform: "node", format: "cjs", logLevel: "error" });
 const { OpenRows } = require(orOut);
 
-await check("open rows: a folder the modder opened is open again after a filter hid it; the filter's own rows are not kept", () => {
+await check("open rows: a folder the modder opened is open again after a filter hid it; one shut under a filter stays shut", () => {
   // A view's events, as vscode.TreeView sends them: the folder is the row's element, a key per row from the view.
   const fire = { expand: [], collapse: [] };
   const view = {
@@ -805,15 +805,31 @@ await check("open rows: a folder the modder opened is open again after a filter 
     onDidCollapseElement: (fn) => (fire.collapse.push(fn), { dispose: () => fire.collapse.splice(fire.collapse.indexOf(fn), 1) }),
   };
   const rows = new OpenRows();
-  const sub = rows.follow(view, (row) => (row.filtered ? undefined : row.path));
+  const sub = rows.follow(view, (row) => row.path);
   const open = (row) => fire.expand.forEach((fn) => fn({ element: row }));
   const shut = (row) => fire.collapse.forEach((fn) => fn({ element: row }));
   assert.equal(rows.isOpen("base\\characters"), false, "folders start shut");
   open({ path: "base\\characters" });
   open({ path: "base\\characters\\garment" });
-  // The filter's tree: its rows (another id) open and shut by themselves or by the modder, and are not kept.
-  shut({ path: "base\\characters", filtered: true });
-  open({ path: "ep1", filtered: true });
+  // A filter opens its folders by itself (VS Code sends no event for that); what the modder shuts stays shut.
+  shut({ path: "base\\characters\\garment\\shut_before" });
+  rows.narrow(true);
+  assert.equal(rows.isOpenNarrowed("base\\characters\\garment\\shut_before", true), true, "a folder shut before the filter opens, so its matches show");
+  assert.equal(rows.isOpenNarrowed("ep1", true), true);
+  shut({ path: "base\\weapons" });
+  rows.narrow(true); // the next word typed
+  assert.equal(rows.isOpenNarrowed("base\\weapons", true), false, "one shut under the filter stays shut for the next word");
+  open({ path: "base\\weapons" });
+  assert.equal(rows.isOpenNarrowed("base\\weapons", true), true, "until the modder opens it");
+  shut({ path: "base\\weapons" });
+  open({ path: "base\\vehicles" });
+  assert.equal(rows.isOpenNarrowed("base\\vehicles", false), true, "one opened under a filter that leaves folders shut stays open");
+  rows.narrow(false);
+  assert.equal(rows.isOpen("base\\weapons"), false, "after Clear it is still shut");
+  assert.equal(rows.isOpen("base\\vehicles"), true, "and the opened one open");
+  rows.narrow(true);
+  assert.equal(rows.isOpenNarrowed("base\\weapons", true), true, "a new filter shows its matches again");
+  rows.narrow(false);
   assert.equal(rows.isOpen("base\\characters"), true, "open again after Clear the Filter");
   assert.equal(rows.isOpen("base\\characters\\garment"), true, "and the folder inside it");
   assert.equal(rows.isOpen("ep1"), false, "a folder only the filter opened goes back to what the modder had");
@@ -840,9 +856,15 @@ await check("open rows: every view with folders and a Filter or Search follows t
   assert.match(ext, /projectView\.onDidExpandElement\(\(e\) => explorer\.remember/, "the Project view keeps its own, across restarts too");
   const anim = src("../edgeanim/src/extension.ts");
   for (const v of ["desk", "project", "library", "game"]) assert.match(anim, new RegExp(`${v}\\.opened\\.follow\\(${v}View`), `EDGEanim's ${v} view follows its view`);
-  // Filtered, a row the filter brings back is drawn open, so a match never hides inside a row the modder shut earlier.
-  assert.match(anim, /const open = !!this\.filter\.words \|\| this\.opened\.isOpen\(r\.id\);/, "EDGEanim's Desk and Project draw a clip open while filtered");
-  assert.match(anim, /filtered \|\| this\.opened\.isOpen\(n\.rel\)/, "EDGEanim's Library draws a folder open while filtered");
+  // Filtered, a row is drawn open, so a match never hides inside a row the modder shut earlier, but for one shut under the filter.
+  assert.match(anim, /this\.filter\.words \? this\.opened\.isOpenNarrowed\(r\.id, true\) : this\.opened\.isOpen\(r\.id\);/, "EDGEanim's Desk and Project");
+  assert.match(anim, /filtered \? this\.opened\.isOpenNarrowed\(n\.rel, true\)/, "EDGEanim's Library");
+  assert.match(anim, /this\.open \? this\.opened\.isOpenNarrowed\(n\.path, true\)/, "EDGEanim's Animations");
+  assert.equal(anim.match(/this\.opened\.narrow\(/g)?.length, 3, "each of EDGEanim's trees says when its filter is on");
+  for (const f of ["src/assetBrowser.ts", "src/tweakView.ts", "src/libraryView.ts", "src/projectExplorer.ts"]) {
+    assert.match(src(f), /\.narrow\(!!/, `${f} says when its filter is on`);
+    assert.match(src(f), /isOpenNarrowed\(/, `${f} keeps what the modder shut under it`);
+  }
 });
 await check("the palette's Filter the Library... has its key before the view draws; a failed LocKeys search drops the older hits", () => {
   const src = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
@@ -3003,6 +3025,15 @@ await check("Game Assets and Project: the rule's titles, icons and buttons shown
       assert.ok(c.order > funnel.order, `${c.view}: ${c.title} right of the funnel`);
       assert.deepEqual(bar.filter((m) => m.view === c.view && m.order > funnel.order && m.order <= c.order && !/^Clear the /.test(m.title)).map((m) => m.title), [], `${c.view}: nothing between`);
     }
+  }
+  // The funnel is filled while the view's filter is on (the owner, 2026-12-25): a second command in the same place.
+  for (const [id, on] of [["redcode.filterAssets", "redcode.assetsFiltered"], ["redcode.filterProject", "redcode.projectFiltered"], ["redcode.filterTweakDB", "redcode.tweakdbFiltered"], ["redcode.filterLocKeys", "redcode.lockeysFiltered"], ["redcode.library.filter", "redcode.libraryFiltered"]]) {
+    assert.equal(cmd(`${id}On`)?.icon, "$(filter-filled)", id);
+    assert.equal(cmd(`${id}On`).title, "Filter...", id);
+    assert.equal(entry(`${id}On`).group, entry(id).group, id);
+    assert.ok(entry(id).when.endsWith(` && !${on}`), id);
+    assert.equal(entry(`${id}On`).when, entry(id).when.replace(`!${on}`, on), id);
+    assert.equal(pkg.contributes.menus.commandPalette.find((m) => m.command === `${id}On`)?.when, "false", id);
   }
   assert.match(titleBar("redcode.clearProjectFilter"), /view == redcode\.project && redcode\.projectFiltered/);
   assert.match(titleBar("redcode.searchGameFiles"), /view == redcode\.assets/);
