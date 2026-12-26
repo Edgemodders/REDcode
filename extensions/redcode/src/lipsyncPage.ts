@@ -108,7 +108,7 @@ ${buttonInline(nonce)}
 </header>
 <main>
   <aside>
-    <div class="top"><input type="text" id="filter" placeholder="Find a scene: a quest (mq306), voice sets (vset_) ..." spellcheck="false"></div>
+    <div class="top"><input type="text" id="filter" placeholder="Filter scenes: a quest (mq306), voice sets (vset_) ..." spellcheck="false"></div>
     <div id="scenes"><div id="madeBox" class="scene" hidden></div><div id="gameBox"></div></div>
     <div class="foot"><button id="more" hidden>Show More Scenes</button><span id="status"></span></div>
   </aside>

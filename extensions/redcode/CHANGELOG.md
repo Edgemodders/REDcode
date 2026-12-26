@@ -36,7 +36,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A timeline track's right-click menu keeps its Add entries together: **Add Blend Here** is now beside **Add Look Here** and **Add Follow Head Here**.
 - The 3D view's Submeshes list leaves out the start all the material names share, so a narrow panel still tells the parts apart; the tooltip has the whole name.
 - In the 3D view's Submeshes list only the checkbox shows and hides a part; a click on the rest of the row selects it.
-- The funnel on a side bar view is filled in while its filter is on.
+- The funnel on a side bar view is filled in while its filter is on, and the view's title says `search` or `filter` beside it where there is room.
 - A folder you fold while a filter or a search is on stays folded as you type on, and after you clear it.
 - A view shows one Clear button at a time: **Clear the Filter** while a filter is on, then **Clear the Search**. To clear only the search, use **Clear the Game Assets Search** or **Clear the LocKeys Search** in the Command Palette.
 - The wiki's books open their page in the editor's integrated browser, in a tab with its own way out to your browser. An editor without one uses the simple browser tab as before. The book on an animation opens EDGEanim's new section of the wiki.

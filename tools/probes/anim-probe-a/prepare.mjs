@@ -156,8 +156,7 @@ console.log("import arm:", r2.ok, JSON.stringify(r2.anims ?? r2).slice(0, 500));
 const target = path.join(archiveDir, TARGET);
 const info = (await b.request("anims.info", { files: [target] })).items[0];
 console.log("written set:", info.rig, info.clips.map((c) => `${c.name} ${c.duration.toFixed(2)}s ${c.frames}f ${c.buffer}`).join(" | "));
-const back = path.join(os.tmpdir(), "probeA-back");
-fs.rmSync(back, { recursive: true, force: true });
+const back = fs.mkdtempSync(path.join(os.tmpdir(), "probeA-back-"));
 const e = await b.request("project.export", { file: target, archiveDir, rawDir: back, options: null }).catch((x) => ({ error: x.message }));
 const backGlb = fs.readdirSync(back, { recursive: true }).map((f) => path.join(back, String(f))).find((f) => f.endsWith(".glb"));
 if (backGlb) {

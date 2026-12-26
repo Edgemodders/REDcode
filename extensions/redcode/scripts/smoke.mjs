@@ -22,6 +22,9 @@ const bridge = new BridgeClient({ exe, gamePath, dotnetRoot: process.env.DOTNET_
 bridge.on("log", (line) => console.error("  bridge |", line));
 bridge.on("exit", (code) => console.error(`  bridge | exited ${code}`));
 
+/** This run's own folder: made here, cleared at the end. */
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-smoke-"));
+
 const started = Date.now();
 const step = async (name, fn) => {
   const t = Date.now();
@@ -37,7 +40,7 @@ try {
   await step("archive.archives", async () => (await bridge.archives()).length + " archives");
   const hits = await step("archive.search nokota", () => bridge.search("nokota", 5));
   const first = hits.items.find((f) => f.name.endsWith(".ent")) ?? hits.items[0];
-  const out = path.join(os.tmpdir(), "redcode-smoke", `${path.basename(first.name)}.json`);
+  const out = path.join(tmp, `${path.basename(first.name)}.json`);
   await step(`cr2w.toJson ${first.name}`, () => bridge.toJson(first.name, out));
   await step("hash.fnv1a64", () => bridge.fnv1a64(first.name));
   await step("hash.resolve", () => bridge.resolve(first.hash));
@@ -67,12 +70,12 @@ try {
     const t = await bridge.tree("base\\characters");
     return `${t.folders.length} folders, ${t.files.length} files; first ${t.folders[0]?.path}`;
   });
-  const bin = path.join(os.tmpdir(), "redcode-smoke", "extract", ...first.name.split("\\"));
+  const bin = path.join(tmp, "extract", ...first.name.split("\\"));
   await step("archive.extractMany", () => bridge.extractMany([{ path: first.name, outFile: bin }]));
   await step("cr2w.fileToJson (from disk)", async () => (await bridge.fileToJson(bin)).bytes + " bytes of JSON");
   // E1: a document session on an extracted .ent: read a node, patch a value, undo it, save, reopen.
   const entFile = (await bridge.search(".ent", 50)).items.find((f) => f.name.endsWith(".ent"));
-  const entBin = path.join(os.tmpdir(), "redcode-smoke", "session", path.basename(entFile.name));
+  const entBin = path.join(tmp, "session", path.basename(entFile.name));
   await bridge.extract(entFile.name, entBin);
   const d = await step(`cr2w.open ${path.basename(entFile.name)}`, () => bridge.openDocument({ file: entBin }));
   const rootNode = await step("cr2w.getNode root", async () => { const n = await bridge.getNode(d.doc); return `${n.type}: ${n.children.length} properties`; });
@@ -83,7 +86,7 @@ try {
   const after = (await bridge.getNode(d.doc, "components.0.isReplicable")).value;
   if (after !== before) throw new Error(`undo did not restore isReplicable: ${before} -> ${after}`);
   await bridge.patch(d.doc, [{ op: "replace", path: "components.0.isReplicable", value: before ? 0 : 1 }]);
-  const saved = path.join(os.tmpdir(), "redcode-smoke", "session-save.ent");
+  const saved = path.join(tmp, "session-save.ent");
   await step("cr2w.save (to a new file)", () => bridge.saveDocument(d.doc, saved));
   await bridge.closeDocument(d.doc);
   const d2 = await bridge.openDocument({ file: saved });
@@ -93,17 +96,17 @@ try {
   console.log(`        isReplicable ${before} -> ${reread} survived save and reopen`);
   const tex = (await bridge.search(".xbm", 50)).items.find((f) => f.name.endsWith(".xbm"));
   if (tex) {
-    const png = path.join(os.tmpdir(), "redcode-smoke", "png", path.basename(tex.name) + ".png");
+    const png = path.join(tmp, "png", path.basename(tex.name) + ".png");
     await step(`texture.toPng ${tex.name}`, () => bridge.toPng(tex.name, png));
-    const xbm = path.join(os.tmpdir(), "redcode-smoke", "extract", ...tex.name.split("\\"));
+    const xbm = path.join(tmp, "extract", ...tex.name.split("\\"));
     await bridge.extract(tex.name, xbm);
     await step("texture.fileToPng (from disk)", () => bridge.fileToPng(xbm, png.replace(/\.png$/, ".disk.png")));
   }
   // C4 S1: pack the extracted files as a mod's source/archive, then read the archive back.
   const [maj, min] = info.version.split(".").map(Number);
   if (maj > 0 || min >= 6) {
-    const source = path.join(os.tmpdir(), "redcode-smoke", "extract");
-    const outDir = path.join(os.tmpdir(), "redcode-smoke", "packed", "archive", "pc", "mod");
+    const source = path.join(tmp, "extract");
+    const outDir = path.join(tmp, "packed", "archive", "pc", "mod");
     const packed = await step("project.pack (the extracted files)", async () => {
       const r = await bridge.pack(source, outDir, "redcode_smoke");
       return `${r.files} files, ${r.bytes.toLocaleString()} bytes, ${r.warnings.length} warning(s)`;
@@ -112,7 +115,7 @@ try {
     if (packed.split(" ")[0] !== mod.split(" ")[0]) throw new Error(`packed ${packed} but the archive lists ${mod}`);
     if (maj > 0 || min > 7 || (min === 7 && Number(info.version.split(".")[2] ?? 0) >= 1)) {
       const listed = (await bridge.openMod(path.join(outDir, "redcode_smoke.archive"))).items[0];
-      const back = path.join(os.tmpdir(), "redcode-smoke", "from-mod", ...listed.name.split("\\"));
+      const back = path.join(tmp, "from-mod", ...listed.name.split("\\"));
       await step("archive.extractFromMod (by hash)", async () => {
         const r = await bridge.extractFromMod(path.join(outDir, "redcode_smoke.archive"), [{ path: listed.hash, outFile: back }, { path: "base\\not_there.ent", outFile: back + ".x" }]);
         if (r.extracted !== 1 || r.failed.length !== 1) throw new Error(`expected 1 extracted and 1 failed: ${JSON.stringify(r)}`);
@@ -124,8 +127,8 @@ try {
   }
   // C4 S3 and S4: the extracted texture out to raw as PNG and back, keeping its setup.
   if ((maj > 0 || min >= 7) && tex) {
-    const archiveDir = path.join(os.tmpdir(), "redcode-smoke", "extract");
-    const rawDir = path.join(os.tmpdir(), "redcode-smoke", "raw");
+    const archiveDir = path.join(tmp, "extract");
+    const rawDir = path.join(tmp, "raw");
     const xbm = path.join(archiveDir, ...tex.name.split("\\"));
     const setupOf = async () => { const d = await bridge.openDocument({ file: xbm }); const n = await bridge.getNode(d.doc, "setup"); await bridge.closeDocument(d.doc); return JSON.stringify(n.children.map((c) => [c.name, c.value])); };
     const before = await setupOf();
@@ -148,8 +151,8 @@ try {
   // Export to Raw with every LOD (redcode.export.meshLods): a game mesh with three LODs, out and back.
   if (maj > 0 || min >= 7) {
     const door = "base\\vehicles\\standard\\v_standard2_archer_hella\\entities\\meshes\\v_standard2_archer_hella_police__ext01_door_fl_01.mesh";
-    const archiveDir = path.join(os.tmpdir(), "redcode-smoke", "lods", "archive");
-    const rawDir = path.join(os.tmpdir(), "redcode-smoke", "lods", "raw");
+    const archiveDir = path.join(tmp, "lods", "archive");
+    const rawDir = path.join(tmp, "lods", "raw");
     fs.rmSync(path.dirname(archiveDir), { recursive: true, force: true });
     const file = path.join(archiveDir, ...door.split("\\"));
     await bridge.extract(door, file);
@@ -170,7 +173,7 @@ try {
   // REDcode #19: an asset item in a scratch Library, with what it names followed through real files.
   {
     const { planAsset, writeAsset } = require("../dist/library.js");
-    const root = path.join(os.tmpdir(), "redcode-smoke", "library");
+    const root = path.join(tmp, "library");
     fs.rmSync(root, { recursive: true, force: true });
     const mesh = (await bridge.search("nokota", 200)).items.find((f) => f.name.endsWith(".mesh"));
     // REDcode #21: an .anims to a .glb, then the skeleton and one clip the animation view gets.
@@ -179,7 +182,7 @@ try {
       const set = (await bridge.search("q001_00c_trauma_arrives_male_average", 5)).items.find((f) => f.name.endsWith(".anims"));
       if (!set) throw new Error("no .anims to test the animation view with");
       await step(`Animations ${set.name}`, async () => {
-        const glb = readAnimsGlb((await animsGlbFor(bridge, path.join(os.tmpdir(), "redcode-smoke", "anims"), { gamePath: set.name })).glb);
+        const glb = readAnimsGlb((await animsGlbFor(bridge, path.join(tmp, "anims"), { gamePath: set.name })).glb);
         const list = animsList(glb);
         if (list.length === 0) throw new Error("the export has no animations");
         return JSON.stringify({ clips: list.length, first: list[0], skeleton: animsSkeleton(glb).length, clip: animsClip(glb, 0).length });
@@ -199,4 +202,5 @@ try {
   console.log(`done in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 } finally {
   bridge.stop();
+  fs.rmSync(tmp, { recursive: true, force: true });
 }

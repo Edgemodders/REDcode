@@ -8,7 +8,7 @@ import * as vscode from "vscode";
 import { addItemToProject, listLibraryFolder, planAddToProject, projectLibraryState, readLibraryRoot, type AddToProjectPlan, type LibraryItem } from "./library";
 import { OpenRows } from "./openRows";
 import { showViewInput } from "./viewInputBox";
-import { emptyText, viewMessage, wordFilter, type WordFilter } from "./viewSearchFilter";
+import { emptyText, viewMessage, viewWord, wordFilter, type WordFilter } from "./viewSearchFilter";
 
 export type LibraryNode =
   | { kind: "folder"; dir: string }
@@ -97,7 +97,11 @@ export class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
     this.filter = wordFilter(text);
     this.opened.narrow(!!this.filter);
     void vscode.commands.executeCommand("setContext", "redcode.libraryFiltered", !!this.filter);
-    if (this.view) this.view.message = viewMessage(this.filter ? { filter: { words: this.filter.text } } : {});
+    if (this.view) {
+      const state = this.filter ? { filter: { words: this.filter.text } } : {};
+      this.view.message = viewMessage(state);
+      this.view.description = viewWord(state);
+    }
     this.refresh();
   }
 

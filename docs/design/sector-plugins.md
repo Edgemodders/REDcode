@@ -138,7 +138,7 @@ It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers, and
 | 2 | Order | **Made lines W3, then this slice when EDGEbuilder's R1 lands, then the world index W2** |
 | 3 | Removed things by default | **Ghosted**, so they can be picked to Restore |
 
-**EDGEbuilder agreed the shape on [#15](https://github.com/Edgemodders/EDGEbuilder/issues/15) (2026-12-14), to be built with its R1.** The owner sees it and the default scene on EDGEweb's page as EB12.
+**EDGEbuilder agreed the shape on [#15](https://github.com/Edgemodders/EDGEbuilder/issues/15) (2026-12-14), to be built with its R1.** The owner agreed to the call's shape and the default scene as recommended on 2026-12-26 (EB12, through EDGEweb). REDcode's side is built once EDGEbuilder says on #15 that the command is in a build.
 - **The answers:** `add` and `drop` answer `{ edgebuilder, command, ok, done, refused: [{ sector, entry, copy?, code, why }] }`. Exit codes: 0 done, 1 refused, 2 usage. A missing `removals` command is a usage error with exit 2, which together with the version tells REDcode that EDGEbuilder is too old.
 - **R1's rules:** `list` adds `kinds: [{ kind, remove, why?, far: "gone" | "stays" }]` and `perCopy`.
 - **One copy:** until the bake writes `instanceDeletions`, `add --copy` is refused with `per-copy-not-yet`.

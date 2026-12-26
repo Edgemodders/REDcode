@@ -1785,7 +1785,7 @@
     const filter = el("input");
     filter.id = "filter";
     filter.type = "search";
-    filter.placeholder = "filter rows (key or text)";
+    filter.placeholder = "Filter rows (key or text)";
     filter.value = filterQuery;
     filter.addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(() => { filterQuery = filter.value.trim(); tablePage = 0; void renderTable(); }, 300); });
     const add = el("button", "link", "+ add row");
@@ -2147,7 +2147,7 @@
     const filter = el("input");
     filter.id = "partsFilter";
     filter.type = "search";
-    filter.placeholder = "filter parts";
+    filter.placeholder = "Filter parts";
     filter.value = partsFilter;
     filter.addEventListener("input", () => { partsFilter = filter.value.trim().toLowerCase(); fillPartsList(); });
     const add = el("button", "link", "+ add part");

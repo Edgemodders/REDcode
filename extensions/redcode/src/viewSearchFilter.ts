@@ -1,7 +1,7 @@
 // Search and Filter in the side bar views (the owner's rule, 2026-12-20, every EDGE tool; EDGEweb's CLAUDE.md,
 // "Search and Filter in the tools' side bar views"): Search decides what is in a view, Filter narrows whatever
-// it shows. Both show at once in the view's header (TreeView.message), and an empty list says which of the two
-// emptied it. This file is the part with no VS Code imports, so scripts/unit.mjs can check it, and EDGEanim
+// it shows. Both show in full at once on a line above the rows (TreeView.message), with a short word beside the
+// view's title (TreeView.description; the owner, 2026-12-26), and an empty list says which of the two emptied it. This file is the part with no VS Code imports, so scripts/unit.mjs can check it, and EDGEanim
 // bundles it too: the Filter's word match, the header line, the empty text and the number format. Every side
 // bar view of REDcode's and EDGEanim's uses it (Game Assets and Project match paths with treeFilter.ts's
 // compileFilter, which adds * and ?).
@@ -63,6 +63,14 @@ export function viewHeader(s: ViewState): string | undefined {
   }
   if (s.filter) parts.push(`Filter: "${s.filter.words}"${s.filter.note ? ` (${s.filter.note})` : ""}`);
   return parts.length ? parts.join(" · ") : undefined;
+}
+
+/**
+ * The short word beside the view's title: "search", "filter" or "search · filter", after the view's own text when
+ * it has one; undefined when there is nothing to say. VS Code cuts it short itself where there is no room.
+ */
+export function viewWord(s: ViewState, own?: string): string | undefined {
+  return [own, s.search ? "search" : "", s.filter ? "filter" : ""].filter(Boolean).join(" · ") || undefined;
 }
 
 /**

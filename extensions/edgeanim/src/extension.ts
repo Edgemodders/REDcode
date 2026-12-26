@@ -13,7 +13,7 @@ import { Create } from "./create";
 import { OpenRows } from "../../redcode/src/openRows";
 import { openWiki } from "../../redcode/src/openWiki";
 import { showViewInput } from "../../redcode/src/viewInputBox";
-import { viewMessage, wordFilter } from "../../redcode/src/viewSearchFilter";
+import { viewMessage, viewWord, wordFilter } from "../../redcode/src/viewSearchFilter";
 import { filtered, gameAnims, hasWords, treeOf, type Folder, type GameFile } from "./games";
 import { redcode, type RedcodeApi } from "./redcode";
 import * as work from "./work";
@@ -66,6 +66,10 @@ class Filter {
   message(shown: number, all: number): string | undefined {
     return viewMessage(this.words ? { filter: { words: this.words } } : {}, { empty: all > 0 && shown === 0 });
   }
+  /** The short word beside the view's title while the filter is on. */
+  get word(): string | undefined {
+    return viewWord(this.words ? { filter: { words: this.words } } : {});
+  }
 }
 
 /** Clips of one project folder: the Desk's, or the open project's. */
@@ -93,7 +97,10 @@ class ClipsTree implements vscode.TreeDataProvider<ClipRow> {
   private draw(): void {
     this.opened.narrow(!!this.filter.words);
     this.shown = rowsShown(this.rows, this.filter.words);
-    if (this.view) this.view.message = this.filter.message(this.shown.length, this.rows.length);
+    if (this.view) {
+      this.view.message = this.filter.message(this.shown.length, this.rows.length);
+      this.view.description = this.filter.word;
+    }
     // The view's "nothing here yet" welcome hides while the filter is what emptied it: the header says so.
     setContext(`edgeanim.${this.where}.filterEmptied`, this.rows.length > 0 && this.shown.length === 0);
     this.changed.fire();
@@ -184,7 +191,10 @@ class LibraryTree implements vscode.TreeDataProvider<LibraryNode> {
   private draw(): void {
     this.opened.narrow(!!this.filter.words);
     this.shown = this.items.filter((e) => hasWords([e.item.name, e.rel, e.who], this.filter.words));
-    if (this.view) this.view.message = this.filter.message(this.shown.length, this.items.length);
+    if (this.view) {
+      this.view.message = this.filter.message(this.shown.length, this.items.length);
+      this.view.description = this.filter.word;
+    }
     this.changed.fire();
   }
   getChildren(of?: LibraryNode): LibraryNode[] {
@@ -494,6 +504,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const l = paths && filtered(paths, gameFilter.words);
     game.show(l, !!gameFilter.words && (l?.length ?? 0) <= 400, !!gameFilter.words);
     gameView.message = gameFilter.message(l?.length ?? 0, paths?.length ?? 0);
+    gameView.description = gameFilter.word;
   };
   const gameFilter = new Filter("edgeanim.game", "Filter Animations", "Words of a path", "melee fists", showGame);
   gameFilter.ready = () => !!paths;

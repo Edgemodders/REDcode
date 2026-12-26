@@ -4,6 +4,10 @@ What changed in each REDnode HUD theme release. The release notes on GitHub come
 
 ## Unreleased
 
+**Changed**
+
+- The keyboard focus ring is cyan, in lists, text boxes, the Explorer and everywhere else VS Code draws one, as on the EDGE tools' buttons. Yellow stays for what is active or chosen.
+
 ## 0.3.1
 
 - Publisher is now `edgemodders`, following the move to the Edgemodders organization. The extension id changes from `cyberbuildsai.rednode-hud-theme` to `edgemodders.rednode-hud-theme`, so VS Code sees a new extension: uninstall the old one after installing this version.

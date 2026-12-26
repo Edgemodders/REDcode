@@ -71,8 +71,7 @@ try {
   const told = [...fs.readFileSync(path.join(dir, r3.script), "utf8").matchAll(/this\.Mark\(pair, n"(\w+)", ([\d.]+)/g)].map((m) => `${m[1]} ${m[2]}`);
   check(told.slice(told.length - 3).join() === "grab 0.50,release 1.20,end 2.00" || told.join().includes("grab 0.50,release 1.20,end 2.00"), `the script tells the marks in order, and the end (${told.join(", ")})`);
   check(before.equals(fs.readFileSync(man.glb)), "the made clip itself is not changed");
-  const out = path.join(cacheDir, "pair-back");
-  fs.rmSync(out, { recursive: true, force: true });
+  const out = fs.mkdtempSync(path.join(dir, "back-"));
   const read = async (who) => {
     const e = await client.request("project.export", { file: path.join(project.archiveDir, ...base.split("\\"), "throw", `${who}.anims`), archiveDir: project.archiveDir, rawDir: out, options: {} });
     if (!e.ok) throw new Error("no export");

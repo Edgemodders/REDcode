@@ -777,6 +777,11 @@ await check("empty: says which of the two emptied the list", () => {
   );
 });
 await check("message: the header, the empty text when empty, then the view's own notes", () => {
+  assert.equal(sf.viewWord({}), undefined, "no word beside the title with neither on");
+  assert.equal(sf.viewWord({ filter: { words: "a" } }), "filter");
+  assert.equal(sf.viewWord({ search: { words: "a" } }), "search");
+  assert.equal(sf.viewWord({ search: { words: "a" }, filter: { words: "b" } }, "en-us"), "en-us · search · filter");
+  assert.equal(sf.viewWord({}, "en-us"), "en-us", "the view's own text stays");
   assert.equal(sf.viewMessage({}), undefined);
   assert.equal(sf.viewMessage({}, { notes: [undefined] }), undefined);
   assert.equal(sf.viewMessage({ filter: { words: "x" } }, { empty: true }), 'Filter: "x" · Nothing matches the filter "x".');

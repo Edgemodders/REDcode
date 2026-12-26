@@ -356,8 +356,7 @@ async function fit(name, variant = "inplace", replace = false) {
   } finally {
     await b.request("cr2w.close", { doc });
   }
-  const back = path.join(os.tmpdir(), "probeD-back");
-  fs.rmSync(back, { recursive: true, force: true });
+  const back = fs.mkdtempSync(path.join(os.tmpdir(), "probeD-back-"));
   await b.request("project.export", { file: target, archiveDir, rawDir: back, options: null });
   const backGlb = fs.readdirSync(back, { recursive: true }).map((f) => path.join(back, String(f))).find((f) => f.endsWith(".glb"));
   const bk = readGlb(fs.readFileSync(backGlb));

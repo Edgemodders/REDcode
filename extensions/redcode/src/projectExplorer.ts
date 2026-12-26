@@ -8,7 +8,7 @@ import { madeClipOf } from "./library";
 import { isExportable, isImportable, sourceFolderOf } from "./modkit";
 import { OpenRows } from "./openRows";
 import { compileFilter, type TreeFilter } from "./treeFilter";
-import { emptyText, num, viewHeader, type ViewState } from "./viewSearchFilter";
+import { emptyText, num, viewHeader, viewWord, type ViewState } from "./viewSearchFilter";
 import { OptionalFolders, ProjectFolders, type ProjectFolderKey, type ProjectInfo } from "./project";
 
 export type ProjectNode =
@@ -102,7 +102,10 @@ export class ProjectExplorer implements vscode.TreeDataProvider<ProjectRow> {
   /** The header line ('Filter: "<words>"') and the context key that shows Clear the Filter. */
   private updateHeader(): void {
     const state: ViewState = this.filtered ? { filter: { words: this.filtered.filter.pattern } } : {};
-    if (this.view) this.view.message = viewHeader(state);
+    if (this.view) {
+      this.view.message = viewHeader(state);
+      this.view.description = viewWord(state);
+    }
     void vscode.commands.executeCommand("setContext", "redcode.projectFiltered", !!this.filtered);
   }
 

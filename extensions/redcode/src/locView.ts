@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import type { LocEntry } from "./types";
 import { showViewInput } from "./viewInputBox";
-import { emptyText, num, viewMessage, wordFilter, type ViewState, type WordFilter } from "./viewSearchFilter";
+import { emptyText, num, viewMessage, viewWord, wordFilter, type ViewState, type WordFilter } from "./viewSearchFilter";
 
 export type LocNode = { kind: "entry"; entry: LocEntry } | { kind: "note"; text: string };
 
@@ -155,7 +155,7 @@ export class LocTree implements vscode.TreeDataProvider<LocNode> {
     void vscode.commands.executeCommand("setContext", "redcode.lockeysFiltered", !!this.filter);
     if (!this.view) return;
     const r = this.results;
-    this.view.description = locLanguage();
+    this.view.description = viewWord(this.state(), locLanguage());
     this.view.message = viewMessage(this.state(), {
       notes: [r && r.total > r.items.length ? `the first ${num(r.items.length)} shown; add words to the search to see the rest` : undefined],
     });

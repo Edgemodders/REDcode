@@ -29,7 +29,8 @@ for (const dir of fs.readdirSync(root).sort()) {
   if (!fs.existsSync(path.join(d, "line.json"))) continue;
   const line = JSON.parse(fs.readFileSync(path.join(d, "line.json"), "utf8"));
   const to = path.join(out, line.clip);
-  fs.rmSync(to, { recursive: true, force: true });
+  // Only its own version files go: the folder can hold others.
+  for (const name of Object.values(names)) fs.rmSync(path.join(to, `${name}.json`), { force: true });
   fs.mkdirSync(to, { recursive: true });
   const made = [];
   for (const [model, name] of Object.entries(names)) {

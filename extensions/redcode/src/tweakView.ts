@@ -12,7 +12,7 @@ import { OpenRows } from "./openRows";
 import { mainFlats, shortType, shortValue } from "./tweakYaml";
 import type { TweakRecordFull, TweakTypes } from "./types";
 import { showViewInput } from "./viewInputBox";
-import { num, viewMessage, wordFilter } from "./viewSearchFilter";
+import { num, viewMessage, viewWord, wordFilter } from "./viewSearchFilter";
 
 export interface TweakRef {
   id: string;
@@ -277,7 +277,9 @@ export class TweakTree implements vscode.TreeDataProvider<TweakNode> {
     if (!this.view) return;
     const f = this.filtered;
     const shown = f ? [...f.byType.values()].reduce((n, l) => n + l.length, 0) : 0;
-    this.view.message = viewMessage(f ? { filter: { words: f.text } } : {}, {
+    const state = f ? { filter: { words: f.text } } : {};
+    this.view.description = viewWord(state);
+    this.view.message = viewMessage(state, {
       empty: !!f && f.total === 0,
       notes: [f && f.total > shown ? `the first ${num(shown)} of ${num(f.total)} records shown; add words to see the rest` : undefined, this.note],
     });

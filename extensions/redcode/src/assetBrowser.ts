@@ -13,7 +13,7 @@ import { meshesByBody, type ItemEntry, type ItemIndex } from "./itemSearch";
 import { OpenRows } from "./openRows";
 import { isGameTexture } from "./textureViewer";
 import { compileFilter, type TreeFilter } from "./treeFilter";
-import { count, emptyText, num, viewHeader, type ViewState } from "./viewSearchFilter";
+import { count, emptyText, num, viewHeader, viewWord, type ViewState } from "./viewSearchFilter";
 import type { GameFileInfo } from "./types";
 
 /** The rows the commands take: a folder or a file, in the plain tree, the filtered one or the hits. */
@@ -323,7 +323,11 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
   }
 
   private updateHeader(): void {
-    if (this.view) this.view.message = viewHeader(this.viewState());
+    if (this.view) {
+      const state = this.viewState();
+      this.view.message = viewHeader(state);
+      this.view.description = viewWord(state);
+    }
     void vscode.commands.executeCommand("setContext", "redcode.assetsFiltered", !!this.filterState);
     void vscode.commands.executeCommand("setContext", "redcode.assetsSearched", !!this.searchState);
   }
