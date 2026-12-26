@@ -109,17 +109,8 @@ export function tellServer(dir: string, now: Record<string, string>): Record<str
   return told;
 }
 
-const quote = (s: string) => `"${s}"`;
-
-/** The one line that tells Claude Code of the server, for every project of this user. */
-export const claudeLine = (e: ServerEntry): string =>
-  ["claude mcp add --scope user redcode", ...Object.entries(e.env ?? {}).map(([k, v]) => `-e ${/[^\w:.\\/-]/.test(v) ? quote(`${k}=${v}`) : `${k}=${v}`}`), "--", quote(e.command), ...e.args.map(quote)].join(" ");
-
 /** The entry other MCP clients keep in their settings file. */
 export const jsonEntry = (e: ServerEntry): string => JSON.stringify({ redcode: { command: e.command, args: e.args, ...(Object.keys(e.env ?? {}).length ? { env: e.env } : {}) } }, null, 2);
 
-/** Where Claude Code's installers put `claude`, for an editor whose PATH does not have it. */
-export function claudeSpots(): string[] {
-  const home = os.homedir();
-  return [path.join(home, ".local", "bin", "claude.exe"), path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "npm", "claude.cmd")];
-}
+/** Where Claude Code's installers put `claude` under a home folder, for an editor whose PATH does not have it. */
+export const claudeSpots = (home: string): string[] => [path.join(home, ".local", "bin", "claude.exe"), path.join(home, "AppData", "Roaming", "npm", "claude.cmd")];

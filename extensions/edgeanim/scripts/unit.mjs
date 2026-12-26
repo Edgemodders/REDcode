@@ -418,6 +418,9 @@ async function wholeExtension(home) {
 
 async function connectAssistant(home) {
   process.env.LOCALAPPDATA = path.join(home, "local");
+  // Never the real one: which assistants are found, and how they are connected, is read there.
+  process.env.REDCODE_CONNECT_HOME = path.join(home, "user");
+  fs.mkdirSync(path.join(home, "user", ".claude"), { recursive: true });
   const ext = path.join(home, "ext");
   // The default Steam folder, with a space and brackets in it.
   const game = path.join(home, "Program Files (x86)", "Cyberpunk 2077");
@@ -487,6 +490,14 @@ async function connectAssistant(home) {
   set({ gamePath: game, bridgePath: bridge("0.24.0") });
   refresh(context, log);
   check(started() === is(bridge("0.24.0"), game, "") && !log.lines.some((l) => /could not/.test(l)), "and REDcode's start brings it up to date");
+  // The EDGE plugin carries the server: Connect says so and hands over the line that removes the entry beside it.
+  const plugin = path.join(home, "user", ".claude", "plugins", "edge");
+  put(path.join(home, "user", ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "edge@edgemodders": [{ installPath: plugin }] } }));
+  put(path.join(plugin, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "edge", mcpServers: { redcode: {} } }));
+  put(path.join(home, "user", ".claude", "settings.json"), JSON.stringify({ enabledPlugins: { "edge@edgemodders": true } }));
+  put(path.join(home, "user", ".claude.json"), JSON.stringify({ mcpServers: { redcode: {} } }));
+  code.answers.warning = "Copy the Remove Command";
+  check((await copied("connect")) === "claude mcp remove --scope user redcode" && /connected to Claude Code twice/.test(code.seen.warnings.at(-1)), "beside the EDGE plugin Connect adds nothing, and the remove line is only copied");
 }
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "edgeanim-"));

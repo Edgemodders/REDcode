@@ -2700,8 +2700,7 @@ await check("the MCP server ships whole, goes to its place once, and only what c
   fs.writeFileSync(a.serverIn(to), "an older one");
   assert.equal(a.installServer(from, to), 1);
   assert.ok(fs.readFileSync(a.serverIn(to)).equals(fs.readFileSync(path.join(from, "server.cjs"))));
-  const entry = { command: "node", args: [a.serverIn(to)], env: { REDCODE_GAME_PATH: "E:\\Games\\Cyberpunk 2077" } };
-  assert.equal(a.claudeLine(entry), `claude mcp add --scope user redcode -e "REDCODE_GAME_PATH=E:\\Games\\Cyberpunk 2077" -- "node" "${a.serverIn(to)}"`);
+  const entry = { command: "node", args: [a.serverIn(to)] };
   assert.deepEqual(JSON.parse(a.jsonEntry({ ...entry, env: {} })), { redcode: { command: "node", args: entry.args } });
 });
 
@@ -2714,9 +2713,55 @@ await check("Connect an Assistant follows EDGEfx's pattern: the editor sees the 
   assert.equal(pkg.contributes.commands.find((c) => c.command === "redcode.connectAssistant").title, "Connect an Assistant (MCP)...");
   const src = fs.readFileSync(here("src/connectAssistant.ts"), "utf8");
   assert.match(src, /registerMcpServerDefinitionProvider!\("redcode\.mcp"/);
-  for (const label of ["$(plug) Connect Claude Code", "$(terminal) Copy the Claude Code command", "$(json) Copy a JSON entry", "$(file) Reveal the server file"]) assert.ok(src.includes(`label: "${label}"`), label);
-  assert.ok(src.includes("claude command isn't on the PATH. Copy the command and run it where Claude Code works?"));
+  const at = ["`$(plug) Connect ${a.name}`", "`$(terminal) Copy the ${a.name} command`", '"$(json) Copy a JSON entry"', '"$(file) Reveal the server file"'].map((label) => src.indexOf(`label: ${label}`));
+  assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), "the rows, in the pattern's order");
   assert.match(fs.readFileSync(here("src/extension.ts"), "utf8"), /registerWithEditor\(context, log\)/);
+});
+
+await check("which assistants are found, how each is connected, and what connecting runs (EDGEfx's connect.ts)", async () => {
+  const { addLine, connect, findAssistants, pluginWith, stateOf } = require("../dist/connect.js");
+  const home = path.join(tmp, "connect-home");
+  const put = (f, body) => {
+    fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true });
+    fs.writeFileSync(path.join(home, f), typeof body === "string" ? body : JSON.stringify(body));
+  };
+  // Stand-in commands: the ones named answer, and every line is noted. Never the real claude or codex.
+  const commands = (answer, fail) => {
+    const ran = [];
+    return { ran, run: async (line, cwd) => (ran.push(cwd ? `${line} @ ${cwd}` : line), { ok: answer.some((c) => line.startsWith(`${c} `)) && !fail?.test(line), out: fail?.test(line) ? "refused\nmore" : "ok" }) };
+  };
+  const both = commands(["claude", "codex"]);
+  const node = { command: "node", env: {} };
+  const file = "C:\\Users\\x\\AppData\\Local\\REDcode\\mcp\\start.cjs";
+  fs.mkdirSync(home, { recursive: true });
+  assert.deepEqual(await findAssistants(home, commands([]).run), []);
+  put(".codex/config.toml", '[mcp_servers.pencil]\ncommand = "x"\n\n[mcp_servers.redcode]\ncommand = "node"\n');
+  assert.deepEqual((await findAssistants(home, commands([]).run)).map((a) => [a.id, a.cli, stateOf(a)]), [["codex", false, "connected"]]);
+  put(".claude.json", { projects: { "E:/Mods/Proj": { mcpServers: { redcode: {} } } } });
+  assert.deepEqual((await findAssistants(home, both.run, "e:\\mods\\proj\\")).map(stateOf), ["connected in this folder only", "connected"]);
+
+  // The EDGE plugin carries redcode today: it counts when it is installed, turned on and has the server.
+  const dir = path.join(home, ".claude", "plugins", "cache", "edge");
+  put(".claude/plugins/installed_plugins.json", { version: 2, plugins: { "edge@edgemodders": [{ scope: "user", installPath: dir }] } });
+  put(".claude/plugins/cache/edge/.claude-plugin/plugin.json", { name: "edge", mcpServers: { redcode: {} } });
+  put(".claude/settings.json", { enabledPlugins: { "edge@edgemodders": false } });
+  assert.equal(pluginWith(home, "redcode"), undefined, "not turned on");
+  put(".claude/settings.json", { enabledPlugins: { "edge@edgemodders": true } });
+  const twice = (await findAssistants(home, both.run, "E:\\Mods\\Proj"))[0];
+  assert.equal(stateOf(twice), "connected twice: by the EDGE plugin (plugin:edge:redcode) and by an entry of its own in this folder");
+  both.ran.length = 0;
+  const said = await connect({ ...twice, connected: { ...twice.connected, user: true } }, both.run, node, file, "E:\\Mods\\Proj");
+  assert.equal(said.copy, "claude mcp remove --scope user redcode\nclaude mcp remove --scope local redcode", "two lines: Windows PowerShell 5.1 refuses &&");
+  const plugin = await connect({ ...twice, connected: { user: false, here: false, plugin: "plugin:edge:redcode" } }, both.run, node, file);
+  assert.ok(!plugin.ok && !plugin.copy && /already connects REDcode to Claude Code/.test(plugin.said));
+  assert.deepEqual(both.ran, [], "nothing is run beside a plugin");
+
+  const done = await connect({ id: "claude", name: "Claude Code", cli: true, connected: { user: true, here: true } }, both.run, node, file, "E:\\Mods\\Proj");
+  assert.ok(done.ok);
+  assert.deepEqual(both.ran, ["claude mcp remove --scope user redcode", "claude mcp remove --scope local redcode @ E:\\Mods\\Proj", `claude mcp add --scope user redcode -- "node" "${file}"`]);
+  assert.equal(addLine("codex", { command: "C:\\Code\\Code.exe", env: { ELECTRON_RUN_AS_NODE: "1" } }, file), `codex mcp add redcode --env ELECTRON_RUN_AS_NODE=1 -- "C:\\Code\\Code.exe" "${file}"`);
+  const failed = await connect({ id: "codex", name: "Codex", cli: true, connected: { user: true, here: false } }, commands(["codex"], /mcp add/).run, node, file);
+  assert.ok(!failed.ok && /didn't take the server: refused\. REDcode's earlier registration \(for every session\) was removed before/.test(failed.said));
 });
 
 await check("the button states are EDGEfx's file, the same in EDGEanim, on every page with a button", () => {

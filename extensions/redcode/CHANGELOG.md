@@ -44,6 +44,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - The line above a view shows the search and the filter at once, such as `Search: "jacket" (42 found) · Filter: "leather"`, and an empty list says which of the two emptied it.
 - The Search and Filter boxes open on the words you typed last, so you can change them, and an empty box clears.
 - The view's own buttons are no longer in the Command Palette; the named commands above take their place.
+- **Connect an Assistant (MCP)...** has a **Connect** row for each assistant found on your PC, Claude Code and Codex, and says how each is connected now. When the EDGE plugin for Claude Code already brings REDcode's tools, it adds nothing beside it. When both are there, every tool runs twice: it says so and gives you the line that removes REDcode's own entry.
 - Connect an Assistant's last entry is **Reveal the server file**, as in the other EDGE tools.
 - A button reached with the keyboard shows a cyan ring, so it no longer looks switched on (the EDGE tools' shared button file).
 

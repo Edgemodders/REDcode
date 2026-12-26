@@ -1,12 +1,15 @@
 // "Connect an Assistant (MCP)..." on the Project view's "..." menu (the owner, 2026-12-19, for every EDGE tool with an MCP
-// server; the menu follows EDGEmat's and EDGEfx's): registers REDcode's server with Claude Code, or copies the command or a
-// JSON entry for other clients. Nothing is connected before the modder picks it here.
+// server; the menu follows EDGEfx's): a Connect row for each assistant found on the PC (Claude Code, Codex), each through
+// its own command, then a row to copy that command, a JSON entry for any other client, and the server file. Which are found
+// and what connecting runs is connect.ts. Nothing is connected before the modder picks it here.
 
 import { exec, execFile } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { assistantDir, claudeLine, claudeSpots, installServer, jsonEntry, serverEnv, serverIn, startIn, tellServer, type ServerEntry } from "./assistant";
+import { assistantDir, claudeSpots, installServer, jsonEntry, serverEnv, serverIn, startIn, tellServer } from "./assistant";
+import { addLine, connect, findAssistants, stateOf, type Assistant, type Run } from "./connect";
 
 const bundled = (context: vscode.ExtensionContext) => path.join(context.extensionPath, "dist", "mcp");
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -100,7 +103,15 @@ const runner = () =>
       resolve(!err && major >= 20 ? { command: "node", env: {} } : { command: process.execPath, env: { ELECTRON_RUN_AS_NODE: "1" } });
     }),
   );
-const shell = (line: string) => new Promise<{ ok: boolean; out: string }>((resolve) => exec(line, { windowsHide: true, timeout: 60000 }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+const shell: Run = (line, cwd) =>
+  new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
+
+/** The shell, with `claude` where its installer put it when the PATH does not have it. */
+async function shellWithClaude(home: string): Promise<Run> {
+  if ((await shell("claude --version")).ok) return shell;
+  const spot = claudeSpots(home).find((p) => fs.existsSync(p));
+  return spot ? (line, cwd) => shell(line.replace(/^claude(?= )/, () => `"${spot}"`), cwd) : shell;
+}
 
 /** REDcode's settings as they count here, defaults and the workspace's included. */
 function paths(context: vscode.ExtensionContext): Record<string, string> {
@@ -108,47 +119,63 @@ function paths(context: vscode.ExtensionContext): Record<string, string> {
   return serverEnv({ bridgePath: s.get<string>("bridgePath", ""), gamePath: s.get<string>("gamePath", ""), dotnetRoot: s.get<string>("dotnetRoot", "") }, context.extensionPath);
 }
 
+/** REDCODE_CONNECT_HOME points it at a scratch home folder, for tests. */
 export async function connectAssistant(context: vscode.ExtensionContext, log: vscode.OutputChannel): Promise<void> {
   const file = startIn(assistantDir());
   if (!fs.existsSync(serverIn(bundled(context)))) throw new Error("the MCP server is missing from this REDcode. Reinstall REDcode, then try again");
-  type Pick = vscode.QuickPickItem & { action: "claude" | "copy" | "json" | "reveal" };
+  const home = process.env.REDCODE_CONNECT_HOME || os.homedir();
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const run = await shellWithClaude(home);
+  const [node, found] = await Promise.all([runner(), findAssistants(home, run, folder)]);
+
+  type Pick = vscode.QuickPickItem & { action: "connect" | "copy" | "json" | "reveal"; who?: Assistant };
+  const detailOf = (a: Assistant) =>
+    a.connected.plugin && (a.connected.user || a.connected.here)
+      ? "Every tool runs twice. Pick it for the line that removes REDcode's own entry, leaving the plugin's."
+      : a.connected.plugin
+        ? `Nothing to do: the plugin brings REDcode's tools to ${a.name}. A second registration would run every tool twice.`
+        : `Registers REDcode for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session, in your project's folder.`;
   const picks: Pick[] = [
-    { label: "$(plug) Connect Claude Code", description: "claude mcp add redcode ...", detail: "Registers REDcode for every Claude Code session, replacing an older registration. The EDGE plugin for Claude Code has these tools already.", action: "claude" },
-    { label: "$(terminal) Copy the Claude Code command", description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy" },
+    ...found.map((a): Pick => ({ label: `$(plug) Connect ${a.name}`, description: stateOf(a), detail: detailOf(a), action: "connect", who: a })),
+    ...found.filter((a) => !a.connected.plugin).map((a): Pick => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy", who: a })),
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server's entry for a client's MCP settings file.", action: "json" },
     { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
   ];
   const placeHolder = editorChatSeesTools() ? "VS Code's own chat already sees REDcode's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to REDcode's tools.";
   const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder });
   if (!picked) return;
+  const a = picked.who;
+
+  if (picked.action === "connect" && a?.connected.plugin) {
+    const { said, copy } = await connect(a, run, node, file, folder);
+    log.appendLine(`Assistants: ${said}`);
+    if (!copy) return void vscode.window.showInformationMessage(said);
+    // Connected twice: the modder's own entry is theirs to remove, so the lines are only copied.
+    if ((await vscode.window.showWarningMessage(`REDcode: ${said}`, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(copy);
+    return;
+  }
+
   installServer(bundled(context), assistantDir());
   const told = tellServer(assistantDir(), paths(context));
   if (picked.action === "reveal") return void (await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(file)));
-
-  const run = await runner();
-  const entry: ServerEntry = { command: run.command, args: [file], env: run.env };
-  const line = claudeLine(entry);
-  if (picked.action === "json") {
-    await vscode.env.clipboard.writeText(jsonEntry(entry));
-    return void vscode.window.showInformationMessage("Copied the JSON entry for REDcode's server.");
+  const nodeNote = node.command === process.execPath ? " It runs with VS Code's own Node, since Node 20 or later isn't on the PATH: connect again if VS Code moves." : "";
+  if (picked.action === "json" || !a) {
+    await vscode.env.clipboard.writeText(jsonEntry({ command: node.command, args: [file], env: node.env }));
+    return void vscode.window.showInformationMessage(`Copied the JSON entry for REDcode's server.${nodeNote}`);
   }
+  const line = addLine(a.id, node, file);
+  log.appendLine(`Assistants: ${line}`);
   if (picked.action === "copy") {
     await vscode.env.clipboard.writeText(line);
-    return void vscode.window.showInformationMessage("Copied. Paste it in a terminal, then start a new Claude Code session.");
+    return void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${nodeNote}`);
   }
 
-  const added = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Connecting REDcode to Claude Code" }, async () => {
-    let claude = "claude";
-    if (!(await shell("claude --version")).ok) claude = claudeSpots().filter((p) => fs.existsSync(p)).map((p) => `"${p}"`)[0] ?? claude;
-    await shell(`${claude} mcp remove --scope user redcode`);
-    return shell(line.replace(/^claude/, () => claude));
-  });
-  log.appendLine(`Assistants: ${line}`);
-  log.appendLine(`Assistants: ${added.out}`);
-  if (added.ok && !told.REDCODE_GAME_PATH) return void vscode.window.showWarningMessage("REDcode is connected to Claude Code, but REDcode does not know your game folder yet. Run REDcode: Set Game Folder, then start a new Claude Code session.");
-  if (added.ok) return void vscode.window.showInformationMessage("REDcode is connected to Claude Code. Start a new Claude Code session, in your project's folder, and ask it to find a game file.");
-  const missing = /not recognized|not found|ENOENT/i.test(added.out);
-  const go = await vscode.window.showWarningMessage(missing ? "REDcode: Claude Code's claude command isn't on the PATH. Copy the command and run it where Claude Code works?" : `REDcode: Claude Code did not take the server: ${added.out.split(/\r?\n/)[0]}`, "Copy the Command", "Show Log");
+  const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Connecting REDcode to ${a.name}` }, () => connect(a, run, node, file, folder));
+  if (result.removed.length) log.appendLine(`Assistants: removed REDcode's earlier registration with ${a.name} (${result.removed.join(", ")})`);
+  log.appendLine(`Assistants: ${result.said}`);
+  if (result.ok && !told.REDCODE_GAME_PATH) return void vscode.window.showWarningMessage(`REDcode is connected to ${a.name}, but REDcode does not know your game folder yet. Run REDcode: Set Game Folder, then start a new ${a.name} session.`);
+  if (result.ok) return void vscode.window.showInformationMessage(`${result.said}${nodeNote}`);
+  const go = await vscode.window.showWarningMessage(`REDcode: ${result.said}`, "Copy the Command", "Show Log");
   if (go === "Copy the Command") await vscode.env.clipboard.writeText(line);
   else if (go) log.show();
 }
