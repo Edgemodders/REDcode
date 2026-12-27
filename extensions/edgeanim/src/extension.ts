@@ -14,12 +14,16 @@ import { OpenRows } from "../../redcode/src/openRows";
 import { openWiki } from "../../redcode/src/openWiki";
 import { showViewInput } from "../../redcode/src/viewInputBox";
 import { viewMessage, viewWord, wordFilter } from "../../redcode/src/viewSearchFilter";
+import { gameApp, installPack, newestPack } from "./gameApp";
 import { filtered, gameAnims, hasWords, treeOf, type Folder, type GameFile } from "./games";
 import { redcode, type RedcodeApi } from "./redcode";
 import * as work from "./work";
 
 /** EDGEanim's section of the EDGE wiki: its front page, the page on its views, and the shared Library page. */
-const Wiki = { home: "edgeanim/index.html", views: "edgeanim/in-vscode.html#the-five-views", library: "library.html" };
+const Wiki = { home: "edgeanim/index.html", views: "edgeanim/in-vscode.html#the-five-views", library: "library.html", inGame: "edgeanim/game.html", byHand: "edgeanim/install.html#edgeanim-in-the-game", rednode: "rednode/install.html" };
+
+/** Kept for every window: the modder's Don't Ask Again on the app for the game. */
+const NoGameApp = "edgeanim.gameApp.dontAsk";
 
 const setContext = (key: string, value: unknown) => void vscode.commands.executeCommand("setContext", key, value);
 
@@ -559,6 +563,56 @@ export function activate(context: vscode.ExtensionContext): void {
     if (quick > 0) quick--;
   };
 
+  // ---- EDGEanim's app for the game (packs/edgeanim, a REDnode app of its own) ----
+  let installing = false;
+  /** Install the App for the Game...: from the notification below, or from the palette at any time. */
+  const installGameApp = async (): Promise<void> => {
+    if (installing) return;
+    const folder = need().gamePath();
+    if (!folder) {
+      const go = await vscode.window.showWarningMessage("EDGEanim: REDcode does not know your game folder yet.", "Set Game Folder");
+      if (go) await vscode.commands.executeCommand("redcode.setGameFolder");
+      return;
+    }
+    const now = gameApp(folder);
+    if (now.state === "no-rednode") {
+      const go = await vscode.window.showWarningMessage("EDGEanim: the app for the game runs in REDnode, which is not in your game. Install REDnode first.", "How to Install REDnode");
+      if (go) await openWiki(Wiki.rednode);
+      return;
+    }
+    if (now.state === "there") {
+      const has = now.version ? `EDGEanim ${now.version} is in REDnode already.` : `there is a folder named edgeanim in REDnode already, with no app in it that can be read: ${now.dir}`;
+      return void vscode.window.showInformationMessage(now.version ? has : `EDGEanim: ${has}`);
+    }
+    installing = true;
+    try {
+      const { pack, dir } = await busy("installing the app for the game", async () => {
+        const found = await newestPack();
+        return { pack: found, dir: await installPack(folder, found) };
+      });
+      log.appendLine(`The app for the game, ${pack.version}, is in ${dir}`);
+      const go = await vscode.window.showInformationMessage(`EDGEanim ${pack.version} is in REDnode. In the game press F10, open the Mod Manager, switch EDGEanim on and allow what it asks for.`, "How to Use It");
+      if (go) await openWiki(Wiki.inGame);
+    } catch (e) {
+      log.appendLine(`The app for the game was not installed: ${words(e)}`);
+      const go = await vscode.window.showErrorMessage(`EDGEanim: the app for the game was not installed: ${words(e)}.`, "Install It by Hand");
+      if (go) await openWiki(Wiki.byHand);
+    } finally {
+      installing = false;
+    }
+  };
+  /** Once a window: REDnode is in the game and EDGEanim's app is not in it (the owner, 2026-12-27). */
+  let offered = false;
+  const offerGameApp = async (): Promise<void> => {
+    const folder = api?.gamePath?.();
+    if (offered || installing || !folder || context.globalState.get(NoGameApp) || gameApp(folder).state !== "missing") return;
+    offered = true;
+    const go = await vscode.window.showInformationMessage("EDGEanim's app for the game is not in your REDnode yet. It plays your animations in the running game, on a character or on V.", "Install", "What Is It?", "Don't Ask Again");
+    if (go === "Install") await installGameApp().catch(fail);
+    else if (go === "What Is It?") await openWiki(Wiki.inGame);
+    else if (go) await context.globalState.update(NoGameApp, true);
+  };
+
   // The clips' records change as the editor works: read again a moment after the last change.
   const watchers: vscode.Disposable[] = [];
   let soon: ReturnType<typeof setTimeout> | undefined;
@@ -621,7 +675,9 @@ export function activate(context: vscode.ExtensionContext): void {
       wanted = true;
       quick = 20;
       void ask();
+      void offerGameApp().catch((e) => log.appendLine(`Whether REDnode has the app for the game could not be told: ${words(e)}`));
     }),
+    over("edgeanim.installGameApp", installGameApp),
     on("edgeanim.open", () => create.focus()),
     over("edgeanim.new", newOne),
     over("edgeanim.importGlb", importGlb),
@@ -730,5 +786,6 @@ export function activate(context: vscode.ExtensionContext): void {
       settled = true;
       void create.refresh();
       void ask();
+      void offerGameApp().catch((e) => log.appendLine(`Whether REDnode has the app for the game could not be told: ${words(e)}`));
     });
 }

@@ -49,6 +49,7 @@
     "onCommand:edgeanim.importGlb",
     "onCommand:edgeanim.copyGameClip",
     "onCommand:edgeanim.openClip",
+    "onCommand:edgeanim.installGameApp",
     "onCommand:edgeanim.desk.filterFromPalette",
     "onCommand:edgeanim.project.filterFromPalette",
     "onCommand:edgeanim.library.filterFromPalette",
@@ -147,6 +148,11 @@
       {
         "command": "edgeanim.openClip",
         "title": "Open an Animation...",
+        "category": "EDGEanim"
+      },
+      {
+        "command": "edgeanim.installGameApp",
+        "title": "Install the App for the Game",
         "category": "EDGEanim"
       },
       {

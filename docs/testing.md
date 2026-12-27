@@ -112,6 +112,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-25 | **Passed** (by EDGEweb's script; PM-2's Look, the owner's) |
 | [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | 2026-12-25 | SF-1 to SF-23 **passed** (EDGEweb's script; SF-3's Look, the owner's); SF-24 to SF-27 by script in part; SF-28 and SF-29 not run |
 | [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
+| [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | Not run | Built 2026-12-27; unit checks pass, and the real release was installed into a made-up game folder by script |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | Not run | Built 2026-12-24; passed in Chrome on the view's own page, by the pixel |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -4203,6 +4204,25 @@ For [the pair mode](design/pair-mode.html#marks-as-built-2026-12-18): heads on t
 | 2026-12-20, EDGEweb's session by script (a4a1cd8 in a scratch copy, REDbridge 0.24.0, copies of the test projects) | **M-1 and M-2 as expected**, M-1's Look the owner's. Fixed after it: the names of marks close together were drawn over each other. An empty name box adds a mark named hit, as its grey text says, and Enter adds too. Open: M-3 and M-4, in the game |
 | 2026-12-20, the owner, on the dev PC (ade3302) | **M-1 to M-4 pass** ("RC48 all works now"). On the first try the game stopped with a graphics driver error (nvlddmkm 153, "Gpu Crash for unknown reasons"), two seconds after an Alt+Tab; the second try ran through, and the same error is in Windows' log on two earlier days |
 | 2026-12-20, the owner, on EDGEweb's results page (EDGEweb's pictures) | **M-1's Look passes** in EDGEweb's picture too ("Yes": about as close as in the game) |
+
+## The app for the game, offered in VS Code
+
+Asked for by the owner on 2026-12-27: EDGEanim for VS Code says so when REDnode is in the game without EDGEanim's own app (`packs/edgeanim`), and installs it (`extensions/edgeanim/src/gameApp.ts`). The app comes from its newest GitHub release, checked against the SHA-256 GitHub lists, and goes straight into REDnode's apps folder. It is not shipped inside the extension, whose own zip is on Nexus Mods, where the app must not be. One that is there already is never written over: it may be a mod manager's linked file.
+
+Checked: the type check and EDGEanim's unit checks (offered once a window, only with REDnode there and the app not; Don't Ask Again; the game folder set later; no internet; a damaged download; Install; one already there left alone). By script on 2026-12-27 the real release, 0.2.0, was downloaded and installed into a made-up game folder. Not run: VS Code itself, and REDnode taking the app while the game runs.
+
+**Before (GA-1 to GA-6):** a made-up game folder, never the real one: an empty file `bin\x64\Cyberpunk2077.exe` and the empty folder `red4ext\plugins\REDnode\apps` in it. A project folder whose `.vscode\settings.json` sets `redcode.gamePath` to it. EDGEanim's state is fresh (a new profile, or Don't Ask Again never pressed).
+
+| Step | Do | Expected |
+|---|---|---|
+| GA-1 | Open the project folder and click the EDGEanim icon at the far left | A notification at the bottom right: "EDGEanim's app for the game is not in your REDnode yet. It plays your animations in the running game, on a character or on V.", with **Install**, **What Is It?** and **Don't Ask Again** |
+| GA-2 | Press **What Is It?** | The wiki's page EDGEanim in the game opens in a tab. Nothing is in the `apps` folder |
+| GA-3 | Run **Developer: Reload Window**, click the EDGEanim icon and press **Install** in the notification | Within a few seconds: "EDGEanim 0.2.0 is in REDnode. In the game press F10, open the Mod Manager, switch EDGEanim on and allow what it asks for." The folder `apps\edgeanim` has `mod.mjs`, `rednode-app.json` and `LICENSE.txt` |
+| GA-4 | Reload the window again and click the EDGEanim icon. Then run **EDGEanim: Install the App for the Game** from the Command Palette | No notification about the app. The command says "EDGEanim 0.2.0 is in REDnode already." |
+| GA-5 | Delete the made-up `apps\edgeanim` folder, reload, click the icon and press **Don't Ask Again**. Reload once more and click the icon | It does not ask again. The command still installs it |
+| GA-6 | Delete the made-up `apps` folder's parent, `REDnode`, reload and click the icon. Then run the command | No notification. The command says REDnode is not in the game, with **How to Install REDnode** |
+| GA-7 | The owner's, with the real game folder, whose REDnode has the app already. Start the game and load a save. In File Explorer move the folder `edgeanim` out of `E:\SteamLibrary\steamapps\common\Cyberpunk 2077\red4ext\plugins\REDnode\apps` to the desktop. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug and press F5; in the new window click the EDGEanim icon at the far left. Press **Install** in the notification at the bottom right | The notification says EDGEanim's app for the game is not in your REDnode yet. After Install, within a few seconds: "EDGEanim 0.2.0 is in REDnode. In the game press F10, ...". **Look:** Is it clear what the notification offers? |
+| GA-8 | In the game press **F10** and open **Mod Manager** in the launcher. Find **EDGEanim** in the list, switch it on if it is off, and allow what it asks for. Then delete the `edgeanim` folder on the desktop | EDGEanim is in the list with no restart of the game, and its window opens |
 
 ## EDGEanim's own extension (E1)
 

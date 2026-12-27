@@ -6,6 +6,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 
 **New**
 
+- When REDnode is in your game and EDGEanim's app for the game is not, EDGEanim says so and offers **Install**: it gets the app from its GitHub release and puts it in REDnode. The app plays your animations in the running game, on a character or on V. **Don't Ask Again** turns the offer off, and **EDGEanim: Install the App for the Game** in the Command Palette does it at any time.
 - **Pack and Play** at the top of the Project view, REDcode's own command: it packs the open project and gets it into the game, with no trip to REDcode's side bar.
 - In EDGEkit, a book at the top of EDGEanim's side bar opens EDGEanim's own section of the wiki (EDGEkit's next release).
 

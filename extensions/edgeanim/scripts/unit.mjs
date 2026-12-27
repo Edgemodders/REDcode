@@ -3,6 +3,7 @@
 //   node esbuild.mjs && node scripts/unit.mjs
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -109,8 +110,8 @@ function fakeCode() {
       this.uri = uri;
     }
   }
-  const seen = { context: {}, errors: [], warnings: [], progress: [], closed: [], copied: "", ran: [] };
-  const answers = { warning: undefined, close: true, pick: undefined, input: undefined };
+  const seen = { context: {}, errors: [], warnings: [], infos: [], progress: [], closed: [], copied: "", ran: [] };
+  const answers = { info: undefined, warning: undefined, close: true, pick: undefined, input: undefined };
   const settings = {};
   const commands = new Map();
   const views = {};
@@ -176,7 +177,7 @@ function fakeCode() {
         withProgress: (o, run) => (o.title && seen.progress.push(o.title), run({ report() {} })),
         showErrorMessage: async (m) => void seen.errors.push(m),
         showWarningMessage: async (m) => (seen.warnings.push(m), answers.warning),
-        showInformationMessage: async () => undefined,
+        showInformationMessage: async (m, ...buttons) => (seen.infos.push(m), buttons.find((b) => b === answers.info)),
         showQuickPick: async (items) => items.find(typeof answers.pick === 'function' ? answers.pick : (i) => i.action === answers.pick),
         showInputBox: async (o) => ((seen.boxValue = o.value), answers.input),
         // REDcode's shared Filter box (src/viewInputBox.ts): it opens on the words on now; answers.input is typed and
@@ -415,6 +416,110 @@ async function wholeExtension(home) {
   }
 }
 
+// ---- EDGEanim's app for the game: offered when REDnode is there without it, and put there from its release ----
+
+async function gameAppInstall(home) {
+  const { gameApp, installPack, newestPack } = createRequire(import.meta.url)("../dist/gameApp.js");
+  const at = ["red4ext", "plugins", "REDnode", "apps"];
+  const game = path.join(home, "Cyberpunk 2077");
+  const app = path.join(game, ...at, "edgeanim");
+  fs.mkdirSync(game, { recursive: true });
+  check(gameApp(game).state === "no-rednode", "a game without REDnode is not asked about the app");
+  fs.mkdirSync(path.join(game, ...at), { recursive: true });
+  check(gameApp(game).state === "missing", "REDnode without the app is found");
+
+  // A release as GitHub gives it, with a zip like the real one's.
+  const stage = path.join(home, "stage");
+  fs.mkdirSync(path.join(stage, ...at, "edgeanim", "sub"), { recursive: true });
+  for (const [f, text] of [["mod.mjs", "// app"], ["sub/page.html", "page"], ["rednode-app.json", '{ "id": "edgeanim", "version": "0.10.0" }']]) fs.writeFileSync(path.join(stage, ...at, "edgeanim", f), text);
+  const zip = path.join(home, "app.zip");
+  execFileSync(path.join(process.env.SystemRoot, "System32", "tar.exe"), ["-a", "-c", "-f", zip, "red4ext"], { cwd: stage });
+  const bytes = fs.readFileSync(zip);
+  let digest = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+  let offline = false;
+  const asked = [];
+  const web = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    asked.push(url);
+    if (offline) throw new TypeError("fetch failed");
+    if (url.endsWith("/tags/edgeanim-v") && url.includes("matching-refs")) return Response.json(["edgeanim-v0.9.0", "edgeanim-v0.10.0", "edgeanim-v0.11.0", "edgeanim-vscode-v1.0.0"].map((t) => ({ ref: `refs/tags/${t}` })));
+    if (url.endsWith("/releases/tags/edgeanim-v0.10.0")) return Response.json({ assets: [{ name: "EDGEanim-0.10.0.zip", browser_download_url: "https://zip/", digest }] });
+    if (url === "https://zip/") return new Response(bytes);
+    return new Response("", { status: 404 });
+  };
+  const code = fakeCode();
+  const { seen, answers, commands } = code;
+  const temps = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("edgeanim-app-")).length;
+  const before = temps();
+  try {
+    const pack = await newestPack();
+    check(pack.version === "0.10.0", `the newest release with a zip, by number, and never the extension's own (${pack.version})`);
+    const said = await installPack(game, { ...pack, sha256: "0".repeat(64) }).catch((e) => e.message);
+    check(/damaged/.test(said) && !fs.existsSync(app), "a download that is not the one GitHub lists is not installed");
+
+    // The extension over it: offered once, and the modder's answers.
+    const event = () => ({ dispose() {} });
+    let folder = game;
+    const redcode = { apiVersion: 1, version: "0.10.20", editsAnyClip: true, project: () => undefined, bridge: () => undefined, gamePath: () => folder, onDidChangeProject: event, keys: { onDidChange: event, status: async () => ({ set: false }) }, openAnimation: async () => undefined };
+    code.api.extensions.getExtension = () => ({ isActive: true, exports: redcode });
+    const kept = new Map();
+    const contexts = [];
+    // A copy: the bundle itself is loaded already, over another stand-in.
+    const bundle = path.join(home, "extension.cjs");
+    fs.copyFileSync(here("dist/extension.js"), bundle);
+    const close = () => contexts.splice(0).forEach((c) => c.subscriptions.forEach((s) => s?.dispose?.()));
+    /** A window opened, the one before it closed. */
+    const start = () => {
+      close();
+      const context = { subscriptions: [], extensionUri: code.api.Uri.file(home), globalState: { get: (k) => kept.get(k), update: async (k, v) => void kept.set(k, v) } };
+      contexts.push(context);
+      seen.infos.length = 0;
+      over(code, bundle).activate(context);
+    };
+    const offered = () => seen.infos.filter((m) => /not in your REDnode yet/.test(m)).length;
+    const settle = () => new Promise((r) => setTimeout(r, 60));
+    start();
+    check(await until(() => offered() === 1), "with REDnode in the game and the app not, EDGEanim offers it");
+    code.config.fire({ affectsConfiguration: () => true });
+    await settle();
+    check(offered() === 1 && !fs.existsSync(app), "once a window, and nothing is installed by itself");
+    answers.info = "Don't Ask Again";
+    start();
+    await until(() => kept.size);
+    start();
+    await settle();
+    check(offered() === 0, "not again after Don't Ask Again");
+    kept.clear();
+    answers.info = undefined;
+    folder = undefined;
+    start();
+    await settle();
+    check(offered() === 0, "nor before REDcode knows the game folder");
+    folder = game;
+    code.config.fire({ affectsConfiguration: () => true });
+    check(await until(() => offered() === 1), "but as soon as it does");
+
+    offline = true;
+    await commands.get("edgeanim.installGameApp")();
+    check(/could not be reached/.test(seen.errors.at(-1)) && !fs.existsSync(app), "with no internet it says so, and leaves nothing behind");
+    offline = false;
+    answers.info = "Install";
+    start();
+    check(await until(() => seen.infos.some((m) => /^EDGEanim 0\.10\.0 is in REDnode\. In the game press F10/.test(m))), "Install puts it in REDnode and says how to switch it on");
+    check(gameApp(game).version === "0.10.0" && fs.existsSync(path.join(app, "sub", "page.html")), "with every file of the release");
+    answers.info = undefined;
+    fs.writeFileSync(path.join(app, "mod.mjs"), "// the modder's own");
+    const calls = asked.length;
+    start();
+    await commands.get("edgeanim.installGameApp")();
+    check(offered() === 0 && /0\.10\.0 is in REDnode already/.test(seen.infos.at(-1)) && asked.length === calls && fs.readFileSync(path.join(app, "mod.mjs"), "utf8") === "// the modder's own", "one that is there is not offered, asked for or written over");
+    check(temps() === before, "no temporary folder is left");
+    close();
+  } finally {
+    globalThis.fetch = web;
+  }
+}
+
 // ---- REDcode's Connect an Assistant, the command itself: what it hands over ----
 
 async function connectAssistant(home) {
@@ -633,6 +738,7 @@ try {
 
   await createPage();
   await wholeExtension(path.join(dir, "whole"));
+  await gameAppInstall(path.join(dir, "game-app"));
   await connectAssistant(path.join(dir, "assistant"));
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

@@ -196,6 +196,16 @@ By the owner:
 | EA8 | From the icon, make one animation from words and change it, with no help from the docs. Look: does the Desk lead where you would start? |
 | EA9 | Pack and Play from the Desk, and the clip played in the game through the pack |
 
+## The app for the game, offered (as built, 2026-12-27)
+
+The owner's ask: EDGEanim notices that REDnode has no EDGEanim app, and installs it. After REDcode has started, once a window, it looks for `red4ext/plugins/REDnode/apps/edgeanim` in REDcode's game folder. With REDnode there and the app not, a notification offers **Install**, **What Is It?** and **Don't Ask Again** (kept for every window); **EDGEanim: Install the App for the Game** does the same at any time. Without REDnode it says nothing by itself.
+
+| Choice | Why |
+|---|---|
+| Fetched from the app's GitHub release, not shipped in the extension | The extension's zip is on Nexus Mods, and the app stays off it for good |
+| Copied straight into REDnode's apps folder | REDnode takes a new app there while the game runs, and REDcode's and EDGEfx's own apps go there the same way. EDGEdeck counts such an app as one it did not put there; its API has no call to add a zip yet |
+| Only when nothing is there | A file there may be a hard link into EDGEdeck's library, and writing over it would change the library's copy. So it does not update an older app |
+
 ## Not in this plan
 
 - **The tree and the clip in two tabs,** for two monitors (the owner's idea, 2026-12-15). It only needs REDcode's own editor, as the sector view's **To Tab** does, so it can be built there on its own.

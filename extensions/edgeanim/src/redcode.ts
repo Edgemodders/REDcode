@@ -11,6 +11,8 @@ export interface RedcodeApi {
   bridge(): (Bridge & { running: boolean }) | undefined;
   /** Since 0.10.20: the animation editor edits a clip in any project folder, the Desk's among them. */
   readonly editsAnyClip?: true;
+  /** The game folder, or undefined when REDcode has none. */
+  gamePath(): string | undefined;
   project(): { name: string; modName: string; dir: string } | undefined;
   readonly onDidChangeProject: vscode.Event<unknown>;
   readonly keys?: {
