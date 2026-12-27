@@ -2713,7 +2713,7 @@ await check("Connect an Assistant follows EDGEfx's pattern: the editor sees the 
   assert.equal(pkg.contributes.commands.find((c) => c.command === "redcode.connectAssistant").title, "Connect an Assistant (MCP)...");
   const src = fs.readFileSync(here("src/connectAssistant.ts"), "utf8");
   assert.match(src, /registerMcpServerDefinitionProvider!\("redcode\.mcp"/);
-  const at = ["`$(plug) Connect ${a.name}`", "`$(terminal) Copy the ${a.name} command`", '"$(json) Copy a JSON entry"', '"$(file) Reveal the server file"'].map((label) => src.indexOf(`label: ${label}`));
+  const at = ["`$(plug) Connect ${a.name}`", "`$(json) Copy the ${a.name} entry`", "`$(terminal) Copy the ${a.name} command`", '"$(json) Copy a JSON entry"', '"$(file) Reveal the server file"'].map((label) => src.indexOf(`label: ${label}`));
   assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), "the rows, in the pattern's order");
   assert.match(fs.readFileSync(here("src/extension.ts"), "utf8"), /registerWithEditor\(context, log\)/);
 });
@@ -2762,6 +2762,84 @@ await check("which assistants are found, how each is connected, and what connect
   assert.equal(addLine("codex", { command: "C:\\Code\\Code.exe", env: { ELECTRON_RUN_AS_NODE: "1" } }, file), `codex mcp add redcode --env ELECTRON_RUN_AS_NODE=1 -- "C:\\Code\\Code.exe" "${file}"`);
   const failed = await connect({ id: "codex", name: "Codex", cli: true, connected: { user: true, here: false } }, commands(["codex"], /mcp add/).run, node, file);
   assert.ok(!failed.ok && /didn't take the server: refused\. REDcode's earlier registration \(for every session\) was removed before/.test(failed.said));
+});
+
+await check("claude and codex are found off the PATH, and a message says REDcode's name once", async () => {
+  const { spotsOf, titled, withCommands } = require("../dist/connect.js");
+  const home = path.join(tmp, "connect-spots");
+  const plain = async () => ({ ok: false, out: "" });
+  assert.equal(await withCommands(home, plain), plain, "neither anywhere: the lines stay as they are");
+  const [claude, codex] = [spotsOf(home).claude[0], spotsOf(home).codex[1]];
+  for (const f of [claude, codex]) (fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, ""));
+  const ran = [];
+  const run = await withCommands(home, async (line) => (ran.push(line), { ok: false, out: "" }));
+  for (const line of ["claude --version", 'codex mcp add redcode -- "node" "x"', "node --version"]) await run(line);
+  assert.deepEqual(ran.slice(-3), [`"${claude}" --version`, `"${codex}" mcp add redcode -- "node" "x"`, "node --version"]);
+  assert.equal(titled("REDcode is connected twice."), "REDcode is connected twice.");
+  assert.equal(titled("Codex didn't take it."), "REDcode: Codex didn't take it.");
+});
+
+await check("the five apps get REDcode's entry in their own settings file, after a backup, with every other entry kept", async () => {
+  const { connect, findAssistants, stateOf } = require("../dist/connect.js");
+  const home = path.join(tmp, "connect-apps");
+  const at = { desktop: "AppData/Roaming/Claude/claude_desktop_config.json", gemini: ".gemini/settings.json", cursor: ".cursor/mcp.json", windsurf: ".codeium/windsurf/mcp_config.json", opencode: ".config/opencode/opencode.json" };
+  const before = {
+    desktop: { mcpServers: {}, preferences: { x: 1 } },
+    gemini: { mcpServers: { pencil: { command: "p" } }, theme: "dark" },
+    windsurf: { mcpServers: { redcode: { command: "old" } } },
+    opencode: { $schema: "s", mcp: { pencil: { type: "local", command: ["p"], enabled: true } } },
+  };
+  for (const [id, f] of Object.entries(at)) {
+    fs.mkdirSync(path.dirname(path.join(home, f)), { recursive: true });
+    if (before[id]) fs.writeFileSync(path.join(home, f), JSON.stringify(before[id]));
+  }
+  const ran = [];
+  const run = async (line) => (ran.push(line), { ok: false, out: "" });
+  const file = "C:\\x\\REDcode\\mcp\\start.cjs";
+  const found = await findAssistants(home, run);
+  assert.deepEqual(found.map((a) => [a.id, stateOf(a)]), [["desktop", ""], ["gemini", ""], ["cursor", ""], ["windsurf", "connected"], ["opencode", ""]]);
+  ran.length = 0;
+  for (const a of found) {
+    const had = before[a.id];
+    const done = await connect(a, run, { command: "code", env: { ELECTRON_RUN_AS_NODE: "1" } }, file, undefined, "20261227120000");
+    assert.ok(done.ok, done.said);
+    const now = JSON.parse(fs.readFileSync(a.config, "utf8"));
+    const key = a.id === "opencode" ? "mcp" : "mcpServers";
+    const entry = a.id === "opencode" ? { type: "local", command: ["code", file], enabled: true, environment: { ELECTRON_RUN_AS_NODE: "1" } } : { command: "code", args: [file], env: { ELECTRON_RUN_AS_NODE: "1" } };
+    assert.deepEqual(now, { ...had, [key]: { ...had?.[key], redcode: entry } }, a.id);
+    const kept = `${a.config}.20261227120000.redcode-backup`;
+    if (had) assert.deepEqual(JSON.parse(fs.readFileSync(kept, "utf8")), had, "the file as it was, kept");
+    else assert.ok(!fs.existsSync(kept), "a new file: nothing to keep");
+  }
+  assert.deepEqual(ran, [], "no command is run for an app");
+  assert.ok((await findAssistants(home, run)).every((a) => stateOf(a) === "connected"));
+});
+
+await check("an app's settings file that is not plain JSON or cannot be written stays as it was, with the entry to copy", async () => {
+  const { connect, findAssistants } = require("../dist/connect.js");
+  const home = path.join(tmp, "connect-refused");
+  const run = async () => ({ ok: false, out: "" });
+  const node = { command: "node", env: {} };
+  const jsonc = path.join(home, ".config", "opencode", "opencode.jsonc");
+  const cursor = path.join(home, ".cursor", "mcp.json");
+  const gemini = path.join(home, ".gemini", "settings.json");
+  const texts = new Map([[jsonc, '{\n  // mine\n  "mcp": {}\n}\n'], [cursor, '{"mcpServers":{"pencil":{}}}'], [gemini, '{"mcpServers":[1]}']]);
+  for (const [f, text] of texts) (fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, text));
+  fs.chmodSync(cursor, 0o444); // read-only: the rename over it fails on Windows
+  try {
+    const found = await findAssistants(home, run);
+    assert.deepEqual(found.map((a) => a.config), [gemini, cursor, jsonc]);
+    const why = { gemini: /shape REDcode does not know/, cursor: /was not changed/, opencode: /not plain JSON/ };
+    for (const a of found) {
+      if (a.id === "cursor" && process.platform !== "win32") continue;
+      const no = await connect(a, run, node, "C:\\x\\start.cjs", undefined, "s");
+      assert.ok(!no.ok && why[a.id].test(no.said) && /"redcode"/.test(no.copy), no.said);
+      assert.equal(fs.readFileSync(a.config, "utf8"), texts.get(a.config));
+      assert.deepEqual(fs.readdirSync(path.dirname(a.config)), [path.basename(a.config)], "no backup and no temporary file left");
+    }
+  } finally {
+    fs.chmodSync(cursor, 0o644);
+  }
 });
 
 await check("the button states are EDGEfx's file, the same in EDGEanim, on every page with a button", () => {

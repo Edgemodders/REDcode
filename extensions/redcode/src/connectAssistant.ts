@@ -1,24 +1,26 @@
 // "Connect an Assistant (MCP)..." on the Project view's "..." menu (the owner, 2026-12-19, for every EDGE tool with an MCP
-// server; the menu follows EDGEfx's): a Connect row for each assistant found on the PC (Claude Code, Codex), each through
-// its own command, then a row to copy that command, a JSON entry for any other client, and the server file. Which are found
-// and what connecting runs is connect.ts. Nothing is connected before the modder picks it here.
+// server; the menu follows EDGEfx's): a Connect row for each assistant found on the PC, Claude Code and Codex through their own
+// commands, the apps by an entry in their own settings file, then a row to copy that command or entry, a JSON entry for any
+// other client, and the server file. Which are found and what connecting does is connect.ts. Nothing is connected before the modder picks it here.
 
 import { exec, execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { assistantDir, claudeSpots, installServer, jsonEntry, serverEnv, serverIn, startIn, tellServer } from "./assistant";
-import { addLine, connect, findAssistants, stateOf, type Assistant, type Run } from "./connect";
+import { assistantDir, installServer, jsonEntry, serverEnv, serverIn, startIn, tellServer } from "./assistant";
+import { addLine, connect, findAssistants, stateOf, titled, withCommands, type Assistant, type Run } from "./connect";
 
 const bundled = (context: vscode.ExtensionContext) => path.join(context.extensionPath, "dist", "mcp");
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
  * The copy an assistant runs, when there is one, is brought up to date at each start, and told of the REDbridge, the game
- * folder and the .NET again whenever REDcode uses others (Update REDbridge, Set Game Folder).
+ * folder and the .NET again whenever REDcode uses others (Update REDbridge, Set Game Folder). A development window (F5)
+ * leaves it alone: it is the one the modder's assistants run, and only a pick in the menu puts a development build there.
  */
 export function refreshAssistantServer(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
+  if (context.extensionMode === vscode.ExtensionMode.Development) return;
   const there = () => fs.existsSync(serverIn(assistantDir()));
   const tried = (what: () => void) => {
     try {
@@ -106,13 +108,6 @@ const runner = () =>
 const shell: Run = (line, cwd) =>
   new Promise((resolve) => exec(line, { windowsHide: true, timeout: 60000, ...(cwd ? { cwd } : {}) }, (err, stdout, stderr) => resolve({ ok: !err, out: `${stdout}${stderr}`.trim() })));
 
-/** The shell, with `claude` where its installer put it when the PATH does not have it. */
-async function shellWithClaude(home: string): Promise<Run> {
-  if ((await shell("claude --version")).ok) return shell;
-  const spot = claudeSpots(home).find((p) => fs.existsSync(p));
-  return spot ? (line, cwd) => shell(line.replace(/^claude(?= )/, () => `"${spot}"`), cwd) : shell;
-}
-
 /** REDcode's settings as they count here, defaults and the workspace's included. */
 function paths(context: vscode.ExtensionContext): Record<string, string> {
   const s = vscode.workspace.getConfiguration("redcode");
@@ -125,7 +120,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
   if (!fs.existsSync(serverIn(bundled(context)))) throw new Error("the MCP server is missing from this REDcode. Reinstall REDcode, then try again");
   const home = process.env.REDCODE_CONNECT_HOME || os.homedir();
   const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  const run = await shellWithClaude(home);
+  const run = await withCommands(home, shell);
   const [node, found] = await Promise.all([runner(), findAssistants(home, run, folder)]);
 
   type Pick = vscode.QuickPickItem & { action: "connect" | "copy" | "json" | "reveal"; who?: Assistant };
@@ -134,10 +129,17 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
       ? "Every tool runs twice. Pick it for the line that removes REDcode's own entry, leaving the plugin's."
       : a.connected.plugin
         ? `Nothing to do: the plugin brings REDcode's tools to ${a.name}. A second registration would run every tool twice.`
-        : `Registers REDcode for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session, in your project's folder.`;
+        : a.config
+          ? `Writes REDcode's entry into ${a.config}, after keeping a copy of the file beside it. Every other entry stays.`
+          : `Registers REDcode for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session, in your project's folder.`;
   const picks: Pick[] = [
     ...found.map((a): Pick => ({ label: `$(plug) Connect ${a.name}`, description: stateOf(a), detail: detailOf(a), action: "connect", who: a })),
-    ...found.filter((a) => !a.connected.plugin).map((a): Pick => ({ label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy", who: a })),
+    ...found.filter((a) => !a.connected.plugin).map(
+      (a): Pick =>
+        a.config
+          ? { label: `$(json) Copy the ${a.name} entry`, description: "to add it yourself", detail: `The same entry, to paste into ${path.basename(a.config)}.`, action: "copy", who: a }
+          : { label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy", who: a },
+    ),
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server's entry for a client's MCP settings file.", action: "json" },
     { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
   ];
@@ -151,7 +153,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
     log.appendLine(`Assistants: ${said}`);
     if (!copy) return void vscode.window.showInformationMessage(said);
     // Connected twice: the modder's own entry is theirs to remove, so the lines are only copied.
-    if ((await vscode.window.showWarningMessage(`REDcode: ${said}`, "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(copy);
+    if ((await vscode.window.showWarningMessage(titled(said), "Copy the Remove Command")) === "Copy the Remove Command") await vscode.env.clipboard.writeText(copy);
     return;
   }
 
@@ -164,18 +166,19 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
     return void vscode.window.showInformationMessage(`Copied the JSON entry for REDcode's server.${nodeNote}`);
   }
   const line = addLine(a.id, node, file);
-  log.appendLine(`Assistants: ${line}`);
+  log.appendLine(a.config ? `Assistants: REDcode's entry for ${a.config}` : `Assistants: ${line}`);
   if (picked.action === "copy") {
     await vscode.env.clipboard.writeText(line);
-    return void vscode.window.showInformationMessage(`Copied. Paste it in a terminal, then start a new ${a.name} session.${nodeNote}`);
+    return void vscode.window.showInformationMessage(a.config ? `Copied. Add it to ${a.config}, then start ${a.name} again.${nodeNote}` : `Copied. Paste it in a terminal, then start a new ${a.name} session.${nodeNote}`);
   }
 
   const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Connecting REDcode to ${a.name}` }, () => connect(a, run, node, file, folder));
   if (result.removed.length) log.appendLine(`Assistants: removed REDcode's earlier registration with ${a.name} (${result.removed.join(", ")})`);
   log.appendLine(`Assistants: ${result.said}`);
-  if (result.ok && !told.REDCODE_GAME_PATH) return void vscode.window.showWarningMessage(`REDcode is connected to ${a.name}, but REDcode does not know your game folder yet. Run REDcode: Set Game Folder, then start a new ${a.name} session.`);
+  if (result.ok && !told.REDCODE_GAME_PATH) return void vscode.window.showWarningMessage(`${result.said} But REDcode does not know your game folder yet: run REDcode: Set Game Folder first.${nodeNote}`);
   if (result.ok) return void vscode.window.showInformationMessage(`${result.said}${nodeNote}`);
-  const go = await vscode.window.showWarningMessage(`REDcode: ${result.said}`, "Copy the Command", "Show Log");
-  if (go === "Copy the Command") await vscode.env.clipboard.writeText(line);
+  const copyIt = a.config ? "Copy the Entry" : "Copy the Command";
+  const go = await vscode.window.showWarningMessage(titled(result.said), copyIt, "Show Log");
+  if (go === copyIt) await vscode.env.clipboard.writeText(result.copy ?? line);
   else if (go) log.show();
 }

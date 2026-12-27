@@ -138,6 +138,7 @@ function fakeCode() {
       RelativePattern: class {},
       TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
       ProgressLocation: { Notification: 15 },
+      ExtensionMode: { Production: 1, Development: 2, Test: 3 },
       env: { appName: "Visual Studio Code", clipboard: { writeText: async (t) => void (seen.copied = t) } },
       extensions: { getExtension: () => undefined },
       commands: {
@@ -176,7 +177,7 @@ function fakeCode() {
         showErrorMessage: async (m) => void seen.errors.push(m),
         showWarningMessage: async (m) => (seen.warnings.push(m), answers.warning),
         showInformationMessage: async () => undefined,
-        showQuickPick: async (items) => items.find((i) => i.action === answers.pick),
+        showQuickPick: async (items) => items.find(typeof answers.pick === 'function' ? answers.pick : (i) => i.action === answers.pick),
         showInputBox: async (o) => ((seen.boxValue = o.value), answers.input),
         // REDcode's shared Filter box (src/viewInputBox.ts): it opens on the words on now; answers.input is typed and
         // Enter pressed, undefined is Escape.
@@ -490,6 +491,21 @@ async function connectAssistant(home) {
   set({ gamePath: game, bridgePath: bridge("0.24.0") });
   refresh(context, log);
   check(started() === is(bridge("0.24.0"), game, "") && !log.lines.some((l) => /could not/.test(l)), "and REDcode's start brings it up to date");
+  // A development window (F5) leaves the server the modder's assistants run alone, at its start and at a change.
+  for (const s of context.subscriptions.splice(0)) s.dispose();
+  const server = path.join(placed, "server.cjs");
+  const [running, told] = [server, used].map((f) => fs.readFileSync(f, "utf8"));
+  put(path.join(ext, "dist", "mcp", "server.cjs"), `${running}// a development build`);
+  refresh({ ...context, extensionMode: 2 }, log);
+  set({ bridgePath: bridge("0.25.0") });
+  check(fs.readFileSync(server, "utf8") === running && fs.readFileSync(used, "utf8") === told, "a development window leaves the assistants' server alone");
+  refresh({ ...context, extensionMode: 1 }, log);
+  check(fs.readFileSync(server, "utf8") !== running && fs.readFileSync(used, "utf8") !== told, "and an installed REDcode brings it up to date");
+  // An app, by an entry in its own settings file: what the modder reads, and the entry in place.
+  put(path.join(home, "user", ".cursor", "mcp.json"), JSON.stringify({ mcpServers: { pencil: {} } }));
+  await copied((p) => p.label.endsWith("Connect Cursor"));
+  const cursor = JSON.parse(fs.readFileSync(path.join(home, "user", ".cursor", "mcp.json"), "utf8")).mcpServers;
+  check(cursor.pencil && [...(cursor.redcode.args ?? [])].pop() === path.join(placed, "start.cjs"), "Connect Cursor writes REDcode's entry beside the others");
   // The EDGE plugin carries the server: Connect says so and hands over the line that removes the entry beside it.
   const plugin = path.join(home, "user", ".claude", "plugins", "edge");
   put(path.join(home, "user", ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ plugins: { "edge@edgemodders": [{ installPath: plugin }] } }));
