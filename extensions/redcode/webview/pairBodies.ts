@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import type { PairPlace } from "../../../packages/anim-core/src/pairData";
-import { palmAt, Palms, solveHolds, type HoldBody, type HoldHand, type HoldPoint, type PairHold } from "../../../packages/anim-core/src/pairHold";
+import { flatTurn, palmAt, Palms, solveHolds, type HoldBody, type HoldHand, type HoldPoint, type PairHold } from "../../../packages/anim-core/src/pairHold";
 import type { Frames, Skeleton } from "../../../packages/anim-core/src/pose";
 
 /** A body as drawn: what its bones hang from, and the space its person stands in (the scene, or the other's group). */
@@ -218,10 +218,27 @@ export function namedPoints(drawn: DrawnBody): HoldPoint[] {
 
 const Plain: Record<string, string> = { Arm: "upper arm", ForeArm: "forearm", Hand: "hand", Shoulder: "shoulder", UpLeg: "thigh", Leg: "shin", Foot: "foot", Hips: "hips", Spine: "belly", Spine1: "waist", Spine2: "ribs", Spine3: "chest", Neck: "neck", Head: "head" };
 
-/** The bone that moves the part of a body under a ray, and how far off it is. */
-export function boneUnder(root: THREE.Object3D, ray: THREE.Raycaster): { bone: THREE.Bone; distance: number } | null {
-  const h = hits(root, ray)[0];
-  return h ? { bone: h.bone, distance: h.distance } : null;
+/** The bone that moves the part of a body under a ray, how far off it is, and the spot on the skin with the way it faces (world). */
+export function boneUnder(root: THREE.Object3D, ray: THREE.Raycaster): { bone: THREE.Bone; distance: number; at: THREE.Vector3; out: THREE.Vector3 } | null {
+  return hits(root, ray)[0] ?? null;
+}
+
+/**
+ * Where a hand's wrist goes, and how the hand turns, to lie on a spot of someone's skin (Paste Position): an open hand
+ * lies flat on it with its fingers running on from the arm, a fist keeps its turn and touches with its knuckles.
+ */
+export function handOnSkin(hand: THREE.Bone, shoulder: THREE.Vector3, at: THREE.Vector3, out: THREE.Vector3): { wrist: THREE.Vector3; turn: THREE.Quaternion; fist: boolean } {
+  const side = hand.name as HoldHand;
+  const joint = (n: string) => hand.getObjectByName(`${side}${n}`);
+  const knuckle = joint("Middle1");
+  const now = hand.getWorldQuaternion(new THREE.Quaternion());
+  const fingers = new THREE.Vector3().fromArray(Palms[side].fingers);
+  // A fist: the middle finger's last joint is folded back towards the palm.
+  const tip = joint("Middle3");
+  const fist = !!knuckle && !!tip && tip.getWorldPosition(new THREE.Vector3()).sub(knuckle.getWorldPosition(new THREE.Vector3())).dot(fingers.clone().applyQuaternion(now)) < 0.015;
+  const turn = fist ? now : new THREE.Quaternion().fromArray(flatTurn(side, out.toArray(), at.clone().sub(shoulder).toArray()));
+  const touch = fist ? fingers.clone().multiplyScalar(knuckle!.position.length() + 0.03) : new THREE.Vector3().fromArray(palmAt(side, knuckle?.position.toArray()));
+  return { wrist: at.clone().sub(touch.applyQuaternion(turn)), turn, fist };
 }
 
 /** The place of a body's skin under a ray from the camera. */

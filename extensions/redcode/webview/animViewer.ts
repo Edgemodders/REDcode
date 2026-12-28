@@ -15,7 +15,7 @@ import { editPanel, sourceName, type EditApi, type EditStep } from "./animEdit";
 import { timelinePanel, type Block, type ClipSearch, type GrabValue, type TimelinePanel } from "./animTimeline";
 import { animViews, type PaneState, type Views } from "./animViews";
 import { coveredFrom } from "./bonePick";
-import { boneUnder, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
+import { boneUnder, handOnSkin, holdOnScreen, namedPoints, pointUnder, PosedBody, type DrawnBody } from "./pairBodies";
 import { holdWeight, type HoldPoint, type PairHold } from "../../../packages/anim-core/src/pairHold";
 import type { PairPlace } from "../../../packages/anim-core/src/pairData";
 import { pairPanel, type PairPanel, type PairPerson, type PairSource } from "./animPair";
@@ -227,13 +227,17 @@ export type AnimCopy =
 /**
  * Copy Position (the owner, 2026-12-24): where a bone was, in metres from the floor where its animation's person starts.
  * Kept by the host beside what Ctrl+C took, for any limb, time, animation or tab. `made`: the made clip whose tab it was
- * copied in, since the other person of a pair measures from another place.
+ * copied in, since the other person of a pair measures from another place. `out`: the copied place is a spot on someone's
+ * skin, which faces this way, and not a bone's joint (a click on a chest; EDGEweb's NP-6, 2026-12-28: a hand put on the
+ * chest's joint went in through the back). `of`: the made clip of the person whose skin it is.
  */
 export interface CopiedPlace {
   kind: "place";
   at: [number, number, number];
   bone: string;
   made?: string;
+  out?: [number, number, number];
+  of?: string;
 }
 
 /** What the Make panel asks of the host. */
@@ -1626,6 +1630,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   marker.frustumCulled = false;
   const showBone = (name: string | null) => {
     marker.removeFromParent();
+    marker.position.set(0, 0, 0);
     const b = name ? bones.find((x) => x.name === name) : undefined;
     if (b) b.add(marker);
   };
@@ -1732,12 +1737,24 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   let theirBone: THREE.Bone | null = null;
   /** The boxes of the row shown, and the bone they read. */
   let placeRow: { bone: THREE.Bone; inputs: HTMLInputElement[] } | null = null;
+  /**
+   * The spot of the skin a bone was picked by, in the bone's own axes: what Copy Position takes there, since a chest's
+   * joint is near the back. A hand, a foot or another bone that can be moved keeps its joint, so its numbers are where it goes.
+   */
+  let spot: { bone: THREE.Bone; at: THREE.Vector3; out: THREE.Vector3 } | null = null;
+  const spotFrom = (bone: THREE.Bone, skin: { at: THREE.Vector3; out: THREE.Vector3 }): typeof spot => ({
+    bone,
+    at: bone.worldToLocal(skin.at.clone()),
+    out: skin.out.clone().applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion()).invert()).normalize(),
+  });
+  /** Where a bone's box says it is: the spot it was picked by, else its joint. */
+  const placeOf = (bone: THREE.Bone, into: THREE.Vector3) => (spot?.bone === bone ? bone.localToWorld(into.copy(spot.at)) : bone.getWorldPosition(into));
   const placeV = new THREE.Vector3();
   const cm = (v: number) => (Math.abs(v) < 0.0005 ? "0.000" : v.toFixed(3));
   /** The boxes follow the bone as it moves; one being typed in is left alone. */
   const showPlace = () => {
     if (!placeRow || grabBox.hidden) return;
-    placeRow.bone.getWorldPosition(placeV);
+    placeOf(placeRow.bone, placeV);
     placeRow.inputs.forEach((input, i) => {
       if (document.activeElement === input) return;
       const text = cm(placeV.getComponent(i));
@@ -1787,12 +1804,19 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       return input;
     });
     placeRow = { bone, inputs };
-    row.append(grabButton("Copy Position", `Copy Position: where ${bone.name} is now, to paste on any hand, foot or hips, here or in another animation`, false, () => {
-      const at = bone.getWorldPosition(new THREE.Vector3()).toArray().map((v) => Math.round(v * 1e4) / 1e4) as [number, number, number];
+    const what = spot?.bone === bone ? `the spot you clicked on ${bone.name}` : `where ${bone.name} is now`;
+    row.append(grabButton("Copy Position", `Copy Position: ${what}, to paste on any hand, foot or hips, here or in another animation`, false, () => {
+      const r4 = (v: THREE.Vector3) => v.toArray().map((x) => Math.round(x * 1e4) / 1e4) as [number, number, number];
+      const at = r4(placeOf(bone, new THREE.Vector3()));
       const c: CopiedPlace = { kind: "place", at, bone: bone.name, ...(editInfo ? { made: editInfo.clip } : {}) };
+      if (spot?.bone === bone) {
+        c.out = r4(spot.out.clone().applyQuaternion(bone.getWorldQuaternion(new THREE.Quaternion())));
+        const of = mine ? editInfo?.clip : pair?.other()?.name;
+        if (of) c.of = of;
+      }
       copiedPlace = c;
       source.clipboard?.put(c).catch(() => undefined);
-      source.say?.(`Copied the position of ${mine ? bone.name : `${bone.name} of ${pair?.other()?.name ?? "the other person"}`}: ${at.map(cm).join(", ")}`, true);
+      source.say?.(`Copied the ${c.out ? "spot you clicked on" : "position of"} ${mine ? bone.name : `${bone.name} of ${pair?.other()?.name ?? "the other person"}`}: ${at.map(cm).join(", ")}`, true);
     }));
     if (settable) {
       row.append(
@@ -1801,7 +1825,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
           setPlaying(false);
           toFrame();
           if (sayHeld(bone.name)) return;
-          const v = grabValue(true);
+          const v = grabValue("now");
           if (v) timeline?.holdHere(v);
         }),
       );
@@ -1823,8 +1847,12 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const at = new THREE.Vector3().fromArray(c.at);
     // Copied in the tab of the other person of this pair, whose numbers start at their feet: the same spot, from here.
     const from = c.made && c.made !== editInfo?.clip ? pair?.from(c.made) : null;
-    if (from) at.applyMatrix4(new THREE.Matrix4().fromArray(from));
-    putBone(at, "Pasted");
+    const across = from ? new THREE.Matrix4().fromArray(from) : null;
+    if (across) at.applyMatrix4(across);
+    if (!c.out) return putBone(at, "Pasted");
+    const out = new THREE.Vector3().fromArray(c.out);
+    if (across) out.transformDirection(across);
+    putBone(at, "Pasted", { out: out.normalize(), self: !!c.of && c.of === editInfo?.clip });
   };
   /** Where a bone was asked to go: once the timeline has worked the pose out, how far off it ended is said. */
   let asked: { bone: THREE.Bone; at: THREE.Vector3; did: string } | null = null;
@@ -1836,20 +1864,33 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (why) source.say?.(why.said, false, why.where);
     return !!why;
   };
-  /** The grabbed bone to this spot at the time marker, as a drag of its handles would: keyed, one Undo. */
-  const putBone = (at: THREE.Vector3, did: string) => {
+  /**
+   * The grabbed bone to this spot at the time marker, as a drag of its handles would: keyed, one Undo. On `skin`, a hand
+   * lies on it and does not sink in, and a foot stops short of it by its sole; on the person's own, it goes along with them.
+   */
+  const putBone = (at: THREE.Vector3, did: string, skin?: { out: THREE.Vector3; self: boolean }) => {
     if (!grabbedBone || !timeline?.canMove(grabbedBone.name)) return;
     setPlaying(false);
     toFrame();
     if (sayHeld(grabbedBone.name)) return showPlace();
     timeline.setGrabMode("move");
-    timeline.grabStart(true);
+    timeline.grabStart(true, skin?.self);
     handleAt.position.copy(at);
-    const v = grabValue();
-    asked = { bone: grabbedBone, at: at.clone(), did };
+    const chain = skin ? timeline.profile()?.chains[grabbedBone.name] : undefined;
+    let turned = false;
+    if (skin && chain && /Hand$/.test(grabbedBone.name)) {
+      const laid = handOnSkin(grabbedBone, boneNamed(chain.bones[0])!.getWorldPosition(new THREE.Vector3()), at, skin.out);
+      handleAt.position.copy(laid.wrist);
+      handleAt.quaternion.copy(laid.turn);
+      turned = !laid.fist;
+    } else if (skin && chain) handleAt.position.addScaledVector(skin.out, SoleDepth);
+    const v = grabValue(turned ? "asked" : undefined);
+    asked = { bone: grabbedBone, at: handleAt.position.clone(), did };
     if (v) timeline.grabMove(v);
     timeline.grabEnd();
   };
+  /** From an ankle to the sole of a bare foot, metres. */
+  const SoleDepth = 0.08;
   const sayAsked = () => {
     const a = asked;
     asked = null;
@@ -1872,10 +1913,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (bone) timeline?.grab(null);
     if (!bone && !theirBone) return;
     theirBone = bone;
+    if (spot?.bone !== bone) spot = null;
     marker.removeFromParent();
+    marker.position.set(0, 0, 0);
     grabBox.hidden = !bone;
     if (!bone) return;
     bone.add(marker);
+    if (spot) marker.position.copy(spot.at);
     const name = el("span", "animgrabname", `${bone.name} · ${pair?.other()?.name ?? "the other person"}`);
     name.title = "A bone of the other person: copy its position here; double-click them to edit their animation";
     grabBox.replaceChildren(name, grabButton("Let Go", "Let Go (Esc)", false, () => showTheirs(null)), placeControls(bone, false));
@@ -1889,6 +1933,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const t = timeline;
     const b = grabButton;
     const own = boneNamed(bone);
+    if (spot && (spot.bone !== own || t.canMove(bone))) spot = null;
+    if (spot) marker.position.copy(spot.at);
     const chain = t.isChain(bone);
     const hand = handOf(bone);
     const curls: HTMLElement[] = [];
@@ -2096,14 +2142,18 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     grabbedBone.getWorldQuaternion(handleAt.quaternion);
   };
   const boneNamed = (name: string) => bones.find((b) => b.name === name);
-  /** The grabbed bone's value at the time marker, as the timeline's keys hold it (TL1's rules). */
-  const grabValue = (whole = false): GrabValue | undefined => {
+  /**
+   * The grabbed bone's value at the time marker, as the timeline's keys hold it (TL1's rules): what the handles change
+   * (Move or Turn). `now`: its place and its turn, as it stands; `asked`: both, as the handles stand.
+   */
+  const grabValue = (what?: "now" | "asked"): GrabValue | undefined => {
     if (!grabbedBone || !timeline) return undefined;
     // The animation's own space, for a hold: what the skeleton's top bone hangs from.
     let top: THREE.Object3D = grabbedBone;
     while ((top.parent as THREE.Bone | null)?.isBone) top = top.parent!;
     const space = top.parent ?? animated;
-    if (whole) {
+    const whole = !!what;
+    if (what === "now") {
       grabbedBone.getWorldPosition(handleAt.position);
       grabbedBone.getWorldQuaternion(handleAt.quaternion);
     }
@@ -2336,6 +2386,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const bodySeen = () => !!bodyRoot && bodyShown && !onlyChosen;
   /** The bone of the other person under the pointer, when they stand in front (boneAt sets it). */
   let overTheirs: THREE.Bone | null = null;
+  /** The spot of skin boneAt took its bone from; null where a joint near the pointer won. */
+  let skinAt: { at: THREE.Vector3; out: THREE.Vector3 } | null = null;
   const theirsAt = (e: PointerEvent, skin: THREE.Bone): THREE.Bone => {
     const r = renderer.domElement.getBoundingClientRect();
     let best: { bone: THREE.Bone; d: number } | null = null;
@@ -2346,7 +2398,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
       const d = Math.hypot(((p.x + 1) / 2) * r.width - (e.clientX - r.left), ((1 - p.y) / 2) * r.height - (e.clientY - r.top));
       if (p.z <= 1 && d < 14 && (!best || d < best.d)) best = { bone: o as THREE.Bone, d };
     });
-    if (best) return (best as { bone: THREE.Bone }).bone;
+    if (best) {
+      skinAt = null;
+      return (best as { bone: THREE.Bone }).bone;
+    }
     let b: THREE.Object3D = skin;
     while (Minor.test(b.name) && (b.parent as THREE.Bone | null)?.isBone) b = b.parent!;
     return b as THREE.Bone;
@@ -2357,6 +2412,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
    */
   const boneAt = (e: PointerEvent): string | null => {
     overTheirs = null;
+    skinAt = null;
     const r = renderer.domElement.getBoundingClientRect();
     const ray = rayFrom(e);
     const seen = bodySeen();
@@ -2365,6 +2421,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const theirs = pairMember?.meshes.length && bodyShown ? boneUnder(pairMember.root, ray) : null;
     const covered = coveredFrom(theirs?.distance ?? null, seen, skin?.distance ?? null);
     if (covered === 0) {
+      skinAt = theirs;
       overTheirs = theirsAt(e, theirs!.bone);
       return null;
     }
@@ -2386,6 +2443,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     // A hand or a foot among the joints there wins over the helper joints crowded round a wrist or an ankle.
     if (chain) return (chain as { name: string }).name;
     if (best && (!skin || bonesShown)) return (best as { name: string }).name;
+    skinAt = skin;
     let b: THREE.Object3D | null = skin?.bone ?? null;
     while (b && !((b as THREE.Bone).isBone && clipBone(b.name) && !Minor.test(b.name))) b = b.parent;
     return b?.name ?? null;
@@ -2444,12 +2502,17 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     const choosing = e.ctrlKey || e.metaKey;
     const name = boneAt(e);
     // The other person's: its position to copy (the owner, 2026-12-24: a fist put where the other's jaw is).
-    if (!name && overTheirs && !choosing) return showTheirs(overTheirs);
+    if (!name && overTheirs && !choosing) {
+      spot = skinAt && spotFrom(overTheirs, skinAt);
+      return showTheirs(overTheirs);
+    }
     if (!name) return;
     if (choosing) return toggleChosen(name);
     if (!editor) return viewOnly(name);
     const forForm = editor.wantsBone();
     const grabbing = !!timeline && !timeline.box.hidden;
+    const picked = boneNamed(name);
+    spot = picked && skinAt ? spotFrom(picked, skinAt) : null;
     if (forForm) editor.pickBone(name, grabbing);
     if (grabbing) timeline!.grab(name);
     else if (!forForm) source.say?.(`Press Timeline, top left, to pose ${name}`, true);

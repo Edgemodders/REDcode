@@ -328,6 +328,29 @@ check(core.rigProfile(person.map((n) => n.name)).kind === "person", "a person's 
   check(set?.glideIn === 0 && set.glideOut === 0.5, "glides set on the step are kept, 0 included");
 }
 
+// 14b2. A hand put on one's own chest (EDGEweb's NP-6, 2026-12-28): the elbow comes round to the side, not through the back.
+for (const side of ["Left", "Right"]) {
+  const at = 1;
+  const out = side === "Left" ? 1 : -1; // this rig looks along +z
+  const chest = world(base, "Spine2", at).position;
+  const spot = [chest[0], chest[1] - 0.05, chest[2] + 0.16];
+  const move = { step: "move", track: 1, start: at, length: 1.5, on: { ik: `${side}Hand` }, space: "scene", keys: [{ at: 1, place: spot }] };
+  const old = run([baseBlock, move]);
+  const kept = run([baseBlock, { ...move, elbow: "clear" }]);
+  const elbow = (r) => core.worldPath(r.frames, `${side}ForeArm`)[2 * fps].position;
+  const hand = core.worldPath(kept.frames, `${side}Hand`)[2 * fps].position;
+  const shoulder = world(kept.frames, `${side}Arm`, 2).position;
+  const e = elbow(kept);
+  check(dist(hand, spot) < 0.001 && (e[0] - shoulder[0]) * out > 0 && e[1] < shoulder[1] && e[2] > shoulder[2], `${side}Hand on the chest: the elbow is ${((e[0] - shoulder[0]) * out * 100).toFixed(0)} cm out and ${((shoulder[1] - e[1]) * 100).toFixed(0)} cm down (it was ${((elbow(old)[0] - shoulder[0]) * out * 100).toFixed(0)} cm out, ${((shoulder[2] - elbow(old)[2]) * 100).toFixed(0)} cm behind)`);
+  // No jump on the way there, and a hand that stays away from the body keeps the elbow it had.
+  const path = core.worldPath(kept.frames, `${side}ForeArm`).slice(at * fps - 1, 2.4 * fps).map((p) => p.position);
+  const step = Math.max(...path.slice(1).map((p, i) => dist(p, path[i])));
+  check(step < 0.05, `${side}: the elbow gets there with no jump (${(step * 100).toFixed(1)} cm a frame at most)`);
+  const away = { ...move, keys: [{ at: 1, place: [chest[0] + 0.35 * out, chest[1] - 0.2, chest[2] + 0.2] }] };
+  const same = dist(elbow(run([baseBlock, away])), elbow(run([baseBlock, { ...away, elbow: "clear" }])));
+  check(same < 0.01, `${side}: a hand beside the body keeps its elbow (${(same * 100).toFixed(1)} cm apart)`);
+}
+
 // 14c. Hold Here: a hand kept on a spot of the animation's own space while the body moves under it.
 {
   const at = 1;

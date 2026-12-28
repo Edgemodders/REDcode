@@ -8,7 +8,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 - **Two or four views at once** in the animation view: pick **2 Views** or **4 Views** above it, and in each extra view Orbit, Eyes, Action, or a flat Front, Side or Top. They all show the same moment, changes not applied yet included. You pose and key in the main view, the one with the yellow border; **Swap** makes another view the main one. REDcode remembers the layout.
 - **The panel beside a 3D view is a drawer**: the small arrow on its divider, **P**, or a drag to the edge hides it, and the view takes its space. A narrow strip with the tab names stays at the edge; a click on a name opens the panel there. In the animation, mesh and sector views, each remembering its own.
-- **Positions in numbers** in the animation view: click a bone and its box shows where it is, in metres from the spot on the floor where the animation's person starts. **Copy Position** copies it from any bone. On a hand, a foot, the hips or another bone that can move, type a number or use **Paste Position** to put it on the very same spot at any time, or in another animation, and drag it from there. If an arm or a leg is too short to reach, it says by how much.
+- **Positions in numbers** in the animation view: click a bone and its box shows where it is, in metres from the spot on the floor where the animation's person starts. **Copy Position** copies it from any bone. On a hand, a foot, the hips or another bone that can move, type a number or use **Paste Position** to put it on the very same spot at any time, or in another animation, and drag it from there. If an arm or a leg is too short to reach, it says by how much. Click a chest, a shoulder or a face and it copies the very spot of skin you clicked: a hand pasted there lies flat on it, and a fist touches it with its knuckles.
 - In a pair, click the other person to read and copy the position of their bones, such as the chest a punch should land on. A position copied in one person's tab lands on the same spot in the other's.
 - **Hold Here** keeps a hand or a foot on its spot while the body moves, such as a finger on a button or a planted foot. Drag its clip on the timeline to hold it longer. Moving the hips afterwards leaves a held or pasted hand where it is.
 - **Auto Key**, beside **Key View** in Eyes: letting go of a drag, or resting the wheel, keys the look at the time marker by itself.
@@ -50,6 +50,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A hand moved to the front of its own body, such as onto the chest, keeps its elbow out to the side. The elbow stayed behind, so the forearm came in through the back. A hand move made earlier changes only when you drag that hand again.
 - **Revert** in the animation view's Edit tab, and every other change made there, can be taken back with the timeline's Undo (Ctrl+Z), also for changes left waiting from an earlier day.
 - In the animation view, Ctrl+Z, **H**, **Esc** and the other keys work right after you used a button, a track's checkbox or the time slider, with no click on the timeline first.
 - Ctrl+Z in a text box, such as a name or a filter, takes back what you typed there.

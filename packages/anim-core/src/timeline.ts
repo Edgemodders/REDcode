@@ -14,7 +14,7 @@
 //   doors, a prop) still turns and slides its bones.
 
 import {
-  add, bonesOf, BoneGroups, Chains, copyFrames, ease as easeCurve, lerp, qaxis, qconj, qmul, qnorm, qrot, scale, setWorldRot, skeletonOf, slerp,
+  add, bonesOf, BoneGroups, Chains, copyFrames, dot, ease as easeCurve, len, lerp, norm, qaxis, qconj, qmul, qnorm, qrot, scale, setWorldRot, skeletonOf, slerp,
   solveTwoBone, sub, worldAt, axesOf, type BoneGroup, type Frames, type Skeleton, type V,
 } from "./pose";
 import { cameraTracks, isCameraStep } from "./camera";
@@ -105,6 +105,12 @@ export type TimelineStep =
        * (Hold Here, the owner, 2026-12-24). Only on an arm or a leg by IK.
        */
       space?: "scene";
+      /**
+       * "clear": the elbow goes out and down as the hand comes close in front of its own body (a hand on one's own chest),
+       * so the forearm does not come in through the back. Without it the elbow points where it did when the move started.
+       * The timeline sets it on the arm moves it makes; an older move keeps its look until its hand is dragged.
+       */
+      elbow?: "clear";
       mode?: "replace" | "add";
       weight?: number;
       /** A camera move (on `{ camera: true }`): it follows the head by this amount (0 to 1), averaged over smooth seconds (camera.ts). */
@@ -290,6 +296,8 @@ interface MoveStart {
   chain?: RigChain;
   /** The way the knee or elbow points at the move's start, in the chain's frame, so it never flips as the limb straightens. */
   pole?: V;
+  /** How far the elbow has to clear the body where the hand starts (elbow "clear"): only what comes on top of it counts, so a move never starts with a jump. */
+  clear?: number;
   main: string;
   /** Per bone and kind, the values at the move's start and each key, in the property's frame. */
   tracks: { bone: string; kind: "turn" | "place"; ik: boolean; times: number[]; values: V[]; eases: Transition[] }[];
@@ -483,6 +491,32 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
   const Still: { r: V; p: V } = { r: [0, 0, 0, 1], p: [0, 0, 0] };
   const toLocal = (fr: { r: V; p: V }, p: V) => qrot(qconj(fr.r), sub(p, fr.p));
   const toWorld = (fr: { r: V; p: V }, p: V) => add(fr.p, qrot(fr.r, p));
+  /** Each bone's turn in the rest pose, for the way the upper body faces now. */
+  const restTurns = worldAt(asFrames(base, rest), sk, 0).r;
+  /**
+   * A hand's place (world) seen from its shoulder: how much the elbow has to clear the body there (0 to 1), and which way
+   * it then points. A hand close in front of the body, towards or past its middle, has its elbow out and down, and further
+   * forward the more it reaches across; with the elbow behind, the forearm would run through the chest.
+   */
+  const elbowClear = (chain: RigChain, w: { r: Map<string, V>; p: Map<string, V> }, target: V): { need: number; way: V } => {
+    const [ua, mb, ec] = chain.bones;
+    const torso = sk.parent.get(sk.parent.get(ua) ?? "") ?? profile.root;
+    const now = qmul(w.r.get(torso) ?? [0, 0, 0, 1], qconj(restTurns.get(torso) ?? [0, 0, 0, 1]));
+    const forward = qrot(now, axes.forward);
+    const up = qrot(now, axes.up);
+    const out = scale(qrot(now, axes.right), ec.startsWith("Left") ? -1 : 1);
+    const a = w.p.get(ua)!;
+    const reach = len(sub(w.p.get(mb)!, a)) + len(sub(w.p.get(ec)!, w.p.get(mb)!)) || 1;
+    const v = scale(sub(target, a), 1 / reach);
+    const step = (x: number, from: number, to: number) => {
+      const u = Math.min(1, Math.max(0, (x - from) / (to - from)));
+      return u * u * (3 - 2 * u);
+    };
+    const across = -dot(v, out);
+    const need = step(dot(v, forward), -0.3, 0.2) * step(across, -0.25, 0.2) * step(len(v), 0.98, 0.7);
+    const way = norm(add(add(scale(out, 1), scale(up, -0.5)), scale(forward, step(across, 0.2, 0.8))));
+    return { need, way };
+  };
   /** A change about the character's axes as a quaternion in a frame whose world rotation is `fr`. */
   const turnIn = (fr: V, t: { yaw?: number; pitch?: number; roll?: number }) => {
     const d = qnorm(qmul(qaxis(axes.up, t.yaw ?? 0), qmul(qaxis(axes.right, t.pitch ?? 0), qaxis(axes.forward, t.roll ?? 0))));
@@ -578,7 +612,9 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       tracks.push({ bone, kind, ik, times, values, eases });
     }
     let pole: V | undefined;
+    let clear: number | undefined;
     if (chain) {
+      if (b.elbow === "clear" && main.endsWith("Hand")) clear = elbowClear(chain, world, world.p.get(main)!).need;
       const [a, m, e] = chain.bones.map((n) => world.p.get(n)!);
       const dir = sub(e, a);
       const l = Math.hypot(...dir) || 1;
@@ -587,7 +623,7 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
       const w = Math.hypot(...off) > 0.002 * l ? off : scale(axes.forward, main.endsWith("Foot") ? 1 : -1);
       pole = qrot(qconj(frameFor(chain, world).r), w);
     }
-    return { chain, pole, main, tracks, bones };
+    return { chain, pole, clear, main, tracks, bones };
   };
 
   const sampleTrack = (t: MoveStart["tracks"][number], f: number): V => {
@@ -630,7 +666,13 @@ export function evaluateTimeline(base: Frames, steps: { step: string }[], option
         if (place) {
           const v = sampleTrack(place, f);
           const target = add_ ? add(w.p.get(end)!, qrot(fr.r, v)) : toWorld(fr, v);
-          solveTwoBone(frames, sk, m.chain.bones, 0, target, endRot, m.pole ? qrot(body.r, m.pole) : undefined);
+          let pole = m.pole ? norm(qrot(body.r, m.pole)) : undefined;
+          if (pole && m.clear !== undefined && m.clear < 0.999) {
+            const c = elbowClear(m.chain, w, target);
+            const more = Math.max(0, (c.need - m.clear) / (1 - m.clear));
+            if (more) pole = add(scale(pole, 1 - more), scale(c.way, more));
+          }
+          solveTwoBone(frames, sk, m.chain.bones, 0, target, endRot, pole);
         } else if (endRot) setWorldRot(frames, sk, w, end, 0, endRot);
       }
     }

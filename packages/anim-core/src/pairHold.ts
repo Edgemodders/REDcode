@@ -63,7 +63,7 @@ const ArmOf: Record<HoldHand, [string, string, string]> = {
  * A hand lying flat where the body faces `out`: the palm on it, and the fingers running on from the arm that reaches
  * there (`reach`, from the shoulder), a little upwards. An arm that comes straight at the body has its fingers up.
  */
-function flatTurn(hand: HoldHand, out: V, reach: V): V {
+export function flatTurn(hand: HoldHand, out: V, reach: V): V {
   const palm = Palms[hand];
   const onSkin = (v: V) => sub(v, scale(out, dot(v, out)));
   const way = norm(add(onSkin(norm(reach)), scale(onSkin([0, 1, 0]), 0.3)));

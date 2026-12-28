@@ -128,9 +128,10 @@ export interface TimelinePanel {
   chosenChanged(): void;
   /**
    * A drag of the grabbed bone starts, goes on (with its new value at the time marker) and ends. `exact`: a position pasted
-   * or typed, keyed where nothing above it on the timeline moves the bone away again.
+   * or typed, keyed where nothing above it on the timeline moves the bone away again. `onSelf`: a spot on this person's
+   * own body, which the hand goes along with, where any other exact spot is one of the room.
    */
-  grabStart(exact?: boolean): void;
+  grabStart(exact?: boolean, onSelf?: boolean): void;
   /** Whether the selected move keeps its hand or foot on a spot of the room while the body moves. */
   staysPut(): boolean;
   grabMove(value: GrabValue): void;
@@ -3203,7 +3204,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       showBar();
       showStatus();
     },
-    grabStart: (exact = false) => {
+    grabStart: (exact = false, onSelf = false) => {
       if (!grabbedBone) return;
       const before = clone(display());
       const list = clone(before);
@@ -3215,8 +3216,11 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       if (index < 0) {
         index = newMove(list, grabbedBone, t);
         // A position given in numbers is a spot in the room: the hand stays on it when the hips are moved closer after.
-        if (exact && profile?.chains[grabbedBone]) (list[index] as Extract<Block, { step: "move" }>).space = "scene";
+        if (exact && !onSelf && profile?.chains[grabbedBone]) (list[index] as Extract<Block, { step: "move" }>).space = "scene";
       }
+      // The elbow keeps clear of the body from here on, on an arm move made before that too.
+      const move = list[index] as Extract<Block, { step: "move" }>;
+      if ("ik" in move.on && move.on.ik.endsWith("Hand")) move.elbow = "clear";
       sel = { index };
       grabTarget = { index, list, before };
     },
@@ -3280,7 +3284,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const length = r3(Math.min(1, room - blend));
       const track = freeTrack(list, t, t + length + blend, undefined, coverOf(list, t, t + length + blend, bone));
       list.push({ step: "blend", track, start: r3(t + length), length: blend, ease: "smooth" });
-      addAt(list, { step: "move", track, start: t, length, on: chain ? { ik: bone } : { bones: [bone] }, ...(chain ? { space: "scene" as const } : {}), keys: [{ at: 0, place: r4(v.place), turn: r4(v.turn) }] });
+      addAt(list, { step: "move", track, start: t, length, on: chain ? { ik: bone } : { bones: [bone] }, ...(chain ? { space: "scene" as const } : {}), ...(chain && bone.endsWith("Hand") ? { elbow: "clear" as const } : {}), keys: [{ at: 0, place: r4(v.place), turn: r4(v.turn) }] });
       commit(list);
       host.say(`${bone} stays here from ${s2(t)} to ${s2(t + length)}: drag the right edge of its clip on ${trackName(track)} to hold it longer`, true);
     },
