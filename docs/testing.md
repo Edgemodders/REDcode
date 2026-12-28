@@ -1665,6 +1665,8 @@ By hand, with the four changes above it (RC54). In VS Code open the folder E:\Mo
 
 2026-12-28, by EDGEweb's script (edgeanim e623f85, redcode 9616ed3, theme 7e14725, EDGEkit 1.143.4, REDbridge 0.24.0, a copy of PairGame, a scratch Desk, no game): **EA-1 to EA-5 as expected**, EA-5 up to Cancel, with nothing packed. The Looks of EA-1 and EA-2 are open, with pictures on EDGEweb's results page.
 
+The Looks of EA-1 and EA-2 passed, the owner, 2026-12-28, on EDGEweb's results page: "Yes" to both. That closes the test.
+
 ### Positions in numbers, Hold Here and Auto Key (the owner, 2026-12-24)
 
 Asked by the owner for paired animations and fights: the position of a bone in numbers, copied and pasted, so a hand can press the same button from several animations, or a punch can land on the other person's chest. With it: **Hold Here**, **Auto Key**, camera clips that ease in and out by themselves, and **H** to hide the tracks ([as built](design/animation-timeline.html#positions-hold-here-and-auto-key-as-built-2026-12-24)).
@@ -1685,6 +1687,8 @@ By hand (RC55). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 | NP-8 | Press **Auto Key** again to switch it off. Click an empty part of the timeline and press **H** twice. Then press **Revert** in the **Edit** tab, here and in the woman's tab | The first H hides the tracks and the view grows; the second shows them again. Revert takes out every change made in this test |
 
 2026-12-28, by EDGEweb's script (edgeanim e623f85, redcode 9616ed3, theme 7e14725, EDGEkit 1.143.4, REDbridge 0.24.0, a copy of PairGame, a scratch Desk, no game): **NP-1 to NP-7 as expected**; the Looks of NP-3, NP-5, NP-6 and NP-7 are open, with pictures on EDGEweb's results page. A copied point is the bone's joint inside the body, so in NP-3 and NP-6 the hand sinks into the chest. A held hand, dragged at 3.67 s: as expected, three times. **NP-8 failed**: the second H did nothing, since the keyboard was on the tracks the first H hid. Fixed the same day: the keyboard goes to **Show** and back (four presses and one after a click on Hide, in a test copy of VS Code). Also from the run, fixed and checked there: Esc right after the time slider lets go of a grabbed bone; Undo brings back what Revert took out, changes left from an earlier day too (it could not in a tab just opened); the whole head shows in a new animation. By type check and build only: a held hand's message is short enough for the bottom line, whose tooltip has it whole, and goes with a later click; "playhead" is "time marker" everywhere.
+
+The Looks, the owner, 2026-12-28, on EDGEweb's results page: NP-3 and NP-7 passed ("Yes"). NP-5: "It looks pinned properly on the other person", which names another person where the step has only V, so it is asked again. NP-6: "This one is hard to tell, I will have to do the test myself." Both stay on the Current Tests page.
 
 2026-12-28, by EDGEweb's script on 9df36a9: **NP-8 as expected**, with Esc, W and E after the slider and the whole head in view. Not yet: Ctrl+Z straight after a click on Revert, since Revert goes grey and the keyboard is then nowhere, and the held hand's message was still cut in a 1439 pixel window. Both fixed the same day: the page's keys go to the view when the keyboard is nowhere or on a button, and the message is "RightHand is held to 5.00 s: move it in the Pair tab", with the place in its tooltip. Tried with real clicks and key presses in a test copy of VS Code: Revert, Ctrl+Z, Ctrl+Y, H twice, and Ctrl+Z after a track's checkbox. The message was not looked at. "Rebuilt from its steps" goes with a later click too.
 
@@ -1728,6 +1732,8 @@ By hand (RC56). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 | MV-10 | Click an empty part of the timeline and press **P** twice. Then drag the divider to the right edge of the view and let go. Then close the stand_v tab and open it again from the Project view | The first P hides the panel, the second shows it. The drag hides it too. The tab opens again with the panel still hidden; press **P** to have it back |
 
 2026-12-28, by EDGEweb's script (edgeanim e623f85, redcode 9616ed3, theme 7e14725, EDGEkit 1.143.4, REDbridge 0.24.0, a copy of PairGame, a scratch Desk, no game): **MV-9 as expected** (the 3D view 757, 991 and 757 pixels wide). Its Look is open, with a picture on EDGEweb's results page.
+
+MV-9's Look passed, the owner, 2026-12-28, on EDGEweb's results page: "Yes", it feels like a drawer. That closes the test.
 
 Results: MV-1 and MV-2 passed, the owner, 2026-12-24 (the views play smoothly together).
 
@@ -4427,6 +4433,7 @@ From EDGEfab, for its GM3 ([REDcode issue #57](https://github.com/Edgemodders/RE
 | 2026-12-25, the owner, on EDGEweb's results page | **PA-2's Look: no plain yes.** "I'm not sure what the menu option "Say Where I Clicked" means and it has too many words." That row is the Opens Test's own, a test tool nobody else has; REDcode's own part of the menu is the part's name on top and the look. It is **Show Position** now, and the Look is asked again |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game) | **PA-3's new message as expected.** PA-2: since #64 a right-click selects the part too, so the yellow outline was drawn and #57's cyan box showed only as thin lines inside it. The box is gone now: the one mark is the selection's outline, and the Look asks about that |
 | 2026-12-28, by EDGEweb's script on fb1efd2 | **PA-2 as expected**: the name in yellow on top, and only the yellow outline, on the lid and on the body. The Look is the owner's, with two new pictures on EDGEweb's results page |
+| 2026-12-28, the owner, on EDGEweb's results page | **PA-2's Look passed**: "Yes", it is clear which part was clicked. That closes the test |
 
 ## A tool's section and live materials in the 3D view (#62)
 
@@ -4462,6 +4469,7 @@ From EDGEfab, for its Match Materials demo ([REDcode issue #62](https://github.c
 | 2026-12-24, by EDGEfab in VS Code on 6db4eb0, with a prop of six parts | #64 works as asked, real clicks on the model included. Three suggestions, built the same day: the part itself marked, the names' shared start left out, a row's button selecting its row |
 | 2026-12-24, those three, by script | Typecheck, build and unit checks pass (157). In Chrome: the 28 and 17 checks again; seen: the body outlined along the lid's lower edge with its hidden back faint, three parts of one material each outlined, a part a few pixels wide with a box of about 40 pixels. The outline took under 1 ms a frame on a model of 3 million triangles at 2342 by 1454 (RTX 4090). Not run in VS Code |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game) | **MS-1 to MS-16 as expected**, in order in one window. MS-2's and MS-12's Looks are the owner's. MS-16 zooms out first now, since the lid is as wide as the framed crate. Seen: the Again button's border was almost lost on a selected row; it is lighter there now |
+| 2026-12-28, the owner, on EDGEweb's results page | **MS-2's and MS-12's Looks passed**: "Yes" to both. That closes the test |
 
 ## A tool's 3D tab after a window reload (#66)
 
