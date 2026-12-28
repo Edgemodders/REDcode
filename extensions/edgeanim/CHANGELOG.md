@@ -21,6 +21,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 **Fixed**
 
 - A filter left on an empty view, such as the Desk before its first animation, is named above the view.
+- Ctrl+Z in Create's text boxes takes back what you typed there.
 
 ## 0.1.1 (2026-12-21)
 

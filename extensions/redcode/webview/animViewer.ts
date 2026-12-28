@@ -1562,9 +1562,10 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   stage.addEventListener("keydown", onKey);
   transport.addEventListener("keydown", onKey);
   // With the keyboard nowhere, as when Revert goes grey under it, the page's keys are the view's. On a button of the
-  // panels or the bar only the timeline's own few work: its undo and redo, H, and Esc for the grabbed bone.
+  // panels or the bar only the timeline's own few work: its undo and redo, H, and Esc for the grabbed bone. The view stays
+  // in the page, hidden, while Tree shows: then no key is its own (EDGEweb: Delete there took a track away unseen).
   const onPageKey = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || !body.isConnected) return;
+    if (e.defaultPrevented || !body.getClientRects().length) return;
     if (e.target === document.body || e.target === document.documentElement) return onKey(e);
     if (e.ctrlKey || e.metaKey ? /^[zy]$/i.test(e.key) : e.key === "Escape" || /^h$/i.test(e.key)) timeline?.key(e);
   };
