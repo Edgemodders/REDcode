@@ -13,11 +13,11 @@
   document.addEventListener("change", over, true);
   document.addEventListener("focusout", over, true);
   document.addEventListener("keydown", (e) => e.key === "Enter" && e.target instanceof HTMLInputElement && over(), true);
-  // VS Code listens on the window, after the page: the key stops here, and the box's own undo runs.
+  // VS Code listens on the window, after the page: the key stops here, before the box's own handlers, and the box's undo runs.
   document.addEventListener("keydown", (e) => {
     if (typing && typing === e.target && (e.ctrlKey || e.metaKey) && !e.altKey && /^[zy]$/i.test(e.key)) {
       e.stopPropagation();
       if (e.key.toLowerCase() === "z" && !e.shiftKey && typing.value === before) e.preventDefault();
     }
-  });
+  }, true);
 })();

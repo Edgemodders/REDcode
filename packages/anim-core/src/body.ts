@@ -118,7 +118,8 @@ export interface BodySource {
 
 /**
  * A new clip with another made clip's motion, on another body; the same one again brings it up to date, its own changes
- * kept. What was done to it in Blender is no step that can be done again, so a caller asks first (`reshaped` in its record).
+ * kept. What was done to it in Blender or saved in its tree is no step that can be done again, so a caller asks first
+ * (`reshaped` and `treeEdited` in its record).
  */
 export async function clipForBody(bridge: Bridge, project: Project, from: MadeClip, rig: Rig, name: string, options: { cacheDir: string }): Promise<{ clip: MadeClip; report: BodyReport; notes: string[] }> {
   const old = madeClips(project).find((c) => c.name === name);

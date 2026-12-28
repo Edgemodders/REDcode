@@ -359,7 +359,7 @@ function animName(project: anim.Project, name: string, again: boolean | "edited"
   const old = anim.recordOf(project, name);
   if (!old) return { name };
   if (!again) throw new Error(`The project already has a made clip named ${name}. Ask the modder: pass again: true to make it again (it keeps its id, so EDGEdirector's scenes using it get the new take), or another name.`);
-  if (anim.hasEdits(old) && again !== "edited") throw new Error(`${name} has edits made in EDGEfab, which making it again would lose. Ask the modder; pass again: "edited" to make it again anyway.`);
+  if (anim.hasEdits(old) && again !== "edited") throw new Error(`${name} has changes of its own (its steps, or saved in its tree), which making it again would lose. Ask the modder; pass again: "edited" to make it again anyway.`);
   return { name };
 }
 
@@ -546,6 +546,7 @@ tool("anim_edit", "Edit a made clip (REDcode's Animation Editor) and import it a
   add: EditStepSchema.optional().describe("One step added at the end of the clip's steps."),
   remove: z.number().int().min(0).optional().describe("The index of a step to take out."),
   overDraft: z.boolean().optional().describe("Edit even though the modder has unapplied steps in REDcode (anim_edit_info's draft), which this drops. Ask the modder first."),
+  overTree: z.boolean().optional().describe("Edit even though changes were saved in the clip's .anims tree in REDcode, which this loses, since the set is built again from the steps. Ask the modder first."),
 }, async (a, b) => {
   const project = animProject(a.project);
   const made = anim.madeClips(project).find((m) => m.name === a.clip);
@@ -554,6 +555,7 @@ tool("anim_edit", "Edit a made clip (REDcode's Animation Editor) and import it a
   anim.checkSteps(made.name, made.edits, made.draft);
   if ([a.steps, a.add, a.remove].filter((x) => x !== undefined).length !== 1) throw new Error("Give one of steps, add or remove");
   if (Array.isArray(made.draft) && !a.overDraft) throw new Error(`${a.clip} has ${made.draft.length} step(s) the modder changed in REDcode and has not applied (anim_edit_info's draft), which this edit would drop. Ask the modder; pass overDraft: true to edit anyway.`);
+  if (made.treeEdited && !a.overTree) throw new Error(`${a.clip} has changes saved in its tree in REDcode, which this edit would lose: the set is built again from the steps. Ask the modder; pass overTree: true to edit anyway.`);
   let steps = (made.edits ?? []) as anim.EditStep[];
   if (a.steps) steps = a.steps as anim.EditStep[];
   if (a.add) steps = [...steps, a.add as anim.EditStep];
@@ -561,7 +563,7 @@ tool("anim_edit", "Edit a made clip (REDcode's Animation Editor) and import it a
     if (a.remove >= steps.length) throw new Error(`${a.clip} has ${steps.length} step(s)`);
     steps = steps.filter((_, i) => i !== a.remove);
   }
-  const r = await anim.editClip(anim.asBridge(b), project, a.clip, steps, { cacheDir: animCache, set: made.set });
+  const r = await anim.editClip(anim.asBridge(b), project, a.clip, steps, { cacheDir: animCache, set: made.set, loseTree: a.overTree });
   return { clip: a.clip, id: r.record.id, seconds: r.report.seconds, steps: r.record.edits ?? [], did: r.report.steps, set: r.set, feet: feetOf(anim.readGlb(fs.readFileSync(made.glb))) };
 });
 

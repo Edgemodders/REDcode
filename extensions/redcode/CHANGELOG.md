@@ -53,6 +53,9 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Revert** in the animation view's Edit tab, and every other change made there, can be taken back with the timeline's Undo (Ctrl+Z), also for changes left waiting from an earlier day.
 - In the animation view, Ctrl+Z, **H**, **Esc** and the other keys work right after you used a button, a track's checkbox or the time slider, with no click on the timeline first.
 - Ctrl+Z in a text box, such as a name or a filter, takes back what you typed there.
+- **Apply**, Undo, Redo and a save from Blender ask before they rebuild an animation whose tree you changed and saved: the rebuild makes the file new from the animation's steps, and those changes were lost without a word.
+- **Apply** says why when it can't run, such as with changes in the tree not saved yet.
+- Ctrl+Z on the timeline or in the 3D view no longer takes back your last edit in the tree as well.
 - One Ctrl+Z takes back a value set with Enter in a file's tree. It took two, and the first seemed to do nothing.
 - Ctrl+S applies the timeline's changes also after an edit in the tree was undone. It took a second Ctrl+S.
 - The animation view shows the whole head of a new or newly opened animation, and no longer says to turn on Root motion on a new figure that stands still.

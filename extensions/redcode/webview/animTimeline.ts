@@ -2045,7 +2045,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const undoStep = () => {
     const prev = history.pop();
-    if (!prev) return;
+    if (!prev) return host.say("Nothing more to undo on the timeline", true);
     future.push(clone(display()));
     sel = null;
     commit(prev, false);
@@ -2054,7 +2054,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const redoStep = () => {
     const next = future.pop();
-    if (!next) return;
+    if (!next) return host.say("Nothing more to redo on the timeline", true);
     history.push(clone(display()));
     sel = null;
     commit(next, false);
@@ -3033,8 +3033,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     // Sliders and checkboxes take no letters, so the keys still work after one was used (the time's, a track's). A list
     // takes letters, but not Ctrl+Z.
     if (t?.closest('input:not([type="range"], [type="checkbox"], [type="radio"]), textarea') || (t?.closest("select") && !ctrl)) return false;
+    // Not VS Code's too: its own Undo would take back the tree's last edit, out of sight (EDGEweb, 2026-12-28).
     const run = (fn: () => void) => {
       e.preventDefault();
+      e.stopPropagation();
       fn();
       return true;
     };

@@ -1692,6 +1692,18 @@ By hand (RC55). In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pi
 
 2026-12-28, by EDGEweb's script on 967f5bd: the Tree view's keys and Ctrl+Z while typing **as expected**, EDGEanim's Create boxes among them. Not as expected, and older than these builds: a value set with **Enter** in the tree's property grid took two Ctrl+Z, and after an undone tree edit the first Ctrl+S did not apply the timeline's changes. One Ctrl+Z more than the typing went on to another box's words. All three fixed the same day and tried with real clicks and key presses in a test copy of VS Code on a copy of PairGame's `stand_v`: `version` set with Enter and with Tab goes back with one Ctrl+Z, the tab reads as saved, Ctrl+Y sets it again; then one Ctrl+S applies the timeline; four Ctrl+Z in the search box leave the Make tab's words alone. The atlas view's rectangle and a place in metres have the same fix for Enter, not tried.
 
+2026-12-28, by EDGEweb's script on 93f2e9e: the three fixes **as expected**, the atlas rectangle, a text value and a place in metres among them. Found, and fixed the same day:
+
+| Found | Now |
+|---|---|
+| A change saved in an animation's tree was lost, without a word, by the next Apply or Ctrl+S on the timeline | The animation's record marks it (`treeEdited`), and Apply, Undo, Redo and a save from Blender ask first; `anim_edit` refuses it unless told (`overTree`) |
+| Ctrl+Z on the timeline or in the 3D view also took back the last edit in the tree | It takes back the timeline's step only |
+| Ctrl+Z past the typing in a position box went on to the search box | It stops at the box |
+| A refused undo after a rebuild left the tab unsaved | The tab reads as saved again |
+| Apply with an unsaved tree edit did nothing and gave no reason | It says why |
+
+Tried with real clicks and key presses in a test copy of VS Code on a copy of PairGame's `stand_v`: all five, the question with both Cancel (the steps go on waiting) and Rebuild. Not tried: Undo, Redo and a Blender save with a tree change, and Match in the Pair tab. A tree change saved before this build has no mark, so it is not asked about.
+
 2026-12-24, by EDGEweb's script on 144734e: at 3.67 s a number typed for V's right hand left the hand where it was, said it had moved and added a clip. stand_v's pair holds that hand on the woman's shoulder from 0.73 to 5.00 s, and a hold comes after every clip, so the hand is right and the words were not. Since then a held hand says it is held, by whom and until when, and no clip is added: for a number, Paste Position, Hold Here and a drag. By script in a test copy of VS Code: the right hand at 3.67 s is refused with that message, also for Hold Here; the left hand there and the right hand at 6.00 s move by the 5 cm typed. The drag and Paste Position were not tried.
 
 ### Two or four views at once (the owner, 2026-12-24)

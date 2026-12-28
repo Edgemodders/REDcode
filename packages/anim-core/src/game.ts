@@ -365,6 +365,11 @@ export interface AnimRecord {
   /** When the clip was last built from its steps, or from no steps at all (REDcode's own field): see changedAt. */
   applied?: string;
   /**
+   * When changes made to the set itself, in REDcode's tree, were last saved (REDcode's own field). A rebuild makes the
+   * set new from the clip's steps and loses them, so it is asked first; the rebuild takes the mark away.
+   */
+  treeEdited?: string;
+  /**
    * The Action Camera on Apply (REDcode's own field): where a mod's camera stands and looks while the clip plays, in the
    * game's axes from the clip's root at its start, and its glides out of V's eyes and back (timeline.ts actionCameraOf).
    */
@@ -389,7 +394,7 @@ export class EditedClipError extends Error {
     readonly clip: string,
     readonly record: AnimRecord,
   ) {
-    super(`${clip} has edits (${(record.edits ?? []).map((e) => (e as { step?: string })?.step ?? "?").join(", ") || "edited"}), which making it again would lose`);
+    super(`${clip} has edits (${(record.edits ?? []).map((e) => (e as { step?: string })?.step ?? "?").join(", ") || (record.treeEdited ? "in its tree" : "edited")}), which making it again would lose`);
     this.name = "EditedClipError";
   }
 }
@@ -412,8 +417,25 @@ export function recordOf(project: Project, clip: string, set = addedSet(project,
  */
 export const changedAt = (r: Pick<AnimRecord, "applied" | "edited" | "made">): string => [r.applied, r.edited, r.made].reduce<string>((last, x) => (x && x > last ? x : last), "");
 
-/** Whether a record carries edits (the Animation Editor's or EDGEfab's), which making the clip again would lose. */
-export const hasEdits = (r: AnimRecord | undefined) => !!r && (!!r.edited || (Array.isArray(r.edits) && r.edits.length > 0) || (Array.isArray(r.draft) && r.draft.length > 0));
+/** Whether a record carries edits (the Animation Editor's, EDGEfab's, or saved in the set's tree), which making the clip again would lose. */
+export const hasEdits = (r: AnimRecord | undefined) => !!r && (!!r.edited || (Array.isArray(r.edits) && r.edits.length > 0) || (Array.isArray(r.draft) && r.draft.length > 0) || !!r.treeEdited);
+
+/** Marks a made clip whose set was changed by hand, in REDcode's tree. False when the clip has no record. */
+export function markTreeEdited(project: Project, clip: string, set = addedSet(project, clip)): boolean {
+  const record = recordOf(project, clip, set);
+  if (!record) return false;
+  record.treeEdited = new Date().toISOString();
+  fs.writeFileSync(path.join(path.dirname(path.join(project.rawDir, ...set.split(BS))), `${clip}.edgefab.json`), JSON.stringify(record, null, 2));
+  return true;
+}
+
+/** Building this clip again would lose changes saved in its set's tree (`treeEdited`). */
+export class TreeEditedError extends Error {
+  constructor(readonly clip: string) {
+    super(`${clip} has changes saved in its tree, which building it again would lose`);
+    this.name = "TreeEditedError";
+  }
+}
 
 /**
  * Keeps a made clip's unapplied steps in its record (`draft`), or takes them out: with no steps, or steps the same
@@ -637,20 +659,21 @@ export function stillPose(glb: Buffer, seconds: number, name: string): Buffer {
  * clip as made, kept as <name>.base.glb from the first edit on, and the result imported over the clip's set, its
  * .glb and its record (`edits`, `edited`, the new length and loop) updated; the id stays. No steps puts the clip
  * as made back. A Layer reads a made clip of the project, a game clip (exported through REDbridge into cacheDir)
- * or a .glb file.
+ * or a .glb file. A clip with changes saved in its set's tree is refused unless loseTree is given.
  */
 export async function editClip(
   bridge: Bridge,
   project: Project,
   clip: string,
   steps: EditStep[],
-  options: { cacheDir: string; set?: string },
+  options: { cacheDir: string; set?: string; loseTree?: boolean },
 ): Promise<ImportResult & { record: AnimRecord; report: EditReport }> {
   const set = options.set ?? addedSet(project, clip);
   const old = recordOf(project, clip, set);
   if (!old) throw new Error(`${clip} is not an animation in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
   if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; edits work on the rigs anim-core knows (${Object.values(Rigs).map((r) => r.id).join(", ")})`);
+  if (old.treeEdited && !options.loseTree) throw new TreeEditedError(clip);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
   const clipFile = path.join(dir, `${clip}.glb`);
   const baseFile = path.join(dir, `${clip}.base.glb`);
@@ -721,6 +744,7 @@ export async function editClip(
   const record: AnimRecord = { ...old, anim };
   // Applied: the steps waiting for Apply are the clip's now (or were put aside by an Undo or Redo).
   delete record.draft;
+  delete record.treeEdited;
   record.applied = new Date().toISOString();
   if (edited) {
     record.edited = record.applied;
@@ -751,13 +775,14 @@ export async function rebaseClip(
   project: Project,
   clip: string,
   motion: Buffer,
-  options: { cacheDir: string; set?: string; keepBefore?: boolean; by?: string },
+  options: { cacheDir: string; set?: string; keepBefore?: boolean; by?: string; loseTree?: boolean },
 ): Promise<ImportResult & { record: AnimRecord; report: EditReport; before?: { file: string; steps: EditStep[] } }> {
   const set = options.set ?? addedSet(project, clip);
   const old = recordOf(project, clip, set);
   if (!old) throw new Error(`${clip} is not an animation in ${project.name}: no record`);
   const rig = rigFor(old.anim.rig);
   if (!rig) throw new Error(`${clip} is on ${old.anim.rig}; only animations on the rigs anim-core knows can be edited`);
+  if (old.treeEdited && !options.loseTree) throw new TreeEditedError(clip);
   const dir = path.dirname(path.join(project.rawDir, ...set.split(BS)));
   const clipFile = path.join(dir, `${clip}.glb`);
   const baseFile = path.join(dir, `${clip}.base.glb`);
@@ -770,7 +795,7 @@ export async function rebaseClip(
   const { glb } = await fitFor(bridge, options.cacheDir, rig, readGlb(motion), clip, { face: false, ground: false });
   const r = await orAsBefore(project, clip, set, () => {
     fs.writeFileSync(baseFile, glb);
-    return editClip(bridge, project, clip, [], { cacheDir: options.cacheDir, set });
+    return editClip(bridge, project, clip, [], { cacheDir: options.cacheDir, set, loseTree: options.loseTree });
   });
   // What made the new start, beside where the clip came from (EDGEdirector and EDGEfab skip fields they do not know).
   const record: AnimRecord = { ...r.record, reshaped: { by: options.by ?? "Blender", at: new Date().toISOString() } };

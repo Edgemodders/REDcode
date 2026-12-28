@@ -1777,6 +1777,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
         input.addEventListener("keydown", (e) => {
           if (e.key === "Escape") input.value = cm(bone.getWorldPosition(placeV).getComponent(i));
           if (e.key === "Enter" || e.key === "Escape") stage.focus({ preventScroll: true });
+          // With nothing typed here (media/typing.js takes the keys while there is), Ctrl+Z would go to another box's words.
+          if ((e.ctrlKey || e.metaKey) && /^[zy]$/i.test(e.key)) e.preventDefault();
           e.stopPropagation();
         });
       }

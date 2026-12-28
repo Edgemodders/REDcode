@@ -47,6 +47,16 @@ try {
 
   check(core.saveDraft(project, "nosuchclip", draft) === false, "a clip with no record keeps nothing");
 
+  // Changes saved in the set's tree: a rebuild would lose them, so it is refused until told, and writes nothing.
+  check(core.hasEdits(core.recordOf(project, clip, set)) && core.markTreeEdited(project, clip, set) && !!read().treeEdited && read().id === "x1", "a change saved in the tree is marked in the record");
+  check(core.hasEdits({ kind: "anim", id: "y", name: "y", anim: {}, treeEdited: "2026-12-28T00:00:00.000Z" }), "a tree change alone counts as edits that making again would lose");
+  const marked = fs.readFileSync(recordFile, "utf8");
+  for (const [what, run] of [["editClip", () => core.editClip(null, project, clip, applied, { cacheDir: dir, set })], ["rebaseClip", () => core.rebaseClip(null, project, clip, Buffer.alloc(0), { cacheDir: dir, set })]]) {
+    const e = await run().then(() => undefined, (x) => x);
+    check(e instanceof core.TreeEditedError && fs.readFileSync(recordFile, "utf8") === marked, `${what} refuses it and writes nothing`);
+  }
+  check(core.markTreeEdited(project, "nosuchclip") === false, "a clip with no record is not marked");
+
   // A clip a newer REDcode made: steps this version does not know are named, not drawn wrongly.
   const known = [...applied, { step: "anim", track: 0, start: 0 }, { step: "prop", track: 1, at: 0 }, { step: "view", track: 2 }];
   check(core.unknownSteps(known).length === 0, "every step this version writes is known");

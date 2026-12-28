@@ -130,7 +130,7 @@ export async function makeClip(deps: MakeDeps, req: MakeRequest, onStage: StageC
     if (old) {
       const edited = anim.hasEdits(old);
       const pick = await vscode.window.showWarningMessage(
-        edited ? `${name} has edits made in EDGEfab. Making it again loses them.` : `The project already has an animation named ${name}.`,
+        edited ? `${name} has changes of its own. Making it again loses them.` : `The project already has an animation named ${name}.`,
         { modal: true, detail: edited ? "Keep Both makes a new animation beside it." : "Make It Again keeps its id, so EDGEdirector's scenes that use it get the new take. Keep Both makes a new animation beside it." },
         "Make It Again",
         "Keep Both",

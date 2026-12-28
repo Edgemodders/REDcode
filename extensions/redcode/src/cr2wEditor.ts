@@ -223,10 +223,28 @@ export class Cr2wDocument implements vscode.CustomDocument {
     });
   }
 
+  /** Set while a save only tells VS Code that nothing is unsaved here: nothing is written. */
+  settling = false;
+  /**
+   * VS Code counts a refused undo as a change of the file, so its tab read as unsaved (EDGEweb, 2026-12-28). With
+   * nothing unsaved here, a save that writes nothing puts that right (VS Code 1.86 or later).
+   */
+  private settle(): void {
+    const save = (vscode.workspace as { save?: (uri: vscode.Uri) => Thenable<unknown> }).save;
+    if (!save || this.log.length) return;
+    setTimeout(() => {
+      if (this.log.length) return;
+      this.settling = true;
+      const done = () => (this.settling = false);
+      save(this.uri).then(done, done);
+    });
+  }
+
   /** False for an undo or redo of an edit made before the file was read again from disk or rebuilt: its paths may mean other things now. */
   private stillFits(reads: number): boolean {
     if (reads === this.diskReads) return true;
     void vscode.window.showWarningMessage(`REDcode: ${this.name} was rebuilt, or changed on disk by another program, since that edit, so the edit can't be undone or redone.`);
+    this.settle();
     return false;
   }
 
@@ -462,7 +480,9 @@ export interface AnimMaker {
   /** AE2: the clip rebuilt from these steps; its tab opens again on the new set. */
   edit(file: string, steps: import("../../../packages/anim-core/src/index").EditStep[]): Promise<unknown>;
   /** A save (Ctrl+S): the timeline's and the Edit tab's changes not applied yet are applied, as the Apply button does. */
-  applyWaiting(file: string): Promise<"none" | "running" | "applied">;
+  applyWaiting(file: string): Promise<"none" | "running" | "applied" | "kept">;
+  /** Changes made in this file's tree were saved: a made clip's record says so, since a rebuild would lose them. */
+  treeSaved(file: string): void;
   /** AE2: the steps before the last edit, put back. */
   undo(file: string): Promise<unknown>;
   /** The last Undo taken back. */
@@ -1600,19 +1620,19 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             return reply(m.id, await this.animMaker.handPose(document.uri.fsPath, String(m.pose ?? ""), m.side === "Left" ? "Left" : "Right"));
           case "animsBlender": {
             if (!this.animMaker) throw new Error("Editing animations is not available");
-            if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
+            if (document.log.length > 0) throw new Error("This file has changes in its tree that are not saved: save or revert them first");
             return reply(m.id, await this.animMaker.blender(document.uri.fsPath));
           }
           case "animsExit": {
             if (!this.animMaker) throw new Error("Making animations is not available");
-            if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
+            if (document.log.length > 0) throw new Error("This file has changes in its tree that are not saved: save or revert them first");
             return reply(m.id, await this.animMaker.exit(document.uri.fsPath));
           }
           case "animsEdit":
           case "animsEditUndo":
           case "animsEditRedo": {
             if (!this.animMaker) throw new Error("Editing animations is not available");
-            if (document.log.length > 0) throw new Error("This file has unsaved changes: save or revert them first");
+            if (document.log.length > 0) throw new Error("This file has changes in its tree that are not saved: save or revert them first");
             const f = document.uri.fsPath;
             const r = m.type === "animsEdit" ? await this.animMaker.edit(f, m.steps ?? []) : m.type === "animsEditUndo" ? await this.animMaker.undo(f) : await this.animMaker.redo(f);
             reply(m.id, r);
@@ -2525,6 +2545,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   }
 
   async saveCustomDocument(document: Cr2wDocument): Promise<void> {
+    if (document.settling) return;
     await this.flush(document);
     // A made animation's timeline changes wait for Apply, and the file itself has none: Ctrl+S is Apply (the owner,
     // 2026-12-24, who saved, and found the camera's track not in the animation). With changes in the tree, the file is
@@ -2534,7 +2555,9 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       if (did === "applied") await document.revert(this.requireBridge(), "edit");
       if (did !== "none") return this.saved.fire(document);
     }
+    const inTree = document.log.length > 0;
     await document.save(this.requireBridge());
+    if (inTree && !document.gamePath) this.animMaker?.treeSaved(document.uri.fsPath);
     this.saved.fire(document);
   }
 

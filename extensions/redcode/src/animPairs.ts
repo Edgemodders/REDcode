@@ -273,9 +273,10 @@ export function animPairs(host: PairHost): PairApi {
       const rig = c && bodyOfClip(c);
       if (!c || !from || !rig) throw new Error("This animation is up to date already");
       if (stepsDiffer(c.draft, c.edits, c.anim.seconds)) throw new Error(`${c.name} has changes not applied yet: Apply or Revert them first`);
-      // The clip is made again from the other one, with its own steps on top. What Blender did is no step.
-      if (c.reshaped) {
-        const go = await vscode.window.showWarningMessage(`${c.name} was changed in Blender. Match makes it again from ${from.name}, and what you did in Blender is lost.`, { modal: true, detail: "Changes you applied to it in REDcode since then are kept." }, "Match");
+      // The clip is made again from the other one, with its own steps on top. What Blender did, or a change saved in its tree, is no step.
+      if (c.reshaped || c.treeEdited) {
+        const where = c.reshaped && c.treeEdited ? "Blender and in its tree" : c.reshaped ? "Blender" : "its tree";
+        const go = await vscode.window.showWarningMessage(`${c.name} was changed in ${where}. Match makes it again from ${from.name}, and what you did in ${where} is lost.`, { modal: true, detail: "Changes you applied to it in REDcode since then are kept." }, "Match");
         if (go !== "Match") return infoOf(pair, person);
       }
       await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Bringing ${c.name} up to date with ${from.name}` }, () => clipForBody(asBridge(host.deps.bridge()), p, from, rig, c.name, { cacheDir: host.deps.cacheDir }));

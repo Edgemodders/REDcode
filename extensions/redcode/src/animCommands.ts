@@ -4,7 +4,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import * as fs from "node:fs";
-import { asBridge, BoneGroups, bonesOf, changedAt, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, orAsBefore, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
+import { asBridge, BoneGroups, bonesOf, changedAt, checkSteps, clipOnBody, controlRigFor, editClip, EditedClipError, exitsOf, makeExitClip, type MadeClip, type HeadView, type ControlRig, editSourceGlb, footContacts, handBodyOf, IkBones, madeClips, orAsBefore, pairsOf, projectAt, readGlb, readHandPose, rebaseClip, rigFor, Rigs, saveDraft, standInGlb, stepsDiffer, suggestPins, markTreeEdited, type EditStep, type HandPoseId, type LayerSource, type Model } from "../../../packages/anim-core/src/index";
 import { Cancelled, makeClip, makeRig, StageText, type MakeDeps, type MakeRequest, type MakeResult } from "./animMake";
 import type { AnimationState, AnimMaker } from "./cr2wEditor";
 import { animPairs } from "./animPairs";
@@ -27,6 +27,13 @@ export interface AnimCommandsHost {
   unsaved(file: string): boolean;
   /** The pair mode (PM1): the pair of the clip in this file changed, so its open view reads it again. */
   pairChanged(file: string): void;
+}
+
+/** The modder kept the changes saved in a clip's tree, so it was not rebuilt. */
+class KeptTree extends Error {
+  constructor(clip: string) {
+    super(`Not rebuilt: ${clip} keeps the changes saved in its tree`);
+  }
 }
 
 /** A made clip's edits for the animation view's Edit panel (AE2). */
@@ -363,6 +370,19 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       }
     },
   });
+  /**
+   * A rebuild makes the clip's set new from its steps, so changes saved in its tree go (EDGEweb, 2026-12-28: Ctrl+S
+   * twice lost one without a word). Asked first; throws KeptTree when the modder keeps them.
+   */
+  const mayLoseTree = async (m: MadeClip) => {
+    if (!m.treeEdited) return;
+    const pick = await vscode.window.showWarningMessage(
+      `${m.name} has changes you saved in its tree. Rebuilding the animation loses them.`,
+      { modal: true, detail: "Its file is made new from the animation's steps. To keep those changes, cancel, or note them and set them again afterwards." },
+      "Rebuild",
+    );
+    if (pick !== "Rebuild") throw new KeptTree(m.name);
+  };
   /** The rebuilds running now, by file: a save (Ctrl+S) while Apply runs waits for it and does not start a second one. */
   const rebuilding = new Map<string, Promise<unknown>>();
   /** Rebuilds the clip from its steps, then reopens its tab at it (the set on disk is new). */
@@ -377,13 +397,15 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     return run;
   };
   const rebuildFrom = async (file: string, steps: EditStep[], remember: boolean) => {
-    dropDraft(file);
     const m = madeOf(file);
     if (!m) throw new Error("This file is not an animation's own set: only animations in a project can be edited here for now");
+    // Before anything is dropped: on No, the steps go on waiting.
+    await mayLoseTree(m);
+    dropDraft(file);
     const dir = projectOf(file)!;
     const before = (m.edits ?? []) as EditStep[];
     const r = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Editing ${m.name}` }, () =>
-      editClip(asBridge(host.deps.bridge()), projectAt(dir), m.name, steps, { cacheDir: host.deps.cacheDir, set: m.set }),
+      editClip(asBridge(host.deps.bridge()), projectAt(dir), m.name, steps, { cacheDir: host.deps.cacheDir, set: m.set, loseTree: true }),
     );
     if (remember) {
       const list = history.get(m.id) ?? [];
@@ -427,7 +449,7 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
         r = await once(false);
       } catch (e) {
         if (!(e instanceof EditedClipError)) throw e;
-        const go = await vscode.window.showWarningMessage(`${e.clip} has steps of its own, which making it again would lose.`, { modal: true }, "Make It Again");
+        const go = await vscode.window.showWarningMessage(`${e.clip} has changes of its own, which making it again would lose.`, { modal: true }, "Make It Again");
         if (go !== "Make It Again") return null;
         r = await once(true);
       }
@@ -507,8 +529,17 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
       const m = madeOf(file);
       if (!m || !stepsDiffer(m.draft, m.edits, m.anim.seconds)) return "none";
       checkSteps(m.name, m.edits, m.draft);
-      await applySteps(file, m.draft as EditStep[], true);
+      try {
+        await applySteps(file, m.draft as EditStep[], true);
+      } catch (e) {
+        if (e instanceof KeptTree) return "kept";
+        throw e;
+      }
       return "applied";
+    },
+    treeSaved: (file) => {
+      const m = madeOf(file);
+      if (m) markTreeEdited(projectAt(projectOf(file)!), m.name, m.set);
     },
     undo: (file) => travel(file, history, future, "Nothing to undo"),
     redo: (file) => travel(file, future, history, "Nothing to redo"),
@@ -532,7 +563,8 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
           // Each save is the clip's new starting point; the first keeps the one before it, with its steps, for Undo. So does
           // one after an Undo or an Apply here, which else could not be reached again.
           const now = madeOf(file);
-          const r = await rebaseClip(bridge, projectAt(dir), m.name, fs.readFileSync(glb), { cacheDir: host.deps.cacheDir, set: m.set, keepBefore: !now || changedAt(now) !== saved, by: "Blender" });
+          if (now) await mayLoseTree(now);
+          const r = await rebaseClip(bridge, projectAt(dir), m.name, fs.readFileSync(glb), { cacheDir: host.deps.cacheDir, set: m.set, keepBefore: !now || changedAt(now) !== saved, by: "Blender", loseTree: true });
           if (r.before) {
             const list = history.get(m.id) ?? [];
             // A copy of its own: the next Blender writes over <name>.before.glb.
@@ -603,7 +635,11 @@ export function registerAnimCommands(context: vscode.ExtensionContext, host: Ani
     if (pick !== "Apply First") return true;
     const unsaved = waiting.find((w) => host.unsaved(w.file));
     if (unsaved) throw new Error(`${unsaved.name} has unsaved changes in its tree: save or revert them first`);
-    for (const w of waiting) if ((await maker.applyWaiting(w.file)) === "applied") await host.reload(w.file);
+    for (const w of waiting) {
+      const did = await maker.applyWaiting(w.file);
+      if (did === "kept") return false;
+      if (did === "applied") await host.reload(w.file);
+    }
     return true;
   };
   return { maker, generateAnimation, beforePack };

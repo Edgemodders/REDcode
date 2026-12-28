@@ -340,8 +340,9 @@ Click: go to its time, mark its bone, and change it in the form below`;
       await job();
     } catch (e) {
       busy = false;
-      status.textContent = e instanceof Error ? e.message : String(e);
       renderSteps();
+      // After the steps are drawn: they write "Not applied yet" on the same line, and the reason was never seen.
+      status.textContent = e instanceof Error ? e.message : String(e);
     }
   };
   apply.addEventListener("click", () => void run("Rebuilding the animation", () => api.apply(steps)));
