@@ -100,7 +100,7 @@ const key = (await api?.keys?.get("openai", "EDGEhack")) ?? (await api?.keys?.as
 
 ## Actions on a clicked part
 
-A tool that opens a model in REDcode's 3D view can offer its own actions on the model's parts ([REDcode issue #57](https://github.com/Edgemodders/REDcode/issues/57), from EDGEfab's GM3). The modder right-clicks a part; a small menu opens at the cursor with the part's material name on top and your actions under it; the part's box is outlined while it is open. The one picked comes back to your extension. After 0.10.20, not released. `REDcodeApi` stays version 1: these are additions.
+A tool that opens a model in REDcode's 3D view can offer its own actions on the model's parts ([REDcode issue #57](https://github.com/Edgemodders/REDcode/issues/57), from EDGEfab's GM3). The modder right-clicks a part; a small menu opens at the cursor with the part's material name on top and your actions under it; the part is selected and outlined, as with a click. The one picked comes back to your extension. After 0.10.20, not released. `REDcodeApi` stays version 1: these are additions.
 
 ```ts
 // An older REDcode has openModel but ignores partActions: check for the event first.

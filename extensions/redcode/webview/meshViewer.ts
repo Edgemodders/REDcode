@@ -1053,20 +1053,16 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   tick();
 
   // Actions on a clicked part (REDcode issue #57): a right-click on a part, with no drag (a right drag pans), opens the
-  // tool's actions at the cursor, the part's material on top and its box outlined while the menu is open. No hover
+  // tool's actions at the cursor, the part's material on top. The right-click selects the part too (issue #64), so its outline says which it is. No hover
   // highlight: it would raycast on every move and fight the shading's shared materials.
   let partActions = options.partActions ?? [];
   const raycaster = new THREE.Raycaster();
-  const partBox = new THREE.Box3Helper(new THREE.Box3(), 0x19f3ff);
-  partBox.visible = false;
-  scene.add(partBox);
   let menu: HTMLElement | null = null;
   let rightDown: { x: number; y: number } | null = null;
   const closeMenu = () => {
     if (!menu) return;
     menu.remove();
     menu = null;
-    partBox.visible = false;
     document.removeEventListener("pointerdown", outside, true);
     window.removeEventListener("blur", closeMenu);
   };
@@ -1131,8 +1127,6 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     const box = m.getBoundingClientRect();
     if (box.right > window.innerWidth) m.style.left = `${Math.max(0, clientX - box.width)}px`;
     if (box.bottom > window.innerHeight) m.style.top = `${Math.max(0, clientY - box.height)}px`;
-    partBox.box.setFromObject(part.object);
-    partBox.visible = true;
     buttons[0]?.focus();
     document.addEventListener("pointerdown", outside, true);
     window.addEventListener("blur", closeMenu);

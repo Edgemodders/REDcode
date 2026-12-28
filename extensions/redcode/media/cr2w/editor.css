@@ -335,6 +335,8 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .modelsection .modelbar > div { height: 100%; background: var(--cyan); }
 .modelsection .modelbuttons { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 12px 6px; }
 .modelsection .modelbuttons button { font-size: 12px; }
+/* On a selected row's fill the plain line is lost. :where keeps it under the states in buttons.css. */
+:where(.modelsection [aria-selected="true"] .modelbuttons) button:where(:not(.main)) { border-color: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
 .modelrow { padding: 4px 0 2px; border-left: 2px solid transparent; }
 .modelrow[title]:hover { background: var(--vscode-list-hoverBackground); border-left-color: var(--cyan); }
 .modelrow .modelrowtop { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 0 10px; font-size: 12px; }

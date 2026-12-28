@@ -12,6 +12,16 @@ import { assistantDir, installServer, jsonEntry, serverEnv, serverIn, startIn, t
 import { addLine, connect, findAssistants, stateOf, titled, withCommands, type Assistant, type Run } from "./connect";
 
 const bundled = (context: vscode.ExtensionContext) => path.join(context.extensionPath, "dist", "mcp");
+/** Whether an app's settings file can take an entry: none yet, empty, or plain JSON, as connect.ts reads it. */
+const plainJson = (file: string): boolean => {
+  try {
+    const text = fs.readFileSync(file, "utf8");
+    const json = text.trim() ? JSON.parse(text) : {};
+    return !!json && typeof json === "object" && !Array.isArray(json);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT";
+  }
+};
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /**
@@ -124,13 +134,17 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
   const [node, found] = await Promise.all([runner(), findAssistants(home, run, folder)]);
 
   type Pick = vscode.QuickPickItem & { action: "connect" | "copy" | "json" | "reveal"; who?: Assistant };
+  // A row's detail is read as markdown in its tooltip, which drops a backslash before a dot: paths there have forward slashes.
+  const shown = (p: string) => p.replace(/\\/g, "/");
   const detailOf = (a: Assistant) =>
     a.connected.plugin && (a.connected.user || a.connected.here)
       ? "Every tool runs twice. Pick it for the line that removes REDcode's own entry, leaving the plugin's."
       : a.connected.plugin
         ? `Nothing to do: the plugin brings REDcode's tools to ${a.name}. A second registration would run every tool twice.`
         : a.config
-          ? `Writes REDcode's entry into ${a.config}, after keeping a copy of the file beside it. Every other entry stays.`
+          ? !plainJson(a.config)
+            ? `REDcode cannot write into ${shown(a.config)}: it is not plain JSON, perhaps for its comments. Pick Copy the ${a.name} entry and add it there yourself.`
+            : `Writes REDcode's entry into ${shown(a.config)}, after keeping a copy of the file beside it. Every other entry stays.`
           : `Registers REDcode for every ${a.name} session, replacing an older registration. Then start a new ${a.name} session, in your project's folder.`;
   const picks: Pick[] = [
     ...found.map((a): Pick => ({ label: `$(plug) Connect ${a.name}`, description: stateOf(a), detail: detailOf(a), action: "connect", who: a })),
