@@ -1,5 +1,5 @@
 // The Animation Editor's panel in REDcode's animation view (docs/design/animation-editor.md, AE2): a made clip's
-// edit steps as a list, the feet report with its pins, and forms that add a step at the playhead. The steps are
+// edit steps as a list, the feet report with its pins, and forms that add a step at the time marker. The steps are
 // changed here and sent whole on Apply: the host rebuilds the clip from them (anim-core's editClip) and opens
 // the tab again on the new set, so the list always comes back from the clip's record.
 
@@ -70,7 +70,9 @@ export interface EditApi {
 export interface EditView {
   /** The steps changed here (a form, a click, Revert): the timeline draws them again. */
   changed?(steps: EditStep[]): void;
-  /** The playhead, in seconds. */
+  /** Before the steps change here: the timeline keeps them as they are, so its Undo brings them back. */
+  changing?(): void;
+  /** The time marker, in seconds. */
   now(): number;
   seek(t: number): void;
   /** A marker on a bone in the 3D view, or none. */
@@ -204,7 +206,7 @@ export function editPanel(api: EditApi, info: EditInfo, view: EditView): EditPan
   const apply = el("button", "on", "Apply");
   apply.title = "Rebuild the animation from these steps (Ctrl+S); the unedited one is kept, so any step can change later";
   const revert = el("button", "", "Revert");
-  revert.title = "Back to the steps applied last";
+  revert.title = "Back to the steps applied last. Changes left waiting from another day go too; Undo on the timeline brings them back";
   const undo = el("button", "", "Undo");
   undo.title = "Put back the steps before the last Apply";
   undo.disabled = !info.canUndo;
@@ -288,9 +290,9 @@ Click: go to its time, mark its bone, and change it in the form below`;
       };
       row.append(
         text,
-        tool("↑", "Earlier: steps run in order", () => { [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]]; startNew(); }, i === 0),
-        tool("↓", "Later", () => { [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]]; startNew(); }, i === steps.length - 1),
-        tool("×", "Take this step out", () => { steps.splice(i, 1); startNew(); }),
+        tool("↑", "Earlier: steps run in order", () => { view.changing?.(); [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]]; startNew(); }, i === 0),
+        tool("↓", "Later", () => { view.changing?.(); [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]]; startNew(); }, i === steps.length - 1),
+        tool("×", "Take this step out", () => { view.changing?.(); steps.splice(i, 1); startNew(); }),
       );
       list.append(row);
     });
@@ -345,14 +347,16 @@ Click: go to its time, mark its bone, and change it in the form below`;
   apply.addEventListener("click", () => void run("Rebuilding the animation", () => api.apply(steps)));
   undo.addEventListener("click", () => void run("Putting the last steps back", () => api.undo()));
   redo.addEventListener("click", () => void run("Taking back the Undo", () => api.redo!()));
-  revert.addEventListener("click", () => { steps = JSON.parse(applied); startNew(); });
-  clear.addEventListener("click", () => { steps = []; startNew(); });
+  revert.addEventListener("click", () => { view.changing?.(); steps = JSON.parse(applied); startNew(); });
+  clear.addEventListener("click", () => { view.changing?.(); steps = []; startNew(); });
   const add = (s: EditStep) => {
+    view.changing?.();
     steps.push(s);
     renderSteps();
   };
   /** The form's step: in place of the one being changed, or added at the end. */
   const commit = (s: EditStep) => {
+    view.changing?.();
     if (editing >= 0 && editing < steps.length) {
       steps[editing] = s;
       chosen = editing;
@@ -396,11 +400,11 @@ Click: go to its time, mark its bone, and change it in the form below`;
     const v = Number(i.value);
     return Number.isFinite(v) ? v : 0;
   };
-  /** A time box with a button that takes the playhead. */
+  /** A time box with a button that takes the time marker. */
   const timeBox = (label: string, value: number) => {
     const input = number(Math.round(value * 100) / 100, 0.01, `${label}, in seconds`);
     const now = el("button", "", "Now");
-    now.title = `Set ${label.toLowerCase()} to the playhead`;
+    now.title = `Set ${label.toLowerCase()} to the time marker`;
     now.addEventListener("click", () => (input.value = (Math.round(view.now() * 100) / 100).toFixed(2)));
     const wrap = el("span", "edittime");
     wrap.append(el("span", "dim", label), input, now);

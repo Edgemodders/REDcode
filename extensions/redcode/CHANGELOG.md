@@ -50,6 +50,9 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- **Revert** in the animation view's Edit tab, and every other change made there, can be taken back with the timeline's Undo (Ctrl+Z), also for changes left waiting from an earlier day.
+- In the animation view, **Esc**, **W**, **E** and Space work right after you dragged the time slider.
+- The animation view shows the whole head of a new or newly opened animation, and no longer says to turn on Root motion on a new figure that stands still.
 - A file that is already open comes forward where it is. Opening it from another place, or from another EDGE tool, could open a second tab of it in another pane.
 - A model's 3D view is made again when an older copy of its file is put in its place, such as one from a backup.
 - The size in a file's header follows a save, **Apply** and **Undo**.

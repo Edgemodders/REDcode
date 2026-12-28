@@ -590,10 +590,13 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   // stay on the ground while the body starts up in the AV (3.1 m at the landing's start).
   const HelperJoints = new Set(["reference_joint", "trajectory", "root"]);
   const framed = bones.filter((b) => !HelperJoints.has(b.name.toLowerCase()));
+  const headJoint = bones.find((b) => b.name === "Head");
   const poseBox = () => {
     animated.updateMatrixWorld(true);
     const box = new THREE.Box3();
     for (const b of framed.length ? framed : bones) box.expandByPoint(b.getWorldPosition(at));
+    // The Head joint is at the neck's top: the head itself goes on from there, whichever way it points.
+    if (headJoint) box.union(new THREE.Box3().setFromCenterAndSize(headJoint.getWorldPosition(at), new THREE.Vector3(0.5, 0.5, 0.5)));
     // A playing set is framed whole: every member's joints, but for their helper joints.
     for (const m of members()) {
       m.group.updateMatrixWorld(true);
@@ -1054,7 +1057,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     eyeRayGeometry.computeBoundingSphere();
   };
   /**
-   * Each frame in the Action Camera view: the camera between the lane's keys at the playhead (eased in and out between
+   * Each frame in the Action Camera view: the camera between the lane's keys at the time marker (eased in and out between
    * two), held at the first before it and the last after it. On a clip on V's skeleton it is V's own view until the
    * glide in before the first key, and V's own view again after the glide out past the last, as the game will show it.
    * With no keys it stays where Orbit left it.
@@ -1301,9 +1304,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (to === "shot" && !timeline?.shotKeys().length) source.say?.("No Action Camera keys yet: in Orbit, place the view, then Key Camera at each moment", true);
   };
   viewPick.addEventListener("change", () => setView(viewPick.value as "orbit" | "eyes" | "shot"));
-  /** Key Shot (in Orbit, on a clip with a timeline): the camera as it is now, a key on the Shot lane at the playhead. */
+  /** Key Shot (in Orbit, on a clip with a timeline): the camera as it is now, a key on the Shot lane at the time marker. */
   const keyShotButton = el("button", "", "Key Camera") as HTMLButtonElement;
-  keyShotButton.title = "A key of the Action Camera at the playhead, from the view as it is now: the Action view moves between the keys, and Apply keeps the camera in the animation's record for the game";
+  keyShotButton.title = "A key of the Action Camera at the time marker, from the view as it is now: the Action view moves between the keys, and Apply keeps the camera in the animation's record for the game";
   keyShotButton.hidden = true;
   keyShotButton.addEventListener("click", () => {
     const r = (v: THREE.Vector3) => v.toArray().map((n) => Math.round(n * 10000) / 10000) as [number, number, number];
@@ -1536,7 +1539,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     if (timeline?.key(e)) return;
     // Without a timeline (a game clip's tab), Ctrl+C copies the chosen bones' pose or motion; Ctrl+V says where it goes.
     if (copyKeys(e)) return;
-    if (e.ctrlKey || e.altKey || e.metaKey || t.closest("input, textarea, select")) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || t.closest('input:not([type="range"]), textarea, select')) return;
+    // A slider keeps its own arrows, Home and End.
+    if (t.closest("input") && !["Space", "KeyI", "KeyO"].includes(e.code)) return;
     // Space on a button presses that button.
     if (e.code === "Space" && t.closest("button")) return;
     const keys: Record<string, () => void> = {
@@ -1621,6 +1626,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   const editor = editInfo && source.edit
     ? editPanel(source.edit, editInfo, {
         changed: () => timeline?.changed(),
+        changing: () => timeline?.remember(),
         now: () => action?.time ?? 0,
         seek: (t: number) => {
           setPlaying(false);
@@ -2078,7 +2084,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     grabbedBone.getWorldQuaternion(handleAt.quaternion);
   };
   const boneNamed = (name: string) => bones.find((b) => b.name === name);
-  /** The grabbed bone's value at the playhead, as the timeline's keys hold it (TL1's rules). */
+  /** The grabbed bone's value at the time marker, as the timeline's keys hold it (TL1's rules). */
   const grabValue = (whole = false): GrabValue | undefined => {
     if (!grabbedBone || !timeline) return undefined;
     // The animation's own space, for a hold: what the skeleton's top bone hangs from.
@@ -2539,7 +2545,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   heldNow = (bone, turning) => {
     const h = pairMember && holding?.holds.find((x) => x.by === holding!.me && x.hand === bone && (!turning || x.flat) && holdWeight(x, action?.time ?? 0) > 0.999);
-    return h ? `${bone} is held on ${pair?.other()?.name ?? "the other person"}'s ${h.point.name} (${h.from.toFixed(2)} to ${h.to.toFixed(2)} s), so it stays there. Change that hold in the Pair tab to move it` : null;
+    return h ? `${bone} is held on ${pair?.other()?.name ?? "the other person"}'s ${h.point.name} to ${h.to.toFixed(2)} s: move it in the Pair tab` : null;
   };
   const places = new WeakMap<THREE.Object3D, HoldPoint[]>();
   if (source.pair && editInfo) {
@@ -3142,7 +3148,8 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
     follow();
     showTime();
     // A timeline running over a skeleton that stands still looks broken (the owner, 2026-12-16, on a car): say why.
-    if (!pose && throughAt < 0 && !clipMoves(clip)) {
+    // Not for a person's made animation, which starts as a still figure to pose: Root motion shows nothing more there.
+    if (!pose && !(editInfo && headJoint) && throughAt < 0 && !clipMoves(clip)) {
       stillSaid = true;
       source.say?.(
         a.rootMotion && !rootMotion

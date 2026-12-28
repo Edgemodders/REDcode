@@ -197,7 +197,18 @@
   let home = null;
   const HomeLabels = { table: "Table", atlas: "Atlas", mesh: "3D", anims: "Animations", sector: "3D" };
 
-  const status = (text, kind = "") => { const s = $("status"); s.textContent = text; s.className = kind; };
+  const status = (text, kind = "") => { const s = $("status"); s.textContent = s.title = text; s.className = kind; };
+  // What the animation view says goes with the next click or key once it has been up a few seconds, so it never reads as about a later change.
+  const said = (text, kind) => {
+    status(text, kind);
+    const at = Date.now();
+    const clear = () => {
+      if (Date.now() - at < 4000 && $("status").textContent === text) return;
+      for (const type of ["pointerdown", "keydown"]) document.removeEventListener(type, clear, true);
+      if ($("status").textContent === text) status("");
+    };
+    for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, clear, true);
+  };
   const join = (a, b) => (a ? `${a}.${b}` : b);
   const isCompiled = (path) => /(^|\.)compiledData(\.|$)/.test(path);
   const typeOf = async (name) => { if (!types.has(name)) types.set(name, await describeType(name)); return types.get(name); };
@@ -709,7 +720,7 @@
         // A lip sync set: its character's lines in the Lip Sync editor, at the shown clip's line.
         lipSync: payload.lipSync ? (clip) => request("animsLipSync", { clip }).catch((e) => status(e.message, "error")) : undefined,
         note: payload.dirty ? "Shows the saved file; save to see your edits" : "",
-        say: (message, plain) => status(message, plain ? "" : "error"),
+        say: (message, plain) => said(message, plain ? "" : "error"),
         // A3: the synced set of the picked clip, listed, placed and loaded by the host.
         set: {
           list: (clip) => request("animsSet", { clip }),

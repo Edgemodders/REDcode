@@ -81,7 +81,7 @@ export interface ClipSearch {
   hits?: { set: string; clip: string; seconds: number; rig: string | null; fits: "same" | "person" | "other" }[];
 }
 
-/** A grabbed bone's place and turn at the playhead, as a move keys them; `scene`: the same in the animation's own space, for a hold. */
+/** A grabbed bone's place and turn at the time marker, as a move keys them; `scene`: the same in the animation's own space, for a hold. */
 export interface GrabValue {
   place?: number[];
   turn?: number[];
@@ -92,7 +92,9 @@ export interface TimelinePanel {
   box: HTMLElement;
   /** The steps changed in the Edit panel: drawn and worked out again. */
   changed(): void;
-  /** The playhead moved (a frame of playback, a scrub): drawn again. */
+  /** The steps are about to change elsewhere (the Edit tab): Undo comes back to them as they are now. */
+  remember(): void;
+  /** The time marker moved (a frame of playback, a scrub): drawn again. */
   tick(): void;
   /** The rig's profile, once the clip as made is read: which bones bend an arm or a leg. */
   profile(): RigProfile | undefined;
@@ -105,7 +107,7 @@ export interface TimelinePanel {
   /** Move or Turn for the grabbed bone, as the W and E keys set it. */
   setGrabMode(mode: "move" | "turn"): void;
   /**
-   * Several bones turned at once (Curl, the owner, 2026-11-26): a move on these bones at the playhead, found or made,
+   * Several bones turned at once (Curl, the owner, 2026-11-26): a move on these bones at the time marker, found or made,
    * keyed with each bone's turn (its rotation from its parent, x y z w). Start, set as a slider moves, end: one Undo.
    */
   poseStart(bones: string[]): void;
@@ -125,7 +127,7 @@ export interface TimelinePanel {
   /** The Bones tab's chosen bones changed: the block's On list and the Add form offer them. */
   chosenChanged(): void;
   /**
-   * A drag of the grabbed bone starts, goes on (with its new value at the playhead) and ends. `exact`: a position pasted
+   * A drag of the grabbed bone starts, goes on (with its new value at the time marker) and ends. `exact`: a position pasted
    * or typed, keyed where nothing above it on the timeline moves the bone away again.
    */
   grabStart(exact?: boolean): void;
@@ -247,6 +249,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   let folded = false;
   const FoldKey = "redcode.timelineFolded";
   const fold = (to: boolean) => {
+    // The keyboard goes with what is hidden or shown: on a hidden canvas it would be lost, and H would show nothing again.
+    const hadKeys = to ? lanesBox.contains(document.activeElement) : document.activeElement === foldButton;
     folded = to;
     box.classList.toggle("folded", to);
     foldButton.textContent = to ? "Show" : "Hide";
@@ -256,8 +260,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     } catch {
       // Not kept.
     }
+    if (hadKeys) (to ? foldButton : canvas).focus({ preventScroll: true });
   };
   foldButton.addEventListener("click", () => fold(!folded));
+  foldButton.addEventListener("keydown", (e) => void key(e));
   try {
     fold(localStorage.getItem(FoldKey) === "1");
   } catch {
@@ -407,15 +413,17 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const clipEnd = (list: EditStep[]) => endStep(list)?.at ?? Math.max(0, ...blocksOf(list).map((b) => endOf(b.s)));
 
+  /** The steps as they are now, for Undo. */
+  const remember = () => {
+    history.push(clone(display()));
+    if (history.length > 100) history.shift();
+    future.length = 0;
+  };
   /** A change: the whole display list becomes the steps (the clip as made made real the first time), with an Undo. */
   const commit = (next: EditStep[], keepHistory = true) => {
     // Another change answers an open question (Trim Left's Move to Start) with no.
     question = null;
-    if (keepHistory) {
-      history.push(clone(display()));
-      if (history.length > 100) history.shift();
-      future.length = 0;
-    }
+    if (keepHistory) remember();
     host.setSteps(next);
     redraw();
     schedule();
@@ -480,7 +488,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     else if (host.dirty()) parts.push(`Playing the timeline as changed${others ? `, without the ${others} other step${others === 1 ? "" : "s"} in the Steps lane (Apply puts them on top)` : ""}. Apply rebuilds the animation.`);
     else parts.push("As applied.");
     if (jumps.length) parts.push(`${jumps.length} jump${jumps.length === 1 ? "" : "s"} (red on the ruler: click one for a blend).`);
-    if (grabbedBone) parts.push(`${grabbedBone} grabbed: drag its handles to key it at the playhead (${grabMode === "move" ? "W" : "E"}; W moves a hand or foot, E turns, Esc lets go).`);
+    if (grabbedBone) parts.push(`${grabbedBone} grabbed: drag its handles to key it at the time marker (${grabMode === "move" ? "W" : "E"}; W moves a hand or foot, E turns, Esc lets go).`);
     status.textContent = parts.join(" ");
     status.classList.toggle("tlerror", !!error);
   };
@@ -504,7 +512,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   const x = (t: number) => (t - left) / spp;
   const tAt = (px: number) => left + px * spp;
   const snapFrame = (t: number) => Math.round(t * Fps) / Fps;
-  /** Snaps to frames, and to block edges, the playhead and the end within a few pixels; Alt holds it off. */
+  /** Snaps to frames, and to block edges, the time marker and the end within a few pixels; Alt holds it off. */
   const snap = (t: number, alt: boolean, skip?: number) => {
     if (alt) return Math.max(0, t);
     const list = display();
@@ -967,7 +975,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       }
     }
     if (other) drawOther(g, k, other, otherTop(rows), w);
-    // The end line and the playhead through the lanes.
+    // The end line and the time marker through the lanes.
     const end = clipEnd(list);
     g.fillStyle = k.dim;
     g.fillRect(Math.round(x(end)), Ruler, 1, h);
@@ -1010,7 +1018,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       g.globalAlpha = 1;
       g.fillText((list[lp.index] as Extract<Block, { step: "anim" }>).freeze ? "❚❚" : "↻", x(lp.e) + 3, Ruler - 5);
     }
-    // The end marker, the jumps, the playhead's top.
+    // The end marker, the jumps, the time marker's top.
     g.beginPath();
     g.moveTo(x(end) - 5, 0);
     g.lineTo(x(end) + 5, 0);
@@ -1327,7 +1335,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const cancel = button("Cancel", "", () => closeForm());
     if (kind === "made") {
       const made = choice(info.others.map((o): [string, string] => [o, o]), info.others[0] ?? "", "The animation", () => undefined);
-      form.append(label("Animation"), made, ...chosenPart, button("Add", "Add it at the playhead on a new track", () => add(made.value ? { made: made.value } : null), true), cancel);
+      form.append(label("Animation"), made, ...chosenPart, button("Add", "Add it at the time marker on a new track", () => add(made.value ? { made: made.value } : null), true), cancel);
       return;
     }
     const find = el("input", "tlfind") as HTMLInputElement;
@@ -1337,7 +1345,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     find.title = "Words in the animation's name or its set's path, any order; those for this body first, then other people's rigs";
     set.placeholder = "the game's .anims set, by game path";
     clip.placeholder = "the animation in it, by name";
-    const ok = button("Add", "Add it at the playhead on a new track", () => add(set.value.trim() && clip.value.trim() ? { game: { set: set.value.trim(), clip: clip.value.trim() } } : null), true);
+    const ok = button("Add", "Add it at the time marker on a new track", () => add(set.value.trim() && clip.value.trim() ? { game: { set: set.value.trim(), clip: clip.value.trim() } } : null), true);
     form.append(label("Game animation"), ...(host.clipSearch ? [find] : []), set, clip, ...chosenPart, ok, cancel);
     let asked = 0;
     let wait: ReturnType<typeof setTimeout> | undefined;
@@ -1413,7 +1421,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
         row.addEventListener("dblclick", () => add({ game: { set: h.set, clip: h.clip } }));
         row.title = "Click to choose it, double-click to add it";
         const open = host.openGameClip ? [button("Open", "Watch it in its own tab, on its own body; Use there brings it back to this timeline", () => void host.openGameClip!(h.set, h.clip))] : [];
-        row.append(name, el("span", "dim tlfoundsecs", `${h.seconds.toFixed(2)} s`), fit, where, ...open, button("Add", "Add it at the playhead on a new track", () => add({ game: { set: h.set, clip: h.clip } })));
+        row.append(name, el("span", "dim tlfoundsecs", `${h.seconds.toFixed(2)} s`), fit, where, ...open, button("Add", "Add it at the time marker on a new track", () => add({ game: { set: h.set, clip: h.clip } })));
         found.append(row);
       }
       if ((r.total ?? 0) > hits.length) found.append(el("div", "dim tlfoundnote", `${hits.length} of ${r.total!.toLocaleString()} shown: add a word to narrow it`));
@@ -1819,7 +1827,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const held = [...keys].sort((p, q) => p.at - q.at).pop();
     return rest.length || !held ? rest.map((k) => ({ ...k, at: r3(k.at - a) })) : [{ ...clone(held), at: 0 }];
   };
-  /** S: the selected block cut in two at the playhead; an animation block's second piece keeps its frames. */
+  /** S: the selected block cut in two at the time marker; an animation block's second piece keeps its frames. */
   /**
    * A block cut in two at t, in place: it keeps the part before t and the part after is returned. An animation
    * block's second part keeps its frames (from moves on); a move's keys go to the side they are on.
@@ -1844,7 +1852,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     const list = working();
     const s = list[sel.index];
     const t = snapFrame(host.now());
-    if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the playhead inside the selected clip to split it");
+    if (!s || !isBlock(s) || t <= s.start + 1e-6 || t >= endOf(s) - 1e-6) return host.say("Put the time marker inside the selected clip to split it");
     // A repeated block is one block per pass first, and the pass under the marker is cut.
     const pieces = unroll(s);
     list.splice(sel.index, 1, ...pieces);
@@ -2562,7 +2570,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
     | { kind: "end"; before: EditStep[] }
     | { kind: "block"; index: number; part: "body" | "left" | "right"; x0: number; y0: number; mode: "time" | "lane" | null; orig: Block; list: EditStep[]; laneAt0: number; before: EditStep[]; follower?: number; /** The ease into a camera clip, which goes along with its start. */ leader?: number }
     | { kind: "key"; index: number; key: number; x0: number; orig: Block; list: EditStep[]; before: EditStep[] }
-    /** Empty track space: a click moves the playhead; a drag up or down takes the track to another place in the order. */
+    /** Empty track space: a click moves the time marker; a drag up or down takes the track to another place in the order. */
     | { kind: "lane"; track: number; x0: number; y0: number; moved: boolean; at: number; before: EditStep[] }
     /** Shift+drag on the ruler: the range a motion copy takes (TL10). */
     | { kind: "range"; t0: number }
@@ -2928,7 +2936,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   });
   const prevOk = new Map<number, Block>();
   const endDrag = (e?: PointerEvent) => {
-    // A click on empty track space, not dragged: the playhead goes there.
+    // A click on empty track space, not dragged: the time marker goes there.
     if (drag?.kind === "lane" && !drag.moved && e) host.seek(Math.max(0, snap(tAt(drag.x0), e.altKey)));
     if (drag?.kind === "lane" || drag?.kind === "scrub") canvas.style.cursor = "grab";
     if (drag?.kind === "shot") {
@@ -3021,7 +3029,8 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   // ---- the keys ----
   const key = (e: KeyboardEvent): boolean => {
     const t = e.target as HTMLElement | null;
-    if (t?.closest("input, textarea, select")) return false;
+    // A slider takes no letters, so the keys still work after one was dragged (the time's, a weight's).
+    if (t?.closest('input:not([type="range"]), textarea, select')) return false;
     const ctrl = e.ctrlKey || e.metaKey;
     const run = (fn: () => void) => {
       e.preventDefault();
@@ -3056,7 +3065,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   });
 
   // ---- grabbing a bone in the view (TL4) ----
-  /** The move a drag keys: the selected one, else one under the playhead that drives the bone, else a new one. */
+  /** The move a drag keys: the selected one, else one under the time marker that drives the bone, else a new one. */
   let grabTarget: { index: number; list: EditStep[]; before: EditStep[] } | null = null;
   const drives = (s: Block, bone: string) =>
     s.step === "move" && !("camera" in s.on) && ("ik" in s.on ? s.on.ik === bone : "bones" in s.on ? s.on.bones.includes(bone) : (profile?.groups[s.on.group] ?? []).includes(bone));
@@ -3076,6 +3085,9 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   };
   const panel: TimelinePanel = {
     box,
+    remember: () => {
+      if (base) remember();
+    },
     changed: () => {
       redraw();
       schedule();
@@ -3135,7 +3147,7 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
       const before = clone(display());
       const list = clone(before);
       const t = snapFrame(host.now());
-      // A move at the playhead that already turns every one of these bones, else a new one.
+      // A move at the time marker that already turns every one of these bones, else a new one.
       let index = findMove(list, bones[0], t);
       const found = index >= 0 ? list[index] : undefined;
       if (!found || found.step !== "move" || !("bones" in found.on) || !bones.every((b) => (found.on as { bones: string[] }).bones.includes(b))) index = newBonesMove(list, bones, t);

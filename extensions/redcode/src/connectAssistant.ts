@@ -155,7 +155,7 @@ export async function connectAssistant(context: vscode.ExtensionContext, log: vs
           : { label: `$(terminal) Copy the ${a.name} command`, description: "to run it yourself", detail: "The same registration, as one line to paste in a terminal.", action: "copy", who: a },
     ),
     { label: "$(json) Copy a JSON entry", description: "for other MCP clients", detail: "The server's entry for a client's MCP settings file.", action: "json" },
-    { label: "$(file) Reveal the server file", description: file, detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
+    { label: "$(file) Reveal the server file", description: shown(file), detail: "Any MCP client can run it with Node 20 or later.", action: "reveal" },
   ];
   const placeHolder = editorChatSeesTools() ? "VS Code's own chat already sees REDcode's tools. For any other assistant, pick one below." : "Pick how to connect an assistant to REDcode's tools.";
   const picked = await vscode.window.showQuickPick(picks, { title: "REDcode: Connect an Assistant (MCP)", placeHolder });
