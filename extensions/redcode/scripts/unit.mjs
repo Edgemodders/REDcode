@@ -2842,6 +2842,30 @@ await check("an app's settings file that is not plain JSON or cannot be written 
   }
 });
 
+await check("an undone edit is no unsaved edit, unless the file was saved in between", () => {
+  const { takeBack } = require("../dist/cr2wValues.js");
+  const op = (value) => ({ op: "replace", path: "a", value });
+  const [a, b, notA, notB] = [[op(1)], [op(2), op(3)], [op(0)], [op(1), op(1)]];
+  const log = [...a, ...b];
+  takeBack(log, b, notB);
+  assert.deepEqual(log, a);
+  takeBack(log, a, notA);
+  assert.deepEqual(log, []);
+  // Redone: they are unsaved again.
+  takeBack(log, notA, a);
+  assert.deepEqual(log, a);
+  // Saved, then undone: the undo is what is unsaved, and its redo leaves nothing.
+  log.length = 0;
+  takeBack(log, a, notA);
+  assert.deepEqual(log, notA);
+  takeBack(log, notA, a);
+  assert.deepEqual(log, []);
+  // An edit that only looks the same is another one.
+  log.push(op(1));
+  takeBack(log, a, notA);
+  assert.equal(log.length, 2);
+});
+
 await check("the button states are EDGEfx's file, the same in EDGEanim, on every page with a button", () => {
   const here = (f) => fileURLToPath(new URL(`../${f}`, import.meta.url));
   // A newer one is taken whole from EDGEfx, and this told its name.

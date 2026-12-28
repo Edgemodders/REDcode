@@ -195,3 +195,13 @@ export async function readNode(
     throw e;
   }
 }
+
+/**
+ * The unsaved edits after `did` was taken back with `opposite`: when `did` is the newest of them it goes, so a file whose
+ * every edit was undone has nothing unsaved; else (the file was saved in between) the opposite is an edit of its own.
+ */
+export function takeBack<T>(log: T[], did: readonly T[], opposite: readonly T[]): void {
+  const from = log.length - did.length;
+  if (from >= 0 && did.every((op, i) => log[from + i] === op)) log.length = from;
+  else log.push(...opposite);
+}

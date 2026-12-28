@@ -5,7 +5,7 @@
 // restart is survived by reopening the file and replaying it.
 
 import { buttonLinks } from "./buttons";
-import { readNode, type Cr2wNode } from "./cr2wValues";
+import { readNode, takeBack, type Cr2wNode } from "./cr2wValues";
 import { nodeIndexOf, propChanges, sharedProps, type PropsNode } from "./sectorProps";
 import { entryLinks, placementsOf } from "./sectorNodes";
 import * as fs from "node:fs";
@@ -142,7 +142,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
   private openedOn: BridgeClient | undefined;
   /** The file's size and time when this document last read or wrote it, to tell another program's change (#59). */
   private diskStamp: string | undefined;
-  /** Raised when the file is read again after another program changed it: an undo from before no longer fits it. */
+  /** Raised when the file is read again after another program changed it, or it was rebuilt (a clip's Apply): an undo from before no longer fits it. */
   private diskReads = 0;
   /** Edits, saves and reverts run one after another, so a save never overlaps an edit on the bridge. */
   private chain: Promise<unknown> = Promise.resolve();
@@ -223,10 +223,10 @@ export class Cr2wDocument implements vscode.CustomDocument {
     });
   }
 
-  /** False for an undo or redo of an edit made before the file was read again from disk: its paths may mean other things now. */
+  /** False for an undo or redo of an edit made before the file was read again from disk or rebuilt: its paths may mean other things now. */
   private stillFits(reads: number): boolean {
     if (reads === this.diskReads) return true;
-    void vscode.window.showWarningMessage(`REDcode: ${this.name} was changed on disk by another program since that edit, so the edit can't be undone or redone.`);
+    void vscode.window.showWarningMessage(`REDcode: ${this.name} was rebuilt, or changed on disk by another program, since that edit, so the edit can't be undone or redone.`);
     return false;
   }
 
@@ -244,7 +244,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
             if (!this.stillFits(reads)) return;
             await this.ensureOpen(bridge);
             await bridge.patch(this.doc, result.inverse);
-            this.log.push(...result.inverse);
+            takeBack(this.log, ops, result.inverse);
             this.reloaded.fire("undo");
           }),
         redo: () =>
@@ -252,7 +252,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
             if (!this.stillFits(reads)) return;
             await this.ensureOpen(bridge);
             await bridge.patch(this.doc, ops);
-            this.log.push(...ops);
+            takeBack(this.log, result.inverse, ops);
             this.reloaded.fire("redo");
           }),
       });
@@ -308,6 +308,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
       this.info = undefined;
       this.openedOn = undefined;
       this.log = [];
+      if (reason === "edit") this.diskReads++;
       await this.ensureOpen(bridge);
       this.reloaded.fire(reason);
     });

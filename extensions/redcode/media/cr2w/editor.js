@@ -1336,7 +1336,7 @@
       void apply([{ op: "replace", path: `${path}.Bits`, value: to }], `Set ${path}`, path);
     };
     input.addEventListener("change", done);
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } if (e.key === "Escape") { input.value = text; } });
+    input.addEventListener("keydown", (e) => { onEnter(e); if (e.key === "Escape") { input.value = text; } });
     input.disabled = !!readOnly;
     wrap.append(input, el("span", "dim", "m"));
     return wrap;
@@ -1529,7 +1529,7 @@
         void commit(v);
       };
       input.addEventListener("change", done);
-      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } if (e.key === "Escape") { input.value = String(shown); } });
+      input.addEventListener("keydown", (e) => { onEnter(e); if (e.key === "Escape") { input.value = String(shown); } });
     } else {
       input = el("input");
       input.type = "text";
@@ -1541,7 +1541,7 @@
         void commit(v);
       };
       input.addEventListener("change", done);
-      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } });
+      input.addEventListener("keydown", onEnter);
     }
     input.disabled = !!readOnly;
     wrap.appendChild(input);
@@ -1559,6 +1559,14 @@
   }
 
   // ---- applying edits ------------------------------------------------------------------------
+  /** Enter leaves the box, and its change event commits: one edit a value. Committing here too made two of them, so the
+      first Ctrl+Z took back nothing (EDGEweb, 2026-12-28; the sector view's Properties had it before). */
+  function onEnter(e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    e.target.blur();
+  }
+
   async function apply(ops, label, refreshPath, after) {
     try {
       status("…");
@@ -2272,7 +2280,7 @@
     for (const i of Object.values(inputs)) {
       i.addEventListener("change", commit);
       i.addEventListener("input", () => showUv(read()));
-      i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); void commit(); } });
+      i.addEventListener("keydown", onEnter);
     }
     rows.push(f);
     rows.push(el("div", "dim", `${r.right - r.left} × ${r.bottom - r.top} px` + (size ? "" : ". The texture size is not known, so only the pixel rectangle is written; the game reads the UV one.")));
