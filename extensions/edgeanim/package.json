@@ -152,7 +152,7 @@
       },
       {
         "command": "edgeanim.installGameApp",
-        "title": "Install the App for the Game",
+        "title": "Install or Update the App for the Game",
         "category": "EDGEanim"
       },
       {

@@ -198,13 +198,25 @@ By the owner:
 
 ## The app for the game, offered (as built, 2026-12-27)
 
-The owner's ask: EDGEanim notices that REDnode has no EDGEanim app, and installs it. After REDcode has started, once a window, it looks for `red4ext/plugins/REDnode/apps/edgeanim` in REDcode's game folder. With REDnode there and the app not, a notification offers **Install**, **What Is It?** and **Don't Ask Again** (kept for every window); **EDGEanim: Install the App for the Game** does the same at any time. Without REDnode it says nothing by itself.
+The owner's ask: EDGEanim notices that REDnode has no EDGEanim app, and installs it. After REDcode has started, once a window, it looks for `red4ext/plugins/REDnode/apps/edgeanim` in REDcode's game folder. With REDnode there and the app not, a notification offers **Install**, **What Is It?** and **Don't Ask Again** (kept for every window); **EDGEanim: Install or Update the App for the Game** does the same at any time. Without REDnode it says nothing by itself.
 
 | Choice | Why |
 |---|---|
 | Fetched from the app's GitHub release, not shipped in the extension | The extension's zip is on Nexus Mods, and the app stays off it for good |
-| Copied straight into REDnode's apps folder | REDnode takes a new app there while the game runs, and REDcode's and EDGEfx's own apps go there the same way. EDGEdeck counts such an app as one it did not put there; its API has no call to add a zip yet |
-| Only when nothing is there | A file there may be a hard link into EDGEdeck's library, and writing over it would change the library's copy. So it does not update an older app |
+| Copied straight into REDnode's apps folder | REDnode takes a new app there while the game runs, and REDcode's and EDGEfx's own apps go there the same way. With EDGEdeck there, it goes through EDGEdeck instead (below) |
+| Only when nothing is there | A file there may be a hard link into EDGEdeck's library, and writing over it would change the library's copy |
+
+### Updates, and EDGEdeck (the owner's yes, 2026-12-28)
+
+| Setup | Install or Update |
+|---|---|
+| EDGEdeck with `installRelease` (the version after 0.37.1), deploying to the same game folder | The zip goes into EDGEdeck's library as a GitHub release, on in place of the older version, and `deployMod` deploys that one mod. A hand copy that is in the way goes to EDGEdeck's `backup` folder |
+| The game is running | EDGEdeck asks to close it. Left at that, the app waits in EDGEdeck for the next Deploy, EDGEanim says so and does not offer it again |
+| The modder switched the app off in EDGEdeck | No offer |
+| No such EDGEdeck, and the app was copied in | Each file is written beside the old one and then takes its place; one that cannot be written puts the old ones back. A file only the old version had stays |
+| No such EDGEdeck, and the files are links (a mod manager's) | Nothing is written. EDGEanim says to update it in that manager and opens the release's page |
+
+An update is offered once a window at most, and GitHub is asked at most once a day. **Not This Version** is kept for every window.
 
 ## Not in this plan
 

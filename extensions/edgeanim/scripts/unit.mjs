@@ -110,7 +110,7 @@ function fakeCode() {
       this.uri = uri;
     }
   }
-  const seen = { context: {}, errors: [], warnings: [], infos: [], progress: [], closed: [], copied: "", ran: [] };
+  const seen = { context: {}, errors: [], warnings: [], infos: [], progress: [], closed: [], copied: "", ran: [], opened: [] };
   const answers = { info: undefined, warning: undefined, close: true, pick: undefined, input: undefined };
   const settings = {};
   const commands = new Map();
@@ -140,7 +140,7 @@ function fakeCode() {
       TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
       ProgressLocation: { Notification: 15 },
       ExtensionMode: { Production: 1, Development: 2, Test: 3 },
-      env: { appName: "Visual Studio Code", clipboard: { writeText: async (t) => void (seen.copied = t) } },
+      env: { appName: "Visual Studio Code", clipboard: { writeText: async (t) => void (seen.copied = t) }, openExternal: async (u) => void seen.opened.push(u.fsPath) },
       extensions: { getExtension: () => undefined },
       commands: {
         registerCommand: (id, fn) => (commands.set(id, fn), none),
@@ -419,7 +419,7 @@ async function wholeExtension(home) {
 // ---- EDGEanim's app for the game: offered when REDnode is there without it, and put there from its release ----
 
 async function gameAppInstall(home) {
-  const { gameApp, installPack, newestPack } = createRequire(import.meta.url)("../dist/gameApp.js");
+  const { gameApp, installPack, newestPack, updatePack } = createRequire(import.meta.url)("../dist/gameApp.js");
   const at = ["red4ext", "plugins", "REDnode", "apps"];
   const game = path.join(home, "Cyberpunk 2077");
   const app = path.join(game, ...at, "edgeanim");
@@ -443,7 +443,7 @@ async function gameAppInstall(home) {
     asked.push(url);
     if (offline) throw new TypeError("fetch failed");
     if (url.endsWith("/tags/edgeanim-v") && url.includes("matching-refs")) return Response.json(["edgeanim-v0.9.0", "edgeanim-v0.10.0", "edgeanim-v0.11.0", "edgeanim-vscode-v1.0.0"].map((t) => ({ ref: `refs/tags/${t}` })));
-    if (url.endsWith("/releases/tags/edgeanim-v0.10.0")) return Response.json({ assets: [{ name: "EDGEanim-0.10.0.zip", browser_download_url: "https://zip/", digest }] });
+    if (url.endsWith("/releases/tags/edgeanim-v0.10.0")) return Response.json({ html_url: "https://page/", assets: [{ name: "EDGEanim-0.10.0.zip", browser_download_url: "https://zip/", digest }] });
     if (url === "https://zip/") return new Response(bytes);
     return new Response("", { status: 404 });
   };
@@ -461,7 +461,8 @@ async function gameAppInstall(home) {
     const event = () => ({ dispose() {} });
     let folder = game;
     const redcode = { apiVersion: 1, version: "0.10.20", editsAnyClip: true, project: () => undefined, bridge: () => undefined, gamePath: () => folder, onDidChangeProject: event, keys: { onDidChange: event, status: async () => ({ set: false }) }, openAnimation: async () => undefined };
-    code.api.extensions.getExtension = () => ({ isActive: true, exports: redcode });
+    let deck;
+    code.api.extensions.getExtension = (id) => (id === "edgemodders.edgedeck" ? deck && { isActive: true, exports: deck } : { isActive: true, exports: redcode });
     const kept = new Map();
     const contexts = [];
     // A copy: the bundle itself is loaded already, over another stand-in.
@@ -509,10 +510,106 @@ async function gameAppInstall(home) {
     check(gameApp(game).version === "0.10.0" && fs.existsSync(path.join(app, "sub", "page.html")), "with every file of the release");
     answers.info = undefined;
     fs.writeFileSync(path.join(app, "mod.mjs"), "// the modder's own");
-    const calls = asked.length;
     start();
     await commands.get("edgeanim.installGameApp")();
-    check(offered() === 0 && /0\.10\.0 is in REDnode already/.test(seen.infos.at(-1)) && asked.length === calls && fs.readFileSync(path.join(app, "mod.mjs"), "utf8") === "// the modder's own", "one that is there is not offered, asked for or written over");
+    check(offered() === 0 && /0\.10\.0 is in REDnode already, and there is no newer one/.test(seen.infos.at(-1)) && fs.readFileSync(path.join(app, "mod.mjs"), "utf8") === "// the modder's own", "the newest one that is there is not offered or written over");
+
+    // An older one there.
+    const read = (f) => fs.readFileSync(path.join(app, f), "utf8");
+    const older = () => {
+      fs.rmSync(app, { recursive: true, force: true });
+      fs.mkdirSync(app, { recursive: true });
+      for (const [f, text] of [["mod.mjs", "// old"], ["gone.mjs", "// only the old one"], ["rednode-app.json", '{ "id": "edgeanim", "version": "0.9.0" }']]) fs.writeFileSync(path.join(app, f), text);
+      kept.clear();
+    };
+    const update = () => seen.infos.filter((m) => /has an update: 0\.10\.0\. You have 0\.9\.0\./.test(m)).length;
+    older();
+    start();
+    check(await until(() => update() === 1) && read("mod.mjs") === "// old", "an older one is offered an update, and nothing is changed by itself");
+    let calls = asked.length;
+    start();
+    await settle();
+    check(update() === 0 && asked.length === calls, "GitHub is asked once a day");
+    kept.clear();
+    answers.info = "Not This Version";
+    start();
+    await until(() => kept.has("edgeanim.gameApp.notThis"));
+    kept.delete("edgeanim.gameApp.asked");
+    start();
+    await settle();
+    check(update() === 0, "Not This Version is kept");
+    older();
+    answers.info = "What's New";
+    start();
+    check(await until(() => seen.opened.at(-1) === "https://page/"), "What's New opens the release's page");
+    kept.clear();
+    answers.info = "Update";
+    start();
+    check(await until(() => seen.infos.some((m) => /^EDGEanim 0\.10\.0 is in REDnode\. It takes the place of 0\.9\.0\./.test(m))), "Update says which version it replaced");
+    check(gameApp(game).version === "0.10.0" && read("mod.mjs") === "// app" && read("gone.mjs") === "// only the old one" && !fs.readdirSync(app).some((f) => f.endsWith(".new")), "and every file is the new one's");
+    older();
+    fs.mkdirSync(path.join(app, "sub", "page.html"), { recursive: true });
+    const failure = await updatePack(game, pack).catch((e) => e.message);
+    check(/could not be written/.test(failure) && read("mod.mjs") === "// old" && gameApp(game).version === "0.9.0", "an update that fails halfway puts the old files back");
+
+    // The same files as links into a mod manager's library.
+    older();
+    const library = path.join(home, "library.mjs");
+    fs.linkSync(path.join(app, "mod.mjs"), library);
+    answers.info = "Update";
+    answers.warning = "Open the Page";
+    seen.opened.length = 0;
+    start();
+    check(await until(() => /a mod manager put the app 0\.9\.0 in the game/.test(seen.warnings.at(-1)) && seen.opened.length), "a mod manager's app is updated there, with the page to get it from");
+    check(read("mod.mjs") === "// old" && fs.readFileSync(library, "utf8") === "// old" && /mod manager/.test(await updatePack(game, pack).catch((e) => e.message)), "and neither the game's file nor the library's is written");
+    answers.warning = undefined;
+
+    // EDGEdeck, which takes a release and deploys one mod.
+    const did = [];
+    let running = false;
+    let lib;
+    const newDeck = () => ({
+      apiVersion: 1,
+      gamePath: () => game.toUpperCase(),
+      installProject: () => undefined,
+      installRelease: async (item) => (did.push(`add ${item.key} ${item.version} ${item.page} ${fs.existsSync(item.file)}`), (lib = { id: "edgeanim-0-10-0", version: item.version, on: true, deployed: false })),
+      deployMod: async (id) => {
+        did.push(`deploy ${id}`);
+        if (running) return undefined;
+        fs.rmSync(app, { recursive: true, force: true });
+        fs.cpSync(path.join(stage, ...at, "edgeanim"), app, { recursive: true });
+        lib.deployed = true;
+        return { linked: 3 };
+      },
+      releaseMod: () => lib,
+    });
+    deck = newDeck();
+    older();
+    start();
+    check(await until(() => seen.infos.some((m) => /0\.10\.0 is in REDnode\. It takes the place of 0\.9\.0/.test(m))) && did.join() === "add edgeanim 0.10.0 https://page/ true,deploy edgeanim-0-10-0", `with EDGEdeck the update goes through it, that one mod only (${did.join()})`);
+    fs.rmSync(app, { recursive: true, force: true });
+    did.length = 0;
+    lib = undefined;
+    running = true;
+    answers.info = "Install";
+    start();
+    check(await until(() => seen.infos.some((m) => /is in EDGEdeck, and not in the game yet/.test(m))) && did.length === 2 && !fs.existsSync(app), "with the game running it waits in EDGEdeck, and EDGEanim says so");
+    start();
+    await settle();
+    check(offered() === 0, "and is not offered again while it waits there");
+    lib = { ...lib, on: false, deployed: false };
+    start();
+    await settle();
+    check(offered() === 0, "nor when the modder switched it off there");
+    did.length = 0;
+    deck.gamePath = () => path.join(home, "another game");
+    start();
+    check(await until(() => gameApp(game).version === "0.10.0") && !did.length, "an EDGEdeck for another game folder is left alone");
+    fs.rmSync(app, { recursive: true, force: true });
+    deck = { ...newDeck(), installRelease: undefined, releaseMod: undefined };
+    start();
+    check(await until(() => gameApp(game).version === "0.10.0") && !did.length, "and with an older EDGEdeck the app is copied in as before");
+    answers.info = undefined;
     check(temps() === before, "no temporary folder is left");
     close();
   } finally {

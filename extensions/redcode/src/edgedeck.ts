@@ -30,6 +30,14 @@ export interface EDGEdeckApi {
   /** EDGEdeck 0.28.0 (EDGEdeck #2): deploys one mod's changes only; other mods' changes keep waiting. */
   deployMod?(id: string): Promise<DeployResult | undefined>;
   turnOff(id: string): void;
+  /**
+   * The version after EDGEdeck 0.37.1: a tool's own downloaded release (its SHA-256 checked by the caller) into the library,
+   * on in place of its older version. Does not deploy: deployMod(id) does, and takes out what only the older one had.
+   * `key` is the same for every version, a REDnode app's id. Undefined when cancelled.
+   */
+  installRelease?(item: { file: string; key: string; name: string; version: string; page: string }): Promise<{ id: string; version: string; added: boolean; replaced?: string } | undefined>;
+  /** The version of that key that is on, else the newest in the library. */
+  releaseMod?(key: string): { id: string; version: string; on: boolean; deployed: boolean } | undefined;
 }
 
 /**

@@ -9,7 +9,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { compareVersions, rednodeAppsDir } from "../../redcode/src/rednodeService";
 
-const Id = "edgeanim";
+/** The app's id: its folder in REDnode's apps, and what EDGEdeck knows it by. */
+export const Id = "edgeanim";
 const Manifest = "rednode-app.json";
 const Repository = "https://api.github.com/repos/Edgemodders/REDcode";
 
@@ -29,6 +30,19 @@ export function gameApp(game: string): GameApp {
   }
 }
 
+/** Whether the app's files are a mod manager's: links into its library, where writing over one would change that too. */
+export function isLinked(dir: string): boolean {
+  if (fs.lstatSync(dir).isSymbolicLink()) return true;
+  return filesIn(dir).some((f) => {
+    const s = fs.lstatSync(path.join(dir, f));
+    return s.isSymbolicLink() || s.nlink > 1;
+  });
+}
+
+/** Every file under a folder, as paths in it. */
+const filesIn = (dir: string): string[] =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? filesIn(path.join(dir, e.name)).map((f) => path.join(e.name, f)) : [e.name]));
+
 async function ask(url: string): Promise<Response> {
   try {
     return await fetch(url, { headers: { accept: "application/vnd.github+json", "user-agent": "EDGEanim" }, signal: AbortSignal.timeout(60000) });
@@ -37,7 +51,8 @@ async function ask(url: string): Promise<Response> {
   }
 }
 
-export type Pack = { version: string; url: string; sha256?: string };
+/** `page` is the release's page on GitHub. */
+export type Pack = { version: string; url: string; page: string; sha256?: string };
 
 /** The app's newest release. Its tags are edgeanim-v<version>, beside this extension's own edgeanim-vscode-v<version>. */
 export async function newestPack(): Promise<Pack> {
@@ -51,8 +66,9 @@ export async function newestPack(): Promise<Pack> {
   for (const version of versions) {
     const res = await ask(`${Repository}/releases/tags/edgeanim-v${version}`);
     if (!res.ok) continue;
-    const asset = ((await res.json()) as { assets: { name: string; browser_download_url: string; digest?: string | null }[] }).assets.find((a) => /^EDGEanim-.*\.zip$/i.test(a.name));
-    if (asset) return { version, url: asset.browser_download_url, sha256: /^sha256:([0-9a-f]{64})$/i.exec(asset.digest ?? "")?.[1].toLowerCase() };
+    const release = (await res.json()) as { html_url: string; assets: { name: string; browser_download_url: string; digest?: string | null }[] };
+    const asset = release.assets.find((a) => /^EDGEanim-.*\.zip$/i.test(a.name));
+    if (asset) return { version, url: asset.browser_download_url, page: release.html_url, sha256: /^sha256:([0-9a-f]{64})$/i.exec(asset.digest ?? "")?.[1].toLowerCase() };
   }
   throw new Error("no release of the app was found on GitHub");
 }
@@ -65,23 +81,34 @@ const unzip = (zip: string, to: string) =>
   });
 
 /**
- * Downloads the app, checks it against GitHub's SHA-256 and copies it into REDnode's apps folder. Only into an empty
- * place: files that are there may be links into a mod manager's library, and writing over one would change that too.
+ * Downloads the app and checks it against GitHub's SHA-256, for as long as `use` runs: the zip (EDGEdeck takes that), and
+ * the folder in it that goes into REDnode's apps.
  */
-export async function installPack(game: string, pack: Pack): Promise<string> {
+export async function withPack<T>(pack: Pack, use: (got: { zip: string; from: string }) => T | Promise<T>): Promise<T> {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "edgeanim-app-"));
   try {
     const res = await ask(pack.url);
     if (!res.ok) throw new Error(`the download failed: GitHub answered ${res.status}`);
     const bytes = Buffer.from(await res.arrayBuffer());
     if (pack.sha256 && createHash("sha256").update(bytes).digest("hex") !== pack.sha256) throw new Error("the download is damaged: it is not the file GitHub lists. Try again");
-    const zip = path.join(temp, "app.zip");
+    const zip = path.join(temp, `EDGEanim-${pack.version}.zip`);
     const out = path.join(temp, "out");
     fs.writeFileSync(zip, bytes);
     fs.mkdirSync(out);
     await unzip(zip, out);
     const from = path.join(out, "red4ext", "plugins", "REDnode", "apps", Id);
     if (!fs.existsSync(path.join(from, Manifest))) throw new Error("the download has no app for REDnode in it");
+    return await use({ zip, from });
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** Copies the app into REDnode's apps folder, only into an empty place. */
+export async function installPack(game: string, pack: Pack): Promise<string> {
+  return withPack(pack, ({ from }) => {
     const now = gameApp(game);
     if (now.state !== "missing") throw new Error(now.state === "there" ? `${now.dir} is there already` : "REDnode is no longer in the game");
     fs.mkdirSync(now.dir, { recursive: true });
@@ -91,10 +118,49 @@ export async function installPack(game: string, pack: Pack): Promise<string> {
       fs.copyFileSync(path.join(from, Manifest), path.join(now.dir, Manifest));
     } catch (e) {
       fs.rmSync(now.dir, { recursive: true, force: true }); // empty before this call
-      throw new Error(`the app could not be written to ${now.dir}: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error(`the app could not be written to ${now.dir}: ${words(e)}`);
     }
     return now.dir;
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
-  }
+  });
+}
+
+/**
+ * Puts a newer version in place of one that was copied in, never of a mod manager's. Each file goes in whole under another
+ * name and then takes the old one's place; a file only the old version had stays. If one cannot be written, the old ones
+ * are put back.
+ */
+export async function updatePack(game: string, pack: Pack): Promise<string> {
+  return withPack(pack, ({ from }) => {
+    const now = gameApp(game);
+    if (now.state !== "there") throw new Error("the app is no longer in REDnode");
+    if (isLinked(now.dir)) throw new Error(`a mod manager put the files in ${now.dir} there`);
+    const put = (to: string, bytes: Buffer) => {
+      const next = `${to}.new`;
+      try {
+        fs.writeFileSync(next, bytes);
+        fs.renameSync(next, to);
+      } catch (e) {
+        fs.rmSync(next, { force: true });
+        throw e;
+      }
+    };
+    const files = filesIn(from).sort((a, b) => Number(a === Manifest) - Number(b === Manifest));
+    const done: { to: string; was?: Buffer }[] = [];
+    try {
+      for (const f of files) {
+        const to = path.join(now.dir, f);
+        const was = fs.existsSync(to) ? fs.readFileSync(to) : undefined;
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        put(to, fs.readFileSync(path.join(from, f)));
+        done.push({ to, was });
+      }
+    } catch (e) {
+      for (const d of done.reverse()) {
+        if (d.was) put(d.to, d.was);
+        else fs.rmSync(d.to, { force: true });
+      }
+      throw new Error(`the app could not be written to ${now.dir}: ${words(e)}. The version that was there is back`);
+    }
+    return now.dir;
+  });
 }
