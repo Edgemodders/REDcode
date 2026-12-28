@@ -199,8 +199,9 @@
 
   const status = (text, kind = "") => { const s = $("status"); s.textContent = s.title = text; s.className = kind; };
   // What the animation view says goes with the next click or key once it has been up a few seconds, so it never reads as about a later change.
-  const said = (text, kind) => {
+  const said = (text, kind, detail) => {
     status(text, kind);
+    if (detail) $("status").title = detail;
     const at = Date.now();
     const clear = () => {
       if (Date.now() - at < 4000 && $("status").textContent === text) return;
@@ -345,7 +346,8 @@
       renderTree();
       await render(true);
       if (reason === "disk") await readMeshAgain();
-      status(reason === "open" ? "" : reason === "edit" ? "Rebuilt from its steps" : reason === "disk" ? "Read again: the file changed on disk" : `Reloaded after ${reason}`);
+      if (reason === "edit") said("Rebuilt from its steps", "");
+      else status(reason === "open" ? "" : reason === "disk" ? "Read again: the file changed on disk" : `Reloaded after ${reason}`);
     } catch (e) {
       status(e.message, "error");
     }
@@ -720,7 +722,7 @@
         // A lip sync set: its character's lines in the Lip Sync editor, at the shown clip's line.
         lipSync: payload.lipSync ? (clip) => request("animsLipSync", { clip }).catch((e) => status(e.message, "error")) : undefined,
         note: payload.dirty ? "Shows the saved file; save to see your edits" : "",
-        say: (message, plain) => said(message, plain ? "" : "error"),
+        say: (message, plain, detail) => said(message, plain ? "" : "error", detail),
         // A3: the synced set of the picked clip, listed, placed and loaded by the host.
         set: {
           list: (clip) => request("animsSet", { clip }),

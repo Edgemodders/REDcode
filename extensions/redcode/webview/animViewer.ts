@@ -164,7 +164,8 @@ export interface AnimsSource {
   /** Shown in the toolbar, such as when the file has unsaved edits. */
   note?: string;
   /** Says something to the person: a name that is not in the file; with plain true, news that is not a problem. */
-  say?: (message: string, plain?: boolean) => void;
+  /** The line at the page's bottom; detail: more of it, in the line's tooltip. */
+  say?: (message: string, plain?: boolean, detail?: string) => void;
   /** A3: a synced clip's set, from the host. Without it, no set is offered. */
   set?: SetApi;
   /** Plays the set of the animation opened at first (REDcodeApi.openAnimation's set). */
@@ -1560,6 +1561,14 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   stage.addEventListener("keydown", onKey);
   transport.addEventListener("keydown", onKey);
+  // With the keyboard nowhere, as when Revert goes grey under it, the page's keys are the view's. On a button of the
+  // panels or the bar only the timeline's own few work: its undo and redo, H, and Esc for the grabbed bone.
+  const onPageKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || !body.isConnected) return;
+    if (e.target === document.body || e.target === document.documentElement) return onKey(e);
+    if (e.ctrlKey || e.metaKey ? /^[zy]$/i.test(e.key) : e.key === "Escape" || /^h$/i.test(e.key)) timeline?.key(e);
+  };
+  document.addEventListener("keydown", onPageKey);
   scrub.addEventListener("input", () => {
     setPlaying(false);
     seek(Number(scrub.value));
@@ -1817,11 +1826,11 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   /** Where a bone was asked to go: once the timeline has worked the pose out, how far off it ended is said. */
   let asked: { bone: THREE.Bone; at: THREE.Vector3; did: string } | null = null;
   /** The pair's hold that has this hand now (set with the Pair tab below), as words. */
-  let heldNow: (bone: string, turning: boolean) => string | null = () => null;
+  let heldNow: (bone: string, turning: boolean) => { said: string; where: string } | null = () => null;
   /** Says so when a hold of the Pair tab has this hand now: the hold comes after every clip, so a move would not show. */
   const sayHeld = (bone: string, turning = false): boolean => {
     const why = heldNow(bone, turning);
-    if (why) source.say?.(why);
+    if (why) source.say?.(why.said, false, why.where);
     return !!why;
   };
   /** The grabbed bone to this spot at the time marker, as a drag of its handles would: keyed, one Undo. */
@@ -2545,7 +2554,9 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   };
   heldNow = (bone, turning) => {
     const h = pairMember && holding?.holds.find((x) => x.by === holding!.me && x.hand === bone && (!turning || x.flat) && holdWeight(x, action?.time ?? 0) > 0.999);
-    return h ? `${bone} is held on ${pair?.other()?.name ?? "the other person"}'s ${h.point.name} to ${h.to.toFixed(2)} s: move it in the Pair tab` : null;
+    if (!h) return null;
+    const said = `${bone} is held to ${h.to.toFixed(2)} s: move it in the Pair tab`;
+    return { said, where: `${said}. It is held on ${pair?.other()?.name ?? "the other person"} (${h.point.name})` };
   };
   const places = new WeakMap<THREE.Object3D, HoldPoint[]>();
   if (source.pair && editInfo) {
@@ -3548,6 +3559,7 @@ export async function mountAnimations(container: HTMLElement, source: AnimsSourc
   return {
     dispose: () => {
       running = false;
+      document.removeEventListener("keydown", onPageKey);
       timeline?.dispose();
       handles?.dispose();
       stopSet();

@@ -3029,9 +3029,10 @@ export function timelinePanel(host: TimelineHost): TimelinePanel {
   // ---- the keys ----
   const key = (e: KeyboardEvent): boolean => {
     const t = e.target as HTMLElement | null;
-    // A slider takes no letters, so the keys still work after one was dragged (the time's, a weight's).
-    if (t?.closest('input:not([type="range"]), textarea, select')) return false;
     const ctrl = e.ctrlKey || e.metaKey;
+    // Sliders and checkboxes take no letters, so the keys still work after one was used (the time's, a track's). A list
+    // takes letters, but not Ctrl+Z.
+    if (t?.closest('input:not([type="range"], [type="checkbox"], [type="radio"]), textarea') || (t?.closest("select") && !ctrl)) return false;
     const run = (fn: () => void) => {
       e.preventDefault();
       fn();
