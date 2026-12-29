@@ -1159,6 +1159,50 @@ await check("redcode REDnode package: installed, updated, and never put back to 
   assert.ok(rs.compareVersions("0.2.0", "0.10.0") < 0);
 });
 
+await check("redcode service: Try in Game asks for the slots again when their files are gone from the game", async () => {
+  const before = process.env.LOCALAPPDATA;
+  const local = path.join(tmp, "slotslocal");
+  const game = path.join(tmp, "slotsgame");
+  const pkg = path.join(game, "red4ext", "plugins", "REDnode", "apps", "redcode");
+  const mods = path.join(game, "archive", "pc", "mod");
+  const sdk = path.join(pkg, "node_modules", "rednode");
+  for (const d of [path.join(local, "REDcode"), sdk, mods]) fs.mkdirSync(d, { recursive: true });
+  process.env.LOCALAPPDATA = local;
+  try {
+    const rs = require("../dist/rednodeService.js");
+    fs.writeFileSync(path.join(sdk, "package.json"), JSON.stringify({ name: "rednode", type: "module", main: "index.js" }));
+    fs.writeFileSync(
+      path.join(sdk, "index.js"),
+      [
+        "export const service = { emit() {} };",
+        "export const game = { instance: {} };",
+        "export const api = { GetPlayer: async () => ({ GetWorldPosition: async () => ({ X: 0, Y: 0, Z: 0 }), GetWorldForward: async () => ({ X: 0, Y: 1, Z: 0 }) }) };",
+        "const did = (globalThis.__slots = []);",
+        "export const world = { spawn: async () => (did.push('spawn'), { id: { hash: '1' } }), entity: async () => ({}), remove: async () => true, speak: async () => (did.push('speak'), { slot: 1, stringId: '1', swapMs: 1, ended: true, ms: 1 }), speakSetup: async () => (did.push('setup'), { slots: [1, 2, 3, 4] }) };",
+      ].join("\n"),
+    );
+    fs.copyFileSync(new URL("../rednode/redcode/service.mjs", import.meta.url), path.join(pkg, "service.mjs"));
+    const line = path.join(tmp, "slots.anims");
+    fs.writeFileSync(line, "x");
+    const said = { set: line, clip: "f_ABC", wem: line, seconds: 0.1 };
+    const note = path.join(local, "REDcode", "speak-setup.json");
+    await import(new URL(`file:///${path.join(pkg, "service.mjs").split(path.sep).join("/")}`).href);
+    assert.deepEqual(await rs.requestSpeak(said).then((a) => [a.needsSetup, a.missing]), [true, undefined], "never set up");
+    fs.writeFileSync(note, JSON.stringify({ at: "2026-01-01T00:00:00Z", slots: 4 }));
+    fs.writeFileSync(path.join(mods, "zzz_rednode_speak.archive"), "");
+    assert.deepEqual((await rs.requestSpeak(said)).missing, ["zzz_rednode_speak.archive.xl"], "the note says set up, the .xl is gone");
+    assert.deepEqual(globalThis.__slots, [], "nobody is spawned for it");
+    fs.writeFileSync(path.join(mods, "zzz_rednode_speak.archive.xl"), "");
+    assert.equal((await rs.requestSpeak(said)).said.slot, 1, "both files there: the line is said");
+    fs.rmSync(path.join(mods, "zzz_rednode_speak.archive.xl"));
+    assert.equal((await rs.requestSpeak(said, true)).setup, true);
+    fs.writeFileSync(path.join(mods, "zzz_rednode_speak.archive.xl"), "");
+    assert.equal((await rs.requestSpeak(said)).restart, true, "installed in this run: the game must restart");
+  } finally {
+    process.env.LOCALAPPDATA = before;
+  }
+});
+
 await check("redcode service: every window's project, the last focused first; a closed window drops out; project() stays", async () => {
   const local = path.join(tmp, "localappdata");
   const before = process.env.LOCALAPPDATA;
@@ -1214,7 +1258,7 @@ await check("redcode service: every window's project, the last focused first; a 
     assert.equal(globalThis.__display.confirmed, 1, "both values, one confirm");
     await assert.rejects(rs.requestDisplay({ resolution: "1000x700" }, 6000), /does not list the resolution 1000x700/);
     assert.equal((await svc.display()).resolution, "1920x1080", "a size the game does not list changes nothing");
-    assert.equal(manifest.version, "0.5.0");
+    assert.equal(manifest.version, "0.5.1");
     // Try in Game (made lines W3): the stand-in REDnode has no world, as one older than world.speak, so the package
     // still loads and only the speak request says what it needs. (The setup, restart and speak answers are checked
     // against a stand-in world by a scratch script; docs/testing.md, Made lines W3.)

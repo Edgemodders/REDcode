@@ -8,6 +8,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import * as rednode from 'rednode';
 
 // By name from the whole module: a REDnode without one of them (an older one, or a stand-in) still loads the
@@ -332,6 +333,18 @@ const STAND_IN = 'Character.mq306_angie';
 // starts with the game (it does on this PC).
 const startedAt = Date.now() - process.uptime() * 1000;
 const speakSetupFile = path.join(dir, 'speak-setup.json');
+// The two files world.speakSetup puts in the game: the archive with the slots, and the .xl that has the game read their
+// line ids at its start. Without the .xl nobody speaks, and the setup's own note still says it was done (RC61,
+// 2026-12-29: probably lost when the game folder was emptied on 2026-12-20).
+const SLOT_FILES = ['zzz_rednode_speak.archive', 'zzz_rednode_speak.archive.xl'];
+
+/** Which of the slots' files the game folder lacks. None when this package runs from somewhere else than the game. */
+function missingSlotFiles() {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  if (!/[\\/]red4ext[\\/]plugins[\\/]rednode[\\/]apps[\\/][^\\/]+$/i.test(here)) return [];
+  const mods = path.resolve(here, '..', '..', '..', '..', '..', 'archive', 'pc', 'mod');
+  return SLOT_FILES.filter((f) => !fs.existsSync(path.join(mods, f)));
+}
 
 async function inFront(ahead) {
   const v = await api.GetPlayer(game.instance);
@@ -364,6 +377,8 @@ async function sayLine(want) {
     // No setup by this package yet. The slots are this package's (REDnode keeps them in its data folder).
   }
   if (!setupAt) return { needsSetup: true };
+  const missing = missingSlotFiles();
+  if (missing.length) return { needsSetup: true, missing };
   if (setupAt > startedAt) return { restart: true };
 
   standIn = (await world.spawn({ record: STAND_IN, ...(await inFront(2.5)) })).id;

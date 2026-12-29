@@ -188,8 +188,8 @@ export type SpeakAnswer =
   | { setup: true; slots: number }
   /** Set up in this game's run: the game must restart before the slots speak. */
   | { restart: true }
-  /** REDnode's speaking slots are not installed. */
-  | { needsSetup: true }
+  /** REDnode's speaking slots are not installed; `missing` names their files that are gone from the game folder. */
+  | { needsSetup: true; missing?: string[] }
   | { said: { slot: number; stringId: string; swapMs: number; ended: boolean; ms: number } };
 
 /**

@@ -132,7 +132,7 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
       if (!answer) return { text: "Nothing in the game answered. Start the game with REDnode, load a save, and check that REDnode's Mod Manager lists REDcode 0.5.0 or later (REDcode puts it there when the game folder is set).", bad: true };
       if ("needsSetup" in answer) {
         const pick = await vscode.window.showInformationMessage(
-          "REDnode's speaking slots are not installed in the game. Install them now? They are a few line ids the game reads at its start, so the game must restart once after.",
+          `${answer.missing?.length ? `REDnode's speaking slots are no longer whole in the game: ${answer.missing.join(" and ")} ${answer.missing.length > 1 ? "are" : "is"} missing from archive\\pc\\mod.` : "REDnode's speaking slots are not installed in the game."} Install them now? They are a few line ids the game reads at its start, so the game must restart once after.`,
           "Install Slots",
         );
         if (pick !== "Install Slots") return { text: "Not tried: REDnode's speaking slots are not installed." };
