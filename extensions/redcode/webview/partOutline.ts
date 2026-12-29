@@ -38,25 +38,13 @@ export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
     m.polygonOffset = m.polygonOffsetFactor !== 0 || m.polygonOffsetUnits !== 0;
     return m;
   };
-  /** Cuts what is not selected as its own material does, so a part that draws nothing at a spot hides nothing there
-   *  either (the same alpha test as drawnAt.ts). A selected part keeps its whole shape: its outline says where it is. */
-  const cutAs = (m: THREE.MeshBasicMaterial, of: THREE.Material | undefined) => {
-    const cut = of && of.alphaTest > 0 ? (of as THREE.MeshStandardMaterial) : undefined;
-    const map = cut?.map ?? null;
-    const alphaMap = cut?.alphaMap ?? null;
-    if (m.map !== map || m.alphaMap !== alphaMap) m.needsUpdate = true;
-    m.map = map;
-    m.alphaMap = alphaMap;
-    m.alphaTest = cut?.alphaTest ?? 0;
-    m.opacity = cut?.opacity ?? 1;
-    return m;
-  };
   /** Not there at all: what is not selected, in the second target. */
   const absent = flat(0);
   absent.colorWrite = false;
   absent.depthWrite = false;
-  /** A decal is paint on the surface under it, and glass is seen through: neither cuts the outline of what is behind. */
-  const hidesNothing = (m: THREE.Material) => m.polygonOffset || !m.depthWrite;
+  /** Only a solid part cuts the outline of what is behind it. A decal is paint on the surface under it and glass is seen
+   *  through; a cut-out may draw nothing at all, and hair cut the line into smears, strand by strand. */
+  const hidesNothing = (m: THREE.Material) => m.polygonOffset || !m.depthWrite || m.alphaTest > 0;
   const target = () => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const seen = target();
   const whole = target();
@@ -108,7 +96,7 @@ export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
         others.push(flat(0));
       }
       const own = kept.map((m) => (Array.isArray(m) ? undefined : m));
-      shown.forEach((o, i) => (chosen.has(o) ? deepAs(numbers[i], i, own[i]) : cutAs(deepAs(others[i], i, own[i]), own[i])));
+      shown.forEach((o, i) => (deepAs(chosen.has(o) ? numbers[i] : others[i], i, own[i])));
       const paint = (rest: (i: number) => THREE.Material) => shown.forEach((o, i) => (o.material = chosen.has(o) ? numbers[i] : rest(i)));
       const autoClear = renderer.autoClear;
       try {
