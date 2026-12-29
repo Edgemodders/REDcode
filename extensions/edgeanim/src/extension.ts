@@ -586,45 +586,59 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   /** Puts a version into the game: through EDGEdeck when it is there, else by copying. `had` is the version it replaces. */
   const putGameApp = async (folder: string, pack: Pack, had?: string): Promise<void> => {
-    if (installing) return;
+    if (installing) return void vscode.window.showInformationMessage("EDGEanim is still putting the app in the game.");
     installing = true;
-    const title = had ? "updating the app for the game" : "installing the app for the game";
+    let say: () => Promise<void> | void;
     try {
-      const deck = await deckFor(folder);
-      if (deck) {
-        const mod = await busy(title, () => withPack(pack, ({ zip }) => deck.installRelease!({ file: zip, key: AppId, name: "EDGEanim", version: pack.version, page: pack.page })));
-        if (!mod) return;
-        log.appendLine(`The app for the game, ${pack.version}, is in EDGEdeck as ${mod.id}`);
-        // EDGEdeck's own questions, such as closing the game first, and its own progress.
-        const deployed = await deck.deployMod!(mod.id);
-        const now = gameApp(folder);
-        if (!deployed) return void vscode.window.showInformationMessage(`EDGEanim ${pack.version} is in EDGEdeck, and not in the game yet. Your next Deploy there puts it in.`);
-        if (now.state !== "there" || now.version !== pack.version) return void vscode.window.showWarningMessage(`EDGEdeck deployed EDGEanim ${pack.version}, but the game does not have that version. Look at EDGEanim in EDGEdeck's Mods view: another mod may have the same files.`);
-      } else {
-        const now = gameApp(folder);
-        if (now.state === "there" && isLinked(now.dir)) {
-          const go = await vscode.window.showWarningMessage(`EDGEanim: a mod manager put the app ${now.version ?? ""} in the game. Update it there, with ${pack.version} from its page.`.replace("  ", " "), "Open the Page");
-          if (go) await vscode.env.openExternal(vscode.Uri.parse(pack.page));
-          return;
-        }
-        const dir = await busy(title, () => (now.state === "there" ? updatePack(folder, pack) : installPack(folder, pack)));
-        log.appendLine(`The app for the game, ${pack.version}, is in ${dir}`);
-      }
-      const next = had ? `It takes the place of ${had}. A game that is running may need a restart to use it.` : "In the game press F10, open the Mod Manager, switch EDGEanim on and allow what it asks for.";
-      const go = await vscode.window.showInformationMessage(`EDGEanim ${pack.version} is in REDnode. ${next}`, "How to Use It");
-      if (go) await openWiki(Wiki.inGame);
+      say = await placeGameApp(folder, pack, had);
     } catch (e) {
       const what = had ? "updated" : "installed";
       log.appendLine(`The app for the game was not ${what}: ${words(e)}`);
-      const go = await vscode.window.showErrorMessage(`EDGEanim: the app for the game was not ${what}: ${words(e)}.`, "Install It by Hand");
-      if (go) await openWiki(Wiki.byHand);
+      say = async () => {
+        const go = await vscode.window.showErrorMessage(`EDGEanim: the app for the game was not ${what}: ${words(e)}.`, "Install It by Hand");
+        if (go) await openWiki(Wiki.byHand);
+      };
     } finally {
       installing = false;
     }
+    // Only now: a message is answered whenever the modder likes, or never, and must not hold the next install.
+    await say();
+  };
+  /** The work of putGameApp; answers how to tell the modder what came of it. */
+  const placeGameApp = async (folder: string, pack: Pack, had?: string): Promise<() => Promise<void> | void> => {
+    const title = had ? "updating the app for the game" : "installing the app for the game";
+    const deck = await deckFor(folder);
+    if (deck) {
+      const mod = await busy(title, () => withPack(pack, ({ zip }) => deck.installRelease!({ file: zip, key: AppId, name: "EDGEanim", version: pack.version, page: pack.page })));
+      if (!mod) return () => undefined;
+      log.appendLine(`The app for the game, ${pack.version}, is in EDGEdeck as ${mod.id}`);
+      // EDGEdeck's own questions, such as closing the game first, and its own progress.
+      const deployed = await deck.deployMod!(mod.id);
+      const now = gameApp(folder);
+      // VS Code puts a message straight under the bell when more than a few come within 0.8 s, and EDGEdeck shows its own.
+      await new Promise((r) => setTimeout(r, 900));
+      if (!deployed) return () => void vscode.window.showInformationMessage(`EDGEanim ${pack.version} is in EDGEdeck, and not in the game yet. Your next Deploy there puts it in.`);
+      if (now.state !== "there" || now.version !== pack.version) return () => void vscode.window.showWarningMessage(`EDGEdeck deployed EDGEanim ${pack.version}, but the game does not have that version. Look at EDGEanim in EDGEdeck's Mods view: another mod may have the same files.`);
+    } else {
+      const now = gameApp(folder);
+      if (now.state === "there" && isLinked(now.dir)) {
+        return async () => {
+          const go = await vscode.window.showWarningMessage(`EDGEanim: a mod manager put the app ${now.version ?? ""} in the game. Update it there, with ${pack.version} from its page.`.replace("  ", " "), "Open the Page");
+          if (go) await vscode.env.openExternal(vscode.Uri.parse(pack.page));
+        };
+      }
+      const dir = await busy(title, () => (now.state === "there" ? updatePack(folder, pack) : installPack(folder, pack)));
+      log.appendLine(`The app for the game, ${pack.version}, is in ${dir}`);
+    }
+    const next = had ? `It takes the place of ${had}. A game that is running may need a restart to use it.` : "In the game press F10, open the Mod Manager, switch EDGEanim on and allow what it asks for.";
+    return async () => {
+      const go = await vscode.window.showInformationMessage(`EDGEanim ${pack.version} is in REDnode. ${next}`, "How to Use It");
+      if (go) await openWiki(Wiki.inGame);
+    };
   };
   /** Install or Update the App for the Game: from the palette, at any time. */
   const installGameApp = async (): Promise<void> => {
-    if (installing) return;
+    if (installing) return void vscode.window.showInformationMessage("EDGEanim is still putting the app in the game.");
     const folder = need().gamePath();
     if (!folder) {
       const go = await vscode.window.showWarningMessage("EDGEanim: REDcode does not know your game folder yet.", "Set Game Folder");

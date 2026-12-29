@@ -115,7 +115,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A click through what draws nothing (#65)](#a-click-through-what-draws-nothing-65) | By hand, in VS Code | Requests (EDGEmat) | Not run | CT-1 and CT-2, by script |
 | [Packing any project, with others added (#67)](#packing-any-project-with-others-added-67) | By hand, in VS Code | Requests (EDGEfactory) | Not run | PK-1 and PK-2, by script; the packing itself checked with the real REDbridge |
 | [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
-| [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-7 and GA-8 not run (the owner's, in the game); GA-9 to GA-14 not run (by script) |
+| [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9, GA-10 and GA-12 to GA-14 **passed** (EDGEweb's script); GA-11 found a fault, fixed the same night, to run again; GA-7 and GA-8 not run (the owner's, in the game) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -4292,6 +4292,17 @@ Checked: the type check and EDGEanim's unit checks (offered once a window, only 
 2026-12-28, by script outside VS Code: the unit checks cover each row of the design page's table (126 pass), with stand-ins for GitHub, EDGEdeck and VS Code. Not run: VS Code itself, and the real EDGEdeck.
 
 2026-12-28, by EDGEweb's script (edgeanim e623f85, redcode 9616ed3, theme 7e14725, EDGEkit 1.143.4, REDbridge 0.24.0, a copy of PairGame, a scratch Desk, no game), on a made-up game folder: **GA-1 to GA-6 as expected**. GA-3 took about a second and left three files and no temporary folder. GA-6 was run again with GA-5's Don't Ask Again cleared: still no notification, and it came once REDnode was back. The notification leaves the corner after about 10 seconds and stays under the bell. GA-7 and GA-8 are the owner's.
+
+2026-12-28, **passed by EDGEweb's run** (edgeanim ec948d7, EDGEdeck's test build 7ccf482, a made-up game folder; EDGEdeck will not deploy while any game runs, so that one editor was told that none did): **GA-9**, **GA-10**, **GA-12** (link count 2, the release's page as its source, the other mod still waiting), **GA-13** (no offer in 12 s) and **GA-14** (twice; the three older files in `backup` byte for byte, a file of the modder's own left in place). With EDGEdeck's deploy cancelled, EDGEanim says the app "is in EDGEdeck, and not in the game yet. Your next Deploy there puts it in.", which is right.
+
+**GA-11 found a fault:** as expected in a window with no message waiting (3 of 3), but while the message of an earlier install was unanswered, also under the bell, the command did nothing and said nothing. Cause: the install counted as running until its own last message was answered. Fixed the same night, with a unit check that leaves that message unanswered, and the same in Build World Index. An install that does run now says "EDGEanim is still putting the app in the game."
+
+In GA-14 the result went straight under the bell: VS Code does that when more than a few notifications come within 0.8 s (its spam protection, read in its code), and EDGEdeck shows its own there. EDGEanim now waits 0.9 s after EDGEdeck's deploy. Unverified in VS Code.
+
+| Step | Do | Expected |
+|---|---|---|
+| GA-11R | As GA-11, in the same window right after GA-10, with GA-10's message left alone, once in the corner and once under the bell | The command answers at once, as in GA-11 |
+| GA-14R | GA-14 again | The same, and "EDGEanim 0.2.0 is in REDnode. ..." shows in the corner first |
 
 ## EDGEanim's own extension (E1)
 

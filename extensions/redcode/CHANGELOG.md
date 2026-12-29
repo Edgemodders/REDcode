@@ -53,6 +53,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- **Build World Index** and **Rebuild World Index** run again while the last build's message is still unanswered.
 - A click in the 3D view goes through a part that shows nothing at that spot, such as an invisible part in front of a patch of graffiti or the gap in a fence, and picks what you see behind it (https://github.com/Edgemodders/REDcode/issues/65).
 - A hand moved to the front of its own body, such as onto the chest, keeps its elbow out to the side. The elbow stayed behind, so the forearm came in through the back. A hand move made earlier changes only when you drag that hand again.
 - **Revert** in the animation view's Edit tab, and every other change made there, can be taken back with the timeline's Undo (Ctrl+Z), also for changes left waiting from an earlier day.

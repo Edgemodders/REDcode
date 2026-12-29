@@ -87,8 +87,9 @@ export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, 
   let paceSum = 0;
   let paceN = 0;
   let read = 0;
+  let result: Awaited<ReturnType<typeof buildWorldIndex>>;
   try {
-    const result = await vscode.window.withProgress(
+    result = await vscode.window.withProgress(
       { location: vscode.ProgressLocation.Notification, title: "World index", cancellable: true },
       async (progress, token) => {
         let shown = 0;
@@ -118,22 +119,6 @@ export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, 
         });
       },
     );
-    const took = minutes(Date.now() - started);
-    log.appendLine(`World index: ${result.state}, ${describe(result)}, ${count(result.failed)} failed, ${count(result.readNow)} read in ${took}`);
-    if (result.stopped) {
-      void vscode.window.showInformationMessage(`World index stopped at ${count(result.read)} of ${count(result.sectors)} sectors. Build World Index goes on from there.`);
-      return;
-    }
-    const failed = result.failed ? ` ${count(result.failed)} could not be read: they are named in the REDcode log.` : "";
-    const actions = result.failed ? ["Show Log"] : [];
-    const pick = await vscode.window.showInformationMessage(`World index built: ${count(result.sectors)} sectors, ${count(result.things)} things, ${mb(result.bytes)}, in ${took}.${failed}`, ...actions);
-    if (pick === "Show Log") log.show(true);
-    // An index for an older game build is of no more use to this game: offered for deletion, never deleted unasked.
-    const old = worldIndexStatus(gameDir).other ?? status.other;
-    if (old && fs.existsSync(old.file)) {
-      const del = await vscode.window.showInformationMessage(`An index for another game build is still kept (${mb(old.bytes)}). Delete it?`, "Delete", "Keep");
-      if (del === "Delete") fs.rmSync(path.dirname(old.file), { recursive: true, force: true });
-    }
   } catch (e) {
     if (e instanceof WorldIndexBusyError) {
       void vscode.window.showInformationMessage(e.message);
@@ -142,5 +127,22 @@ export async function worldIndexCommand(bridge: BridgeClient, rebuild: boolean, 
     throw e;
   } finally {
     running = false;
+  }
+  // Outside the build: a message may never be answered, and must not hold the next one.
+  const took = minutes(Date.now() - started);
+  log.appendLine(`World index: ${result.state}, ${describe(result)}, ${count(result.failed)} failed, ${count(result.readNow)} read in ${took}`);
+  if (result.stopped) {
+    void vscode.window.showInformationMessage(`World index stopped at ${count(result.read)} of ${count(result.sectors)} sectors. Build World Index goes on from there.`);
+    return;
+  }
+  const failed = result.failed ? ` ${count(result.failed)} could not be read: they are named in the REDcode log.` : "";
+  const actions = result.failed ? ["Show Log"] : [];
+  const pick = await vscode.window.showInformationMessage(`World index built: ${count(result.sectors)} sectors, ${count(result.things)} things, ${mb(result.bytes)}, in ${took}.${failed}`, ...actions);
+  if (pick === "Show Log") log.show(true);
+  // An index for an older game build is of no more use to this game: offered for deletion, never deleted unasked.
+  const old = worldIndexStatus(gameDir).other ?? status.other;
+  if (old && fs.existsSync(old.file)) {
+    const del = await vscode.window.showInformationMessage(`An index for another game build is still kept (${mb(old.bytes)}). Delete it?`, "Delete", "Keep");
+    if (del === "Delete") fs.rmSync(path.dirname(old.file), { recursive: true, force: true });
   }
 }

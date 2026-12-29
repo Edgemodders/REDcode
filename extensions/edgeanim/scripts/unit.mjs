@@ -177,7 +177,8 @@ function fakeCode() {
         withProgress: (o, run) => (o.title && seen.progress.push(o.title), run({ report() {} })),
         showErrorMessage: async (m) => void seen.errors.push(m),
         showWarningMessage: async (m) => (seen.warnings.push(m), answers.warning),
-        showInformationMessage: async (m, ...buttons) => (seen.infos.push(m), buttons.find((b) => b === answers.info)),
+        // answers.unread: messages with these words are never answered, as one left under the bell.
+        showInformationMessage: async (m, ...buttons) => (seen.infos.push(m), answers.unread?.test(m) ? new Promise(() => {}) : buttons.find((b) => b === answers.info)),
         showQuickPick: async (items) => items.find(typeof answers.pick === 'function' ? answers.pick : (i) => i.action === answers.pick),
         showInputBox: async (o) => ((seen.boxValue = o.value), answers.input),
         // REDcode's shared Filter box (src/viewInputBox.ts): it opens on the words on now; answers.input is typed and
@@ -547,6 +548,17 @@ async function gameAppInstall(home) {
     start();
     check(await until(() => seen.infos.some((m) => /^EDGEanim 0\.10\.0 is in REDnode\. It takes the place of 0\.9\.0\./.test(m))), "Update says which version it replaced");
     check(gameApp(game).version === "0.10.0" && read("mod.mjs") === "// app" && read("gone.mjs") === "// only the old one" && !fs.readdirSync(app).some((f) => f.endsWith(".new")), "and every file is the new one's");
+    // The result's message left unanswered must not hold the next install (EDGEweb's GA-11, 2026-12-28).
+    older();
+    answers.info = undefined;
+    answers.unread = /is in REDnode\. It takes the place/;
+    start();
+    void commands.get("edgeanim.installGameApp")();
+    await until(() => gameApp(game).version === "0.10.0" && seen.infos.some((m) => answers.unread.test(m)));
+    older();
+    void commands.get("edgeanim.installGameApp")();
+    check(await until(() => gameApp(game).version === "0.10.0" && seen.infos.filter((m) => answers.unread.test(m)).length === 2), "a second install works while the first one's message is unanswered");
+    answers.unread = undefined;
     older();
     fs.mkdirSync(path.join(app, "sub", "page.html"), { recursive: true });
     const failure = await updatePack(game, pack).catch((e) => e.message);
