@@ -2,6 +2,8 @@
 // It reads the women's face graph from the game and adds, before the Sermo node, core's mouth shapes
 // (src/core/lipsync/shapes.ts): each shape is one number in an anim feature, eased inside the graph by a damp
 // node (or used as sent, by the feature's raw switch), and added to the shape's lip sync tracks by its weights.
+// While a shape is sent, the acting that keeps the mouth shut (core's MouthHolds) is let go by as much: a shape only
+// adds to the face's idle, and the women's neutral face holds the lips together (LS2's first run, 2026-12-29).
 // Needs the game and REDbridge (found as the MCP server finds them). Not a release build.
 // Usage (after npm run build --workspace packages/lipsync-core): node tools/probes/lipsync-live/build-shapes.mjs <outFolder> [speed]
 //   speed: how fast the graph eases a number, in units a second (default 14: 0 to 1 in about 70 ms)
@@ -22,7 +24,7 @@ if (!out || !(speed > 0)) {
 }
 
 const Graph = ["base", "animations", "facial", "_facial_graphs", "woman_average_sermo.animgraph"].join("\\");
-const { MouthShapes, MouthFeature } = core;
+const { MouthShapes, MouthFeature, MouthHolds, livePoses } = core;
 
 const cname = (value) => ({ $type: "CName", $storage: "string", $value: value });
 const failed = [];
@@ -41,6 +43,20 @@ function handles(root) {
   };
   walk(root);
   return byId;
+}
+
+/** Whether every HandleRefId in a file names a handle the file holds. */
+function valueRefs(root) {
+  const ids = handles(root);
+  let ok = true;
+  const walk = (o) => {
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (!o || typeof o !== "object") return;
+    if (o.HandleRefId !== undefined && !ids.has(String(o.HandleRefId))) ok = false;
+    Object.values(o).forEach(walk);
+  };
+  walk(root);
+  return ok;
 }
 
 const { client, call } = await core.startBridge();
@@ -97,12 +113,32 @@ try {
     math("AGMO_Add", math("AGMO_Multiply", damp(input(field)), math("AGMO_Subtract", number(1), input(MouthFeature.raw))), math("AGMO_Multiply", input(field), input(MouthFeature.raw)));
 
   // One modifier per shape and pose: the pose's lip sync track gets the shape's number times its weight added.
-  const pairs = MouthShapes.flatMap((shape, i) => Object.entries(shape.poses).map(([pose, weight]) => ({ i, pose, weight })));
+  const pairs = MouthShapes.flatMap((shape, i) => Object.entries(livePoses(shape)).map(([pose, weight]) => ({ i, pose, weight })));
   // The file is read from the Sermo node down, so a shape's value is written out at its topmost use and the uses
   // below point at it. The chain is built from the bottom: a shape's last pair here is its topmost.
   const lastUse = new Map(pairs.map((p, n) => [p.i, n]));
   const valueId = new Map();
   let below = sermo.Data.inputLink.node;
+  // Read last, so every shape's value is already written out above them: the holds, times 1 less what is sent. The
+  // graph's math has no limit at 0, so (x + |x|) / 2 is it, for shapes that overlap to more than 1.
+  const valueOf = (i) => {
+    if (!valueId.has(i)) valueId.set(i, String(next++));
+    return { HandleRefId: valueId.get(i) };
+  };
+  const ref = (id) => ({ HandleRefId: id });
+  const track = (name) => ({ $type: "animNamedTrackIndex", name: cname(name) });
+  const letGoId = String(next++);
+  MouthHolds.forEach((pose, n) => {
+    let by = ref(letGoId);
+    if (n === MouthHolds.length - 1) {
+      const sent = MouthShapes.map((_, i) => valueOf(i)).reduce((a, b) => math("AGMO_Add", a, b));
+      const left = math("AGMO_Subtract", number(1), sent);
+      by = math("AGMO_Multiply", math("AGMO_Add", left, math("AGMO_Abs", ref(left.HandleId), number(0))), number(0.5));
+      made.splice(made.indexOf(by.HandleId), 1, letGoId);
+      by.HandleId = letGoId;
+    }
+    below = node({ ...modifier.Data, floatTrack: track(pose), inputFloatTrack: track("None"), operationType: "Multiply", floatInputNode: link(by), poseInputNode: { $type: "animPoseLink", node: below } });
+  });
   pairs.forEach((p, n) => {
     let value;
     if (lastUse.get(p.i) === n) {
@@ -139,12 +175,18 @@ try {
   const again = handles(back);
   const count = (t) => [...again.values()].filter((h) => h.Data.$type === t).length;
   check(again.size === byId.size + made.length, `the written graph has ${made.length} more nodes (${byId.size} to ${again.size})`);
-  check(count("animAnimNode_FloatTrackModifier") === ofType("animAnimNode_FloatTrackModifier").length + pairs.length, `one new track modifier per pose weight (${pairs.length})`);
+  check(count("animAnimNode_FloatTrackModifier") === ofType("animAnimNode_FloatTrackModifier").length + pairs.length + MouthHolds.length, `one new track modifier per pose weight and hold (${pairs.length} and ${MouthHolds.length})`);
   check(count("animAnimNode_DampFloat") === MouthShapes.length, `one damp node per shape (${count("animAnimNode_DampFloat")})`);
   const damps = [...again.values()].filter((h) => h.Data.$type === "animAnimNode_DampFloat");
   check(damps.every((d) => d.Data.defaultIncreaseSpeed === speed && d.Data.inputNode?.node), `the damp nodes kept their speed (${speed}) and their input`);
   const tracks = new Set([...again.values()].filter((h) => h.Data.$type === "animAnimNode_FloatTrackModifier").map((h) => h.Data.floatTrack.name.$value));
   check(pairs.every((p) => tracks.has(`${p.pose}LipsyncPoseOutput`)), "every pose's lip sync track is written to");
+  const holds = [...again.values()].filter((h) => h.Data.$type === "animAnimNode_FloatTrackModifier" && h.Data.operationType === "Multiply").map((h) => h.Data.floatTrack.name.$value);
+  check(MouthHolds.every((p) => holds.includes(p)), `the acting that keeps the mouth shut is let go while a shape is sent (${holds.length} poses)`);
+  const rigTracks = (await core.headModel(call, { app: core.DefaultHeads.woman })).face.tracks;
+  const unknown = [...MouthHolds, ...pairs.map((p) => `${p.pose}LipsyncPoseOutput`)].filter((n) => !rigTracks.includes(n));
+  check(!unknown.length, `the head rig has every track written to (${unknown.join(", ") || "none missing"})`);
+  check(!pairs.length || valueRefs(back), "every node pointed at is in the file");
   check(back.Data.RootChunk.animFeatures.some((f) => f.name.$value === MouthFeature.name && f.className.$value === MouthFeature.className), `the feature ${MouthFeature.name} is declared`);
   check(back.Data.RootChunk.nodesToInit.length === chunk.nodesToInit.length, `the nodes to start are ${chunk.nodesToInit.length}`);
 

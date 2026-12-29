@@ -18,6 +18,9 @@ export interface MouthShape {
   poses: Record<string, number>;
   /** A consonant: how far it shuts the jaw the vowels around it have opened (1: fully, as lips that close). */
   closes?: number;
+  /** A consonant shown alone, as the live face graph shows it (one shape at a time): the small opening a made clip
+   *  gets from the vowels around it. Never used for a clip. */
+  alone?: Record<string, number>;
 }
 
 const sides = (name: string, weight: number): Record<string, number> => ({ [`lips_l_${name}`]: weight, [`lips_r_${name}`]: weight });
@@ -31,13 +34,26 @@ export const MouthShapes: MouthShape[] = [
   { id: "oo", says: "round and small, as in you or w", poses: { jaw_mid_open: 0.15, ...sides("purse", 0.38), ...sides("funnel", 0.18) } },
   { id: "mbp", says: "lips closed, as in m, b, p", poses: { lips_together_up: 1, lips_together_dn: 1 }, closes: 1 },
   { id: "fv", says: "lower lip to the teeth, as in f, v", poses: { lips_suck_dn: 0.45, ...sides("upper_raise", 0.08) }, closes: 0.8 },
-  { id: "th", says: "tongue between the teeth, as in th", poses: { tongue_mid_base_fwd: 0.4, tongue_mid_fwd: 0.05 }, closes: 0.55 },
-  { id: "tdn", says: "tongue tip up, as in t, d, n, l", poses: { tongue_mid_tip_up: 0.32 }, closes: 0.45 },
-  { id: "kg", says: "back of the tongue up, as in k, g", poses: { tongue_mid_lift: 0.5 }, closes: 0.3 },
-  { id: "sz", says: "teeth together, as in s, z", poses: { ...sides("corner_stretch", 0.14), ...sides("pull", 0.1) }, closes: 0.75 },
-  { id: "sh", says: "lips pushed out, as in sh, ch, j", poses: { ...sides("funnel", 0.25), ...sides("purse", 0.22) }, closes: 0.7 },
-  { id: "r", says: "slightly round, as in r", poses: { ...sides("purse", 0.2), ...sides("funnel", 0.1) }, closes: 0.35 },
+  { id: "th", says: "tongue between the teeth, as in th", poses: { tongue_mid_base_fwd: 0.4, tongue_mid_fwd: 0.05 }, closes: 0.55, alone: { jaw_mid_open: 0.16 } },
+  { id: "tdn", says: "tongue tip up, as in t, d, n, l", poses: { tongue_mid_tip_up: 0.32 }, closes: 0.45, alone: { jaw_mid_open: 0.14 } },
+  { id: "kg", says: "back of the tongue up, as in k, g", poses: { tongue_mid_lift: 0.5 }, closes: 0.3, alone: { jaw_mid_open: 0.18 } },
+  { id: "sz", says: "teeth together, as in s, z", poses: { ...sides("corner_stretch", 0.14), ...sides("pull", 0.1) }, closes: 0.75, alone: { jaw_mid_open: 0.09, ...sides("upper_raise", 0.08) } },
+  { id: "sh", says: "lips pushed out, as in sh, ch, j", poses: { ...sides("funnel", 0.25), ...sides("purse", 0.22) }, closes: 0.7, alone: { jaw_mid_open: 0.1 } },
+  { id: "r", says: "slightly round, as in r", poses: { ...sides("purse", 0.2), ...sides("funnel", 0.1) }, closes: 0.35, alone: { jaw_mid_open: 0.13 } },
 ];
+
+/** The acting that keeps a mouth shut: the changed graph lets go of these poses by as much as a shape is sent, since
+ *  a shape only adds to the face's own idle. The women's neutral face holds both `lips_together` poses at 1, so in
+ *  LS2's first run the jaw opened behind closed lips (2026-12-29). The game's own lines do the same with their
+ *  override weights. "Lips closed" (mbp) still closes them, by its lip sync tracks. */
+export const MouthHolds: string[] = [
+  "lips_together_up", "lips_together_dn", "lips_tighten_up", "lips_tighten_dn", "lips_suck_up", "lips_suck_dn", "lips_chin_raise", "lips_mid_shift_up",
+  "jaw_mid_close", "jaw_mid_clench",
+  ...["l", "r"].flatMap((side) => ["up_in", "up_out", "dn_in", "dn_out"].map((at) => `lips_${side}_corner_${at}_sticky_cutScene`)),
+];
+
+/** A shape's poses as the live face graph shows it: alone, with a consonant's own small opening. */
+export const livePoses = (shape: MouthShape): Record<string, number> => ({ ...shape.poses, ...shape.alone });
 
 /** How the numbers reach the face graph: an anim feature the changed graph declares (LS1: `SetInputFloat` does
  *  nothing, `ApplyFeature` works). The class is one of the game's own with enough floats; its field names mean

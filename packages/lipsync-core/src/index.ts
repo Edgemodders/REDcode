@@ -6,7 +6,7 @@ export {
   callOf, lineOfClip, lineOfVoice, lipsyncCacheDir, lipsyncCharacter, lipsyncCharacters, lipsyncClip, lipsyncLines, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, sampleTrack, setLipsyncCacheDir, trackGroups, voiceTags, DefaultLanguage, LipsyncError,
   type BridgeCall, type LipsyncCharacter, type LipsyncClip, type LipsyncLine, type LipsyncLines, type LipsyncPlace, type LipsyncScene, type LipsyncTrack, type TrackGroup,
 } from "./lines";
-export { mouthFeatureFields, MouthFeature, MouthShapes, type MouthShape } from "./shapes";
+export { livePoses, mouthFeatureFields, MouthFeature, MouthHolds, MouthShapes, type MouthShape } from "./shapes";
 export { arkitClip, ArkitToPose, type ArkitOptions, type ShapeFrame } from "./arkit";
 export { mouthEvents, shapeWeights, speechClip, DefaultSpeechTiming, type LineTimings, type MouthEvent, type SpeechTiming } from "./speech";
 export { faceSetupCached, headModel, headOfRig, headParts, readFaceSetup, rigGender, DefaultHeads, type HeadModel, type HeadParts } from "./face";

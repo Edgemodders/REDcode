@@ -25,7 +25,7 @@ REDcode takes over editors that make sense for it (the owner, 2026-11-22), each 
 | The head (R-face) | The line plays in 3D on the head it was made for, through EDGEfab's own face solver (`faceSolve.ts`). The solver was written from the rules in plain words, never from WolvenKit's GPL Blender add-on | Passed without VS Code. **The tab: not run** |
 | Add a Line | A typed line, voiced by EDGEwave's `speakLine` (EDGEwave #13) with each letter's timing. `speech.ts` turns the letters into mouth shapes and the game's lip sync tracks, and the line plays on the head | Steps 1 and 2 passed. In step 3 (the owner, 2026-11-21) the voice wasn't the character's and the mouth was exaggerated. The shapes were retuned since; the result hasn't been seen again |
 | Versions (A2F) | Lip sync from NVIDIA's Audio2Face-3D, shown beside the game's clip (`arkit.ts` maps its 52 ARKit shapes to the game's poses) | The owner: "Audio2Face reads better" than the game's clip. **The owner's second look, at the newer `multi` model: not run** |
-| Live (LS1, LS2) | Spikes: an NPC speaking a line made while the game runs | LS1 (the jaw) **passed in the game** 2026-11-20. LS2 (13 mouth shapes) is built; **not run in the game** |
+| Live (LS1, LS2) | Spikes: an NPC speaking a line made while the game runs | LS1 (the jaw) **passed in the game** 2026-11-20. LS2 (13 mouth shapes) ran on 2026-12-29: it moves the face of a woman of the game's own, but about half the shapes were too weak, since her idle holds the lips together. Version 2 lets go of them; **not run in the game** |
 | MCP | `fab_lipsync_lines`, `fab_lipsync_line`, `fab_lipsync_make` | Ran in EDGEfab's MCP server |
 
 None of it was ever released.

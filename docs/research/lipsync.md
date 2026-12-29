@@ -346,6 +346,16 @@ Smallest first within each; LS1 decides the path. LS3 and LS4 need no game and c
 
 **Built for LS2, 2026-11-20 (not run in the game):** 13 mouth shapes made by hand in core (`src/core/lipsync/shapes.ts`, with the feature's slots), the archive's builder (`npm run lipsync:shapes --workspace extensions/edgefab -- <outFolder> [speed]`) and the test app `tools/spikes/ls2-shapes` (each shape, every shape in turn, and "Hello there, how are you" as a hand-timed sequence without sound). One feature carries all 13 numbers, eased in the graph. Steps on the [Tests](../testing.html#spike-ls2-mouth-shapes) page.
 
+**LS2's first run, 2026-12-29** ([Tests](../testing.html#spike-ls2-mouth-shapes)): one feature moves whole shapes, also on a woman of the game's own who sits and smokes. What it taught:
+
+| Finding | Meaning |
+|---|---|
+| The women's neutral face holds both `lips_together` poses at 1 | A shape that only adds opens the jaw behind closed lips. The acting that keeps a mouth shut has to be let go while someone speaks, before any shape is made stronger |
+| The game's own lines do that with their override weights: each is the negative of its pose's output, while `lipSyncEnvelope` is up | Live, the graph does it itself: those poses times 1 less what is sent |
+| The offline head showed the same weak shapes once it was put on the neutral face | Judge shapes on the acted face, not on the bare rest pose. The owner's look at version 0 was on the bare one |
+
+**Unverified:** whether a made line's vowels ([Made lines](../design/made-lines.html)) meet the same closed lips. Its clip lets go of `lips_together` only where its own lips close, as the game's clips do, and lowers the acting with `lowerFace`; the look at it in the game (WV-3) decides.
+
 **Order:** LS1 steps 1 to 3 first. LS3 and LS4 beside it. LS2 and LS5 only after LS1 passes.
 
 ### The talking crowd (the owner, 2026-12-24)
