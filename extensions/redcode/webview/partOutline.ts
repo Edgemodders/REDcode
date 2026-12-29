@@ -14,16 +14,26 @@ export interface PartOutline {
 
 /** How many numbers the parts take turns with: two parts side by side get different ones. */
 const Numbers = 64;
+/** And how many depths: enough for the parts of one plane, few enough that nothing comes forward by more than a hair. */
+const Places = 16;
 
 export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
-  const flat = (red: number) => {
+  /** One flat number, a little towards the camera by the part's place in the list: parts in one plane, such as decals on
+   *  a wall, would else take turns pixel by pixel, and the outline would fill with grain. Every part gets its own
+   *  amount, selected or not, so none comes forward of a part that really lies before it (EDGEweb's CT-2, 2026-12-28). */
+  const flat = (red: number, place = 0) => {
     const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, toneMapped: false, fog: false });
     m.color.setRGB(red, 0, 0);
+    m.polygonOffset = place > 0;
+    m.polygonOffsetFactor = -0.25 * place;
+    m.polygonOffsetUnits = -2 * place;
     return m;
   };
-  const numbers = Array.from({ length: Numbers }, (_, i) => flat(((i + 1) * 3) / 255));
-  /** What stands before a part hides it in the first target, and is not there in the second. */
-  const others = flat(0);
+  /** By place in the list: the part's number, and the nothing it is drawn as while it is not selected, which hides what
+   *  is behind it in the first target. */
+  const numbers: THREE.Material[] = [];
+  const others: THREE.Material[] = [];
+  /** In the second target what is not selected is not there at all. */
   const absent = flat(0);
   absent.colorWrite = false;
   absent.depthWrite = false;
@@ -73,17 +83,18 @@ export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
       for (const t of [seen, whole]) if (t.width !== size.x || t.height !== size.y) t.setSize(size.x, size.y);
       overlay.uniforms.reach.value.set((1.25 * renderer.getPixelRatio()) / size.x, (1.25 * renderer.getPixelRatio()) / size.y);
       const kept = shown.map((o) => o.material);
-      const paint = (rest: THREE.Material) => {
-        let i = 0;
-        for (const o of shown) o.material = chosen.has(o) ? numbers[i++ % Numbers] : rest;
-      };
+      for (let i = numbers.length; i < shown.length; i++) {
+        numbers.push(flat((((i % Numbers) + 1) * 3) / 255, i % Places));
+        others.push(flat(0, i % Places));
+      }
+      const paint = (rest: (i: number) => THREE.Material) => shown.forEach((o, i) => (o.material = chosen.has(o) ? numbers[i] : rest(i)));
       const autoClear = renderer.autoClear;
       try {
         renderer.autoClear = true;
-        paint(others);
+        paint((i) => others[i]);
         renderer.setRenderTarget(seen);
         renderer.render(root, camera);
-        paint(absent);
+        paint(() => absent);
         renderer.setRenderTarget(whole);
         renderer.render(root, camera);
       } finally {
@@ -95,7 +106,7 @@ export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
       renderer.autoClear = autoClear;
     },
     dispose() {
-      for (const m of [...numbers, others, absent, overlay]) m.dispose();
+      for (const m of [...numbers, ...others, absent, overlay]) m.dispose();
       sheet.geometry.dispose();
       seen.dispose();
       whole.dispose();

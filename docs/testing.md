@@ -78,7 +78,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Timeline TL2 to TL4](#animation-timeline-tl2-to-tl4) | By hand | Animation Timeline | 2026-11-28 | **Passed** (2026-12-02): T1 to T10, the trim and retests R1 to R13 pass (EDGEweb by script, 2026-11-25 and 27); T2 and T3 pass (owner); Use in Timeline U1 to U5 and Clip search S1 to S7 pass (EDGEweb by script); Saved as you go D1 to D7 pass (EDGEweb by script, 2026-11-28) with one fix (D4's status line); its retests D-R1 and D-R2, R4's Fist, S8's Cancel and D7 with overDraft pass (EDGEweb by script, 2026-11-29); T4 and T11 pass (owner, 2026-12-02); the fist is not yet natural (R4.1, R4.4: for TL10) |
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
-| [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 not run (by script); WV-2 and WV-3 not run (the owner's, in the game) |
+| [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 stopped at the key question, its step now says so, to run again (by script); WV-2 and WV-3 not run (the owner's, in the game) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
 | [The world index (W1)](#the-world-index-w1) | Unit checks and a probe; by hand (EDGEweb's script) | World index W1 | 2026-12-11 | **Passed** (EDGEweb's script, 2026-12-11 and 2026-12-14, WI1 to WI7) |
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
@@ -111,11 +111,11 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-25 | **Passed** (by EDGEweb's script; PM-2's Look, the owner's) |
-| [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | 2026-12-28 | SF-1 to SF-29 **passed** (EDGEweb's script; SF-3's Look, the owner's); SF-30 not run |
-| [A click through what draws nothing (#65)](#a-click-through-what-draws-nothing-65) | By hand, in VS Code | Requests (EDGEmat) | Not run | CT-1 and CT-2, by script |
-| [Packing any project, with others added (#67)](#packing-any-project-with-others-added-67) | By hand, in VS Code | Requests (EDGEfactory) | Not run | PK-1 and PK-2, by script; the packing itself checked with the real REDbridge |
+| [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | 2026-12-28 | SF-1 to SF-29 **passed** (EDGEweb's script; SF-3's Look, the owner's); SF-30 **passed** (EDGEweb's run on f75fabf) |
+| [A click through what draws nothing (#65)](#a-click-through-what-draws-nothing-65) | By hand, in VS Code | Requests (EDGEmat) | 2026-12-28 | CT-1 **passed** (EDGEweb's run on f75fabf); CT-2 found grain in the outline, fixed the same night, to run again (by script) |
+| [Packing any project, with others added (#67)](#packing-any-project-with-others-added-67) | By hand, in VS Code | Requests (EDGEfactory) | 2026-12-28 | PK-1 and PK-2 **passed** (EDGEweb's run on f75fabf); the packing itself checked with the real REDbridge |
 | [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
-| [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9, GA-10 and GA-12 to GA-14 **passed** (EDGEweb's script); GA-11 found a fault, fixed the same night, to run again; GA-7 and GA-8 not run (the owner's, in the game) |
+| [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9 to GA-14 **passed** (EDGEweb's script; GA-11 after a fix); GA-7 and GA-8 not run (the owner's, in the game) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
@@ -1714,6 +1714,13 @@ NP-6 on ec948d7, 2026-12-28: **passed by EDGEweb's run** (a copy of PairGame, no
 | Apply with an unsaved tree edit did nothing and gave no reason | It says why |
 
 Tried with real clicks and key presses in a test copy of VS Code on a copy of PairGame's `stand_v`: all five, the question with both Cancel (the steps go on waiting) and Rebuild. Not tried: Undo, Redo and a Blender save with a tree change, and Match in the Pair tab. A tree change saved before this build has no mark, so it is not asked about.
+
+By script, on f75fabf or later, in a copy of PairGame with no game:
+
+| Step | Do | Expected |
+|---|---|---|
+| TA-1 | Open `stand_v`, press **Tree**, change `version` and press Ctrl+S. Press **3D**, add a clip on the timeline and press **Apply**. In the question press Cancel, then **Apply** again and **Rebuild** | The question says the animation has changes saved in its tree, and that rebuilding loses them. After Cancel the timeline still says it is not applied, and `version` keeps its new value. After Rebuild the clip is applied and `version` is back |
+| TA-2 | The same change in the tree, saved. Then **Undo** in the **Edit** tab, and after it **Redo** | Each asks the same question first. Cancel changes nothing |
 
 2026-12-24, by EDGEweb's script on 144734e: at 3.67 s a number typed for V's right hand left the hand where it was, said it had moved and added a clip. stand_v's pair holds that hand on the woman's shoulder from 0.73 to 5.00 s, and a hold comes after every clip, so the hand is right and the words were not. Since then a held hand says it is held, by whom and until when, and no clip is added: for a number, Paste Position, Hold Here and a drag. By script in a test copy of VS Code: the right hand at 3.67 s is refused with that message, also for Hold Here; the left hand there and the right hand at 6.00 s move by the 5 cm typed. The drag and Paste Position were not tried.
 
@@ -3840,7 +3847,7 @@ Built 2026-12-28 ([Made lines](design/made-lines.html), W2 as built). A made lin
 
 | Step | Do | Expected |
 |---|---|---|
-| WV-1 | By script, in a scratch copy of `Projects\LipSyncProbe`, with EDGEwave 0.5.0 and the kept take of Judy (the set-up under Made lines W3, so nothing is spent). **REDcode: Open Lip Sync**, Judy, type `[whispers] Home. [suspicious] Something definitely feels different.`, press **Speak**, then **Add to Project** | The note ends its first sentence with "with its subtitle and line id, and its voice for the game". In `source\archive\lipsyncprobe\lipsync\en-us`: `vo\judy_f_….wem` and `voiceovermap.json` |
+| WV-1 | By script, in a scratch copy of `Projects\LipSyncProbe`, with EDGEwave 0.5.0 and the kept take of Judy (the set-up under Made lines W3, so nothing is spent). **REDcode: Open Lip Sync**, Judy, type `[whispers] Home. [suspicious] Something definitely feels different.`, press **Speak**. REDcode asks "EDGEwave wants your ElevenLabs key.", since EDGEwave asks for the key before it looks for a kept take: press **Allow** (in a test editor the key is made up and EDGEwave's service address is one on this PC that answers nothing, so nothing can be sent). Then **Add to Project** | The note ends its first sentence with "with its subtitle and line id, and its voice for the game". In `source\archive\lipsyncprobe\lipsync\en-us`: `vo\judy_f_….wem` and `voiceovermap.json` |
 | WV-2 | The owner's. Start the game and load a save. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEwave (no other extensions)** in Run and Debug and press F5. In the new window: File > Open Folder..., E:\Modding\Cyberpunk 2077\Projects\LipSyncProbe. Ctrl+Shift+P, **REDcode: Open Lip Sync**, `jackie`. Under **Made lines** click "Home. Something definitely feels different.", then press **Try in Game** | No question about a `.wem`. After some seconds a woman stands in front of V and speaks the line |
 | WV-3 | **Look:** press **Try in Game** again, and listen and look at her mouth | Is the voice clean, and do her lips move with it? |
 
@@ -4304,6 +4311,8 @@ In GA-14 the result went straight under the bell: VS Code does that when more th
 | GA-11R | As GA-11, in the same window right after GA-10, with GA-10's message left alone, once in the corner and once under the bell | The command answers at once, as in GA-11 |
 | GA-14R | GA-14 again | The same, and "EDGEanim 0.2.0 is in REDnode. ..." shows in the corner first |
 
+2026-12-28, **passed by EDGEweb's run on f75fabf** (EDGEanim and REDcode f75fabf, EDGEdeck's test build 7ccf482, a made-up game folder): **GA-11R** and **GA-14R**. GA-9 to GA-14 have all passed.
+
 ## EDGEanim's own extension (E1)
 
 For [EDGEanim, an extension of its own](design/edgeanim-extension.html#as-built-2026-12-18): the icon and its five views, Create, Desk, Project, Library and Animations, over REDcode's animation editor. Built 2026-12-18 and built again the same day from the owner's first look. Checked: unit checks (14); `desk-check.mjs` (18) over REDbridge and the game (from scratch for a man and for V, a copy of a game clip, a GLB, a pair into a project, the Library and back); the whole extension run outside VS Code with a stand-in for it, every command; REDcode's own editor code on a Desk clip, with no project open and with another one (edit, Undo, a waiting change, a clip made beside it, its exit clip); Create's states in Chrome. Added 2026-12-19, after a modder and the owner could not pick a bone by clicking: a click on any part of the body, the highlight, and Edit a Copy, checked in Chrome on every part of a body. Not checked: VS Code itself.
@@ -4455,6 +4464,7 @@ The owner's rule of 2026-12-20 for every EDGE tool (EDGEweb's `CLAUDE.md`, "Sear
 | 2026-12-26, built | The owner's answers through EDGEweb's results page: the state in full on a line above the rows (as it was) with a short word beside the view's title (SF-28), one cyan focus colour in the theme (SF-29), and a box that narrows rows is called a Filter (the Lip Sync tab's **Filter scenes**, the CR2W editor's **Filter rows** and **Filter parts**). Unit checks and typechecks pass; SF-28 and SF-29 not run in VS Code |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game) | **SF-24 to SF-29 as expected**, SF-24 in all nine views, the line on a filtered empty Desk too. SF-29's step said to click a file, which opens it; it says a folder row now. Seen: with the side bar 300 px wide and a filter on, pointing at the Project view cuts its title and hides the word, since VS Code gives the room to the buttons; the full line above the rows stays. `stand` left the top folders of Game Assets (3,062 hits) and Animations (1,000) shut: meant so, folders open by themselves up to 300 and 400 hits |
 | 2026-12-28, built, by script | The filled magnifier (SF-30; the owner's rule of the day for every EDGE tool, with EDGEweb's icon font). In a test copy of VS Code, in Game Assets and LocKeys: the outline, then the filled one at the same place in the same colour while the search is on, then the outline after Clear. The box opened from the filled one not tried |
+| 2026-12-28, **passed by EDGEweb's run on f75fabf** | **SF-30**, in Game Assets and LocKeys, the box from the filled magnifier and Esc too |
 
 ## A click through what draws nothing (#65)
 
@@ -4470,6 +4480,8 @@ From EDGEmat ([REDcode issue #65](https://github.com/Edgemodders/REDcode/issues/
 | Run | Result |
 |---|---|
 | 2026-12-28, built | The unit check covers holes, tiled and turned maps, a second UV set and an unreadable image. Not run in VS Code |
+| 2026-12-28, by EDGEweb's run on f75fabf | **CT-1 passed.** CT-2: the row, the outline and Esc work, but the outline filled with yellow grain where several parts lie in one plane, as they do on this mesh |
+| 2026-12-28, fixed the same night, by script | Each part is drawn for the outline at a depth of its own, by its place in the list (`webview/partOutline.ts`), so parts in one plane no longer take turns pixel by pixel. In a test copy of VS Code on this mesh, in the plain shading: rows 6, 7, 2 and 5 (`off`) and 0 (the metal) each with a clean line and no grain. Not looked at in EDGEmat's shading. CT-2 to run again |
 
 ## Packing any project, with others added (#67)
 
@@ -4485,6 +4497,7 @@ From EDGEfactory ([REDcode issue #67](https://github.com/Edgemodders/REDcode/iss
 | Run | Result |
 |---|---|
 | 2026-12-28, built, by script | The unit check covers who wins, the ArchiveXL files, tweaks, custom sounds, a REDmod and the errors in words. With the real REDbridge 0.24.0, two scratch projects of a game mesh each: one archive of 2 files, read back, the added project's folder written `Base` in capitals in the archive as `base`. In a test copy of VS Code, with a project open: PK-1's command says `All as expected.` PK-2 not run |
+| 2026-12-28, **passed by EDGEweb's run on f75fabf** | **PK-1 and PK-2** |
 
 ## Actions on a clicked part (#57)
 
