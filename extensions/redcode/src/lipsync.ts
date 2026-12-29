@@ -118,7 +118,9 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
       if (!wem || !fs.existsSync(wem)) {
         deps.log.appendLine(`Lip Sync: no .wem for ${line.clip}: ${voice.none}`);
         const pick = await vscode.window.showInformationMessage(
-          `Try in Game needs the line's voice as a .wem, which the game plays. ${voice.none} You can pick a .wem of the same take instead.`,
+          // Modal, as the slots' question below: a notification hides itself, and the tab would wait for ever.
+          "Try in Game needs the line's voice as a .wem, which the game plays.",
+          { modal: true, detail: `${voice.none} You can pick a .wem of the same take instead.` },
           "Pick a .wem",
         );
         if (pick !== "Pick a .wem") return { text: "Not tried: no .wem." };
@@ -132,7 +134,8 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
       if (!answer) return { text: "Nothing in the game answered. Start the game with REDnode, load a save, and check that REDnode's Mod Manager lists REDcode 0.5.0 or later (REDcode puts it there when the game folder is set).", bad: true };
       if ("needsSetup" in answer) {
         const pick = await vscode.window.showInformationMessage(
-          `${answer.missing?.length ? `REDnode's speaking slots are no longer whole in the game: ${answer.missing.join(" and ")} ${answer.missing.length > 1 ? "are" : "is"} missing from archive\\pc\\mod.` : "REDnode's speaking slots are not installed in the game."} Install them now? They are a few line ids the game reads at its start, so the game must restart once after.`,
+          `${answer.missing?.length ? `REDnode's speaking slots are no longer whole in the game: ${answer.missing.join(" and ")} ${answer.missing.length > 1 ? "are" : "is"} missing from archive\\pc\\mod.` : "REDnode's speaking slots are not installed in the game."} Install them now?`,
+          { modal: true, detail: "They are a few line ids the game reads at its start, kept in two small files in the game's archive\\pc\\mod. The game must restart once after." },
           "Install Slots",
         );
         if (pick !== "Install Slots") return { text: "Not tried: REDnode's speaking slots are not installed." };
