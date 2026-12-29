@@ -51,6 +51,15 @@
     "onWebviewPanel:redcode.model"
   ],
   "contributes": {
+    "icons": {
+      "redcode-search-filled": {
+        "description": "A search is on",
+        "default": {
+          "fontPath": "./media/edge-search-filled.ttf",
+          "fontCharacter": "\\E001"
+        }
+      }
+    },
     "mcpServerDefinitionProviders": [
       {
         "id": "redcode.mcp",
@@ -569,6 +578,12 @@
         "icon": "$(search)"
       },
       {
+        "command": "redcode.searchGameFilesOn",
+        "title": "Search...",
+        "category": "REDcode",
+        "icon": "$(redcode-search-filled)"
+      },
+      {
         "command": "redcode.clearAssetsSearch",
         "title": "Clear the Search",
         "category": "REDcode",
@@ -626,6 +641,12 @@
         "title": "Search...",
         "category": "REDcode",
         "icon": "$(search)"
+      },
+      {
+        "command": "redcode.searchLocKeysOn",
+        "title": "Search...",
+        "category": "REDcode",
+        "icon": "$(redcode-search-filled)"
       },
       {
         "command": "redcode.clearLocKeySearch",
@@ -1180,7 +1201,12 @@
         },
         {
           "command": "redcode.searchGameFiles",
-          "when": "view == redcode.assets && redcode.gameLoaded",
+          "when": "view == redcode.assets && redcode.gameLoaded && !redcode.assetsSearched",
+          "group": "navigation@1"
+        },
+        {
+          "command": "redcode.searchGameFilesOn",
+          "when": "view == redcode.assets && redcode.gameLoaded && redcode.assetsSearched",
           "group": "navigation@1"
         },
         {
@@ -1270,7 +1296,12 @@
         },
         {
           "command": "redcode.searchLocKeys",
-          "when": "view == redcode.lockeys && redcode.gameLoaded",
+          "when": "view == redcode.lockeys && redcode.gameLoaded && !redcode.lockeysSearched",
+          "group": "navigation@1"
+        },
+        {
+          "command": "redcode.searchLocKeysOn",
+          "when": "view == redcode.lockeys && redcode.gameLoaded && redcode.lockeysSearched",
           "group": "navigation@1"
         },
         {
@@ -1689,6 +1720,10 @@
           "when": "false"
         },
         {
+          "command": "redcode.searchGameFilesOn",
+          "when": "false"
+        },
+        {
           "command": "redcode.clearAssetsSearch",
           "when": "false"
         },
@@ -1718,6 +1753,10 @@
         },
         {
           "command": "redcode.searchLocKeys",
+          "when": "false"
+        },
+        {
+          "command": "redcode.searchLocKeysOn",
           "when": "false"
         },
         {

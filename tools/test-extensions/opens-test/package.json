@@ -27,6 +27,7 @@
       { "command": "openstest.openFileAtNode", "title": "Opens Test: Open a Mesh File at appearances.0" },
       { "command": "openstest.openMesh", "title": "Opens Test: Open a Mesh on a Look" },
       { "command": "openstest.materials", "title": "Opens Test: Open a Material Test" },
+      { "command": "openstest.packProjects", "title": "Opens Test: Pack Projects Together" },
       { "command": "openstest.readKey", "title": "Opens Test: Read a Key" }
     ]
   },

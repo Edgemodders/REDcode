@@ -16,3 +16,5 @@ dist/assistant.js
 dist/animsGlb.js
 dist/animPair.js
 dist/bonePick.js
+dist/drawnAt.js
+dist/pack.js

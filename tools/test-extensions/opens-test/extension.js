@@ -3,6 +3,7 @@
 // REDcodeApi.openAnimation as EDGEquest's Preview button will (REDcode issue #21).
 const vscode = require("vscode");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { crateGlb, flatPng } = require("./crate");
 
@@ -27,6 +28,43 @@ const TestPartActions = [
 /** The section test's crate (REDcode issue #62), and the run stepping through its parts. */
 let sectionModel;
 let sectionRun;
+
+/** Three tiny projects in a folder made here and cleared here, packed into one mod twice at once; what came out, in lines. */
+async function packTogether(api) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "openstest-pack-"));
+  try {
+    const write = (file, text) => {
+      fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+      fs.writeFileSync(path.join(root, file), text);
+    };
+    const state = () => ["one", "two", "master"].flatMap((n) => fs.readdirSync(path.join(root, n), { recursive: true }).map((f) => `${n}/${f}`)).sort().join("|");
+    for (const n of ["one", "two", "master"]) {
+      write(`${n}/${n}.cpmodproj`, `<CP77Mod><Name>${n}</Name><ModName>${n}</ModName></CP77Mod>`);
+      write(`${n}/source/resources/${n}.xl`, `# ${n}\n`);
+    }
+    write("one/source/archive/base/test/one.txt", "one");
+    write("two/source/archive/base/test/two.txt", "two");
+    write("two/source/archive/base/test/shared.txt", "two");
+    write("master/source/archive/base/test/shared.txt", "master");
+    const before = state();
+    const ask = (into) => api.pack({ project: path.join(root, "master"), add: [path.join(root, "one"), path.join(root, "two", "two.cpmodproj")], into: path.join(root, into), redmod: false });
+    const results = await Promise.all([ask("first"), ask("second")]);
+    const lines = ["Two packs asked for at once:"];
+    for (const r of results) lines.push(`  ${path.relative(root, r.archive)}: ${r.archiveFiles} files; in more than one project: ${r.shared.map((s) => `${s.path} (${s.projects.join(", then ")})`).join("; ")}; warnings: ${r.warnings.length}`);
+    const unchanged = state() === before;
+    lines.push(`The projects' folders: ${unchanged ? "unchanged" : "CHANGED"}`);
+    const refused = await api.pack({ project: path.join(root, "master"), into: path.join(root, "first") }).then(() => "NOT REFUSED", (e) => e.message);
+    lines.push(`A second pack into the first folder: ${refused}`);
+    const good = results.every((r, i) => {
+      const dir = path.join(root, ["first", "second"][i], "archive", "pc", "mod");
+      return r.archiveFiles === 3 && r.shared.length === 1 && r.shared[0].projects.join() === "two,master" && ["master.archive", "one.xl", "two.xl", "master.xl"].every((f) => fs.existsSync(path.join(dir, f)));
+    });
+    lines.push(good && unchanged && /not empty/.test(refused) ? "All as expected." : "NOT as expected.");
+    return lines;
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
 
 /** The colours the section test "matches" each part to, first try and Again. */
 const MatchColours = { crate_body: ["#b5651d", "#6b8e23"], crate_lid: ["#2f4f8f", "#c0392b"] };
@@ -194,6 +232,16 @@ exports.activate = (context) => {
         return;
       }
       await api.openAnimation(TraumaSoldiers, "synced__q001_00c_trauma_arrives_soldiers__land_v1__soldier_01", { entity: TraumaTeam, appearance: "corpo__traumateam_ma_paramedic__lvl1_01" });
+    }),
+    vscode.commands.registerCommand("openstest.packProjects", async () => {
+      // REDcode issue #67: any project packed with others added, into a folder of the caller's, two at the same time.
+      const api = await redcode();
+      if (api?.packsAnyProject !== true) {
+        void vscode.window.showWarningMessage("This REDcode's pack takes no options.");
+        return;
+      }
+      const lines = await packTogether(api).catch((e) => [`Failed: ${e instanceof Error ? e.message : String(e)}`]);
+      await vscode.window.showTextDocument(await vscode.workspace.openTextDocument({ content: lines.join("\n"), language: "plaintext" }));
     }),
     vscode.commands.registerCommand("openstest.readKey", async () => {
       // Keys (REDcode issue #33, K4b): another extension asking REDcode for a key, as EDGEhack or EDGEwave will.

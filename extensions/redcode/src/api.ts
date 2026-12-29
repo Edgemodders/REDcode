@@ -23,6 +23,7 @@ import { gamePathOfUri } from "./gameFs";
 import { ProjectFolders, type ProjectInfo } from "./project";
 import type { GenerateAnimationOptions } from "./animCommands";
 import type { MakeLineOptions } from "./lipsync";
+import type { SharedFile } from "./pack";
 import type { WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { PartAction, PartActionEvent } from "./partActions";
 import type { ModelButton, ModelEvent, ModelPicture, ModelRestoredEvent, ModelRow, ModelSection, RowState } from "./modelSection";
@@ -104,8 +105,13 @@ export interface REDcodeApi {
    * without texture comes from an older REDcode.
    */
   importFile(file: string, options?: { template?: string; texture?: string | TextureSetup }): Promise<ImportResult>;
-  /** Packs the open project, as REDcode: Pack does. */
-  pack(): Promise<{ packedDir: string; archive?: string; archiveFiles: number }>;
+  /**
+   * Packs the open project, as REDcode: Pack does; with options, any project, with other projects' files added, into a
+   * folder of the caller's (REDcode issue #67). No project's source is written to, and with `into` no packed folder
+   * either. A pack asked for while another runs waits for it. Options, `shared` and `warnings` since 0.10.21: check
+   * packsAnyProject first, since an older REDcode ignores the options and packs the open project.
+   */
+  pack(options?: PackApiOptions): Promise<PackApiResult>;
   /**
    * Packs and gets the project into the game as fast as it allows (REDcode: Pack and Play): swapped into
    * the running game by REDnode's archives_reload, through REDswap, when REDnode runs with its MCP server on
@@ -268,6 +274,30 @@ export interface REDcodeApi {
    * it again. Since 0.10.21; not there in an older REDcode, which shows the mesh as it was when its tab opened.
    */
   readonly readsMeshAgain: true;
+  /** pack takes options: any project, others added, a folder for the result (REDcode issue #67). Since 0.10.21. */
+  readonly packsAnyProject: true;
+}
+
+/** What REDcodeApi.pack packs, and where to. */
+export interface PackApiOptions {
+  /** A project's folder or its .cpmodproj. The open project when not given. */
+  project?: string;
+  /** Other projects (folders or .cpmodproj files) whose files go into the same mod: a later one wins over an earlier one, and `project` over all. */
+  add?: string[];
+  /** An empty folder, or one that is not there yet, for the result. The project's own packed folder when not given. */
+  into?: string;
+  /** Lay the mod out as a REDmod. The setting redcode.pack.redmod when not given. */
+  redmod?: boolean;
+}
+
+export interface PackApiResult {
+  packedDir: string;
+  archive?: string;
+  archiveFiles: number;
+  /** Files more than one of the projects has: the game path or the path under resources, and those projects' mod names, the one whose file is used last. */
+  shared?: SharedFile[];
+  /** What Pack warns of, in words. */
+  warnings?: string[];
 }
 
 export type { MakeLineOptions, WrittenLine };
@@ -346,7 +376,7 @@ export interface ApiHost {
   onDidChangeProject: vscode.Event<ProjectInfo | undefined>;
   audioCache: string;
   importFile(file: string, options?: { template?: string; texture?: string | TextureSetup }): Promise<ImportResult>;
-  pack(): Promise<{ packedDir: string; archive?: string; archiveFiles: number }>;
+  pack(options?: PackApiOptions): Promise<PackApiResult>;
   packAndPlay(): Promise<"rednode" | "hot" | "installed" | undefined>;
   editInBlender(file: string): Promise<void>;
   openFile(target: string, node?: string): Promise<void>;
@@ -515,6 +545,7 @@ export function createApi(host: ApiHost): REDcodeApi {
     openLipSync: host.openLipSync,
     makeLine: host.makeLine,
     editsAnyClip: true,
+    packsAnyProject: true,
     readsMeshAgain: true,
   };
 }

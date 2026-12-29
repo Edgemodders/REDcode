@@ -4,7 +4,7 @@ title: The pair mode
 
 # The pair mode in EDGEanim
 
-Agreed with the owner on 2026-12-18, with all four recommendations. PM1 to PM3 are built, and PM2 and PM3 passed in the game on 2026-12-18 (the owner); PM1's own test by script is not run yet. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
+Agreed with the owner on 2026-12-18, with all four recommendations. PM1 to PM3 are built, and PM2 and PM3 passed in the game on 2026-12-18 (the owner); PM1's own test passed by EDGEweb's script on 2026-12-24. PM4 passed in the game on 2026-12-20. It turns the last section of [Paired animations](paired-animations.html) into a plan, now that the game tests have shown which files a pair needs.
 
 **The goal:** a modder makes two people move together (a throw, a counter, a handshake) in REDcode's animation view, presses one button, and gets files a native mod can play.
 

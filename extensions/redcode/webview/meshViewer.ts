@@ -7,6 +7,7 @@
 // appearance's chunkMaterials names for it. See docs/design/view.md, V1.
 
 import * as THREE from "three";
+import { drawnAt } from "./drawnAt";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mountAnimations } from "./animViewer";
@@ -1078,7 +1079,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     if (!r.width || !r.height) return undefined;
     raycaster.setFromCamera(new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), camera);
     const shown = visible();
-    const hit = raycaster.intersectObjects(shown.map((p) => p.object), false)[0];
+    // The first part that shows something there (issue #65): one cut out at that spot is seen through, so clicked through.
+    const hit = raycaster.intersectObjects(shown.map((p) => p.object), false).find(drawnAt);
     const part = hit && shown.find((p) => p.object === hit.object);
     return part && hit ? { part, point: hit.point } : undefined;
   };

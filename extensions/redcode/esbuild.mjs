@@ -93,6 +93,9 @@ const worldViewHost = { ...client, entryPoints: ["../../packages/world-view/src/
 // The animation view's Pair tab and its choice of joint, for scripts/unit.mjs.
 const animPair = { ...client, entryPoints: ["webview/animPair.ts"], outfile: "dist/animPair.js" };
 const bonePick = { ...client, entryPoints: ["webview/bonePick.ts"], outfile: "dist/bonePick.js" };
+// A click through what draws nothing (issue #65), and packing projects together (#67), for scripts/unit.mjs.
+const drawnAt = { ...client, entryPoints: ["webview/drawnAt.ts"], outfile: "dist/drawnAt.js" };
+const pack = { ...client, entryPoints: ["src/pack.ts"], outfile: "dist/pack.js" };
 
 // The 3D mesh viewer for the webviews, three.js included, as one browser script.
 const meshViewer = {
@@ -115,7 +118,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, meshViewer, lipsyncHead];
+const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

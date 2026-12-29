@@ -102,7 +102,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [New strikes and a third-person kick (S1)](#new-strikes-and-a-third-person-kick-s1) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner): S1-1, S1-2 and S1-R5 to R7 pass; S1-R2 answered that the strike layer does not move V's legs |
 | [Our own finisher entries and a handshake (P3, P1)](#our-own-finisher-entries-and-a-handshake-p3-p1) | By hand, in the game | Animation | 2026-12-18 | **P3 passes** (the owner, P3-1 to P3-3 and P3-R1, after a crash and a flash at the end were fixed); P1 (the dialog choice) dropped |
 | [A list of pairs of our own (P6)](#a-list-of-pairs-of-our-own-p6) | By hand, in the game | Animation | 2026-12-18 | **Pass** (the owner, every step) |
-| [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | 2026-12-20 | Passed by script (EDGEweb) but AC-3's Look, the owner's |
+| [The Action Camera (AC1)](#the-action-camera-ac1) | By hand, in VS Code | Animation Timeline | 2026-12-20 | **Passed** (EDGEweb's script; AC-3's Look, the owner's, on two people) |
 | [Connect an Assistant, and how buttons answer](#connect-an-assistant-and-how-buttons-answer) | By hand, in VS Code | Requests | 2026-12-20 | Passed by script (EDGEweb), CA-5's Look by the owner; CA-4 not run (it changes the owner's settings); CA-7 to CA-9 passed by script 2026-12-28; CA-6 and CA-10 to CA-12 not run |
 | [The big man and the camera in a pair (PM4)](#the-big-man-and-the-camera-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | **Passed** (the owner, B-1 to B-7, after one fix to the camera; B-1 to B-4 by EDGEweb's script too) |
 | [Heads and marks in a pair (PM4)](#heads-and-marks-in-a-pair-pm4) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-20 | **Passed** (the owner, M-1 to M-4; M-1 and M-2 by EDGEweb's script too) |
@@ -110,7 +110,9 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Make for Game and Hold Together (PM2, PM3)](#make-for-game-and-hold-together-pm2-pm3) | By hand, in VS Code and the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, after the script's check of who she is was fixed) |
 | [Hands held on another body (P7)](#hands-held-on-another-body-p7) | By hand, in the game | Animation, the pair mode | 2026-12-18 | **Pass** (the owner, P7-R4 to P7-R7, after two fixes to the test): the hands hold, both at once; the exact spot and the palm's direction are PM3's |
 | [Two people in the view (PM1)](#two-people-in-the-view-pm1) | By hand, in VS Code | Animation, the pair mode | 2026-12-25 | **Passed** (by EDGEweb's script; PM-2's Look, the owner's) |
-| [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | 2026-12-28 | SF-1 to SF-29 **passed** (EDGEweb's script; SF-3's Look, the owner's) |
+| [Search and Filter in the side bar](#search-and-filter-in-the-side-bar) | By hand, in VS Code | Requests, EDGEanim | 2026-12-28 | SF-1 to SF-29 **passed** (EDGEweb's script; SF-3's Look, the owner's); SF-30 not run |
+| [A click through what draws nothing (#65)](#a-click-through-what-draws-nothing-65) | By hand, in VS Code | Requests (EDGEmat) | Not run | CT-1 and CT-2, by script |
+| [Packing any project, with others added (#67)](#packing-any-project-with-others-added-67) | By hand, in VS Code | Requests (EDGEfactory) | Not run | PK-1 and PK-2, by script; the packing itself checked with the real REDbridge |
 | [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
 | [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-7 and GA-8 not run (the owner's, in the game) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
@@ -4408,6 +4410,7 @@ The owner's rule of 2026-12-20 for every EDGE tool (EDGEweb's `CLAUDE.md`, "Sear
 | SF-27 | In **Game Assets** click the magnifier, type `osprey mesh` and press Enter. Click the **Files (38)** group to fold it. Click the funnel, type `decal` and press Enter. Then click **Clear the Filter** | **Files** stays folded, with (10) while the filter is on and (38) after |
 | SF-28 | In REDcode's **Project** view click the funnel, type `stand` and press Enter. Then the same in EDGEanim's **Library**. In REDcode's **LocKeys** click the magnifier, type `door`, press Enter, then click the funnel, type `lock` and press Enter | Beside the title: **filter** in Project and in Library, and the language, then **search · filter**, in LocKeys. The full line with the words stays above the rows. Clear takes each word away |
 | SF-29 | With the REDnode HUD theme from this build: click a folder row in REDcode's **Project** view (a click on a file opens it, and the keyboard goes to its tab), then press the Down arrow; then click the funnel and look at its box | The ring round the chosen row and round the box is cyan, not yellow. The chosen row's text is still yellow |
+| SF-30 | In REDcode's **Game Assets** look at the magnifier, **Search...**, on the view's title. Click it, type `osprey mesh` and press Enter. Point at the magnifier, then click it and press Esc. Click **Clear the Search**. Then the same in **LocKeys**, with the word `door` | The magnifier is an outline at first. While the search is on it is filled in, at the same place and size and in the colour of the icons beside it, still named **Search...**, and a click opens the box with the words in it. Esc keeps the hits. After Clear it is an outline again |
 
 | Run | Result |
 |---|---|
@@ -4424,6 +4427,37 @@ The owner's rule of 2026-12-20 for every EDGE tool (EDGEweb's `CLAUDE.md`, "Sear
 | 2026-12-25, built, by script | Two rules of the owner's for every EDGE tool, from EDGEweb's results page: the funnel is filled in while a view's filter is on, and a row folded by hand under a filter stays folded (SF-24 to SF-27). VS Code sends no event for a row drawn open by itself, tried with a small extension, so every fold it reports is the modder's. In a test copy of VS Code with a copy of PairGame: SF-25, and the same in EDGEanim's Library, as expected, the funnel filled and hollow in both views. Unit checks pass in both extensions. Not run: the other views in VS Code, SF-26 and SF-27 |
 | 2026-12-26, built | The owner's answers through EDGEweb's results page: the state in full on a line above the rows (as it was) with a short word beside the view's title (SF-28), one cyan focus colour in the theme (SF-29), and a box that narrows rows is called a Filter (the Lip Sync tab's **Filter scenes**, the CR2W editor's **Filter rows** and **Filter parts**). Unit checks and typechecks pass; SF-28 and SF-29 not run in VS Code |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game) | **SF-24 to SF-29 as expected**, SF-24 in all nine views, the line on a filtered empty Desk too. SF-29's step said to click a file, which opens it; it says a folder row now. Seen: with the side bar 300 px wide and a filter on, pointing at the Project view cuts its title and hides the word, since VS Code gives the room to the buttons; the full line above the rows stays. `stand` left the top folders of Game Assets (3,062 hits) and Animations (1,000) shut: meant so, folders open by themselves up to 300 and 400 hits |
+| 2026-12-28, built, by script | The filled magnifier (SF-30; the owner's rule of the day for every EDGE tool, with EDGEweb's icon font). In a test copy of VS Code, in Game Assets and LocKeys: the outline, then the filled one at the same place in the same colour while the search is on, then the outline after Clear. The box opened from the filled one not tried |
+
+## A click through what draws nothing (#65)
+
+From EDGEmat ([REDcode issue #65](https://github.com/Edgemodders/REDcode/issues/65)): the game's dumpster has a part, `off`, that wears an invisible material and lies in front of its graffiti, so a click on the graffiti picked a part nobody can see. A click now goes through a part that is cut out at that spot (`webview/drawnAt.ts`, the same alpha test the picture is drawn with). In the plain shading, where the part is drawn, it can still be clicked.
+
+**Before:** In VS Code with REDcode and EDGEmat installed, open the folder C:\Users\VYRAL\Documents\PairGame (or a copy) and wait until the status bar at the bottom shows REDbridge with a file count. The game is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| CT-1 | In REDcode's **Game Assets** open base\environment\decoration\garbage\bins\medium_dumpster\medium_dumpster_a.mesh. In its 3D view pick the look `appearance_4` and EDGEmat's shading, and wait for the graffiti. Click five spots on the graffiti and stickers, on different sides | Each click marks what you see there in the **Submeshes** list: a decal's row or the metal's, never the row of `off`. A click on a decal's clear edge picks the metal under it |
+| CT-2 | Click the row of `off` in **Submeshes**, then press Esc | The row is marked, and its outline shows where the part is. Esc clears it |
+
+| Run | Result |
+|---|---|
+| 2026-12-28, built | The unit check covers holes, tiled and turned maps, a second UV set and an unreadable image. Not run in VS Code |
+
+## Packing any project, with others added (#67)
+
+From EDGEfactory ([REDcode issue #67](https://github.com/Edgemodders/REDcode/issues/67)): `REDcodeApi.pack` with a project, other projects to add, and a folder for the result. The test tool makes three tiny projects in a temp folder of its own and packs them twice at the same time.
+
+**Before:** In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode with Opens Test (no other extensions)** in Run and Debug (the list at the top of that view) and press F5. Do the steps in the new window, with no project open, once the status bar at the bottom shows REDbridge with a file count. The game is not needed.
+
+| Step | Do | Expected |
+|---|---|---|
+| PK-1 | Press Ctrl+Shift+P and run **Opens Test: Pack Projects Together** | A tab opens with the result. Its last line reads `All as expected.` Above it: two packs asked for at once, both done, with 3 files in the archive; `base\test\shared.txt` in more than one project, `two` and then `master`; the projects' folders unchanged |
+| PK-2 | Look at REDcode's **Project** view | No project is open there, as before the command |
+
+| Run | Result |
+|---|---|
+| 2026-12-28, built, by script | The unit check covers who wins, the ArchiveXL files, tweaks, custom sounds, a REDmod and the errors in words. With the real REDbridge 0.24.0, two scratch projects of a game mesh each: one archive of 2 files, read back, the added project's folder written `Base` in capitals in the archive as `base`. In a test copy of VS Code, with a project open: PK-1's command says `All as expected.` PK-2 not run |
 
 ## Actions on a clicked part (#57)
 

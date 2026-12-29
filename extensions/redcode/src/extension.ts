@@ -45,7 +45,7 @@ import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
 import { MeshViewer } from "./meshViewer";
 import { AudioPlayer, AudioViewType, SoundsViewType } from "./audioPlayer";
 import { GameSoundIndex } from "./audio";
-import { packProject, walk, type PackSummary } from "./pack";
+import { packProject, packWarnings, projectAt, walk, type PackSummary } from "./pack";
 import { findEDGEdeck, runningEDGEdeck, type DeployResult } from "./edgedeck";
 import { findGames, isGameFolder, steamPath } from "./gameFinder";
 import { writeBlenderAnimScript, findBlender, writeBlenderScript } from "./blender";
@@ -53,7 +53,7 @@ import { TweakClaims, TweakDb, TweakHover, TweakTree, type TweakNode } from "./t
 import { TweakRecordPanel } from "./tweakRecordPanel";
 import { LocHover, LocTree, locKeyOf, locLanguage, locTextOf, type LocNode } from "./locView";
 import type { LocEntry } from "./types";
-import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type REDcodeApi } from "./api";
+import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type PackApiOptions, type REDcodeApi } from "./api";
 import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
 import { checkRow, checkSection, ModelSessions } from "./modelSection";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
@@ -248,6 +248,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       new LocHover(() => bridge, () => project?.dir),
     ),
     vscode.commands.registerCommand("redcode.searchLocKeys", (query?: string) => withBridge(() => searchLocKeys(typeof query === "string" ? query : undefined))),
+    // The filled magnifier the title bar shows while a search is on, as Game Assets has too.
+    vscode.commands.registerCommand("redcode.searchLocKeysOn", () => withBridge(() => searchLocKeys())),
     vscode.commands.registerCommand("redcode.clearLocKeySearch", () => locTree.search("")),
     vscode.commands.registerCommand("redcode.clearLocKeySearchFromPalette", () => locTree.search("")),
     ...locTree.commands(),
@@ -265,6 +267,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.openGameFileAsJson", () => withBridge(openGameFileAsJson)),
     // Search... on Game Assets; the palette's "Search Game Files..." is the same, named for the view. Other tools call this id.
     vscode.commands.registerCommand("redcode.searchGameFiles", () => withBridge(() => searchGameFiles())),
+    vscode.commands.registerCommand("redcode.searchGameFilesOn", () => withBridge(() => searchGameFiles())),
     vscode.commands.registerCommand("redcode.searchGameFilesFromPalette", () => withBridge(() => searchGameFiles())),
     vscode.commands.registerCommand("redcode.connectAssistant", () => connectAssistant(context, log).catch((e: unknown) => vscode.window.showErrorMessage(`REDcode: ${e instanceof Error ? e.message : String(e)}`))),
     // The phone scene's PS0: the game's workspots by words, each opened on the animation view.
@@ -435,10 +438,9 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     onDidChangeProject: projectChanged.event,
     audioCache: path.join(storage.fsPath, "cache", "audio"),
     importFile: apiImportFile,
-    pack: async () => {
-      const s = await runPack();
-      explorer.refresh();
-      return { packedDir: s.packedDir, archive: s.archive, archiveFiles: s.archiveFiles };
+    pack: async (options = {}) => {
+      const s = await runPack(undefined, options);
+      return { packedDir: s.packedDir, archive: s.archive, archiveFiles: s.archiveFiles, shared: s.shared, warnings: packWarnings(s) };
     },
     packAndPlay: () => packAndPlayCommand(),
     editInBlender: (file: string) => editInBlenderCommand(file),
@@ -605,15 +607,28 @@ function requireProject(): ProjectInfo {
 
 // ---- pack ---------------------------------------------------------------------------------
 
-/** Packs the open project. extra receives each log line too (the task's terminal). Throws on failure. */
-async function runPack(extra?: (line: string) => void): Promise<PackSummary> {
-  const p = requireProject();
+/** The pack that runs, so one asked for meanwhile waits: other tools' packs come side by side (issue #67). */
+let packing: Promise<unknown> = Promise.resolve();
+
+/**
+ * Packs the open project, or the one other tools name, with the projects they add (issue #67). extra receives each log
+ * line too (the task's terminal). Throws on failure.
+ */
+function runPack(extra?: (line: string) => void, asked: PackApiOptions = {}): Promise<PackSummary> {
+  const run = packing.then(() => packNow(extra, asked));
+  packing = run.catch(() => undefined);
+  return run;
+}
+
+async function packNow(extra: ((line: string) => void) | undefined, asked: PackApiOptions): Promise<PackSummary> {
+  const p = asked.project ? projectAt(asked.project) : requireProject();
+  const add = (asked.add ?? []).map(projectAt);
   if (!bridge?.running) {
     throw new Error('The REDbridge process is not running. Run "REDcode: Restart REDbridge".');
   }
   const b = bridge;
   const config = vscode.workspace.getConfiguration("redcode");
-  const options = { clean: config.get<boolean>("pack.clean", true), redmod: config.get<boolean>("pack.redmod", false) };
+  const options = { clean: config.get<boolean>("pack.clean", true), redmod: asked.redmod ?? config.get<boolean>("pack.redmod", false), add, into: asked.into };
   const write = (line: string) => {
     log.appendLine(line);
     extra?.(line);
@@ -662,12 +677,7 @@ async function packCommand(installing = false): Promise<boolean> {
     if (!installing) void vscode.window.showWarningMessage("REDcode: nothing to pack: source\\archive and source\\resources have no files. Add files from Game Assets, or under Resources.");
     return true;
   }
-  const problems = [
-    summary.warnings.length ? `${summary.warnings.length} path(s) have capital letters or spaces, which the game may not resolve` : "",
-    summary.missingSounds.length ? `custom sound ${summary.missingSounds.join(", ")} ${summary.missingSounds.length === 1 ? "is" : "are"} listed in info.json but missing from source\\customSounds, and REDmod will refuse the mod` : "",
-    summary.soundsNeedRedmod ? "info.json lists custom sounds, which only a REDmod carries (turn on redcode.pack.redmod)" : "",
-    summary.misplacedTweaks.length ? `${summary.misplacedTweaks.map((t) => path.basename(t)).join(", ")} ${summary.misplacedTweaks.length === 1 ? "is" : "are"} not under r6\\tweaks, so TweakXL will not load ${summary.misplacedTweaks.length === 1 ? "it" : "them"}` : "",
-  ].filter(Boolean);
+  const problems = packWarnings(summary);
   if (installing && summary.missingSounds.length > 0) {
     const n = summary.missingSounds.length;
     const pick = await vscode.window.showWarningMessage(

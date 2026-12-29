@@ -3187,6 +3187,19 @@ await check("Game Assets and Project: the rule's titles, icons and buttons shown
     assert.equal(entry(`${id}On`).when, entry(id).when.replace(`!${on}`, on), id);
     assert.equal(pkg.contributes.menus.commandPalette.find((m) => m.command === `${id}On`)?.when, "false", id);
   }
+  // The magnifier is filled while a search is on (the owner, 2026-12-28), the same way, with EDGEweb's icon font.
+  for (const [id, on] of [["redcode.searchGameFiles", "redcode.assetsSearched"], ["redcode.searchLocKeys", "redcode.lockeysSearched"]]) {
+    assert.equal(cmd(id).icon, "$(search)", id);
+    assert.equal(cmd(`${id}On`)?.icon, "$(redcode-search-filled)", id);
+    assert.equal(cmd(`${id}On`).title, cmd(id).title, id);
+    assert.equal(entry(`${id}On`).group, entry(id).group, id);
+    assert.ok(entry(id).when.endsWith(` && !${on}`), id);
+    assert.equal(entry(`${id}On`).when, entry(id).when.replace(`!${on}`, on), id);
+    assert.equal(pkg.contributes.menus.commandPalette.find((m) => m.command === `${id}On`)?.when, "false", id);
+  }
+  const icon = pkg.contributes.icons["redcode-search-filled"].default;
+  assert.equal(icon.fontCharacter, "\\E001");
+  assert.ok(fs.statSync(new URL(`../${icon.fontPath}`, import.meta.url)).size > 0, "the icon font is in the extension");
   assert.match(titleBar("redcode.clearProjectFilter"), /view == redcode\.project && redcode\.projectFiltered/);
   assert.match(titleBar("redcode.searchGameFiles"), /view == redcode\.assets/);
   assert.ok(!pkg.contributes.menus["view/title"].some((m) => m.command === "redcode.searchGameFiles" && /redcode\.project\b/.test(m.when)), "the Project view has no Search");
@@ -3766,6 +3779,100 @@ await check("EDGEkit's side bar header: its proposed menu is put in when packagi
   const flow = fs.readFileSync(new URL("../../../.github/workflows/release.yml", import.meta.url), "utf8");
   assert.match(flow, /vsce publish --packagePath "\$\{VSIX\}"/, "the Marketplace gets the plain copy");
   assert.match(flow, /ovsx publish "\$\{OPENVSX:-\$\{VSIX\}\}"/, "Open VSX gets EDGEkit's");
+});
+
+await check("a click goes through a part that draws nothing at that spot, by the picture's own alpha test (#65)", () => {
+  const THREE = require("three");
+  const { drawnAt } = require("../dist/drawnAt.js");
+  // Two by two pixels: the image's first row is white then black, the second black then black.
+  const map = (px, set = {}) => Object.assign(new THREE.DataTexture(new Uint8Array(px.flatMap((g) => [g, g, g, 255])), 2, 2), set);
+  const hit = (material, u, v, more = {}) => ({ object: { material }, uv: new THREE.Vector2(u, v), ...more });
+  const cut = (alphaMap, set = {}) => Object.assign(new THREE.MeshStandardMaterial({ alphaMap, alphaTest: 0.5 }), set);
+  const invisible = cut(map([0, 0, 0, 0]));
+  for (const [u, v] of [[0.1, 0.1], [0.9, 0.9], [1.5, -0.2]]) assert.equal(drawnAt(hit(invisible, u, v)), false);
+  const holes = cut(map([255, 0, 0, 0]));
+  assert.equal(drawnAt(hit(holes, 0.2, 0.2)), true, "the image's first row is v = 0 where it is not turned over");
+  assert.equal(drawnAt(hit(holes, 0.7, 0.2)), false);
+  assert.equal(drawnAt(hit(holes, 0.2, 0.7)), false);
+  assert.equal(drawnAt(hit(cut(map([255, 0, 0, 0], { flipY: true })), 0.2, 0.7)), true, "turned over");
+  assert.equal(drawnAt(hit(cut(map([255, 0, 0, 0], { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping })), 3.2, -0.8)), true, "tiled");
+  assert.equal(drawnAt(hit(cut(map([255, 0, 0, 0], { channel: 1 })), 0.7, 0.7, { uv1: new THREE.Vector2(0.2, 0.2) })), true, "the second UVs");
+  // No alpha test: everything the ray hits is drawn, glass too. An image that cannot be read leaves the part clickable.
+  assert.equal(drawnAt(hit(new THREE.MeshStandardMaterial(), 0.5, 0.5)), true);
+  assert.equal(drawnAt(hit(new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.1 }), 0.5, 0.5)), true);
+  assert.equal(drawnAt(hit(cut(new THREE.Texture({ width: 4, height: 4 })), 0.5, 0.5)), true);
+  assert.equal(drawnAt({ ...hit([new THREE.MeshStandardMaterial(), invisible], 0.5, 0.5), face: { materialIndex: 1 } }), false);
+  assert.match(fs.readFileSync(new URL("../webview/meshViewer.ts", import.meta.url), "utf8"), /intersectObjects\([^;]*\)\.find\(drawnAt\)/);
+});
+
+await check("packing several projects into one mod: the last wins, nothing is written into them, the result goes where it is asked (#67)", async () => {
+  const { packProject, packWarnings, projectAt } = require("../dist/pack.js");
+  const root = fs.mkdtempSync(path.join(tmp, "pack-"));
+  const write = (...at) => {
+    const text = at.pop();
+    const file = path.join(root, ...at);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  const files = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/")).sort() : []);
+  for (const n of ["one", "two", "master"]) write(n, `${n}.cpmodproj`, `<CP77Mod><Name>${n}</Name><ModName>${n}_mod</ModName><Version>2.0</Version></CP77Mod>`);
+  write("one", "source", "archive", "base", "a.mesh", "one a");
+  write("one", "source", "archive", "base", "b.mesh", "one b");
+  write("two", "source", "archive", "Base", "B.mesh", "two b");
+  write("two", "source", "archive", "base", "c.mesh", "two c");
+  write("master", "source", "archive", "base", "c.mesh", "master c");
+  write("one", "source", "resources", "one.xl", "one");
+  write("two", "source", "resources", "deep", "one.xl", "two");
+  write("two", "source", "resources", "r6", "tweaks", "t.yaml", "two t");
+  write("one", "source", "resources", "info.json", JSON.stringify({ customSounds: [{ name: "s", type: "mod_sfx_2d", file: "s.wav" }, { name: "only", type: "mod_skip" }] }));
+  write("one", "source", "customSounds", "s.wav", "one s");
+  write("master", "source", "resources", "info.json", JSON.stringify({ customSounds: [{ name: "s", type: "mod_sfx_2d", file: "s.wav" }] }));
+  write("master", "source", "customSounds", "s.wav", "master s");
+  write("master", "packed", "old.txt", "stays");
+  const before = files(root);
+  const seen = [];
+  const bridge = {
+    pack: async (dir, outDir, name) => {
+      seen.push({ dir, name, files: files(dir).map((f) => [f, fs.readFileSync(path.join(dir, f), "utf8")]) });
+      fs.mkdirSync(outDir, { recursive: true });
+      const archive = path.join(outDir, `${name}.archive`);
+      fs.writeFileSync(archive, "archive");
+      return { archive, bytes: 7, files: seen.at(-1).files.length, warnings: [] };
+    },
+  };
+  const at = (n) => projectAt(path.join(root, n));
+  assert.equal(projectAt(path.join(root, "one", "one.cpmodproj")).modName, "one_mod");
+  assert.throws(() => projectAt(root), /not a WolvenKit project/);
+  assert.throws(() => projectAt(path.join(root, "gone.cpmodproj")), /There is no project file/);
+
+  const into = path.join(root, "result");
+  // The project itself among the added ones, and one of them twice, each count once.
+  const s = await packProject(bridge, at("master"), { clean: true, redmod: false, add: [at("two"), at("one"), at("master"), at("two")], into }, () => undefined);
+  assert.equal(seen[0].name, "master_mod");
+  assert.deepEqual(seen[0].files, [["base/a.mesh", "one a"], ["base/b.mesh", "two b"], ["base/c.mesh", "master c"]]);
+  assert.ok(!fs.existsSync(seen[0].dir), "the gathered folder is gone");
+  assert.deepEqual(files(into), ["archive/pc/mod/master_mod.archive", "archive/pc/mod/one.xl", "r6/tweaks/t.yaml"]);
+  assert.equal(fs.readFileSync(path.join(into, "archive", "pc", "mod", "one.xl"), "utf8"), "two");
+  assert.deepEqual(s.shared.map((x) => [x.path.split(path.sep).join("/").toLowerCase(), x.projects]).sort(), [["base/b.mesh", ["one_mod", "two_mod"]], ["base/c.mesh", ["two_mod", "master_mod"]], ["deep/one.xl", ["one_mod", "two_mod"]]]);
+  assert.equal(s.packedDir, into);
+  assert.deepEqual(files(root).filter((f) => !f.startsWith("result/")), before, "no project was written to, its packed folder included");
+  assert.ok(packWarnings(s).some((w) => /only a REDmod carries/.test(w)));
+  await assert.rejects(packProject(bridge, at("master"), { clean: true, redmod: false, into }, () => undefined), /not empty/);
+  await assert.rejects(packProject(bridge, at("master"), { clean: true, redmod: false, into: path.join(root, "one", "source", "raw"), add: [at("one")] }, () => undefined), /inside the source files of one_mod/);
+
+  const mod = await packProject(bridge, at("master"), { clean: false, redmod: true, add: [at("one")], into: path.join(root, "redmod") }, () => undefined);
+  const info = JSON.parse(fs.readFileSync(path.join(root, "redmod", "mods", "master_mod", "info.json"), "utf8"));
+  assert.deepEqual(info.customSounds.map((c) => c.name), ["only", "s"]);
+  assert.equal(info.version, "2.0");
+  assert.equal(fs.readFileSync(path.join(root, "redmod", "mods", "master_mod", "customSounds", "s.wav"), "utf8"), "master s");
+  assert.deepEqual(mod.sharedSounds, ["s"]);
+  assert.ok(packWarnings(mod).some((w) => /more than one project has the custom sound s/.test(w)));
+
+  // Alone and as before: packed from its own folder into its own packed folder, which clean empties first.
+  const own = await packProject(bridge, at("master"), { clean: true, redmod: false }, () => undefined);
+  assert.equal(seen.at(-1).dir, path.join(root, "master", "source", "archive"));
+  assert.deepEqual(files(path.join(root, "master", "packed")), ["archive/pc/mod/master_mod.archive"]);
+  assert.deepEqual([own.shared, own.sharedSounds], [[], []]);
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

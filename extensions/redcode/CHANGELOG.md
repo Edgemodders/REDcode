@@ -25,6 +25,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A model another EDGE tool opened in REDcode's 3D view, such as an EDGEfab prop, keeps its tab when the window reloads: the same place, name, camera and hidden parts ([#66](https://github.com/Edgemodders/REDcode/issues/66)).
 - **Colour only** in the 3D view of a mesh or a model, beside the light controls: the colours exactly as the textures have them, with no light, shine, shadow or glow, to compare with another picture ([#56](https://github.com/Edgemodders/REDcode/issues/56)).
 - **Pack and Play works with REDnode's MCP server off** (REDnode 0.101.0 or later): the first swap of each game session asks in the game (press **F10** there and choose **Allow**), and later ones go straight in. The sector view's **Show in Game** works the same way. An older REDnode still needs its MCP server on.
+- For tool makers: `pack` takes options, to pack any project, with other projects' files added into the same mod, into a folder of your own (https://github.com/Edgemodders/REDcode/issues/67).
 
 **Changed**
 
@@ -36,6 +37,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A timeline track's right-click menu keeps its Add entries together: **Add Blend Here** is now beside **Add Look Here** and **Add Follow Head Here**.
 - The 3D view's Submeshes list leaves out the start all the material names share, so a narrow panel still tells the parts apart; the tooltip has the whole name.
 - In the 3D view's Submeshes list only the checkbox shows and hides a part; a click on the rest of the row selects it.
+- The magnifier on Game Assets and LocKeys is filled in while a search is on, as the funnel is for a filter.
 - The funnel on a side bar view is filled in while its filter is on, and the view's title says `search` or `filter` beside it where there is room.
 - A folder you fold while a filter or a search is on stays folded as you type on, and after you clear it.
 - A view shows one Clear button at a time: **Clear the Filter** while a filter is on, then **Clear the Search**. To clear only the search, use **Clear the Game Assets Search** or **Clear the LocKeys Search** in the Command Palette.
@@ -50,6 +52,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- A click in the 3D view goes through a part that shows nothing at that spot, such as an invisible part in front of a patch of graffiti or the gap in a fence, and picks what you see behind it (https://github.com/Edgemodders/REDcode/issues/65).
 - A hand moved to the front of its own body, such as onto the chest, keeps its elbow out to the side. The elbow stayed behind, so the forearm came in through the back. A hand move made earlier changes only when you drag that hand again.
 - **Revert** in the animation view's Edit tab, and every other change made there, can be taken back with the timeline's Undo (Ctrl+Z), also for changes left waiting from an earlier day.
 - In the animation view, Ctrl+Z, **H**, **Esc** and the other keys work right after you used a button, a track's checkbox or the time slider, with no click on the timeline first.
