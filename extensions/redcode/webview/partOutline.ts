@@ -18,25 +18,45 @@ const Numbers = 64;
 const Places = 16;
 
 export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
-  /** One flat number, a little towards the camera by the part's place in the list: parts in one plane, such as decals on
-   *  a wall, would else take turns pixel by pixel, and the outline would fill with grain. Every part gets its own
-   *  amount, selected or not, so none comes forward of a part that really lies before it (EDGEweb's CT-2, 2026-12-28). */
-  const flat = (red: number, place = 0) => {
+  const flat = (red: number) => {
     const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending, toneMapped: false, fog: false });
     m.color.setRGB(red, 0, 0);
-    m.polygonOffset = place > 0;
-    m.polygonOffsetFactor = -0.25 * place;
-    m.polygonOffsetUnits = -2 * place;
     return m;
   };
   /** By place in the list: the part's number, and the nothing it is drawn as while it is not selected, which hides what
    *  is behind it in the first target. */
-  const numbers: THREE.Material[] = [];
-  const others: THREE.Material[] = [];
-  /** In the second target what is not selected is not there at all. */
+  const numbers: THREE.MeshBasicMaterial[] = [];
+  const others: THREE.MeshBasicMaterial[] = [];
+  /** Draws a part's number as deep as the picture has the part: a decal's own offset goes on
+   *  top of a little for the part's place in the list. Parts in one plane, such as decals on a wall, would else take
+   *  turns pixel by pixel, and the outline would fill with grain; and every part gets its own amount, selected or not,
+   *  so none comes forward of a part that really lies before it (EDGEweb's CT-2, 2026-12-28). */
+  const deepAs = (m: THREE.MeshBasicMaterial, i: number, of: THREE.Material | undefined) => {
+    const place = i % Places;
+    m.polygonOffsetFactor = -0.25 * place + (of?.polygonOffset ? of.polygonOffsetFactor : 0);
+    m.polygonOffsetUnits = -2 * place + (of?.polygonOffset ? of.polygonOffsetUnits : 0);
+    m.polygonOffset = m.polygonOffsetFactor !== 0 || m.polygonOffsetUnits !== 0;
+    return m;
+  };
+  /** Cuts what is not selected as its own material does, so a part that draws nothing at a spot hides nothing there
+   *  either (the same alpha test as drawnAt.ts). A selected part keeps its whole shape: its outline says where it is. */
+  const cutAs = (m: THREE.MeshBasicMaterial, of: THREE.Material | undefined) => {
+    const cut = of && of.alphaTest > 0 ? (of as THREE.MeshStandardMaterial) : undefined;
+    const map = cut?.map ?? null;
+    const alphaMap = cut?.alphaMap ?? null;
+    if (m.map !== map || m.alphaMap !== alphaMap) m.needsUpdate = true;
+    m.map = map;
+    m.alphaMap = alphaMap;
+    m.alphaTest = cut?.alphaTest ?? 0;
+    m.opacity = cut?.opacity ?? 1;
+    return m;
+  };
+  /** Not there at all: what is not selected, in the second target. */
   const absent = flat(0);
   absent.colorWrite = false;
   absent.depthWrite = false;
+  /** A decal is paint on the surface under it, and glass is seen through: neither cuts the outline of what is behind. */
+  const hidesNothing = (m: THREE.Material) => m.polygonOffset || !m.depthWrite;
   const target = () => new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const seen = target();
   const whole = target();
@@ -84,14 +104,16 @@ export function createPartOutline(renderer: THREE.WebGLRenderer): PartOutline {
       overlay.uniforms.reach.value.set((1.25 * renderer.getPixelRatio()) / size.x, (1.25 * renderer.getPixelRatio()) / size.y);
       const kept = shown.map((o) => o.material);
       for (let i = numbers.length; i < shown.length; i++) {
-        numbers.push(flat((((i % Numbers) + 1) * 3) / 255, i % Places));
-        others.push(flat(0, i % Places));
+        numbers.push(flat((((i % Numbers) + 1) * 3) / 255));
+        others.push(flat(0));
       }
+      const own = kept.map((m) => (Array.isArray(m) ? undefined : m));
+      shown.forEach((o, i) => (chosen.has(o) ? deepAs(numbers[i], i, own[i]) : cutAs(deepAs(others[i], i, own[i]), own[i])));
       const paint = (rest: (i: number) => THREE.Material) => shown.forEach((o, i) => (o.material = chosen.has(o) ? numbers[i] : rest(i)));
       const autoClear = renderer.autoClear;
       try {
         renderer.autoClear = true;
-        paint((i) => others[i]);
+        paint((i) => (own[i] && hidesNothing(own[i]) ? absent : others[i]));
         renderer.setRenderTarget(seen);
         renderer.render(root, camera);
         paint(() => absent);

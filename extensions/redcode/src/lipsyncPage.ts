@@ -58,7 +58,7 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   #lineNote.bad { color: var(--vscode-errorForeground, #f48771); }
   .row .new { font-size: 10px; border: 1px solid var(--warm); color: var(--warm); padding: 0 4px; border-radius: 2px; }
   #words { font-size: 18px; line-height: 1.35; }
-  #meta { color: var(--dim); font-size: 12px; margin: 4px 0 10px; word-break: break-all; }
+  #meta { color: var(--dim); font-size: 12px; margin: 4px 0 10px; overflow-wrap: anywhere; }
   .bar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
   .bar label { display: inline-flex; gap: 5px; align-items: center; color: var(--dim); cursor: pointer; }
   .bar label.vol { gap: 6px; cursor: default; }
