@@ -146,7 +146,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | Assistants | `lipsync_write` calls no service. Its answer's `wem.at` goes to EDGEwave's `voice_take_wem`; called again with the same values, it finds the `.wem` and lists it |
 | A record from elsewhere | A record travels with a shared project, so its set and clip names are checked before a path is made from them, and a delete goes by the record's own file name |
 | Checks | `check-write.mjs`, 36 of 36 with a stand-in for Wwise. With the real Wwise: `voice_take_wem`, then `lipsync_write`'s core listing it, and WolvenKit reading the `.wem` back as Ogg. In a test VS Code with EDGEwave 0.5.0: Try in Game made the `.wem` in about 5 s with nothing picked, then `makeLine` made one |
-| Not done | Not heard in the game: the run of 2026-12-29 made the `.wem` and then found the slots' `.xl` gone from the game (`docs/testing.md`, Made lines W2) |
+| In the game | Said by the stand-in on 2026-12-29, with its `.wem` made by itself (EDGEweb's run). How it sounds is the owner's to judge (`docs/testing.md`, WV-3) |
 
 ## W3 as built
 
