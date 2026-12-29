@@ -25,6 +25,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A model another EDGE tool opened in REDcode's 3D view, such as an EDGEfab prop, keeps its tab when the window reloads: the same place, name, camera and hidden parts ([#66](https://github.com/Edgemodders/REDcode/issues/66)).
 - **Colour only** in the 3D view of a mesh or a model, beside the light controls: the colours exactly as the textures have them, with no light, shine, shadow or glow, to compare with another picture ([#56](https://github.com/Edgemodders/REDcode/issues/56)).
 - **Pack and Play works with REDnode's MCP server off** (REDnode 0.101.0 or later): the first swap of each game session asks in the game (press **F10** there and choose **Allow**), and later ones go straight in. The sector view's **Show in Game** works the same way. An older REDnode still needs its MCP server on.
+- **A made line gets its voice for the game by itself** in the Lip Sync tab: **Add to Project** and **Try in Game** make the `.wem` from the take, through EDGEwave 0.5.0 or later and your own Wwise 2023.1.14, so you no longer pick one. Without them, the message says what is missing, and you can still pick a `.wem` ([#51](https://github.com/Edgemodders/REDcode/issues/51)).
 - For tool makers: `pack` takes options, to pack any project, with other projects' files added into the same mod, into a folder of your own (https://github.com/Edgemodders/REDcode/issues/67).
 
 **Changed**

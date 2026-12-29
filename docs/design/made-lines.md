@@ -70,7 +70,7 @@ The owner, 2026-12-12, after P-line: voiced lines with lips are **made, viewed, 
 | `world.speakSetup({ slots = 4, from? })` | Installs REDnode's speaking slots: ids registered once, fixed `.wem` paths, a phase. The player restarts the game once after it |
 | `world.speak(person, { set, clip?, wem, wemMale?, seconds }, { slot?, tag?, holdMs?, timeoutMs? })` | `set`: the set file on disk (`makeLine`'s `setFile`); `clip`: `f_<hex>`, needed when the set holds several; `wem`: a `.wem` on disk; `seconds`: the line's length. Answers `{ slot, stringId, swapMs, ended, ms }` |
 
-REDnode renames the clip to the slot's own id, so `makeLine` needs no slot id and no `register: false` on this path; any id the line has is ignored. The subtitle shows "…", the slot's fixed text. The person must be one the calling package spawned (REDnode tags every spawned person), or the caller passes `tag`. So Try in Game is `world.speak` with `makeLine`'s answer and a `.wem`. Until EDGEwave #17 makes one from a take, only a `.wem` EDGEwave's Voice Lines already made can be tried. TR1's try ids stay a spike; the slots replace them.
+REDnode renames the clip to the slot's own id, so `makeLine` needs no slot id and no `register: false` on this path; any id the line has is ignored. The subtitle shows "…", the slot's fixed text. The person must be one the calling package spawned (REDnode tags every spawned person), or the caller passes `tag`. So Try in Game is `world.speak` with `makeLine`'s answer and a `.wem`. The `.wem` is made from the take since W2. TR1's try ids stay a spike; the slots replace them.
 
 **TR1, the REDnode session's spike (2026-12-12, dev PC, game 2.51):**
 
@@ -110,8 +110,8 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | W0 | The probe: one made line from a take on disk, as a set | **Done 2026-12-12** (`tools/probes/lipsync-write`) |
 | P-line | The probe's set spoken in the game, in REDnode's test scene | **Passed 2026-12-12** on a registered line's id (the REDnode session). A clip timed to that registered take, from `align.mjs`, handed over for the owner's look the same day |
 | W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | **Built 2026-12-12**, checked against the game by script and through an MCP client ([as built](#w1-as-built)); not yet heard in the game |
-| W2 | The `.wem` through EDGEwave | After EDGEwave's answer ([#17](https://github.com/Edgemodders/EDGEwave/issues/17)) |
-| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game. Try in Game over REDnode 0.93.0's `world.speak` (passed in the game), with a `.wem` from W2 or one EDGEwave's Voice Lines made | **Built 2026-12-14**, checked offline, hand test pending ([as built](#w3-as-built)) |
+| W2 | The `.wem` through EDGEwave 0.5.0's `wemOf` ([EDGEwave #17](https://github.com/Edgemodders/EDGEwave/issues/17)) | **Built 2026-12-28**, checked by script with the real Wwise ([as built](#w2-as-built)); not yet heard in the game |
+| W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game. Try in Game over REDnode 0.93.0's `world.speak` (passed in the game), with a `.wem` from W2 or one EDGEwave's Voice Lines made | **Built 2026-12-14**, hand test passed 2026-12-15 ([as built](#w3-as-built)) |
 | W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | After W3 |
 | W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
 
@@ -129,7 +129,24 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | The registration | For REDcode's own ids, made again from every record each time: `<mod>\lipsync\<language>\subtitles.json` (`localizationPersistenceSubtitleEntries`), `subtitlemap.json` in the group `quest`, `voiceovermap.json` only for lines whose `.wem` is in the project (none until W2), and `source\resources\<mod>_lines.archive.xl` listing them under `localization`. EDGEquest's files are its own; the two never share one |
 | Sets another tool names | `set` (a game path ending `.anims`) and `fresh` (the set afresh, holding only this line on this speaker's head, the records of its earlier lines removed), for REDnode's try sets: TR1, the REDnode session's spike (2026-12-12, the owner's yes): try ids `686EAD16975BECB6` and `686EAC16975BEB03` (FNV-1a 64 of `rednode_try_<n>`, top bit clear), registered once in REDnode's `zzz_rednode_try.archive.xl`, voice at `mod\rednode\try\vo\try_<n>_f.wem` and `_m.wem`, lips in `mod\rednode\try\try_<n>.anims`, subtitle fixed per id. With REDnode's `world.speak` (0.92.4) this is not needed for Try in Game: the slot takes the set as made, and REDnode renames the clip |
 | Checks | `packages/lipsync-core/scripts/check-write.mjs` against the game (27 checks, about 9 s; the last four fill a try set twice): a woman's line with REDcode's id and its registration, a man's line with a caller's hex id on Jackie's head, the first line written again replacing its clip, each read back with its length the WAV's. `lipsync_write` through an MCP client wrote Panam's line on Panam's own head |
-| Not done | The `.wem` (W2). Not heard in the game: a made id needs its `.wem` before the game plays its lips (P-line), and the game likely reads a new registration only at its start |
+| Not done | The `.wem` ([W2](#w2-as-built), built since). Not heard in the game: a made id needs its `.wem` before the game plays its lips (P-line), and the game likely reads a new registration only at its start |
+
+## W2 as built
+
+2026-12-28, in `packages/lipsync-core/src/write.ts` (`madeLineVoice`, `voiceLine`, `writeLine`'s `makeWem`) and `src/lipsync.ts`. EDGEwave makes the file through the modder's own Wwise 2023.1.14, on this PC, for free.
+
+| Part | As built |
+|---|---|
+| Where | `<the set's folder>\vo\<speaker>_<clip>.wem`, in lowercase: `mymod\lipsync\en-us\vo\judy_f_304d43be04bd0e6c.wem`. Beside the set, so a named set's voice is beside it too |
+| When | `makeLine` and **Add to Project** make it with the line. **Try in Game** makes it for a line that has none, from the WAV beside its record |
+| `makeLine`'s `wem` | True by default; `false` for a tool that voices its lines itself |
+| The registration | A line REDcode registers goes into `voiceovermap.json`, for both Vs, and the `.xl` lists the map under `vomaps` |
+| No `.wem` | The line is still written. The answer's `wem` has `none` (why, in EDGEwave's words) and `at` (the game path one belongs at) |
+| Another take | A `.wem` is kept only while the WAV is the same, byte for byte. Another take of the same words gets a new one, and without EDGEwave the old one goes, since the lips are the new take's |
+| Assistants | `lipsync_write` calls no service. Its answer's `wem.at` goes to EDGEwave's `voice_take_wem`; called again with the same values, it finds the `.wem` and lists it |
+| A record from elsewhere | A record travels with a shared project, so its set and clip names are checked before a path is made from them, and a delete goes by the record's own file name |
+| Checks | `check-write.mjs`, 36 of 36 with a stand-in for Wwise. With the real Wwise: `voice_take_wem`, then `lipsync_write`'s core listing it, and WolvenKit reading the `.wem` back as Ogg. In a test VS Code with EDGEwave 0.5.0: Try in Game made the `.wem` in about 5 s with nothing picked, then `makeLine` made one |
+| Not done | Not heard in the game (`docs/testing.md`, Made lines W2) |
 
 ## W3 as built
 
@@ -142,7 +159,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | Takes | A button above the curves (**Take 1**, **Take 2** …) for each take EDGEwave keeps of the same words, up to the highest seen, with the one shown lit. A take not yet loaded is asked of `speakLine` by its number, which is free, since EDGEwave keeps every take |
 | Add to Project | On a take: `makeLine` with the take's `.timings.json` (written beside the WAV when EDGEwave gave none), into REDcode's open project. The line then shows as the project's, and the note says the game reads a new line id at its next start |
 | Try in Game | On a project's line, through a request file (`speak-request.json`, answered in `speak.json`, as the display and place requests are). The package spawns a stand-in, Angie (`Character.mq306_angie`, the person REDnode's slots are made on), 2.5 m in front of V and facing V. It waits until she is in the world, calls `world.speak` with the set file, clip, `.wem` and length, and removes her when the line ends |
-| The `.wem` | The record's own when W2 gives it one. Until then the modder picks a `.wem` of the same take, kept for that line until VS Code closes |
+| The `.wem` | The record's own since W2, made on the first try for a line without one. Where EDGEwave cannot make it, the message says why and the modder can pick a `.wem` of the same take, kept for that line until VS Code closes |
 | Setup | With no setup by this package, the answer is `needsSetup`, and the tab asks whether to **Install Slots**. That calls `world.speakSetup({ slots: 4, line })` with the line being tried. A setup made in this run of the game answers `restart`. The package keeps the setup's time in `%LOCALAPPDATA%\REDcode\speak-setup.json` and compares it with its own process's start time. Unverified: that REDnode's process starts with the game |
 | Permissions | The package asks for `bridge` and `archives`, which `world.speak` needs. REDnode refuses only those calls until the player allows them in the Mod Manager, so the rest of the package (projects, display, place, openSector) works as before. `world` is read from the module as a whole, so a REDnode without it still loads the package, and Try in Game says it needs REDnode 0.93.0 |
 | Checks | The unit checks (103 of 103; the package still loads on a REDnode with no `world`, and the speak request says what it needs). A scratch run of the package against a stand-in `world`: before setup it answers `needsSetup` and spawns nobody; Install Slots sets up 4 slots; in the same run it answers `restart`; a missing `.wem` is refused by name; in a second process (a restart) the line is said on a spawned stand-in facing V, who is removed after. The page's script parses. Not run in VS Code or the game |

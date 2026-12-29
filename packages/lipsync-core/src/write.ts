@@ -25,6 +25,17 @@ export const DefaultTemplates = {
   male: { speaker: "jackie" },
 } as const;
 
+/** Makes a take's `.wem` at a game path in a project, as EDGEwave's `wemOf` does: its file, or why there is none. */
+export type WemMaker = (o: { take: string; gamePath: string; project: string }) => Promise<{ file: string } | { reason: string }>;
+
+/** A line's voice for the game: its `.wem`, or why there is none and the game path one belongs at. */
+export interface LineVoice {
+  gamePath?: string;
+  file?: string;
+  none?: string;
+  at?: string;
+}
+
 export interface WriteLineRequest {
   /** An EDGEwave take: `<name>.timings.json`, with `<name>.wav` beside it. */
   take: string;
@@ -50,6 +61,9 @@ export interface WriteLineRequest {
   /** Start the set afresh, holding only this line, on this speaker's head: for a set that holds one line, which
    *  each try fills with another speaker's. */
   fresh?: boolean;
+  /** Makes the line's `.wem` (EDGEwave's). Without, a `.wem` already at the line's place and made from the same
+   *  WAV is taken; any other there is an earlier take's and goes. */
+  makeWem?: WemMaker;
 }
 
 export interface WrittenLine {
@@ -65,8 +79,8 @@ export interface WrittenLine {
   text: string;
   /** The take's WAV, copied beside the record. */
   wav: string;
-  /** The .wem's game path, once EDGEwave makes it (W2); until then why there is none. */
-  wem: { gamePath?: string; file?: string; none?: string };
+  /** The .wem in the project, or why there is none and the game path one belongs at (W2). */
+  wem: LineVoice;
   record: string;
   rig?: string;
   /** Who registers the line in the game: REDcode in the project's own files, or the caller. */
@@ -120,6 +134,37 @@ export function modOfProject(project: string): string {
 /** Where a speaker's made lines go: one set per speaker and language (decision 1). */
 export function madeLineSet(mod: string, speaker: string, language = DefaultLanguage): string {
   return `${safeName(mod)}\\lipsync\\${language}\\${safeName(speaker)}.anims`;
+}
+
+const setPath = /^(?!\\)(?!.*(?:\.\.|[:/<>"|?*]))[^\\]+(?:\\[^\\]+)*\.anims$/;
+
+/** Where a made line's `.wem` goes: a `vo` folder beside its set, in lowercase as game paths are. */
+export function madeLineVoice(set: string, speaker: string, clip: string): string {
+  if (!setPath.test(set)) throw new LipsyncError(`"${set}" is not a set's game path.`);
+  if (!/^[fm]_[0-9a-f]{16}$/i.test(clip)) throw new LipsyncError(`"${clip}" is not a line's clip: f_ or m_ and 16 hex digits.`);
+  return `${set.replace(/[^\\]+$/, "")}vo\\${safeName(speaker)}_${clip}.wem`.toLowerCase();
+}
+
+/**
+ * The `.wem` of a line from the WAV `wav`: one already there and made from these same samples, else a new one from
+ * `make`. One left from another take would not fit the lips, so it goes. A maker that fails is an answer, not an
+ * error: a line without its voice is still a line.
+ */
+async function voiceOf(o: { project: string; archiveDir: string; gamePath: string; wav: string; keptWav: string; make?: WemMaker }): Promise<LineVoice> {
+  const file = fileOf(o.archiveDir, o.gamePath);
+  if (fs.existsSync(file) && fs.existsSync(o.keptWav) && fs.readFileSync(o.keptWav).equals(fs.readFileSync(o.wav))) return { gamePath: o.gamePath, file };
+  fs.rmSync(file, { force: true });
+  let none = "No .wem yet. EDGEwave makes one from the take at this game path (voice_take_wem in its MCP server); then write the line again.";
+  if (o.make) {
+    try {
+      const r = await o.make({ take: o.wav, gamePath: o.gamePath, project: o.project });
+      if ("file" in r && fs.existsSync(file)) return { gamePath: o.gamePath, file };
+      none = "reason" in r ? r.reason : `EDGEwave made no .wem at ${o.gamePath}.`;
+    } catch (e) {
+      none = e instanceof Error ? e.message : String(e);
+    }
+  }
+  return { none, at: o.gamePath };
 }
 
 /** The words of a take, without EDGEwave's bracketed directions (`[whispers]`). */
@@ -330,7 +375,7 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   const clip = `${gender === "male" ? "m" : "f"}_${hex}`;
   const seconds = take.seconds;
   const set = request.set ? gamePath(request.set.trim()).toLowerCase() : madeLineSet(mod, speaker, language);
-  if (!/\.anims$/.test(set) || /^[a-z]:|^\\|\.\./.test(set)) throw new LipsyncError(`"${request.set}" is not a set's game path: it ends in .anims, such as mod\\rednode\\try\\try_1.anims.`);
+  if (!setPath.test(set)) throw new LipsyncError(`"${request.set}" is not a set's game path: it ends in .anims, such as mod\\rednode\\try\\try_1.anims.`);
   const setFile = fileOf(archiveDir, set);
 
   // The template and its track names; the tracks fitted to them.
@@ -357,11 +402,16 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
     for (const d of fs.readdirSync(path.dirname(rawGlb)).filter((n) => n.endsWith(".lines"))) {
       for (const f of fs.readdirSync(path.join(path.dirname(rawGlb), d)).filter((n) => n.endsWith(".json"))) {
         const file = path.join(path.dirname(rawGlb), d, f);
+        // This very line's files are written over below; its WAV first says whether its .wem still fits.
+        if (d === `${speaker}.lines` && f === `${clip}.json`) continue;
         try {
           const old = JSON.parse(fs.readFileSync(file, "utf8")) as MadeLineRecord;
           if (old?.redcode === "made-line" && old.set === set) {
             fs.rmSync(file);
-            fs.rmSync(path.join(path.dirname(file), old.wav), { force: true });
+            // By the record's own file name, never a path it holds: a record travels with a shared project.
+            fs.rmSync(file.replace(/\.json$/, ".wav"), { force: true });
+            const clipName = f.replace(/\.json$/, "");
+            if (/^[fm]_[0-9A-F]{16}$/.test(clipName)) fs.rmSync(fileOf(archiveDir, madeLineVoice(set, d.replace(/\.lines$/, ""), clipName)), { force: true });
           }
         } catch {
           // Not a record.
@@ -370,14 +420,15 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
     }
   }
 
-  // The record and the WAV, beside the set's .glb (decision 4).
+  // The record, the WAV beside the set's .glb (decision 4), and the .wem in the project's archive (W2).
   const linesDir = path.join(path.dirname(rawGlb), `${speaker}.lines`);
   fs.mkdirSync(linesDir, { recursive: true });
   const wav = path.join(linesDir, `${clip}.wav`);
-  fs.copyFileSync(take.wav, wav);
+  const voice = await voiceOf({ project, archiveDir, gamePath: madeLineVoice(set, speaker, clip), wav: take.wav, keptWav: wav, make: request.makeWem });
+  if (path.resolve(take.wav) !== path.resolve(wav)) fs.copyFileSync(take.wav, wav);
   const record: MadeLineRecord = {
     redcode: "made-line", version: 1, text, sent: take.sent ?? take.text, speaker, gender, language, stringId, hex, clip, set, seconds: +seconds.toFixed(4), rig,
-    take: path.basename(request.take), wav: path.basename(wav), timings: take.timings, registered, template, made: new Date().toISOString(),
+    take: path.basename(request.take), wav: path.basename(wav), timings: take.timings, registered, wem: voice.gamePath ? { gamePath: voice.gamePath } : undefined, template, made: new Date().toISOString(),
   };
   const recordFile = path.join(linesDir, `${clip}.json`);
   fs.writeFileSync(recordFile, JSON.stringify(record, null, 1));
@@ -385,9 +436,28 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   const registration = registered === "redcode" ? await registerLines(call, project, mod, language) : undefined;
   return {
     set, setFile, clip, seconds: record.seconds, stringId, hex, text, wav, record: recordFile, rig, registered, registration, template,
-    wem: { none: "Not made yet: the .wem comes through EDGEwave (EDGEwave #17, made lines W2)." },
+    wem: voice,
     import: { added: r.anims?.added, updated: r.anims?.updated, notes: r.anims?.notes },
   };
+}
+
+/**
+ * Gives a line already in a project its `.wem`, from the WAV beside its record, and lists it in the project's
+ * voice-over map when REDcode registers the line: for lines made before EDGEwave could, or without Wwise.
+ */
+export async function voiceLine(call: BridgeCall, project: string, recordFile: string, make: WemMaker): Promise<LineVoice> {
+  const rec = JSON.parse(fs.readFileSync(recordFile, "utf8")) as MadeLineRecord;
+  if (rec?.redcode !== "made-line") throw new LipsyncError(`${recordFile} is not a made line's record.`);
+  const wav = recordFile.replace(/\.json$/i, ".wav");
+  if (!fs.existsSync(wav)) return { none: `The line's WAV is not beside its record: ${wav}` };
+  const archiveDir = path.join(project, "source", "archive");
+  let made = false;
+  const voice = await voiceOf({ project, archiveDir, gamePath: madeLineVoice(rec.set, rec.speaker, rec.clip), wav, keptWav: wav, make: (o) => ((made = true), make(o)) });
+  if (!voice.gamePath || rec.wem?.gamePath === voice.gamePath && !made) return voice;
+  fs.writeFileSync(recordFile, JSON.stringify({ ...rec, wem: { gamePath: voice.gamePath } }, null, 1));
+  const own = /^([a-z0-9_]+)\\lipsync\\([a-z]{2}-[a-z]{2})\\[^\\]+\.anims$/.exec(rec.set);
+  if (own && rec.registered === "redcode") await registerLines(call, project, own[1], own[2]);
+  return voice;
 }
 
 /** Every made line's record in a project, for one language or all. */

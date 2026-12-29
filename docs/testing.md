@@ -78,6 +78,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Animation Timeline TL2 to TL4](#animation-timeline-tl2-to-tl4) | By hand | Animation Timeline | 2026-11-28 | **Passed** (2026-12-02): T1 to T10, the trim and retests R1 to R13 pass (EDGEweb by script, 2026-11-25 and 27); T2 and T3 pass (owner); Use in Timeline U1 to U5 and Clip search S1 to S7 pass (EDGEweb by script); Saved as you go D1 to D7 pass (EDGEweb by script, 2026-11-28) with one fix (D4's status line); its retests D-R1 and D-R2, R4's Fist, S8's Cancel and D7 with overDraft pass (EDGEweb by script, 2026-11-29); T4 and T11 pass (owner, 2026-12-02); the fist is not yet natural (R4.1, R4.4: for TL10) |
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
+| [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 not run (by script); WV-2 and WV-3 not run (the owner's, in the game) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
 | [The world index (W1)](#the-world-index-w1) | Unit checks and a probe; by hand (EDGEweb's script) | World index W1 | 2026-12-11 | **Passed** (EDGEweb's script, 2026-12-11 and 2026-12-14, WI1 to WI7) |
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
@@ -3827,6 +3828,21 @@ What it checks ([Made lines](design/made-lines.html), W1 as built): `writeLine`,
 | Date and setup | Result |
 |---|---|
 | 2026-12-12, REDbridge 0.23.0, game 2.51 (this session) | Steps 1 and 2 **pass**. Step 1: 23 of 23 in 8.2 s; with `set` and `fresh` added for REDnode's try sets, 27 of 27 in 9.0 s (a try set filled by Judy, then Jackie: one clip, on Jackie's head, Judy's record gone). Judy's line `f_52E6D9277308ABAF` (3.92 s, 2,286 keys) with its subtitle "Home. Something definitely feels different." and map; Panam's take as Jackie's line `m_1BDF0216222EF000` on Jackie's head (2.0 s, 1,870 keys), not registered; the same line again replaced its clip, one subtitle entry. Found and fixed in the check: an empty `animations` list exports no clip, and the first sampler is not the clip's length. Step 2: `f_56C28C6917644C7E`, "Hey V. What's for dinner?", 1.68 s, on `h0_001_wa_c__panam_skeleton.rig` from Panam's `fb_panam` set. Step 3 not run |
+
+### Made lines W2: the voice for the game (#51)
+
+Built 2026-12-28 ([Made lines](design/made-lines.html), W2 as built). A made line's `.wem` is made from its take, through EDGEwave 0.5.0 and Wwise 2023.1.14 on the PC. Nothing is sent and nothing is spent.
+
+**Checks, passed (2026-12-28, REDbridge 0.24.0):**
+- `packages/lipsync-core/scripts/check-write.mjs`, 36 of 36 in 34 s, with a stand-in for Wwise: the voice-over map and the `.xl`, a refusal, the same take again, another take, a record that names a set outside the project;
+- the real Wwise 2023.1.14 through EDGEwave's `voice_take_wem`: the `.wem` found and listed on the next write, and read back by WolvenKit as Ogg;
+- a test copy of VS Code with EDGEwave 0.5.0: **Try in Game** on a line with no `.wem` made it in about 5 s with nothing picked, with the record and the map; `makeLine` made one too.
+
+| Step | Do | Expected |
+|---|---|---|
+| WV-1 | By script, in a scratch copy of `Projects\LipSyncProbe`, with EDGEwave 0.5.0 and the kept take of Judy (the set-up under Made lines W3, so nothing is spent). **REDcode: Open Lip Sync**, Judy, type `[whispers] Home. [suspicious] Something definitely feels different.`, press **Speak**, then **Add to Project** | The note ends its first sentence with "with its subtitle and line id, and its voice for the game". In `source\archive\lipsyncprobe\lipsync\en-us`: `vo\judy_f_….wem` and `voiceovermap.json` |
+| WV-2 | The owner's. Start the game and load a save. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEwave (no other extensions)** in Run and Debug and press F5. In the new window: File > Open Folder..., E:\Modding\Cyberpunk 2077\Projects\LipSyncProbe. Ctrl+Shift+P, **REDcode: Open Lip Sync**, `jackie`. Under **Made lines** click "Home. Something definitely feels different.", then press **Try in Game** | No question about a `.wem`. After some seconds a woman stands in front of V and speaks the line |
+| WV-3 | **Look:** press **Try in Game** again, and listen and look at her mouth | Is the voice clean, and do her lips move with it? |
 
 ### Made lines W3: the Lip Sync tab (#51)
 

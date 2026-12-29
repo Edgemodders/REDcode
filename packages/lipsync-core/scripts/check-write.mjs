@@ -4,6 +4,8 @@
 // 2. A line with the caller's id on another speaker (a man's head): its own set on its own rig, not registered.
 // 3. The first line again: the same clip replaced, not added; the registration still has one entry.
 // 4. Read back: each clip's keys as written, its length the WAV's, the subtitle file's entry.
+// 6. The voice (W2), with a stand-in for EDGEwave's Wwise: the .wem beside the set, listed in the voice-over map;
+//    kept for the same WAV, dropped for another take, and given to a line written without one.
 // Usage (after npm run build --workspace packages/lipsync-core and the extension's build):
 //   node scripts/check-write.mjs [<woman's take.timings.json>] [<man's take.timings.json>]
 // Without takes it uses EDGEwave's under %LOCALAPPDATA%\EDGEwave\lines (judy's, then panam's as a woman's).
@@ -102,6 +104,48 @@ try {
   check((tryClips.animations ?? []).length === 1 && /jackie/.test(t2.rig ?? ""), `a fresh set holds the one line, on the last speaker's head (${t2.rig})`);
   check(!fs.existsSync(t1.record) && fs.existsSync(t2.record), "the line it held before has no record left");
   check(core.madeLines(project).length === 2, "a set outside the mod's lip sync folder is not in the registration's lines");
+
+  // ---- 6.
+  const asked = [];
+  const makeWem = async (o) => {
+    asked.push(o);
+    const file = path.join(o.project, "source", "archive", ...o.gamePath.split("\\"));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `stand-in for ${path.basename(o.take)}`);
+    return { file };
+  };
+  const archive = path.join(project, "source", "archive");
+  const vomap = path.join(archive, "checklines", "lipsync", "en-us", "voiceovermap.json");
+  const place = `checklines\\lipsync\\en-us\\vo\\judy_${a.clip}.wem`.toLowerCase();
+  check(a2.wem.at === place && !!a2.wem.none && !fs.existsSync(vomap), `without EDGEwave the answer says where a .wem belongs: ${a2.wem.at}`);
+  const no = await core.voiceLine(call, project, a2.record, async () => ({ reason: "Wwise was not found." }));
+  check(no.none === "Wwise was not found." && !JSON.parse(fs.readFileSync(a2.record, "utf8")).wem, "a refusal comes back in its own words, and the line stays as it was");
+  const v = await core.voiceLine(call, project, a2.record, makeWem);
+  const readMap = async () => JSON.parse((await call("cr2w.fileToJson", { file: vomap })).json).Data.RootChunk.root.Data.entries;
+  const entries = await readMap();
+  check(v.gamePath === place && fs.existsSync(v.file) && JSON.parse(fs.readFileSync(a2.record, "utf8")).wem.gamePath === place, "a line written without one gets its .wem, and its record names it");
+  check(entries.length === 1 && String(entries[0].stringId) === a.stringId && entries[0].femaleResPath.DepotPath.$value === place && entries[0].maleResPath.DepotPath.$value === place, "the voice-over map lists it for both");
+  check(fs.readFileSync(path.join(project, "source", "resources", "checklines_lines.archive.xl"), "utf8").includes("vomaps:\n    en-us: checklines\\lipsync\\en-us\\voiceovermap.json"), "the .xl lists the voice-over map");
+  await core.voiceLine(call, project, a2.record, makeWem);
+  const a3 = await core.writeLine(call, { take: takeA, speaker: "judy", project });
+  check(asked.length === 1 && a3.wem.gamePath === place, "the same take again keeps its .wem and asks nobody");
+  // Another take of the same words: the WAV's samples differ.
+  const other = path.join(project, "other");
+  fs.mkdirSync(other);
+  fs.copyFileSync(takeA, path.join(other, "t-2.timings.json"));
+  const wavBytes = fs.readFileSync(takeA.replace(/\.timings\.json$/i, ".wav"));
+  wavBytes[wavBytes.length - 1] ^= 1;
+  fs.writeFileSync(path.join(other, "t-2.wav"), wavBytes);
+  const a4 = await core.writeLine(call, { take: path.join(other, "t-2.timings.json"), speaker: "judy", project });
+  check(a4.clip === a.clip && !a4.wem.gamePath && !fs.existsSync(v.file) && !fs.existsSync(vomap), "another take without EDGEwave drops the earlier take's .wem and its map");
+  const a5 = await core.writeLine(call, { take: takeA, speaker: "judy", project, makeWem });
+  check(a5.wem.gamePath === place && asked.length === 2 && (await readMap()).length === 1, "another take with EDGEwave makes its own");
+  // A record from elsewhere cannot send a write or a delete outside the project.
+  const bad = path.join(other, `${a.clip}.json`);
+  fs.copyFileSync(a5.wav, path.join(other, `${a.clip}.wav`));
+  fs.writeFileSync(bad, JSON.stringify({ ...JSON.parse(fs.readFileSync(a5.record, "utf8")), set: "..\\..\\x\\judy.anims" }));
+  const refused = await core.voiceLine(call, project, bad, makeWem).then(() => undefined, (e) => e.message);
+  check(/not a set's game path/.test(refused ?? "") && asked.length === 2, `a record naming a set outside the project is refused: ${refused}`);
 
   console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`);
 } finally {

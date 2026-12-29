@@ -12,6 +12,6 @@ export { mouthEvents, shapeWeights, speechClip, DefaultSpeechTiming, type LineTi
 export { faceSetupCached, headModel, headOfRig, headParts, readFaceSetup, rigGender, DefaultHeads, type HeadModel, type HeadParts } from "./face";
 export { boneToGltf, clipValues, faceSolver, type ClipTracks, type FaceChanges, type FacePart, type FaceSetup } from "./faceSolve";
 export {
-  madeLines, madeLineSet, madeStringId, modOfProject, parseStringId, readTake, registerLines, registrationFiles, spokenText, wavSeconds, writeLine, DefaultTemplates,
-  type MadeLineRecord, type WriteLineRequest, type WrittenLine,
+  madeLines, madeLineSet, madeLineVoice, madeStringId, modOfProject, parseStringId, readTake, registerLines, registrationFiles, spokenText, voiceLine, wavSeconds, writeLine, DefaultTemplates,
+  type LineVoice, type MadeLineRecord, type WemMaker, type WriteLineRequest, type WrittenLine,
 } from "./write";

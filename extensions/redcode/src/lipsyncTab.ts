@@ -314,7 +314,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
         await showMade(written.clip);
         post({
           type: "lineNote",
-          text: `Added: ${written.clip} in ${written.set}${written.registered === "redcode" ? ", with its subtitle and line id" : ""}. The game reads a new line id at its next start; Try in Game needs no restart.`,
+          text: `Added: ${written.clip} in ${written.set}${written.registered === "redcode" ? ", with its subtitle and line id" : ""}${written.wem.gamePath ? ", and its voice for the game" : ""}. ${written.wem.none ? `It has no voice in the game yet: ${written.wem.none} ` : ""}The game reads a new line id at its next start; Try in Game needs no restart.`,
         });
       } else if (m?.type === "try") {
         const line = lines().find((r) => r.clip === m.id);

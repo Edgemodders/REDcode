@@ -4,6 +4,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 ## Unreleased
 
+**New**
+
+- `lipsync_write` lists a line's `.wem` in the project's voice-over map once it is there, and its answer says at which game path EDGEwave's `voice_take_wem` should make it.
+
 **Fixed**
 
 - `anim_edit` no longer loses changes saved in an animation's tree in REDcode without a word: it stops, and `overTree` edits anyway.

@@ -5,8 +5,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { callOf, lineOfVoice, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, writeLine, type BridgeCall, type LipsyncPlace, type WriteLineRequest, type WrittenLine } from "../../../packages/lipsync-core/src/index";
+import { callOf, lineOfVoice, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, voiceLine, writeLine, type BridgeCall, type LineVoice, type LipsyncPlace, type WemMaker, type WriteLineRequest, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { BridgeClient } from "./bridgeClient";
+import { EDGEwaveId } from "./edgewave";
 import { openLipSync, restoreLipSync, type LipSyncAt, type LipSyncHost, type SpokenLine } from "./lipsyncTab";
 import { requestSpeak } from "./rednodeService";
 
@@ -25,7 +26,7 @@ export interface LipSyncDeps {
 }
 
 /** What REDcodeApi.makeLine takes (docs/design/made-lines.md, The call): a take on disk, or words EDGEwave speaks. */
-export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project"> & {
+export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project" | "makeWem"> & {
   /** An EDGEwave take: `<name>.timings.json` with `<name>.wav` beside it. */
   take?: string;
   /** Words to speak in the speaker's voice through EDGEwave's speakLine, in place of a take. EDGEwave asks for its
@@ -33,6 +34,9 @@ export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project"> & {
   text?: string;
   /** The project folder; REDcode's open project by default. */
   project?: string;
+  /** Makes the line's `.wem` too, through EDGEwave 0.5.0 or later and the modder's Wwise (true by default; since
+   *  0.10.21). false when your tool voices the line itself. */
+  wem?: boolean;
 };
 
 /** What the rest of REDcode asks of the Lip Sync editor. */
@@ -93,20 +97,32 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
     fs.writeFileSync(file, JSON.stringify({ text, timings: spoken.timings }));
     return file;
   };
-  // The .wem picked for a line this session, by its clip: EDGEwave makes none from a take yet (#17, W2).
+  // The line's voice as the game plays it, through EDGEwave and the modder's own Wwise (EDGEwave #17, 0.5.0): free,
+  // on this PC. A reason in plain words when it cannot be made.
+  const makeWem: WemMaker = async ({ take, gamePath, project }) => {
+    const wave = vscode.extensions.getExtension<{ wemOf?: (o: Record<string, unknown>) => Promise<{ file: string } | { reason: string }> }>(EDGEwaveId);
+    if (!wave) return { reason: "EDGEwave makes the .wem, and it is not installed." };
+    const api = wave.isActive ? wave.exports : await wave.activate();
+    if (typeof api?.wemOf !== "function") return { reason: `EDGEwave ${wave.packageJSON?.version} makes no .wem from a take yet: update it to 0.5.0 or later.` };
+    return api.wemOf({ take, gamePath, project, by: "REDcode" });
+  };
+  // The .wem picked for a line this session, by its clip, for a PC where EDGEwave can make none.
   const wems = new Map<string, string>();
   const host: LipSyncHost = {
     projectDir: deps.projectDir,
     addLine: ({ spoken, text, speaker }) => lipSync.makeLine({ take: takeFileOf(spoken, text), speaker }),
     async tryLine(line) {
-      let wem = line.wem?.gamePath ? path.join(deps.projectDir() ?? "", "source", "archive", ...line.wem.gamePath.split("\\")) : wems.get(line.clip);
+      const project = deps.projectDir();
+      const voice: LineVoice = project ? await voiceLine(call, project, line.recordFile, makeWem) : { none: "No project is open." };
+      let wem = voice.file ?? wems.get(line.clip);
       if (!wem || !fs.existsSync(wem)) {
+        deps.log.appendLine(`Lip Sync: no .wem for ${line.clip}: ${voice.none}`);
         const pick = await vscode.window.showInformationMessage(
-          "Try in Game needs the line's voice as a .wem, which the game plays. EDGEwave does not make one from a take yet. Pick a .wem of the same take, such as one EDGEwave's Voice Lines made for a quest.",
+          `Try in Game needs the line's voice as a .wem, which the game plays. ${voice.none} You can pick a .wem of the same take instead.`,
           "Pick a .wem",
         );
         if (pick !== "Pick a .wem") return { text: "Not tried: no .wem." };
-        const files = await vscode.window.showOpenDialog({ title: `Try in Game: the voice of ${line.clip}`, filters: { "Wwise audio": ["wem"] }, canSelectMany: false, defaultUri: deps.projectDir() ? vscode.Uri.file(deps.projectDir()!) : undefined });
+        const files = await vscode.window.showOpenDialog({ title: `Try in Game: the voice of ${line.clip}`, filters: { "Wwise audio": ["wem"] }, canSelectMany: false, defaultUri: project ? vscode.Uri.file(project) : undefined });
         if (!files?.[0]) return { text: "Not tried: no .wem." };
         wem = files[0].fsPath;
         wems.set(line.clip, wem);
@@ -191,8 +207,9 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
         if (!spoken || "reason" in spoken) throw new Error(`makeLine: ${spoken?.reason ?? "EDGEwave makes the voice: install EDGEwave to speak a line."}`);
         take = takeFileOf(spoken, options.text);
       }
-      const { text: _text, take: _take, project: _project, ...rest } = options;
-      const written = await writeLine(call, { ...rest, take, project });
+      const { text: _text, take: _take, project: _project, wem, ...rest } = options;
+      const written = await writeLine(call, { ...rest, take, project, makeWem: wem === false ? undefined : makeWem });
+      if (written.wem.none && wem !== false) deps.log.appendLine(`Lip Sync: no .wem for ${written.clip}: ${written.wem.none}`);
       deps.log.appendLine(`Lip Sync: wrote ${written.clip} (${written.text}) into ${written.set}, ${written.registered === "redcode" ? "registered by REDcode" : "for the caller to register"}`);
       return written;
     },
