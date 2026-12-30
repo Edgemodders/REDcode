@@ -85,7 +85,7 @@ export interface REDcodeApi {
   readonly apiVersion: 1;
   /** REDcode's version, such as 0.9.0. */
   readonly version: string;
-  /** The running REDbridge client, or undefined when it is not running. Its methods mirror REDbridge's JSON-RPC methods. */
+  /** The running REDbridge client, or undefined when it is not running. Its methods mirror REDbridge's JSON-RPC methods; request(method, params) calls any of them by name, but keys.* (issue #69). */
   bridge(): BridgeClient | undefined;
   /** The game folder REDcode reads (redcode.gamePath), or undefined when it is not the game. */
   gamePath(): string | undefined;

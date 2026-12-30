@@ -32,7 +32,7 @@ if (api?.apiVersion === 1) {
 |---|---|
 | `apiVersion` | `1` |
 | `version` | REDcode's version, such as `0.9.0` |
-| `bridge()` | The running REDbridge client, or `undefined`. Its methods mirror REDbridge's JSON-RPC methods |
+| `bridge()` | The running REDbridge client, or `undefined`. Its methods mirror REDbridge's JSON-RPC methods. Its `request(method, params?)` calls any REDbridge method by name and gives REDbridge's answer as it is, so a new method needs no wrapper here; it is part of this contract (REDcode issue #69). It rejects for a method the running REDbridge does not have, and for `keys.*` (see Keys). On the client since 0.10.11; check `typeof bridge.request === "function"` for older ones |
 | `gamePath()` | The game folder REDcode reads, or `undefined` when `redcode.gamePath` is not the game |
 | `project()` | The open WolvenKit project: name, mod name, `.cpmodproj` file, folder, and its `archive`, `raw`, `resources` and `packed` folders. Or `undefined` |
 | `onDidChangeProject` | Fires with the new `project()` when a project opens or closes |
