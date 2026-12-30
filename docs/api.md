@@ -271,15 +271,15 @@ if (api.sectorView) {
 | On the tool | What it does |
 |---|---|
 | `views` | The sector views open now |
-| `onDidOpenView`, `onDidCloseView` | A sector's 3D view came up, or its tab closed. Draw in `onDidOpenView` to have your things in every sector the modder opens |
+| `onDidOpenView`, `onDidCloseView` | A sector's 3D view came up, or its tab closed. Draw in `onDidOpenView` to have your things in every sector the modder opens. A view that was open before you registered is only in `views`, with no event: draw in those too |
 | `onDidPick` | `{ view, thing }`: what the modder picked, a thing of the sector's or any tool's item, or `null` when nothing is picked now. A click on the thing already picked counts again. Your own `show` with `select` is not told back |
 | `onDidToggleOverlay` | `{ view, overlay, visible }`: the modder's checkbox on one of your overlays |
-| `open(path, { select })` | Opens a sector, or brings its tab forward, and answers its view. `select` is as in `openSector` |
+| `open(path, { select })` | Opens a sector, or brings its tab forward, and answers its view. `select` is as in `openSector`. A game path always opens the game's own copy, also when the project's copy is open in another tab: for that one, give its file, or take its view from `views` |
 | `dispose()` | Takes your overlays out of every view. One registration for each extension at a time |
 
 | On a view | What it does |
 |---|---|
-| `sector`, `uri`, `open` | The sector's game path, the tab's document, and whether the tab is still open. After it closes, every call throws |
+| `sector`, `uri`, `open` | The sector's game path, the tab's document, and whether the tab is still open. `sector` is the same for the game's copy and the project's; `uri` tells them apart (`file:` is the project's). After it closes, every call throws |
 | `setOverlay(id, overlay)` | Draws an overlay, or draws it anew. An overlay the modder hid stays hidden unless you give `visible: true` |
 | `changeOverlay(id, change)` | `{ set, remove, title, colour, visible, unsaved }`: items added or replaced by their ids, and ids taken out, without sending the rest |
 | `clearOverlay(id?)` | Takes one away, or all of yours |
