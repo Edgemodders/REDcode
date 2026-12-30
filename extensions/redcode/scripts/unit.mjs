@@ -2700,6 +2700,33 @@ await check("world index: built from sector.find and sector.nodes, goes on after
     index.close();
   }
 
+  // W3: every copy of a mesh, the lookup made once; a project's own sector stands in place of the game's.
+  const status3 = wv.worldIndexStatus(game, root);
+  let made = 0;
+  assert.equal(await wv.prepareCopies(status3, () => made++), true);
+  assert.equal(await wv.prepareCopies(status3, () => made++), true);
+  assert.equal(made, 1, "the lookup is made once");
+  const w3 = wv.openWorldIndex(game, root);
+  try {
+    const crate = "Base/M/crate.mesh";
+    const all = await wv.findCopies(bridge, { index: w3, resource: crate, from: { sector: "base\\worlds\\a.streamingsector", entry: 1, copy: 1 } });
+    assert.deepEqual([all.count, all.things, all.sectors.length, all.read, all.total], [3, 2, 1, 3, 3], "one crate and an instanced mesh's two");
+    assert.deepEqual(all.sectors[0].things[1].places, [[20, 20, 0], [30.25, 20, 0]]);
+    assert.deepEqual(wv.copyNames(all.sectors[0]), ["1.1", 0, "1.0"], "the copy it was asked on first");
+    assert.deepEqual([all.sectors[0].kind, all.sectors[0].level, all.sectors[0].distance], ["exterior", 0, 0]);
+    const own = { path: "base\\worlds\\b.streamingsector", root: "P" };
+    const withOwn = { request: async (m, p) => (m === "sector.nodes" && p.root ? (p.path === own.path ? { items: [{ index: 7, node: 0, kind: "worldMeshNode", resource: "base\\m\\crate.mesh", transform: t(1, 2, 3) }] } : { items: [] }) : bridge.request(m, p)) };
+    const two = await wv.findCopies(withOwn, { index: w3, resource: crate, own: [own], near: [1, 2, 0] });
+    assert.deepEqual(two.sectors.map((s) => [s.sector, !!s.own, s.count, Math.round(s.distance)]), [[own.path, true, 1, 3], ["base\\worlds\\a.streamingsector", false, 3, 12]], "nearest first, the project's own sector read now");
+    const gone = await wv.findCopies(withOwn, { index: w3, resource: crate, own: [{ path: "base\\worlds\\a.streamingsector", root: "P" }] });
+    assert.equal(gone.count, 0, "a project's sector without it hides the game's");
+    const broken = await wv.findCopies({ request: async () => { throw new Error("no"); } }, { index: w3, resource: crate, own: [{ path: "base\\worlds\\a.streamingsector", root: "P" }] });
+    assert.deepEqual([broken.count, broken.failed.length], [3, 1], "one that cannot be read leaves the game's");
+    assert.equal((await wv.findCopies(bridge, { index: w3, resource: "base\\m\\none.mesh" })).count, 0);
+  } finally {
+    w3.close();
+  }
+
   // Another process building: refused; a lock left by a process that has gone is taken over.
   const lock = path.join(root, third.build, "build.lock");
   fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, since: "now", by: "EDGEbuilder" }));

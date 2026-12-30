@@ -4,6 +4,13 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 ## Unreleased
 
+Every copy of a mesh across the world.
+
+**New**
+
+- `findCopies` (REDcode's `docs/design/sector-overlaps.md`, W3): every place a mesh, or another file sectors place, stands in the whole game, from the world index, by sector. A project's own sectors (`own`) are read through REDbridge and stand in place of the game's; `from` or `near` sorts the sectors nearest first. `copyNames` gives a sector's copies as the sector view names them.
+- `prepareCopies` makes the index's lookup by file once, in a worker thread; `WorldIndex.copiesOf` and `WorldIndex.sectorOf` read it.
+
 ## 0.3.0 (2026-12-17)
 
 The world index, faster loads, and an outdoor street to reflect. Goes out with REDcode 0.10.19.

@@ -244,7 +244,7 @@ The most common classes in the sample:
 - **A lock file** (`build.lock`, with the process and the tool) lets one build run at a time, whichever tool runs it. A lock left by a process that has gone is taken over.
 - **The R-tree leaves out** things with no box that do not count by where they stand: helpers, such as collision, sound and AI spots, 1.08 M things. They stay in `things` with their position. The rule is O1's for footprints: an entity, decal, light, particle or device counts by its position, a helper does not.
 - **No index on `things.sector`:** a sector's things are written in one go, so their ids are one run (checked: 0 of 26,346 sectors otherwise), and `sectors.first` and `last` stand in for it.
-- **No index on `things.resource` yet:** W3's Find Every Copy makes it when first needed.
+- **No index on `things.resource` in the build:** W3's Find Every Copy makes it when first needed (below).
 - **The question when first needed** comes with W2, when something uses the index. Until then, the Build command asks it.
 
 **Measured on this PC** (REDbridge 0.23.0, the game as installed on 2026-12-10, into a scratch folder with `w1.mjs --rebuild`):
@@ -284,6 +284,30 @@ What the REDbridge session found (2026-12-13), when #29 and #30 were built on RE
 
 **Checked** (`tools/probes/world-index/w2-check.mjs`, REDbridge 0.24.0, the index of 2026-12-14): `exterior_-22_7_0_0`, `exterior_-6_4_0_2` and `exterior_-11_11_0_1`, each with Helpers off, on, and Nearby 5 m. 8 of 9 searches gave the same layers and the same match counts. The ninth differs by one thing in one layer (46 against 47): a pillar whose box ends at 1022.1349 m, which the cache rounds to 1022.13 and the index's 32-bit value to 1022.14. The index found no sector that reading missed on these three. The search took 0.2 to 1.0 s from the index, against 8 to 78 s reading each sector the first time and 0.6 to 3 s once cached. The unit checks compare the two ways on a stand-in REDbridge.
 
+### W3 as built (2026-12-30)
+
+**The code:**
+
+- **`findCopies`** (`packages/world-view/src/copies.ts`) answers by sector: the node data entries that place a file, each with its places (one, or one per copy of an instanced mesh), the role and the count. `own` takes the project's sectors: each is read through REDbridge at that moment and stands in place of the game's, also when it no longer holds the mesh. One that cannot be read is named, and the game's stands. `from` (a thing) or `near` (a place) sorts the sectors nearest first; without them the sector with the most copies comes first.
+- **The lookup by file** (`prepareCopies`) is made the first time it is needed, in a thread of its own, so the editor stays usable. It is not made while a build is writing; the search then reads every thing instead, about a second.
+- **REDcode: Find Every Copy** (`src/worldCopies.ts`): from the sector view's picked panel, **Every copy** beside a mesh's path in the tree, a `.mesh` in Game Assets or the Project view, and the palette (the mesh in the active tab, or a path typed in). The answer is a picker with a row per sector: its copies, how far, its kind and level, and whether it is the project's. A pick opens the sector with its copies selected, the nearest one current. More than 6,000 sectors are counted in a last row.
+- **An index that is not whole** says so in the list's first row, which builds the rest, and never answers "nothing here". With no index, REDcode says what it is and offers **Build World Index**.
+- **redcode-mcp:** `world_copies`.
+- **All Copies** on a row of the sector view's list (agreed in [Sector selection](sector-selection.html)) adds everything drawn in the view with that row's mesh. It adds to the selection, so there is nothing to ask about.
+
+**What it does not find:** a mesh inside an entity (a door, a device, a character). A sector places the entity, not its meshes, and the index holds only what sectors place. The message for a mesh with no copies says so.
+
+**Measured** (`tools/probes/world-index/w3-check.mjs`, a copy of the index of 2026-12-14, REDbridge 0.24.0): the lookup takes 9 s to make and 78 MB.
+
+| Mesh | Copies | Sectors | Time |
+|---|---|---|---|
+| `soda_can_f_trash` | 66,125 | 4,043 | 0.24 s |
+| `drink_bottle_e_beer` | 91,887 | 3,711 | 0.20 s |
+| `int_ent_industrial_a_wall_mf_h400_l600_b` | 44,188 | 1,193 | 0.09 s |
+| `global_ocean_patch`, the most placed file of the game | 479,730 | 3,227 | 0.96 s |
+
+For each, the sectors with the most, the middle and the fewest copies were read through REDbridge: the same entries at the same places, to a centimetre.
+
 ### Building it: asked first, with progress
 
 The index is built on the modder's PC, once per game build.
@@ -315,7 +339,7 @@ One set of functions, in the package and as MCP tools, so REDcode, EDGEbuilder, 
 |---|---|
 | `findThings({ box, roles, kinds, margin })` | The things in a box, by sector |
 | `findOverlaps({ sector, scope, area, margin, helpers, proxies })` | O1's list, from the index when it is complete, else read as it goes |
-| `findCopies({ mesh })` | Every placement of a mesh across the city, with role and sector |
+| `findCopies({ resource, own, from })` | Every placement of a mesh, or another placed file, across the city, with role and sector |
 | `indexStatus()` | Complete, Partial (how much) or Stale, and the game build |
 | `buildIndex({ onProgress, stopped })` | The build above |
 
@@ -332,7 +356,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
 | **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11; hand test WI1 to WI7 passed 2026-12-14 by EDGEweb's script; the question moved to W2) |
 | **W2** | Overlaps and Area from the index; `findThings`; the MCP tools (built 2026-12-15, above; hand test WQ1 to WQ5) |
-| **W3** | Find Every Copy of a mesh (the picked panel and the tree's mesh path), over the city |
+| **W3** | Find Every Copy of a mesh (the picked panel and the tree's mesh path), over the city (built 2026-12-30, above) |
 
 O1 and O2 come first, since they fix a released feature (Sector layers, 0.10.17). They come before sector materials M2 in REDcode's order.
 

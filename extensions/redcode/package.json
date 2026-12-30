@@ -846,6 +846,12 @@
         "icon": "$(person)"
       },
       {
+        "command": "redcode.findCopies",
+        "title": "Find Every Copy",
+        "category": "REDcode",
+        "icon": "$(list-tree)"
+      },
+      {
         "command": "redcode.openSectorHere",
         "title": "Open Sector Here",
         "category": "REDcode",
@@ -1405,6 +1411,16 @@
           "command": "redcode.openAssetAsJson",
           "when": "view == redcode.assets && viewItem =~ /^assetFile/",
           "group": "2_open@2"
+        },
+        {
+          "command": "redcode.findCopies",
+          "when": "view == redcode.assets && viewItem == assetFile.mesh",
+          "group": "2_open@3"
+        },
+        {
+          "command": "redcode.findCopies",
+          "when": "view == redcode.project && viewItem =~ /^projectFile\\.model\\.mesh\\.export$/",
+          "group": "2_open@3"
         },
         {
           "command": "redcode.copyAssetPath",

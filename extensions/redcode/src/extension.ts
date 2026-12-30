@@ -11,6 +11,7 @@ import { ItemIndex } from "./itemSearch";
 import { newFile } from "./newFileCommand";
 import { sectorCopies, type SectorCopies } from "./sectorCopiesCommand";
 import { worldIndexCommand } from "./worldIndexCommand";
+import { findCopiesCommand, type CopiesAsk } from "./worldCopies";
 import { madeClipOf } from "./library";
 import { addClipToLibrary, addToLibrary, libraryChanged, libraryRoot } from "./libraryCommand";
 import { registerLibraryView, type LibraryTree } from "./libraryView";
@@ -34,7 +35,7 @@ import {
 import { registerSectorGame } from "./sectorGame";
 import { connectAssistant, refreshAssistantServer, registerWithEditor } from "./connectAssistant";
 import { type AnimationState, Cr2wEditorProvider, Cr2wPropertiesView, Cr2wViewType, cr2wViewTypeFor, opensInCr2wEditor } from "./cr2wEditor";
-import { GameFileSystem, gameUri } from "./gameFs";
+import { GameFileSystem, gamePathOfUri, gameUri } from "./gameFs";
 import { compareJson, formatDifference, type JsonComparison } from "./jsonDiff";
 import { askRedmod } from "./redmodAsk";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
@@ -294,6 +295,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.newProject", () => newProject()),
     vscode.commands.registerCommand("redcode.buildWorldIndex", () => withBridge((b) => worldIndexCommand(b, false, log))),
     vscode.commands.registerCommand("redcode.rebuildWorldIndex", () => withBridge((b) => worldIndexCommand(b, true, log))),
+    vscode.commands.registerCommand("redcode.findCopies", (what?: CopiesAsk | AssetNode | ProjectNode) => withBridge((b) => findEveryCopy(b, what))),
     vscode.commands.registerCommand("redcode.closeProject", () => closeProject()),
     vscode.commands.registerCommand("redcode.pack", () => packCommand()),
     vscode.commands.registerCommand("redcode.install", () => shipCommand(() => installCommand())),
@@ -1250,6 +1252,37 @@ async function openSectorInEditor(target: string, options?: { select?: number | 
   if (Array.isArray(select) && !select.length) throw new Error("openSector's select takes at least one node data entry");
   if (select !== undefined) cr2wEditor.showSectorEntry(uri, select);
   await openTab(uri, cr2wViewTypeFor(uri.path));
+}
+
+/** Find Every Copy: of a mesh a page or a view names, else of the mesh in the active tab, else of one typed in. */
+async function findEveryCopy(b: BridgeClient, what?: CopiesAsk | AssetNode | ProjectNode): Promise<void> {
+  const inProject = (file: string) => (project ? gamePathOf(project, file) : undefined);
+  let ask: CopiesAsk | undefined;
+  if (what && "mesh" in what && typeof what.mesh === "string") ask = what;
+  else if (what && "kind" in what && what.kind === "file") {
+    const mesh = typeof what.file === "string" ? inProject(what.file) : what.file.name;
+    if (mesh) ask = { mesh };
+  } else {
+    const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+    const uri = input instanceof vscode.TabInputCustom || input instanceof vscode.TabInputText ? input.uri : undefined;
+    const mesh = uri && /\.mesh$/i.test(uri.path) ? (gamePathOfUri(uri) ?? inProject(uri.fsPath)) : undefined;
+    const typed = mesh ?? (await vscode.window.showInputBox({ title: "Find Every Copy", prompt: "The mesh's game path: every sector that places it is listed", placeHolder: "base\\environment\\…\\name.mesh", validateInput: (v) => (/^\s*[^\s].*\.mesh\s*$/i.test(v) ? undefined : "A game path that ends in .mesh") }));
+    if (typed) ask = { mesh: typed.trim().replace(/\//g, "\\") };
+    else return;
+  }
+  if (!ask || !/\.mesh$/i.test(ask.mesh)) {
+    void vscode.window.showWarningMessage("Find Every Copy takes a .mesh, of the game or in the project's Archive folder.");
+    return;
+  }
+  await findCopiesCommand(b, ask, {
+    log,
+    archiveRoot: () => (project ? path.join(project.dir, ProjectFolders.archive) : undefined),
+    openSector: async (target, select) => {
+      const uri = path.isAbsolute(target) ? vscode.Uri.file(target) : gameUri(target);
+      cr2wEditor.showSectorEntry(uri, select);
+      await openTab(uri, cr2wViewTypeFor(uri.path));
+    },
+  });
 }
 
 /** REDcodeApi.openMesh (REDcode issue #38): a .mesh in the 3D view, on an appearance when given. */

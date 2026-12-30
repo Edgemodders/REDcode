@@ -414,7 +414,7 @@ interface Request {
   materials?: string[];
   /** columns: the localization table's column widths in pixels, by column name. */
   widths?: Record<string, number>;
-  /** sectorMeshInfo, sectorRender, sectorAction: a mesh the sector view draws, by game path. */
+  /** sectorMeshInfo, sectorRender, sectorAction, findCopies: a mesh the sector view draws, by game path. */
   mesh?: string;
   /** sectorAction: openInEdgemat, openMesh, addMesh, addMeshes or copy. */
   action?: string;
@@ -557,7 +557,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   /** A set to play once the editor page of the document is ready, by URI. */
   private readonly pendingSets = new Set<string>();
   /** A sector's node data entry to select once the editor page is ready, by URI (REDcodeApi.openSector). */
-  private readonly pendingSectorEntries = new Map<string, number | number[] | string>();
+  private readonly pendingSectorEntries = new Map<string, number | (number | string)[] | string>();
   /** A mesh's appearance to show once the editor page is ready, by URI (REDcodeApi.openMesh, REDcode issue #38). */
   private readonly pendingAppearances = new Map<string, string>();
   /** A sector script's line to show under the view once the editor page is ready, by URI (a run applied to a project's copy). */
@@ -774,7 +774,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * Opens a .streamingsector's 3D view at a node data entry: the open pages of the document go to it, or the
    * editor page does when it opens. For REDcodeApi.openSector.
    */
-  showSectorEntry(uri: vscode.Uri, entry: number | number[] | string): void {
+  showSectorEntry(uri: vscode.Uri, entry: number | (number | string)[] | string): void {
     const key = uri.toString();
     const document = this.documents.get(key);
     const pages = document ? [...(this.pages.get(document) ?? [])] : [];
@@ -1846,6 +1846,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             await openTab(uri, cr2wViewTypeFor(m.sector));
             return reply(m.id, null);
           }
+          case "findCopies":
+            // Every sector that places a mesh (docs/design/sector-overlaps.md, W3): the command shows its list.
+            if (!m.mesh) throw new Error("No mesh");
+            void vscode.commands.executeCommand("redcode.findCopies", {
+              mesh: m.mesh,
+              ...(m.sector && Number.isInteger(m.entry) ? { from: { sector: m.sector, entry: m.entry, ...(Number.isInteger(m.copy) ? { copy: m.copy } : {}) } } : {}),
+            });
+            return reply(m.id, null);
           case "sectorFile": {
             // A file a thing uses, from the Links row: the project's copy when it has one, else the game's.
             if (!m.path) throw new Error("No file");

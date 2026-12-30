@@ -121,7 +121,8 @@ export function worldIndexPlace(gameDir: string, root = worldIndexRoot()): World
 // ---- the file ----
 
 // A sector's things are written in one go, so their ids are one run: sectors.first and last stand in for an index on
-// things.sector (100 MB on game 2.5). An index on things.resource, for Find Every Copy (W3), is made when first needed.
+// things.sector (100 MB on game 2.5). An index on things.resource, for Find Every Copy (W3), is made when first needed
+// (prepareCopies): 9 seconds and 78 MB on game 2.5.
 const Schema = `
 create table if not exists meta(key text primary key, value text);
 create table if not exists sectors(
@@ -558,14 +559,69 @@ export interface FindThingsOptions {
   limit?: number;
 }
 
+/** Where a file (a mesh, an entity, a decal's material) stands in one sector's node data entry. */
+export interface Copy {
+  sector: string;
+  entry: number;
+  class: string;
+  role: ThingRole;
+  /** An instanced mesh's group: places holds each copy's, in order, and a copy's id is `<sector>#<entry>.<number>`. */
+  group?: boolean;
+  /** Where it stands, in the game's axes (Z up), to the centimetre: one place, or one per copy of a group. */
+  places: number[][];
+}
+
 /** An open index, for queries. Close it when done. */
 export interface WorldIndex {
   status: WorldIndexStatus;
+  /** A sector's path, kind and level as the index holds them, and whether it was read; undefined for one it does not know. */
+  sectorOf(sector: string): { path: string; kind: string; level: number; read: boolean } | undefined;
+  /** Every thing that places a file, by its game path. Slow (a scan of every thing) until prepareCopies has run once. */
+  copiesOf(resource: string): Copy[];
   /** The things whose boxes (or positions) meet a box. */
   findThings(o: FindThingsOptions): IndexedThing[];
   /** How many of a sector's things have a box taken as wrong (left out of matching), for Copy Diagnostics. */
   leftOutIn(sector: string): number;
   close(): void;
+}
+
+const CopiesIndex = "things_resource";
+
+/** Whether the file has the lookup copiesOf uses. */
+function hasCopiesIndex(file: string): boolean {
+  const db = openFile(file, true);
+  try {
+    return !!db.prepare("select 1 as n from sqlite_master where type = 'index' and name = ?").get(CopiesIndex);
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Makes the lookup by file the first time something asks for a file's copies (9 seconds on game 2.5), in a thread of
+ * its own so the caller stays usable. onStart is called when there is something to make. False when it could not be
+ * made now (a build is writing, or the file cannot be written): copiesOf works without it, about a second a call.
+ */
+export async function prepareCopies(status: WorldIndexStatus, onStart?: () => void): Promise<boolean> {
+  if (!fs.existsSync(status.file)) return false;
+  if (hasCopiesIndex(status.file)) return true;
+  if (status.building) return false;
+  onStart?.();
+  const { Worker } = await import("node:worker_threads");
+  const code = `const { workerData } = require("node:worker_threads");
+    const { DatabaseSync } = require("node:sqlite");
+    const db = new DatabaseSync(workerData.file);
+    try {
+      db.exec("pragma busy_timeout = 5000");
+      db.exec("create index if not exists ${CopiesIndex} on things(resource) where resource is not null");
+      db.exec("pragma wal_checkpoint(truncate)");
+    } finally { db.close(); }`;
+  return new Promise((resolve) => {
+    const w = new Worker(code, { eval: true, workerData: { file: status.file } });
+    let failed = false;
+    w.on("error", () => (failed = true));
+    w.on("exit", (exit) => resolve(!failed && exit === 0));
+  });
 }
 
 /** Opens this game's index to read (undefined when there is none). Check status.state: a partial or stale index answers only what it holds. */
@@ -577,13 +633,44 @@ export function openWorldIndex(gameDir: string, root = worldIndexRoot(), known?:
   const names = new Map<number, string>();
   for (const r of db.prepare("select id, name from names").all()) names.set(Number(r.id), String(r.name));
   const sectors = new Map<number, string>();
-  for (const r of db.prepare("select id, path from sectors").all()) sectors.set(Number(r.id), String(r.path));
+  const sectorInfo = new Map<string, { path: string; kind: string; level: number; read: boolean }>();
+  for (const r of db.prepare("select id, path, kind, level, state from sectors").all()) {
+    const at = String(r.path);
+    sectors.set(Number(r.id), at);
+    sectorInfo.set(at.toLowerCase(), { path: at, kind: String(r.kind), level: Number(r.level), read: Number(r.state) === SectorState.read });
+  }
   const query = db.prepare(
     "select t.sector, t.entry, t.class, t.resource, t.role, t.flags, b.minx, b.maxx, b.miny, b.maxy, b.minz, b.maxz from boxes b join things t on t.id = b.id " +
       "where b.minx <= ? and b.maxx >= ? and b.miny <= ? and b.maxy >= ? and b.minz <= ? and b.maxz >= ? limit ?",
   );
   return {
     status,
+    sectorOf: (sector) => sectorInfo.get(sector.toLowerCase()),
+    copiesOf(resource) {
+      const path = resource.replace(/\//g, "\\");
+      const ids = db.prepare("select id from names where lower(name) = lower(?)").all(path);
+      const out: Copy[] = [];
+      const find = db.prepare("select sector, entry, class, role, x, y, z, copies from things where resource = ?");
+      for (const { id } of ids)
+        for (const r of find.all(id)) {
+          const blob = r.copies as Uint8Array | null;
+          let places: number[][];
+          if (blob?.byteLength) {
+            // The blob's own bytes can start anywhere in SQLite's buffer: read them through a view.
+            const v = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);
+            places = Array.from({ length: Math.floor(blob.byteLength / 12) }, (_, i) => [0, 4, 8].map((k) => v.getInt32(i * 12 + k, true) / 100));
+          } else places = r.x === null || r.x === undefined ? [] : [[Number(r.x) / 100, Number(r.y) / 100, Number(r.z) / 100]];
+          out.push({
+            sector: sectors.get(Number(r.sector)) ?? "",
+            entry: Number(r.entry),
+            class: names.get(Number(r.class)) ?? "",
+            role: RoleOfCode[Number(r.role)] ?? "unknown",
+            ...(blob?.byteLength ? { group: true } : {}),
+            places,
+          });
+        }
+      return out;
+    },
     findThings(o) {
       const m = Math.max(0, o.margin ?? 0);
       const roles = o.roles?.length ? new Set(o.roles) : undefined;

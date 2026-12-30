@@ -128,7 +128,7 @@ const ReadOnly = new Set([
   "cr2w_open", "cr2w_get_node", "cr2w_get_nodes", "cr2w_search", "cr2w_documents", "cr2w_describe_type", "cr2w_create_instance", "cr2w_read",
   "hash_fnv1a64", "hash_resolve", "tweakdb_types", "tweakdb_records", "tweakdb_record", "tweakdb_flat", "tweakdb_search", "tweakdb_names",
   "mesh_items", "loc_languages", "loc_search", "loc_get", "sound_events", "lipsync_lines", "lipsync_line",
-  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "sector_find", "sector_entries", "world_index_status", "world_things", "sector_overlaps", "script_list", "script_read", "request_get",
+  "anim_made_clips", "anim_edit_info", "sector_nodes", "sector_node", "sector_find", "sector_entries", "world_index_status", "world_things", "world_copies", "sector_overlaps", "script_list", "script_read", "request_get",
 ]);
 /** They change the running game, not files: always asked (with #44's _meta for Claude Code). */
 const Destructive = new Set(["game_start", "game_stop"]);
@@ -1191,6 +1191,45 @@ tool("world_things", `The game's placed things whose box (or, for an entity, dec
       shown: Math.min(limit, things.length),
       sectors: [...sectors.entries()].map(([sector, n]) => ({ sector, things: n })),
       things: things.slice(0, limit),
+    };
+  } finally {
+    index.close();
+  }
+});
+
+tool("world_copies", `Every place a mesh (or another file sectors place: an .ent, a decal's .mi, a particle) stands in the whole game, from the world index: the sectors, each with its copies, its node data entries and their places. Nearest first with point or from, else most copies first. The project's own sectors stand in place of the game's. A mesh inside an entity (a door, a character) is not a sector's and is not listed. ${GamePlaces} ${IndexFacts} A partial or stale index answers only what it holds, and says so.`, {
+  resource: z.string().describe("The file's game path, such as base\\environment\\...\\name.mesh."),
+  point: z.array(z.number()).length(3).optional().describe("A world place [x, y, z]: nearest first from it."),
+  from: z.object({ sector: z.string(), entry: z.number(), copy: z.number().optional() }).optional().describe("Or one of its copies, by its sector and node data entry (and copy of an instanced mesh)."),
+  project: z.string().optional().describe("The WolvenKit project's folder; by default the one REDcode has open."),
+  limit: z.number().optional().describe("At most this many sectors (default 50)."),
+  places: z.number().optional().describe("At most this many places for each sector (default 20)."),
+}, async (a, b) => {
+  const gameDir = await gameDirOf(b);
+  const status = world.worldIndexStatus(gameDir);
+  await world.prepareCopies(status);
+  const index = world.openWorldIndex(gameDir, undefined, status);
+  if (!index) throw new Error("This game has no world index yet: run REDcode's Build World Index.");
+  try {
+    const dir = a.project ?? currentProjectDir();
+    const root = dir ? path.join(dir, "source", "archive") : undefined;
+    const own = root && fs.existsSync(root) ? (fs.readdirSync(root, { recursive: true }) as string[]).filter((f) => /\.streamingsector$/i.test(f)).map((f) => ({ path: f.split(/[\\/]/).join("\\").toLowerCase(), root })) : [];
+    const found = await world.findCopies(b, { resource: a.resource, index, own, ...(a.point ? { near: a.point } : {}), ...(a.from ? { from: a.from } : {}) });
+    const limit = a.limit ?? 50;
+    const most = a.places ?? 20;
+    return {
+      index: status.state,
+      ...(status.state !== "complete" ? { note: `The index is ${status.state}${status.staleBecause ? ` (${status.staleBecause})` : ""}: copies in sectors it has not read are missing.` } : {}),
+      resource: found.resource,
+      copies: found.count,
+      roles: found.roles,
+      sectorsWithIt: found.sectors.length,
+      shown: Math.min(limit, found.sectors.length),
+      ...(found.failed.length ? { projectSectorsNotRead: found.failed } : {}),
+      sectors: found.sectors.slice(0, limit).map((s) => {
+        const all = s.things.flatMap((t) => t.places.map((at, i) => ({ entry: t.entry, ...(t.group ? { copy: i } : {}), class: t.class, ...(t.role !== "detail" ? { role: t.role } : {}), at })));
+        return { sector: s.sector, ...(s.kind ? { kind: s.kind, level: s.level } : {}), ...(s.own ? { projects: true } : {}), copies: s.count, ...(s.distance !== undefined ? { metres: Math.round(s.distance * 10) / 10 } : {}), places: all.slice(0, most), ...(all.length > most ? { more: all.length - most } : {}) };
+      }),
     };
   } finally {
     index.close();

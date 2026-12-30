@@ -1169,3 +1169,7 @@ export async function entityGlb(bridge: Bridge, ent: string, appearance: string,
 // ---- the world index (sector-overlaps.md, W1) ----
 
 export * from "./worldIndex";
+
+// ---- every copy of a file across the world (sector-overlaps.md, W3) ----
+
+export * from "./copies";

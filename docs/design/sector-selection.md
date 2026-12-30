@@ -110,6 +110,7 @@ Asked in the Add to Project retest: a modder with sector meshes in the project c
 
 - **Project view:** a hover button on a `.mesh`, **Select in Sector View**, shown while a sector view is open. It selects every copy of that mesh in the open sector view and frames them.
 - **The selected list:** an **All Copies** hover button on each row, selecting every copy of that row's mesh.
+- **As built (2026-12-30):** **All Copies** adds to the selection instead, so it has nothing to ask. For a project's mesh, **Find Every Copy** in the Project view (`sector-overlaps.md`, W3) lists every sector that places it and opens one with its copies selected, which covers **Select in Sector View**.
 - **Either asks first** when it would replace a selection of more than one thing. With no copy of the mesh in the sector, it says so.
 
 ## The Properties tab (a modder's request, 2026-11-24)

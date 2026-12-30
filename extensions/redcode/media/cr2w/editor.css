@@ -26,6 +26,7 @@ button { background: transparent; color: var(--vscode-foreground); border: 1px s
 /* How a button answers (pointed at, pressed, on, off) is buttons.css, which every page loads after this one. */
 button.link { border-color: transparent; color: var(--cyan); padding: 0 5px; }
 button.link:hover { text-decoration: underline; }
+.leaf > button.link { white-space: nowrap; flex: none; }
 button.icon { padding: 0 6px; }
 button.more { margin: 8px 0; }
 #body { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--tree, minmax(220px, 34%)) 5px 1fr; }

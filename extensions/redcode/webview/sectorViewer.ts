@@ -30,6 +30,8 @@ const Icons = {
   only: "path M2.5 3h11l-4.25 5v5l-2.5 1.2V8Z",
   mesh: "path M8 1.8 13.5 4.9v6.2L8 14.2l-5.5-3.1V4.9Z|path M2.5 4.9 8 8l5.5-3.1M8 8v6.2",
   material: "circle 8 8 5.5|path M5.2 6.4a3.2 3.2 0 0 1 2.6-1.9",
+  // All Copies: one behind another behind another.
+  copies: "rect 2 2 7 7|path M11 4.5h.5v7h-7V11M13.5 7v6.5H7",
   // Show in Game: a screen with a play mark.
   game: "rect 1.5 3 13 9|path M6.5 5.5v4l3.5-2Z|path M5.5 14h5",
 };
@@ -150,6 +152,8 @@ export interface SectorSource {
   openAt?(sector: string, entry: number, copy?: number): Promise<unknown>;
   /** A file a thing uses, opened in REDcode. */
   openFile?(path: string): Promise<unknown>;
+  /** Find Every Copy: the host lists every sector of the game that places a mesh, nearest first from the thing it is asked on. */
+  findCopies?(mesh: string, sector?: string, entry?: number, copy?: number): Promise<unknown>;
   /** Stop: ends the running script. */
   stopScript?(): Promise<unknown>;
   /** The Overlaps tab: the host finds the sectors whose things reach in, and sends them as it finds them. A new search stops the last. */
@@ -211,7 +215,7 @@ export interface SectorView {
    * Selects a node data entry of this sector, or several, and frames them. Quiet: the pick is not sent back as
    * a selection, for a tree elsewhere that chose it and stays on its own deeper path (the tree in its own tab).
    */
-  selectEntry(entry: number | number[] | string, options?: { quiet?: boolean }): void;
+  selectEntry(entry: number | (number | string)[] | string, options?: { quiet?: boolean }): void;
   /** An undo or redo of the document: a script's "changed here" line no longer holds. */
   undone?(): void;
   /** The document changed (an undo, a redo, another page's edit): the Properties tab reads it again when shown. */
@@ -338,7 +342,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const openMesh = button("View in 3D", "Open this thing's mesh on its own in the 3D view, on the appearance it has here");
   const toEdgemat = button("Open in EDGEmat", "Put the mesh on EDGEmat's Desk at this node's appearance, to choose or make another material");
   const addMesh = button("Add Mesh to Project", "Copy the mesh into the project. A change to it shows everywhere the game uses this mesh, not only here");
-  const meshButtons = [openMesh, toEdgemat, addMesh];
+  const everyCopy = button("Find Every Copy", "List every sector of the game that places this mesh, nearest first, from the world index");
+  const meshButtons = [openMesh, toEdgemat, addMesh, ...(source.findCopies ? [everyCopy] : [])];
   for (const b of meshButtons) b.hidden = true;
   info.append(progress, hint, scriptLine, pickedLine, pickedMeta, toTree, toGame, ...meshButtons, realNote, linksRow);
 
@@ -1312,6 +1317,12 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       const keep = what ? selection.filter((x) => drawnAs.get(x)?.mesh.toLowerCase() === what.mesh.toLowerCase()) : [id];
       select(keep, id);
     });
+    if (what)
+      rowButton(Icons.copies, "All Copies: select everything drawn here with this mesh too", () => {
+        const mesh = what.mesh.toLowerCase();
+        // Added to what is selected, so nothing is lost; Only leaves this mesh alone.
+        select([...new Set([...selection, ...[...drawnAs].filter(([, d]) => d.mesh.toLowerCase() === mesh).map(([x]) => x)])], id);
+      });
     if (what && source.action) {
       rowButton(Icons.mesh, "View in 3D: its mesh on its own, on the appearance it has here", () => runAction("openMesh", what));
       rowButton(Icons.material, "Open in EDGEmat: the mesh on EDGEmat's Desk at this node's appearance", () => runAction("openInEdgemat", what));
@@ -1518,6 +1529,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   openMesh.addEventListener("click", () => act("openMesh"));
   toEdgemat.addEventListener("click", () => act("openInEdgemat"));
   addMesh.addEventListener("click", () => act("addMesh"));
+  everyCopy.addEventListener("click", () => {
+    const what = picked ? drawnAs.get(picked) : undefined;
+    const at = picked ? gameEntryOf(picked) : null;
+    if (what) source.findCopies?.(what.mesh, at?.sector, at?.entry, picked ? copyOf(picked) : undefined).catch((e) => source.say?.(e instanceof Error ? e.message : String(e)));
+  });
 
   // ---- By material: each mesh's material names, read once each while it is on ----
   const named = new Set<string>();
@@ -1705,7 +1721,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   });
 
   const pendingSelect = source.select;
-  const selectEntry = (entry: number | number[] | string, options?: { quiet?: boolean }) => {
+  const selectEntry = (entry: number | (number | string)[] | string, options?: { quiet?: boolean }) => {
     // An instanced mesh's node is drawn as its copies: its first copy stands for it, unless one is named.
     const ids = (Array.isArray(entry) ? entry : [entry]).map((n) => {
       const own = `${source.sector}#${n}`;

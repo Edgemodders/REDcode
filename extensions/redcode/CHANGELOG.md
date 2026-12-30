@@ -30,6 +30,8 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Change a made line's lips by hand** in the Lip Sync tab: press **Edit**, drag along a lane to mark a stretch, and make it stronger or weaker, earlier or later, or smoother; or drag one curve up or down. Each change is listed and can be taken off again, and the lips as they were made stay underneath ([#51](https://github.com/Edgemodders/REDcode/issues/51)).
 - A model another EDGE tool opened can move in REDcode's 3D view as it will in the game, once that tool offers it (EDGEfab's Add Motion): a part, or the whole model, spins, swings, bobs or slides. **Pause** above the view stops it where it is, such as to click a part, and **Play** goes on ([#68](https://github.com/Edgemodders/REDcode/issues/68)).
 - For tool makers: `pack` takes options, to pack any project, with other projects' files added into the same mod, into a folder of your own (https://github.com/Edgemodders/REDcode/issues/67).
+- **Find Every Copy**: where a mesh stands in the whole city. Pick a thing in the sector view, or a mesh in Game Assets, in your project or in a file's tree, and REDcode lists every sector that places it, nearest first, with the number of copies in each; a pick opens the sector with them selected. Your project's own sectors count as you have them now. It uses the world index, which REDcode offers to build once.
+- **All Copies** on a row of the sector view's list selects everything drawn there with the same mesh.
 
 **Changed**
 

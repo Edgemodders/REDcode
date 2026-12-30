@@ -607,6 +607,8 @@
         links: (sector, entry) => request("sectorLinks", { sector, entry }),
         openAt: (sector, entry, copy) => request("sectorOpenAt", { sector, entry, copy }),
         openFile: (path) => request("sectorFile", { path }),
+        // Every sector of the game that places the thing's mesh (docs/design/sector-overlaps.md, W3).
+        findCopies: (mesh, sector, entry, copy) => request("findCopies", { mesh, sector, entry, copy }),
         stopScript: () => request("sectorScriptStop"),
         // Sector layers (docs/design/sector-layers.md): find them, turn them on, open one.
         overlaps: (options) => request("sectorOverlaps", { options }),
@@ -1546,6 +1548,13 @@
     input.disabled = !!readOnly;
     wrap.appendChild(input);
     if (isWrapped && value.$storage === "uint64") wrap.appendChild(el("span", "dim", "hash"));
+    // A mesh's path: every sector of the game that places it (docs/design/sector-overlaps.md, W3).
+    if (isWrapped && typeof shown === "string" && /\.mesh$/i.test(shown)) {
+      const every = el("button", "link", "Every copy");
+      every.title = "Find Every Copy: the sectors of the game that place this mesh, from the world index";
+      every.addEventListener("click", () => request("findCopies", { mesh: shown }).catch((e) => status(e.message, "error")));
+      wrap.appendChild(every);
+    }
     // A LocKey (a string, or a LocalizationString's value): its text beside it, from the LocKeys index.
     const locKey = typeof shown === "string" ? shown : shown && typeof shown === "object" && typeof shown.value === "string" ? shown.value : "";
     if (/^LocKey#[\w\-.]+$/.test(locKey)) {

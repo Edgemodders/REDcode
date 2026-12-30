@@ -6,6 +6,7 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 **New**
 
+- `world_copies`: every place a mesh, or another file sectors place, stands in the whole game, from the world index, by sector and nearest first from a place or a thing. The project's own sectors stand in place of the game's.
 - `lipsync_write` lists a line's `.wem` in the project's voice-over map once it is there, and its answer says at which game path EDGEwave's `voice_take_wem` should make it.
 - `lipsync_write` takes `lips: "voice"`: the lips made from the take's sound, brows included, with NVIDIA's Audio2Face on this PC. It is set up once in REDcode's Lip Sync tab; the tool itself never downloads anything, and stops it after the call.
 - `lipsync_write` takes `edits`: changes over the lips, such as one word stronger or later, the same as **Edit** in REDcode's Lip Sync tab. Written again without them, the same take on the same lips keeps the line's own.
