@@ -1173,3 +1173,6 @@ export * from "./worldIndex";
 // ---- every copy of a file across the world (sector-overlaps.md, W3) ----
 
 export * from "./copies";
+
+// A tool's overlays: their items, checked, in the game's axes (overlayItems.ts).
+export * from "./overlayItems";

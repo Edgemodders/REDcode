@@ -238,6 +238,83 @@ if (typeof api.setModelMotions === "function") {
 - **A part on a skeleton** (a skinned mesh) is held by its bones, so its own motion does not show; `whole` does.
 - **A bad motion** rejects the call with which field is wrong (`setModelMotions: fan_blades[0].axis has no direction`), and what was playing plays on.
 
+## Your things in the sector view
+
+A tool can draw its own things over a sector in REDcode's 3D sector view, hear what the modder picks there, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stage P1). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
+
+```js
+// An older REDcode has none of this: check first.
+if (api.sectorView) {
+  const tool = api.sectorView.register({ name: "EDGEquest" });
+  context.subscriptions.push(tool);
+  tool.onDidPick(({ view, thing }) => {
+    if (thing?.kind === "item" && thing.tool === "edgemodders.edgequest") openPlace(thing.item);
+    if (thing?.kind === "node") useNode(thing.sector, thing.entry);
+  });
+
+  // The game's sector, or a project's copy: what openSector takes.
+  const view = await tool.open("base\\worlds\\03_night_city\\_compiled\\default\\exterior_-22_7_0_0.streamingsector");
+  view.setOverlay("places", {
+    title: "Places",
+    colour: "#ffcc33",
+    items: [
+      { kind: "point", id: "meet", label: "Meet the fixer", position: { x: -1346, y: 452, z: 8.96 }, yaw: 90 },
+      { kind: "volume", id: "area", label: "Talk area", height: 2.5, outline: [{ x: -1343, y: 450, z: 8.96 }, { x: -1343, y: 456, z: 8.96 }, { x: -1349, y: 450, z: 8.96 }] },
+    ],
+  });
+  await view.show({ overlay: "places" });
+}
+```
+
+**Everything is in the game's world axes**, in metres, Z up. A yaw is in degrees: 0 looks along +Y, and it grows counterclockwise seen from above. A pitch is positive upwards.
+
+| On the tool | What it does |
+|---|---|
+| `views` | The sector views open now |
+| `onDidOpenView`, `onDidCloseView` | A sector's 3D view came up, or its tab closed. Draw in `onDidOpenView` to have your things in every sector the modder opens |
+| `onDidPick` | `{ view, thing }`: what the modder picked, a thing of the sector's or any tool's item, or `null` when nothing is picked now. A click on the thing already picked counts again. Your own `show` with `select` is not told back |
+| `onDidToggleOverlay` | `{ view, overlay, visible }`: the modder's checkbox on one of your overlays |
+| `open(path, { select })` | Opens a sector, or brings its tab forward, and answers its view. `select` is as in `openSector` |
+| `dispose()` | Takes your overlays out of every view. One registration for each extension at a time |
+
+| On a view | What it does |
+|---|---|
+| `sector`, `uri`, `open` | The sector's game path, the tab's document, and whether the tab is still open. After it closes, every call throws |
+| `setOverlay(id, overlay)` | Draws an overlay, or draws it anew. An overlay the modder hid stays hidden unless you give `visible: true` |
+| `changeOverlay(id, change)` | `{ set, remove, title, colour, visible, unsaved }`: items added or replaced by their ids, and ids taken out, without sending the rest |
+| `clearOverlay(id?)` | Takes one away, or all of yours |
+| `camera()` | `{ position, yaw, pitch, fov }`, such as to make a shot from what the modder sees |
+| `show(target)` | Moves the camera; answers `false` when the target is not there |
+
+`show` takes one of:
+
+| Target | Goes to |
+|---|---|
+| `{ overlay, item?, select? }` | All of your overlay, or one item; `select` picks the item too. A hidden overlay is shown |
+| `{ position, radius? }` | A place, with that many metres round it in view (5 when not given) |
+| `{ nodeRef, select? }` | The opened sector's node with that NodeRef: the whole of it (`$/03_night_city/#c_city_center/...`), or from a `#` on, as quests name nodes (`#my_door`) |
+| `{ camera: { position, yaw, pitch? } }` | Looks from there. The view keeps its own field of view |
+
+An overlay is `{ title, items, colour?, visible?, unsaved? }`. `unsaved` puts a dot on its row, for changes you hold that are not saved; the tab's own mark stays the sector's. An item has an `id`, unique in its overlay, a `label` and a `colour` (`"#rrggbb"`), and one of these kinds:
+
+| `kind` | Fields | Drawn as |
+|---|---|---|
+| `point` | `position`, `yaw`, `shape` (`"pin"` or `"ring"`) | A pin at one size from any distance, or a ring on the floor; with a yaw, an arrow |
+| `box` | `position` (its middle), `size`, `yaw` or `rotation` (`{ i, j, k, r }`) | A see-through box |
+| `volume` | `outline` (3 to 256 floor corners), `height` | An area with walls |
+| `frustum` | `position`, `yaw`, `pitch`, `roll`, `fov` (top to bottom), `aspect` (16 by 9), `length` (3 m) | What a camera sees, with a small roof on its top side |
+
+A picked thing is one of these:
+
+- `{ kind: "node", sector, entry, copy?, mesh?, appearance?, class? }`: `sector` can be a layer's or a coarser sector's, and `copy` is which copy of an instanced mesh.
+- `{ kind: "item", tool, overlay, item }`: `tool` is the extension id of the tool that drew it, so check it is yours.
+
+- **The modder's side:** a **Tools** tab beside Selections lists each tool's overlays with a checkbox, a count and a button that flies to it. The tab is there only while a tool draws something. A picked item is in the Selections list like the rest.
+- **Clicks:** a pin, a label or a line comes before the sector's things; the see-through faces come after them, so an area never blocks what stands in it. Box selection, Select All and scripts leave tools' items out.
+- **Kept:** your overlays stay when the view is made again, after a save, a revert or a page reload. They go when the tab closes; a window reload starts your extension anew, and `onDidOpenView` fires for each sector shown again.
+- **Limits:** 20,000 items in an overlay, 64 overlays for a tool in a view. A bad item rejects the whole call with which field is wrong, and what was drawn stays.
+- **Undo:** the view's undo is the sector's. Yours is your own.
+
 ## After a window reload
 
 VS Code brings `openModel`'s tabs back when its window reloads or starts again ([REDcode issue #66](https://github.com/Edgemodders/REDcode/issues/66)): in their places, with their title, camera, level of detail, hidden parts and side tab. A tab in the background comes back only when the modder first shows it. Your part actions, section, set materials and motions are not kept, so give them again (a motion the modder paused stays paused):

@@ -9,9 +9,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createStage, type LightSettings, type Stage } from "./stage";
 import { createVolume, type Volume } from "./volume";
+import { createOverlays } from "./overlays";
+import { anglesOf, lookAlong, gamePoint, toView, type GamePoint, type Overlay, type OverlayChange, type OverlayItem } from "./overlayItems";
 
 export type { LightSettings } from "./stage";
 export type { Volume } from "./volume";
+export * from "./overlayItems";
+export { overlayColour } from "./overlays";
 
 /** As the host half sends them. */
 export interface PagePlacement {
@@ -45,6 +49,15 @@ export interface Pose {
   target: number[];
 }
 
+/** The camera in the game's axes: where it stands, and how it looks (yaw 0 is +Y, counterclockwise; pitch up is positive). */
+export interface GameCamera {
+  position: GamePoint;
+  yaw: number;
+  pitch: number;
+  /** Degrees from the top to the bottom of the view. */
+  fov: number;
+}
+
 export interface WorldViewOptions {
   /** Each mesh in its own colour, or each material name in its own. */
   colourBy?: "mesh" | "material";
@@ -70,6 +83,23 @@ export interface WorldView {
   unloadSector(path: string): void;
   addObject(id: string, object: THREE.Object3D): void;
   removeObject(id: string): void;
+  /**
+   * Draws a tool's overlay (overlayItems.ts: points, boxes, volumes, frustums, in the game's axes), or draws it anew.
+   * Its items are picked, highlighted and framed by overlayItemId(overlay, item); boxes on the screen and in the
+   * world, frame() and setHidden leave them alone.
+   */
+  setOverlay(id: string, overlay: Overlay): void;
+  changeOverlay(id: string, change: OverlayChange): void;
+  removeOverlay(id: string): void;
+  /** An overlay's item, by the id a pick gives. */
+  overlayItem(id: string): OverlayItem | undefined;
+  /** Flies to all of an overlay; false when it holds nothing. */
+  flyToOverlay(id: string): boolean;
+  /** Flies to a place in the game's axes, to see this many metres round it (5 when not given). */
+  flyToPlace(position: GamePoint, radius?: number): void;
+  /** The camera in the game's axes, to read and to set (fov is the view's own). */
+  gameCamera(): GameCamera;
+  setGameCamera(camera: { position: GamePoint; yaw: number; pitch?: number }): void;
   /**
    * Draws a placement with another .glb (a textured mesh, an entity) instead of the plain mesh. prepare, when
    * given, sees the loaded scene before it is drawn, such as to set its materials.
@@ -261,6 +291,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     return !(p.hide?.near !== undefined && d < p.hide.near) && !(p.hide?.far !== undefined && d > p.hide.far);
   };
 
+  const overlays = createOverlays({ canvas, scene, camera });
+
   /** Rebuilds a mesh's instanced draws for the placements that show now. */
   const redraw = (record: MeshRecord) => {
     for (const d of record.drawn) {
@@ -357,7 +389,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     const m = markers.get(id);
     if (m) return m.box.clone();
     const o = objects.get(id) ?? replaced.get(id);
-    return o ? new THREE.Box3().setFromObject(o) : undefined;
+    return o ? new THREE.Box3().setFromObject(o) : overlays.boxOf(id);
   };
 
   // ---- culling as the camera moves ----
@@ -380,7 +412,9 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     return { origin: raycaster.ray.origin.clone(), direction: raycaster.ray.direction.clone() };
   };
   const hit = new THREE.Vector3();
-  const pick = (x: number, y: number): Picked | null => {
+  /** An overlay's pin, label or line under the cursor first, then the world, then an overlay's face. */
+  const pick = (x: number, y: number): Picked | null => overlays.pickNear(x, y) ?? pickWorld(x, y) ?? (rayFrom(x, y), overlays.pickFace(raycaster.ray));
+  const pickWorld = (x: number, y: number): Picked | null => {
     rayFrom(x, y);
     const ray = raycaster.ray;
     let best: Picked | null = null;
@@ -554,7 +588,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     camera,
     accent,
     rayFrom,
-    pointAt: (x, y) => pick(x, y)?.point ?? null,
+    pointAt: (x, y) => pickWorld(x, y)?.point ?? null,
     target: () => controls.target.clone(),
   });
 
@@ -677,6 +711,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     }
     stage.update(camera);
     renderer.render(scene, camera);
+    overlays.draw();
     requestAnimationFrame(tick);
   };
   tick();
@@ -695,6 +730,9 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       for (const o of objects.values()) box.union(new THREE.Box3().setFromObject(o));
       if (box.isEmpty()) for (const m of markers.values()) box.union(m.box);
     }
+    return framingBox(box, from);
+  };
+  const framingBox = (box: THREE.Box3, from?: "top" | "start"): Pose | null => {
     if (box.isEmpty()) return null;
     const c = box.getCenter(new THREE.Vector3());
     const radius = Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 1);
@@ -717,8 +755,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     culledAt.set(Infinity, 0, 0);
     cull();
   };
-  const flyTo = (ids?: string[], from?: "top" | "start") => {
-    const to = framing(ids, from);
+  const flyTo = (ids?: string[], from?: "top" | "start") => glideTo(framing(ids, from));
+  const glideTo = (to: Pose | null) => {
     if (!to) return;
     glide = { from: { position: camera.position.toArray(), target: controls.target.toArray() }, to, t: 0 };
   };
@@ -818,6 +856,37 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       if (o) world.remove(o);
       objects.delete(id);
     },
+    setOverlay: (id, overlay) => overlays.set(id, overlay),
+    changeOverlay: (id, change) => overlays.change(id, change),
+    removeOverlay: (id) => overlays.remove(id),
+    overlayItem: (id) => overlays.item(id),
+    flyToOverlay(id) {
+      const box = overlays.boxOfAll(id);
+      if (box) glideTo(framingBox(box));
+      return !!box;
+    },
+    flyToPlace(position, radius = 5) {
+      const c = new THREE.Vector3(...toView(position));
+      const r = Math.max(0.5, radius) / Math.sqrt(3);
+      glideTo(framingBox(new THREE.Box3(c.clone().subScalar(r), c.clone().addScalar(r))));
+    },
+    gameCamera() {
+      const d = camera.getWorldDirection(new THREE.Vector3());
+      return { position: gamePoint(camera.position.toArray()), ...anglesOf(gamePoint(d.toArray())), fov: camera.fov };
+    },
+    setGameCamera(to) {
+      glide = null;
+      // It orbits what is ahead of it, as far off as what it orbited before. Straight up or down has no side to
+      // turn round: a hair off it.
+      const far = Math.min(Math.max(camera.position.distanceTo(controls.target), 1), 20);
+      const pitch = Math.min(89.9, Math.max(-89.9, to.pitch ?? 0));
+      const d = new THREE.Vector3(...toView(lookAlong(to.yaw, pitch)));
+      camera.position.set(...toView(to.position));
+      // A shot can stand close to what it films: the near edge of a framed sector would cut it away.
+      camera.near = Math.min(camera.near, 0.1);
+      camera.updateProjectionMatrix();
+      worldCamera.setPose({ position: camera.position.toArray(), target: camera.position.clone().addScaledVector(d, far).toArray() });
+    },
     async replaceMesh(id, glb, prepare) {
       const gltf = await loader.parseAsync(glb, "");
       if (prepare) await prepare(gltf.scene);
@@ -876,6 +945,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     highlight(ids, now) {
       highlighted = new Set(ids);
       current = now && highlighted.has(now) && highlighted.size > 1 ? now : null;
+      overlays.highlight(highlighted, highlightColour);
       redrawAll();
     },
     idsInRect(x0, y0, x1, y1, o) {
@@ -1020,6 +1090,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       canvas.removeEventListener("pointerup", onBoxUp, { capture: true });
       boxing?.el.remove();
       volume.dispose();
+      overlays.dispose();
       for (const r of records.values()) {
         for (const d of r.drawn) d.dispose();
         for (const p of r.parts) p.geometry.dispose();

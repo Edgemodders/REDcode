@@ -31,6 +31,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - A model another EDGE tool opened can move in REDcode's 3D view as it will in the game, once that tool offers it (EDGEfab's Add Motion): a part, or the whole model, spins, swings, bobs or slides. **Pause** above the view stops it where it is, such as to click a part, and **Play** goes on ([#68](https://github.com/Edgemodders/REDcode/issues/68)).
 - For tool makers: `pack` takes options, to pack any project, with other projects' files added into the same mod, into a folder of your own (https://github.com/Edgemodders/REDcode/issues/67).
 - **Find Every Copy**: where a mesh stands in the whole city. Pick a thing in the sector view, or a mesh in Game Assets, in your project or in a file's tree, and REDcode lists every sector that places it, nearest first, with the number of copies in each; a pick opens the sector with them selected. Your project's own sectors count as you have them now. It uses the world index, which REDcode offers to build once.
+- **Other tools in the sector view**: a tool that supports it draws its own things over a sector you open in 3D, such as a quest's places and areas or a scene's marks and camera shots. A **Tools** tab lists them to show, hide and fly to, and a click on one tells the tool. Nothing of it is written to the sector. For tool makers: `sectorView` in the API ([#35](https://github.com/Edgemodders/REDcode/issues/35)).
 - **All Copies** on a row of the sector view's list selects everything drawn there with the same mesh.
 
 **Changed**

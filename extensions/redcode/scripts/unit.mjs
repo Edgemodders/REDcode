@@ -4033,5 +4033,172 @@ await check("packing several projects into one mod: the last wins, nothing is wr
   assert.deepEqual([own.shared, own.sharedSounds], [[], []]);
 });
 
+{
+  const st = require("../dist/sectorTools.js");
+  const near = (a, b, eps = 1e-6) => assert.ok(["x", "y", "z"].every((k) => Math.abs(a[k] - b[k]) < eps), `${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+
+  await check("sector view tools (#35): yaw, pitch and the axes agree with the game's, both ways", () => {
+    near(wv.lookAlong(0), { x: 0, y: 1, z: 0 });
+    near(wv.lookAlong(90), { x: -1, y: 0, z: 0 });
+    near(wv.lookAlong(0, 90), { x: 0, y: 0, z: 1 });
+    for (const [yaw, pitch] of [[0, 0], [35, -20], [-120, 60], [179, 5]]) {
+      const a = wv.anglesOf(wv.lookAlong(yaw, pitch));
+      assert.ok(closeTo(a.yaw, yaw) && closeTo(a.pitch, pitch), JSON.stringify(a));
+    }
+    assert.deepEqual(wv.toView({ x: 1, y: 2, z: 3 }), wv.toGltf([1, 2, 3]));
+    assert.deepEqual(wv.gamePoint(wv.toView({ x: 1, y: 2, z: 3 })), { x: 1, y: 2, z: 3 });
+  });
+
+  await check("sector view tools (#35): a box turns with its yaw, a frustum opens as its field of view says, an area is filled", () => {
+    const span = (lines, i) => {
+      const v = lines.filter((_, n) => n % 3 === i);
+      return Math.max(...v) - Math.min(...v);
+    };
+    // In the view's axes: X the game's X, Y its Z, Z its Y turned round.
+    const box = (yaw) => wv.shapeOf({ kind: "box", id: "b", position: { x: 10, y: 20, z: 5 }, size: { x: 4, y: 2, z: 1 }, yaw }).lines;
+    assert.deepEqual([0, 1, 2].map((i) => Math.round(span(box(0), i) * 1000) / 1000), [4, 1, 2]);
+    assert.deepEqual([0, 1, 2].map((i) => Math.round(span(box(90), i) * 1000) / 1000), [2, 1, 4]);
+    // Looking along +Y with 90 degrees top to bottom: at 3 m it is 6 m high (and a roof over that) and 12 m wide at 2 to 1.
+    const f = wv.shapeOf({ kind: "frustum", id: "f", position: { x: 0, y: 0, z: 0 }, yaw: 0, fov: 90, aspect: 2, length: 3 }).lines;
+    assert.ok(closeTo(span(f, 0), 12) && closeTo(Math.min(...f.filter((_, n) => n % 3 === 1)), -3) && closeTo(Math.min(...f.filter((_, n) => n % 3 === 2)), -3));
+    // An L of 3 squares: its triangles cover 3, wound either way round.
+    const l = [[0, 0], [2, 0], [2, 1], [1, 1], [1, 2], [0, 2]].map(([x, y]) => ({ x, y, z: 0 }));
+    for (const o of [l, [...l].reverse()]) {
+      const area = wv.triangles(o).reduce((s, [a, b, c]) => s + Math.abs((o[b].x - o[a].x) * (o[c].y - o[a].y) - (o[c].x - o[a].x) * (o[b].y - o[a].y)) / 2, 0);
+      assert.ok(closeTo(area, 3), String(area));
+    }
+  });
+
+  await check("sector view tools (#35): items are checked, and their ids stay apart from the sector's things", () => {
+    const point = { kind: "point", id: "a", position: { x: 1, y: 2, z: 3 } };
+    assert.deepEqual(wv.checkItems([{ ...point, colour: "#FFAA00", other: 1 }]), [{ ...point, colour: "#ffaa00" }]);
+    assert.throws(() => wv.checkItems([point, point]), /two items have the id a/);
+    assert.throws(() => wv.checkItem({ ...point, position: { x: 1, y: NaN, z: 3 } }), /item\.position is a place/);
+    assert.throws(() => wv.checkItem({ kind: "mesh", id: "a" }), /item\.kind is/);
+    assert.throws(() => wv.checkItem({ kind: "volume", id: "v", outline: [point.position], height: 1 }), /outline is 3 to/);
+    const id = wv.overlayItemId("a.b/x#1", "base\\s.streamingsector#12");
+    assert.deepEqual(wv.overlayItemOf(id), { overlay: "a.b/x#1", item: "base\\s.streamingsector#12" });
+    assert.equal(wv.overlayItemOf("base\\s.streamingsector#12"), null);
+  });
+
+  await check("sector view tools (#35): a NodeRef is found whole, or from a # on, never by part of a name", () => {
+    const full = "$/03_night_city/#c_city_center/plaza/#rest_area_01/bench_002";
+    for (const w of [full, "#rest_area_01/bench_002", "#REST_AREA_01/Bench_002"]) assert.ok(st.sameNodeRef(full, w), w);
+    for (const w of ["", "#area_01/bench_002", "bench_002", "#rest_area_01"]) assert.ok(!st.sameNodeRef(full, w), w);
+    assert.ok(!st.sameNodeRef(null, "#a"));
+  });
+
+  const page = (tools, sector = "base\\a.streamingsector", nodes = {}) => {
+    const posts = [];
+    const p = tools.openView({ sector, uri: `redcode-game:/${sector}`, post: (m) => posts.push(m), findNode: async (r) => nodes[r] });
+    return { posts, page: p, take: () => posts.splice(0) };
+  };
+  const pin = (id, over = {}) => ({ kind: "point", id, position: { x: 0, y: 0, z: 0 }, ...over });
+
+  await check("sector view tools (#35): a tool draws in every view, its overlays outlive a page built anew, and one tool never touches another's", () => {
+    const tools = new st.SectorTools(async () => "");
+    const a = tools.register("maker.a", { name: "Tool A" });
+    const opened = [];
+    a.onDidOpenView((v) => {
+      opened.push(v.sector);
+      v.setOverlay("places", { title: "Places", items: [pin("one")] });
+    });
+    const one = page(tools);
+    assert.deepEqual(opened, ["base\\a.streamingsector"]);
+    assert.deepEqual(one.take(), [{ type: "sectorOverlay", id: "maker.a/places", tool: "maker.a", name: "Tool A", overlay: { title: "Places", visible: true, items: [pin("one")] } }]);
+    const b = tools.register("maker.b", { name: "Tool B" });
+    assert.equal(b.views.length, 1, "a tool that comes later finds the view open");
+    b.views[0].setOverlay("places", { title: "B's", items: [], visible: false });
+    assert.throws(() => b.views[0].changeOverlay("shots", { visible: true }), /no overlay shots/);
+    a.views[0].changeOverlay("places", { unsaved: true, set: [pin("two"), pin("one", { label: "First" })], remove: [] });
+    assert.deepEqual(one.page.overlays().map((o) => [o.id, o.overlay.items.map((x) => x.label ?? x.id), o.overlay.unsaved]), [["maker.a/places", ["First", "two"], true], ["maker.b/places", [], undefined]]);
+    one.take();
+    a.dispose();
+    assert.deepEqual(one.take(), [{ type: "sectorOverlayGone", id: "maker.a/places" }]);
+    assert.equal(b.views[0].open, true);
+    assert.throws(() => tools.register("maker.b", { name: "Again" }), /registered in the sector view already/);
+    tools.register("maker.a", { name: "Back" });
+    assert.equal(one.page.overlays().length, 1);
+  });
+
+  await check("sector view tools (#35): a refused change leaves the overlay as it was", () => {
+    const tools = new st.SectorTools(async () => "");
+    const a = tools.register("maker.a", { name: "A" });
+    const one = page(tools);
+    a.views[0].setOverlay("p", { title: "P", items: [pin("one")] });
+    one.take();
+    assert.throws(() => a.views[0].changeOverlay("p", { title: "New", remove: ["one"], set: [pin("x", { colour: "red" })] }), /colour is a colour/);
+    assert.throws(() => a.views[0].setOverlay("p", { items: [] }), /needs a title/);
+    assert.deepEqual([one.posts.length, one.page.overlays()[0].overlay], [0, { title: "P", visible: true, items: [pin("one")] }]);
+  });
+
+  await check("sector view tools (#35): picks reach every tool, the checkbox only its own, and a throwing listener stops no one", () => {
+    const lines = [];
+    const tools = new st.SectorTools(async () => "", (l) => lines.push(l));
+    const [a, b] = [tools.register("maker.a", { name: "A" }), tools.register("maker.b", { name: "B" })];
+    const [ha, hb] = [[], []];
+    a.onDidPick(() => {
+      throw new Error("broken");
+    });
+    a.onDidPick((e) => ha.push(e.thing));
+    b.onDidPick((e) => hb.push(e.thing));
+    a.onDidToggleOverlay((e) => ha.push([e.overlay, e.visible]));
+    b.onDidToggleOverlay((e) => hb.push([e.overlay, e.visible]));
+    const one = page(tools);
+    a.views[0].setOverlay("p/q", { title: "P", items: [pin("one")] });
+    const node = { kind: "node", sector: "base\\a.streamingsector", entry: 7, copy: 0, mesh: "m.mesh" };
+    one.page.receive({ type: "sectorPicked", thing: { ...node, extra: 1 } });
+    one.page.receive({ type: "sectorPicked", thing: { kind: "item", overlay: "maker.a/p/q", item: "one" } });
+    one.page.receive({ type: "sectorPicked", thing: null });
+    one.page.receive({ type: "sectorPicked", thing: { kind: "node", entry: "7" } });
+    one.page.receive({ type: "sectorOverlayShown", overlay: "maker.a/p/q", on: false });
+    const heard = [node, { kind: "item", tool: "maker.a", overlay: "p/q", item: "one" }, null];
+    assert.deepEqual(hb, heard);
+    assert.deepEqual(ha, [...heard, ["p/q", false]]);
+    assert.equal(lines.filter((l) => /broken/.test(l)).length, 3);
+    // Hidden by the modder: the tool drawing it anew does not bring it back unless it asks to.
+    a.views[0].setOverlay("p/q", { title: "P", items: [] });
+    assert.equal(one.page.overlays()[0].overlay.visible, false);
+  });
+
+  await check("sector view tools (#35): the camera and show are asked of the page, and a closed view answers nothing more", async () => {
+    let one;
+    const tools = new st.SectorTools(async (p) => {
+      setTimeout(() => (one = page(tools, p, { "#door": { entry: 5 } })), 5);
+      return `redcode-game:/${p.toUpperCase()}`;
+    });
+    const a = tools.register("maker.a", { name: "A" });
+    const closed = [];
+    a.onDidCloseView((v) => closed.push(v.sector));
+    const v = await a.open("b.streamingsector");
+    assert.equal(v.sector, "b.streamingsector");
+    v.setOverlay("p", { title: "P", items: [pin("one")] });
+    one.take();
+    const answer = (value, error) => one.page.receive({ type: "sectorAnswer", ask: one.posts.at(-1).ask, value, error });
+    const cam = v.camera();
+    answer({ yaw: 3 });
+    assert.deepEqual(await cam, { yaw: 3 });
+    const go = v.show({ overlay: "p", item: "one", select: true });
+    await new Promise((r) => setTimeout(r));
+    assert.deepEqual(one.posts.at(-1).show, { overlay: "maker.a/p", item: "one", select: true });
+    answer(true);
+    assert.equal(await go, true);
+    assert.equal(await v.show({ overlay: "p", item: "gone" }), false);
+    assert.equal(await v.show({ nodeRef: "#window" }), false);
+    const door = v.show({ nodeRef: "#door" });
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(one.posts.at(-1).show, { entry: 5 });
+    answer(null, "no");
+    await assert.rejects(door, /^Error: no$/);
+    await assert.rejects(v.show({}), /show takes/);
+    await assert.rejects(v.show({ camera: { position: { x: 0, y: 0, z: 0 } } }), /camera\.yaw/);
+    const late = v.camera();
+    one.page.close();
+    await assert.rejects(late, /tab was closed/);
+    assert.deepEqual([closed, v.open, a.views.length], [["b.streamingsector"], false, 0]);
+    assert.throws(() => v.setOverlay("p", { title: "P", items: [] }), /is closed/);
+  });
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.send({ passed, failed: failures.length, seen }, () => process.exit(failures.length ? 1 : 0));

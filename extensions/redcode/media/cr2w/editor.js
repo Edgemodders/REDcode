@@ -118,6 +118,15 @@
       pendingRow = m.index;
       if (table && mode === "table") void showPendingRow();
     } else if (m.type && m.type.startsWith("sector") && m.type !== "sectorPayload") {
+      // Other tools' things and their questions (REDcode issue #35), whatever the tab shows now: the 3D view is kept
+      // behind the tree. A tool that moves the camera brings the 3D view back.
+      if (/^sector(Overlay|OverlayChange|OverlayGone|Ask)$/.test(m.type)) {
+        if (home !== "sector" || sidebar || treeOnly) return;
+        if (!meshView?.receive) { if (m.type === "sectorAsk") pendingAsks.push(m); return; }
+        if (m.show && mode !== "sector") { mode = "sector"; void render(true).then(() => meshView?.receive?.(m)); }
+        else meshView.receive(m);
+        return;
+      }
       // The sector view's meshes, markers and progress, streamed by the host while it loads.
       if (mode === "sector" && meshView?.receive) meshView.receive(m);
       // A script's line for a view not up yet (a run applied to a project's copy, which opens with it): kept for it.
@@ -540,6 +549,8 @@
   // The sector in 3D, read-only (docs/design/sector-view.md): the host reads it with REDbridge's sector.nodes,
   // exports each mesh once and streams them over; a click on a thing selects its node data entry.
   let pendingSectorEntry = null;
+  /** What tools asked of the sector view while it was being built (REDcode issue #35), answered once it is up. */
+  let pendingAsks = [];
   let pendingScriptLine = null;
 
   /** Show in Tree came from one copy of an instanced mesh: { path, copy }, for the entry's copies section to mark. */
@@ -617,6 +628,13 @@
         openSector: (path) => request("sectorOpen", { path }),
         // Show in Game, and each pick sent along to EDGEbuilder in the game (docs/design/sector-tools.md, L1).
         showInGame: payload.showInGame ? (sector, entry, how) => request("sectorGame", { sector, entry, how }) : undefined,
+        // Other tools' overlays, and what the modder picks, for them (docs/design/sector-plugins.md, P1).
+        tools: {
+          overlays: payload.overlays ?? [],
+          picked: (thing) => vscode.postMessage({ type: "sectorPicked", thing }),
+          shown: (overlay, on) => vscode.postMessage({ type: "sectorOverlayShown", overlay, on }),
+          answer: (ask, value, error) => vscode.postMessage({ type: "sectorAnswer", ask, value, error }),
+        },
         // The Properties tab: what the selection shares, set on all of it (the host asks first).
         props: (entries) => request("sectorProps", { entries }),
         setProp: (entries, propTarget, property, value) => request("sectorPropsSet", { entries, propTarget, property, value }),
@@ -631,6 +649,7 @@
         say: (message) => status(message, "error"),
       });
       meshShown = true;
+      for (const a of pendingAsks.splice(0)) meshView?.receive?.(a);
       if (pendingScriptLine && meshView?.receive) {
         meshView.receive(pendingScriptLine);
         pendingScriptLine = null;

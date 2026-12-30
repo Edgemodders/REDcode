@@ -1,0 +1,440 @@
+// Other tools in the sector view (REDcode issue #35, docs/design/sector-plugins.md, P1): a tool registers, gets a
+// handle for each open sector view, and hands it overlays to draw as data; what the modder picks comes back as an
+// event. None of a tool's code runs in the page, and nothing here writes a sector.
+//
+// No VS Code imports, so scripts/unit.mjs checks it through dist/sectorTools.js. The events have the shape of
+// vscode.Event, so the API hands them out as they are.
+
+import { checkColour, checkItems, checkPoint, checkText, MaxOverlayItems, type GamePoint, type Overlay, type OverlayChange, type OverlayItem } from "../../../packages/world-view/src/overlayItems";
+
+export type { GamePoint, OverlayItem };
+
+/** vscode.Event's shape. */
+export type ToolEvent<T> = (listener: (e: T) => unknown, thisArgs?: unknown, disposables?: { dispose(): unknown }[]) => { dispose(): void };
+
+class Emitter<T> {
+  private readonly listeners = new Set<(e: T) => unknown>();
+  constructor(private readonly log: (line: string) => void) {}
+  readonly event: ToolEvent<T> = (listener, thisArgs, disposables) => {
+    const own = (e: T) => listener.call(thisArgs, e);
+    this.listeners.add(own);
+    const d = { dispose: () => void this.listeners.delete(own) };
+    disposables?.push(d);
+    return d;
+  };
+  fire(e: T): void {
+    for (const l of [...this.listeners]) {
+      try {
+        l(e);
+      } catch (err) {
+        this.log(`sectorView listener: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+}
+
+/** An overlay as a tool gives it: its items, and whether the tool holds changes to them that are not saved. */
+export interface SectorOverlay extends Overlay {
+  /** Shows an "unsaved" mark on its row: the tab's own mark stays the sector's. */
+  unsaved?: boolean;
+}
+
+export interface SectorOverlayChange extends OverlayChange {
+  unsaved?: boolean;
+}
+
+/** What a pick names: a thing of the sector's, or a tool's item. */
+export type SectorThing =
+  | {
+      kind: "node";
+      /** The sector's game path: the opened one, a layer or a coarser sector. */
+      sector: string;
+      /** Its node data entry. */
+      entry: number;
+      /** Which copy, for an instanced mesh. */
+      copy?: number;
+      mesh?: string;
+      appearance?: string;
+      /** The node's class, for a thing with no mesh. */
+      class?: string;
+    }
+  | {
+      kind: "item";
+      /** The tool's extension id. */
+      tool: string;
+      overlay: string;
+      item: string;
+    };
+
+export interface SectorPickEvent {
+  view: SectorToolView;
+  /** The thing now picked, or null when nothing is. */
+  thing: SectorThing | null;
+}
+
+export interface SectorOverlayEvent {
+  view: SectorToolView;
+  overlay: string;
+  /** The modder's checkbox. */
+  visible: boolean;
+}
+
+/** The camera in the game's axes: yaw 0 looks along +Y and grows counterclockwise from above; pitch up is positive. */
+export interface SectorCamera {
+  position: GamePoint;
+  yaw: number;
+  pitch: number;
+  /** Degrees from the top to the bottom of the view. */
+  fov: number;
+}
+
+/** Where show goes. */
+export type SectorTarget =
+  /** A place, with this many metres round it in view (5 when not given). */
+  | { position: GamePoint; radius?: number }
+  /** An overlay of the tool's own, or one item of it; with select, the item is picked too. */
+  | { overlay: string; item?: string; select?: boolean }
+  /** A node of the opened sector by its NodeRef, whole or from a # on. */
+  | { nodeRef: string; select?: boolean }
+  /** The camera itself, such as a shot's. The view keeps its own field of view. */
+  | { camera: { position: GamePoint; yaw: number; pitch?: number } };
+
+/** One open sector view, for one tool. */
+export interface SectorToolView {
+  /** The opened sector's game path. */
+  readonly sector: string;
+  /** The tab's document, as a URI string: a project's file, or REDcode's redcode-game: for the game's. */
+  readonly uri: string;
+  /** False once the tab is closed; every call then throws. */
+  readonly open: boolean;
+  /** Draws an overlay, or draws it anew. One replaced keeps the modder's checkbox unless visible is given. */
+  setOverlay(id: string, overlay: SectorOverlay): void;
+  /** Changes an overlay in place: items added, replaced by id or taken out, its title, colour, visible or unsaved. */
+  changeOverlay(id: string, change: SectorOverlayChange): void;
+  /** Takes one overlay away, or all of the tool's. */
+  clearOverlay(id?: string): void;
+  camera(): Promise<SectorCamera>;
+  /** Moves the camera; false when the target is not there. */
+  show(target: SectorTarget): Promise<boolean>;
+}
+
+/** A registered tool. */
+export interface SectorTool {
+  /** The views open now. */
+  readonly views: readonly SectorToolView[];
+  readonly onDidOpenView: ToolEvent<SectorToolView>;
+  readonly onDidCloseView: ToolEvent<SectorToolView>;
+  /** The modder picked something, a thing of the sector's or any tool's item, or nothing. Not fired for the tool's own show. */
+  readonly onDidPick: ToolEvent<SectorPickEvent>;
+  /** The modder showed or hid one of the tool's overlays. */
+  readonly onDidToggleOverlay: ToolEvent<SectorOverlayEvent>;
+  /** Opens a sector in the view (path as openSector takes it), or brings its tab forward, and answers its handle. */
+  open(path: string, options?: { select?: number | number[] }): Promise<SectorToolView>;
+  /** Takes the tool's overlays out of every view and ends its events. */
+  dispose(): void;
+}
+
+/** REDcodeApi.sectorView. */
+export interface SectorViewApi {
+  /** Registers the calling extension; name is what the view shows over its overlays. One registration at a time. */
+  register(tool: { name: string }): SectorTool;
+}
+
+/** At most this many overlays for one tool in one view. */
+export const MaxOverlays = 64;
+const AnswerMs = 10000;
+const OpenMs = 60000;
+
+/** What the page is told, and draws. id is the overlay's in the page: "<tool>/<overlay>". */
+export type SectorToolMessage =
+  | { type: "sectorOverlay"; id: string; tool: string; name: string; overlay: SectorOverlay }
+  | { type: "sectorOverlayChange"; id: string; change: SectorOverlayChange }
+  | { type: "sectorOverlayGone"; id: string }
+  | { type: "sectorAsk"; ask: number; camera?: true; show?: PageTarget };
+
+/** show's target as the page takes it. */
+export type PageTarget =
+  | { position: GamePoint; radius?: number }
+  | { overlay: string; item?: string; select?: boolean }
+  | { entry: number; position?: GamePoint; select?: boolean }
+  | { camera: { position: GamePoint; yaw: number; pitch?: number } };
+
+/** A sector view as the editor opens it. */
+export interface SectorPageHost {
+  sector: string;
+  uri: string;
+  post(m: SectorToolMessage): void;
+  /** A node of the opened sector by its NodeRef. */
+  findNode(nodeRef: string): Promise<{ entry: number; position?: GamePoint } | undefined>;
+}
+
+interface Kept {
+  tool: string;
+  id: string;
+  overlay: Omit<SectorOverlay, "items">;
+  items: Map<string, OverlayItem>;
+}
+
+interface Registered {
+  key: string;
+  name: string;
+  handles: Map<SectorPage, SectorToolView>;
+  opened: Emitter<SectorToolView>;
+  closed: Emitter<SectorToolView>;
+  picked: Emitter<SectorPickEvent>;
+  toggled: Emitter<SectorOverlayEvent>;
+}
+
+/** The editor's side of one open view. */
+export interface SectorPage {
+  /** The overlays to draw, for a page built anew (the first time, after a save, after a revert). */
+  overlays(): Extract<SectorToolMessage, { type: "sectorOverlay" }>[];
+  /** A message of the page's: sectorPicked, sectorOverlayShown or sectorAnswer. */
+  receive(m: { type: string; thing?: unknown; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string }): void;
+  close(): void;
+}
+
+const pageId = (tool: string, overlay: string) => `${tool}/${overlay}`;
+
+/** The head of an overlay, checked: everything but its items. */
+function checkHead(o: Record<string, unknown>, where: string): Omit<SectorOverlayChange, "set" | "remove"> {
+  const out: Omit<SectorOverlayChange, "set" | "remove"> = {};
+  if (o.title !== undefined) out.title = checkText(o.title, `${where}.title`, 100);
+  const colour = checkColour(o.colour, `${where}.colour`);
+  if (colour) out.colour = colour;
+  for (const k of ["visible", "unsaved"] as const) {
+    if (o[k] === undefined) continue;
+    if (typeof o[k] !== "boolean") throw new Error(`${where}.${k} is true or false`);
+    out[k] = o[k];
+  }
+  return out;
+}
+
+/** A NodeRef's match: the whole of it, or from a # on, as quests name nodes ("#q001_door", "#mod/spot"). Case does not count. */
+export function sameNodeRef(full: string | null | undefined, wanted: string): boolean {
+  if (!full) return false;
+  const [a, b] = [full.toLowerCase(), wanted.trim().toLowerCase()];
+  return !!b && (a === b || (b.startsWith("#") && a.endsWith(`/${b}`)));
+}
+
+/** A pick from the page, checked; undefined when it is not one. */
+export function pickedThing(v: unknown): SectorThing | null | undefined {
+  if (v === null) return null;
+  const t = (v ?? {}) as Record<string, unknown>;
+  const text = (x: unknown) => (typeof x === "string" && x ? x : undefined);
+  const count = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0;
+  if (t.kind === "node" && text(t.sector) && count(t.entry)) {
+    const [mesh, appearance, cls] = [text(t.mesh), text(t.appearance), text(t.class)];
+    return { kind: "node", sector: t.sector as string, entry: t.entry, ...(count(t.copy) ? { copy: t.copy } : {}), ...(mesh ? { mesh } : {}), ...(appearance ? { appearance } : {}), ...(cls ? { class: cls } : {}) };
+  }
+  if (t.kind === "item" && text(t.overlay) && text(t.item)) {
+    // The page's id, "<tool>/<overlay>": an extension id has no slash.
+    const cut = (t.overlay as string).indexOf("/");
+    if (cut > 0) return { kind: "item", tool: (t.overlay as string).slice(0, cut), overlay: (t.overlay as string).slice(cut + 1), item: t.item as string };
+  }
+  return undefined;
+}
+
+export class SectorTools {
+  private readonly tools = new Map<string, Registered>();
+  private readonly pages = new Map<SectorPage, { host: SectorPageHost; kept: Map<string, Kept>; asks: Map<number, (v: { value?: unknown; error?: string }) => void> }>();
+  private asked = 0;
+
+  /** openSector opens a sector's tab and answers its document's URI string. */
+  constructor(
+    private readonly openSector: (path: string, options?: { select?: number | number[] }) => Promise<string>,
+    private readonly log: (line: string) => void = () => undefined,
+  ) {}
+
+  register(owner: string | undefined, tool: { name: string }): SectorTool {
+    const name = checkText(tool?.name, "register: name", 60).trim();
+    const key = (owner ?? name).replace(/\//g, "-").toLowerCase();
+    if (this.tools.has(key)) throw new Error(`register: ${key} is registered in the sector view already; dispose that registration first`);
+    const r: Registered = { key, name, handles: new Map(), opened: new Emitter(this.log), closed: new Emitter(this.log), picked: new Emitter(this.log), toggled: new Emitter(this.log) };
+    this.tools.set(key, r);
+    for (const page of this.pages.keys()) r.handles.set(page, this.handle(r, page));
+    const live = () => {
+      if (this.tools.get(key) !== r) throw new Error("This registration in the sector view was disposed");
+    };
+    return {
+      get views() {
+        return [...r.handles.values()];
+      },
+      onDidOpenView: r.opened.event,
+      onDidCloseView: r.closed.event,
+      onDidPick: r.picked.event,
+      onDidToggleOverlay: r.toggled.event,
+      open: async (path, options) => {
+        live();
+        const uri = await this.openSector(path, options);
+        const found = () => [...r.handles.values()].find((v) => v.uri.toLowerCase() === uri.toLowerCase());
+        const now = found();
+        if (now) return now;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            wait.dispose();
+            reject(new Error(`${path} opened, but its 3D view did not come up within ${OpenMs / 1000} s`));
+          }, OpenMs);
+          const wait = r.opened.event((v) => {
+            if (v.uri.toLowerCase() !== uri.toLowerCase()) return;
+            clearTimeout(timer);
+            wait.dispose();
+            resolve(v);
+          });
+        });
+      },
+      dispose: () => {
+        if (this.tools.get(key) !== r) return;
+        for (const v of r.handles.values()) v.clearOverlay();
+        this.tools.delete(key);
+        r.handles.clear();
+      },
+    };
+  }
+
+  /** The editor opened a sector view: every tool gets its handle. */
+  openView(host: SectorPageHost): SectorPage {
+    const kept = new Map<string, Kept>();
+    const asks = new Map<number, (v: { value?: unknown; error?: string }) => void>();
+    const page: SectorPage = {
+      overlays: () => [...kept].map(([id, k]) => ({ type: "sectorOverlay", id, tool: k.tool, name: this.tools.get(k.tool)?.name ?? k.tool, overlay: { ...k.overlay, items: [...k.items.values()] } as SectorOverlay })),
+      receive: (m) => {
+        if (m.type === "sectorAnswer") {
+          const done = asks.get(m.ask ?? -1);
+          asks.delete(m.ask ?? -1);
+          done?.({ value: m.value, error: m.error });
+        } else if (m.type === "sectorOverlayShown") {
+          const k = kept.get(m.overlay ?? "");
+          if (!k) return;
+          k.overlay.visible = !!m.on;
+          const r = this.tools.get(k.tool);
+          const view = r?.handles.get(page);
+          if (r && view) r.toggled.fire({ view, overlay: k.id, visible: !!m.on });
+        } else if (m.type === "sectorPicked") {
+          const thing = pickedThing(m.thing);
+          if (thing === undefined) return;
+          for (const r of [...this.tools.values()]) {
+            const view = r.handles.get(page);
+            if (view) r.picked.fire({ view, thing });
+          }
+        }
+      },
+      close: () => {
+        if (!this.pages.delete(page)) return;
+        for (const done of asks.values()) done({ error: "The sector's tab was closed" });
+        for (const r of [...this.tools.values()]) {
+          const view = r.handles.get(page);
+          r.handles.delete(page);
+          if (view) r.closed.fire(view);
+        }
+      },
+    };
+    this.pages.set(page, { host, kept, asks });
+    for (const r of [...this.tools.values()]) {
+      const view = this.handle(r, page);
+      r.handles.set(page, view);
+      r.opened.fire(view);
+    }
+    return page;
+  }
+
+  private handle(r: Registered, page: SectorPage): SectorToolView {
+    const { host } = this.pages.get(page)!;
+    const state = () => {
+      const p = this.pages.get(page);
+      if (!p) throw new Error(`The view of ${host.sector} is closed`);
+      if (this.tools.get(r.key) !== r) throw new Error("This registration in the sector view was disposed");
+      return p;
+    };
+    const own = (kept: Map<string, Kept>, id: string, what: string) => {
+      const k = kept.get(pageId(r.key, id));
+      if (!k) throw new Error(`${what}: there is no overlay ${id} here`);
+      return k;
+    };
+    const ask = (m: { camera?: true; show?: PageTarget }): Promise<unknown> =>
+      new Promise((resolve, reject) => {
+        const p = state();
+        const n = ++this.asked;
+        const timer = setTimeout(() => {
+          p.asks.delete(n);
+          reject(new Error("The sector view did not answer"));
+        }, m.show && "entry" in m.show ? OpenMs : AnswerMs);
+        p.asks.set(n, (a) => {
+          clearTimeout(timer);
+          if (a.error) reject(new Error(a.error));
+          else resolve(a.value);
+        });
+        p.host.post({ type: "sectorAsk", ask: n, ...m });
+      });
+    const isOpen = () => this.pages.has(page) && this.tools.get(r.key) === r;
+    return {
+      sector: host.sector,
+      uri: host.uri,
+      get open() {
+        return isOpen();
+      },
+      setOverlay: (id, overlay) => {
+        const { kept } = state();
+        checkText(id, "setOverlay: id", 200);
+        if (!overlay || typeof overlay !== "object") throw new Error("setOverlay: the overlay is an object { title, items }");
+        const head = checkHead({ ...overlay }, "setOverlay");
+        if (!head.title) throw new Error("setOverlay: the overlay needs a title");
+        const items = checkItems(overlay.items, "setOverlay: items");
+        const full = pageId(r.key, id);
+        const old = kept.get(full);
+        if (!old && [...kept.values()].filter((k) => k.tool === r.key).length >= MaxOverlays) throw new Error(`setOverlay: at most ${MaxOverlays} overlays in one view`);
+        const next = { ...head, title: head.title, visible: head.visible ?? old?.overlay.visible ?? true };
+        kept.set(full, { tool: r.key, id, overlay: next, items: new Map(items.map((x) => [x.id, x])) });
+        host.post({ type: "sectorOverlay", id: full, tool: r.key, name: r.name, overlay: { ...next, items } });
+      },
+      changeOverlay: (id, change) => {
+        const k = own(state().kept, id, "changeOverlay");
+        const head = checkHead({ ...change }, "changeOverlay");
+        const set = change.set === undefined ? undefined : checkItems(change.set, "changeOverlay: set");
+        if (change.remove !== undefined && (!Array.isArray(change.remove) || change.remove.some((x) => typeof x !== "string"))) throw new Error("changeOverlay: remove is a list of item ids");
+        const remove = change.remove;
+        // Counted before anything changes: a refused call leaves the overlay as it was.
+        const after = new Set(k.items.keys());
+        for (const x of remove ?? []) after.delete(x);
+        for (const x of set ?? []) after.add(x.id);
+        if (after.size > MaxOverlayItems) throw new Error(`changeOverlay: at most ${MaxOverlayItems} items in one overlay`);
+        for (const x of remove ?? []) k.items.delete(x);
+        for (const x of set ?? []) k.items.set(x.id, x);
+        Object.assign(k.overlay, head);
+        host.post({ type: "sectorOverlayChange", id: pageId(r.key, id), change: { ...head, ...(set ? { set } : {}), ...(remove ? { remove } : {}) } });
+      },
+      clearOverlay: (id) => {
+        const { kept } = state();
+        for (const [full, k] of [...kept]) {
+          if (k.tool !== r.key || (id !== undefined && k.id !== id)) continue;
+          kept.delete(full);
+          host.post({ type: "sectorOverlayGone", id: full });
+        }
+      },
+      camera: async () => (await ask({ camera: true })) as SectorCamera,
+      show: async (target) => {
+        const { kept } = state();
+        const t = (target ?? {}) as Record<string, unknown>;
+        const select = t.select === true ? { select: true } : {};
+        let to: PageTarget;
+        if (typeof t.overlay === "string") {
+          const k = kept.get(pageId(r.key, t.overlay));
+          if (!k || (t.item !== undefined && !k.items.has(t.item as string))) return false;
+          to = { overlay: pageId(r.key, t.overlay), ...(t.item !== undefined ? { item: t.item as string } : {}), ...select };
+        } else if (typeof t.nodeRef === "string") {
+          const found = await host.findNode(t.nodeRef);
+          if (!found) return false;
+          to = { ...found, ...select };
+        } else if (t.camera && typeof t.camera === "object") {
+          const c = t.camera as Record<string, unknown>;
+          for (const k of ["yaw", "pitch"]) if (!(k === "pitch" && c[k] === undefined) && !Number.isFinite(c[k])) throw new Error(`show: camera.${k} is a number of degrees`);
+          to = { camera: { position: checkPoint(c.position, "show: camera.position"), yaw: c.yaw as number, ...(c.pitch !== undefined ? { pitch: c.pitch as number } : {}) } };
+        } else if (t.position) {
+          if (t.radius !== undefined && !(Number.isFinite(t.radius) && (t.radius as number) > 0)) throw new Error("show: radius is a number of metres above 0");
+          to = { position: checkPoint(t.position, "show: position"), ...(t.radius !== undefined ? { radius: t.radius as number } : {}) };
+        } else throw new Error("show takes { position }, { overlay, item }, { nodeRef } or { camera }");
+        return (await ask({ show: to })) === true;
+      },
+    };
+  }
+}

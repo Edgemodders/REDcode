@@ -22,6 +22,7 @@ import { Rigs as AnimRigs, type GamePiece } from "../../../packages/anim-core/sr
 import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, parseWorkspot, playThrough, searchWorkspots, workspotBodies, type WorkspotBody, type WorkspotIndex, type WorkspotInfo, type WorkspotPlay } from "./workspot";
 import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
 import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, openWorldIndex, sectorsOver, texturedGlb, worldIndexStatus, type SectorLoader, type SectorRef, type WorldIndex } from "../../../packages/world-view/src/host";
+import { sameNodeRef, type SectorPage, type SectorTools } from "./sectorTools";
 import { offerWorldIndex } from "./worldIndexCommand";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
 import { cachedExport, gameCacheReady, glbShape, stampFolder } from "./exportCache";
@@ -360,6 +361,12 @@ interface Request {
   set?: string;
   /** sectorScripts: the sector view's selected node data entries. */
   entries?: number[];
+  /** sectorPicked, sectorOverlayShown, sectorAnswer: for the tools in the sector view (src/sectorTools.ts, which checks them). */
+  thing?: unknown;
+  overlay?: string;
+  on?: boolean;
+  ask?: number;
+  error?: string;
   /** partAction: the part and the action picked in the 3D view (REDcode issue #57), checked by partEvent. */
   pick?: unknown;
   /** sectorScripts: the whole selection by id (`<sector>#<entry>`), the layers' things too (docs/design/sector-layers.md, L2). */
@@ -579,6 +586,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   private readonly workspotBody = new Map<string, string>();
   /** The sector view and the game (src/sectorGame.ts), set by extension.ts. */
   sectorGame?: import("./sectorGame").SectorGame;
+  /** Other tools in the sector view (src/sectorTools.ts, REDcode issue #35), set by extension.ts. */
+  sectorTools?: SectorTools;
   /** The Lip Sync editor (docs/design/lipsync.md): a lip sync set's animation view gets Open in Lip Sync. */
   lipSync?: LipSync;
   /** Actions on a clicked part, by file (REDcodeApi.openModel on a .mesh, REDcode issue #57), set by extension.ts. */
@@ -1150,6 +1159,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const setSource = (x: SetMember) => (x.self ? animsSource() : { gamePath: x.file });
     /** The sector view's loader (docs/design/sector-view.md), made when its 3D mode first loads. */
     let sectorLoader: SectorLoader | undefined;
+    /** This sector view as the other tools have it. */
+    let sectorPage: SectorPage | undefined;
     // What the loader draws: the opened sector, the coarser ones over it when asked, and the layers turned on.
     let coarserOn = false;
     /**
@@ -1665,8 +1676,26 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const sector = meshGamePath();
             if (!sector) throw new Error("A sector is read by its game path: open the game's file, or a copy under the project's Archive folder");
             this.sectorGame?.opened();
-            return reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame });
+            reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame, overlays: sectorPage?.overlays() ?? [] });
+            // After the answer: what a tool draws as it hears of the view reaches a page that is up.
+            sectorPage ??= this.sectorTools?.openView({
+              sector,
+              uri: document.uri.toString(),
+              post,
+              findNode: async (nodeRef) => {
+                const r = await this.requireBridge().request<{ items: { index: number; ref?: string | null; transform?: { position?: number[] }; instances?: { position?: number[] }[] | null }[] }>("sector.nodes", { ...sectorRef(sector) });
+                const found = r.items?.find((i) => sameNodeRef(i.ref, nodeRef));
+                const p = found?.instances?.[0]?.position ?? found?.transform?.position;
+                return found && { entry: found.index, ...(p?.length === 3 ? { position: { x: p[0], y: p[1], z: p[2] } } : {}) };
+              },
+            });
+            return;
           }
+          case "sectorPicked":
+          case "sectorOverlayShown":
+          case "sectorAnswer":
+            sectorPage?.receive(m);
+            return;
           case "sectorGame": {
             // Show in Game, and each pick sent along to EDGEbuilder (docs/design/sector-tools.md, L1).
             if (!m.sector || !/\.streamingsector$/i.test(m.sector) || !Number.isInteger(m.entry)) throw new Error("No sector entry to show");
@@ -2291,6 +2320,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       partWatch?.();
       materialWatch?.dispose();
       sectorLoader?.dispose();
+      sectorPage?.close();
       if (overlapsRun) overlapsRun.stopped = true;
       this.pages.get(document)?.delete(webview);
       // The last page of the document is gone: a script running on it stops.

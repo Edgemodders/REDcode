@@ -80,6 +80,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
 | [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 **passed** (EDGEweb's run on 01402c9); WV-2 half passed (EDGEweb's run, 2026-12-29: the slots' `.xl` was gone from the game, fixed); WV-4 **passed** (EDGEweb's run); WV-2 **passed** (EDGEweb's run); WV-3, the look, is the owner's |
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6 and VL-7, the looks, are the owner's, not run |
+| [Other tools in the sector view (P1)](#other-tools-in-the-sector-view-p1) | Unit checks; by script, in VS Code | Sector view plugins P1 (#35) | 2026-12-30 | The checks **pass**, and SV-1 to SV-9 by REDcode's own script; EDGEweb's run not done |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -3889,6 +3890,28 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W4 as built). The Lip Sy
 2026-12-30, by script in a test copy of VS Code (the build before the commit, a stand-in for EDGEwave that gives a kept take of Panam, a container named for the test): **VL-1 to VL-5 as expected**. The first run found the lips held shut through most of the talking: the rule for closing them came from the wrong shape. Fixed the same day, and measured as above.
 
 2026-12-30, by EDGEweb's run on 4cd3250, in EDGEkit with REDbridge 0.25.0, on a kept take: **VL-1 to VL-5 as expected**, and Voice, Letters, Update Line and the container's stop once more on c86b603. The first start took 75 s in all and later ones 11 s. Letters and then Voice again gave the same `.anims`, byte for byte. While the container started, the PC's free memory fell to 1.8 GB of 64 for a moment, with many programs open.
+
+### Other tools in the sector view (P1)
+
+Built 2026-12-30 ([design](design/sector-plugins.html), P1 as built). No game and nothing to set up: the test tool is Opens Test.
+
+**Checks, passed (2026-12-30):** eight unit checks (the axes and angles both ways, the shapes, bad items refused, NodeRefs, two tools apart, picks and the checkbox, the camera and `show`, a closed view).
+
+Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. A script can read what the tool heard from `vscode.extensions.getExtension("edgemodders.opens-test").exports.heard`.
+
+| Step | Do | Expected |
+|---|---|---|
+| SV-1 | In the new window: Ctrl+Shift+P, **Opens Test: Draw in the Sector View** | `exterior_-22_7_0_0` opens in 3D on a rest area with two benches: a yellow pin "Meet the fixer", a ring "V waits here", a see-through yellow "Talk area", a pink "Crate" and a camera's cone. The panel on the right has a fourth tab, **Tools**: under Opens Test, **Rest Area** 4 and **Shots** 1, with a dot on Shots |
+| SV-2 | Click the pin; click the pavement beside it; click the pin's label | A message each: "you picked meet of my places", "you picked entry 1048, copy 0: street_a_sidewalk_...", and meet again. The line under the view says "Meet the fixer", what it is, whose, and where |
+| SV-3 | Ctrl+Shift+P, **Opens Test: Sector View Actions...**, **Go to the Bench, by Its NodeRef** | The camera goes to a sitting spot by the benches, entry 2, picked. No message: the tool did it |
+| SV-4 | The same menu, **Look Through Shot 1**, then **Make a Shot from This View** | The view stands inside the cone, looking at the benches. The message says -1340.50, 447.50, 10.66, yaw 50, pitch -6, and **Shots** counts 2 |
+| SV-5 | **Tools** tab: take **Rest Area**'s tick off | Its four things go, and stay gone |
+| SV-6 | The menu, **Save the Shots**; Ctrl+Shift+P, **Developer: Reload Webviews** | The dot goes. The view loads again with **Rest Area** still off and both shots drawn |
+| SV-7 | The menu, **Go to the Meeting Place**; **Take the Crate Away**; **Move the Meeting Place 2 Metres** | Rest Area is on again and the pin picked; the crate goes (3); the pin moves, and the line under the view says -1344 |
+| SV-8 | The menu, **Draw 5,000 Boxes**; turn the view | A green sheet of boxes; the view turns smoothly |
+| SV-9 | The menu, **Take Everything Away** | All of it goes, and the **Tools** tab with it |
+
+2026-12-30, by REDcode's own script in a test copy of VS Code (the build before the commit, REDbridge 0.24.0): **SV-1 to SV-9 as expected**, after two fixes: going to a pin with an arrow stood a little to its side, and a view made again told the tool of the old pick. In SV-8 the frames were counted while the view turned: 66 a second. Not tried: a project's own copy with a save, and two tools drawing at once in VS Code (a unit check only).
 
 ### Find Every Copy (W3)
 

@@ -42,9 +42,10 @@ view.frame();
 
 - **Drawing:** `addMesh`, `addMarkers`, `unloadSector`, `addObject` and `removeObject` for the caller's own things, and `replaceMesh` to draw one placement with a textured or entity GLB.
 - **Showing:** `setHidden(ids, "hidden" | "ghost" | "shown")` and `highlight(ids)`.
+- **A tool's own things:** `setOverlay(id, { title, items })` with points, boxes, volumes and frustums in the game's axes, `changeOverlay` and `removeOverlay`.
 - **Picking:** `pick(x, y)`, `onPick` and `onPointer`, a ray against each placement's box.
 - **For a gizmo:** `toCanvas(point)` and `rayFrom(x, y)`.
-- **The camera:** `camera`, the three.js camera, with `pose` and `setPose`. `frame(ids?)` fits the view. WASD, Q and E fly, Shift is faster.
+- **The camera:** `camera`, the three.js camera, with `pose` and `setPose`. `frame(ids?)` fits the view, and `gameCamera()` and `setGameCamera()` work in the game's axes. WASD, Q and E fly, Shift is faster.
 - **Light:** `lighting`, the shared stage below.
 
 `three` is a peer dependency: the page's own bundler brings it.

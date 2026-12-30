@@ -29,6 +29,7 @@ import type { PartAction, PartActionEvent } from "./partActions";
 import type { ModelMotion, ModelMotions } from "./modelMotions";
 import type { ModelButton, ModelEvent, ModelPicture, ModelRestoredEvent, ModelRow, ModelSection, RowState } from "./modelSection";
 import type { RenderedMaterial } from "./edgemat";
+import type { SectorTool, SectorViewApi } from "./sectorTools";
 
 /**
  * A sound, as REDcode's player and sound list know it and as EDGEwave's edgewave.openSound takes it:
@@ -241,6 +242,14 @@ export interface REDcodeApi {
    */
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
   /**
+   * Other tools in the sector view (REDcode issue #35, docs/design/sector-plugins.md, P1). register gives the calling
+   * extension a handle for each open sector view, to draw overlays in it (points, boxes, volumes and frustums, as
+   * data, in the game's metres), to hear what the modder picks, and to read and move the camera. The overlays are
+   * listed in the view's Tools tab with a checkbox each; nothing of them is written to the sector. See docs/api.md.
+   * After 0.10.20; absent in an older REDcode: check that it is there first.
+   */
+  readonly sectorView: SectorViewApi;
+  /**
    * Opens a .mesh in REDcode's 3D view, on options.appearance (matched without case; the first when not given or
    * not in the mesh). path is what openFile takes: a game path, a file on disk, or a file: or redcode-game: URI
    * string. When the mesh's tab is open, it comes to the front and switches to that appearance. Since 0.10.18
@@ -407,6 +416,7 @@ export interface ApiHost {
   /** Adds an onModelEvent listener for the extension that calls; answers the function that removes it. */
   onModelEvent(listener: (e: ModelEvent) => void): () => void;
   openSector(path: string, options?: { select?: number | number[] }): Promise<void>;
+  registerSectorTool(tool: { name: string }): SectorTool;
   openMesh(path: string, options?: { appearance?: string }): Promise<void>;
   generateAnimation(options: GenerateAnimationOptions, caller: string): Promise<MadeAnimation>;
   openLipSync(character?: string, clip?: string): Promise<void>;
@@ -553,6 +563,7 @@ export function createApi(host: ApiHost): REDcodeApi {
       return d;
     },
     openSector: host.openSector,
+    sectorView: { register: host.registerSectorTool },
     openMesh: host.openMesh,
     generateAnimation: host.generateAnimation,
     openLipSync: host.openLipSync,

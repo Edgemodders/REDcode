@@ -4,7 +4,7 @@ title: Other tools in the sector view
 
 # Other tools in the sector view
 
-Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below); not built. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
+Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below); P2 to P5 are not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
 
 ## What the tools asked for
 
@@ -88,6 +88,26 @@ Items are added, changed and removed in batches. Meshes are drawn instanced, as 
 | **P5** | The MCP tools | Assistants |
 
 Each stage ships with a test extension under `tools/test-extensions`, as the open contract's Opens Test does.
+
+## P1 as built (2026-12-30)
+
+`REDcodeApi.sectorView.register({ name })`, described for tool makers in [the API page](../api.html#your-things-in-the-sector-view).
+
+| Part | Where |
+|---|---|
+| The kinds, their checks, the axes and the shapes | `packages/world-view/src/overlayItems.ts`: no imports, used by both halves, so EDGEbuilder's Sector drawer can draw the same items (decision 5) |
+| The drawing and the picking | `packages/world-view/src/overlays.ts`, behind `WorldView.setOverlay`, `changeOverlay`, `removeOverlay`, `flyToOverlay`, `flyToPlace`, `gameCamera` and `setGameCamera` |
+| Who draws what in which view, and who hears a pick | `extensions/redcode/src/sectorTools.ts`: no VS Code imports; REDcode keeps every overlay, so a page made anew has them |
+| The Tools tab, the picked line, the answers | `webview/sectorViewer.ts` |
+| The test tool | `tools/test-extensions/opens-test/sectorTool.js` |
+
+Settled while building:
+- **An overlay's items are one set of lines and one of faces.** 5,000 boxes draw at the screen's full rate (66 frames a second with the view turning, on an RTX 4090). Changing an item builds that overlay's lines again.
+- **Pins and labels** are drawn flat over the view, at one size from any distance, the nearest first; a label that would cover another is left out until there is room.
+- **A click** takes a pin, a label or a line first, then the sector's things, then a see-through face, and never the face of an area the camera stands in.
+- **A pick names the whole mesh, not the part**: the clicked part and its material are P4's, for EDGEmat.
+- **`show` brings the 3D view back** when the tab shows the tree. It does not bring the tab forward: `open` does.
+- **A NodeRef** is looked for in the opened sector only.
 
 ## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
 

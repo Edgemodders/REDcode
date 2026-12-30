@@ -4,10 +4,12 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 ## Unreleased
 
-Every copy of a mesh across the world.
+Every copy of a mesh across the world, and a tool's own things over it.
 
 **New**
 
+- Overlays (REDcode's `docs/design/sector-plugins.md`, P1): `WorldView.setOverlay`, `changeOverlay` and `removeOverlay` draw a tool's points, boxes, volumes and frustums in the game's own axes, with labels. `onPick` gives them by `overlayItemId(overlay, item)`, and `overlayItemOf` takes such an id apart. `checkItems` checks them; both halves export the kinds.
+- `flyToOverlay` and `flyToPlace`, and the camera in the game's axes: `gameCamera` and `setGameCamera` (position, yaw, pitch).
 - `findCopies` (REDcode's `docs/design/sector-overlaps.md`, W3): every place a mesh, or another file sectors place, stands in the whole game, from the world index, by sector. A project's own sectors (`own`) are read through REDbridge and stand in place of the game's; `from` or `near` sorts the sectors nearest first. `copyNames` gives a sector's copies as the sector view names them.
 - `prepareCopies` makes the index's lookup by file once, in a worker thread; `WorldIndex.copiesOf` and `WorldIndex.sectorOf` read it.
 

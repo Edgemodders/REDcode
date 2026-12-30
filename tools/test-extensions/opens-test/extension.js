@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { crateGlb, flatPng } = require("./crate");
+const { sectorTool, heard } = require("./sectorTool");
 
 const TraumaCrew = "base\\animations\\quest_custom\\q001\\q001_00c_rescuing_girl\\q001_00c_trauma_arrives\\q001_00c_trauma_arrives_male_average.anims";
 const TraumaSoldiers = "base\\animations\\quest\\main_quests\\prologue\\q001\\q001_00c_rescuing_girl\\anim\\synced\\synced__q001_00c__male_average.anims";
@@ -290,6 +291,8 @@ exports.activate = (context) => {
       }
       await api.openSector("base\\worlds\\03_night_city\\_compiled\\default\\exterior_-22_7_0_0.streamingsector", { select: 780 });
     }),
+    // Overlays, picks and the camera in the sector view (REDcode issue #35).
+    ...sectorTool(redcode),
     vscode.commands.registerCommand("openstest.openSectorMany", async () => {
       // Sector selection (docs/design/sector-selection.md): several entries selected at once, the first current.
       const api = await redcode();
@@ -537,4 +540,6 @@ exports.activate = (context) => {
       void vscode.window.showInformationMessage(`Opens Test: revealInProject answered ${shown}`);
     }),
   );
+  // What the sector view's test tool heard, for a script that runs the hand test.
+  return { heard };
 };

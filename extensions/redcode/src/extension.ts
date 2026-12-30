@@ -57,6 +57,7 @@ import type { LocEntry } from "./types";
 import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type PackApiOptions, type REDcodeApi } from "./api";
 import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
 import { checkRow, checkSection, ModelSessions } from "./modelSection";
+import { SectorTools } from "./sectorTools";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
 import { registerKeys, type KeysApi } from "./keysView";
 import { registerWiki } from "./wiki";
@@ -89,6 +90,8 @@ const itemIndex = new ItemIndex();
 let meshViewer: MeshViewer;
 /** The actions tools give a model's parts through openModel, and onPartAction's listeners (REDcode issue #57). */
 const partActions = new PartActionRegistry();
+/** Other tools in the sector view, by REDcodeApi.sectorView (REDcode issue #35). */
+let sectorTools: SectorTools;
 /** Who opened each model with openModel, and the sections and materials tools set on it (REDcode issue #62). */
 const modelSessions = new ModelSessions();
 let storage: vscode.Uri;
@@ -198,6 +201,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   );
   cr2wEditor = cr2w;
   cr2w.partActions = partActions;
+  cr2w.sectorTools = sectorTools = new SectorTools(openSectorInEditor, (line) => log.appendLine(line));
   const gameFs = new GameFileSystem(() => bridge, path.join(storage.fsPath, "cache"));
   libraryTree = registerLibraryView(
     context,
@@ -374,7 +378,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     log,
     bridge: () => bridge,
     projectDir: () => project?.dir,
-    openSector: (target, options) => openSectorInEditor(target, options),
+    openSector: async (target, options) => void (await openSectorInEditor(target, options)),
   });
   // A project's sector copied from another build of the game: said once, and updated when the modder confirms.
   oldSectors = sectorCopies(context, { log, bridge: () => bridge, project: () => project, refresh: () => explorer.refresh() });
@@ -491,7 +495,12 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       modelSessions.setMotions(full, caller, motions);
     },
     onModelEvent: (listener) => modelSessions.listen(callingExtension(), listener),
-    openSector: (target: string, options?: { select?: number | number[] }) => openSectorInEditor(target, options),
+    openSector: async (target: string, options?: { select?: number | number[] }) => void (await openSectorInEditor(target, options)),
+    registerSectorTool: (tool) => {
+      const caller = callingExtension();
+      log.appendLine(`sectorView.register: "${tool?.name}" for ${caller ?? "an extension REDcode could not tell"}`);
+      return sectorTools.register(caller, tool);
+    },
     openMesh: (target: string, options?: { appearance?: string }) => openMeshInEditor(target, options),
     generateAnimation: (options, caller) => {
       if (typeof caller !== "string" || !caller.trim()) return Promise.reject(new Error("generateAnimation: name the tool that asks (caller)"));
@@ -1241,8 +1250,8 @@ function modelFile(file: unknown, what: string): string {
   return path.resolve(file);
 }
 
-/** REDcodeApi.openSector: a .streamingsector in the 3D sector view, at a node data entry when given. */
-async function openSectorInEditor(target: string, options?: { select?: number | number[] }): Promise<void> {
+/** REDcodeApi.openSector: a .streamingsector in the 3D sector view, at a node data entry when given; answers its URI. */
+async function openSectorInEditor(target: string, options?: { select?: number | number[] }): Promise<string> {
   const uri = /^[a-z][\w+.-]+:/i.test(target) ? vscode.Uri.parse(target) : path.isAbsolute(target) ? vscode.Uri.file(target) : gameUri(target);
   if (!/\.streamingsector$/i.test(uri.path)) throw new Error(`openSector takes a .streamingsector, not ${target}`);
   const select = options?.select;
@@ -1252,6 +1261,7 @@ async function openSectorInEditor(target: string, options?: { select?: number | 
   if (Array.isArray(select) && !select.length) throw new Error("openSector's select takes at least one node data entry");
   if (select !== undefined) cr2wEditor.showSectorEntry(uri, select);
   await openTab(uri, cr2wViewTypeFor(uri.path));
+  return uri.toString();
 }
 
 /** Find Every Copy: of a mesh a page or a view names, else of the mesh in the active tab, else of one typed in. */
