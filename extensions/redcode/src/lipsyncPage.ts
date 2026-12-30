@@ -71,6 +71,18 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   button.icon span { display: inline-flex; }
   #time { font-variant-numeric: tabular-nums; min-width: 12em; color: var(--dim); }
   #curves.drag { cursor: ew-resize; }
+  #curves.pull { cursor: ns-resize; }
+  #editBar { flex: none; margin-bottom: 8px; font-size: 12px; color: var(--dim); }
+  #editBar .line { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  #editBar label { display: inline-flex; gap: 6px; align-items: center; }
+  #editBar input[type=range] { width: 110px; accent-color: var(--accent); }
+  #editBar output { min-width: 4.2em; font-variant-numeric: tabular-nums; }
+  #editBar .undo { display: inline-flex; gap: 6px; }
+  #editWhere { min-width: 15em; }
+  #steps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; max-height: 62px; overflow-y: auto; }
+  #steps span { display: inline-flex; align-items: center; }
+  #steps button { padding: 1px 8px; font-size: 11px; }
+  #steps button.off { padding: 1px 6px; margin-left: -1px; }
   /* The head stays put; only the curves scroll, in their own box. */
   #stage { flex: 1; min-height: 0; display: flex; gap: 12px; align-items: stretch; }
   #mouthBox { width: 132px; flex: none; text-align: center; color: var(--dim); font-size: 11px; }
@@ -142,10 +154,23 @@ ${buttonInline(nonce)}
         </span>
         <span id="time" title="Where the marker is: seconds, and the frame of the game's clip">0.00 s</span>
         <label><input type="checkbox" id="loop"> Loop</label>
+        <button id="edit" hidden aria-pressed="false" title="Change these lips by hand: the lips as they were made stay underneath">Edit</button>
         <label title="The tracks that mute other face animation while the line plays"><input type="checkbox" id="overrides"> Overrides</label>
         <label title="The game's own track names and values"><input type="checkbox" id="raw"> Track names</label>
         <label class="vol" title="How loud the voice plays here"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M2 6h3l4-3v10l-4-3H2zM11 5.2a4 4 0 0 1 0 5.6l-.9-.9a2.7 2.7 0 0 0 0-3.8zM12.9 3.3a6.6 6.6 0 0 1 0 9.4l-.9-.9a5.3 5.3 0 0 0 0-7.6z"/></svg><input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume"></label>
         <span class="dim" id="audioNote"></span>
+      </div>
+      <div id="editBar" hidden>
+        <div class="line">
+          <span id="editWhere"></span>
+          <label title="How far the lips move in the marked stretch"><span>Strength</span><input type="range" id="edStrength" min="0" max="200" step="5" value="100"><output id="edStrengthV"></output></label>
+          <label title="Earlier or later, in the marked stretch"><span>Time</span><input type="range" id="edTime" min="-300" max="300" step="10" value="0"><output id="edTimeV"></output></label>
+          <label title="Evens out quick movements in the marked stretch"><span>Smooth</span><input type="range" id="edSmooth" min="0" max="200" step="10" value="0"><output id="edSmoothV"></output></label>
+          <span class="undo"><button id="edUndo" title="Undo (Ctrl+Z)">Undo</button>
+          <button id="edRedo" title="Redo (Ctrl+Y)">Redo</button>
+          <button id="edReset" title="Takes every change off these lips">Reset</button></span>
+        </div>
+        <div id="steps"></div>
       </div>
       <div id="stage">
         <div id="mouthBox"><canvas id="head" hidden></canvas><canvas id="mouth" width="264" height="200"></canvas><span id="faceNote">A sketch from the jaw and lip tracks, not the game's face</span></div>
@@ -207,6 +232,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       // Each lane fills its height: lips that reach 0.3 would be flat on a 0 to 1 scale. The top is said beside the title.
       var lo = 0, hi = 0.05;
       tracks.forEach(function (t, i) { lo = Math.min(lo, t.min); hi = Math.max(hi, t.max); t.color = "hsl(" + ((i * 47 + l.id.length * 31) % 360) + ", 78%, 62%)"; });
+      if (state.scale && state.scale[l.id]) { lo = state.scale[l.id].lo; hi = state.scale[l.id].hi; }
       out.push({ lane: l, tracks: tracks, lo: lo, hi: hi });
     });
     return out;
@@ -258,12 +284,16 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       var top = WAVE + i * LANE, y0 = top + 18, ph = LANE - 18 - PAD;
       var y = function (v) { return y0 + ph - ((v - r.lo) / (r.hi - r.lo)) * ph; };
       g.strokeStyle = line; g.beginPath(); g.moveTo(0, top + 0.5); g.lineTo(w, top + 0.5); g.stroke();
+      if (editing() && state.sel && state.sel.on.indexOf(laneName(r.lane)) >= 0) {
+        g.fillStyle = "#5ef6ff"; g.globalAlpha = 0.14; g.fillRect(x(state.sel.from), top + 1, x(state.sel.to) - x(state.sel.from), LANE - 1);
+        g.globalAlpha = 0.8; g.fillRect(x(state.sel.from), top + 1, 1, LANE - 1); g.fillRect(x(state.sel.to), top + 1, 1, LANE - 1); g.globalAlpha = 1;
+      }
       g.fillStyle = fg; g.fillText(r.lane.title, LEFT + 2, top + 13);
       g.fillStyle = dim; g.fillText(r.tracks.length + (r.tracks.length === 1 ? " track" : " tracks") + ", up to " + r.hi.toFixed(2) + (r.lo < 0 ? ", down to " + r.lo.toFixed(2) : ""), LEFT + 8 + g.measureText(r.lane.title).width, top + 13);
       if (r.lo < 0) { g.globalAlpha = 0.5; g.beginPath(); g.moveTo(LEFT, y(0) + 0.5); g.lineTo(w, y(0) + 0.5); g.stroke(); g.globalAlpha = 1; }
       r.tracks.forEach(function (t) {
-        g.strokeStyle = t.color; g.lineWidth = state.hover && state.hover.track === t ? 2.4 : 1.2;
-        g.globalAlpha = state.hover && state.hover.row === r && state.hover.track !== t ? 0.35 : 0.95;
+        g.strokeStyle = t.color; g.lineWidth = state.hover && state.hover.track.name === t.name ? 2.4 : 1.2;
+        g.globalAlpha = state.hover && state.hover.row.lane === r.lane && state.hover.track.name !== t.name ? 0.35 : 0.95;
         g.beginPath();
         for (var k = 0; k < t.keys.length; k += 2) { if (k) g.lineTo(x(t.keys[k]), y(t.keys[k + 1])); else g.moveTo(x(t.keys[k]), y(t.keys[k + 1])); }
         if (t.keys.length) g.lineTo(x(Math.max(t.keys[t.keys.length - 2], state.clip.seconds)), y(t.keys[t.keys.length - 1]));
@@ -395,6 +425,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   var VOICE = "The lips made from the sound alone, by Audio2Face on this PC";
   function showLips(list, on) {
     state.lips = { list: list, on: on, waiting: null };
+    state.sel = null; list.forEach(function (o) { o.edits = o.edits || []; o.undo = []; o.redo = []; });
     $("lips").hidden = false; lipsNote("");
     var box = $("lipsList"); box.innerHTML = "";
     list.forEach(function (o) {
@@ -405,10 +436,80 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   }
   function pickLips(o) {
     if (!o.clip) return askVoice(o);
-    state.lips.on = o.id; state.clip = o.clip;
+    state.lips.on = o.id;
     state.lips.list.forEach(function (x) { x.button.classList.toggle("on", x === o); });
-    readout();
-    lineButtons(false); draw(); showTracks();
+    showEdits(); showTracks();
+  }
+
+  // Changes by hand (W5), on a made line's lips: steps over the clip as it was made, worked out again from the start for
+  // every move (lipsync-core's editLips, in the head's script). Each of a line's lips has its own.
+  function current() { return state.lips ? state.lips.list.filter(function (o) { return o.id === state.lips.on; })[0] : null; }
+  function canEdit() { return !!(state.line && state.line.made && state.clip && window.lipsyncEdit); }
+  function editing() { return !!state.edit && canEdit(); }
+  function laneName(l) { return l.id === "throat" ? "rest" : l.id; }
+  function laneTitle(n) { var l = LANES.filter(function (x) { return laneName(x) === n; })[0]; return l ? (n === "rest" ? "Throat and the rest" : l.title) : plain(n + "LipsyncPoseOutput"); }
+  function r3(v) { return Math.round(v * 1000) / 1000; }
+  // The clip with its changes, and everything that shows them.
+  function showEdits() {
+    var o = current();
+    if (o && o.clip) state.clip = o.edits.length && window.lipsyncEdit ? window.lipsyncEdit(o.clip, o.edits) : o.clip;
+    $("edit").hidden = !canEdit(); $("edit").classList.toggle("on", !!state.edit); $("edit").setAttribute("aria-pressed", state.edit ? "true" : "false");
+    $("editBar").hidden = !editing();
+    if (editing()) editBar(o);
+    readout(); lineButtons(false); draw();
+  }
+  function stepOf(o, kind) {
+    var s = state.sel; if (!s) return -1;
+    for (var i = o.edits.length - 1; i >= 0; i--) { var e = o.edits[i]; if (e.kind === kind && e.from === s.from && e.to === s.to && e.on.join() === s.on.join()) return i; }
+    return -1;
+  }
+  var SLIDERS = [
+    { id: "edStrength", kind: "strength", none: 1, of: function (v) { return v / 100; }, to: function (a) { return Math.round(a * 100); }, say: function (a) { return Math.round(a * 100) + "%"; } },
+    { id: "edTime", kind: "time", none: 0, of: function (v) { return v / 1000; }, to: function (a) { return Math.round(a * 1000); }, say: function (a) { return (a > 0 ? "+" : "") + a.toFixed(2) + " s"; } },
+    { id: "edSmooth", kind: "smooth", none: 0, of: function (v) { return v / 1000; }, to: function (a) { return Math.round(a * 1000); }, say: function (a) { return a ? a.toFixed(2) + " s" : "off"; } }
+  ];
+  function editBar(o) {
+    var s = state.sel;
+    $("editWhere").textContent = s ? (s.on.length > 1 ? "Every lane" : laneTitle(s.on[0])) + ", " + s.from.toFixed(2) + " to " + s.to.toFixed(2) + " s" : "Drag along a lane to mark a stretch, or pull a curve up or down.";
+    SLIDERS.forEach(function (d) {
+      var i = stepOf(o, d.kind), a = i < 0 ? d.none : o.edits[i].amount;
+      $(d.id).disabled = !s; if (document.activeElement !== $(d.id) || !state.before) $(d.id).value = String(d.to(a)); $(d.id + "V").textContent = s ? d.say(a) : "";
+    });
+    $("edUndo").disabled = !o.undo.length; $("edRedo").disabled = !o.redo.length; $("edReset").disabled = !o.edits.length;
+    var box = $("steps"); box.innerHTML = "";
+    o.edits.forEach(function (e, i) {
+      var wrap = document.createElement("span"), b = document.createElement("button"), x = document.createElement("button");
+      var who = e.kind !== "pull" && e.on.length > 1 ? "Every lane" : laneTitle(e.on[0]); if (e.on.length === 2) who = who.replace(" left", "").replace(" right", "");
+      var d = SLIDERS.filter(function (q) { return q.kind === e.kind; })[0];
+      who = who.charAt(0).toUpperCase() + who.slice(1);
+      b.textContent = who + " " + (e.kind === "pull" ? (e.amount > 0 ? "+" : "") + e.amount.toFixed(2) : e.kind === "smooth" ? "smoothed" : d.say(e.amount));
+      b.title = e.from.toFixed(2) + " to " + e.to.toFixed(2) + " s" + (e.kind === "pull" ? "" : ". Click to mark this stretch again");
+      b.onclick = function () { if (e.kind !== "pull") state.sel = { on: e.on.slice(), from: e.from, to: e.to }; seek(Math.max(0, e.from)); showEdits(); };
+      x.className = "off"; x.textContent = "\u00d7"; x.title = "Take this change off";
+      x.onclick = function () { setEdits(o, o.edits.filter(function (_, k) { return k !== i; })); };
+      wrap.appendChild(b); wrap.appendChild(x); box.appendChild(wrap);
+    });
+  }
+  function keepEdits(o) { host.postMessage({ type: "edits", line: state.line.id, lips: o.id, edits: o.edits }); }
+  // One change, with the steps before it kept for Undo.
+  function setEdits(o, next) { o.undo.push(o.edits); o.redo = []; o.edits = next; keepEdits(o); showEdits(); }
+  // A gesture (a slider held, a curve pulled) shows as it goes and is one change when it ends.
+  function begin(o) {
+    if (state.before) return;
+    state.before = o.edits; state.scale = {};
+    lanes().forEach(function (r) { state.scale[r.lane.id] = { lo: r.lo, hi: r.hi }; });
+  }
+  function end(o, cancel) {
+    var was = state.before; if (!was) return;
+    state.before = null; state.scale = null;
+    if (cancel) o.edits = was;
+    else if (JSON.stringify(was) !== JSON.stringify(o.edits)) { var now = o.edits; o.edits = was; setEdits(o, now); return; }
+    showEdits();
+  }
+  function undo(back) {
+    var o = current(); if (!editing() || !o || state.before) return;
+    var from = back ? o.undo : o.redo; if (!from.length) return;
+    (back ? o.redo : o.undo).push(o.edits); o.edits = from.pop(); keepEdits(o); showEdits();
   }
   function askVoice(o) {
     var line = state.line;
@@ -433,19 +534,19 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   }
   function readout() {
     if (state.line.made) return madeReadout();
-    var c = state.clip;
+    var c = state.clip; if (!c) return;
     $("readout").innerHTML = state.lips && state.lips.on !== "game" ? "<b>" + c.tracks.length + "</b> tracks, " + (state.lips.on === "voice" ? "made from the sound of the voice." : "of this version.") : "<b>" + c.tracks.length + "</b> of " + c.trackCount + " tracks move in this line. Point at a curve to read it.";
   }
   function madeReadout() {
     var line = state.line, voice = state.lips.on === "voice";
-    $("readout").innerHTML = "<b>" + state.clip.tracks.length + "</b> lip sync tracks made from " + (voice ? "the sound of the voice." : "the words and the voice's timing.") + (line.inProject ? "" : " Not in a project yet.");
+    $("readout").innerHTML = "<b>" + state.clip.tracks.length + "</b> lip sync tracks made from " + (voice ? "the sound of the voice" : "the words and the voice's timing") + (current().edits.length ? ", with " + current().edits.length + (current().edits.length === 1 ? " change" : " changes") + " by hand." : ".") + (line.inProject ? "" : " Not in a project yet.");
   }
   // Add to Project for a take, Try in Game for a line in the project, and Update Line when the lips shown are not the
   // project's. They wait while a step runs.
   function lineButtons(running) {
     var line = state.line;
     if (!line || !line.made) return;
-    var other = line.inProject && state.lips.on !== line.saved;
+    var other = line.inProject && (state.lips.on !== line.saved || JSON.stringify(current().edits) !== JSON.stringify(line.savedEdits));
     $("addLine").hidden = line.inProject; $("addLine").disabled = running || !line.canAdd;
     $("updateLine").hidden = !other; $("updateLine").disabled = running;
     $("tryLine").disabled = running || !line.inProject || other;
@@ -483,7 +584,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     stop();
     Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
     row.classList.add("on");
-    $("versions").hidden = true; $("lips").hidden = true; $("lineActions").hidden = true; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
+    $("versions").hidden = true; $("lips").hidden = true; $("lineActions").hidden = true; $("edit").hidden = true; $("editBar").hidden = true; state.sel = null; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
     $("empty").hidden = true; $("detail").hidden = false;
     $("words").textContent = l.text ? said(l.text) : "(no words in this language)";
     $("meta").textContent = l.clip + " · " + l.seconds.toFixed(2) + " s, " + l.frames + " frames · line " + l.lineId + " · " + sc.set;
@@ -534,14 +635,13 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       if (m.error) { sayNote(m.error, true); return; }
       stop();
       Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
-      state.line = { clip: m.clip.clip, made: true, id: m.id, inProject: !!m.inProject, canAdd: !!m.canAdd, saved: m.lips.saved }; state.clip = m.lips.on === "voice" ? m.lips.voice : m.clip; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
+      state.line = { clip: m.clip.clip, made: true, id: m.id, inProject: !!m.inProject, canAdd: !!m.canAdd, saved: m.lips.saved, savedEdits: m.lips.savedEdits }; state.clip = m.lips.on === "voice" ? m.lips.voice : m.clip; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
       $("empty").hidden = true; $("detail").hidden = false; $("again").hidden = !!m.inProject;
       if (!m.inProject) $("say").value = m.words;
       $("words").textContent = m.words;
       $("meta").textContent = (m.inProject ? "In the project · " + m.place + " · " : "Spoken here, not in the project · ") + m.clip.seconds.toFixed(2) + " s · " + (m.voice ? "voice " + m.voice + " · " : "") + (m.take ? "take " + m.take + (m.cached ? " (kept from before)" : "") + " · " : "") + "mouth shapes: " + m.said;
       $("audioNote").textContent = ""; $("tracks").hidden = true;
-      showLips([{ id: "letters", label: "Letters", clip: m.clip, title: "The lips made from when each letter is spoken" }, { id: "voice", label: "Voice", clip: m.lips.voice, title: VOICE }], m.lips.on);
-      madeReadout();
+      showLips([{ id: "letters", label: "Letters", clip: m.clip, edits: m.lips.edits.letters, title: "The lips made from when each letter is spoken" }, { id: "voice", label: "Voice", clip: m.lips.voice, edits: m.lips.edits.voice, title: VOICE }], m.lips.on);
       // The takes of the same words, as buttons: the one shown is lit.
       var vbox = $("versions"); vbox.innerHTML = ""; vbox.hidden = !(m.takes && m.takes.length);
       if (!vbox.hidden) {
@@ -554,10 +654,10 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       }
       // Add to Project for a take; Try in Game for a line in the project.
       $("lineActions").hidden = false; lineNote("");
-      lineButtons(false);
+      showEdits();
       $("addLine").title = m.canAdd ? "Writes this take into " + m.project + " as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle" : "Open a project in REDcode first";
       sayNote((m.notes || []).join(" "));
-      draw(); showTracks();
+      showTracks();
     } else if (m.type === "madeLines") showMade(m);
     else if (m.type === "lineNote") {
       // The buttons wait while a step runs (its note ends in "..."), then come back.
@@ -570,7 +670,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     else if (m.type === "clip") {
       if (!state.line || m.data.clip !== state.line.clip) return;
       state.clip = m.data;
-      state.lips = null; readout();
+      state.lips = null; readout(); $("edit").hidden = true; $("editBar").hidden = true;
       draw(); showTracks();
     } else if (m.type === "versions") {
       // A game line's lips: its own, the versions kept for it, and the ones from its voice.
@@ -630,6 +730,30 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   var filterTimer = 0;
   $("filter").oninput = function () { clearTimeout(filterTimer); filterTimer = setTimeout(function () { host.postMessage({ type: "filter", scene: $("filter").value }); }, 350); };
   window.addEventListener("resize", draw);
+  $("edit").onclick = function () { state.edit = !state.edit; state.sel = null; showEdits(); };
+  $("edUndo").onclick = function () { undo(true); };
+  $("edRedo").onclick = function () { undo(false); };
+  $("edReset").onclick = function () { var o = current(); if (o && o.edits.length) setEdits(o, []); };
+  SLIDERS.forEach(function (d) {
+    var el = $(d.id);
+    el.oninput = function () {
+      var o = current(), s = state.sel; if (!editing() || !o || !s) return;
+      begin(o);
+      var a = d.of(Number(el.value)), i = stepOf(o, d.kind), next = o.edits.slice();
+      var step = { kind: d.kind, on: s.on.slice(), from: s.from, to: s.to, amount: a };
+      if (a === d.none) { if (i >= 0) next.splice(i, 1); } else if (i >= 0) next[i] = step; else next.push(step);
+      o.edits = next; showEdits();
+    };
+    // A slider let go where it started sends no change, so letting go ends it too.
+    el.onchange = el.onpointerup = el.onblur = function () { var o = current(); if (o) end(o); };
+    el.ondblclick = function () { el.value = String(d.to(d.none)); el.oninput(); el.onchange(); };
+  });
+  window.addEventListener("keydown", function (e) {
+    if (!editing() || (e.target.tagName === "INPUT" && e.target.type === "text")) return;
+    var k = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "y")) { e.preventDefault(); undo(k === "z" && !e.shiftKey); }
+    else if (e.key === "Escape") { if (grab) { var o = current(); var g = grab; grab = null; curves.classList.remove("pull"); if (g.pulling) end(o, true); } else if (state.sel) { state.sel = null; showEdits(); } }
+  });
   window.addEventListener("keydown", function (e) {
     if (!state.clip || (e.target.tagName === "INPUT" && e.target.type !== "checkbox") || e.ctrlKey || e.altKey || e.metaKey) return;
     var keys = { Space: play, ArrowLeft: function () { step(-1); }, ArrowRight: function () { step(1); }, Home: function () { seek(0); }, End: function () { seek(seconds()); } };
@@ -639,6 +763,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   var curves = $("curves");
   curves.addEventListener("mousemove", function (e) {
     var geo = state.geometry; if (!geo || !state.clip) return;
+    if (grab) { $("tip").hidden = true; return; }
     var r = curves.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
     var s = Math.max(0, Math.min(geo.total, ((px - LEFT) / geo.plotW) * geo.total));
     var row = geo.rows[Math.floor((py - WAVE) / LANE)];
@@ -676,11 +801,59 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   curves.addEventListener("mousedown", function (e) {
     if (e.button !== 0 || !state.geometry || !state.clip) return;
     e.preventDefault();
+    if (editing() && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (editing() && startGrab(e)) return;
     dragging = true; curves.classList.add("drag");
     scrub(e);
   });
-  window.addEventListener("mousemove", function (e) { if (dragging) scrub(e); });
-  window.addEventListener("mouseup", function () { if (dragging) { dragging = false; curves.classList.remove("drag"); } });
+  // Editing: along a lane marks a stretch of it (Shift on the voice: of every lane), and up or down from a curve pulls
+  // that curve, with its twin on the other side of the face unless Alt is held. A click only moves the marker.
+  var grab = null;
+  function startGrab(e) {
+    var geo = state.geometry, r = curves.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    var s = Math.max(0, Math.min(state.clip.seconds, ((px - LEFT) / geo.plotW) * geo.total));
+    if (py < WAVE && !e.shiftKey) return false;
+    var i = Math.floor((py - WAVE) / LANE), row = py < WAVE ? null : geo.rows[i];
+    if (py >= WAVE && !row) return false;
+    var near = null, best = 9, ph = LANE - 18 - PAD;
+    if (row) row.tracks.forEach(function (t) {
+      var y = WAVE + i * LANE + 18 + ph - ((sample(t, s) - row.lo) / (row.hi - row.lo)) * ph, d = Math.abs(y - py);
+      if (d < best) { best = d; near = t; }
+    });
+    if (state.playing) stop();
+    grab = { x: e.clientX, y: e.clientY, s: s, on: row ? [laneName(row.lane)] : geo.rows.map(function (q) { return laneName(q.lane); }), track: near, per: row ? (row.hi - row.lo) / ph : 0, alt: e.altKey };
+    return true;
+  }
+  function moveGrab(e) {
+    var geo = state.geometry, dx = e.clientX - grab.x, dy = e.clientY - grab.y, o = current();
+    if (!grab.pulling && !grab.marking) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 4) return;
+      if (grab.track && Math.abs(dy) > Math.abs(dx)) {
+        grab.pulling = true; begin(o); curves.classList.add("pull");
+        var pose = grab.track.name.replace("LipsyncPoseOutput", ""), twin = pose.indexOf("_l_") >= 0 ? pose.replace("_l_", "_r_") : pose.replace("_r_", "_l_");
+        var both = !grab.alt && twin !== pose && state.clip.tracks.some(function (t) { return t.name === twin + "LipsyncPoseOutput"; });
+        var inside = state.sel && state.sel.on.indexOf(grab.on[0]) >= 0 && grab.s > state.sel.from && grab.s < state.sel.to;
+        grab.step = { kind: "pull", on: both ? [pose, twin] : [pose], from: inside ? state.sel.from : r3(grab.s - 0.15), to: inside ? state.sel.to : r3(grab.s + 0.15), amount: 0, at: r3(grab.s) };
+      } else grab.marking = true;
+    }
+    if (grab.pulling) {
+      grab.step = Object.assign({}, grab.step, { amount: Math.max(-1, Math.min(1, r3(-dy * grab.per))) });
+      o.edits = Math.abs(grab.step.amount) < 0.005 ? state.before : state.before.concat([grab.step]);
+      state.at = grab.s; showEdits();
+      return;
+    }
+    var s = Math.max(0, Math.min(state.clip.seconds, grab.s + (dx / geo.plotW) * geo.total));
+    state.sel = { on: grab.on, from: r3(Math.min(s, grab.s)), to: r3(Math.max(s, grab.s)) };
+    state.at = state.sel.from; showEdits();
+  }
+  function endGrab() {
+    var g = grab; grab = null; curves.classList.remove("pull");
+    if (g.pulling) { end(current()); return; }
+    if (g.marking) { if (state.sel && state.sel.to - state.sel.from < 0.03) state.sel = null; showEdits(); return; }
+    state.sel = null; seek(g.s); showEdits();
+  }
+  window.addEventListener("mousemove", function (e) { if (grab) moveGrab(e); else if (dragging) scrub(e); });
+  window.addEventListener("mouseup", function () { if (grab) endGrab(); else if (dragging) { dragging = false; curves.classList.remove("drag"); } });
 
   host.postMessage({ type: "ready" });
 })();

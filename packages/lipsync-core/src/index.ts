@@ -8,6 +8,7 @@ export {
 } from "./lines";
 export { livePoses, mouthFeatureFields, MouthFeature, MouthHolds, MouthShapes, type MouthShape } from "./shapes";
 export { lipsOfTake } from "./voiceTake";
+export { editLips, laneOf, readLipEdits, LipLanes, type LipEdit, type LipEditKind } from "./edits";
 export { arkitClip, closures, ArkitToPose, type ArkitOptions, type ShapeFrame } from "./arkit";
 export { faceFromVoice, readFaceMessage, voiceClip, voiceMessages, voiceSamples, VoiceLips, type FaceMessage } from "./audio2face";
 export { faceContainer, faceServerState, pullFaceImage, startFaceServer, stopFaceServer, FaceImage, FaceImagePage, FaceImageSize, FaceModel, FaceServerError } from "./audio2faceServer";

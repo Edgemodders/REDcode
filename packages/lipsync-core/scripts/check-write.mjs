@@ -164,6 +164,16 @@ try {
   const k2 = await keysOf(v2);
   check(!JSON.parse(fs.readFileSync(v2.record, "utf8")).lips && Math.max(...k2("lips_together_upLipsyncPoseOutput")) > 0.3 && v2.clip === a5.clip, "without lips the line has the letters' again");
   check((await readMap()).length === 1 && core.madeLines(project).length === 2, "the project still has the same lines");
+  // Changes by hand (W5) over those lips.
+  const half = [{ kind: "strength", on: ["jaw"], from: 0, to: 0.6, amount: 0 }];
+  const e1 = await core.lipsOfLine(call, project, v2.record, own, half);
+  const x1 = JSON.parse(fs.readFileSync(e1.record, "utf8"));
+  const jaw1 = (await keysOf(e1))("jaw_mid_openLipsyncPoseOutput");
+  check(jaw1[0] === 0 && Math.abs(Math.max(...jaw1) - 0.25) < 0.01 && JSON.stringify(x1.edits) === JSON.stringify(half) && Math.abs(core.sampleTrack(core.madeClip(x1).tracks[0], 0.1) - 0.25) < 0.01, "a change by hand is in the set, and its record keeps the lips without it, beside it");
+  const e2 = await core.lipsOfLine(call, project, e1.record, own);
+  check(JSON.stringify(JSON.parse(fs.readFileSync(e2.record, "utf8")).edits) === JSON.stringify(half), "the same lips written again keep it");
+  const e3 = await core.lipsOfLine(call, project, e2.record);
+  check(!JSON.parse(fs.readFileSync(e3.record, "utf8")).edits, "other lips do not take it over");
   const stray = await core.lipsOfLine(call, project, path.join(other, "t-2.timings.json")).then(() => undefined, (e) => e.message);
   check(/not a made line's record/.test(stray ?? ""), `another file is refused: ${stray}`);
 

@@ -125,16 +125,16 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
   const host: LipSyncHost = {
     projectDir: deps.projectDir,
     voiceLips,
-    addLine: ({ spoken, text, speaker, lips }) => {
+    addLine: ({ spoken, text, speaker, lips, edits }) => {
       const project = deps.projectDir();
       if (!project) throw new Error("No project is open in REDcode.");
-      return write({ take: takeFileOf(spoken, text), speaker, project, lips: lips && { model: voiceLips.model, clip: lips } });
+      return write({ take: takeFileOf(spoken, text), speaker, project, lips: lips && { model: voiceLips.model, clip: lips }, edits });
     },
-    async updateLips(line, lips) {
+    async updateLips(line, lips, edits) {
       const project = deps.projectDir();
       if (!project) throw new Error("No project is open in REDcode.");
-      const written = await lipsOfLine(call, project, line.recordFile, lips && { model: voiceLips.model, clip: lips });
-      deps.log.appendLine(`Lip Sync: wrote ${written.clip} again with lips from its ${lips ? "voice" : "letters"}`);
+      const written = await lipsOfLine(call, project, line.recordFile, lips && { model: voiceLips.model, clip: lips }, edits);
+      deps.log.appendLine(`Lip Sync: wrote ${written.clip} again with lips from its ${lips ? "voice" : "letters"}${edits.length ? `, with ${edits.length} changes by hand` : ""}`);
       return written;
     },
     async tryLine(line) {

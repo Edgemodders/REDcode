@@ -80,6 +80,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
 | [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 **passed** (EDGEweb's run on 01402c9); WV-2 half passed (EDGEweb's run, 2026-12-29: the slots' `.xl` was gone from the game, fixed); WV-4 **passed** (EDGEweb's run); WV-2 **passed** (EDGEweb's run); WV-3, the look, is the owner's |
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-4 **not run** on a packaged build; VL-6 and VL-7, the looks, are the owner's, not run |
+| [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | The checks **pass**, and CE-1 to CE-6 by REDcode's own script in a test VS Code; **not run** on a packaged build |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
 | [The world index (W1)](#the-world-index-w1) | Unit checks and a probe; by hand (EDGEweb's script) | World index W1 | 2026-12-11 | **Passed** (EDGEweb's script, 2026-12-11 and 2026-12-14, WI1 to WI7) |
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
@@ -3885,6 +3886,23 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W4 as built). The Lip Sy
 | VL-7 | The owner's, with the game running and a save loaded, in the same window: File > Open Folder..., E:\Modding\Cyberpunk 2077\Projects\LipSyncProbe, then **REDcode: Open Lip Sync**, `jackie`. Under **Made lines** click "Home. Something definitely feels different." Press **Try in Game** and watch her mouth. Then press **Voice**, **Update Line** and **Try in Game** again. **Look:** at her mouth the second time | Do the lips from the voice look better in the game than the ones from the letters? |
 
 2026-12-30, by script in a test copy of VS Code (the build before the commit, a stand-in for EDGEwave that gives a kept take of Panam, a container named for the test): **VL-1 to VL-5 as expected**. The first run found the lips held shut through most of the talking: the rule for closing them came from the wrong shape. Fixed the same day, and measured as above.
+
+### Made lines W5: the lips changed by hand (#51)
+
+Built 2026-12-30 ([Made lines](design/made-lines.html), W5 as built). No game, no Docker and nothing spent: a kept take is enough.
+
+**Checks, passed (2026-12-30, REDbridge 0.24.0):** `packages/lipsync-core/scripts/check-edits.mjs` (what each step does to a curve, and what is refused), and `check-write.mjs`, with the steps in a set read back from the game's own format and in its record.
+
+| Step | Do | Expected |
+|---|---|---|
+| CE-1 | By script, in a scratch copy of `Projects\LipSyncProbe`. **REDcode: Open Lip Sync**, a game line of any character | No **Edit** button |
+| CE-2 | A kept take's words, **Speak**, then **Edit**. Drag along the **Lips** lane from about 0.5 s to 1 s | The stretch is tinted, the line above the curves says "Lips, 0.50 to 1.00 s", and the three sliders work |
+| CE-3 | **Strength** to 40%, then **Time** to +0.10 s. Ctrl+Z, Ctrl+Y | The curves and the head follow at once. The steps read "Lips 40%" and "Lips +0.10 s"; Ctrl+Z takes the second off and Ctrl+Y puts it back |
+| CE-4 | Shift+drag on the voice; then, from the top of the **Jaw** curve, drag down | "Every lane"; then a third step "Jaw open -0.…", and the jaw opens less there. A plain click in a lane only moves the marker |
+| CE-5 | **Add to Project**. Take the first step off with its ×. Close the tab, open the line again, press **Edit** | The record has `edits` with three steps. With one off, **Update Line** shows and **Try in Game** is grey, and it is still so after the tab was closed |
+| CE-6 | **Update Line**, then **Reset**, then Ctrl+Z | "Written: … with your changes", and the record has two steps. Reset clears the list, and Ctrl+Z brings it back |
+
+2026-12-30, by script in a test copy of VS Code (the build before the commit): **CE-1 to CE-6 as expected**.
 
 ### Made lines W3: the Lip Sync tab (#51)
 

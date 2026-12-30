@@ -113,7 +113,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | W2 | The `.wem` through EDGEwave 0.5.0's `wemOf` ([EDGEwave #17](https://github.com/Edgemodders/EDGEwave/issues/17)) | **Built 2026-12-28**, checked by script with the real Wwise ([as built](#w2-as-built)); not yet heard in the game |
 | W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game. Try in Game over REDnode 0.93.0's `world.speak` (passed in the game), with a `.wem` from W2 or one EDGEwave's Voice Lines made | **Built 2026-12-14**, hand test passed 2026-12-15 ([as built](#w3-as-built)) |
 | W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | **Built 2026-12-30**, checked by script and in a test VS Code ([as built](#w4-as-built)); the look at it, and in the game, are the owner's |
-| W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
+| W5 | Fine-tuning: the curves edited in the tab, kept as steps | **Built 2026-12-30**, checked by script and in a test VS Code ([as built](#w5-as-built)) |
 
 ## W1 as built
 
@@ -184,3 +184,20 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | For tools | `makeLine({ lips: "voice" })` asks before it downloads. The MCP tool `lipsync_write` with `lips: "voice"` never downloads: it says to press **Voice** in the tab once. It starts the container for the call and stops it after |
 | Checks | `scripts/check-voice.mjs` (no Docker, no game, no card: a stand-in for each), `check-write.mjs` part 7 against the game, the tab in a test VS Code, and `lipsync_write` through an MCP client |
 | Not done | Where the letters' timing is known, its m, b and p could be given to the voice's lips, if the look finds closures missing or too many |
+
+## W5 as built
+
+2026-12-30. `packages/lipsync-core/src/edits.ts` (the steps, with no Node imports, since the page runs it for every move of a slider), `writeLine`'s and `lipsOfLine`'s `edits`, and the tab.
+
+| Part | As built |
+|---|---|
+| Where | **Edit**, beside Loop, on a made line. A game line has none: nothing of it is written into a project |
+| A stretch | Drag along a lane (Jaw, Lips, Tongue, Brows ...) to mark it, or hold Shift and drag on the voice to mark every lane. **Strength** (0 to 200%), **Time** (0.3 s earlier or later) and **Smooth** then change that stretch, fading in and out just outside it. A slider moved again changes the same step |
+| One curve | Drag up or down from a curve. It is pulled there and falls back to where it was over 0.15 s on each side, or over the marked stretch when it is inside one. Its twin on the other side of the face goes with it, unless Alt is held |
+| The steps | Listed under the sliders, each with a button to take it off, and Undo, Redo and Reset. The lips as they were made stay underneath, and the steps are worked out again from the start each time. **Letters** and **Voice** each have their own |
+| Kept | At once, beside the lip sync cache, so closing the tab loses none. **Add to Project** and **Update Line** write them. A line that another tool has written since starts from what that tool wrote |
+| The record | `edits`: `kind` (`strength`, `time`, `smooth`, `pull`), `on` (lanes, or poses by name), `from`, `to`, `amount`, and `at` for a pull. `lips` and the timings stay unedited beside it. The same take on the same lips written again keeps them, so another tool's call does not lose a modder's work; an empty list takes them off |
+| Limits | A pose stays between 0 and 1. Time never runs backwards. The line's envelopes, and the overrides that mute the acting, follow the edited lips as they follow unedited ones |
+| For tools | `makeLine({ edits })` and `lipsync_write`'s `edits` |
+| Checks | `scripts/check-edits.mjs` (the steps, no game), `check-write.mjs` part 7 against the game, and the tab in a test VS Code |
+| Not done | Playing a marked stretch over and over; making a stretch again from the letters or the voice alone |

@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { editLips } from "../../../packages/lipsync-core/src/edits";
 import { clipValues, faceSolver, type ClipTracks, type FaceSetup } from "../../../packages/lipsync-core/src/faceSolve";
 
 interface HeadMessage {
@@ -126,3 +127,5 @@ const api = {
 };
 
 (window as unknown as { lipsyncHead: typeof api }).lipsyncHead = api;
+// The changes by hand (W5), worked out in the page for every move of a slider.
+(window as unknown as { lipsyncEdit: typeof editLips }).lipsyncEdit = editLips;

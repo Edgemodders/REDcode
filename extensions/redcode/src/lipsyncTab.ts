@@ -4,9 +4,10 @@
 // shares; this file is the tab and its messages. Moved from EDGEfab on 2026-11-22.
 
 import * as vscode from "vscode";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { headModel, lipsyncCacheDir, lipsyncCharacters, lipsyncClip, lipsyncLines, madeClip, madeLines, speechClip, voiceSamples, DefaultLanguage, type BridgeCall, type LineTimings, type LipsyncCharacter, type LipsyncClip, type MadeLineRecord, type WrittenLine } from "../../../packages/lipsync-core/src/index";
+import { headModel, lipsyncCacheDir, lipsyncCharacters, lipsyncClip, lipsyncLines, madeClip, madeLines, readLipEdits, speechClip, voiceSamples, DefaultLanguage, type BridgeCall, type LineTimings, type LipEdit, type LipsyncCharacter, type LipsyncClip, type MadeLineRecord, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import { lipsyncHtml } from "./lipsyncPage";
 import type { VoiceLipsMaker } from "./voiceLips";
 
@@ -24,9 +25,10 @@ export interface LipSyncHost {
   /** REDcode's open project's folder, where made lines go; undefined when none is open. */
   projectDir(): string | undefined;
   /** Writes a take into the open project as the game's lip sync, with `lips` made from its voice when given. */
-  addLine(request: { spoken: SpokenLine; text: string; speaker: string; lips?: LipsyncClip }): Promise<WrittenLine>;
-  /** Writes a line of the project again with lips from its voice, or without them the ones from its letters. */
-  updateLips(line: { recordFile: string }, lips?: LipsyncClip): Promise<WrittenLine>;
+  addLine(request: { spoken: SpokenLine; text: string; speaker: string; lips?: LipsyncClip; edits: LipEdit[] }): Promise<WrittenLine>;
+  /** Writes a line of the project again with lips from its voice, or without them the ones from its letters, and the
+   *  changes by hand over them. */
+  updateLips(line: { recordFile: string }, lips: LipsyncClip | undefined, edits: LipEdit[]): Promise<WrittenLine>;
   /** Lips made from a voice, on this PC (W4). */
   voiceLips: VoiceLipsMaker;
   /** Try in Game: a stand-in in the running game says a line of the project. Answers what happened, in words. */
@@ -76,6 +78,29 @@ export function projectLines(project: string | undefined, voiceTag: string, lang
     .filter((r) => r.speaker === who)
     .map((r) => ({ ...r, setFile: path.join(project, "source", "archive", ...r.set.split("\\")) }))
     .sort((a, b) => b.made.localeCompare(a.made));
+}
+
+type LipsFrom = "letters" | "voice";
+/** The changes by hand not written into the project yet, for each of a line's lips. */
+type Drafts = Record<LipsFrom, LipEdit[]>;
+
+/** Where a line's drafts wait, so that closing the tab loses none: beside the lip sync cache, by the file they are for. */
+const draftFile = (of: string) => path.join(lipsyncCacheDir(), "edits", `${createHash("sha256").update(of.toLowerCase()).digest("hex").slice(0, 20)}.json`);
+
+/** `stamp` is the line's own date: a line written since by another tool has other lips, so its old drafts are not for it. */
+function readDrafts(of: string, stamp: string | undefined, saved?: { from: LipsFrom; edits: LipEdit[] }): Drafts {
+  const none: Drafts = { letters: [], voice: [] };
+  if (saved) none[saved.from] = saved.edits;
+  try {
+    const j = JSON.parse(fs.readFileSync(draftFile(of), "utf8"));
+    return (j.stamp ?? undefined) === stamp ? { letters: readLipEdits(j.letters), voice: readLipEdits(j.voice) } : none;
+  } catch {
+    return none;
+  }
+}
+function keepDrafts(of: string, stamp: string | undefined, d: Drafts): void {
+  fs.mkdirSync(path.dirname(draftFile(of)), { recursive: true });
+  fs.writeFileSync(draftFile(of), JSON.stringify({ stamp, ...d }));
 }
 
 let panel: vscode.WebviewPanel | undefined;
@@ -202,6 +227,15 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
       ],
     });
   };
+  /** What a made line's drafts are kept by, and what its project has. */
+  const draftsOf = (id: string) => {
+    const take = tabTakes.find((t) => t.id === id);
+    const line = take ? undefined : lines().find((r) => r.clip === id);
+    if (!take && !line) return undefined;
+    const of = take ? take.spoken.wav : line!.recordFile;
+    const saved = line && { from: (line.lips ? "voice" : "letters") as LipsFrom, edits: readLipEdits(line.edits) };
+    return { of, stamp: line?.made, saved, drafts: readDrafts(of, line?.made, saved) };
+  };
   // Shows a made line: a take from the tab, or a line of the project by its clip's name.
   const showMade = async (id: string) => {
     if (!current) return;
@@ -213,6 +247,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
     // Its lips: from the letters, and from the voice once made. A line shows the ones in the project first.
     const voice = voiced.get(id) ?? (line?.lips ? madeClip(line) : undefined);
     const saved = line ? (line.lips ? "voice" : "letters") : undefined;
+    const edits = draftsOf(id)!;
     const wav = take ? take.spoken.wav : path.join(path.dirname(line!.recordFile), line!.wav);
     // The takes of the same words, to pick between: every take EDGEwave keeps up to the highest seen (a kept take
     // is free, asked for by its number), each the tab's own once it is loaded.
@@ -228,7 +263,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
       id,
       words,
       clip,
-      lips: { voice, saved, on: saved ?? (voice ? "voice" : "letters") },
+      lips: { voice, saved, on: saved ?? (voice ? "voice" : "letters"), edits: edits.drafts, savedEdits: edits.saved?.edits ?? [] },
       said: clip.events.map((e) => e.shape).join(" "),
       voice: take ? take.spoken.voice?.name ?? take.spoken.voice?.id : undefined,
       take: take?.spoken.take,
@@ -322,7 +357,11 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
         if (!host.projectDir()) return void post({ type: "lineNote", text: "Open a project in REDcode first: Add to Project writes into it.", bad: true });
         post({ type: "lineNote", text: "Adding the line to the project ..." });
         const lips = voiced.get(take.id);
-        const written = await host.addLine({ spoken: take.spoken, text: take.words, speaker: current.voiceTag, lips: m.lips === "voice" ? lips : undefined });
+        const drafts = draftsOf(take.id)!.drafts;
+        const written = await host.addLine({ spoken: take.spoken, text: take.words, speaker: current.voiceTag, lips: m.lips === "voice" ? lips : undefined, edits: drafts[m.lips === "voice" ? "voice" : "letters"] });
+        fs.rmSync(draftFile(take.spoken.wav), { force: true });
+        const added = lines().find((r) => r.clip === written.clip);
+        if (added) keepDrafts(added.recordFile, added.made, drafts);
         tabTakes = tabTakes.filter((t) => t !== take);
         // A line of the same words that was there before had another take's voice.
         voiced.delete(written.clip);
@@ -339,9 +378,17 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
         if (!line || (m.lips === "voice" && !lips)) return;
         if (line.lips && !voiced.has(line.clip)) voiced.set(line.clip, madeClip(line));
         post({ type: "lineNote", text: "Writing the line's lips ..." });
-        await host.updateLips(line, lips);
+        const drafts = draftsOf(line.clip)!.drafts;
+        const edits = drafts[lips ? "voice" : "letters"];
+        await host.updateLips(line, lips, edits);
+        const written = lines().find((r) => r.clip === line.clip);
+        if (written) keepDrafts(written.recordFile, written.made, drafts);
         await showMade(line.clip);
-        post({ type: "lineNote", text: `Written: the line in the project now has the lips from its ${lips ? "voice" : "letters"}. Try in Game needs no restart.` });
+        post({ type: "lineNote", text: `Written: the line in the project now has the lips from its ${lips ? "voice" : "letters"}${edits.length ? ", with your changes" : ""}. Try in Game needs no restart.` });
+      } else if (m?.type === "edits") {
+        // Changes by hand, kept as the page makes them; Add to Project and Update Line write them.
+        const d = draftsOf(String(m.line));
+        if (d && (m.lips === "letters" || m.lips === "voice")) keepDrafts(d.of, d.stamp, { ...d.drafts, [m.lips]: readLipEdits(m.edits) });
       } else if (m?.type === "voiceLips") {
         // Voice: the line's lips from its sound alone, by Audio2Face on this PC. A made line's WAV is read here; a
         // game line's sound comes from the page, which has it decoded.
