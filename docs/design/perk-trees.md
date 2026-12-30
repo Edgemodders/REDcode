@@ -1,0 +1,109 @@
+---
+title: Perk Trees
+---
+
+# Perk Trees
+
+Draft for the owner, 2026-12-30. Asked for by the owner the same day. Nothing here is built. The facts come from reading the game's files, its decompiled scripts and other people's mods; nothing has been tried in the game yet.
+
+**The goal:** one editor in REDcode for two jobs.
+
+1. Change the game's own perk trees, or refill one with new perks.
+2. Design a new perk screen that looks as if the game's makers built it, circuits included, and open it from a mod.
+
+## What the study settled
+
+### The game's trees
+
+| Question | Answer |
+|---|---|
+| Where are the perks? | In TweakDB: 198 perks, each with a place, an attribute, a tier, the perks it needs, an icon, texts and one to three levels. Five are in no tree |
+| Where is the screen? | In one file, `new_perks.inkwidget`. All five attributes share one screen with 50 places. The Relic tree has its own with 9 |
+| Who draws the circuits? | The screen file. Each place holds ready-made circuit pictures to other places. The game shows one when the perk at its far end needs the perk at this one |
+| Can we count on that? | Yes. All 178 links in the game's trees have a circuit ready in the file |
+| So what can change without touching the screen? | Which perk sits where, what it needs, its name, text, icon, tier, levels and effects. The circuits follow by themselves |
+| What is the limit? | The attribute screen has circuits for 96 pairs of places. A link between any other two places works but shows no circuit. A place cannot be added or moved |
+| Is there room for more perks? | Yes. Each attribute's tree has 8 to 17 empty places. The Relic tree has none |
+| Can a brand new perk go in? | Another mod does it, by adding to the game's list of perk names while it runs. What a save does with such a perk, above all after the mod is removed, is not known |
+| Can a perk cost more than one point? | Not through TweakDB. The game's script takes one point a level, and three for the Relic tree's main perks |
+
+### The circuits
+
+The pictures are in `perks_new.inkatlas` (today's trees) and `atlas_perks_connections.inkatlas` (the denser ones from the older screen). A circuit has three looks: not reachable, ready to buy, bought. The game does that by colouring the same picture, so a new screen can use the game's own pictures by their path. We copy nothing out of the game and ship none of its art.
+
+### The mod the owner named
+
+No mod in the Vortex library is called Shadowrunner. **Stealthrunner** (Nexus 7616) fits the description, and is the one studied here. It builds a whole perk screen in redscript with Codeware and opens it from the Character menu.
+
+| Its way | What we take from it |
+|---|---|
+| Every perk's place and every circuit piece is typed into the code by hand: picture, turn, position | The editor does this work: draw it, and the code is written for you |
+| Each half of a circuit takes the colour of the perk at its end. For that it ships its own recoloured copies of the game's circuit pictures | Colour the whole circuit, as today's game screens do. No copies needed |
+| Loose circuits with no perk on them fill the empty space | The same, as decoration |
+| Its perks spend the game's perk points, and its own code does what they do | Both as choices |
+
+Its code and files are studied only, never copied.
+
+## What a modder sees
+
+**REDcode: Open Perk Trees**, with a picture of the real screen in the middle: the game's own cells, icons and circuits, read from the modder's own copy of the game.
+
+### The game's trees
+
+1. Pick a tree: Body, Reflexes, Technical Ability, Intelligence, Cool or Relic.
+2. Drag a perk to an empty place, or onto another perk to swap them. Drag from one perk to another to make the second need the first. The circuit lights up. While you drag, the places that have a circuit to this one are marked.
+3. Click a perk to change its name, text, icon, tier and levels in a panel. **Preview** shows the tree as not reachable, ready to buy or bought.
+4. It is saved in the project as a TweakXL file that holds only what changed, with the texts in the project's own text file. Pack as usual.
+
+Two mods that change different perks work together. If both change the same thing, one of them wins.
+
+### A new screen
+
+1. **New Screen**: empty, or started from one of the game's trees.
+2. Put perks anywhere: small, milestone and master cells, as the game has them. They snap to spacings where a game circuit fits exactly.
+3. Link two perks and the editor picks the circuit that fits. **Next Circuit** and **Turn** change it. Loose circuits can be put anywhere as decoration.
+4. Set the title, colours, background, points and what each level does.
+5. **Make for Game** writes the screen into the project.
+
+What a level can do:
+
+| Kind | For |
+|---|---|
+| The effects of an existing game perk | No code |
+| Changes to V's stats, such as health or crit chance | No code |
+| A call to the mod's own code, in redscript or in REDnode | Anything else |
+
+## How a new screen runs in the game
+
+The editor keeps the design in one file in the project and writes redscript from it. That script draws the screen through Codeware, keeps the bought levels in the save, and works for every player, with or without REDnode.
+
+A mod opens it with one line of redscript. REDnode gets the same as a call from JavaScript, and is told when a perk is bought. REDnode's own way of drawing the game's UI cannot take clicks yet, so waiting for that would hold this up. It can take over the drawing later without changing the design file.
+
+## Stages
+
+| Stage | What | Done when |
+|---|---|---|
+| PT0 | Three small tests in the game, by hand-made files: move a perk and change what it needs; add a new perk, save, remove the mod, load; one small new screen with cells and coloured circuits | We know what works before the editor is built |
+| PT1 | The editor shows the game's six trees as the game draws them | They match pictures from the game |
+| PT2 | Change the game's trees | A changed tree plays in the game |
+| PT3 | Draw a new screen, with circuits that pick themselves | A screen can be drawn and saved |
+| PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it | A new screen plays in the game |
+| PT5 | New perks in the game's own trees | Only if PT0 shows that saves survive it |
+
+PT0 needs a save the owner can lose: the second test may damage it.
+
+## To agree
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | What runs a new screen? | Redscript with Codeware, written by the editor, with a REDnode call on top. Every player can use it, and it can be built now |
+| 2 | How does the player open it? | A button on the Character screen by default. A mod can turn that off and open it from its own code |
+| 3 | Which points does a new screen spend? | Its own, given out by the mod, by default. If the mod is removed, no perk points are lost. The game's perk points as the other choice |
+| 4 | May the editor replace the game's perk screen file, to add places and circuits there? | No, not at first. Only one mod at a time can replace that file, so two such mods would break each other. Somebody who needs more places makes a new screen |
+
+## Not checked
+
+- Anything in the game. All of the above is from files and scripts.
+- What happens to points already spent on a perk that a mod moves or takes out of its tree.
+- Whether a save keeps a new perk by its name or by its number. By number, two mods could mix up each other's perks.
+- Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.
