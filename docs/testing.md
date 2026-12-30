@@ -3907,6 +3907,8 @@ Below, *the can* is `base\environment\decoration\food\drinks\soda_can\soda_can_f
 | FC-5 | `exterior_-26_-39_0_0.streamingsector` added to a scratch project; FC-1 again | Its row says "the project's sector", and picking it opens the project's file |
 | FC-6 | `EDGEMODDERS_WORLD_INDEX` at an empty folder, a window reload, then **REDcode: Find Every Copy** with the can's path typed in | A message says what the world index is and offers **Build World Index**. Do not press it |
 
+2026-12-30, by REDcode's own script in a test copy of VS Code (REDbridge 0.24.0, a copy of the index): **FC-1 to FC-6 as expected**, and with a fifth of the sectors marked unread the list's first row said "only 21,080 of 26,350 sectors are in the index" and offered to build the rest.
+
 ### Made lines W5: the lips changed by hand (#51)
 
 Built 2026-12-30 ([Made lines](design/made-lines.html), W5 as built). No game, no Docker and nothing spent: a kept take is enough.
