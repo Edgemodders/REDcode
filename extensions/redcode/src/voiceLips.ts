@@ -61,6 +61,28 @@ async function download(): Promise<boolean> {
   });
 }
 
+/** A notification with a moving bar, from its first words until `end`. */
+function toast(title: string) {
+  let end: () => void = () => undefined;
+  let shown: vscode.Progress<{ message?: string }> | undefined;
+  let text = "";
+  let open = false;
+  const ended = new Promise<void>((r) => (end = r));
+  return {
+    say(words: string) {
+      text = words;
+      if (open) return shown?.report({ message: text });
+      open = true;
+      void vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, (progress) => {
+        shown = progress;
+        progress.report({ message: text });
+        return ended;
+      });
+    },
+    end: () => end(),
+  };
+}
+
 export function voiceLipsMaker(log: (line: string) => void): VoiceLipsMaker {
   let idle: ReturnType<typeof setTimeout> | undefined;
   let abort: AbortController | undefined;
@@ -82,13 +104,17 @@ export function voiceLipsMaker(log: (line: string) => void): VoiceLipsMaker {
     const from = Date.now();
     abort = new AbortController();
     started = true;
+    // The wait for the start is said over the whole window too: it is long, and the modder may look at another line.
+    // Lips made by an Audio2Face already running take a few seconds, which the tab shows by itself.
+    const wait = toast("Lip Sync");
     try {
-      const port = await startFaceServer({ signal: abort.signal, onProgress: (t) => say(`${t} ...`), log: (t) => log(`Lip Sync: Audio2Face said:\n${t}`) });
+      const port = await startFaceServer({ signal: abort.signal, onProgress: (t) => (say(`${t} ...`), wait.say(t)), log: (t) => log(`Lip Sync: Audio2Face said:\n${t}`) });
       say("Making the lips from the voice ...");
       const clip = await voiceClip(port, samples, name);
       log(`Lip Sync: lips from the voice for ${name}, ${clip.tracks.length} tracks, ${Date.now() - from} ms`);
       return clip;
     } finally {
+      wait.end();
       idle = setTimeout(() => void stop(), IdleMs);
     }
   };

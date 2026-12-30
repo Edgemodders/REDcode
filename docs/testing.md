@@ -3879,7 +3879,7 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W4 as built). The Lip Sy
 
 | Step | Do | Expected |
 |---|---|---|
-| VL-1 | By script, with Docker running and NVIDIA's image on the PC. **REDcode: Open Lip Sync**, Panam, the line `f_18DA4970A644D000` ("Because that means one day we'll see each other again."). In the **Lips** row press **Voice** | "Preparing Audio2Face for your graphics card …" for about a minute the first time ("Starting Audio2Face …" later), then **Voice** is lit and the curves are about 45 tracks. **The game's** switches back. Opened again, the line has its **Voice** at once |
+| VL-1 | By script, with Docker running and NVIDIA's image on the PC. **REDcode: Open Lip Sync**, Panam, the line `f_18DA4970A644D000` ("Because that means one day we'll see each other again."). In the **Lips** row press **Voice** | "Preparing Audio2Face, about a minute the first time …" for about a minute the first time ("Starting Audio2Face …" later), then **Voice** is lit and the curves are about 45 tracks. **The game's** switches back. Opened again, the line has its **Voice** at once |
 | VL-2 | By script, in a scratch copy of `Projects\LipSyncProbe` with a kept take of Judy (the set-up under Made lines W3, so nothing is spent). Speak the take's words, press **Voice**, then **Add to Project** | The note starts "Added:". The line's `.json` in `judy.lines` has `lips` with `from: "voice"` |
 | VL-3 | On that line press **Letters** | **Update Line** shows and **Try in Game** is grey. Press **Update Line**: "Written: the line in the project now has the lips from its letters.", the button goes, Try in Game is back, and the record has no `lips`. The same with **Voice** puts them back |
 | VL-4 | Close the Lip Sync tab, then `docker ps` | `redcode-audio2face` is not in the list. `a2f-nim` was not touched |
@@ -3890,6 +3890,8 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W4 as built). The Lip Sy
 2026-12-30, by script in a test copy of VS Code (the build before the commit, a stand-in for EDGEwave that gives a kept take of Panam, a container named for the test): **VL-1 to VL-5 as expected**. The first run found the lips held shut through most of the talking: the rule for closing them came from the wrong shape. Fixed the same day, and measured as above.
 
 2026-12-30, by EDGEweb's run on 4cd3250, in EDGEkit with REDbridge 0.25.0, on a kept take: **VL-1 to VL-5 as expected**, and Voice, Letters, Update Line and the container's stop once more on c86b603. The first start took 75 s in all and later ones 11 s. Letters and then Voice again gave the same `.anims`, byte for byte. While the container started, the PC's free memory fell to 1.8 GB of 64 for a moment, with many programs open.
+
+**A busy sign while it works** (the owner's ask, 2026-12-30): while Audio2Face starts, a notification with a moving bar says so, and it stays when another line is opened; and a thin line moves under the tab's header while anything there is being read, made, voiced or tried. 2026-12-30, by script in a test copy of VS Code, with stand-ins for Docker and Audio2Face (`fake-docker.mjs` with `ports`): **as expected** at a first start, with another line opened meanwhile, with Audio2Face running already (the line only, no notification), at a start that failed, and with the tab closed during a start. Not watched during a real first start.
 
 ### Other tools in the sector view (P1)
 

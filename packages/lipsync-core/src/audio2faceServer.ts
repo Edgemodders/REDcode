@@ -234,7 +234,7 @@ export async function startFaceServer(options: { onProgress?: (text: string) => 
   }
   try {
     if (!c.running) {
-      options.onProgress?.(first ? "Preparing Audio2Face for your graphics card, about a minute the first time" : "Starting Audio2Face");
+      options.onProgress?.(first ? "Preparing Audio2Face, about a minute the first time" : "Starting Audio2Face");
       const a = await docker("POST", `/containers/${c.id}/start`);
       if (a.status >= 300 && a.status !== 304) {
         const said = String(jsonOf(a)?.message ?? `status ${a.status}`);

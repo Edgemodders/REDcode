@@ -21,6 +21,11 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   html, body { height: 100%; }
   body { margin: 0; padding: 0; color: var(--vscode-foreground); background: var(--vscode-editor-background); font: 13px/1.45 var(--vscode-font-family, sans-serif); display: flex; flex-direction: column; }
   header { display: flex; align-items: baseline; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  /* A moving line under the header while anything here is being read, made or tried. */
+  #busyLine { position: relative; height: 3px; margin-top: -1px; flex: none; overflow: hidden; }
+  #busyLine.on { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+  #busyLine.on::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: var(--accent); animation: busy-move 1.2s ease-in-out infinite; }
+  @keyframes busy-move { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
   h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
   .dim { color: var(--dim); }
   .grow { flex: 1; }
@@ -119,6 +124,7 @@ ${buttonInline(nonce)}
   <span class="grow"></span>
   <button id="change" title="Pick another character by voice tag">Change Character</button>
 </header>
+<div id="busyLine"></div>
 <main>
   <aside>
     <div class="top"><input type="text" id="filter" placeholder="Filter scenes: a quest (mq306), voice sets (vset_) ..." spellcheck="false"></div>
@@ -528,7 +534,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   }
   function lipsNote(s, bad) {
     var e = $("lipsNote"); e.textContent = s || ""; e.className = bad ? "bad" : "dim";
-    var running = (s || "").slice(-3) === "...";
+    var running = busy("lips", s);
     if (!running && state.lips) state.lips.waiting = null;
     Array.prototype.forEach.call(document.querySelectorAll("#lipsList button"), function (b) { b.disabled = running; });
   }
@@ -552,7 +558,14 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     $("tryLine").disabled = running || !line.inProject || other;
     $("tryLine").title = other ? "Update Line first: Try in Game plays the project's files" : line.inProject ? "A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)" : "Add to Project first: Try in Game plays the project's files";
   }
-  function lineNote(s, bad) { var e = $("lineNote"); e.textContent = s || ""; e.className = bad ? "dim bad" : "dim"; }
+  // What runs says so in a note that ends in "...": the line under the header moves while any of them does.
+  var running = {};
+  function busy(where, s) {
+    running[where] = (s || "").slice(-3) === "...";
+    $("busyLine").className = Object.keys(running).some(function (k) { return running[k]; }) ? "on" : "";
+    return running[where];
+  }
+  function lineNote(s, bad) { busy("line", s); var e = $("lineNote"); e.textContent = s || ""; e.className = bad ? "dim bad" : "dim"; }
 
   function showLines(data, append) {
     var box = $("gameBox");
@@ -584,6 +597,8 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     stop();
     Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
     row.classList.add("on");
+    // What another line was waiting for is not this one's: a take being voiced is not shown any more either.
+    lipsNote(""); lineNote(""); sayNote(""); $("speak").disabled = false; $("again").disabled = false;
     $("versions").hidden = true; $("lips").hidden = true; $("lineActions").hidden = true; $("edit").hidden = true; $("editBar").hidden = true; state.sel = null; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
     $("empty").hidden = true; $("detail").hidden = false;
     $("words").textContent = l.text ? said(l.text) : "(no words in this language)";
@@ -598,7 +613,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   // What VS Code keeps for this tab over a window reload: the character, and the line that is open.
   function remember() { if (host.setState) host.setState({ character: state.character, clip: state.line && !state.line.made ? state.line.clip : undefined, scene: state.line && !state.line.made ? state.scene : undefined, volume: Number($("volume").value) }); }
 
-  function setStatus(s, bad) { var e = $("status"); e.textContent = s; e.className = bad ? "bad" : ""; }
+  function setStatus(s, bad) { busy("lines", s); var e = $("status"); e.textContent = s; e.className = bad ? "bad" : ""; }
 
   function gotAudio(m) {
     if (!state.line || m.clip !== state.line.clip) return;
@@ -625,7 +640,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       $("tag").textContent = "voice tag " + m.character.voiceTag + " · " + m.character.scenes + (m.character.scenes === 1 ? " scene" : " scenes") + " · " + m.language;
       state.twoVoices = /^v(_|$)/.test(m.character.voiceTag);
       state.character = m.character.voiceTag; state.reopen = m.reopen || null;
-      state.clip = null; state.line = null; $("detail").hidden = true; $("empty").hidden = false; $("filter").value = m.scene || "";
+      state.clip = null; state.line = null; $("detail").hidden = true; $("empty").hidden = false; $("filter").value = m.scene || ""; lipsNote(""); lineNote("");
       remember();
       $("say").placeholder = "Type a new line for " + m.character.name + ", then press Enter"; $("again").hidden = true; sayNote("");
     } else if (m.type === "made") {
@@ -663,8 +678,8 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       // The buttons wait while a step runs (its note ends in "..."), then come back.
       // No regex here: this script sits in a template string, which dropped the regex's backslashes, so it matched every
       // note and Try in Game stayed grey after Add to Project (EDGEweb's MW3, 2026-12-14).
-      lineButtons((m.text || "").slice(-3) === "...");
       lineNote(m.text, m.bad);
+      lineButtons(running.line);
     }
     else if (m.type === "lines") showLines(m.data, m.append);
     else if (m.type === "clip") {
@@ -703,7 +718,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
   });
 
   $("play").onclick = play;
-  function sayNote(s, bad) { var e = $("sayNote"); e.textContent = s || ""; e.className = bad ? "dim bad" : "dim"; }
+  function sayNote(s, bad) { busy("say", s); var e = $("sayNote"); e.textContent = s || ""; e.className = bad ? "dim bad" : "dim"; }
   function speak(take) {
     var words = $("say").value.trim();
     if (!words || $("speak").disabled) return;

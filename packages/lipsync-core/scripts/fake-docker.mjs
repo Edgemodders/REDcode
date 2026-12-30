@@ -4,7 +4,8 @@
 import * as http from "node:http";
 
 export async function fakeDocker(address, options = {}) {
-  const state = { image: false, container: undefined, running: false, asked: [], stepMs: options.stepMs ?? 5, refuse: undefined };
+  // `ports` ({ http, grpc }) is a card that works: the container starts, and is reached there.
+  const state = { ports: options.ports, image: false, container: undefined, running: false, asked: [], stepMs: options.stepMs ?? 5, refuse: undefined };
   const server = http.createServer((q, r) => {
     const url = decodeURIComponent(q.url);
     state.asked.push(`${q.method} ${url}`);
@@ -32,10 +33,12 @@ export async function fakeDocker(address, options = {}) {
       }
       if (/^\/images\/.*\/json/.test(url)) return state.image ? send(200, {}) : send(404, { message: "No such image" });
       if (/^\/containers\/create/.test(url)) return (state.container = JSON.parse(body)), send(201, { Id: "c1" });
+      if (/^\/containers\/[^/]+\/start/.test(url) && state.ports) return (state.running = true), send(204);
+      if (/^\/containers\/[^/]+\/kill/.test(url)) return (state.running = false), send(204);
       if (/^\/containers\/[^/]+\/start/.test(url)) return send(500, { message: 'could not select device driver "" with capabilities: [[gpu]]' });
       if (/^\/containers\/[^/]+\/logs/.test(url)) return r.end();
-      if (q.method === "DELETE") return (state.container = undefined), send(204);
-      if (/^\/containers\/[^/]+\/json/.test(url)) return state.container ? send(200, { Id: "c1", Config: { Labels: state.container.Labels }, State: { Running: false }, NetworkSettings: { Ports: {} } }) : send(404, { message: "No such container" });
+      if (q.method === "DELETE") return (state.container = undefined), (state.running = false), send(204);
+      if (/^\/containers\/[^/]+\/json/.test(url)) return state.container ? send(200, { Id: "c1", Config: { Labels: state.container.Labels }, State: { Running: state.running }, NetworkSettings: { Ports: state.running ? { "52000/tcp": [{ HostPort: String(state.ports.grpc) }], "8000/tcp": [{ HostPort: String(state.ports.http) }] } : {} } }) : send(404, { message: "No such container" });
       send(404, { message: "?" });
     });
   });
