@@ -51,8 +51,9 @@ export function lipsyncHtml(cspSource: string, headScript?: string): string {
   #sayNote { flex-basis: 100%; font-size: 12px; min-height: 0; }
   #sayNote:empty { display: none; }
   #sayNote.bad { color: var(--vscode-errorForeground, #f48771); }
-  #versions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; color: var(--dim); font-size: 12px; }
-  #versions button { padding: 2px 10px; }
+  #versions, #lips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; color: var(--dim); font-size: 12px; }
+  #versions button, #lips button { padding: 2px 10px; }
+  #lipsNote.bad { color: var(--vscode-errorForeground, #f48771); }
   #lineActions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
   #lineNote { font-size: 12px; }
   #lineNote.bad { color: var(--vscode-errorForeground, #f48771); }
@@ -124,8 +125,10 @@ ${buttonInline(nonce)}
       <div id="words"></div>
       <div id="meta"></div>
       <div id="versions" hidden></div>
+      <div id="lips" hidden><span id="lipsTitle">Lips:</span><span id="lipsList" style="display:contents"></span><span class="dim" id="lipsNote"></span></div>
       <div id="lineActions" hidden>
         <button class="main" id="addLine" title="Writes this take into the open project as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle">Add to Project</button>
+        <button class="main" id="updateLine" hidden title="Writes the lips shown into the line in the project, in place of the ones it has">Update Line</button>
         <button class="main" id="tryLine" title="A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)">Try in Game</button>
         <span class="dim" id="lineNote"></span>
       </div>
@@ -387,6 +390,67 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       box.appendChild(row);
     });
   }
+  // The lips of the line shown, as buttons: a made line's from its letters or its voice, a game line's own beside the
+  // versions kept for it. One without a clip yet is made when it is pressed. Shown on the same voice, head and marker.
+  var VOICE = "The lips made from the sound alone, by Audio2Face on this PC";
+  function showLips(list, on) {
+    state.lips = { list: list, on: on, waiting: null };
+    $("lips").hidden = false; lipsNote("");
+    var box = $("lipsList"); box.innerHTML = "";
+    list.forEach(function (o) {
+      var b = document.createElement("button"); b.className = o.id === on ? "on" : ""; b.textContent = o.label; if (o.title) b.title = o.title;
+      b.onclick = function () { pickLips(o); };
+      o.button = b; box.appendChild(b);
+    });
+  }
+  function pickLips(o) {
+    if (!o.clip) return askVoice(o);
+    state.lips.on = o.id; state.clip = o.clip;
+    state.lips.list.forEach(function (x) { x.button.classList.toggle("on", x === o); });
+    readout();
+    lineButtons(false); draw(); showTracks();
+  }
+  function askVoice(o) {
+    var line = state.line;
+    if (!line.made && !state.audio) { lipsNote("This line's voice is not here yet.", true); return; }
+    state.lips.waiting = o.id; lipsNote("Making the lips from the voice ...");
+    if (line.made) { host.postMessage({ type: "voiceLips", line: line.clip }); return; }
+    // The game's voice as Audio2Face takes it: one channel, 16 kHz, 16-bit.
+    var rate = 16000, off = new OfflineAudioContext(1, Math.max(1, Math.ceil(state.audio.duration * rate)), rate), src = off.createBufferSource();
+    src.buffer = state.audio; src.connect(off.destination); src.start();
+    off.startRendering().then(function (buf) {
+      var d = buf.getChannelData(0), b = new Uint8Array(d.length * 2), v = new DataView(b.buffer), s = "";
+      for (var i = 0; i < d.length; i++) v.setInt16(i * 2, Math.max(-32768, Math.min(32767, Math.round(d[i] * 32767))), true);
+      for (var j = 0; j < b.length; j += 8192) s += String.fromCharCode.apply(null, b.subarray(j, j + 8192));
+      host.postMessage({ type: "voiceLips", line: line.clip, samples: btoa(s) });
+    }, function (e) { if (state.line === line) lipsNote("The voice could not be read: " + e.message, true); });
+  }
+  function lipsNote(s, bad) {
+    var e = $("lipsNote"); e.textContent = s || ""; e.className = bad ? "bad" : "dim";
+    var running = (s || "").slice(-3) === "...";
+    if (!running && state.lips) state.lips.waiting = null;
+    Array.prototype.forEach.call(document.querySelectorAll("#lipsList button"), function (b) { b.disabled = running; });
+  }
+  function readout() {
+    if (state.line.made) return madeReadout();
+    var c = state.clip;
+    $("readout").innerHTML = state.lips && state.lips.on !== "game" ? "<b>" + c.tracks.length + "</b> tracks, " + (state.lips.on === "voice" ? "made from the sound of the voice." : "of this version.") : "<b>" + c.tracks.length + "</b> of " + c.trackCount + " tracks move in this line. Point at a curve to read it.";
+  }
+  function madeReadout() {
+    var line = state.line, voice = state.lips.on === "voice";
+    $("readout").innerHTML = "<b>" + state.clip.tracks.length + "</b> lip sync tracks made from " + (voice ? "the sound of the voice." : "the words and the voice's timing.") + (line.inProject ? "" : " Not in a project yet.");
+  }
+  // Add to Project for a take, Try in Game for a line in the project, and Update Line when the lips shown are not the
+  // project's. They wait while a step runs.
+  function lineButtons(running) {
+    var line = state.line;
+    if (!line || !line.made) return;
+    var other = line.inProject && state.lips.on !== line.saved;
+    $("addLine").hidden = line.inProject; $("addLine").disabled = running || !line.canAdd;
+    $("updateLine").hidden = !other; $("updateLine").disabled = running;
+    $("tryLine").disabled = running || !line.inProject || other;
+    $("tryLine").title = other ? "Update Line first: Try in Game plays the project's files" : line.inProject ? "A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)" : "Add to Project first: Try in Game plays the project's files";
+  }
   function lineNote(s, bad) { var e = $("lineNote"); e.textContent = s || ""; e.className = bad ? "dim bad" : "dim"; }
 
   function showLines(data, append) {
@@ -419,7 +483,7 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     stop();
     Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
     row.classList.add("on");
-    $("versions").hidden = true; $("lineActions").hidden = true; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
+    $("versions").hidden = true; $("lips").hidden = true; $("lineActions").hidden = true; state.line = l; state.clip = null; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
     $("empty").hidden = true; $("detail").hidden = false;
     $("words").textContent = l.text ? said(l.text) : "(no words in this language)";
     $("meta").textContent = l.clip + " · " + l.seconds.toFixed(2) + " s, " + l.frames + " frames · line " + l.lineId + " · " + sc.set;
@@ -470,13 +534,14 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       if (m.error) { sayNote(m.error, true); return; }
       stop();
       Array.prototype.forEach.call(document.querySelectorAll(".row.on"), function (r) { r.classList.remove("on"); });
-      state.line = { clip: m.clip.clip, made: true, id: m.id, inProject: !!m.inProject, canAdd: !!m.canAdd }; state.clip = m.clip; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
+      state.line = { clip: m.clip.clip, made: true, id: m.id, inProject: !!m.inProject, canAdd: !!m.canAdd, saved: m.lips.saved }; state.clip = m.lips.on === "voice" ? m.lips.voice : m.clip; state.audio = null; state.peaks = null; state.at = 0; state.hover = null; state.audioNote = "Reading the voice";
       $("empty").hidden = true; $("detail").hidden = false; $("again").hidden = !!m.inProject;
       if (!m.inProject) $("say").value = m.words;
       $("words").textContent = m.words;
       $("meta").textContent = (m.inProject ? "In the project · " + m.place + " · " : "Spoken here, not in the project · ") + m.clip.seconds.toFixed(2) + " s · " + (m.voice ? "voice " + m.voice + " · " : "") + (m.take ? "take " + m.take + (m.cached ? " (kept from before)" : "") + " · " : "") + "mouth shapes: " + m.said;
       $("audioNote").textContent = ""; $("tracks").hidden = true;
-      $("readout").innerHTML = "<b>" + m.clip.tracks.length + "</b> lip sync tracks made from the words and the voice's timing." + (m.inProject ? "" : " Not in a project yet.");
+      showLips([{ id: "letters", label: "Letters", clip: m.clip, title: "The lips made from when each letter is spoken" }, { id: "voice", label: "Voice", clip: m.lips.voice, title: VOICE }], m.lips.on);
+      madeReadout();
       // The takes of the same words, as buttons: the one shown is lit.
       var vbox = $("versions"); vbox.innerHTML = ""; vbox.hidden = !(m.takes && m.takes.length);
       if (!vbox.hidden) {
@@ -489,10 +554,8 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       }
       // Add to Project for a take; Try in Game for a line in the project.
       $("lineActions").hidden = false; lineNote("");
-      $("addLine").hidden = !!m.inProject; $("addLine").disabled = !m.canAdd;
+      lineButtons(false);
       $("addLine").title = m.canAdd ? "Writes this take into " + m.project + " as the game's lip sync, with its voice, its record and, for a line id REDcode made, its subtitle" : "Open a project in REDcode first";
-      $("tryLine").disabled = !m.inProject;
-      $("tryLine").title = m.inProject ? "A stand-in in the running game says this line, through REDnode's speaking slots (REDnode 0.93.0 or later)" : "Add to Project first: Try in Game plays the project's files";
       sayNote((m.notes || []).join(" "));
       draw(); showTracks();
     } else if (m.type === "madeLines") showMade(m);
@@ -500,30 +563,28 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
       // The buttons wait while a step runs (its note ends in "..."), then come back.
       // No regex here: this script sits in a template string, which dropped the regex's backslashes, so it matched every
       // note and Try in Game stayed grey after Add to Project (EDGEweb's MW3, 2026-12-14).
-      var running = (m.text || "").slice(-3) === "...";
-      $("tryLine").disabled = running || !(state.line && state.line.inProject);
-      $("addLine").disabled = running || !(state.line && state.line.canAdd);
+      lineButtons((m.text || "").slice(-3) === "...");
       lineNote(m.text, m.bad);
     }
     else if (m.type === "lines") showLines(m.data, m.append);
     else if (m.type === "clip") {
       if (!state.line || m.data.clip !== state.line.clip) return;
       state.clip = m.data;
-      $("readout").innerHTML = "<b>" + m.data.tracks.length + "</b> of " + m.data.trackCount + " tracks move in this line. Point at a curve to read it.";
+      state.lips = null; readout();
       draw(); showTracks();
     } else if (m.type === "versions") {
-      // Other lip sync for the same line: switch between them on the same voice, head and marker.
+      // A game line's lips: its own, the versions kept for it, and the ones from its voice.
       if (!state.line || m.clip !== state.line.clip || !state.clip) return;
-      var all = [{ name: "The game's", clip: state.clip }].concat(m.versions);
-      var box = $("versions"); box.innerHTML = "Lip sync: "; box.hidden = false;
-      all.forEach(function (v, i) {
-        var b = document.createElement("button"); b.className = i ? "" : "on"; b.textContent = v.name;
-        b.onclick = function () {
-          Array.prototype.forEach.call(box.querySelectorAll("button"), function (x) { x.classList.remove("on"); });
-          b.classList.add("on"); state.clip = v.clip; draw(); showTracks();
-        };
-        box.appendChild(b);
-      });
+      var mine = m.versions.filter(function (v) { return v.name === "voice"; })[0];
+      showLips([{ id: "game", label: "The game's", clip: state.clip }].concat(
+        m.versions.filter(function (v) { return v !== mine; }).map(function (v) { return { id: v.name, label: v.name, clip: v.clip }; }),
+        [{ id: "voice", label: "Voice", clip: mine && mine.clip, title: VOICE + ". To look at only: the game's line stays as it is" }]), "game");
+    } else if (m.type === "lipsNote") {
+      if (state.line && state.lips && m.line === state.line.clip) lipsNote(m.text, m.bad);
+    } else if (m.type === "lips") {
+      if (!state.line || !state.lips || m.line !== state.line.clip) return;
+      var got = state.lips.list.filter(function (o) { return o.id === "voice"; })[0];
+      got.clip = m.clip; lipsNote(""); pickLips(got);
     } else if (m.type === "audio") gotAudio(m);
     else if (m.type === "head") {
       // The head for this clip's rig: its meshes and its facial setup. Until it shows, the sketch stays.
@@ -549,7 +610,8 @@ ${headScript ? `<script nonce="${nonce}" src="${headScript}"></script>` : ""}
     host.postMessage({ type: "speak", text: words, take: take });
   }
   $("speak").onclick = function () { speak(); };
-  $("addLine").onclick = function () { if (state.line && state.line.id) host.postMessage({ type: "add", id: state.line.id }); };
+  $("addLine").onclick = function () { if (state.line && state.line.id) host.postMessage({ type: "add", id: state.line.id, lips: state.lips.on }); };
+  $("updateLine").onclick = function () { if (state.line && state.line.id) host.postMessage({ type: "update", id: state.line.id, lips: state.lips.on }); };
   $("tryLine").onclick = function () { if (state.line && state.line.id) host.postMessage({ type: "try", id: state.line.id }); };
   $("again").onclick = function () { speak("new"); };
   $("say").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); speak(); } });

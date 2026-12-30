@@ -10,10 +10,11 @@
 // No VS Code imports; REDbridge 0.15.0 or later (its .anims import keeps float tracks).
 
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import { clipOf, readAccessor, readGlbHead, writeGlb } from "../../anim-core/src/glb";
 import type { GlbAnimation } from "../../anim-core/src/glb";
-import { DefaultLanguage, LipsyncError, lipsyncCacheDir, lipsyncLines, sampleTrack, type BridgeCall, type LipsyncTrack } from "./lines";
+import { DefaultLanguage, LipsyncError, lipsyncCacheDir, lipsyncLines, sampleTrack, type BridgeCall, type LipsyncClip, type LipsyncTrack } from "./lines";
 import { speechClip, type LineTimings } from "./speech";
 
 /** The game keeps lip sync keys on 30 frames a second. */
@@ -64,6 +65,17 @@ export interface WriteLineRequest {
   /** Makes the line's `.wem` (EDGEwave's). Without, a `.wem` already at the line's place and made from the same
    *  WAV is taken; any other there is an earlier take's and goes. */
   makeWem?: WemMaker;
+  /** The lips to write in place of the ones made from the letters: voiceClip's, made from the sound (W4). */
+  lips?: { model: string; clip: LipsyncClip };
+}
+
+/** Lips made from a line's sound, as its record keeps them: each pose's value on every frame, as text. */
+export interface MadeLips {
+  from: "voice";
+  /** The Audio2Face model that made them. */
+  model: string;
+  fps: number;
+  poses: Record<string, string>;
 }
 
 export interface WrittenLine {
@@ -115,6 +127,8 @@ export interface MadeLineRecord {
   take: string;
   wav: string;
   timings: LineTimings;
+  /** How its lips were made, when not from the letters' timing. */
+  lips?: MadeLips;
   registered: "redcode" | "caller";
   wem?: { gamePath: string };
   template: { set: string; clip: string };
@@ -137,6 +151,12 @@ export function madeLineSet(mod: string, speaker: string, language = DefaultLang
 }
 
 const setPath = /^(?!\\)(?!.*(?:\.\.|[:/<>"|?*]))[^\\]+(?:\\[^\\]+)*\.anims$/;
+
+/** The mod and language of a set REDcode names itself, from its path. */
+const ownSet = (set: string) => {
+  const m = /^([a-z0-9_]+)\\lipsync\\([a-z]{2}-[a-z]{2})\\[^\\]+\.anims$/.exec(set);
+  return m ? { mod: m[1], language: m[2] } : undefined;
+};
 
 /** Where a made line's `.wem` goes: a `vo` folder beside its set, in lowercase as game paths are. */
 export function madeLineVoice(set: string, speaker: string, clip: string): string {
@@ -268,9 +288,10 @@ async function templateGlb(call: BridgeCall, template: { set: string; clip: stri
 
 /** The made line's tracks by name, as flat [seconds, value, ...]: the mouth from the timings, each pose's
  *  override (its negative, as every game clip has), and the envelopes from when the line is spoken. */
-function lineTracks(timings: LineTimings, seconds: number, name: string): Map<string, number[]> {
-  const made = speechClip(timings, { name, seconds });
-  const spoken = made.events.filter((e) => e.end > e.start);
+function lineTracks(timings: LineTimings, seconds: number, name: string, lips?: LipsyncClip): Map<string, number[]> {
+  const letters = speechClip(timings, { name, seconds });
+  const made = lips ?? letters;
+  const spoken = letters.events.filter((e) => e.end > e.start);
   const tracks = new Map<string, number[]>();
   if (!spoken.length) return tracks;
   const talkFrom = Math.max(0, Math.min(...spoken.map((e) => e.start)) - 0.15);
@@ -292,6 +313,29 @@ function lineTracks(timings: LineTimings, seconds: number, name: string): Map<st
   tracks.set("lowerFace", sampled((t) => 0.35 * envelope(t)));
   if (jaw) tracks.set("jaliJaw", sampled((t) => 0.85 * sampleTrack(jaw, t)));
   return tracks;
+}
+
+const lipsToKeep = (lips: { model: string; clip: LipsyncClip }): MadeLips => {
+  const frames = Math.floor(lips.clip.seconds * Fps + 1e-6);
+  return {
+    from: "voice",
+    model: lips.model,
+    fps: Fps,
+    poses: Object.fromEntries(lips.clip.tracks.map((t) => [t.name.replace(/LipsyncPoseOutput$/, ""), Array.from({ length: frames + 1 }, (_, f) => +sampleTrack(t, f / Fps).toFixed(3)).join(" ")])),
+  };
+};
+
+/** A made line's lips as a clip to show and play: from its record's own lips, else from its letters. */
+export function madeClip(rec: Pick<MadeLineRecord, "clip" | "seconds" | "timings" | "lips">, from: "record" | "letters" = "record"): ReturnType<typeof speechClip> {
+  const letters = speechClip(rec.timings, { name: rec.clip, seconds: rec.seconds });
+  const lips = from === "record" ? rec.lips : undefined;
+  if (!lips?.poses || !(lips.fps > 0)) return letters;
+  const tracks = Object.entries(lips.poses).map(([pose, text]) => {
+    const values = String(text).split(" ").map(Number).filter(Number.isFinite);
+    const part = /^(jaw|tongue|lips|cheek|nose)/.exec(pose)?.[1] ?? (/brows/.test(pose) ? "brow" : /^eye/.test(pose) ? "eye" : "other");
+    return { name: `${pose}LipsyncPoseOutput`, group: "lipsync", part, keys: values.flatMap((v, f) => [f / lips.fps, v]), min: Math.min(0, ...values), max: Math.max(0, ...values) } as LipsyncTrack;
+  });
+  return { ...letters, tracks };
 }
 
 /** The track keys on the game's frames, a frame kept only where the value changes. */
@@ -385,7 +429,7 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   const names = (skins.find((s: any) => Array.isArray(s?.extras?.trackNames)) as any)?.extras?.trackNames as string[] | undefined;
   if (!names?.length) throw new LipsyncError(`${template.set} exported no track names: is it a lip sync set?`);
   const rig = (skins.find((s: any) => s?.extras?.rigPath) as any)?.extras?.rigPath as string | undefined;
-  const keys = frameKeys(lineTracks(take.timings, seconds, clip), names, seconds);
+  const keys = frameKeys(lineTracks(take.timings, seconds, clip, request.lips?.clip), names, seconds);
   if (!keys.trackKeys.length) throw new LipsyncError(`${request.take} has no spoken letters to make lips from.`);
 
   // Into the project's set: a new set on the head's rig the first time.
@@ -428,7 +472,7 @@ export async function writeLine(call: BridgeCall, request: WriteLineRequest): Pr
   if (path.resolve(take.wav) !== path.resolve(wav)) fs.copyFileSync(take.wav, wav);
   const record: MadeLineRecord = {
     redcode: "made-line", version: 1, text, sent: take.sent ?? take.text, speaker, gender, language, stringId, hex, clip, set, seconds: +seconds.toFixed(4), rig,
-    take: path.basename(request.take), wav: path.basename(wav), timings: take.timings, registered, wem: voice.gamePath ? { gamePath: voice.gamePath } : undefined, template, made: new Date().toISOString(),
+    take: path.basename(request.take), wav: path.basename(wav), timings: take.timings, lips: request.lips ? lipsToKeep(request.lips) : undefined, registered, wem: voice.gamePath ? { gamePath: voice.gamePath } : undefined, template, made: new Date().toISOString(),
   };
   const recordFile = path.join(linesDir, `${clip}.json`);
   fs.writeFileSync(recordFile, JSON.stringify(record, null, 1));
@@ -455,9 +499,36 @@ export async function voiceLine(call: BridgeCall, project: string, recordFile: s
   const voice = await voiceOf({ project, archiveDir, gamePath: madeLineVoice(rec.set, rec.speaker, rec.clip), wav, keptWav: wav, make: (o) => ((made = true), make(o)) });
   if (!voice.gamePath || rec.wem?.gamePath === voice.gamePath && !made) return voice;
   fs.writeFileSync(recordFile, JSON.stringify({ ...rec, wem: { gamePath: voice.gamePath } }, null, 1));
-  const own = /^([a-z0-9_]+)\\lipsync\\([a-z]{2}-[a-z]{2})\\[^\\]+\.anims$/.exec(rec.set);
-  if (own && rec.registered === "redcode") await registerLines(call, project, own[1], own[2]);
+  const own = ownSet(rec.set);
+  if (own && rec.registered === "redcode") await registerLines(call, project, own.mod, own.language);
   return voice;
+}
+
+/**
+ * Writes a line already in a project again with other lips: `lips` from its voice, or without them the ones from its
+ * letters. Its id, set, voice and registration stay as they are.
+ */
+export async function lipsOfLine(call: BridgeCall, project: string, recordFile: string, lips?: WriteLineRequest["lips"]): Promise<WrittenLine> {
+  const rec = JSON.parse(fs.readFileSync(recordFile, "utf8")) as MadeLineRecord;
+  const wav = recordFile.replace(/\.json$/i, ".wav");
+  if (rec?.redcode !== "made-line" || path.basename(recordFile) !== `${rec.gender === "male" ? "m" : "f"}_${hexOf(rec.stringId)}.json`) throw new LipsyncError(`${recordFile} is not a made line's record.`);
+  if (!fs.existsSync(wav)) throw new LipsyncError(`The line's WAV is not beside its record: ${wav}`);
+  // A record travels with a shared project, so its names are checked before they become paths.
+  const own = ownSet(rec.set);
+  if (rec.registered === "redcode" && !own) throw new LipsyncError(`"${rec.set}" is not a set REDcode registers lines from.`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-line-"));
+  try {
+    const name = /^[^\\/:]+\.timings\.json$/i.test(rec.take) ? rec.take : `${rec.clip}.timings.json`;
+    const take = path.join(dir, name);
+    fs.writeFileSync(take, JSON.stringify({ text: rec.sent ?? rec.text, sent: rec.sent, timings: rec.timings }));
+    fs.copyFileSync(wav, take.replace(/\.timings\.json$/i, ".wav"));
+    return await writeLine(call, {
+      take, project, lips, speaker: rec.speaker, gender: rec.gender, stringId: rec.stringId, set: rec.set, mod: own?.mod, language: own?.language,
+      template: setPath.test(rec.template?.set ?? "") ? rec.template : undefined, register: rec.registered === "redcode",
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** Every made line's record in a project, for one language or all. */

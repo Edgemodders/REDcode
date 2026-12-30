@@ -62,6 +62,17 @@ On the reference machine the smoke test indexes the game and runs search, conver
 
 The extensions need REDbridge to do anything with game files: at least the version in `redcode.minBridgeVersion` in `extensions/redcode/package.json` (0.10.0 now). **REDcode: Install REDbridge** fetches the latest release; to build it yourself, see [REDbridge's setup guide](https://edgemodders.github.io/REDbridge/dev-setup.html) and point `redcode.bridgePath` at the build. With REDbridge checked out next to this repo (`../REDbridge`), `npm run bridge:build` and `npm run bridge:update` rebuild it.
 
+### Audio2Face, for lips from the voice (optional)
+
+The Lip Sync tab's **Voice** needs Docker Desktop (29.10.2 on the reference machine) with an NVIDIA RTX graphics card. REDcode downloads NVIDIA's image itself (about 10 GB) after asking, into Docker, and keeps one container, `redcode-audio2face`. To take both away again:
+
+```powershell
+docker rm -f redcode-audio2face
+docker rmi nvcr.io/nim/nvidia/audio2face-3d:2.0
+```
+
+`REDCODE_AUDIO2FACE_NAME` gives the container another name, for a test.
+
 ## 6. Docs site and brand images
 
 The site at https://edgemodders.github.io/REDcode/ is built by `.github/workflows/pages.yml` on every push to `main`. **Settings > Pages > Source** must be **GitHub Actions**.

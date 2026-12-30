@@ -96,7 +96,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | EDGEdirector's timeline | The record (decision 4) is what TL6 and EDGEdirector read ([#4](https://github.com/Edgemodders/EDGEdirector/issues/4)) | W1 |
 | EDGEquest's events | The call with EDGEquest's own id ([#12](https://github.com/Edgemodders/EDGEquest/issues/12)) | W1 |
 | Fine-tune | Curves edited in the tab (drag, scale a stretch, smooth), kept as steps over the made clip, as the Animation Editor keeps its steps | W5 |
-| Audio2Face | Make from the voice with Audio2Face, beside the letter timing, as another take to pick; needs Docker Desktop running and the modder's NVIDIA NGC key (free) in REDcode's Keys. No paid service | W4 |
+| Audio2Face | Make from the voice with Audio2Face, beside the letter timing, as another take to pick; needs Docker Desktop and an NVIDIA RTX graphics card. No key and no paid service ([as built](#w4-as-built)) | W4 |
 
 ## Asked of other tools
 
@@ -112,7 +112,7 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | W1 | `writeLine` in `@edgemodders/lipsync-core`, `REDcodeApi.makeLine`, MCP `lipsync_write`, the record, the registration of REDcode's own ids | **Built 2026-12-12**, checked against the game by script and through an MCP client ([as built](#w1-as-built)); not yet heard in the game |
 | W2 | The `.wem` through EDGEwave 0.5.0's `wemOf` ([EDGEwave #17](https://github.com/Edgemodders/EDGEwave/issues/17)) | **Built 2026-12-28**, checked by script with the real Wwise ([as built](#w2-as-built)); not yet heard in the game |
 | W3 | Made lines in the Lip Sync tab: Speak, listed with the game's, takes as buttons, Add to Project, Try in Game. Try in Game over REDnode 0.93.0's `world.speak` (passed in the game), with a `.wem` from W2 or one EDGEwave's Voice Lines made | **Built 2026-12-14**, hand test passed 2026-12-15 ([as built](#w3-as-built)) |
-| W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | After W3 |
+| W4 | Audio2Face in the tab: any line's lips made from its voice, as a take beside the letter timing (Lip Sync L3) | **Built 2026-12-30**, checked by script and in a test VS Code ([as built](#w4-as-built)); the look at it, and in the game, are the owner's |
 | W5 | Fine-tuning: the curves edited in the tab, kept as steps | After W4 |
 
 ## W1 as built
@@ -164,3 +164,23 @@ Proven to swap live (the REDnode session, 2026-12-12): a scene, its phase, a lip
 | Permissions | The package asks for `bridge` and `archives`, which `world.speak` needs. REDnode refuses only those calls until the player allows them in the Mod Manager, so the rest of the package (projects, display, place, openSector) works as before. `world` is read from the module as a whole, so a REDnode without it still loads the package, and Try in Game says it needs REDnode 0.93.0 |
 | Checks | The unit checks (103 of 103; the package still loads on a REDnode with no `world`, and the speak request says what it needs). A scratch run of the package against a stand-in `world`: before setup it answers `needsSetup` and spawns nobody; Install Slots sets up 4 slots; in the same run it answers `restart`; a missing `.wem` is refused by name; in a second process (a restart) the line is said on a spawned stand-in facing V, who is removed after. The page's script parses. Not run in VS Code or the game |
 | Not done | A speaker of the line's own voice in the game (REDnode's spike S2: the slots are made on Angie's face). The subtitle stays "…", a slot's fixed text. Lines in another language |
+
+## W4 as built
+
+2026-12-30. `packages/lipsync-core/src/audio2face.ts` (the call), `audio2faceServer.ts` (the container), `voiceTake.ts` (one take, for the MCP server) and `arkit.ts` (when the lips close); `src/voiceLips.ts`, `src/lipsync.ts`, `src/lipsyncTab.ts` and `src/lipsyncPage.ts` in REDcode.
+
+| Part | As built |
+|---|---|
+| No key | The plan was an NVIDIA key in REDcode's Keys. A probe (2026-12-30) found NVIDIA's registry gives the image (`nvcr.io/nim/nvidia/audio2face-3d:2.0`) to anyone, with no account, and the image holds the models' sources. So there is no key anywhere. If NVIDIA closes that, the tab shows Docker's own refusal |
+| The container | REDcode's own, `redcode-audio2face`, over Docker's local API (a named pipe; no command line needed). It touches no other container. It listens on this PC only, and starts for a line and stops 5 minutes after the last one, when the tab closes, or when VS Code closes, so the game gets the graphics memory back |
+| Its engine | Built for the card on the first start, about 70 s, for one voice at a time: about 3.3 GB of graphics memory on the RTX 4090. NVIDIA's ready-made engine takes about 18 GB there, and exists for a few cards only. Later starts take about 6 s, and a line about its own length. **Not tried on any other card** |
+| Setting it up | The first **Voice** asks once: about 10 GB to download, 28 GB of the disk, an RTX card, NVIDIA's terms (non-commercial use). Then a progress notification that can be stopped. No Docker, no usable card and a refused download are each said in the tab |
+| The model | `multi_v3.2`, NVIDIA's newest. On the four lines of Spike A2F it rounded and closed the lips better than Claire's. The owner's look at it is VL-6 |
+| When the lips close | The spike took it from Audio2Face's `MouthClose`, which held the lips shut for 66% of a line where the game does so for 9%. Now it is when the lips **press** harder than they have around that moment. Measured on 18 of the game's lines by seven people: shut for 12%, 82% of the game's closures found, on time to the frame, and about half of its own closures are ones the game has too |
+| The rest of the face | The brows come with it (decision 5's later part). Its blinks are left out: it makes almost none |
+| In the tab | A **Lips** row: **Letters** or **Voice** on a made line, **The game's** or **Voice** on a game line. They switch on the same voice, head and marker. **Add to Project** writes the lips shown. **Update Line** shows on a project's line when the lips shown are not the ones it has, and writes them with the same id, voice and registration |
+| The record | `lips: { from: "voice", model, fps, poses }`, each pose's values as one line of text. A record without it has the letters' lips, as before. The letters' timings stay, so either can be made again |
+| A game line | Its voice's lips are for looking at and are kept in the lip sync cache; nothing is written into a project |
+| For tools | `makeLine({ lips: "voice" })` asks before it downloads. The MCP tool `lipsync_write` with `lips: "voice"` never downloads: it says to press **Voice** in the tab once. It starts the container for the call and stops it after |
+| Checks | `scripts/check-voice.mjs` (no Docker, no game, no card: a stand-in for each), `check-write.mjs` part 7 against the game, the tab in a test VS Code, and `lipsync_write` through an MCP client |
+| Not done | Where the letters' timing is known, its m, b and p could be given to the voice's lips, if the look finds closures missing or too many |

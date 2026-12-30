@@ -5,11 +5,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { callOf, lineOfVoice, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, voiceLine, writeLine, type BridgeCall, type LineVoice, type LipsyncPlace, type WemMaker, type WriteLineRequest, type WrittenLine } from "../../../packages/lipsync-core/src/index";
+import { callOf, lineOfVoice, lipsOfLine, lipsyncOfClip, lipsyncOfSet, lipsyncOfVoice, lipsyncSetLanguage, setLipsyncCacheDir, voiceLine, voiceSamples, writeLine, type BridgeCall, type LineVoice, type LipsyncPlace, type WemMaker, type WriteLineRequest, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { BridgeClient } from "./bridgeClient";
 import { EDGEwaveId } from "./edgewave";
 import { openLipSync, restoreLipSync, type LipSyncAt, type LipSyncHost, type SpokenLine } from "./lipsyncTab";
 import { requestSpeak } from "./rednodeService";
+import { voiceLipsMaker } from "./voiceLips";
 
 export interface LipSyncDeps {
   /** REDcode's REDbridge; throws in plain words when it is not running. */
@@ -26,7 +27,7 @@ export interface LipSyncDeps {
 }
 
 /** What REDcodeApi.makeLine takes (docs/design/made-lines.md, The call): a take on disk, or words EDGEwave speaks. */
-export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project" | "makeWem"> & {
+export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project" | "makeWem" | "lips"> & {
   /** An EDGEwave take: `<name>.timings.json` with `<name>.wav` beside it. */
   take?: string;
   /** Words to speak in the speaker's voice through EDGEwave's speakLine, in place of a take. EDGEwave asks for its
@@ -37,6 +38,10 @@ export type MakeLineOptions = Omit<WriteLineRequest, "take" | "project" | "makeW
   /** Makes the line's `.wem` too, through EDGEwave 0.5.0 or later and the modder's Wwise (true by default; since
    *  0.10.21). false when your tool voices the line itself. */
   wem?: boolean;
+  /** `"voice"` makes the lips from the take's sound with NVIDIA's Audio2Face on this PC (since 0.10.21): the modder is
+   *  asked before it is downloaded, and makeLine rejects when they say no. `"letters"`, the default, makes them from
+   *  when each letter is spoken. */
+  lips?: "letters" | "voice";
 };
 
 /** What the rest of REDcode asks of the Lip Sync editor. */
@@ -56,6 +61,8 @@ export interface LipSync {
   openSet(gamePath: string, clip?: string): Promise<boolean>;
   /** Writes a made line into a project as the game's lip sync (REDcodeApi.makeLine). */
   makeLine(options: MakeLineOptions): Promise<WrittenLine>;
+  /** Stops the Audio2Face this window started, if it runs. */
+  stop(): Promise<void>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -108,9 +115,28 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
   };
   // The .wem picked for a line this session, by its clip, for a PC where EDGEwave can make none.
   const wems = new Map<string, string>();
+  const voiceLips = voiceLipsMaker((line) => deps.log.appendLine(line));
+  const write = async (options: Omit<WriteLineRequest, "makeWem">, wem?: boolean): Promise<WrittenLine> => {
+    const written = await writeLine(call, { ...options, makeWem: wem === false ? undefined : makeWem });
+    if (written.wem.none && wem !== false) deps.log.appendLine(`Lip Sync: no .wem for ${written.clip}: ${written.wem.none}`);
+    deps.log.appendLine(`Lip Sync: wrote ${written.clip} (${written.text}) into ${written.set}, ${written.registered === "redcode" ? "registered by REDcode" : "for the caller to register"}`);
+    return written;
+  };
   const host: LipSyncHost = {
     projectDir: deps.projectDir,
-    addLine: ({ spoken, text, speaker }) => lipSync.makeLine({ take: takeFileOf(spoken, text), speaker }),
+    voiceLips,
+    addLine: ({ spoken, text, speaker, lips }) => {
+      const project = deps.projectDir();
+      if (!project) throw new Error("No project is open in REDcode.");
+      return write({ take: takeFileOf(spoken, text), speaker, project, lips: lips && { model: voiceLips.model, clip: lips } });
+    },
+    async updateLips(line, lips) {
+      const project = deps.projectDir();
+      if (!project) throw new Error("No project is open in REDcode.");
+      const written = await lipsOfLine(call, project, line.recordFile, lips && { model: voiceLips.model, clip: lips });
+      deps.log.appendLine(`Lip Sync: wrote ${written.clip} again with lips from its ${lips ? "voice" : "letters"}`);
+      return written;
+    },
     async tryLine(line) {
       const project = deps.projectDir();
       const voice: LineVoice = project ? await voiceLine(call, project, line.recordFile, makeWem) : { none: "No project is open." };
@@ -210,12 +236,15 @@ export function registerLipSync(context: vscode.ExtensionContext, deps: LipSyncD
         if (!spoken || "reason" in spoken) throw new Error(`makeLine: ${spoken?.reason ?? "EDGEwave makes the voice: install EDGEwave to speak a line."}`);
         take = takeFileOf(spoken, options.text);
       }
-      const { text: _text, take: _take, project: _project, wem, ...rest } = options;
-      const written = await writeLine(call, { ...rest, take, project, makeWem: wem === false ? undefined : makeWem });
-      if (written.wem.none && wem !== false) deps.log.appendLine(`Lip Sync: no .wem for ${written.clip}: ${written.wem.none}`);
-      deps.log.appendLine(`Lip Sync: wrote ${written.clip} (${written.text}) into ${written.set}, ${written.registered === "redcode" ? "registered by REDcode" : "for the caller to register"}`);
-      return written;
+      const { text: _text, take: _take, project: _project, wem, lips, ...rest } = options;
+      if (lips !== "voice") return write({ ...rest, take, project }, wem);
+      const wav = take.replace(/\.timings\.json$/i, ".wav");
+      if (!fs.existsSync(wav)) throw new Error(`makeLine: no WAV beside ${take}`);
+      const clip = await voiceLips.make(voiceSamples(fs.readFileSync(wav)), path.basename(wav, ".wav"));
+      if (!clip) throw new Error("makeLine: Audio2Face is not set up, so no lips were made from the voice");
+      return write({ ...rest, take, project, lips: { model: voiceLips.model, clip } }, wem);
     },
+    stop: () => voiceLips.stop(),
   };
 
   context.subscriptions.push(

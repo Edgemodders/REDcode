@@ -6,6 +6,7 @@
 // 4. Read back: each clip's keys as written, its length the WAV's, the subtitle file's entry.
 // 6. The voice (W2), with a stand-in for EDGEwave's Wwise: the .wem beside the set, listed in the voice-over map;
 //    kept for the same WAV, dropped for another take, and given to a line written without one.
+// 7. Lips from the voice (W4), with made-up ones for Audio2Face's: written into a line of the project and taken out.
 // Usage (after npm run build --workspace packages/lipsync-core and the extension's build):
 //   node scripts/check-write.mjs [<woman's take.timings.json>] [<man's take.timings.json>]
 // Without takes it uses EDGEwave's under %LOCALAPPDATA%\EDGEwave\lines (judy's, then panam's as a woman's).
@@ -140,12 +141,40 @@ try {
   check(a4.clip === a.clip && !a4.wem.gamePath && !fs.existsSync(v.file) && !fs.existsSync(vomap), "another take without EDGEwave drops the earlier take's .wem and its map");
   const a5 = await core.writeLine(call, { take: takeA, speaker: "judy", project, makeWem });
   check(a5.wem.gamePath === place && asked.length === 2 && (await readMap()).length === 1, "another take with EDGEwave makes its own");
+  // ---- 7.
+  const keysOf = async (w) => {
+    const back = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-made-back-"));
+    const ex = await call("project.export", { file: w.setFile, archiveDir: archive, rawDir: back, options: { animations: [w.clip] } });
+    const j = glbJson(path.join(back, ex.written[0]));
+    fs.rmSync(back, { recursive: true, force: true });
+    const names = j.skins.find((s) => s.extras?.trackNames).extras.trackNames;
+    return (track) => j.animations[0].extras.trackKeys.filter((k) => k.trackIndex === names.indexOf(track)).map((k) => k.value);
+  };
+  const before = JSON.parse(fs.readFileSync(a5.record, "utf8"));
+  const wave = Array.from({ length: Math.floor(a5.seconds * 30) + 1 }, (_, f) => [f / 30, f % 10 < 5 ? 0.25 : 0.05]).flat();
+  const own = { model: "made-up", clip: { ...core.madeClip(before), tracks: [{ name: "jaw_mid_openLipsyncPoseOutput", group: "lipsync", part: "jaw", keys: wave, min: 0, max: 0.25 }] } };
+  const v1 = await core.lipsOfLine(call, project, a5.record, own);
+  const r1 = JSON.parse(fs.readFileSync(v1.record, "utf8"));
+  const k1 = await keysOf(v1);
+  check(v1.clip === a5.clip && v1.set === a5.set && v1.stringId === a5.stringId && v1.registered === "redcode" && v1.wem.gamePath === place && asked.length === 2, "other lips keep the line's id, set, registration and .wem");
+  check(r1.take === before.take && r1.text === before.text && r1.sent === before.sent && r1.lips?.model === "made-up" && Object.keys(r1.lips.poses).join() === "jaw_mid_open", "its record keeps the take and has the lips");
+  check(Math.abs(Math.max(...k1("jaw_mid_openLipsyncPoseOutput")) - 0.25) < 0.01 && Math.abs(Math.min(...k1("jaw_mid_openAnimOverrideWeight")) + 0.25) < 0.01 && Math.max(...k1("lipSyncEnvelope")) > 0.99 && !k1("lips_together_upLipsyncPoseOutput").some((x) => x > 0.01), "the set has those lips alone, with their override and the line's envelope");
+  check(Math.abs(core.sampleTrack(core.madeClip(r1).tracks[0], 0.1) - 0.25) < 0.01, "the record shows them again");
+  const v2 = await core.lipsOfLine(call, project, v1.record);
+  const k2 = await keysOf(v2);
+  check(!JSON.parse(fs.readFileSync(v2.record, "utf8")).lips && Math.max(...k2("lips_together_upLipsyncPoseOutput")) > 0.3 && v2.clip === a5.clip, "without lips the line has the letters' again");
+  check((await readMap()).length === 1 && core.madeLines(project).length === 2, "the project still has the same lines");
+  const stray = await core.lipsOfLine(call, project, path.join(other, "t-2.timings.json")).then(() => undefined, (e) => e.message);
+  check(/not a made line's record/.test(stray ?? ""), `another file is refused: ${stray}`);
+
   // A record from elsewhere cannot send a write or a delete outside the project.
   const bad = path.join(other, `${a.clip}.json`);
   fs.copyFileSync(a5.wav, path.join(other, `${a.clip}.wav`));
   fs.writeFileSync(bad, JSON.stringify({ ...JSON.parse(fs.readFileSync(a5.record, "utf8")), set: "..\\..\\x\\judy.anims" }));
   const refused = await core.voiceLine(call, project, bad, makeWem).then(() => undefined, (e) => e.message);
   check(/not a set's game path/.test(refused ?? "") && asked.length === 2, `a record naming a set outside the project is refused: ${refused}`);
+  const refused2 = await core.lipsOfLine(call, project, bad, own).then(() => undefined, (e) => e.message);
+  check(/not a set REDcode/.test(refused2 ?? ""), `and so are other lips for it: ${refused2}`);
 
   console.log(`${((Date.now() - t0) / 1000).toFixed(1)} s`);
 } finally {

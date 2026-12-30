@@ -6,8 +6,9 @@
 import * as vscode from "vscode";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { headModel, lipsyncCacheDir, lipsyncCharacters, lipsyncClip, lipsyncLines, madeLines, speechClip, DefaultLanguage, type BridgeCall, type LineTimings, type LipsyncCharacter, type MadeLineRecord, type WrittenLine } from "../../../packages/lipsync-core/src/index";
+import { headModel, lipsyncCacheDir, lipsyncCharacters, lipsyncClip, lipsyncLines, madeClip, madeLines, speechClip, voiceSamples, DefaultLanguage, type BridgeCall, type LineTimings, type LipsyncCharacter, type LipsyncClip, type MadeLineRecord, type WrittenLine } from "../../../packages/lipsync-core/src/index";
 import { lipsyncHtml } from "./lipsyncPage";
+import type { VoiceLipsMaker } from "./voiceLips";
 
 export interface LipSyncHost {
   log(line: string): void;
@@ -22,8 +23,12 @@ export interface LipSyncHost {
   speak?: (request: { text: string; character: string; take?: "new" | number }) => Promise<SpokenLine | { reason: string }>;
   /** REDcode's open project's folder, where made lines go; undefined when none is open. */
   projectDir(): string | undefined;
-  /** Writes a take into the open project as the game's lip sync (REDcodeApi.makeLine). */
-  addLine(request: { spoken: SpokenLine; text: string; speaker: string }): Promise<WrittenLine>;
+  /** Writes a take into the open project as the game's lip sync, with `lips` made from its voice when given. */
+  addLine(request: { spoken: SpokenLine; text: string; speaker: string; lips?: LipsyncClip }): Promise<WrittenLine>;
+  /** Writes a line of the project again with lips from its voice, or without them the ones from its letters. */
+  updateLips(line: { recordFile: string }, lips?: LipsyncClip): Promise<WrittenLine>;
+  /** Lips made from a voice, on this PC (W4). */
+  voiceLips: VoiceLipsMaker;
   /** Try in Game: a stand-in in the running game says a line of the project. Answers what happened, in words. */
   tryLine(line: MadeLineRecord & { recordFile: string; setFile: string }): Promise<{ text: string; bad?: boolean }>;
 }
@@ -161,6 +166,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
   p.onDidDispose(() => {
     panel = undefined;
     goTo = undefined;
+    void host.voiceLips.stop();
   });
 
   const showLines = async (offset: number) => {
@@ -178,6 +184,8 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
   // the tab this session, which are not in the project until Add to Project.
   let tabTakes: TabTake[] = [];
   let takeCount = 0;
+  /** The lips made from a voice this session, by the take's or the line's id. */
+  const voiced = new Map<string, LipsyncClip>();
   /** The words of the made line shown, for a kept take asked for by its number. */
   let shownWords = "";
   const lines = () => (current ? projectLines(host.projectDir(), current.voiceTag, language) : []);
@@ -201,7 +209,10 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
     const line = take ? undefined : lines().find((r) => r.clip === id);
     if (!take && !line) return void post({ type: "made", error: "That line is no longer there." });
     const words = take ? take.words : line!.text;
-    const clip = take ? take.clip : speechClip(line!.timings, { name: line!.clip, seconds: line!.seconds });
+    const clip = take ? take.clip : madeClip(line!, "letters");
+    // Its lips: from the letters, and from the voice once made. A line shows the ones in the project first.
+    const voice = voiced.get(id) ?? (line?.lips ? madeClip(line) : undefined);
+    const saved = line ? (line.lips ? "voice" : "letters") : undefined;
     const wav = take ? take.spoken.wav : path.join(path.dirname(line!.recordFile), line!.wav);
     // The takes of the same words, to pick between: every take EDGEwave keeps up to the highest seen (a kept take
     // is free, asked for by its number), each the tab's own once it is loaded.
@@ -217,6 +228,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
       id,
       words,
       clip,
+      lips: { voice, saved, on: saved ?? (voice ? "voice" : "letters") },
       said: clip.events.map((e) => e.shape).join(" "),
       voice: take ? take.spoken.voice?.name ?? take.spoken.voice?.id : undefined,
       take: take?.spoken.take,
@@ -309,13 +321,57 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
         if (!take || !current) return;
         if (!host.projectDir()) return void post({ type: "lineNote", text: "Open a project in REDcode first: Add to Project writes into it.", bad: true });
         post({ type: "lineNote", text: "Adding the line to the project ..." });
-        const written = await host.addLine({ spoken: take.spoken, text: take.words, speaker: current.voiceTag });
+        const lips = voiced.get(take.id);
+        const written = await host.addLine({ spoken: take.spoken, text: take.words, speaker: current.voiceTag, lips: m.lips === "voice" ? lips : undefined });
         tabTakes = tabTakes.filter((t) => t !== take);
+        // A line of the same words that was there before had another take's voice.
+        voiced.delete(written.clip);
+        if (lips) voiced.set(written.clip, { ...lips, clip: written.clip });
         await showMade(written.clip);
         post({
           type: "lineNote",
           text: `Added: ${written.clip} in ${written.set}${written.registered === "redcode" ? ", with its subtitle and line id" : ""}${written.wem.gamePath ? ", and its voice for the game" : ""}. ${written.wem.none ? `It has no voice in the game yet: ${written.wem.none} ` : ""}The game reads a new line id at its next start; Try in Game needs no restart.`,
         });
+      } else if (m?.type === "update") {
+        // Update Line: the lips shown go into the line of the project, in place of the ones it has.
+        const line = lines().find((r) => r.clip === m.id);
+        const lips = m.lips === "voice" ? (voiced.get(String(m.id)) ?? (line?.lips ? madeClip(line) : undefined)) : undefined;
+        if (!line || (m.lips === "voice" && !lips)) return;
+        if (line.lips && !voiced.has(line.clip)) voiced.set(line.clip, madeClip(line));
+        post({ type: "lineNote", text: "Writing the line's lips ..." });
+        await host.updateLips(line, lips);
+        await showMade(line.clip);
+        post({ type: "lineNote", text: `Written: the line in the project now has the lips from its ${lips ? "voice" : "letters"}. Try in Game needs no restart.` });
+      } else if (m?.type === "voiceLips") {
+        // Voice: the line's lips from its sound alone, by Audio2Face on this PC. A made line's WAV is read here; a
+        // game line's sound comes from the page, which has it decoded.
+        const id = String(m.line);
+        const say = (text: string, bad?: boolean) => post({ type: "lipsNote", line: id, text, bad });
+        try {
+          const take = tabTakes.find((t) => t.id === id);
+          const line = take ? undefined : lines().find((r) => r.clip === id);
+          let samples: Int16Array;
+          if (typeof m.samples === "string") {
+            const b = Buffer.from(m.samples, "base64");
+            samples = Int16Array.from({ length: b.length >> 1 }, (_, i) => b.readInt16LE(i * 2));
+          } else {
+            if (!take && !line) return say("That line is no longer there.", true);
+            samples = voiceSamples(fs.readFileSync(take ? take.spoken.wav : path.join(path.dirname(line!.recordFile), line!.wav)));
+          }
+          const clip = await host.voiceLips.make(samples, id, say);
+          if (!clip) return say("");
+          if (typeof m.samples !== "string") voiced.set(id, clip);
+          else if (/^\w+$/.test(id)) {
+            // A game line's is kept with its other versions, so it is there the next time.
+            const dir = path.join(lipsyncCacheDir(), "versions", id);
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(path.join(dir, "voice.json"), JSON.stringify(clip));
+          }
+          post({ type: "lips", line: id, clip });
+        } catch (e) {
+          host.log(`Lip Sync: no lips from the voice: ${message(e)}`);
+          say(message(e), true);
+        }
       } else if (m?.type === "try") {
         const line = lines().find((r) => r.clip === m.id);
         if (!line) return void post({ type: "lineNote", text: "Add the line to the project first: Try in Game plays the project's files.", bad: true });
@@ -336,7 +392,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
         if (mine === asked) post({ type: "clip", data: clip });
         if (mine === asked) void showHead(clip.rig);
         // Other versions of this line's lip sync, to switch to on the same voice and head: clips kept as
-        // JSON under the cache's `versions\<clip name>\` (the A2F spike writes Audio2Face's there).
+        // JSON under the cache's `versions\<clip name>\` (Voice writes the ones from its sound there).
         if (mine === asked) {
           const dir = path.join(lipsyncCacheDir(), "versions", String(m.clip));
           const versions = fs.existsSync(dir)
@@ -348,7 +404,7 @@ export async function openLipSync(host: LipSyncHost, character?: string, at?: Li
                 }
               })
             : [];
-          if (versions.length) post({ type: "versions", clip: m.clip, versions });
+          post({ type: "versions", clip: m.clip, versions });
         }
         host.log(`Lip Sync: ${m.clip}, ${clip.tracks.length} of ${clip.trackCount} tracks move, ${Date.now() - started} ms`);
         await audio;

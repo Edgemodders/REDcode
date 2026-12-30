@@ -506,7 +506,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   return api;
 }
 
-export function deactivate(): void {
+export function deactivate(): Promise<void> | undefined {
   deactivated = true;
   try {
     withdrawProject();
@@ -516,6 +516,8 @@ export function deactivate(): void {
   stopBlender();
   bridge?.stop();
   watcher?.dispose();
+  // An Audio2Face this window started gives its graphics memory back.
+  return lipSync?.stop();
 }
 
 // ---- project ------------------------------------------------------------------------------
