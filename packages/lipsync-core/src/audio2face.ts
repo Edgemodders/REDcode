@@ -278,6 +278,46 @@ export const VoiceLips: ArkitOptions = {
   gains: { lips_together_up: 1.54, lips_together_dn: 1.54, lips_l_purse: 0.6, lips_r_purse: 0.6, lips_l_funnel: 0.6, lips_r_funnel: 0.6, lips_l_upper_raise: 0.35, lips_r_upper_raise: 0.35, lips_apart_dn: 0.5, tongue_mid_base_back: 0.5, eye_l_blink: 0, eye_r_blink: 0, eye_l_widen: 0, eye_r_widen: 0 },
 };
 
+/** Where the voice is silent for a fifth of a second or longer: from and to, in seconds. */
+export function silences(samples: Int16Array): [number, number][] {
+  const step = Rate / 50;
+  const levels: number[] = [];
+  for (let at = 0; at < samples.length; at += step) {
+    const part = samples.subarray(at, at + step);
+    let sum = 0;
+    for (const v of part) sum += v * v;
+    levels.push(Math.sqrt(sum / part.length));
+  }
+  // Quiet is measured against the line's own loud moments, so a whispered line is not one long silence.
+  const loud = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.95)] ?? 0;
+  const quiet = Math.max(30, Math.min(60, loud * 0.1), loud * 0.03);
+  const out: [number, number][] = [];
+  let from = -1;
+  for (let n = 0; n <= levels.length; n++) {
+    const silent = n < levels.length && levels[n] < quiet;
+    if (silent && from < 0) from = n;
+    if (!silent && from >= 0) {
+      if (n - from >= 10) out.push([from / 50, Math.min(n / 50, samples.length / Rate)]);
+      from = -1;
+    }
+  }
+  return out;
+}
+
+/** How much of the voice's lips to keep at a moment, 0 to 1. Audio2Face leaves the mouth hanging open in a pause; the
+ *  game rests it as the sound ends and opens it a sixth of a second before the next (measured on 18 of its lines). */
+export function speaking(quiet: [number, number][], time: number, seconds: number): number {
+  const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+  let keep = 1;
+  for (const [from, to] of quiet) {
+    // At the line's own start and end there is no sound on the other side.
+    const ending = from <= 0 ? 0 : 1 - ease((time - from + 0.05) / 0.12);
+    const opening = to >= seconds ? 0 : ease((time - to + 0.2) / 0.15);
+    keep = Math.min(keep, Math.max(ending, opening));
+  }
+  return keep;
+}
+
 /** A voice's lips, from its sound alone (`samples` as voiceSamples gives them), in the shape the tab, the head and
  *  writeLine read. Its keys are on the game's 30 frames a second. */
 export async function voiceClip(port: number, samples: Int16Array, name: string): Promise<LipsyncClip> {
@@ -286,8 +326,12 @@ export async function voiceClip(port: number, samples: Int16Array, name: string)
   const clip = arkitClip(await faceFromVoice(port, samples), { ...VoiceLips, name, seconds });
   // Audio2Face answers 60 frames a second, and the game keeps 30.
   const frames = Math.floor(seconds * clip.fps);
+  const quiet = silences(samples);
+  const keep = Array.from({ length: frames + 1 }, (_, f) => speaking(quiet, f / clip.fps, seconds));
   for (const t of clip.tracks) {
-    const values = Array.from({ length: frames + 1 }, (_, f) => +sampleTrack(t, f / clip.fps).toFixed(4));
+    // The game's brows rest in a pause too, at about a third of what they do in speech.
+    const rest = t.part === "brow" ? 0.35 : 0;
+    const values = Array.from({ length: frames + 1 }, (_, f) => +(sampleTrack(t, f / clip.fps) * (rest + (1 - rest) * keep[f])).toFixed(4));
     Object.assign(t, { keys: values.flatMap((v, f) => [f / clip.fps, v]), min: Math.min(0, ...values), max: Math.max(0, ...values) });
   }
   return clip;

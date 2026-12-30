@@ -10,7 +10,7 @@ export { livePoses, mouthFeatureFields, MouthFeature, MouthHolds, MouthShapes, t
 export { lipsOfTake } from "./voiceTake";
 export { editLips, laneOf, readLipEdits, LipLanes, type LipEdit, type LipEditKind } from "./edits";
 export { arkitClip, closures, ArkitToPose, type ArkitOptions, type ShapeFrame } from "./arkit";
-export { faceFromVoice, readFaceMessage, voiceClip, voiceMessages, voiceSamples, VoiceLips, type FaceMessage } from "./audio2face";
+export { faceFromVoice, readFaceMessage, silences, speaking, voiceClip, voiceMessages, voiceSamples, VoiceLips, type FaceMessage } from "./audio2face";
 export { faceContainer, faceServerState, pullFaceImage, startFaceServer, stopFaceServer, FaceImage, FaceImagePage, FaceImageSize, FaceModel, FaceServerError } from "./audio2faceServer";
 export { mouthEvents, shapeWeights, speechClip, DefaultSpeechTiming, type LineTimings, type MouthEvent, type SpeechTiming } from "./speech";
 export { faceSetupCached, headModel, headOfRig, headParts, readFaceSetup, rigGender, DefaultHeads, type HeadModel, type HeadParts } from "./face";

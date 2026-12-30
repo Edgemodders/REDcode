@@ -133,6 +133,19 @@ try {
   check(core.sampleTrack(track("lips_together_up"), 0.5) < 0.01, "and are open again while the jaw is, though MouthClose is up");
   check(clip.tracks.some((t) => /brows/.test(t.name)) && !clip.tracks.some((t) => /blink/.test(t.name)), "the brows come with it, the blinks do not");
 
+  // ---- A pause: the same answer to a voice that is silent from 0.9 to 1.7 seconds.
+  const paused = samples.map((v, i) => (i >= 0.9 * 16000 && i < 1.7 * 16000 ? v % 20 : v));
+  const quiet = core.silences(paused);
+  check(core.silences(samples).length === 0 && quiet.length === 1 && near(quiet[0][0], 0.9, 0.03) && near(quiet[0][1], 1.7, 0.03), `a pause is found where it is (${quiet.map((q) => q.map((x) => x.toFixed(2)).join(" to ")).join(", ")})`);
+  check(core.silences(samples.map((v, i) => (i % 8000 < 1600 ? 0 : v))).length === 0, "a stop inside a word is not a pause");
+  const rested = await core.voiceClip(port, paused, "test");
+  const at = (c, n, t) => core.sampleTrack(c.tracks.find((x) => x.name === `${n}LipsyncPoseOutput`), t);
+  check([1, 1.1, 1.3, 1.5].every((t) => at(rested, "jaw_mid_open", t) < 0.01 && at(rested, "lips_together_up", t) < 0.01) && at(clip, "jaw_mid_open", 1.4) > 0.3, `the mouth rests in it (${at(rested, "jaw_mid_open", 1.4).toFixed(2)}, ${at(clip, "jaw_mid_open", 1.4).toFixed(2)} without it)`);
+  check([0.2, 0.5, 0.8, 1.7, 1.9].every((t) => near(at(rested, "jaw_mid_open", t), at(clip, "jaw_mid_open", t), 0.001)), "and speaks as before on both sides, open again as the sound comes");
+  const brow = clip.tracks.find((t) => t.part === "brow").name.replace("LipsyncPoseOutput", "");
+  check(near(at(rested, brow, 1.3), at(clip, brow, 1.3) * 0.35, 0.01), "the brows settle, not to nothing");
+  check(core.speaking([[0, 0.5]], 0, 2) === 0 && core.speaking([[1.5, 2]], 2, 2) === 0, "a silent start and end are at rest");
+
   // ---- What a record keeps, and what the tab shows of it.
   const rec = { clip: "f_0000000000000001", seconds: 2, timings, lips: { from: "voice", model: "m", fps: 30, poses: Object.fromEntries(clip.tracks.map((t) => [t.name.replace("LipsyncPoseOutput", ""), t.keys.filter((_, i) => i % 2).join(" ")])) } };
   const back = core.madeClip(rec);
