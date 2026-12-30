@@ -482,6 +482,12 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       meshViewer.checkPictures([checkRow(row)], full);
       modelSessions.updateRow(full, caller, row);
     },
+    // Simple motions on a model a tool opened (REDcode issue #68).
+    setModelMotions: async (file, motions) => {
+      const caller = callingExtension();
+      const full = modelFile(file, "setModelMotions");
+      modelSessions.setMotions(full, caller, motions);
+    },
     onModelEvent: (listener) => modelSessions.listen(callingExtension(), listener),
     openSector: (target: string, options?: { select?: number | number[] }) => openSectorInEditor(target, options),
     openMesh: (target: string, options?: { appearance?: string }) => openMeshInEditor(target, options),
@@ -1227,7 +1233,7 @@ async function tellRestored(file: string, opener: string | undefined): Promise<v
 /** The file a #62 call names, made absolute; a .mesh is refused by name, since its view has no section yet. */
 function modelFile(file: unknown, what: string): string {
   if (typeof file !== "string" || !file) throw new Error(`${what} takes the file openModel opened`);
-  if (/\.mesh$/i.test(file)) throw new Error(`${what} works on a .glb or .gltf opened with openModel; a .mesh's view has no section or set materials yet`);
+  if (/\.mesh$/i.test(file)) throw new Error(`${what} works on a .glb or .gltf opened with openModel; a .mesh's view has no section, set materials or motions yet`);
   return path.resolve(file);
 }
 

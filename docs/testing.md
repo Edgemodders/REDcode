@@ -64,7 +64,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Run Game in Tab over REDbridge](#run-game-in-tab-over-redbridge) | By hand, in the game | 0.10.20 (#58) | 2026-12-20 | **Passed** (owner), GT-1 to GT-10 and GT-R1; GT-R3 to GT-R5 after the review's fixes |
 | [Run Game in Tab](#run-game-in-tab-g2-redcodes-side) | By hand, in the game | Game in a tab G2 | 2026-11-22 | Pass (owner, 2026-11-23), steps 1 to 8; retests R1 and R2 pass (2026-11-29); the size selector S1 to S5 pass (owner, 2026-11-29: a size sometimes took a few picks; closing the tab leaves the game running) |
 | [The game tools for assistants](#the-game-tools-for-assistants-redcode-mcp-game_) | By hand, with a Claude session | Game tests | 2026-11-23 | Pass (owner, 2026-11-29), T1 to T5; retests R3, R4 and R6 pass (R5 failed, fixed for R6) |
-| [The game tools ask first (#44)](#the-game-tools-ask-first-44) | By hand, with a Claude session | Game tests | 2026-12-04 | Not run (checked by an MCP client only) |
+| [The game tools ask first (#44)](#the-game-tools-ask-first-44) | By hand, with a Claude session | Game tests | 2026-12-17 | **Passed** (the owner), Q1 to Q4 |
 | [Sector scripts](#sector-scripts) | By hand | Sector scripts | 2026-11-23 | **Passed** (owner, 2026-11-24), steps 1 to 15 with 3b and 3c, with the fixes and changes run 1 raised |
 | [Sector scripts: a changed script](#sector-scripts-a-changed-script) | By hand | Sector scripts | 2026-11-25 | **Passed** (EDGEweb by script, H1 to H4, and its fix) |
 | [Sector layers L2 and L3](#sector-layers-l2-and-l3) | By hand | Sector layers L2 and L3 | 2026-11-25 | **Passed** (EDGEweb by script, L2-1 to L3-6, and its three fixes) |
@@ -115,6 +115,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A click through what draws nothing (#65)](#a-click-through-what-draws-nothing-65) | By hand, in VS Code | Requests (EDGEmat) | 2026-12-28 | CT-1 and CT-2 **passed** (EDGEweb's run on 01402c9, CT-2 after a fix) |
 | [Packing any project, with others added (#67)](#packing-any-project-with-others-added-67) | By hand, in VS Code | Requests (EDGEfactory) | 2026-12-28 | PK-1 and PK-2 **passed** (EDGEweb's run on f75fabf); the packing itself checked with the real REDbridge |
 | [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
+| [Simple motions on a model a tool opened (#68)](#simple-motions-on-a-model-a-tool-opened-68) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-30 | MO-1 to MO-6 not run; checked by script in VS Code |
 | [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9 to GA-14 **passed** (EDGEweb's script; GA-11 after a fix); GA-7 and GA-8 closed without a run (2026-12-29, covered by the rest) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -4599,6 +4600,25 @@ From EDGEfab, found by the owner on 2026-12-25 ([REDcode issue #66](https://gith
 | Run | Result |
 |---|---|
 | 2026-12-25, by script in a test copy of VS Code | **RS-1 to RS-4 as expected**, the camera and the hidden part the same to the millimetre. Also: with the file deleted the tab says it is not there any more and shows the model again when it is back; `closeModel` closes a tab that came back. Typechecks, build and 168 unit checks pass. Not tried: EDGEfab's own props, a window restored after VS Code was closed |
+
+## Simple motions on a model a tool opened (#68)
+
+From EDGEfab, for its Add Motion ([REDcode issue #68](https://github.com/Edgemodders/REDcode/issues/68)): `setModelMotions` makes a part, or the whole of a model a tool opened, spin, swing, bob or slide in the 3D view as the game will play it. Built 2026-12-30 (`src/modelMotions.ts` the maths, `webview/partMotions.ts` the parts; [the API page](api.html#simple-motions)). The owner's look at it comes with EDGEfab's half.
+
+**Before:** in VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode with Opens Test (no other extensions)** in Run and Debug and press F5. Do every step in the new window. No game and no project are needed. The test crate is a big box (the body) with a thin slab on top (the lid).
+
+| Step | Do | Expected |
+|---|---|---|
+| MO-1 | Press Ctrl+Shift+P, run **Opens Test: Move the Crate** and pick **Lid: bob and spin** | A tab **Test crate: Motion** opens. The lid floats up and down and turns while the body stands still. In the row above the 3D view a button says **Pause**, after **Frame** |
+| MO-2 | Turn the view by dragging with the left mouse button and zoom out a little with the wheel. Run **Opens Test: Move the Crate** again and pick **Lid: bob and spin, three times faster** | The lid goes on from where it is, faster, with no jump. The view stays as you turned it |
+| MO-3 | Press **Pause** while the lid is up. Click the lid. Then right-click it and pick **Show Position** | The lid stops and the button says **Play**. The lid gets the yellow outline where it is now, and `1 lid` is marked in the list. The message's position has a second number (up) between 0.8 and 0.9, the lid's height at rest, however high it floats |
+| MO-4 | Press **Play**. Untick the box of `1 lid` in the side list, then tick it | The lid moves with its outline on it. It goes, and comes back still moving |
+| MO-5 | Run **Opens Test: Move the Crate** and pick **Lid: swing on its back edge**, look at it, then run it again and pick **Whole crate: spin, the lid slides** | First the lid tips up and down about its long back edge, which stays on the body. Then the whole crate turns, and the lid slides from end to end while it is carried round |
+| MO-6 | Press **Pause**. Press Ctrl+Shift+P and run **Developer: Reload Window**. When the tab is back press **Play**. Then run **Opens Test: Move the Crate** and pick **Stop** | After the reload the crate is at rest and the button says **Play**. Play makes the lid bob and spin (the Opens Test gives that one again). Stop puts the lid back on the body and the button goes |
+
+| Run | Result |
+|---|---|
+| 2026-12-30, built, by script | Typechecks, build and 180 unit checks pass (4 new: the checks on what a tool gives, each motion's place at a time, several together, who may set them). **In a test copy of VS Code, 16 of 16:** no button without a motion; a bob paused near its top, the lid found by right-click higher up, and its spot answered at its height at rest; replaced while paused with no jump; the same with the whole crate turned; a motion with no direction refused by name; `null` puts the lid back where it was; the Opens Test's command; paused over a window reload, then played on. Seen in the pictures: the outline and a working row's box on the parts where they are. MO-1 to MO-6 not run as written |
 
 ## A tampered record stays inside the project (a modder's report)
 

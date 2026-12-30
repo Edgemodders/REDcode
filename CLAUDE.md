@@ -48,6 +48,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
   - `viewers.md` (#56): **Colour only** beside the light controls in a mesh's or a model's 3D view: the textures' own colours, no light. Its table of controls, and a picture beside the lit one.
   - `viewers.md` and `other-tools.md` (#59, #61): an open mesh is read again by itself when another tool changes it (EDGEmat's new look shows with the camera where it was), and an open file comes forward in its own pane.
   - `viewers.md` and `other-tools.md` (#66): a model another tool opened keeps its tab, camera and hidden parts over a window reload. EDGEfab's Match Materials section comes back with it only once EDGEfab ships its half.
+  - `viewers.md` and `other-tools.md` (#68): a model another tool opened moves in the 3D view as it will in the game (EDGEfab's Add Motion: spin, swing, bob, slide), with **Pause** and **Play** above the view. Only once EDGEfab ships its side, or say it as coming.
 
   - The Lip Sync pages (#51, 2026-12-28; grep the wiki for "Lip Sync"): Add to Project and Try in Game make the line's `.wem` by themselves with EDGEwave 0.5.0 or later and Wwise 2023.1.14.
 

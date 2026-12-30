@@ -56,11 +56,12 @@ if (api?.apiVersion === 1) {
 | `makeLine(options)` | Writes a spoken line into a project as the game's lip sync, so a person in the game speaks it with moving lips. `options`: `speaker` (a voice tag, such as `judy`), and `take` (an EDGEwave `.timings.json` with its `.wav` beside it) or `text` (EDGEwave speaks it in the speaker's voice, with its key, consent and credits); optionally `gender` (`"female"`, the default, writes `f_<hex>`, which the game plays when a line has one variant; `"male"` writes `m_<hex>`), `stringId` (decimal, or hex with `0x`), `language` (`en-us`), `project` (REDcode's open project by default), `mod`, `template` (`{ set, clip }`, a game clip on the speaker's head), `register`, `set` (a set's game path your tool names, such as REDnode's try sets `mod\rednode\try\try_<n>.anims`) and `fresh` (the set holds only this line, on this speaker's head) and `wem` (true by default, after 0.10.20: the line's `.wem` is made too, through EDGEwave 0.5.0 or later and the modder's own Wwise; `false` when your tool voices the line itself). The clip goes into `<mod>\lipsync\<language>\<speaker>.anims`, built on the speaker's own head when the game has their lip sync (else Judy's or Jackie's), with a record beside the set's `.glb` in `source\raw`. With your own `stringId` your tool registers the line (its subtitle and voice-over map); without one REDcode makes the id and registers it in the project's own files and `.xl`, with its voice once it has a `.wem`. The answer's `wem` is `{ gamePath, file }`, or `{ none, at }`: why there is none, and the game path one belongs at. Answers `{ set, setFile, clip, seconds, stringId, hex, text, wav, wem, record, rig, registered, registration, template }`: `set`, `setFile`, `clip`, `stringId` and `seconds` are what REDnode's play call takes. Since 0.10.19 ([Made lines](design/made-lines.html), W1): check `typeof api.makeLine === "function"` first |
 | `gameTab` | The game in an editor tab, as **Run Game in Tab** does it: `available` says whether it can work here now (Windows, and a running REDbridge; read it each time you need it, as it changes while REDbridge starts), and `open({ beside? })` starts the game in a tab, docks the one that runs, or brings an open tab forward where it is. With `beside: true` a new tab goes next to the active editor. `open` resolves once the tab is open, not once the game is on it, which takes a minute or more, and rejects with a message when it cannot open. Since 0.10.20 ([#58](https://github.com/Edgemodders/REDcode/issues/58)): check `api.gameTab?.available` first |
 | `keys` | The AI service keys every EDGE tool shares, in VS Code and in the game: `get(service, caller)`, `ask(service, caller)`, `onDidChange`. See [Keys](#keys). Needs REDbridge 0.18.0. On `main`, not released: no store release carries it until EDGEwave's pilot has run it (the owner's rule, [Keys](design/keys.html#releases-the-owner-2026-11-19)). Check `api.keys` first |
-| `closeModel(fileOrFolder)` | Closes the tabs `openModel` opened for a file, or for every file under a folder, and answers how many it closed: they are plain panels, with no file URI to find them by in `vscode.window.tabGroups`. Call it before moving or deleting a folder that holds models. Since 0.10.15. After 0.10.20 it also drops the part actions given for those files, a `.mesh`'s too, and the sections and materials tools set on them (#62) |
+| `closeModel(fileOrFolder)` | Closes the tabs `openModel` opened for a file, or for every file under a folder, and answers how many it closed: they are plain panels, with no file URI to find them by in `vscode.window.tabGroups`. Call it before moving or deleting a folder that holds models. Since 0.10.15. After 0.10.20 it also drops the part actions given for those files, a `.mesh`'s too, and the sections, materials and motions tools set on them (#62, #68) |
 | `onModelRestored(listener)` | Fires with `{ file }` when a window reload brought back a tab your extension opened with `openModel`. See [After a window reload](#after-a-window-reload). REDcode after 0.10.20 (issue #66), not released: check `typeof api.onModelRestored === "function"` first |
 | `openModels()` | The `.glb` and `.gltf` files your extension has open in `openModel`'s tabs. REDcode after 0.10.20 |
 | `onPartAction(listener)` | Fires when the modder picks one of your actions on a part of a model your extension opened with `openModel`'s `partActions`: `{ file, action, material, submesh, lod, point, space, appearance? }`. Only your extension hears the picks on files it opened. See [Actions on a clicked part](#actions-on-a-clicked-part). After 0.10.20 (REDcode issue #57), not released: check `typeof api.onPartAction === "function"` first |
 | `setModelMaterials(file, materials)` | Sets materials on a `.glb` or `.gltf` your extension opened with `openModel`, in place, by the GLB's material names: the camera, light, hidden parts and level of detail stay. `null` puts the file's own back. See [A tool's section and live materials](#a-tools-section-and-live-materials). REDcode after 0.10.20 (issue #62), not released: check `typeof api.setModelMaterials === "function"` first |
+| `setModelMotions(file, motions)` | Plays simple motions (spin, swing, bob, slide) on the parts or the whole of a `.glb` or `.gltf` your extension opened with `openModel`; `null` stops them. See [Simple motions](#simple-motions). REDcode after 0.10.20 (issue #68), not released: check `typeof api.setModelMotions === "function"` first |
 | `setModelSection(file, section)` | Shows your section (title, line, bar, buttons, rows) in the side list of a model your extension opened; `null` takes it away. See [A tool's section and live materials](#a-tools-section-and-live-materials). REDcode after 0.10.20 |
 | `updateModelRow(file, row)` | Changes one row of your section by its `id`, or adds it at the end. REDcode after 0.10.20 |
 | `onModelEvent(listener)` | Fires when the modder presses a button of your section: `{ file, button, row? }`. Only the extension that opened the file hears it. REDcode after 0.10.20: check `typeof api.onModelEvent === "function"` first |
@@ -199,9 +200,47 @@ Each call answers a promise, which rejects with what is wrong: the file is not o
 - **Closing:** closing the tab, or `closeModel` on the file or its folder, drops the section, its rows and the set materials. The file opened again starts clean. When the file changes on disk the view reads it again and keeps the section and materials, but the camera goes back to the start, so set materials in place rather than writing the GLB again.
 - **Beside the part menu:** a model can have both a section and `partActions`.
 
+## Simple motions
+
+A tool can make a model it opened with `openModel` move in the 3D view ([REDcode issue #68](https://github.com/Edgemodders/REDcode/issues/68), for EDGEfab's Add Motion): a part, or the whole model, spins, swings, bobs or slides in a loop, as the game will play it, so the modder picks a direction, a speed and a pivot by eye. The tool keeps the motions and writes them for the game; the view only plays them. REDcode after 0.10.20, not released.
+
+```ts
+if (typeof api.setModelMotions === "function") {
+  // A fan's blades turn about its hub, and the whole fan floats a little.
+  await api.setModelMotions(file, {
+    whole: [{ kind: "bob", axis: [0, 1, 0], speed: 0.3, amount: 0.05 }],
+    parts: { fan_blades: [{ kind: "spin", axis: [0, 0, 1], speed: 240, pivot: [0, 0.4, 0] }] },
+  });
+  await api.setModelMotions(file, null); // at rest again
+}
+```
+
+| Field | What it is |
+|---|---|
+| `whole` | A list of motions for the whole model; its moving parts are carried along |
+| `parts` | A list of motions by the part's material name, as in `setModelMaterials`: every submesh and level of detail that wears it. At most 256 parts. A name the model has no part for moves nothing, and REDcode's output says so |
+
+| Motion field | What it is |
+|---|---|
+| `kind` | `"spin"` (turns on and on), `"swing"` (turns there and back), `"bob"` or `"slide"` (moves there and back; the two do the same) |
+| `axis` | `[x, y, z]`: what it turns about or moves along, of any length but zero. A turn is right-handed: with the axis pointing at you, it goes counterclockwise |
+| `speed` | spin: degrees a second. The others: times a second, there and back. 0 or more |
+| `amount` | swing: degrees each way. bob and slide: metres each way. Needed for those three |
+| `pivot` | spin and swing: the point it turns about. The file's origin without one |
+| `reverse` | spin: the other way round. The others start the other way |
+
+- **The space** is the file's own, for `axis` and `pivot`: the GLB scene's, after every node's transform, Y up, in metres. It is the space `onPartAction`'s `point` is in, so a clicked point can be a pivot as it is.
+- **Several on one piece** (at most 8) go together, the first the outermost: a bob then a spin turns while it floats.
+- **Easing:** swing, bob and slide follow a sine, starting from the middle; a spin is even.
+- **Set again,** they are replaced in place: nothing is read again and the camera stays. A motion of the same kind in the same place in its list goes on from where it was, so a speed can follow a slider without a jump.
+- **Play and Pause:** a button above the view, there while the model has motions. Replaced while paused, they stay paused; taken away and given again, they play.
+- **The rest goes with the piece:** clicks, the outline, a section's marks and the show and hide boxes. `onPartAction`'s `point` is where the clicked spot is with the model at rest. The size above the view, **Bounds** and **Frame** go by the model at rest.
+- **A part on a skeleton** (a skinned mesh) is held by its bones, so its own motion does not show; `whole` does.
+- **A bad motion** rejects the call with which field is wrong (`setModelMotions: fan_blades[0].axis has no direction`), and what was playing plays on.
+
 ## After a window reload
 
-VS Code brings `openModel`'s tabs back when its window reloads or starts again ([REDcode issue #66](https://github.com/Edgemodders/REDcode/issues/66)): in their places, with their title, camera, level of detail, hidden parts and side tab. A tab in the background comes back only when the modder first shows it. Your part actions, section and set materials are not kept, so give them again:
+VS Code brings `openModel`'s tabs back when its window reloads or starts again ([REDcode issue #66](https://github.com/Edgemodders/REDcode/issues/66)): in their places, with their title, camera, level of detail, hidden parts and side tab. A tab in the background comes back only when the modder first shows it. Your part actions, section, set materials and motions are not kept, so give them again (a motion the modder paused stays paused):
 
 ```js
 // An older REDcode has none of this: check first.

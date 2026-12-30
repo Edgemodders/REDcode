@@ -25,6 +25,17 @@ const TestPartActions = [
   { id: "openstest.where", label: "Show Position" },
 ];
 
+/** What Move the Crate offers (REDcode issue #68), as EDGEfab's Add Motion would: the lid's hinge is its back edge. */
+const LidHinge = [0, 0.8, -0.32];
+const bobAndSpin = (times) => ({ parts: { crate_lid: [{ kind: "bob", axis: [0, 1, 0], speed: 0.4 * times, amount: 0.15 }, { kind: "spin", axis: [0, 1, 0], speed: 60 * times }] } });
+const TestMotions = [
+  { label: "Lid: bob and spin", motions: bobAndSpin(1) },
+  { label: "Lid: bob and spin, three times faster", motions: bobAndSpin(3) },
+  { label: "Lid: swing on its back edge", motions: { parts: { crate_lid: [{ kind: "swing", axis: [1, 0, 0], speed: 0.3, amount: 25, pivot: LidHinge }] } } },
+  { label: "Whole crate: spin, the lid slides", motions: { whole: [{ kind: "spin", axis: [0, 1, 0], speed: 45, reverse: true }], parts: { crate_lid: [{ kind: "slide", axis: [1, 0, 0], speed: 0.4, amount: 0.3 }] } } },
+  { label: "Stop", motions: null },
+];
+
 /** The section test's crate (REDcode issue #62), and the run stepping through its parts. */
 let sectionModel;
 let sectionRun;
@@ -152,6 +163,12 @@ function runMatch(api, file, dir, only) {
  * EDGEfab would: the part actions test's crate its actions, the section test's its finished section and materials.
  */
 async function restored(api, file) {
+  if (path.basename(path.dirname(file)) === "motion") {
+    // The crate that moves (REDcode issue #68): its motion is given again, and a pause the modder left stays.
+    await api.openModel(file, { reveal: false, partActions: TestPartActions });
+    await api.setModelMotions(file, TestMotions[0].motions);
+    return;
+  }
   const matched = path.basename(path.dirname(file)) === "section";
   if (!matched) {
     await api.openModel(file, { reveal: false, partActions: TestPartActions });
@@ -436,6 +453,28 @@ exports.activate = (context) => {
         await api.openModel(file, { title: "Test crate: Match Materials" });
         sectionModel = file;
         runMatch(api, file, dir);
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }),
+    vscode.commands.registerCommand("openstest.moveModel", async () => {
+      // REDcode issue #68 (EDGEfab's Add Motion): simple motions on the crate, each pick replacing the one before in place.
+      const api = await redcode();
+      if (typeof api?.setModelMotions !== "function") {
+        void vscode.window.showWarningMessage("This REDcode has no setModelMotions (it is newer than 0.10.20).");
+        return;
+      }
+      const picked = await vscode.window.showQuickPick(TestMotions, { placeHolder: "How the test crate moves" });
+      if (!picked) return;
+      const dir = path.join(context.globalStorageUri.fsPath, "motion");
+      fs.mkdirSync(dir, { recursive: true });
+      const file = path.join(dir, "crate.glb");
+      // Written only when it differs: writing it again would make the open view read it again and move the camera.
+      const glb = crateGlb();
+      if (!fs.existsSync(file) || !fs.readFileSync(file).equals(glb)) fs.writeFileSync(file, glb);
+      try {
+        await api.openModel(file, { title: "Test crate: Motion", partActions: TestPartActions });
+        await api.setModelMotions(file, picked.motions);
       } catch (e) {
         void vscode.window.showErrorMessage(`Opens Test: ${e instanceof Error ? e.message : String(e)}`);
       }

@@ -12,6 +12,7 @@ dist/gameRun.js
 webview/**
 dist/opens.js
 dist/partSelection.js
+dist/modelMotions.js
 dist/assistant.js
 dist/animsGlb.js
 dist/animPair.js

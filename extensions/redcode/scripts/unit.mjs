@@ -3749,6 +3749,93 @@ await check("one palette shape: the views' buttons stay off the palette; each vi
   });
 }
 
+// ---- Simple motions on a model a tool opened (REDcode issue #68, for EDGEfab's Add Motion) ----
+
+{
+  const mm = require("../dist/modelMotions.js");
+  const ms = require("../dist/modelSection.js");
+  const at = (m, [x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+  const near = (a, b, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${what ?? ""} ${a} is not ${b}`));
+
+  await check("model motions: what a tool gives is checked whole, with the field that is wrong", () => {
+    assert.equal(mm.checkModelMotions(null), null);
+    assert.equal(mm.checkModelMotions({}), null, "nothing in it moves");
+    assert.equal(mm.checkModelMotions({ whole: [], parts: { lid: [] } }), null);
+    assert.deepEqual(mm.checkModelMotions({ whole: [{ kind: "spin", axis: [0, 2, 0], speed: 90, reverse: true, other: 1 }], parts: { lid: [{ kind: "bob", axis: [0, 1, 0], speed: 0.5, amount: 0.1, reverse: false }] } }), {
+      whole: [{ kind: "spin", axis: [0, 2, 0], speed: 90, reverse: true }],
+      parts: { lid: [{ kind: "bob", axis: [0, 1, 0], speed: 0.5, amount: 0.1 }] },
+    });
+    const one = (over) => () => mm.checkModelMotions({ parts: { lid: [{ kind: "swing", axis: [1, 0, 0], speed: 1, amount: 20, ...over }] } });
+    one({})();
+    assert.throws(one({ kind: "wobble" }), /lid\[0\]\.kind is one of spin, swing, bob, slide/);
+    assert.throws(one({ axis: [0, 0, 0] }), /lid\[0\]\.axis has no direction/);
+    assert.throws(one({ axis: [0, 1] }), /lid\[0\]\.axis is a list of three numbers/);
+    assert.throws(one({ axis: [0, NaN, 1] }), /axis is a list of three numbers/);
+    assert.throws(one({ speed: -1 }), /lid\[0\]\.speed is a number, 0 or more/);
+    assert.throws(one({ speed: undefined }), /speed is a number/);
+    assert.throws(one({ amount: undefined }), /lid\[0\]\.amount is a number \(degrees each way\)/);
+    assert.throws(one({ kind: "slide", amount: "far" }), /amount is a number \(metres each way\)/);
+    assert.throws(one({ pivot: [1, 2] }), /lid\[0\]\.pivot is a list of three numbers/);
+    assert.throws(one({ reverse: 1 }), /reverse is true or false/);
+    assert.throws(() => mm.checkModelMotions([]), /an object with whole and parts, or null/);
+    assert.throws(() => mm.checkModelMotions(undefined), /or null/);
+    assert.throws(() => mm.checkModelMotions({ whole: {} }), /whole is a list of motions/);
+    assert.throws(() => mm.checkModelMotions({ parts: [] }), /parts is an object of material name/);
+    assert.throws(() => mm.checkModelMotions({ whole: Array(9).fill({ kind: "spin", axis: [0, 1, 0], speed: 1 }) }), /at most 8 motions/);
+  });
+
+  await check("model motions: each kind moves a point as it says, about its pivot, and is at rest at 0", () => {
+    const spin = { kind: "spin", axis: [0, 5, 0], speed: 90, pivot: [1, 0, 0] };
+    for (const m of [spin, { kind: "swing", axis: [1, 1, 0], speed: 1, amount: 30 }, { kind: "bob", axis: [0, 1, 0], speed: 1, amount: 2 }]) near(at(mm.motionMatrix(m, 0), [3, 4, 5]), [3, 4, 5], m.kind);
+    // A second at 90 degrees a second is a quarter turn: right-handed about Y, what lies along X goes to -Z.
+    const quarter = mm.advance([spin], [0], 1);
+    near(quarter, [0.25]);
+    near(at(mm.motionMatrix(spin, quarter[0]), [2, 7, 0]), [1, 7, -1], "spin");
+    near(at(mm.motionMatrix(spin, quarter[0]), [1, 3, 0]), [1, 3, 0], "the pivot stays");
+    near(mm.advance([{ ...spin, reverse: true }], [0], 1), [-0.25]);
+    // A quarter of its round is the farthest a sine goes, and half of it is back at rest.
+    const bob = { kind: "bob", axis: [0, 3, 0], speed: 0.5, amount: 0.2 };
+    near(at(mm.motionMatrix(bob, mm.advance([bob], [0], 0.5)[0]), [0, 1, 0]), [0, 1.2, 0], "bob");
+    near(at(mm.motionMatrix(bob, mm.advance([bob], [0], 1.5)[0]), [0, 1, 0]), [0, 0.8, 0], "bob, the other way");
+    const swing = { kind: "swing", axis: [0, 0, 1], speed: 1, amount: 90, pivot: [0, 1, 0] };
+    near(at(mm.motionMatrix(swing, 0.25), [1, 1, 0]), [0, 2, 0], "swing");
+    near(at(mm.motionMatrix(swing, 0.5), [1, 1, 0]), [1, 1, 0], "swing, back");
+    // A long look stays within one round.
+    assert.ok(Math.abs(mm.advance([spin], [0], 1e7)[0]) < 1);
+  });
+
+  await check("model motions: several on one piece go together, the first the outermost, and a new speed does not jump", () => {
+    const bob = { kind: "bob", axis: [0, 1, 0], speed: 1, amount: 1 };
+    const tip = { kind: "spin", axis: [0, 0, 1], speed: 360 };
+    near(at(mm.pieceMatrix([bob, tip], [0.25, 0.25]), [1, 0, 0]), [0, 2, 0], "bob, then spin");
+    near(at(mm.pieceMatrix([tip, bob], [0.25, 0.25]), [1, 0, 0]), [-1, 1, 0], "spin, then bob: the bob is turned too");
+    assert.deepEqual(mm.carryPhases([bob, tip], [0.1, 0.2], [{ ...bob, speed: 3 }, { ...bob }, tip]), [0.1, 0, 0]);
+    assert.deepEqual(mm.carryPhases(undefined, undefined, [bob]), [0]);
+  });
+
+  await check("model motions: only the opener sets them; a bad one changes nothing; another opener starts still", () => {
+    const sessions = new ms.ModelSessions();
+    const file = "C:\\Props\\fan\\view.glb";
+    const told = [];
+    sessions.open(file, "edgemodders.edgefab");
+    sessions.watch(file, (c) => told.push(c));
+    const spin = { whole: [{ kind: "spin", axis: [0, 1, 0], speed: 30 }] };
+    sessions.setMotions(file, "edgemodders.edgefab", spin);
+    assert.deepEqual(sessions.motions("c:/props/fan/view.glb"), spin);
+    assert.throws(() => sessions.setMotions(file, "edgemodders.edgemat", null), /only that extension/);
+    assert.throws(() => sessions.setMotions(file, "edgemodders.edgefab", { whole: [{ kind: "spin" }] }), /whole\[0\]\.axis/);
+    assert.deepEqual(sessions.motions(file), spin);
+    assert.deepEqual(told, [{ type: "motions", motions: spin }]);
+    sessions.open(file, "edgemodders.edgemat");
+    assert.equal(sessions.motions(file), null);
+    assert.deepEqual(told.slice(1), [{ type: "motions", motions: null }]);
+    assert.throws(() => sessions.setMotions("C:\\Props\\other.glb", "edgemodders.edgefab", spin), /setModelMotions: .*is not open/);
+    const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+    assert.match(read("src/extension.ts"), /setModelMotions: async \(file, motions\) => \{\n\s+const caller = callingExtension\(\);/);
+    assert.match(read("src/meshViewer.ts"), /if \(motions\) view\.setMotions\(motions\);/, "a view mounted again moves again");
+  });
+}
+
 await check("cache: an export stands only for the file it was made from, an older one put in its place included (#59)", async () => {
   const src = write("cacheFrom/source/archive/base/a.mesh", "first");
   const root = path.join(tmp, "cacheFrom", "cache");

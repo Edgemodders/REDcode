@@ -26,6 +26,7 @@ import type { MakeLineOptions } from "./lipsync";
 import type { SharedFile } from "./pack";
 import type { WrittenLine } from "../../../packages/lipsync-core/src/index";
 import type { PartAction, PartActionEvent } from "./partActions";
+import type { ModelMotion, ModelMotions } from "./modelMotions";
 import type { ModelButton, ModelEvent, ModelPicture, ModelRestoredEvent, ModelRow, ModelSection, RowState } from "./modelSection";
 import type { RenderedMaterial } from "./edgemat";
 
@@ -178,15 +179,15 @@ export interface REDcodeApi {
   /**
    * Closes the tabs openModel opened for a file, or for every file under a folder (before the folder moves):
    * they have no file URI to find them by. Answers how many closed. Since 0.10.15. After 0.10.20 it also drops the
-   * part actions given for those files, a .mesh's too, and the sections and materials tools set on them (#62).
+   * part actions given for those files, a .mesh's too, and the sections, materials and motions tools set on them (#62, #68).
    */
   closeModel(fileOrFolder: string): number;
   /**
    * A tab openModel opened for the calling extension (a .glb or .gltf) came back after a window reload (REDcode issue
    * #66), with its title, camera, level of detail and hidden parts. VS Code brings a tab in the background back only
    * when it is first shown, so this can come long after the start. REDcode starts the extension first when it is not
-   * running. Part actions, the section and set materials are not kept: give them again with openModel and
-   * reveal: false, setModelSection and setModelMaterials. After 0.10.20; absent in an older REDcode.
+   * running. Part actions, the section, set materials and motions are not kept: give them again with openModel and
+   * reveal: false, setModelSection, setModelMaterials and setModelMotions. After 0.10.20; absent in an older REDcode.
    */
   readonly onModelRestored: vscode.Event<ModelRestoredEvent>;
   /**
@@ -210,6 +211,15 @@ export interface REDcodeApi {
    * in an older REDcode: check that it is a function first.
    */
   setModelMaterials(file: string, materials: Record<string, ModelMaterial | null>): Promise<void>;
+  /**
+   * Plays simple motions on a model the calling extension opened with openModel (a .glb or .gltf): its parts, by the
+   * GLB's material names, or the whole of it spin, swing, bob or slide in a loop, with a Play and Pause button in the
+   * view (REDcode issue #68, for EDGEfab's Add Motion). Replaces the motions given before, in place: the camera stays,
+   * and a motion of the same kind in the same place goes on from where it was. null stops everything and puts each
+   * piece back at rest. Rejects a motion that is not one, with what is wrong. After 0.10.20; absent in an older
+   * REDcode: check that it is a function first.
+   */
+  setModelMotions(file: string, motions: ModelMotions | null): Promise<void>;
   /**
    * Shows the calling extension's own section in the side list of a model it opened with openModel (a .glb or .gltf):
    * a title, a line of text, a bar for the whole work, buttons and rows (REDcode issue #62). null takes it away.
@@ -302,6 +312,7 @@ export interface PackApiResult {
 
 export type { MakeLineOptions, WrittenLine };
 export type { PartAction, PartActionEvent };
+export type { ModelMotion, ModelMotions };
 export type { ModelButton, ModelEvent, ModelPicture, ModelRestoredEvent, ModelRow, ModelSection, RowState };
 
 /** An image setModelMaterials takes: PNG bytes, or a base64 PNG string or data: URI. */
@@ -390,6 +401,7 @@ export interface ApiHost {
   /** Adds an onPartAction listener for the extension that calls; answers the function that removes it. */
   onPartAction(listener: (e: PartActionEvent) => void): () => void;
   setModelMaterials(file: string, materials: Record<string, ModelMaterial | null>): Promise<void>;
+  setModelMotions(file: string, motions: ModelMotions | null): Promise<void>;
   setModelSection(file: string, section: ModelSection | null): Promise<void>;
   updateModelRow(file: string, row: ModelRow): Promise<void>;
   /** Adds an onModelEvent listener for the extension that calls; answers the function that removes it. */
@@ -531,6 +543,7 @@ export function createApi(host: ApiHost): REDcodeApi {
       return d;
     },
     setModelMaterials: host.setModelMaterials,
+    setModelMotions: host.setModelMotions,
     setModelSection: host.setModelSection,
     updateModelRow: host.updateModelRow,
     onModelEvent: (listener, thisArgs, disposables) => {

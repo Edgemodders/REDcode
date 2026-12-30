@@ -20,6 +20,7 @@
       { "command": "openstest.clearModelParts", "title": "Opens Test: Take the Part Actions Away" },
       { "command": "openstest.matchModel", "title": "Opens Test: Match the Crate's Materials" },
       { "command": "openstest.clearMatch", "title": "Opens Test: Take the Section Away" },
+      { "command": "openstest.moveModel", "title": "Opens Test: Move the Crate" },
       { "command": "openstest.openAnimationNotAnims", "title": "Opens Test: Open an Animation from a File That Is Not One" },
       { "command": "openstest.revealInProject", "title": "Opens Test: Reveal in Project" },
       { "command": "openstest.openSector", "title": "Opens Test: Open a Sector at Entry 780" },

@@ -6,6 +6,7 @@
 // The pure parts: checking a section and its rows, merging one row, the event, and who may change and hear a file's
 // view. No VS Code imports, so scripts/unit.mjs checks it through dist/modelSection.js; the page imports its types only.
 
+import { checkModelMotions, type ModelMotions } from "./modelMotions";
 import { fileKey, heardBy } from "./partActions";
 
 /** Where a row's work is. */
@@ -357,14 +358,15 @@ export function checkModelMaterials(materials: unknown): Record<string, PageMate
 export type ModelHead = Omit<ModelSection, "rows">;
 
 /**
- * What a view showing a file hears: the whole section, its head alone (a section given without rows), one row, or
- * materials, converted for the page (a null puts the GLB's own back).
+ * What a view showing a file hears: the whole section, its head alone (a section given without rows), one row,
+ * materials, converted for the page (a null puts the GLB's own back), or the motions (null: none, at rest).
  */
 export type ModelChange =
   | { type: "section"; section: ModelSection | null }
   | { type: "head"; head: ModelHead }
   | { type: "row"; row: ModelRow }
-  | { type: "materials"; materials: Record<string, PageMaterial | null> };
+  | { type: "materials"; materials: Record<string, PageMaterial | null> }
+  | { type: "motions"; motions: ModelMotions | null };
 
 /**
  * Pictures read into data: URIs, by file, while the file is unchanged (its stamp), up to a total size: the oldest go
@@ -427,6 +429,7 @@ interface Session {
   opener: string | undefined;
   section: ModelSection | null;
   materials: Map<string, PageMaterial>;
+  motions: ModelMotions | null;
 }
 
 interface Listener {
@@ -477,10 +480,11 @@ export class ModelSessions {
       known.opener = opener;
       return;
     }
-    this.sessions.set(key, { file, opener, section: null, materials: new Map() });
+    this.sessions.set(key, { file, opener, section: null, materials: new Map(), motions: null });
     if (known) {
       if (known.section) this.tell(key, { type: "section", section: null });
       if (known.materials.size) this.tell(key, { type: "materials", materials: Object.fromEntries([...known.materials.keys()].map((n) => [n, null])) });
+      if (known.motions) this.tell(key, { type: "motions", motions: null });
     }
   }
 
@@ -567,6 +571,19 @@ export class ModelSessions {
     }
     this.tell(fileKey(file), { type: "materials", materials: checked });
     return checked;
+  }
+
+  /** The motions set (REDcode issue #68), or null. */
+  motions(file: string): ModelMotions | null {
+    return this.sessions.get(fileKey(file))?.motions ?? null;
+  }
+
+  /** Sets the motions, checked whole first, in place of the ones before; null (or none in it) stops everything. */
+  setMotions(file: string, caller: string | undefined, motions: unknown): ModelMotions | null {
+    const s = this.session(file, caller, "setModelMotions");
+    s.motions = checkModelMotions(motions);
+    this.tell(fileKey(file), { type: "motions", motions: s.motions });
+    return s.motions;
   }
 
   /** Drops a file, or every file under a folder (closeModel, a closed tab); answers how many. */

@@ -208,7 +208,8 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
         const section = parts && this.sessions ? this.pageSection(this.sessions.section(file), file) : null;
         // Converted and checked when the tool set them, so they cannot fail here.
         const materials = parts && this.sessions ? this.sessions.materials(file) : {};
-        void panel.webview.postMessage({ type: "mesh", title: title(), light: this.state?.get("redcode.light"), sideWidth: this.state?.get("redcode.sideWidth"), partActions, section, materials, kept: parts ? { file, title: title(), opener: this.sessions?.opener(file) } : undefined, ...meshPayload(file) });
+        const motions = parts && this.sessions ? this.sessions.motions(file) : null;
+        void panel.webview.postMessage({ type: "mesh", title: title(), light: this.state?.get("redcode.light"), sideWidth: this.state?.get("redcode.sideWidth"), partActions, section, materials, motions, kept: parts ? { file, title: title(), opener: this.sessions?.opener(file) } : undefined, ...meshPayload(file) });
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         this.log.appendLine(`mesh viewer: ${message}`);
@@ -227,13 +228,14 @@ export class MeshViewer implements vscode.CustomReadonlyEditorProvider {
     // openModel again on the file: the page's menu follows the tool's new list.
     const unwatch = parts && this.partActions ? this.partActions.watch(file, (actions) => void panel.webview.postMessage({ type: "partActions", actions })) : undefined;
     if (unwatch) panel.onDidDispose(unwatch);
-    // The tool's section, one row, or materials (#62), as it sets them.
+    // The tool's section, one row, or materials (#62), or motions (#68), as it sets them.
     const unwatchModel =
       parts && this.sessions
         ? this.sessions.watch(file, (change) => {
             if (change.type === "section") void panel.webview.postMessage({ type: "modelSection", section: this.pageSection(change.section, file) });
             else if (change.type === "head") void panel.webview.postMessage({ type: "modelHead", head: change.head });
             else if (change.type === "row") void panel.webview.postMessage({ type: "modelRow", row: this.pageRow(change.row, file) });
+            else if (change.type === "motions") void panel.webview.postMessage({ type: "modelMotions", motions: change.motions });
             else void panel.webview.postMessage({ type: "modelMaterials", materials: change.materials });
           })
         : undefined;
@@ -263,6 +265,8 @@ let mounting = 0;
 // A tool's section and set materials (REDcode issue #62), kept here too, so a view mounted again gets them back.
 let section = null;
 let materials = {};
+// And its motions (REDcode issue #68).
+let motions = null;
 // The side list's tab the modder picked (issue #63), kept over a view mounted again, until the section goes.
 let partsTab = false;
 // Kept for a window reload (REDcode issue #66): openModel's file, title and opener, and how the view looked (the
@@ -306,12 +310,14 @@ window.addEventListener("message", async (e) => {
     void view?.setMaterials(m.materials || {});
     return;
   }
+  if (m.type === "modelMotions") { motions = m.motions || null; view?.setMotions(motions); return; }
   if (m.type !== "mesh") return;
   if (m.kept) keep(m.kept);
   section = m.section || null;
   if (!section) partsTab = false;
   else if (wantParts) { partsTab = true; wantParts = false; }
   materials = { ...(m.materials || {}) };
+  motions = m.motions || null;
   view?.dispose();
   view = null;
   const token = ++mounting;
@@ -325,6 +331,7 @@ window.addEventListener("message", async (e) => {
   first = undefined;
   if (section) view.setSection(section, partsTab);
   if (Object.keys(materials).length) void view.setMaterials(materials);
+  if (motions) view.setMotions(motions);
 });
 vscode.postMessage({ type: "ready" });
 </script>

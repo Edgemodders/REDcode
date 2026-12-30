@@ -16,8 +16,10 @@ import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSetti
 import { createStage } from "../../../packages/world-view/src/stage";
 import { isCoated, disposeLive, isLive, renderedMaterial, setColourOnly, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 import { modelPoint, partMenu, type PartAction, type PartPick, type PartSpace } from "../src/partActions";
+import { createPartMotions } from "./partMotions";
 import { createPartOutline } from "./partOutline";
 import { choose, chosen, sharedStart, step, type PartChoice } from "../src/partSelection";
+import type { ModelMotions } from "../src/modelMotions";
 import type { ModelButton, ModelRow, ModelSection, RowState } from "../src/modelSection";
 
 /** A row as the page gets it (REDcode #62): the host has read each picture into a data: URI; the page reads no file. */
@@ -105,6 +107,8 @@ export interface MeshViewState {
   hidden: number[];
   /** Colour only (REDcode issue #56). */
   colourOnly?: boolean;
+  /** The model's motions are paused (REDcode issue #68). */
+  paused?: boolean;
 }
 
 export interface MeshView {
@@ -133,6 +137,8 @@ export interface MeshView {
   updateRow(row: PageRow): void;
   /** Materials set in place by name (null puts the file's own back); the camera, LOD and hidden parts stay. */
   setMaterials(maps: Record<string, RenderedMaps | null>): Promise<void>;
+  /** The opening tool's motions on the parts or the whole model (REDcode issue #68), in place; null puts everything back at rest. */
+  setMotions(motions: ModelMotions | null): void;
 }
 
 type Shading = "flat" | "own" | "edgemat";
@@ -197,6 +203,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       setHead: () => undefined,
       updateRow: () => undefined,
       setMaterials: async () => undefined,
+      setMotions: () => undefined,
       setAppearances: async () => undefined,
       state: () => undefined,
     };
@@ -227,6 +234,10 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     const triangles = geometry.index ? geometry.index.count / 3 : vertices / 3;
     parts.push({ object: mesh, submesh: m ? Number(m[1]) : parts.length, lod: m ? Number(m[2]) : 1, base, material: base, own, triangles, vertices });
   });
+
+  // The opening tool's motions (REDcode issue #68), by the parts' material names.
+  const motions = createPartMotions(root, parts);
+  let paused = options.state?.paused === true;
 
   // Appearances: each submesh's material is the one the appearance names for its index.
   let appearances = options.appearances ?? [];
@@ -347,6 +358,11 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const stats = el("span", "dim");
 
   const visible = () => parts.filter((p) => p.lod === lod && !hidden.has(p.submesh));
+  const boxOf = (some: Part[]) => {
+    const box = new THREE.Box3();
+    for (const p of some) box.expandByObject(p.object);
+    return box;
+  };
   let wireframe = false;
   let colourOnly = options.state?.colourOnly === true;
   /** Wireframe and Colour only, on every material there is: after each paint, which can make new ones. */
@@ -359,8 +375,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const apply = () => {
     for (const p of parts) p.object.visible = p.lod === lod && !hidden.has(p.submesh);
     const shown = visible();
-    const box = new THREE.Box3();
-    for (const p of shown) box.expandByObject(p.object);
+    const box = motions.atRest(() => boxOf(shown));
     bounds.box.copy(box);
     const size = box.getSize(new THREE.Vector3());
     const tris = shown.reduce((n, p) => n + p.triangles, 0);
@@ -430,8 +445,8 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   }
 
   const frame = () => {
-    const box = new THREE.Box3();
-    for (const p of visible()) box.expandByObject(p.object);
+    // At rest, so the view and the grid do not depend on when a moving model was framed.
+    const box = motions.atRest(() => boxOf(visible()));
     if (box.isEmpty()) return;
     const centre = box.getCenter(new THREE.Vector3());
     const radius = box.getBoundingSphere(new THREE.Sphere()).radius || 1;
@@ -449,8 +464,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
 
   /** Moves the camera to some parts, from the side it looks from now; the whole model stays in its reach. */
   const frameParts = (some: Part[]) => {
-    const box = new THREE.Box3();
-    for (const p of some) box.expandByObject(p.object);
+    const box = boxOf(some);
     if (box.isEmpty()) return;
     const centre = box.getCenter(new THREE.Vector3());
     const radius = box.getBoundingSphere(new THREE.Sphere()).radius || 1;
@@ -541,7 +555,29 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   fit.title = "Fit the view to what is shown";
   fit.addEventListener("click", frame);
   note2 = el("span", "dim");
-  bar.append(fit);
+  // Play and Pause for the opening tool's motions, there while the model has some: a part that moves is hard to click.
+  const playButton = el("button");
+  const renderPlay = () => {
+    playButton.hidden = !motions.any;
+    playButton.textContent = paused ? "Play" : "Pause";
+    playButton.title = paused ? "Play the model's motion" : "Stop the model's motion where it is, such as to click a part";
+  };
+  playButton.addEventListener("click", () => { paused = !paused; renderPlay(); });
+  renderPlay();
+  const setMotions = (next: ModelMotions | null) => {
+    // Gone and given again later, they play.
+    if (!next && motions.any) paused = false;
+    motions.set(next);
+    renderPlay();
+    updateMarks();
+    const log = options.log ?? console.warn;
+    for (const name of Object.keys(next?.parts ?? {})) {
+      const some = parts.filter((p) => p.material === name);
+      if (!some.length) log(`3D view: the model has no material named ${name}, so its motion moves nothing`);
+      else if (some.some((p) => (p.object as THREE.SkinnedMesh).isSkinnedMesh)) log(`3D view: ${name} is on a skeleton, which holds it: its motion does not show`);
+    }
+  };
+  bar.append(fit, playButton);
   for (const a of options.actions ?? []) {
     const b = el("button", "", a.label);
     b.title = a.title;
@@ -1032,8 +1068,18 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   }
   let running = true;
   const extent = new THREE.Vector3();
+  let last = performance.now();
   const tick = () => {
     if (!running) return;
+    const now = performance.now();
+    // A tab that was hidden goes on from where it stopped.
+    const seconds = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (motions.any && !paused) {
+      motions.step(seconds);
+      // The boxes go with the parts; the outline is drawn from the parts themselves.
+      if (chosenBoxes.length || marks.some((b) => b.visible)) updateMarks();
+    }
     controls.update();
     lighting.update(camera);
     // A working row's parts pulse softly (#62), about once a second.
@@ -1087,9 +1133,9 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
   const openMenu = (clientX: number, clientY: number, part: Part, point: THREE.Vector3) => {
     closeMenu();
     const spec = partMenu(part, partActions);
-    root.updateMatrixWorld(true);
-    const inverse = root.matrixWorld.clone().invert().elements;
-    const at = modelPoint([point.x, point.y, point.z], inverse, options.space ?? "gltf");
+    // Where that spot is on the part at rest, so a part caught in motion gives the place on it that was clicked.
+    const still = motions.restPoint(part, point);
+    const at = modelPoint([still.x, still.y, still.z], new THREE.Matrix4().elements, options.space ?? "gltf");
     const m = (menu = el("div", "partmenu"));
     m.setAttribute("role", "menu");
     m.setAttribute("aria-label", spec.heading);
@@ -1209,7 +1255,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
       setModes();
       renderSide();
     },
-    state: () => ({ camera: camera.position.toArray(), target: controls.target.toArray(), lod, shading, hidden: [...hidden], colourOnly }),
+    state: () => ({ camera: camera.position.toArray(), target: controls.target.toArray(), lod, shading, hidden: [...hidden], colourOnly, paused }),
     setPartActions: (actions: PartAction[]) => {
       partActions = Array.isArray(actions) ? actions : [];
       closeMenu();
@@ -1218,6 +1264,7 @@ export async function mount(container: HTMLElement, source: MeshSource, title = 
     setHead: changeHead,
     updateRow: changeRow,
     setMaterials,
+    setMotions,
   };
 }
 
