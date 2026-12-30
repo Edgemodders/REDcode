@@ -80,7 +80,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
 | [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 **passed** (EDGEweb's run on 01402c9); WV-2 half passed (EDGEweb's run, 2026-12-29: the slots' `.xl` was gone from the game, fixed); WV-4 **passed** (EDGEweb's run); WV-2 **passed** (EDGEweb's run); WV-3, the look, is the owner's |
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6 and VL-7, the looks, are the owner's, not run |
-| [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | The checks pass; FC-1 to FC-6 not run by EDGEweb yet |
+| [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
 | [The world index (W1)](#the-world-index-w1) | Unit checks and a probe; by hand (EDGEweb's script) | World index W1 | 2026-12-11 | **Passed** (EDGEweb's script, 2026-12-11 and 2026-12-14, WI1 to WI7) |
@@ -3901,13 +3901,17 @@ Below, *the can* is `base\environment\decoration\food\drinks\soda_can\soda_can_f
 | Step | Do | Expected |
 |---|---|---|
 | FC-1 | The sector in 3D (Game Assets), entry 8 picked. In the panel under the view, **Find Every Copy** | A list titled "soda_can_f_trash.mesh: 66,125 copies in 4,043 sectors" (game 2.51). Its first row is this sector, 7 copies; the rest go nearest first |
-| FC-2 | Pick the second row (`exterior_-26_-39_0_0`, 31 copies) | That sector opens in 3D with 31 things selected, the nearest one current |
+| FC-2 | Pick the second row (`exterior_-26_-39_0_0`, 31 copies) | That sector opens in 3D with 31 things selected, the camera close to the nearest one |
 | FC-3 | In the sector's Selections list, a can's row: **All Copies** | All 7 cans are selected |
 | FC-4 | The sector's tree, `nodes.3.Data`: **Every copy** beside `mesh` | The same list, the sector with the most copies first (`exterior_-21_-20_0_1`, 239) |
 | FC-5 | `exterior_-26_-39_0_0.streamingsector` added to a scratch project; FC-1 again | Its row says "the project's sector", and picking it opens the project's file |
 | FC-6 | `EDGEMODDERS_WORLD_INDEX` at an empty folder, a window reload, then **REDcode: Find Every Copy** with the can's path typed in | A message says what the world index is and offers **Build World Index**. Do not press it |
 
 2026-12-30, by REDcode's own script in a test copy of VS Code (REDbridge 0.24.0, a copy of the index): **FC-1 to FC-6 as expected**, and with a fifth of the sectors marked unread the list's first row said "only 21,080 of 26,350 sectors are in the index" and offered to build the rest.
+
+2026-12-30, by EDGEweb's run on d0f547c, in EDGEkit with REDbridge 0.25.0, on a copy of the index with the lookup already in it: **FC-1 to FC-6 as expected**. Two findings, fixed the same day and checked by REDcode's script:
+- Two rows could read the same: 715 sector names are both in `default` and in `default\ep1`. A sector in Phantom Liberty's folder now says `ep1`.
+- FC-2's camera showed the whole sector, with the cans too small to see. It now goes to the nearest copy, with all of them still selected.
 
 ### Made lines W5: the lips changed by hand (#51)
 

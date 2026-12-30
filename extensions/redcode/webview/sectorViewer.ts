@@ -116,7 +116,7 @@ export interface SectorSource {
   showInTree(path: string, copy?: number): void;
   /** The entry or entries to select at first (REDcodeApi.openSector's select). */
   /** Node data entries; an instanced mesh's copy as "<entry>.<copy>". */
-  select?: number | number[] | string;
+  select?: SectorPick;
   /** Where this tab was left (onPlace), for a window reload or a new view of the saved file; select wins over it. */
   restore?: SectorPlace;
   /** The camera, the selection or Materials changed: kept with the tab. */
@@ -209,13 +209,16 @@ export interface PropsInfo {
   game: boolean;
 }
 
+/** Things to select by node data entry; with flyTo, the camera goes to the first of them, not back to show them all. */
+export type SectorPick = number | (number | string)[] | string | { entries: (number | string)[]; flyTo: true };
+
 export interface SectorView {
   receive(m: SectorMessage): void;
   /**
    * Selects a node data entry of this sector, or several, and frames them. Quiet: the pick is not sent back as
    * a selection, for a tree elsewhere that chose it and stays on its own deeper path (the tree in its own tab).
    */
-  selectEntry(entry: number | (number | string)[] | string, options?: { quiet?: boolean }): void;
+  selectEntry(entry: SectorPick, options?: { quiet?: boolean }): void;
   /** An undo or redo of the document: a script's "changed here" line no longer holds. */
   undone?(): void;
   /** The document changed (an undo, a redo, another page's edit): the Properties tab reads it again when shown. */
@@ -1721,7 +1724,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   });
 
   const pendingSelect = source.select;
-  const selectEntry = (entry: number | (number | string)[] | string, options?: { quiet?: boolean }) => {
+  const selectEntry = (pick: SectorPick, options?: { quiet?: boolean }) => {
+    const flyTo = typeof pick === "object" && !Array.isArray(pick);
+    const entry = flyTo ? pick.entries : pick;
     // An instanced mesh's node is drawn as its copies: its first copy stands for it, unless one is named.
     const ids = (Array.isArray(entry) ? entry : [entry]).map((n) => {
       const own = `${source.sector}#${n}`;
@@ -1734,7 +1739,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     } finally {
       quietPick = false;
     }
-    view.frame(ids);
+    view.frame(flyTo ? ids.slice(0, 1) : ids);
   };
 
   // Where the tab was left (the owner, 2026-12-16: a window reload lost the place and the selection).

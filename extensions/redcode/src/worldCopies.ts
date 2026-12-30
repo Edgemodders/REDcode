@@ -41,7 +41,9 @@ export function describeCopies(s: SectorCopies, from?: string): string {
   const kind = s.kind ? `${KindWords[s.kind.toLowerCase()] ?? s.kind}${s.level !== undefined ? ` level ${s.level}` : ""}` : "";
   const here = from !== undefined && s.sector.toLowerCase() === from.toLowerCase();
   const proxies = s.things.every((t) => t.role === "proxy") ? "distance stand-ins" : "";
-  return [count(s.count, "copy"), here ? "this sector" : s.distance !== undefined ? metres(s.distance) : "", kind, proxies, s.own ? "the project's sector" : ""].filter(Boolean).join(" · ");
+  // Phantom Liberty's folder repeats 715 of the base game's sector names.
+  const ep1 = /\\ep1\\[^\\]+$/i.test(s.sector) ? "ep1" : "";
+  return [count(s.count, "copy"), here ? "this sector" : s.distance !== undefined ? metres(s.distance) : "", kind, ep1, proxies, s.own ? "the project's sector" : ""].filter(Boolean).join(" · ");
 }
 
 export async function findCopiesCommand(bridge: BridgeClient, ask: CopiesAsk, host: CopiesHost): Promise<void> {

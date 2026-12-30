@@ -103,6 +103,9 @@ function archiveRootOf(file: string): string | undefined {
   return dir === undefined ? undefined : path.join(dir, ProjectFolders.archive);
 }
 
+/** What the sector view selects (webview/sectorViewer.ts, SectorPick); with flyTo, the camera goes to the first. */
+type SectorPick = number | (number | string)[] | string | { entries: (number | string)[]; flyTo: true };
+
 /** EDGEanim, with the command that takes a game clip to its Desk. */
 const edgeanimHere = () => (vscode.extensions.getExtension("edgemodders.edgeanim")?.packageJSON as { contributes?: { commands?: { command: string }[] } } | undefined)?.contributes?.commands?.some((c) => c.command === "edgeanim.copyGameClip") ?? false;
 
@@ -557,7 +560,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
   /** A set to play once the editor page of the document is ready, by URI. */
   private readonly pendingSets = new Set<string>();
   /** A sector's node data entry to select once the editor page is ready, by URI (REDcodeApi.openSector). */
-  private readonly pendingSectorEntries = new Map<string, number | (number | string)[] | string>();
+  private readonly pendingSectorEntries = new Map<string, SectorPick>();
   /** A mesh's appearance to show once the editor page is ready, by URI (REDcodeApi.openMesh, REDcode issue #38). */
   private readonly pendingAppearances = new Map<string, string>();
   /** A sector script's line to show under the view once the editor page is ready, by URI (a run applied to a project's copy). */
@@ -774,7 +777,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
    * Opens a .streamingsector's 3D view at a node data entry: the open pages of the document go to it, or the
    * editor page does when it opens. For REDcodeApi.openSector.
    */
-  showSectorEntry(uri: vscode.Uri, entry: number | (number | string)[] | string): void {
+  showSectorEntry(uri: vscode.Uri, entry: SectorPick): void {
     const key = uri.toString();
     const document = this.documents.get(key);
     const pages = document ? [...(this.pages.get(document) ?? [])] : [];

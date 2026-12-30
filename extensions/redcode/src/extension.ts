@@ -1279,7 +1279,8 @@ async function findEveryCopy(b: BridgeClient, what?: CopiesAsk | AssetNode | Pro
     archiveRoot: () => (project ? path.join(project.dir, ProjectFolders.archive) : undefined),
     openSector: async (target, select) => {
       const uri = path.isAbsolute(target) ? vscode.Uri.file(target) : gameUri(target);
-      cr2wEditor.showSectorEntry(uri, select);
+      // The nearest copy is the first: small things spread over a sector are too small to see in one frame.
+      cr2wEditor.showSectorEntry(uri, { entries: select, flyTo: true });
       await openTab(uri, cr2wViewTypeFor(uri.path));
     },
   });
