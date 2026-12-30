@@ -79,8 +79,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Sector layers (L1)](#sector-layers-l1) | By hand | Sector layers L1 | 2026-11-25 | **Passed** (EDGEweb by script, L1 to L9; the owner, the ghosted look) |
 | [Lip Sync L1](#lip-sync-l1-the-editor-in-redcode) | Scripts and an MCP client; by hand | Lip Sync L1 | 2026-11-25 | **Passed but step 9** (scripts, MCP and EDGEweb's script for 1 to 8 and 10; the owner, the sound, mouth and head); step 9 not run, shipped untested at the owner's word |
 | [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 **passed** (EDGEweb's run on 01402c9); WV-2 half passed (EDGEweb's run, 2026-12-29: the slots' `.xl` was gone from the game, fixed); WV-4 **passed** (EDGEweb's run); WV-2 **passed** (EDGEweb's run); WV-3, the look, is the owner's |
-| [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-4 **not run** on a packaged build; VL-6 and VL-7, the looks, are the owner's, not run |
-| [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | The checks **pass**, and CE-1 to CE-6 by REDcode's own script in a test VS Code; **not run** on a packaged build |
+| [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6 and VL-7, the looks, are the owner's, not run |
+| [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
 | [The world index (W1)](#the-world-index-w1) | Unit checks and a probe; by hand (EDGEweb's script) | World index W1 | 2026-12-11 | **Passed** (EDGEweb's script, 2026-12-11 and 2026-12-14, WI1 to WI7) |
 | [A mesh on a given look (#38)](#a-mesh-on-a-given-look-38) | By hand | Requests | 2026-11-28 | **Passed** (EDGEweb by script, M1 to M6, and M6 with `white` from the command on 2026-11-29; the steps' colours corrected; M6's look passed by the owner on 2026-12-04, the patches' edges smooth after EDGEmat's fix) |
@@ -3887,6 +3887,8 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W4 as built). The Lip Sy
 
 2026-12-30, by script in a test copy of VS Code (the build before the commit, a stand-in for EDGEwave that gives a kept take of Panam, a container named for the test): **VL-1 to VL-5 as expected**. The first run found the lips held shut through most of the talking: the rule for closing them came from the wrong shape. Fixed the same day, and measured as above.
 
+2026-12-30, by EDGEweb's run on 4cd3250, in EDGEkit with REDbridge 0.25.0, on a kept take: **VL-1 to VL-5 as expected**, and Voice, Letters, Update Line and the container's stop once more on c86b603. The first start took 75 s in all and later ones 11 s. Letters and then Voice again gave the same `.anims`, byte for byte. While the container started, the PC's free memory fell to 1.8 GB of 64 for a moment, with many programs open.
+
 ### Made lines W5: the lips changed by hand (#51)
 
 Built 2026-12-30 ([Made lines](design/made-lines.html), W5 as built). No game, no Docker and nothing spent: a kept take is enough.
@@ -3903,6 +3905,8 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W5 as built). No game, n
 | CE-6 | **Update Line**, then **Reset**, then Ctrl+Z | "Written: … with your changes", and the record has two steps. Reset clears the list, and Ctrl+Z brings it back |
 
 2026-12-30, by script in a test copy of VS Code (the build before the commit): **CE-1 to CE-6 as expected**.
+
+2026-12-30, by EDGEweb's run on c86b603, in EDGEkit with REDbridge 0.25.0: **CE-1 to CE-6 as expected**. Changes made on Letters stay with Letters, and Voice starts with none, as meant.
 
 ### Made lines W3: the Lip Sync tab (#51)
 
