@@ -115,7 +115,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [A click through what draws nothing (#65)](#a-click-through-what-draws-nothing-65) | By hand, in VS Code | Requests (EDGEmat) | 2026-12-28 | CT-1 and CT-2 **passed** (EDGEweb's run on 01402c9, CT-2 after a fix) |
 | [Packing any project, with others added (#67)](#packing-any-project-with-others-added-67) | By hand, in VS Code | Requests (EDGEfactory) | 2026-12-28 | PK-1 and PK-2 **passed** (EDGEweb's run on f75fabf); the packing itself checked with the real REDbridge |
 | [A tool's 3D tab after a window reload (#66)](#a-tools-3d-tab-after-a-window-reload-66) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-25 | **Passed** (RS-1 to RS-4 by script) |
-| [Simple motions on a model a tool opened (#68)](#simple-motions-on-a-model-a-tool-opened-68) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-30 | MO-1 to MO-6 not run; checked by script in VS Code |
+| [Simple motions on a model a tool opened (#68)](#simple-motions-on-a-model-a-tool-opened-68) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-30 | MO-1 to MO-6 **passed** (EDGEweb's run on 3fc4c0a) |
 | [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9 to GA-14 **passed** (EDGEweb's script; GA-11 after a fix); GA-7 and GA-8 closed without a run (2026-12-29, covered by the rest) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -4504,6 +4504,7 @@ From EDGEmat ([REDcode issue #65](https://github.com/Edgemodders/REDcode/issues/
 | 2026-12-28, fixed the same night, by script | A decal or glass no longer cuts the outline of what is behind it, and a cut-out part does so only where it draws something. In a test copy of VS Code in EDGEmat's shading with `appearance_4`, the graffiti side: rows 0, 2, 4 and 6 each with one clean line, cut only by the padlock and the handles that stand in front. Not looked at: hair and glass |
 | 2026-12-29, by EDGEweb's run on 8497cf5, in EDGEmat's shading | **Glass passed** (`neon_24_open_arrow_a.mesh`: the frame keeps its full line behind the glass, the glow and the glass each outlined alone). **The dumpster passed** (row 2 from eight angles: clean, no dots). Hair (`hh_085_ma__takemura.mesh`): usable, but where strands cut the line it clumped into yellow smears |
 | 2026-12-29, mended, by script | Only a solid part cuts the outline of what is behind it now; hair, leaves and other cut-outs do not. In a test copy of VS Code: all four parts of that hair have one clean line, and the dumpster's rows 0 and 2 are as before |
+| 2026-12-30, by EDGEweb's run on 3fc4c0a with EDGEmat e1e5afa, in EDGEkit, no game | **The outline's last parts as expected**: hair (`hh_033_wa__player.mesh`, flat colours) clean with no smears, the hidden cap a faint thin line; the Arasaka window's glass clean; `z_decals_a` on `medium_dumpster_a.mesh` a whole, solid line, over the metal rim too. The upright row of pale dots left of the middle is `z_decals_f`'s own picture |
 
 ## Packing any project, with others added (#67)
 
@@ -4619,6 +4620,7 @@ From EDGEfab, for its Add Motion ([REDcode issue #68](https://github.com/Edgemod
 | Run | Result |
 |---|---|
 | 2026-12-30, built, by script | Typechecks, build and 180 unit checks pass (4 new: the checks on what a tool gives, each motion's place at a time, several together, who may set them). **In a test copy of VS Code, 16 of 16:** no button without a motion; a bob paused near its top, the lid found by right-click higher up, and its spot answered at its height at rest; replaced while paused with no jump; the same with the whole crate turned; a motion with no direction refused by name; `null` puts the lid back where it was; the Opens Test's command; paused over a window reload, then played on. Seen in the pictures: the outline and a working row's box on the parts where they are. MO-1 to MO-6 not run as written |
+| 2026-12-30, by EDGEweb's run on 3fc4c0a, in EDGEkit, no game | **MO-1 to MO-6 as expected.** MO-3's spot read (0.520, 0.849, 0.014). That nothing jumps in MO-2 was judged from pictures, not measured (REDcode's own script measured it with the motion paused). The bob goes as far below rest as above it, so the lid dips into the body |
 
 ## A tampered record stays inside the project (a modder's report)
 
