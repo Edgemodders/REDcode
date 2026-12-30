@@ -32,7 +32,7 @@ const fakes = {
   "./rednodeService": `module.exports = { requestDisplay: async (a) => { const f = globalThis.fake; f.asked.push(a); if (f.silent) return undefined; if (a.windowMode) f.display = [a.windowMode, a.resolution]; return { windowMode: f.display[0], windowModes: ["Windowed", "BorderlessWindowed"], resolution: f.display[1], resolutions: ["1280x720", "1920x1080"] }; } };`,
 };
 // The page reads the shared button style from media, beside dist.
-for (const f of ["buttons.css", "buttons.js"]) fs.cpSync(path.join(root, "media", f), path.join(dir, "media", f));
+for (const f of ["buttons.css", "buttons.js", "typing.js"]) fs.cpSync(path.join(root, "media", f), path.join(dir, "media", f));
 await build({
   entryPoints: [path.join(root, "src/gameView.ts")],
   outfile: path.join(dir, "dist", "gameView.cjs"),

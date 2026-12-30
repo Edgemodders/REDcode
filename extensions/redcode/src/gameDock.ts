@@ -24,6 +24,8 @@ interface Rect {
   height: number;
 }
 
+type Point = Pick<Rect, "x" | "y">;
+
 interface FoundWindow {
   hwnd: number;
   pid: number;
@@ -90,26 +92,62 @@ export interface GameDockOptions {
   silent?: (pid: number | undefined) => void;
   /** How long a game that does not answer is waited for when it is let go: 5 minutes. */
   answerSeconds?: number;
-  /** Puts a window in front of the others, or says why it could not. For a check, which starts no process. */
-  raise?: (hwnd: number) => Promise<string | undefined>;
+  /** Windows' own calls on the game's window. For a check, which starts no process. */
+  windows?: WindowCalls;
   /** For a check against a stand-in window: its class and its process, so that no other window is ever taken. */
   standIn?: { class: string; pid: number };
 }
 
-/**
- * Puts a window in front of the others without giving it the focus. REDbridge 0.24.0 makes the game VS Code's own
- * window and places it, but a game that already ran behind VS Code stays behind it, so the tab stayed black until
- * Alt+Tab (the owner, RC50, 2026-12-20). REDbridge has no call for it yet: https://github.com/Edgemodders/REDbridge/issues/22.
- */
-function raise(hwnd: number): Promise<string | undefined> {
+/** What REDbridge's window.* does not do yet, asked of Windows. */
+export interface WindowCalls {
+  /** Puts a window in front of the others, or says why it could not. */
+  raise(hwnd: number): Promise<string | undefined>;
+  /** Where a window is on the desktop, frame and all; undefined when it is minimised or cannot be asked. */
+  place(hwnd: number): Promise<Point | undefined>;
+  /** Moves a window from where the tab left it to where it was; or says why it could not. Moved since, it stays. */
+  putBack(hwnd: number, from: Point, to: Point): Promise<string | undefined>;
+}
+
+/** Runs one line of PowerShell over user32, in real pixels, and gives its output. */
+function user32(line: string): Promise<string> {
   const script =
-    "Add-Type -Namespace RC -Name U -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f);'; " +
-    // HWND_TOP; NOSIZE, NOMOVE, NOACTIVATE, ASYNCWINDOWPOS: a game that does not answer cannot hold it up.
-    `[void][RC.U]::SetWindowPos([IntPtr]${Math.trunc(hwnd)}, [IntPtr]::Zero, 0, 0, 0, 0, 0x4013)`;
-  return new Promise((resolve) => {
-    execFile("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true, timeout: 15000 }, (e) => resolve(e ? e.message.split("\n")[0] : undefined));
+    "Add-Type -Namespace RC -Name U -MemberDefinition '" +
+    '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f); ' +
+    '[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, [Out] int[] r); ' +
+    '[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h); ' +
+    '[DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);' +
+    "'; [void][RC.U]::SetThreadDpiAwarenessContext([IntPtr]::new(-4)); $r = New-Object int[] 4; " +
+    line;
+  return new Promise((resolve, reject) => {
+    execFile("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { windowsHide: true, timeout: 15000 }, (e, out) => (e ? reject(new Error(e.message.split("\n")[0])) : resolve(String(out).trim())));
   });
 }
+
+/**
+ * REDbridge 0.24.0 makes the game VS Code's own window and places it, but a game that already ran behind VS Code
+ * stays behind it, so the tab stayed black until Alt+Tab (the owner, RC50, 2026-12-20). Let go, it stays where the
+ * tab was: a borderless game was then mostly off its screen (EDGEweb, 2026-12-30). REDbridge has no call for either
+ * yet: https://github.com/Edgemodders/REDbridge/issues/37.
+ */
+const windowsCalls: WindowCalls = {
+  raise: (hwnd) =>
+    // HWND_TOP; NOSIZE, NOMOVE, NOACTIVATE, ASYNCWINDOWPOS: a game that does not answer cannot hold it up.
+    user32(`[void][RC.U]::SetWindowPos([IntPtr]${Math.trunc(hwnd)}, [IntPtr]::Zero, 0, 0, 0, 0, 0x4013)`).then(() => undefined, message),
+  place: async (hwnd) => {
+    const h = `[IntPtr]${Math.trunc(hwnd)}`;
+    const out = await user32(`if (-not [RC.U]::IsIconic(${h}) -and [RC.U]::GetWindowRect(${h}, $r)) { $r -join ',' }`);
+    const [left, top, right, bottom] = out.split(",").map(Number);
+    return right > left && bottom > top ? { x: left, y: top } : undefined;
+  },
+  putBack: (hwnd, from, to) => {
+    const h = `[IntPtr]${Math.trunc(hwnd)}`;
+    // Well elsewhere: REDnode has given the game its own size and mode back, and with them its place, or somebody moved
+    // it. The frame coming back can shift it by the height of a title bar.
+    const there = `[Math]::Abs($r[0] - ${from.x}) -le 100 -and [Math]::Abs($r[1] - ${from.y}) -le 100`;
+    // NOSIZE, NOZORDER, NOACTIVATE, ASYNCWINDOWPOS.
+    return user32(`if ([RC.U]::GetWindowRect(${h}, $r) -and ${there}) { [void][RC.U]::SetWindowPos(${h}, [IntPtr]::Zero, ${to.x}, ${to.y}, 0, 0, 0x4015) }`).then(() => undefined, message);
+  },
+};
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -136,6 +174,8 @@ export class GameDock {
   private watch: NodeJS.Timeout | undefined;
   private restarts = 0;
   private pid = 0;
+  /** Where the game's window was before the tab took it, to put it back there. */
+  private before: { hwnd: number; place: Point } | undefined;
   /** start() has come to docking: a new REDbridge docks at once. */
   private taken = false;
   /** A REDbridge was told to dock the game and has not let it go: one that stops now leaves it cut and owned. */
@@ -290,8 +330,14 @@ export class GameDock {
         await sleep(500);
         s = await ask("window.state");
       }
-      const whole = letGoWhole(await ask("window.undock"));
+      const from = (await ask("window.state")).windowRect;
+      const gone = await ask("window.undock");
+      const whole = letGoWhole(gone);
       this.setHung(!whole);
+      if (whole && from && this.before && gone.ended !== "window") {
+        const why = await this.windows.putBack(this.before.hwnd, from, this.before.place);
+        if (why) this.o.log(`could not put the game back where it was: ${why}`);
+      }
       if (whole || Date.now() >= until) return whole;
       // It stopped answering just then: dock it once more, so that it can be let go whole.
       await sleep(500);
@@ -409,6 +455,10 @@ export class GameDock {
     return this.client ? this.client.request<T>(method, params) : Promise.reject(new Error("REDbridge is not running."));
   }
 
+  private get windows(): WindowCalls {
+    return this.o.windows ?? windowsCalls;
+  }
+
   private get game(): { class: string; pid: number } {
     return this.o.standIn ?? { class: GameWindowClass, pid: this.pid };
   }
@@ -478,6 +528,8 @@ export class GameDock {
     if (this.over) return;
     owner ??= (await this.codeWindow()) ?? this.owner;
     this.bottom = this.o.bottom();
+    if (!this.before && !this.held) await this.notePlace();
+    if (this.over) return;
     if (this.client) this.held = true;
     const s = await this.call<DockState>("window.dock", this.dockParams(owner));
     if (this.over) return;
@@ -485,7 +537,7 @@ export class GameDock {
     this.shown = s.shown && !!s.webviewRect;
     this.setHung(s.hung);
     if (!this.visible) this.setVisible(false);
-    const raised = await (this.o.raise ?? raise)(s.hwnd);
+    const raised = await this.windows.raise(s.hwnd);
     if (raised) this.o.log(`could not bring the game in front: ${raised}`);
     if (this.over) return;
     const game = s.windowRect;
@@ -499,6 +551,13 @@ export class GameDock {
       releaseKey: s.releaseKeyRegistered,
       hung: this.hung,
     });
+  }
+
+  private async notePlace(): Promise<void> {
+    const w = await this.call<FoundWindow | null>("window.find", this.game).catch(() => null);
+    if (!w) return;
+    const place = await this.windows.place(w.hwnd).catch((e) => this.o.log(`could not see where the game's window is: ${message(e)}`));
+    if (place) this.before = { hwnd: w.hwnd, place };
   }
 
   /** The tab shows and the game does not: look for the tab in the VS Code window in front, when that is another one. */

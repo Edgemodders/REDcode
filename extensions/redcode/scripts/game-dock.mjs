@@ -17,7 +17,7 @@ const until = async (test, ms = 8000) => {
 };
 
 /** A window as Windows has it. hung: it does not answer, and Windows knows. stuck: it does not answer, and Windows does not say so yet. */
-const gameWindow = (hwnd, pid) => ({ hwnd, pid, framed: true, cut: false, owner: 0, hung: false, stuck: false });
+const gameWindow = (hwnd, pid) => ({ hwnd, pid, framed: true, cut: false, owner: 0, hung: false, stuck: false, x: 0, y: 0 });
 const world = () => ({ games: [gameWindow(100, 7)], front: 1, tab: 1, bridges: [], updating: false });
 
 /** REDbridge 0.24.0's window.*, as far as the docking goes by it. Ended, it leaves the window as it is. */
@@ -78,7 +78,7 @@ class FakeBridge extends EventEmitter {
     return this.state();
   }
   state(d = this.d) {
-    return { docked: !!d && !d.ended, hwnd: d?.game.hwnd ?? 0, owner: d?.owner ?? 0, webviewRect: d?.rect ?? null, windowRect: { x: 0, y: 0, width: 1280, height: 720 }, shown: !!d?.shown, focused: false, hung: !!d?.hung, releaseKey: "", releaseKeyRegistered: true, ended: d?.ended ?? null };
+    return { docked: !!d && !d.ended, hwnd: d?.game.hwnd ?? 0, owner: d?.owner ?? 0, webviewRect: d?.rect ?? null, windowRect: d ? { x: d.game.x, y: d.game.y, width: 1280, height: 720 } : null, shown: !!d?.shown, focused: false, hung: !!d?.hung, releaseKey: "", releaseKeyRegistered: true, ended: d?.ended ?? null };
   }
   tick() {
     const d = this.d;
@@ -100,6 +100,7 @@ class FakeBridge extends EventEmitter {
     }
     g.owner = d.owner;
     g.cut = true;
+    [g.x, g.y] = [2268, 316]; // On the tab, and left there when it is let go.
     d.rect = this.w.tab === d.owner ? { x: 0, y: 0, width: 1600, height: 900 } : null;
     if (d.shown !== !!d.rect) {
       d.shown = !!d.rect;
@@ -128,7 +129,18 @@ const open = (w, more = {}) => {
     log: (l) => t.log.push(l),
     gamePids: async () => [7],
     updating: () => w.updating,
-    raise: async (hwnd) => void t.raised.push(hwnd),
+    windows: {
+      raise: async (hwnd) => void t.raised.push(hwnd),
+      place: async (hwnd) => {
+        const g = w.games.find((x) => x.hwnd === hwnd);
+        return g && { x: g.x, y: g.y };
+      },
+      putBack: async (hwnd, from, to) => {
+        const g = w.games.find((x) => x.hwnd === hwnd);
+        if (g && g.x === from.x && g.y === from.y) [g.x, g.y] = [to.x, to.y];
+        return undefined;
+      },
+    },
     ...more,
   });
   t.said = (event) => t.events.filter((e) => e.event === event);
@@ -146,6 +158,7 @@ await Promise.all([
     await t.dock.stop();
     ok("let go: whole, with its frame, and REDbridge ended", free(g) && g.framed && t.w.bridges.length === 1 && !t.w.bridges[0].running, show(t));
     await t.dock.start();
+    ok("and back where it was before the tab took it", g.x === 0 && g.y === 0, show(t));
     ok("a docking that was stopped does not start", t.w.bridges.length === 1);
   })(),
   (async () => {
@@ -194,7 +207,7 @@ await Promise.all([
     }
     ok("a REDbridge that keeps stopping ends the docking", t.said("docked").length === 4 && t.said("failed").length === 1, show(t));
     await t.dock.stop();
-    ok("and one more lets the game go", free(g) && t.w.bridges.length === 5 && t.w.bridges.every((b) => !b.running), show(t));
+    ok("and one more lets the game go, back where it was", free(g) && g.x === 0 && g.y === 0 && t.w.bridges.length === 5 && t.w.bridges.every((b) => !b.running), show(t));
   })(),
   (async () => {
     const t = open(world());

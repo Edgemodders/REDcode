@@ -112,6 +112,7 @@ Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodd
 - **A running game is sized first**, then docked. Sized while docked, it ended at 1254x649 in place of 1280x720 until it had the focus.
 - **A hidden tab** holds the game's region empty with `window.reclip`, asked again each second, as REDbridge has no call to hide.
 - **Undock before the end:** REDbridge is asked to let the game go before it is stopped. If it stops by itself, another takes the game up, three times at most.
+- **Back in its place:** a window that is let go stays where the tab was, so a borderless game was mostly off its screen (EDGEweb, 2026-12-30). REDcode notes the place before it docks and puts the game back there, unless REDnode has given it another place meanwhile. Asked of REDbridge, with the lift above: [REDbridge #37](https://github.com/Edgemodders/REDbridge/issues/37).
 - **No Play button:** clicking the game does the same, and REDbridge has no call to give it the focus.
 - **`REDcodeApi.gameTab`** (for EDGEfx): `available`, read live, and `open({ beside })`.
 

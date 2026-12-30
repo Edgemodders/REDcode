@@ -2616,6 +2616,12 @@ For [REDcode #58](https://github.com/Edgemodders/REDcode/issues/58) and [the des
 | 2026-12-20, this session with the owner, 2196aab | **GT-R3 passes**: with the game in the owner's tab, EDGEkit with the same build said the sentence, and the game's place, size and owner did not change over ten seconds. Before it, the owner's other VS Code window, with the installed 0.10.19, had taken the game as well: its log shows it put back 80 times, and its closing set the game to full size in the F5 window's tab. That is the fault this closes, once both windows have the new version |
 | 2026-12-20, the owner, 2196aab | **GT-R4 and GT-R5 pass** ("both work"): back in the tab right after Undock, and a window of its own after Reload Window |
 
+**Undock left the game where the tab was** (EDGEweb, 2026-12-30, REDcode 0.10.20, a borderless 3840x2160 game that already ran, REDnode not answering the tab): whole, but with its corner at (2268, 316), so mostly off the screen. REDcode now notes the place before it docks and puts the game back there. Checked: `npm test`, and `dock-check.mjs` over REDbridge 0.24.0 on stand-in windows ("back where it was before the tab took it"). Not run with the game:
+
+| Retest | Do | Expected |
+|---|---|---|
+| GT-R6 | Start the game by itself, Borderless at the screen's size, with a save loaded. In VS Code with this REDcode run REDcode: Run Game in Tab and wait until the game is in the tab. Press Undock in the line at the tab's bottom | The game fills its screen again, with its top left corner at the screen's corner. REDnode reads it as not windowed |
+
 Found on the laptop (2026-12-20): the tab waited for a window that never came. After the game's update to 2.51, `r6/cache/modded` still held REDmod's files from before it, `-modded` loaded them, and the game stopped on `Missing native class 'RenderScriptInterface'`. REDmod's deploy said `Needs deployment: false` until the folder was moved away. REDcode now warns before such a start, and the tab says what the game's logs say (`src/gameStart.ts`). Checked by `npm test` only; GT-R2: EDGEfx's test of the same tab, from a closed game, passed on the laptop that day (its Sitting 16).
 
 ## Run Game in Tab (G2, REDcode's side)

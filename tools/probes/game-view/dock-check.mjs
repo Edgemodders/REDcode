@@ -147,6 +147,7 @@ try {
   // Not its size: Electron draws its own frame, and its page grows by it each time the frame comes back. A plain window that
   // knows about display scaling, as the game's does, keeps its size to the pixel (2026-12-20).
   ok("let go: no owner, its window visible", left.owner === 0 && left.visible);
+  ok("back where it was before the tab took it", left.rect.x === free.rect.x && left.rect.y === free.rect.y, JSON.stringify([free.rect, w.rect, left.rect]));
   ok("and nothing more is said", !last("lost") && !last("failed"));
 
   // A second docking that ends with the game.
