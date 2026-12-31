@@ -4953,7 +4953,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual(sizes, [[3840, 2160], [1920, 1080], [78, 39]]);
     const written = fs.readFileSync(at("archive", ...sheet.split("\\"))), made = PNG.sync.read(written.subarray(written.indexOf("|") + 1));
     assert.ok(written.subarray(0, 12).toString() === "TCM_DXTAlpha" && made.data[(20 * 80 + 5) * 4 + 2] > 20 && made.data[(60 * 80 + 40) * 4] === 7, "only the background's part of the sheet changes");
-    assert.deepEqual([tp.foreignTheme(dir, theme), theme.applied === tp.themeKey(theme.backdrop), fs.readdirSync(cache).filter((f) => f.startsWith("making-"))], [[], true, []]);
+    assert.deepEqual([tp.foreignTheme(dir, theme), theme.applied === tp.themeKey(theme), fs.readdirSync(cache).filter((f) => f.startsWith("making-"))], [[], true, []]);
     // Another kind of picture is read once, and the game's own are not asked for again.
     fs.writeFileSync(path.join(tmp, "Night City.JPG"), "not really one");
     const picture = await tp.addPicture(dir, path.join(tmp, "Night City.JPG"));
@@ -4972,6 +4972,60 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     await paintAside(require.resolve("../dist/themePaint.js"), { do: "shrink", from: path.join(cache, "menu_bg_texture.png"), to: path.join(cache, "small.png"), width: 16, height: 16 });
     assert.deepEqual([PNG.sync.read(fs.readFileSync(path.join(cache, "small.png"))).width, PNG.sync.read(fs.readFileSync(path.join(cache, "small.png"))).height], [16, 9]);
     await assert.rejects(paintAside(require.resolve("../dist/themePaint.js"), { do: "shrink", from: path.join(cache, "nothing.png"), to: path.join(cache, "x.png"), width: 1, height: 1 }), /nothing\.png/);
+  });
+
+  await check("theme editor: the game's colors follow the six main ones, and what is not changed stays exact", () => {
+    const tc = require("../dist/themeColors.js");
+    const game = [["MainColors.Red", [1.1761, 0.3809, 0.3476]], ["MainColors.ActiveRed", [1.37, 0.444, 0.405]], ["MainColors.DarkRed", [0.263, 0.086, 0.094]], ["MainColors.Blue", [0.3686, 0.9647, 1]], ["MainColors.White", [1, 1, 1]], ["MainColors.Grey", [0.626, 0.604, 0.589]], ["MainColors.CombatRed", [1, 0, 0]], ["MainColors.Fullscreen_PrimaryBackgroundDarkest", [0.05, 0.05, 0.08]], ["MainColors.ActiveYellow", [1.33, 1, 0.3]]].map(([name, value]) => ({ name, value }));
+    const none = tc.paintList(game, tc.noColors());
+    for (const g of game) assert.equal(none.get(g.name), g.value, "without a change every color is the game's own");
+    const green = { color: [0.2, 0.9, 0.3], glow: 1 }, list = tc.paintList(game, { main: { main: green }, own: { "MainColors.Blue": { color: [1, 0, 0], glow: 2 } } });
+    assert.deepEqual([list.get("MainColors.Red"), list.get("MainColors.Blue"), list.get("MainColors.White"), list.get("MainColors.CombatRed")], [[0.2, 0.9, 0.3], [2, 0, 0], [1, 1, 1], [1, 0, 0]]);
+    const dark = list.get("MainColors.DarkRed"), bright = list.get("MainColors.ActiveRed");
+    assert.ok(dark[1] > dark[0] && dark[1] > dark[2] && dark[1] < 0.35, "a dark red becomes a dark green");
+    assert.ok(Math.max(...bright) > 1 && bright[1] > bright[0], "what glows more than its main color still does");
+    const grey = tc.paintList(game, { main: { text: { color: [0.8, 0.8, 1], glow: 1 } }, own: {} }).get("MainColors.Grey");
+    assert.ok(grey[2] > grey[0] && grey[2] < 0.75, "a grey takes the tint of the new white and stays darker");
+    assert.deepEqual(tc.joined(tc.split([1.5, 0.75, 0])), [1.5, 0.75, 0]);
+    assert.equal(tc.hardToRead(none), undefined);
+    assert.match(tc.hardToRead(tc.paintList(game, { main: { second: { color: [0.1, 0.1, 0.2], glow: 1 } }, own: {} })), /^Second is hard to read/);
+    assert.deepEqual([tc.colorName("MainColors.Fullscreen_SecondaryBackground1"), tc.groupOf("MainColors.CombatRed"), tc.groupOf("MiniMapStyle.RoadColor")], ["Secondary Background 1", "Enemies", "Second"]);
+  });
+
+  await check("theme editor: colors from somebody else are cleaned, and a picture gives six", () => {
+    const tc = require("../dist/themeColors.js"), paint = (color, glow = 1) => ({ color, glow });
+    assert.deepEqual(tc.cleanColors(null), tc.noColors());
+    assert.deepEqual(tc.cleanColors({ main: { main: paint([2, -1, 0.5], 9), nothing: paint([1, 1, 1]), dark: { color: [1, 1] } }, own: { "b.b": paint([0, 0, 0], NaN), "a.a": paint([1, 1, 1, 1]), "__proto__": paint([1, 1, 1]), "..\\x": paint([1, 1, 1]) } }), { main: { main: paint([1, 0, 0.5], 2) }, own: { "a.a": paint([1, 1, 1]), "b.b": paint([0, 0, 0]) } });
+    const half = (a, b) => ({ width: 20, height: 20, data: Uint8Array.from({ length: 1600 }, (_, i) => (i % 4 === 3 ? 255 : (Math.floor(i / 4) % 20 < 14 ? a : b)[i % 4])) });
+    const six = tc.colorsOfPicture(half([20, 60, 200], [230, 140, 30])).main;
+    assert.ok(six.main.color[2] > six.main.color[0] && six.second.color[0] > six.second.color[2] && Math.max(...six.dark.color) < 0.2);
+    for (const p of [half([128, 128, 128], [0, 0, 0]), { width: 0, height: 0, data: new Uint8Array() }]) for (const c of Object.values(tc.colorsOfPicture(p).main)) assert.ok(c.color.every(Number.isFinite), "a picture without colors gives colors too");
+    for (const s of tc.ColorSets) assert.deepEqual(tc.cleanColors(s.colors).main, s.colors.main);
+  });
+
+  await check("theme editor: Apply writes the game's list with the new colors, and taking them back leaves none of it", async () => {
+    const tp = require("../dist/themeProject.js"), tc = require("../dist/themeColors.js"), { gameColors } = require("../dist/themeRead.js"), dir = path.join(tmp, "themecolors"), at = (...p) => path.join(dir, "source", "archive", ...p);
+    fs.mkdirSync(at(), { recursive: true });
+    const cname = (v) => ({ $type: "CName", $storage: "string", $value: v }), color = (name, r, g, b, a = 1) => ({ $type: "inkStyleProperty", propertyPath: cname(name), value: { $type: "HDRColor", Value: { $type: "HDRColor", Red: r, Green: g, Blue: b, Alpha: a } } });
+    const game = { Data: { RootChunk: { styles: [
+      { styleID: cname("MainColors"), state: cname("Default"), properties: [color("MainColors.Red", 1.17610002, 0.380899996, 0.347600013, 0.5), color("MainColors.Green", 0.114, 0.929, 0.514), { propertyPath: cname("MainColors.HPBarOpacity"), value: { $type: "Float", Value: 0.25 } }] },
+      { styleID: cname("MainColors"), state: cname("Techie"), properties: [color("MainColors.SubtitleSpeaker", 1, 0.5, 0)] },
+    ] } } };
+    const painted = [];
+    const bridge = { toJson: async () => ({ json: JSON.stringify(game) }), fromJson: async (file, o) => (fs.mkdirSync(path.dirname(file), { recursive: true }), fs.writeFileSync(file, o.json)) };
+    const t = { bridge, cache: path.join(tmp, "themecolorscache"), paint: async (job) => painted.push(job) };
+    let theme = tp.withTheme(tp.readTheme(dir), tp.readTheme(dir).backdrop, { main: { main: { color: [0, 0, 1], glow: 1.5 } }, own: {} });
+    tp.writeTheme(dir, theme);
+    assert.deepEqual(tp.readTheme(dir), theme);
+    theme = await tp.applyTheme(t, dir, theme);
+    const list = "base\\gameplay\\gui\\common\\main_colors.inkstyle";
+    assert.deepEqual([theme.made.map((m) => m.path), painted.length, theme.applied === tp.themeKey(theme), tp.foreignTheme(dir, theme)], [[list], 0, true, []]);
+    const [normal, techie] = JSON.parse(fs.readFileSync(at(...list.split("\\")), "utf8")).Data.RootChunk.styles, v = (p) => p.value.Value;
+    assert.deepEqual([v(normal.properties[0]), v(normal.properties[1]), v(normal.properties[2]), v(techie.properties[0])], [{ $type: "HDRColor", Red: 0, Green: 0, Blue: 1.5, Alpha: 0.5 }, v(game.Data.RootChunk.styles[0].properties[1]), 0.25, v(game.Data.RootChunk.styles[1].properties[0])]);
+    assert.deepEqual(gameColors(game.Data.RootChunk).map((c) => c.name), ["MainColors.Red", "MainColors.Green"]);
+    // The colors taken back leave nothing of it in the project.
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, tc.noColors()));
+    assert.deepEqual([theme.made, fs.existsSync(at(...list.split("\\")))], [[], false]);
   });
 
   await check("an ad's picture: moving, sizing, turning and what it snaps to", () => {

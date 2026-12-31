@@ -76,8 +76,10 @@ async function readList(call: InkCall): Promise<GameAd[]> {
 /** What the drawing of an ad needs of a widget. */
 const Kept = new Set(["$type", "name", "size", "layout", "renderTransform", "renderTransformPivot", "opacity", "visible", "tintColor", "effects", "children", "childOrder", "fitToContent", "affectsLayoutWhenHidden", "textureAtlas", "texturePart", "useNineSliceScale", "mirrorType", "contentHAlign", "contentVAlign", "tileType", "text", "fontFamily", "fontSize", "fontStyle", "textHorizontalAlignment", "textVerticalAlignment", "gradientMode", "angle", "startColor", "endColor", "vertexList", "thickness", "invertMask", "videoResource"]);
 
+/** Adds to a widget that is being slimmed what the caller needs of it; what it gives back goes on to the widgets in it. */
+type More = (handles: InkHandles, widget: Json, out: Json, around: string) => string;
 /** A widget and all in it, without the handles and the rest of the file. */
-function slim(handles: InkHandles, widget: Json): Json {
+export function slim(handles: InkHandles, widget: Json, more?: More, around = ""): Json {
   const value = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(value);
     if (!v || typeof v !== "object") return v;
@@ -89,10 +91,26 @@ function slim(handles: InkHandles, widget: Json): Json {
   for (const [k, v] of Object.entries(widget)) if (Kept.has(k)) out[k] = value(v);
   out.$type = widget.$type;
   out.effects = ((widget.effects as unknown[] | undefined) ?? []).map((e) => handles.get(e)).flatMap((e) => (e ? [{ ...(value(e) as Json), $type: e.$type }] : []));
-  if (widget.children) out.children = { children: handles.children(widget).map((c) => slim(handles, c)) };
+  const inside = more?.(handles, widget, out, around) ?? around;
+  if (widget.children) out.children = { children: handles.children(widget).map((c) => slim(handles, c, more, inside)) };
   // A bar that is there only while the game's own censoring is on.
   if (handles.controller(widget, "inkCensorshipController")) out.visible = 0;
   return out;
+}
+
+/** One item of a widget library: its top widget, and the handles its references point at. */
+export function openItem(item: Json): { handles: InkHandles; top: Json } | undefined {
+  // The copy with whole handles: its references all point inside the item.
+  const full = (((item.packageData as Json | undefined)?.Data as Json | undefined)?.Chunks as Json[] | undefined)?.[0] ?? ((((item.package as Json | undefined)?.Data as Json | undefined)?.File as Json | undefined)?.RootChunk as Json | undefined);
+  const handles = full && new InkHandles(full), top = handles?.get(full!.rootWidget);
+  return handles && top ? { handles, top } : undefined;
+}
+/** The sheets and the font families of a slimmed widget and all in it. */
+export function usedBy(w: Json, atlases: Set<string>, fonts: Set<string>): void {
+  const atlas = str((w.textureAtlas as Json | undefined)?.DepotPath), family = str((w.fontFamily as Json | undefined)?.DepotPath);
+  if (atlas && !/^\d+$/.test(atlas)) atlases.add(atlas);
+  if (family && !/^\d+$/.test(family)) fonts.add(family);
+  for (const c of childrenOf(w)) usedBy(c, atlases, fonts);
 }
 
 const Bare = /^inkanim|Interpolator$/g;
@@ -140,25 +158,17 @@ export async function readAdFile(call: InkCall, dir: string, file: string): Prom
   }
   const root = chunk(await gameJson(call, file));
   const out: AdFile = { version: AdFileVersion, items: {}, sequences: [], parts: {}, textures: [], fonts: [] };
-  const atlases = new Set<string>(), fonts = new Map<string, Set<string>>();
+  const atlases = new Set<string>(), fonts = new Set<string>();
   for (const item of (root.libraryItems as Json[] | undefined) ?? []) {
-    // The copy with whole handles: its references all point inside the item.
-    const full = (((item.packageData as Json | undefined)?.Data as Json | undefined)?.Chunks as Json[] | undefined)?.[0] ?? ((((item.package as Json | undefined)?.Data as Json | undefined)?.File as Json | undefined)?.RootChunk as Json | undefined);
-    if (!full) continue;
-    const handles = new InkHandles(full), top = handles.get(full.rootWidget);
-    if (!top) continue;
+    const opened = openItem(item);
+    if (!opened) continue;
+    const { handles, top } = opened;
     const plays = str(handles.controller(top, "inkAnimatedAdvertController")?.animName);
     const own: AdItem = { root: slim(handles, top), ...(plays && plays !== "None" ? { plays } : {}) };
     out.items[str(item.name)] = own;
     const lamp = handles.controller(top, "gameuiAdvertLightColorPickerController")?.lightColor as Record<string, number> | undefined;
     if (lamp && !out.light) out.light = [lamp.Red! / 255, lamp.Green! / 255, lamp.Blue! / 255];
-    const walk = (w: Json) => {
-      const atlas = str((w.textureAtlas as Json | undefined)?.DepotPath), family = str((w.fontFamily as Json | undefined)?.DepotPath);
-      if (atlas && !/^\d+$/.test(atlas)) atlases.add(atlas);
-      if (family && !/^\d+$/.test(family)) fonts.set(family, (fonts.get(family) ?? new Set()).add(str(w.fontStyle)));
-      for (const c of childrenOf(w)) walk(c);
-    };
-    walk(own.root);
+    usedBy(own.root, atlases, fonts);
   }
   const animations = str((root.animationLibraryResRef as Json | undefined)?.DepotPath);
   if (/\.inkanim$/i.test(animations)) {
@@ -170,7 +180,7 @@ export async function readAdFile(call: InkCall, dir: string, file: string): Prom
     // One of the game's own ads names a sheet the game does not ship.
     await sheets.add(a).catch(() => undefined);
   }
-  for (const family of fonts.keys()) out.fonts.push(...(await fontsOf(call, family, dir).catch(() => [])));
+  for (const family of fonts) out.fonts.push(...(await fontsOf(call, family, dir).catch(() => [])));
   fs.mkdirSync(path.dirname(kept), { recursive: true });
   fs.writeFileSync(kept, JSON.stringify(out));
   return out;

@@ -1,12 +1,23 @@
-// The Theme Editor's page (docs/design/theme-editor.md, TH1): the background of the game's pause screens, a gradient or a
-// picture, painted by the same code that writes it for the game. The host (src/themeView.ts) keeps the theme in the project.
+// The Theme Editor's page (docs/design/theme-editor.md): the colors of the game's menus and HUD (TH2, webview/themeColors.ts)
+// and the background of its pause screens (TH1), a gradient or a picture, painted by the same code that writes it for the
+// game. The host (src/themeView.ts) keeps the theme in the project.
 
 import { Backdrops, gameBackdrop, lightness, linesOf, MaxStops, paintBackdrop, type Backdrop, type Pixels, type Rgb } from "../src/backdrop";
+import type { ThemeColors } from "../src/themeColors";
 import type { FromPage, ToPage } from "../src/themeTypes";
+import { button } from "./bbKit";
+import { ColorsPart, GameArt } from "./themeColors";
+import { hexOf as hex, percent, rgbOf as rgb, slider } from "./themeKit";
 import { el, sideSplitter } from "./viewerKit";
 
+const Parts = [
+  { id: "colors", label: "Colors", tip: "The colors of the menus and the HUD" },
+  { id: "background", label: "Background", tip: "What lies behind the pause screens: inventory, cyberware, character and the others" },
+] as const;
 interface PageState {
   side?: number;
+  part?: (typeof Parts)[number]["id"];
+  screen?: string;
 }
 declare function acquireVsCodeApi(): { postMessage(m: FromPage): void; getState(): PageState | undefined; setState(s: PageState): void };
 const vscode = acquireVsCodeApi();
@@ -18,21 +29,12 @@ const Width = 960;
 /** Lighter than this as a whole, the menus' light text gets hard to read. The game's own is about 0.06. */
 const TooLight = 0.2;
 
-const button = (label: string, title: string, click: () => void, cls = ""): HTMLButtonElement => {
-  const b = el("button", cls, label);
-  b.type = "button";
-  b.title = title;
-  b.addEventListener("click", click);
-  return b;
-};
-const hex = (c: Rgb): string => `#${c.map((n) => Math.round(n * 255).toString(16).padStart(2, "0")).join("")}`;
-const rgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as Rgb;
 const near = (n: number, a: number, z: number): number => Math.max(a, Math.min(z, n));
-const percent = (n: number): string => `${Math.round(n * 100)}%`;
 
 /** What the host sent, kept over a change of project. */
 let game: { pixels: Pixels; lines: Float32Array } | undefined;
 const pictures = new Map<string, Pixels>();
+const art = new GameArt();
 
 async function pixelsOf(url: string): Promise<Pixels> {
   const img = new Image();
@@ -67,23 +69,48 @@ class Page {
   private readonly handles = el("div", "themehandles");
   private readonly note = el("p", "dim themenote");
   private readonly side = el("div", "meshside themeside");
+  private readonly tabs = el("div", "themescreens");
+  private readonly left = el("div", "themeleft");
+  private readonly main = el("div", "thememain");
+  private readonly backdropLeft = el("div", "themeparts");
+  private readonly backdropStage = el("div", "themepreview");
+  private readonly colors: ColorsPart;
   private readonly status = el("span", "dim");
-  private readonly beforeButton = button("Before", "Hold it to see the game's own background", () => undefined);
-  private readonly applyButton = button("Apply", "Paint the background for the game into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
+  private readonly beforeButton = button("Before", "Hold it to see the game's own", () => undefined);
+  private readonly applyButton = button("Apply", "Write the theme for the game into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
   private readonly backButton = button("Back to the Game's", "Take the theme's files out of the project. The theme stays", () => this.host({ type: "back" }));
 
   constructor(
     private readonly project: string,
     private b: Backdrop,
+    private c: ThemeColors,
     private applied: boolean,
     private made: boolean,
   ) {
-    const body = el("div", "meshbody themebody"), left = el("div", "themeleft"), main = el("div", "thememain"), stage = el("div", "themestage"), screen = el("div", "themescreen");
+    const body = el("div", "meshbody themebody"), stage = el("div", "themestage"), screen = el("div", "themescreen");
     screen.append(this.canvas, this.handles);
     stage.append(screen);
-    main.append(stage, this.note);
-    left.append(el("h2", "", "Menu background"), this.kinds, el("h2", "", "Start from"), this.swatches);
-    body.append(left, main, this.side);
+    this.backdropStage.append(stage, this.note);
+    this.backdropLeft.append(el("h2", "", "Menu background"), this.kinds, el("h2", "", "Start from"), this.swatches);
+    // Made before the page is shown: its parts ask for the colors only when they are drawn.
+    const now = () => this.c;
+    this.colors = new ColorsPart(
+      {
+        art,
+        get colors() {
+          return now();
+        },
+        change: (kind, make, all) => this.changeColors(kind, make, all),
+        settled: () => this.settled(),
+        fromPicture: () => this.host({ type: "colorsFromPicture" }),
+        keep: (screen) => {
+          state.screen = screen;
+          vscode.setState(state);
+        },
+      },
+      state.screen === "hud" ? "hud" : "menu",
+    );
+    body.append(this.left, this.main, this.side);
     root.replaceChildren(body);
     sideSplitter(body, this.side, {
       view: "theme",
@@ -97,8 +124,9 @@ class Page {
     bar.replaceChildren(el("span", "name", "Theme Editor"), el("span", "meta", this.project), el("span", "spacer"), this.status, this.beforeButton, this.backButton, this.applyButton);
     const hold = (on: boolean) => {
       if (this.before === on) return;
-      this.before = on;
+      this.before = this.colors.before = on;
       this.paint();
+      this.colors.paint();
     };
     this.beforeButton.addEventListener("pointerdown", () => hold(true));
     for (const e of ["pointerup", "pointerleave", "pointercancel", "blur"]) this.beforeButton.addEventListener(e, () => hold(false));
@@ -137,6 +165,13 @@ class Page {
   fresh(): void {
     this.paint();
   }
+  /** The game's colors and screens have come. */
+  arrived(): void {
+    this.colors.drawAll();
+  }
+  palette(p: Pixels): void {
+    this.colors.palette(p);
+  }
   chosen(picture: { file: string; name: string }): void {
     this.change("picture", (b) => ({ ...b, kind: "picture", picture: { x: 0.5, y: 0.5, scale: 1, darker: 0.5, blur: 0, ...picture } }), true);
   }
@@ -147,20 +182,36 @@ class Page {
 
   /** One change. A drag, or one slider, is one step of Undo. */
   private change(kind: string, make: (b: Backdrop) => Backdrop, all = false): void {
-    const old = JSON.stringify(this.b);
+    const old = this.kept();
     this.b = make(this.b);
-    if (JSON.stringify(this.b) === old) return;
-    if (!kind.startsWith("slide:") || kind !== this.lastKind) this.undo.push(old);
-    this.lastKind = kind;
-    this.redo = [];
-    this.applied = false;
-    this.save();
+    if (!this.remember(kind, old)) return;
     if (all) this.drawAll();
     else {
       this.drawBar();
       this.drawHandles();
       this.paint(kind.startsWith("slide:"));
     }
+  }
+  private changeColors(kind: string, make: (c: ThemeColors) => ThemeColors, all = false): void {
+    const old = this.kept();
+    this.c = make(this.c);
+    if (!this.remember(kind, old)) return;
+    this.drawBar();
+    if (all) this.colors.drawAll();
+    else this.colors.drawQuick();
+  }
+  private kept(): string {
+    return JSON.stringify([this.b, this.c]);
+  }
+  /** Puts a change into the one history that both parts share. */
+  private remember(kind: string, old: string): boolean {
+    if (this.kept() === old) return false;
+    if (!kind.startsWith("slide:") || kind !== this.lastKind) this.undo.push(old);
+    this.lastKind = kind;
+    this.redo = [];
+    this.applied = false;
+    this.save();
+    return true;
   }
   /** A drag ended: the next one is a step of its own. */
   private settled(): void {
@@ -171,21 +222,25 @@ class Page {
     clearTimeout(this.waiting);
     const send = () => {
       this.waiting = 0;
-      vscode.postMessage({ type: "backdrop", backdrop: this.b });
+      vscode.postMessage({ type: "theme", backdrop: this.b, colors: this.c });
     };
     if (now) send();
     else this.waiting = window.setTimeout(send, 200);
   }
   private step(from: string[], to: string[]): void {
-    const b = from.pop();
-    if (!b) return;
-    to.push(JSON.stringify(this.b));
-    this.b = JSON.parse(b) as Backdrop;
+    const was = from.pop();
+    if (!was) return;
+    const [b, c] = JSON.parse(was) as [Backdrop, ThemeColors], other = JSON.stringify(b) !== JSON.stringify(this.b) ? "background" : "colors";
+    to.push(this.kept());
+    this.b = b;
+    this.c = c;
     this.lastKind = "";
     this.applied = false;
     this.save();
     this.drawAll();
     this.wantPicture();
+    // What Undo changed must be in sight.
+    if (other !== (state.part ?? "colors")) this.open(other);
   }
   private key(e: KeyboardEvent): void {
     const t = e.target;
@@ -201,7 +256,32 @@ class Page {
 
   // ---- drawing ----
 
+  private open(part: (typeof Parts)[number]["id"]): void {
+    state.part = part;
+    vscode.setState(state);
+    this.settled();
+    this.drawAll();
+    this.left.scrollTop = this.side.scrollTop = 0;
+  }
   private drawAll(): void {
+    const part = state.part ?? "colors", colors = part === "colors";
+    this.tabs.replaceChildren(
+      ...Parts.map((p) => {
+        const b = button(p.label, p.tip, () => this.open(p.id), p.id === part ? "on" : "");
+        b.setAttribute("aria-pressed", String(p.id === part));
+        return b;
+      }),
+    );
+    const show = (box: HTMLElement, ...now: HTMLElement[]) => {
+      if (now.some((n) => n.parentElement !== box)) box.replaceChildren(...now);
+    };
+    show(this.left, this.tabs, colors ? this.colors.left : this.backdropLeft);
+    show(this.main, colors ? this.colors.stage : this.backdropStage);
+    if (colors) {
+      show(this.side, this.colors.side);
+      this.drawBar();
+      return this.colors.drawAll();
+    }
     this.drawBar();
     this.drawKinds();
     this.drawHandles();
@@ -358,23 +438,7 @@ class Page {
 
   private drawSide(): void {
     const box = el("div", "themeform"), b = this.b;
-    const slide = (label: string, tip: string, value: number, max: number, take: (n: number) => void, min = 0) => {
-      const l = el("label", "", label), i = el("input"), n = el("span", "themevalue", percent(value)), line = el("span", "themeslide");
-      l.title = tip;
-      i.type = "range";
-      i.min = String(min);
-      i.max = String(max);
-      i.step = "0.01";
-      i.value = String(value);
-      i.addEventListener("input", () => {
-        n.textContent = percent(Number(i.value));
-        take(Number(i.value));
-      });
-      i.addEventListener("change", () => this.settled());
-      line.append(i, n);
-      l.append(line);
-      return l;
-    };
+    const slide = (label: string, tip: string, value: number, max: number, take: (n: number) => void, min = 0) => slider(label, tip, value, [min, max], take, () => this.settled());
     if (b.kind === "game") {
       box.append(el("h2", "", "Game's own"), el("p", "", "Nothing changes. Pick Gradient, Picture or one under Start from."));
       return this.side.replaceChildren(box);
@@ -489,9 +553,11 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
         page?.fresh();
       })
       .catch(failed(m.file));
+  else if (m.type === "palette") void pixelsOf(m.url).then((p) => page?.palette(p)).catch(failed(m.name));
+  else if (m.type === "art") void art.take(m, (text) => vscode.postMessage({ type: "log", text })).then(() => page?.arrived());
   else if (m.type === "setup") {
     if (page && shown === m.project) return page.told(m.applied, m.made);
-    page = new Page(m.project, m.backdrop, m.applied, m.made);
+    page = new Page(m.project, m.backdrop, m.colors, m.applied, m.made);
     shown = m.project;
   }
 });

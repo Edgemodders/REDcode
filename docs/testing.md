@@ -4992,6 +4992,7 @@ After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, a
 | 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.2), first start | **As expected: SU-1** (about 7 s of black, then **Press any key**; sounds not checked), **TH-2** (every screen), **TH-3's fonts** (both ways; a long heading such as TECHNICAL ABILITY runs onto its icon; the HUD was hidden and not seen), **AD-1** (the screens; the tall street light boxes and the posters on walls keep the game's: they are not from the ad list) and **AD-2** (the blur is drawn as several copies side by side, cut at the disc's own box; at night the colors shift). **Partly: TH-1** (the font yes, the colors no) and **AD-4** (Little China: 6 of about 11 screens in one place, none of 5 in another; city center: 1 of about 9; the two **IN PLACE OF** ads not seen, as the step named a district without them). **Not as asked: SU-2** (the game's picture stayed, see below), **TH-4** (F9 changed nothing). **AD-3:** no still picture at 57 m or at 87 m, so the distance is not found. **SU-3** was not run: it needs ears |
 | 2026-12-31, why, and the mends | **SU-2:** the game lays the loading screen of the newest save over the menu's own video, in a box of its own (`backgroundContainer`). The test hid the video only. The mended script hides the box too. The mod that replaced the video's file (**EDGE Startup Test Swap**, SU-6) could show nothing for the same reason, and is gone. **Colors:** not known yet. The mended mod tries a replaced file, the script and a theme of our own at once, each with its own colors, and says in a line what the script saw. **AD-4:** Kabuki and Little China have short lists now. Built, and the scripts compile. Not run in the game yet |
 | 2026-12-31, EDGEweb's run, second start, on 79cb94c's mods | **SU-4 passed:** black to about 36 s after the start of the game, the team's card 5 s, its video about 4 s, its notice about 4 s, **Press any key** at 53 s, and nothing of the game's own between. **SU-2 passed:** the trailer moves behind the menu at full strength and starts again when it ends (a round is about 56 s). **SU-5: no.** The script does not pass **Press any key**: nothing happened for 65 seconds, with no error, and a key went on as always. **TH-1 answered:** the reds are violet, so a replaced list of colors works; the pale blues stay, so the script does not (`colors loaded: 1   changed: 0   kept: 0`: when the script is handed the list, the colors are no longer in it to be found). TH-4, AD-4 and AE-9 to come in the same start |
+| 2026-12-31, EDGEweb's run, the same start (game 2.51) | **TH-4 passed:** F9 with the inventory open changes the colors at once, and they stay after closing and opening it: the reds become orange, the pale blues white. The line: `COLORS LOADED: 1 CHANGED: 0 KEPT: 0 F9 HEARD: 1 THEME: TRUE`. A second F9 brings them back. The small icons (Related, the heart boxes on the weapons) stay blue and the Level's number white in both. **AD-4 passed:** every screen found that names Kabuki's list shows only ours (shop windows and the 4:3 sign near -1248, 2037, 12, the bench screens near -1240, 2040, 12, three signs down the street). A screen names its own list, not its district's: beside those stand screens with all ads or Little China's. On 4:3 and 3.3:1 the test's text is cut at both edges, since it is as wide as on 16:9 |
 
 ## Ad Editor: the game's ads (AD1)
 
@@ -5175,6 +5176,33 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 |---|---|
 | 2026-12-31, by script | Unit checks: the painter, a theme from somebody else, Apply and Back. The page in Chrome over a scratch project and the real REDbridge 0.25.0: TE-1 to TE-9 and TE-12 as expected. The five textures read back at the game's sizes and setups, the perk screen's copy 0.80 as bright, the rest of its sheet as it was. Not run in VS Code |
 | 2026-12-31, by EDGEweb's run | **TE-1 to TE-12 passed** on b8862c9, in EDGEkit with REDbridge 0.25.0, on a scratch project. Apply took 45 s on a busy PC, and the editor never took more than 27 ms to answer meanwhile |
+
+Since TH2 the editor opens on **Colors**: click **Background** at the top left before TE-1 to TE-12.
+
+## Theme Editor, the colors (TH2)
+
+`docs/design/theme-editor.md`, TH2 as built. No game needed. You need the game folder set, REDbridge running, a scratch project open as the folder, and a colorful photo.
+
+| Step | Do | Should see |
+|---|---|---|
+| TE-13 | Press F1 and run **REDcode: Open Theme Editor**. Click **Colors** at the top left if **Background** is on | After about ten seconds the first time: the game's Escape menu with **SAVE GAME** picked in yellow, six main colors on the left, "The game's own" at the top right |
+| TE-14 | Under **Start from**, click **Violet**, then **HUD** above the preview | Lines and frames are violet, then the health bar, the quest and the weapon too. "Not applied yet" |
+| TE-15 | On the HUD, click the number `0180` at the bottom right | **Red** is picked in the list on the left and on the right side. Its pieces have white outlines for a moment |
+| TE-16 | On the right, in the lower part (**Main, with all that follow**), drag **Glow** to the end and back, then type `#00c0ff` in its box and press Enter | The glow of the swatches grows and shrinks. All that was violet becomes blue |
+| TE-17 | On the right, in the upper part (**Red**), type `#ff8000` in the box and press Enter, then click **Reset** in that part | Only what takes Red turns orange, "Set by itself." and a dot in the list. Reset makes it blue again |
+| TE-18 | Type `panel blue` in **Filter** on the left, then click the × in it | Two rows are left, then all of them again |
+| TE-19 | Click **Dark** under **Main colors** and type `#b0a090` in the box on the right, Enter. Then press Ctrl+Z | The line under the preview says that Dark is too light. Undo takes the line away |
+| TE-20 | Click **From a Picture...** and pick the photo | Six colors of the photo. The photo is not in the project |
+| TE-21 | Press and hold **Before** at the top | The game's own colors while it is held |
+| TE-22 | Click **Background**, pick **Harbor**, click **Colors**, press Ctrl+Z | The editor goes to **Background** by itself, where the gradient is gone again |
+| TE-23 | Click **Apply** | "In the project" within a few seconds. `source/archive/base/gameplay/gui/common` has `main_colors.inkstyle` |
+| TE-24 | Close the tab, run **REDcode: Open Theme Editor** again | The same colors, "In the project" |
+| TE-25 | Click **Back to the Game's**, then **Take Out** | The file and its empty folders are gone. The colors stay in the editor, "Not applied yet" |
+| TH-5 | In the game, with a theme made in the editor installed: open the Esc menu, the inventory and the map, and look at the HUD | The new colors in all of them. **Look:** do the Esc menu and the HUD look like the editor's preview? Take a picture of each beside it, and write down each place that kept the game's color |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: how colors follow, a theme from somebody else, colors from a picture, Apply and Back. The page in Chrome over a scratch project and the real REDbridge 0.25.0: TE-13 to TE-20, TE-22, TE-23 and TE-25 as expected. The written list read back: 72 of 160 colors changed, 88 the same to the last digit, none lost. Not run in VS Code, nor in the game |
 
 ## Startup Editor (SU1)
 

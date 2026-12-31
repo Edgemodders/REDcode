@@ -1,0 +1,347 @@
+// The Theme Editor's colors (docs/design/theme-editor.md, TH2): six main ones and the game's whole list on the left, the
+// game's menu and HUD in the middle, drawn from its own files (webview/adDraw.ts), and the picked color on the right.
+
+import { contrast, type Rgb } from "../src/oklab";
+import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, noColors, paintList, split, type MainKey, type Paint, type ThemeColors } from "../src/themeColors";
+import type { ThemeArt, ToPage } from "../src/themeTypes";
+import type { InkDrawable } from "../src/inkLayout";
+import { AdPainter, AdScene } from "./adDraw";
+import { fonts, gamePictures, loadFont } from "./adOwn";
+import { button } from "./bbKit";
+import { hexOf, rgbOf, slider } from "./themeKit";
+import { el } from "./viewerKit";
+
+const Screens = [
+  { id: "menu", label: "Menu", tip: "The menu that Escape opens, with a notice" },
+  { id: "hud", label: "HUD", tip: "Health, map, quest and ammo while you play" },
+] as const;
+type ScreenId = (typeof Screens)[number]["id"];
+
+/** One of the game's screens in the theme's colors. */
+class ThemeScene extends AdScene {
+  colors: ReadonlyMap<string, Rgb> = new Map();
+  /** What was drawn last, the lowest first. */
+  pieces: InkDrawable[] = [];
+  override at(t: number, painter: AdPainter): InkDrawable[] {
+    this.pieces = super.at(t, painter);
+    for (const d of this.pieces) {
+      const c = this.colors.get(d.bind?.tintColor ?? "");
+      if (c) d.tint = [...c, d.tint[3]];
+    }
+    return this.pieces;
+  }
+}
+
+/** What the host read of the game. It outlives the page's project. */
+export class GameArt {
+  readonly canvas = el("canvas");
+  private painter: AdPainter | undefined;
+  private data: ThemeArt | undefined;
+  private readonly scenes = new Map<ScreenId, ThemeScene>();
+  /** Why there is nothing to show. */
+  trouble: string | undefined;
+
+  get colors(): ThemeArt["colors"] {
+    return this.data?.colors ?? [];
+  }
+  async take(m: Extract<ToPage, { type: "art" }>, log: (text: string) => void): Promise<void> {
+    if (!m.data) return void (this.trouble = "The game's colors could not be read. REDcode's output says why.");
+    const { data } = m, lost = (what: string) => (e: unknown) => log(`${what}: ${String(e)}`);
+    try {
+      this.painter ??= new AdPainter(this.canvas);
+    } catch (e) {
+      return void (this.trouble = e instanceof Error ? e.message : String(e));
+    }
+    for (const f of m.fonts) void loadFont(f.key, f.url, lost(`font ${f.key}`));
+    const images = await gamePictures(m.textures, (i, e) => lost(data.textures[i]!)(e));
+    await Promise.all(m.fonts.map((f) => fonts.get(f.key)));
+    images.forEach((image, i) => {
+      if (image) this.painter!.take(data, i, image);
+      image?.close();
+    });
+    this.data = data;
+    this.scenes.clear();
+    this.trouble = undefined;
+  }
+  draw(id: ScreenId, colors: ReadonlyMap<string, Rgb>, width: number): ThemeScene | undefined {
+    if (!this.data || !this.painter) return undefined;
+    let scene = this.scenes.get(id);
+    if (!scene) this.scenes.set(id, (scene = new ThemeScene(this.data, id)));
+    const height = Math.round((width * 9) / 16);
+    if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
+    scene.colors = colors;
+    this.painter.draw(scene, 0);
+    return scene;
+  }
+}
+
+export interface ColorsHost {
+  readonly art: GameArt;
+  readonly colors: ThemeColors;
+  /** One change; `kind` starting with "slide:" joins the one before it, until `settled`. */
+  change(kind: string, make: (c: ThemeColors) => ThemeColors, all?: boolean): void;
+  settled(): void;
+  fromPicture(): void;
+  keep(screen: string): void;
+}
+
+export class ColorsPart {
+  readonly left = el("div", "themeparts");
+  readonly stage = el("div", "themepreview");
+  readonly side = el("div", "themeform");
+  readonly note = el("p", "dim themenote");
+  private readonly mains = el("div", "thememains");
+  private readonly list = el("div", "themelist");
+  private readonly screens = el("div", "themescreens");
+  private readonly marks = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  private readonly frame = el("div", "themescreen");
+  private readonly filter = el("input", "animfilter");
+  /** A color of the list, or one of the six. */
+  private picked: { name?: string; main?: MainKey } = { main: "main" };
+  private pieces: InkDrawable[] = [];
+  private asked = 0;
+  private hiding = 0;
+  before = false;
+
+  constructor(
+    private readonly host: ColorsHost,
+    private screen: ScreenId,
+  ) {
+    const starts = el("div", "themeswatches"), box = el("div", "bonefilterbox"), clear = button("×", "Clear the filter", () => this.refilter(""), "bonefilterclear");
+    starts.append(
+      ...[{ id: "game", name: "Game's Own", colors: noColors() }, ...ColorSets].map((s) => {
+        const b = button("", s.id === "game" ? "The game's own colors, all of them" : `${s.name}: six main colors, and the rest follow`, () => this.host.change("ready", () => structuredClone(s.colors), true), "themeswatch"), six = el("span", "themesix");
+        six.dataset.set = s.id;
+        six.append(...Mains.map(() => el("i")));
+        b.append(six, el("span", "", s.name));
+        return b;
+      }),
+    );
+    this.filter.type = "text";
+    this.filter.placeholder = "Filter";
+    this.filter.setAttribute("aria-label", "Filter the colors by name");
+    this.filter.addEventListener("input", () => this.refilter(this.filter.value));
+    clear.hidden = true;
+    box.append(this.filter, clear);
+    this.left.append(el("h2", "", "Main colors"), this.mains, el("h2", "", "Start from"), starts, button("From a Picture...", "Takes six colors out of a picture of yours. The picture does not go into the project", () => this.host.fromPicture()), el("h2", "", "All colors"), box, this.list);
+    this.marks.classList.add("thememarks");
+    this.frame.append(this.host.art.canvas, this.marks);
+    const room = el("div", "themestage");
+    room.append(this.frame);
+    this.stage.append(this.screens, room, this.note);
+    this.frame.addEventListener("click", (e) => this.pickAt(e));
+    this.frame.title = "Click a piece to pick its color";
+    new ResizeObserver(() => this.paint()).observe(this.frame);
+    this.drawScreens();
+  }
+
+  private shownScreen(id: ScreenId): void {
+    this.screen = id;
+    this.host.keep(id);
+    this.drawScreens();
+    this.paint();
+  }
+  private drawScreens(): void {
+    this.screens.replaceChildren(
+      ...Screens.map((s) => {
+        const b = button(s.label, s.tip, () => this.shownScreen(s.id), s.id === this.screen ? "on" : "");
+        b.setAttribute("aria-pressed", String(s.id === this.screen));
+        return b;
+      }),
+    );
+  }
+
+  /** The game's art has come, or the theme has changed as a whole. */
+  drawAll(): void {
+    for (const six of this.left.querySelectorAll<HTMLElement>(".themesix")) {
+      const c = ColorSets.find((s) => s.id === six.dataset.set)?.colors ?? noColors();
+      [...six.children].forEach((i, k) => {
+        const p = mainNow(this.host.art.colors, c, Mains[k]!.key);
+        (i as HTMLElement).style.background = p ? hexOf(p.color) : "none";
+      });
+    }
+    this.drawLists();
+    this.drawSide();
+    this.paint();
+  }
+  /** After a step of a drag: the side keeps its boxes. */
+  drawQuick(): void {
+    this.recolor();
+    this.paint();
+  }
+
+  paint(): void {
+    if (this.asked) return;
+    this.asked = requestAnimationFrame(() => {
+      this.asked = 0;
+      if (!this.stage.isConnected) return;
+      const { art } = this.host, now = paintList(art.colors, this.before ? noColors() : this.host.colors);
+      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, now, width);
+      this.pieces = scene?.pieces ?? [];
+      const hard = this.before ? undefined : hardToRead(now);
+      this.note.textContent = !scene ? (art.trouble ?? "Reading the game's colors and screens. The first time takes a moment.") : this.before ? "The game's own colors." : (hard ?? "Click a piece to pick its color. The game's own screens, with a moment of play put into them.");
+      this.note.classList.toggle("warn", !!scene && !!hard);
+    });
+  }
+
+  // ---- picking ----
+
+  private uses(d: InkDrawable, what: { name?: string; main?: MainKey }): boolean {
+    const n = d.bind?.tintColor;
+    return !!n && (what.name ? n === what.name : leaderOf(n) === what.main);
+  }
+  private pickAt(e: MouseEvent): void {
+    const r = this.frame.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 3840, y = ((e.clientY - r.top) / r.height) * 2160;
+    let best: { d: InkDrawable; size: number } | undefined;
+    for (const d of this.pieces) {
+      if (!d.bind?.tintColor || d.opacity * d.around < 0.03) continue;
+      const [a, b, c, e2, tx, ty] = d.m, det = a * e2 - b * c;
+      if (!det) continue;
+      const px = (e2 * (x - tx) - c * (y - ty)) / det, py = (a * (y - ty) - b * (x - tx)) / det, size = Math.abs(det) * d.w * d.h;
+      // The smallest piece there: a menu's shadow lies under all of it.
+      if (px >= 0 && py >= 0 && px <= d.w && py <= d.h && (!best || size <= best.size)) best = { d, size };
+    }
+    if (best) this.pick({ name: best.d.bind!.tintColor });
+  }
+  private pick(what: { name?: string; main?: MainKey }): void {
+    this.picked = what;
+    this.host.settled();
+    this.drawLists();
+    this.drawSide();
+    this.left.querySelector(".on[data-pick]")?.scrollIntoView({ block: "nearest" });
+    this.mark(what, true);
+  }
+  /** Shows for a moment which pieces take a color. */
+  private mark(what: { name?: string; main?: MainKey } | undefined, brief = false): void {
+    clearTimeout(this.hiding);
+    this.marks.setAttribute("viewBox", "0 0 3840 2160");
+    this.marks.replaceChildren(
+      ...(what ? this.pieces.filter((d) => this.uses(d, what) && d.opacity * d.around >= 0.03) : []).map((d) => {
+        const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon"), at = (x: number, y: number) => `${d.m[0] * x + d.m[2] * y + d.m[4]},${d.m[1] * x + d.m[3] * y + d.m[5]}`;
+        p.setAttribute("points", [at(0, 0), at(d.w, 0), at(d.w, d.h), at(0, d.h)].join(" "));
+        return p;
+      }),
+    );
+    if (what && brief) this.hiding = window.setTimeout(() => this.mark(undefined), 1400);
+  }
+
+  // ---- the lists ----
+
+  private refilter(words: string): void {
+    if (this.filter.value !== words) this.filter.value = words;
+    this.left.querySelector<HTMLElement>(".bonefilterclear")!.hidden = !words;
+    this.drawLists();
+  }
+  private row(what: { name?: string; main?: MainKey }, label: string, tip: string, changed: boolean): HTMLElement {
+    const on = this.picked.name === what.name && this.picked.main === what.main, b = button("", tip, () => this.pick(what), `themecolor${on ? " on" : ""}`), chip = el("i", "themechip");
+    b.dataset.pick = what.name ?? what.main!;
+    b.setAttribute("aria-pressed", String(on));
+    b.append(chip, el("span", "", label));
+    if (changed) b.append(el("b", "themeset", "•"));
+    b.addEventListener("pointerenter", () => this.mark(what));
+    b.addEventListener("pointerleave", () => this.mark(undefined));
+    return b;
+  }
+  private drawLists(): void {
+    const { colors, art } = this.host, words = this.filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    this.mains.replaceChildren(...Mains.map((m) => this.row({ main: m.key }, m.label, m.tip, !!colors.main[m.key])));
+    const groups = new Map<string, HTMLElement[]>();
+    for (const g of art.colors) {
+      const label = colorName(g.name), group = groupOf(g.name);
+      if (!words.every((w) => `${label} ${g.name} ${group}`.toLowerCase().includes(w))) continue;
+      groups.set(group, [...(groups.get(group) ?? []), this.row({ name: g.name }, label, `${g.name}${colors.own[g.name] ? ". Set by itself" : ""}`, !!colors.own[g.name])]);
+    }
+    this.list.replaceChildren(...GroupOrder.filter((g) => groups.has(g)).flatMap((g) => [el("h3", "", g), ...groups.get(g)!]), ...(art.colors.length && !groups.size ? [el("p", "dim", "The filter leaves no color.")] : []));
+    this.recolor();
+  }
+  private recolor(): void {
+    const { colors, art } = this.host, now = paintList(art.colors, colors);
+    for (const b of this.left.querySelectorAll<HTMLElement>("[data-pick]")) {
+      const id = b.dataset.pick!, p = id.includes(".") ? split(now.get(id) ?? [0, 0, 0]) : mainNow(art.colors, colors, id as MainKey), chip = b.querySelector<HTMLElement>(".themechip")!;
+      chip.style.background = p ? hexOf(p.color) : "none";
+      chip.style.boxShadow = p && p.glow > 1.02 ? `0 0 ${Math.round(3 + (p.glow - 1) * 12)}px ${hexOf(p.color)}` : "none";
+    }
+  }
+
+  // ---- the picked color ----
+
+  private drawSide(): void {
+    const { colors, art } = this.host;
+    if (!art.colors.length) return this.side.replaceChildren();
+    const { name } = this.picked, lead = name ? leaderOf(name) : this.picked.main, out: HTMLElement[] = [];
+    if (name) {
+      const own = colors.own[name], value = split(paintList(art.colors, colors).get(name) ?? [0, 0, 0]);
+      const put = (p: Paint) => (c: ThemeColors): ThemeColors => ({ ...c, own: { ...c.own, [name]: p } });
+      out.push(el("h2", "", colorName(name)), ...this.paintBoxes(`own:${name}`, value, put));
+      out.push(el("p", "dim", own ? "Set by itself." : lead ? `It follows ${Mains.find((m) => m.key === lead)!.label}. Changed here, it no longer does.` : "The game's own. No main color moves it, since it means something in play."));
+      if (own) {
+        const tools = el("div", "themetools");
+        tools.append(
+          button("Reset", lead ? "Let it follow its main color again" : "Back to the game's own color", () =>
+            this.host.change("reset", (c) => ({ ...c, own: Object.fromEntries(Object.entries(c.own).filter(([k]) => k !== name)) }), true),
+          ),
+        );
+        out.push(tools);
+      }
+    }
+    if (lead) {
+      const m = Mains.find((x) => x.key === lead)!, value = mainNow(art.colors, colors, lead);
+      const put = (p: Paint) => (c: ThemeColors): ThemeColors => ({ ...c, main: { ...c.main, [lead]: p } });
+      out.push(el("h2", "", name ? `${m.label}, with all that follow` : m.label), el("p", "dim", m.tip));
+      if (value) out.push(...this.paintBoxes(`main:${lead}`, value, put));
+      const dark = lead === "dark" ? undefined : mainNow(art.colors, colors, "dark");
+      if (value && dark) out.push(el("p", "dim", `Contrast on Dark: ${contrast(value.color, dark.color).toFixed(1)} to 1. Texts want 4.5 or more.`));
+      if (colors.main[lead]) {
+        const tools = el("div", "themetools");
+        tools.append(button("Reset", "Back to the game's own color", () => this.host.change("reset", (c) => ({ ...c, main: Object.fromEntries(Object.entries(c.main).filter(([k]) => k !== lead)) }), true)));
+        out.push(tools);
+      }
+    }
+    // The box that was in use stays in use: an arrow key on a slider ends each step with a new drawing.
+    const boxes = () => [...this.side.querySelectorAll<HTMLElement>("input")], at = boxes().indexOf(document.activeElement as HTMLElement);
+    this.side.replaceChildren(...out);
+    if (at >= 0) boxes()[at]?.focus();
+  }
+  private paintBoxes(id: string, value: Paint, put: (p: Paint) => (c: ThemeColors) => ThemeColors): HTMLElement[] {
+    const line = el("div", "themepaint"), pick = el("input"), text = el("input");
+    let now = value;
+    const set = (p: Paint, all = false) => {
+      now = p;
+      pick.value = hexOf(p.color);
+      if (document.activeElement !== text) text.value = pick.value;
+      this.host.change(all ? "color" : `slide:${id}`, put(p), all);
+    };
+    pick.type = "color";
+    pick.value = text.value = hexOf(value.color);
+    pick.setAttribute("aria-label", "Color");
+    pick.addEventListener("input", () => set({ ...now, color: rgbOf(pick.value) }));
+    pick.addEventListener("change", () => {
+      this.host.settled();
+      this.drawLists();
+      this.drawSide();
+    });
+    text.type = "text";
+    text.spellcheck = false;
+    text.title = "Red, green and blue as #rrggbb";
+    text.setAttribute("aria-label", "Color as #rrggbb");
+    text.addEventListener("change", () => {
+      const h = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(text.value.trim())?.[1];
+      if (h) set({ ...now, color: rgbOf(`#${h.length === 3 ? [...h].map((c) => c + c).join("") : h}`) }, true);
+      else text.value = hexOf(now.color);
+    });
+    line.append(pick, text);
+    // What lies behind texts must not shine.
+    if (id === "main:dark") return [line];
+    const glow = slider("Glow", "How much brighter than the screen's white it gets, as neon does. 100% is no glow", value.glow, [1, MaxGlow], (n) => set({ ...now, glow: n }), () => {
+      this.host.settled();
+      this.drawLists();
+      this.drawSide();
+    });
+    return [line, glow];
+  }
+
+  /** Takes the colors out of a picture the host sent. */
+  palette(pixels: { width: number; height: number; data: Uint8ClampedArray | Uint8Array }): void {
+    this.host.change("picture", () => colorsOfPicture(pixels), true);
+  }
+}

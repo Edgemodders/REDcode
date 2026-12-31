@@ -1,8 +1,20 @@
-// What the Theme Editor's tab and its page tell each other. No imports but types: the page's bundle takes this too.
+// What the Theme Editor's tab and its page tell each other. No imports of Node: the page's bundle takes this too.
+import type { AdFile } from "./adTypes";
 import type { Backdrop, BackdropPicture } from "./backdrop";
+import type { GameColor, ThemeColors } from "./themeColors";
+
+/** The game's own list of colors, which nearly all of its interface takes them from. */
+export const ColorList = "base\\gameplay\\gui\\common\\main_colors.inkstyle";
+
+/** The screens of the preview, by their id in `items`; a piece names the color of the list it takes. */
+export type ThemeArt = AdFile & { colors: GameColor[] };
 
 export type ToPage =
-  | { type: "setup"; project: string; backdrop: Backdrop; applied: boolean; made: boolean }
+  | { type: "setup"; project: string; backdrop: Backdrop; colors: ThemeColors; applied: boolean; made: boolean }
+  /** The game's colors and screens; no `data` when they could not be read. */
+  | { type: "art"; data?: ThemeArt; textures: string[]; fonts: { key: string; url: string }[] }
+  /** A picture to take colors from, small, as a PNG in the URL. */
+  | { type: "palette"; url: string; name: string }
   /** The game's own background, small, as a PNG in the URL. */
   | { type: "game"; url: string }
   /** The modder's picture, small, by its file's name in the project. */
@@ -14,7 +26,8 @@ export type ToPage =
 
 export type FromPage =
   | { type: "ready" }
-  | { type: "backdrop"; backdrop: Backdrop }
+  | { type: "theme"; backdrop: Backdrop; colors: ThemeColors }
+  | { type: "colorsFromPicture" }
   | { type: "choosePicture" }
   | { type: "wantPicture"; file: string }
   | { type: "apply" }

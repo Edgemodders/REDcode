@@ -109,7 +109,7 @@ The theme is one file in the project, so the editor opens again as it was left, 
 | TH2 | The colors, with a preview of the Escape menu and the HUD | A whole new set shows in the game's menus and HUD |
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
 | TH3b | The fonts and text sizes, with the preview | A chosen font is in the game's menus and HUD, and Russian and Japanese still read |
-| TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode | A changed color shows without a restart |
+| TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode. The way is known: a theme of our own in the list, switched on by a script, changes an open menu at once (TH-4, 2026-12-31) | A changed color shows without a restart |
 
 ## TH1 as built
 
@@ -131,6 +131,24 @@ Built on 2026-12-31. **REDcode: Open Theme Editor** opens a tab with the menu ba
 
 Found on the way: the import of a picture multiplies see-through colors by their opacity in linear light, where the game's own files have it done in display values. The perk screen's sheet is prepared for that, and comes back within 0.03 of 255.
 
+## TH2 as built
+
+Built on 2026-12-31. The editor has two parts, **Colors** and **Background**, with one Undo over both.
+
+| Part | How it is |
+|---|---|
+| Main colors | Six. Most of the game's list follows them: 70 of its 103 colors. One follows by its distance in OKLab: as much darker, paler and turned in hue as the game has it from its own main color. A color with nothing changed keeps the game's exact numbers |
+| All colors | By group, with a **Filter**. Damage, enemies, hacking and the map's travel colors are groups of their own and stay the game's. One set by itself has a dot and a **Reset** |
+| Glow | 100 to 200%, beside each color. A color that glows more than its main color keeps doing so |
+| Start from | The game's own, six sets of ours with the names of the ready backgrounds, and **From a Picture...**: its strongest hues, made light enough to read, and its dark. The picture does not go into the project |
+| Hard to read | A line under the preview says so: a main color too close to Dark, or Main and Highlight too much alike |
+| Preview | The Escape menu and the HUD, drawn from the modder's own game (`src/themeRead.ts`, about 10 s the first time). What scripts fill in while the game runs is ours: the menu's lines, a map, a quest, 24 rounds |
+| Picking | A click picks the color of the smallest piece there. Pieces that take a color get an outline while the mouse is on its row |
+| In the game's files | One: a changed copy of `main_colors.inkstyle`. A life path's own version of a color stays, unless it is the same as the usual one |
+| Apply | A moment for the colors. The background is painted again only when it changed |
+
+**What stays as it is**, on the preview too: pictures that are red themselves, such as the band behind the Escape menu, and the few colors that stand in other files, such as the experience bar's. They are TH3's.
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -142,7 +160,7 @@ Found on the way: the import of a picture multiplies see-through colors by their
 
 ## Not checked
 
-- Whether a theme of our own in the list can be laid over everything in the running game, as the game does it for Johnny (TH-4). It would be the way to **Try in Game**.
+- How the HUD's preview compares with a picture of the game's HUD.
 - How a theme goes with another mod that changes the same list.
 - Fonts in the HUD. In the menus both ways work: a family pointed to our font by a script, and a replaced font file. A wide font makes long headings run onto their icons.
 - Whether a font changes in the running game, or only after a restart.

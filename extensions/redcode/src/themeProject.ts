@@ -1,12 +1,16 @@
 // The Theme Editor's part in a project (docs/design/theme-editor.md): the theme in source/theme.json, the modder's own
-// picture in source/raw/theme, and Apply, which writes the game's background under source/archive. No VS Code imports.
+// picture in source/raw/theme, and Apply, which writes the game's background and its list of colors under source/archive.
+// No VS Code imports.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanBackdrop, gameBackdrop, type Backdrop, type BackdropPicture } from "./backdrop";
-import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
+import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { imageSize } from "./newFile";
+import { cleanColors, hasColors, noColors, paintList, type ThemeColors } from "./themeColors";
 import type { PaintJob, PaintOut } from "./themePaint";
+import { gameColors } from "./themeRead";
+import { ColorList } from "./themeTypes";
 import type { TextureSetup } from "./types";
 
 const Gui = "base\\gameplay\\gui\\fullscreen\\";
@@ -25,8 +29,12 @@ const PerkSetup: TextureSetup = { ...MenuSetup, compression: "TCM_DXTAlpha" };
 export interface ThemeSetup {
   version: 1;
   backdrop: Backdrop;
+  /** None: the game's own. */
+  colors?: ThemeColors;
   /** What Apply wrote last. */
   made: MadeFile[];
+  /** The background those files were painted from: it is not painted again while it stays. */
+  painted?: string;
   /** The theme Apply wrote last, as `themeKey` has it. */
   applied?: string;
 }
@@ -35,7 +43,10 @@ export interface ThemeSetup {
 export type PictureFolder = "theme" | "ads" | "startup";
 export const themeFile = (projectDir: string): string => path.join(projectDir, "source", "theme.json");
 export const pictureFile = (projectDir: string, file: string, folder: PictureFolder = "theme"): string => path.join(projectDir, "source", "raw", folder, file);
-export const themeKey = (backdrop: Backdrop): string => hashOf(Buffer.from(JSON.stringify(backdrop)));
+const keyOf = (v: unknown): string => hashOf(Buffer.from(JSON.stringify(v)));
+/** The same for a theme without colors as before there were any. */
+export const themeKey = ({ backdrop, colors }: Pick<ThemeSetup, "backdrop" | "colors">): string => keyOf(colors && hasColors(colors) ? { backdrop, colors: cleanColors(colors) } : backdrop);
+export const colorsOf = (setup: Pick<ThemeSetup, "colors">): ThemeColors => setup.colors ?? noColors();
 export const emptyTheme = (): ThemeSetup => ({ version: 1, backdrop: gameBackdrop(), made: [] });
 
 export function readTheme(projectDir: string): ThemeSetup {
@@ -47,7 +58,13 @@ export function readTheme(projectDir: string): ThemeSetup {
   }
   const j = JSON.parse(text) as Partial<ThemeSetup>;
   if (j?.version !== 1) throw new Error("source/theme.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  return { version: 1, backdrop: cleanBackdrop(j.backdrop), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  const colors = cleanColors(j.colors);
+  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+}
+/** The setup with other settings of the modder's, and all that Apply knows. */
+export function withTheme(setup: ThemeSetup, backdrop: Backdrop, colors: ThemeColors): ThemeSetup {
+  const { colors: _, ...rest } = setup;
+  return { ...rest, backdrop, ...(hasColors(colors) ? { colors } : {}) };
 }
 export const writeTheme = (projectDir: string, setup: ThemeSetup): void => writeJson(themeFile(projectDir), setup);
 
@@ -75,6 +92,7 @@ export async function addPicture(projectDir: string, source: string, folder: Pic
 
 export interface ThemeBridge {
   toJson(gamePath: string): Promise<{ json: string | null }>;
+  fromJson(outFile: string, source: { json: string }): Promise<unknown>;
   toPng(gamePath: string, outFile: string): Promise<unknown>;
   imageToPng(file: string, outFile: string): Promise<unknown>;
   importFile(file: string, rawDir: string, archiveDir: string, keep: boolean, template: string | undefined, texture: TextureSetup): Promise<unknown>;
@@ -105,12 +123,16 @@ export async function gamePng(t: ThemeTools, gamePath: string): Promise<string> 
 export async function picturePng(t: ThemeTools, projectDir: string, file: string, folder: PictureFolder = "theme"): Promise<string> {
   const from = pictureFile(projectDir, file, folder);
   if (!fs.existsSync(from)) throw new Error(`The picture ${file} is not in the project's source/raw/${folder} any more. Choose it again.`);
-  if (file.endsWith(".png")) return from;
+  return asPng(t, from);
+}
+/** A picture on this PC as a PNG: itself, or a copy in the cache. */
+export async function asPng(t: ThemeTools, from: string): Promise<string> {
+  if (/\.png$/i.test(from)) return from;
   const to = path.join(t.cache, "pictures", `${hashOf(await fs.promises.readFile(from)).slice(0, 24)}.png`);
   if (!fs.existsSync(to)) {
     await fs.promises.mkdir(path.dirname(to), { recursive: true });
     await t.bridge.imageToPng(from, to);
-    if (!fs.existsSync(to)) throw new Error(`${file} cannot be read as a picture.`);
+    if (!fs.existsSync(to)) throw new Error(`${path.basename(from)} cannot be read as a picture.`);
   }
   return to;
 }
@@ -144,13 +166,56 @@ export const pngSize = (file: string): { width: number; height: number } => {
   return imageSize(head, "png")!;
 };
 
+const isColors = (m: Pick<MadeFile, "path">): boolean => m.path === ColorList;
 export const foreignTheme = (projectDir: string, setup: ThemeSetup): string[] =>
-  foreignFiles(projectDir, setup.backdrop.kind === "game" ? [] : [...MenuPictures.map((m) => m.path), ...["", "_1080p", "_720p"].map((s) => PerkAtlas.replace(".inkatlas", `${s}.xbm`))], setup.made);
+  foreignFiles(
+    projectDir,
+    [...(setup.backdrop.kind === "game" ? [] : [...MenuPictures.map((m) => m.path), ...["", "_1080p", "_720p"].map((s) => PerkAtlas.replace(".inkatlas", `${s}.xbm`))]), ...(hasColors(colorsOf(setup)) ? [ColorList] : [])],
+    setup.made,
+  );
+
+/** The game's list with the theme's colors in it. All else in it stays as the game has it. */
+export function paintedList(json: string, colors: ThemeColors): string {
+  type Value = { Red: number; Green: number; Blue: number };
+  type Style = { state?: { $value?: string }; properties?: { propertyPath?: { $value?: string }; value?: { Value?: Value } }[] };
+  const file = JSON.parse(json) as { Data: { RootChunk: Record<string, unknown> } }, root = file.Data.RootChunk, game = gameColors(root), was = new Map(game.map((g) => [g.name, g.value])), now = paintList(game, colors);
+  if (!game.length) throw new Error("The game's list of colors has another make than REDcode knows.");
+  for (const s of root.styles as Style[]) {
+    for (const p of s.properties ?? []) {
+      const name = p.propertyPath?.$value ?? "", v = p.value?.Value, old = was.get(name), to = now.get(name);
+      if (!v || typeof v !== "object" || !("Red" in v) || !old || !to || old.every((n, i) => n === to[i])) continue;
+      // A life path's or a story moment's own version of a color stays, unless it is the same one.
+      if (s.state?.$value !== "Default" && (v.Red !== old[0] || v.Green !== old[1] || v.Blue !== old[2])) continue;
+      [v.Red, v.Green, v.Blue] = to;
+    }
+  }
+  return JSON.stringify(file);
+}
 
 /** Writes the game's files for the theme. The caller has asked about `foreignTheme` first. */
 export async function applyTheme(t: ThemeTools, projectDir: string, setup: ThemeSetup): Promise<ThemeSetup> {
-  const { backdrop } = setup, applied = themeKey(backdrop);
-  if (backdrop.kind === "game") return { ...takeOutTheme(projectDir, setup), applied };
+  const colors = colorsOf(setup), painted = keyOf(setup.backdrop), pictures = setup.made.filter((m) => !isColors(m)), made: MadeFile[] = [];
+  if (setup.backdrop.kind !== "game") {
+    const whole = setup.painted === painted && pictures.length > MenuPictures.length && !foreignFiles(projectDir, [], pictures).length && pictures.every((m) => fs.existsSync(archiveFile(projectDir, m.path)));
+    made.push(...(whole ? pictures : await paintBackground(t, projectDir, setup.backdrop)));
+  }
+  if (hasColors(colors)) {
+    const { json } = await t.bridge.toJson(ColorList);
+    if (!json) throw new Error(`REDbridge gave nothing for ${ColorList}.`);
+    const list = paintedList(json, colors);
+    made.push(
+      await makeFile(projectDir, ColorList, async (file) => {
+        await t.bridge.fromJson(file, { json: list });
+        if (!fs.existsSync(file)) throw new Error(`REDbridge wrote nothing at ${ColorList}.`);
+      }),
+    );
+  }
+  removeMade(projectDir, leftOver(setup.made, made));
+  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }) }, setup.backdrop, colors), applied: themeKey(setup) };
+}
+
+/** Paints the background at the game's sizes and imports it. */
+async function paintBackground(t: ThemeTools, projectDir: string, backdrop: Backdrop): Promise<MadeFile[]> {
   const picture = backdrop.kind === "picture" && backdrop.picture ? await picturePng(t, projectDir, backdrop.picture.file) : undefined;
   await fs.promises.mkdir(t.cache, { recursive: true });
   const raw = await fs.promises.mkdtemp(path.join(t.cache, "making-"));
@@ -171,8 +236,7 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
           if (!fs.existsSync(file)) throw new Error(`WolvenKit's import wrote no texture at ${o.path}. Its reason is in the REDcode log.`);
         }),
       );
-    removeMade(projectDir, leftOver(setup.made, made));
-    return { version: 1, backdrop, made, applied };
+    return made;
   } finally {
     // Our own folder, made above.
     await fs.promises.rm(raw, { recursive: true, force: true });
@@ -182,5 +246,5 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
 /** Takes Apply's files out again. The theme and the modder's picture stay. */
 export function takeOutTheme(projectDir: string, setup: ThemeSetup): ThemeSetup {
   removeMade(projectDir, setup.made);
-  return { version: 1, backdrop: setup.backdrop, made: [] };
+  return withTheme({ version: 1, backdrop: setup.backdrop, made: [] }, setup.backdrop, colorsOf(setup));
 }

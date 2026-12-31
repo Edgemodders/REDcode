@@ -9,6 +9,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { Atlases, chunk, GameFont, gameJson, pictureFile, Pictures, readFonts, str, type InkCall } from "./inkArt";
 import { InkHandles, inkDrawables, plain, type InkDrawable } from "./inkLayout";
+import { readRawStyle, styleValue } from "./inkStyle";
 import { partKey, type CellPiece, type PerkArt, type PerkData, type PerkPart, type PerkScreen, type PerkStyle, type PerkTree, type PerkTreePerk, type PerkTrees, type Rgba } from "./perkTypes";
 
 export { pictureFile };
@@ -22,36 +23,10 @@ const ArtVersion = 4;
 
 /** The styles of a file and of the ones it imports, the values looked up. */
 async function readStyle(call: PerkCall, file: string): Promise<PerkStyle> {
-  const raw: Record<string, Record<string, unknown>> = {};
-  const seen = new Set<string>();
-  const add = async (f: string) => {
-    if (seen.has(f) || !f || /^\d+$/.test(f)) return;
-    seen.add(f);
-    const root = chunk(await gameJson(call, f));
-    for (const s of (root.styles as Json[] | undefined) ?? []) {
-      for (const p of (s.properties as Json[] | undefined) ?? []) {
-        const states = (raw[str(p.propertyPath)] ??= {});
-        // The file asked for comes first, so it wins over what it imports.
-        const state = str(s.state);
-        if (!(state in states)) states[state] = (p.value as Json | undefined)?.Value;
-      }
-    }
-    for (const i of (root.styleImports as Json[] | undefined) ?? []) await add(str(i.DepotPath));
-  };
-  await add(file);
-  const value = (v: unknown, depth = 0): Rgba | number | string | undefined => {
-    if (typeof v === "number" || typeof v === "string") return v;
-    if (!v || typeof v !== "object") return undefined;
-    const j = v as Json;
-    if ("referencedPath" in j) return depth > 8 ? undefined : value(raw[str(j.referencedPath)]?.Default, depth + 1);
-    if ("Red" in j) return [Number(j.Red), Number(j.Green), Number(j.Blue), Number(j.Alpha ?? 1)];
-    const p = plain(j);
-    return typeof p === "string" || typeof p === "number" ? p : undefined;
-  };
-  const out: PerkStyle = {};
+  const raw = await readRawStyle(call, file), out: PerkStyle = {};
   for (const [name, states] of Object.entries(raw)) {
     for (const [state, v] of Object.entries(states)) {
-      const got = value(v);
+      const got = styleValue(raw, v);
       if (got !== undefined) (out[name] ??= {})[state] = got;
     }
   }
