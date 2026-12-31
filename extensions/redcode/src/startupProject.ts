@@ -180,7 +180,16 @@ function removeMade(projectDir: string, made: StartupSetup["made"]): void {
   const root = path.join(projectDir, "source", "archive");
   for (const m of made) {
     const file = archiveFile(projectDir, m.path);
-    if (isInside(file, root) && file !== root && now(projectDir, m.path) === m.hash) fs.unlinkSync(file);
+    if (!isInside(file, root) || file === root || now(projectDir, m.path) !== m.hash) continue;
+    fs.unlinkSync(file);
+    // The folders that are empty now go too: rmdir takes no folder with something in it.
+    for (let dir = path.dirname(file); dir !== root && isInside(dir, root); dir = path.dirname(dir)) {
+      try {
+        fs.rmdirSync(dir);
+      } catch {
+        break;
+      }
+    }
   }
 }
 

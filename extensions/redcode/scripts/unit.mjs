@@ -4679,6 +4679,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     setup = await sp.applyStartup(bridge, dir, "My Mod", { ...setup, rows: setup.rows.map((r) => (r.kind === "video" ? { ...r, off: true } : r)) });
     assert.deepEqual(setup.made.map((m) => m.path), [sp.StartAnim]);
     assert.ok(!fs.existsSync(at("archive", ...sp.StartWidget.split("\\"))) && !fs.existsSync(at("archive", "my_mod", "startup", "our_team.bk2")));
+    assert.ok(!fs.existsSync(at("archive", "my_mod")) && fs.existsSync(at("archive", "base")), "its empty folders go with it, and no other");
     assert.ok(fs.existsSync(at("raw", "startup", "our_team.bk2")), "the modder's video stays in raw");
     // A file somebody changed since is named, and Back leaves it.
     fs.appendFileSync(at("archive", ...sp.StartAnim.split("\\")), " ");
@@ -4688,6 +4689,27 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     // All played and nothing added is the game's own start: no files.
     const plain = await sp.applyStartup(bridge, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
     assert.deepEqual(plain.made, []);
+  });
+
+  await check("a game file opens on REDbridge once for all who ask, and closes when its tab went first", async () => {
+    const { OneOpening } = require("../dist/oneOpening.js");
+    const open = new Set();
+    let n = 0;
+    const bridge = { closeDocument: async (doc) => void open.delete(doc) };
+    const asks = () => new Promise((r) => setTimeout(() => (open.add(`d${++n}`), r({ doc: `d${n}` })), 20));
+    const one = new OneOpening(), taken = [];
+    const ready = async (i) => (await new Promise((r) => setTimeout(r, 5)), void taken.push(i.doc));
+    const both = await Promise.all([one.run(bridge, asks, ready), one.under(bridge), one.run(bridge, asks, ready)]);
+    assert.deepEqual([both.map((i) => i.doc), taken, [...open]], [["d1", "d1", "d1"], ["d1"], ["d1"]]);
+    assert.equal(one.under(bridge), undefined);
+    await assert.rejects(one.run(bridge, async () => { throw new Error("no"); }, ready), /no/);
+    assert.equal((await one.run(bridge, asks, ready)).doc, "d2", "a failed opening does not stand in the way");
+    const late = one.run(bridge, asks, ready);
+    one.close();
+    await assert.rejects(late, /closed/);
+    assert.deepEqual([...open], ["d1", "d2"], "the one that came too late is closed again");
+    await assert.rejects(one.run(bridge, asks, ready), /closed/);
+    assert.equal(n, 3, "and nothing opens after the tab is gone");
   });
 
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {

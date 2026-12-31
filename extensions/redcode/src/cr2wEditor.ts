@@ -14,6 +14,7 @@ import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { gameUri, gamePathOfUri } from "./gameFs";
 import { gameFieldOfView } from "./gameDisplay";
+import { OneOpening } from "./oneOpening";
 import { meshGlbFor, meshPayload } from "./meshExport";
 import { animsClip, animsGlbFor, animsList, animsSkeleton, baseBodyFor, baseBodyGlb, bodyPayload, entityBodyGlb, readAnimsGlb, type AnimsGlb, type BodyGlb } from "./animsGlb";
 import { deformGraphFor, type DeformGraphData } from "./deformGraphData";
@@ -144,6 +145,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
   /** The forward operations since the last save. Replayed from a backup or after the bridge restarts. */
   log: PatchOp[] = [];
   private openedOn: BridgeClient | undefined;
+  private readonly opening = new OneOpening<BridgeClient, DocumentInfo>();
   /** The file's size and time when this document last read or wrote it, to tell another program's change (#59). */
   private diskStamp: string | undefined;
   /** Raised when the file is read again after another program changed it, or it was rebuilt (a clip's Apply): an undo from before no longer fits it. */
@@ -181,18 +183,26 @@ export class Cr2wDocument implements vscode.CustomDocument {
 
   /** Opens the file on this bridge if it is not open there yet, replaying the log after a restart. */
   async ensureOpen(bridge: BridgeClient): Promise<DocumentInfo> {
+    // The page and its tab may both ask at the start: they share one opening, its replay included.
+    const under = this.opening.under(bridge);
+    if (under) return under;
     if (this.info && this.openedOn === bridge) {
       return this.info;
     }
     const stamp = this.stampNow();
-    this.info = await bridge.openDocument(this.gamePath ? { path: this.gamePath } : { file: this.uri.fsPath });
-    this.openedOn = bridge;
-    this.diskStamp = stamp;
-    if (this.log.length > 0) {
-      await bridge.patch(this.info.doc, this.log);
-      this.logChannel.appendLine(`cr2w editor: replayed ${this.log.length} operation(s) on ${path.basename(this.uri.fsPath)}`);
-    }
-    return this.info;
+    return this.opening.run(
+      bridge,
+      () => bridge.openDocument(this.gamePath ? { path: this.gamePath } : { file: this.uri.fsPath }),
+      async (info) => {
+        this.info = info;
+        this.openedOn = bridge;
+        this.diskStamp = stamp;
+        if (this.log.length > 0) {
+          await bridge.patch(info.doc, this.log);
+          this.logChannel.appendLine(`cr2w editor: replayed ${this.log.length} operation(s) on ${path.basename(this.uri.fsPath)}`);
+        }
+      },
+    );
   }
 
   private stampNow(): string | undefined {
@@ -215,7 +225,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
       if (!this.info || this.openedOn !== bridge || this.log.length > 0) return false;
       const stamp = this.stampNow();
       if (!stamp || stamp === this.diskStamp) return false;
-      const next = await bridge.openDocument({ file: this.uri.fsPath });
+      const next = await this.opening.kept(bridge, await bridge.openDocument({ file: this.uri.fsPath }));
       const old = this.info.doc;
       this.info = next;
       this.diskStamp = stamp;
@@ -337,6 +347,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
   }
 
   dispose(): void {
+    this.opening.close();
     if (this.info && this.openedOn?.running) {
       void this.openedOn.closeDocument(this.info.doc).catch(() => undefined);
     }

@@ -4991,6 +4991,7 @@ Before: a REDcode built from main in VS Code, a REDcode project open that has no
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: the list, Apply, Back, and a list from somebody else. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-1 to SE-6 as expected, and the files read back right. Not run in VS Code |
+| 2026-12-31, by EDGEweb's run | **SE-1 to SE-9 passed** in EDGEkit with REDbridge 0.25.0 (d6e7c6f), on a scratch project. Three small things, fixed the same day: **Take Out** listed the changed file that stays, the message said "stay" for one file, and an empty `startup` folder was left in `source/archive`. The fixes are covered by the unit checks, not run in an editor |
 
 ## Stop REDbridge
 
@@ -5007,3 +5008,4 @@ Before: a REDcode built from main in two VS Code windows, each with a REDcode pr
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: the client's rules, the request and its answers, the message. Against a real REDbridge 0.25.0: kept while a file was open in it, then ended (1.2 GB) and its process gone, and the next search woke it in 4.6 s. SB-1 to SB-3 in VS Code not run |
+| 2026-12-31, by EDGEweb's run | **SB-1 to SB-3 passed** in EDGEkit with REDbridge 0.25.0 (2abdfe4): "2 REDbridges stopped, 2.6 GB freed", awake again in 5.2 to 5.4 s, kept while a mesh was open and freed once its tab was closed. Seen once: a window that started with a `.streamingsector` tab from last time still said "game files open" after every tab was closed. The file could be opened twice at the start, or open after its tab had gone; fixed the same day, covered by a unit check, not run in an editor |

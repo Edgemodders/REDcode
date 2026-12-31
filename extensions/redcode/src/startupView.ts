@@ -179,11 +179,12 @@ ${buttonLinks(webview, nonce)}
   private async back(project: ProjectInfo): Promise<void> {
     const setup = readSetup(project.dir);
     if (!setup.made.length) return this.send();
-    const pick = await vscode.window.showWarningMessage("Take the changed start out of the project?", { modal: true, detail: `The list and your videos stay, so Apply puts it back.\n\n${setup.made.map((m) => m.path).join("\n")}` }, "Take Out");
+    const changed = foreign(project.dir, setup), out = setup.made.map((m) => m.path).filter((p) => !changed.includes(p));
+    const stays = changed.length ? `\n\nChanged since Apply, so ${changed.length === 1 ? "it stays" : "they stay"}:\n${changed.join("\n")}` : "";
+    const pick = await vscode.window.showWarningMessage("Take the changed start out of the project?", { modal: true, detail: `The list and your videos stay, so Apply puts it back.${out.length ? `\n\nTaken out:\n${out.join("\n")}` : ""}${stays}` }, "Take Out");
     if (pick !== "Take Out") return;
-    const changed = foreign(project.dir, setup);
     writeSetup(project.dir, await backToGame(project.dir, setup));
-    if (changed.length) void vscode.window.showInformationMessage(`Startup Editor: ${changed.length === 1 ? "one file was" : `${changed.length} files were`} changed since Apply and stay in the project: ${changed.join(", ")}`);
+    if (changed.length) void vscode.window.showInformationMessage(`Startup Editor: ${changed.length === 1 ? "one file was changed since Apply and stays" : `${changed.length} files were changed since Apply and stay`} in the project: ${changed.join(", ")}`);
     this.send();
   }
 }

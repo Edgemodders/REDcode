@@ -132,6 +132,7 @@ const lipsyncHead = { ...meshViewer, entryPoints: ["webview/lipsyncHead.ts"], ou
 const perkPage = { ...meshViewer, entryPoints: ["webview/perkTrees.ts"], outfile: "media/perks/perks.js" };
 // The Startup Editor's page (docs/design/startup-editor.md); its style is media/startup/startup.css.
 const startupPage = { ...meshViewer, entryPoints: ["webview/startup.ts"], outfile: "media/startup/startup.js" };
+const oneOpening = { ...client, entryPoints: ["src/oneOpening.ts"], outfile: "dist/oneOpening.js" };
 // Its part in a project, for scripts/unit.mjs.
 const startupProject = { ...client, entryPoints: ["src/startupProject.ts"], outfile: "dist/startupProject.js" };
 
@@ -140,7 +141,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, inkLayout, inkWrite, ads, startup, bink, bridgeRest, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage, startupPage, startupProject];
+const builds = [extension, client, inkLayout, inkWrite, ads, startup, bink, bridgeRest, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage, startupPage, startupProject, oneOpening];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));
