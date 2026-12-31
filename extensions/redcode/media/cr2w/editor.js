@@ -616,6 +616,7 @@
         scripts: (entries, ids) => request("sectorScripts", { entries, ids }),
         // Sector layers L3: the picked panel's Links, a layer's thing in its own tab, a file a thing uses.
         links: (sector, entry) => request("sectorLinks", { sector, entry }),
+        showAd: (sector, entry) => request("sectorShowAd", { sector, entry }),
         openAt: (sector, entry, copy) => request("sectorOpenAt", { sector, entry, copy }),
         openFile: (path) => request("sectorFile", { path }),
         // Every sector of the game that places the thing's mesh (docs/design/sector-overlaps.md, W3).

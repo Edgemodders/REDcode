@@ -5116,6 +5116,25 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 |---|---|
 | 2026-12-31, by script | Unit checks: a video's files, its size, made once, made again when it changed, and gone with its layer. The page in Chrome over the real REDbridge 0.25.0: AV-1, AV-2 and AV-8; the video playing over and over in one shape, at most 0.17 s off; standing in all nine shapes; a wipe and a glitch on it. Not tried: playing in all shapes at once (AV-4), dragging a corner (AV-5), Take Out (AV-9). AV-6 with the real RAD Video Tools not run: the game was running. Not run in VS Code, nothing run in the game |
 
+## Ad Editor: one screen of the city (AD5)
+
+`docs/design/ad-editor.md`, AD5 as built. AP-1 to AP-6 need no game; AP-7 needs it running with REDnode and a save loaded, and AP-8 needs the world index too (**REDcode: Build World Index**). You need the game folder set, REDbridge 0.25.0 running, and a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), with no copy of the sector named below in it. AD-5 above shows in the game what Apply writes.
+
+| Step | Do | Should see |
+|---|---|---|
+| AP-1 | Press F1, run **REDcode: Search Game Files...**, type `exterior_-22_20_0_0.streamingsector` and open the file | The sector's tab, on **3D** |
+| AP-2 | Type `poor_digital_billboard_g` into the filter of the list at the right and click its first row | It is selected. The picked panel's **Links** row has **Show My Ad**; its tooltip says the screen takes its ads from the list Little China |
+| AP-3 | Clear the filter and click a building in the view | No **Show My Ad** |
+| AP-4 | Select the billboard of AP-2 again, click **Show My Ad**, pick **New Ad** (or, with no ad in the project, go straight on), type `Only Here` and press Enter | The Ad Editor opens on **Only Here**, in the shape 16:9. At the right, further down, under **On This Screen**: "These screens show only this ad:" and one row, 16:9 with its place. No district is ticked under **In the City** |
+| AP-5 | Under the picture click **Text**, then click **Apply** at the top right | **In the project**. `source/archive/<mod>/ads` has `only_here.streamingsector` and `only_here.streamingblock`; `source/resources/archive/pc/mod` has `<mod>_ad_only_here.archive.xl`, which names `exterior_-22_20_0_0.streamingsector` and one `worldAdvertisementNode`. The last line at the right says players need TweakXL and ArchiveXL |
+| AP-6 | In the row click **Show**. Go back to the Ad Editor, click **Remove**, press Ctrl+Z, then Ctrl+Y, then click **Take Out** | The sector's tab comes forward with the billboard selected. The row goes, comes back and goes. After **Take Out** the three files of AP-5 are gone |
+| AP-7 | Click **New Ad** beside **Yours**, type `Near Me` and press Enter. In the game stand near any billboard. In the Ad Editor click **Pick a Screen** at the right, under **On This Screen** | A notification, then a list "Pick a Screen", nearest first, each with its shape, how far it is from V and what it shows. Tick two and press Enter: two rows |
+| AP-8 | With the game closed, click **Pick a Screen** again | After some seconds: "The game did not say where V is", with **Run Game** and **Search Game Files**, and how to do it from a sector |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit check with a stand-in for REDbridge: which entries are screens and what each shows, the copy with this ad named on it, a template of the mod's own where only the template names the ad, a screen found again by its place, Take Out. The page in Chrome over the real REDbridge 0.25.0 and the real world index: 107 screens found around the billboard in 16 seconds, three of them picked, Remove, Undo and Redo, and Apply's sector, block and ArchiveXL file with the two left. **Show My Ad**, **Show** and the lists are VS Code's own and were not run. Nothing run in the game |
+
 ## Theme Editor, the background (TH1)
 
 `docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.

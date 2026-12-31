@@ -5,20 +5,10 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { AdShapes, type AdShapeId } from "./ads";
+import { adName } from "./adRead";
+import { AdShapes, type AdScreen, type AdShapeId } from "./ads";
 import type { MadePlace } from "./madeFiles";
 
-export interface AdScreen {
-  /** The game's sector and the entry in it. */
-  sector: string;
-  entry: number;
-  kind: string;
-  shape: AdShapeId;
-  /** What stands there: its file's name. */
-  name: string;
-  /** Where, in metres. Also how it is found again when a game update gives it another number. */
-  at: [number, number, number];
-}
 /** What a screen shows in the game: the ad it always shows, or the list it takes one from. */
 export interface AdOn {
   /** The game's name for its shape, "3_3x1"; none when only its template knows. */
@@ -54,9 +44,22 @@ export function adOn(node: Json): AdOn | undefined {
     const { format, ...rest } = adOf(part);
     return { ...rest, ...(format && format !== "0_7x1" ? { format } : {}) };
   }
-  return templateOf(node) && /\\devices\\advertising\\|_advertising_stand_/i.test(templateOf(node)!) ? {} : undefined;
+  return isScreen(node?.$type, templateOf(node)) ? {} : undefined;
 }
+/** Whether an entry can be a screen, by its kind and its file: a device's own ads are found only by reading it. */
+export const isScreen = (kind: string, file: string | undefined): boolean => kind === AdNode || (kind === "worldEntityNode" && /\\devices\\advertising\\|_advertising_stand_/i.test(file ?? ""));
 const templateOf = (node: Json): string | undefined => said(node?.entityTemplate?.DepotPath);
+
+/** What a screen shows, as a sentence. The game's names: "Adverts.LittleChina". */
+export function adSays(now: AdOn): string {
+  if (now.always) return `In the game it always shows ${adName(now.always)}.`;
+  return now.list ? `In the game it takes its ads from the list ${adName(now.list)}.` : "In the game it shows what its template names.";
+}
+/** That, for a node of a sector's text; none when it is no screen. */
+export function adWords(json: unknown, node: number): string | undefined {
+  const n = listOf((json as Json)?.Data?.RootChunk?.nodes)[node], now = adOn(n?.Data ?? n);
+  return now && adSays(now);
+}
 
 export interface ScreensCall {
   <T>(method: string, params?: Record<string, unknown>): Promise<T>;
@@ -81,11 +84,12 @@ export async function readScreens(call: ScreensCall, sector: string, entries?: r
     const file = node.$type === AdNode ? said(node.mesh?.DepotPath) : templateOf(node);
     if ((!now.format || (!now.always && !now.list)) && file && node.$type !== AdNode) {
       if (!templates.has(file)) templates.set(file, adOf(templateParts(parsed(await call("cr2w.toJson", { path: file })))[0]));
-      now = { ...templates.get(file)!, ...now };
+      const { format, ...shows } = templates.get(file)!;
+      now = { ...(format ? { format } : {}), ...(now.always || now.list ? {} : shows), ...now };
     }
     const shape = AdShapes.find((s) => s.id === now.format)?.id;
     if (!shape) continue;
-    out.push({ screen: { sector, entry, kind: node.$type, shape, name: file?.split("\\").pop()!.replace(/\.\w+$/, "") ?? "screen", at: point(d.transform?.position).map((x) => Math.round(x * 100) / 100) as AdScreen["at"] }, now });
+    out.push({ screen: { sector: sector.toLowerCase(), entry, kind: node.$type, shape, name: file?.split("\\").pop()!.replace(/\.\w+$/, "") ?? "screen", at: point(d.transform?.position).map((x) => Math.round(x * 100) / 100) as AdScreen["at"] }, now });
   }
   return out;
 }

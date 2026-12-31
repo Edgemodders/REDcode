@@ -1,8 +1,7 @@
 // An ad as it can be trusted (docs/design/ad-editor.md, AD2): its file may come from somebody else's project, or be changed by
 // hand. Whatever is not as it should be takes its usual value. No imports of Node: the page makes new ads here too.
 
-import { AdFonts, AdGroups, AdShapes, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMoveKind, type AdPlace, type AdShapeId, type AdTiming } from "./ads";
-import type { AdScreen } from "./adScreens";
+import { AdFonts, AdGroups, AdShapes, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMoveKind, type AdPlace, type AdScreen, type AdShapeId, type AdTiming } from "./ads";
 import type { Rgb } from "./inkWrite";
 
 /** Where an ad shows. */
@@ -131,7 +130,7 @@ export function cleanWhere(v: unknown): AdWhere {
 }
 function screen(v: unknown): AdScreen | undefined {
   const s = obj(v), shape = shapeOf(s.shape), at = list(s.at).filter((n): n is number => typeof n === "number" && Number.isFinite(n));
-  if (typeof s.sector !== "string" || !/^[\w\\+-]{1,240}\.streamingsector$/i.test(s.sector) || !Number.isInteger(s.entry) || !shape || at.length !== 3) return undefined;
+  if (typeof s.sector !== "string" || !/^[\w\\+-]{1,240}\.streamingsector$/i.test(s.sector) || !Number.isInteger(s.entry) || (s.entry as number) < 0 || !shape || at.length !== 3) return undefined;
   if (s.kind !== "worldAdvertisementNode" && s.kind !== "worldEntityNode") return undefined;
   return { sector: s.sector.toLowerCase(), entry: s.entry as number, kind: s.kind, shape, name: words(s.name, 120).replace(/[^\w -]/g, "") || "screen", at: at as AdScreen["at"] };
 }

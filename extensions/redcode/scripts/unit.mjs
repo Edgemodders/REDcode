@@ -5169,6 +5169,76 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual([s.made, fs.readdirSync(at("archive")), fs.readdirSync(at("resources", "r6", "tweaks", "my_mod"))], [[], [], [`ad_${id}.yaml`]]);
   });
 
+  await check("ad editor: one screen of the city shows only this ad, and the game's own goes", async () => {
+    const as = require("../dist/adScreens.js"), ap = require("../dist/adProject.js");
+    const id = (v) => ({ $type: "TweakDBID", $storage: "string", $value: v }), at = (x) => ({ $type: "Vector4", X: x, Y: 2, Z: 3, W: 1 }), place = (v) => ({ DepotPath: { $type: "ResourcePath", $storage: "string", $value: v } });
+    const part = (o) => ({ $type: "AdvertisementWidgetComponent", enableOverride: 0, adOverrideTDBID: id("0"), adGroupTDBID: id("0"), format: "Format_0_7x1", ...o });
+    const own = part({ format: "Format_9x16", adGroupTDBID: id("Adverts.Kabuki") }), device = (chunks) => ({ $type: "worldEntityNode", entityTemplate: place("base\\gameplay\\devices\\advertising\\tall.ent"), instanceData: chunks ? { Data: { buffer: { Data: { Chunks: chunks } } } } : null });
+    const nodes = [
+      { $type: "worldMeshNode", mesh: place("a.mesh") },
+      { $type: "worldAdvertisementNode", mesh: place("base\\billboard_g.mesh"), format: "Format_16x9", adGroupTDBID: id("Adverts.LittleChina"), enableOverride: 0, adOverrideTDBID: id("0") },
+      { $type: "worldAdvertisementNode", mesh: place("base\\billboard_h.mesh"), format: "Format_16x9", adGroupTDBID: id("Adverts.LittleChina"), enableOverride: 1, adOverrideTDBID: id("Adverts.Cirrus") },
+      device([part({ adGroupTDBID: id("Adverts.Watson") })]),
+      device(undefined),
+      { $type: "worldAdvertisementNode", mesh: place("base\\odd.mesh"), format: "Format_0_7x1", adGroupTDBID: id("Adverts.Watson") },
+    ];
+    const sector = (list, order) => ({ Data: { RootChunk: { nodes: list.map((n) => ({ Data: n })), nodeData: { Data: order.map((n, i) => ({ nodeIdx: n, transform: { position: at(i * 10) } })) } } } });
+    // Entry 5 is the second place of node 1: an entry is a place, not a node.
+    const game = sector(nodes, [0, 1, 2, 3, 4, 1, 5]), template = { Data: { RootChunk: { components: [{ Data: own }], compiledData: { Data: { Chunks: [own] } } } } };
+    const files = new Map(), calls = [], copy = (v) => JSON.parse(JSON.stringify(v));
+    const request = async (method, p) => {
+      calls.push([method, p]);
+      if (method === "cr2w.toJson") return { json: JSON.stringify(p.path.endsWith(".ent") ? template : game) };
+      if (method === "sector.nodes") return { items: game.Data.RootChunk.nodeData.Data.map((d, index) => ({ index, kind: nodes[d.nodeIdx].$type, hash: `h${index}`, transform: { position: [index * 10, 2, 3], rotation: [0, 0, 0, 1] } })) };
+      if (method === "cr2w.fileToJson") return { json: files.get(p.file) };
+      if (method === "cr2w.fromJson") return void (fs.mkdirSync(path.dirname(p.outFile), { recursive: true }), fs.writeFileSync(p.outFile, p.json));
+      if (method === "sector.build") {
+        const from = p.scene.objects.map((o) => o.from.index), all = game.Data.RootChunk.nodeData.Data, made = sector(from.map((i) => copy(nodes[all[i].nodeIdx])), from.map((_, i) => i));
+        made.Data.RootChunk.nodeData.Data.forEach((d, i) => (d.transform.position = at(from[i] * 10)));
+        files.set("sector", JSON.stringify(made)).set("block", JSON.stringify({ of: "built\\one.streamingsector" }));
+        fs.writeFileSync(path.join(p.project, "one.xl"), "# theirs\nstreaming:\n  blocks: [ built\\one.streamingblock ]\n");
+        return { sector: "sector", block: "block", xl: path.join(p.project, "one.xl"), sectorPath: "built\\one.streamingsector", blockPath: "built\\one.streamingblock", refused: [] };
+      }
+      throw new Error(method);
+    };
+    const S = "base\\worlds\\Exterior_1.streamingsector", found = await as.readScreens(request, S);
+    assert.deepEqual(found.map((f) => [f.screen.entry, f.screen.shape, f.screen.name, f.now.always ?? f.now.list, f.screen.at[0]]), [[1, "16x9", "billboard_g", "Adverts.LittleChina", 10], [2, "16x9", "billboard_h", "Adverts.Cirrus", 20], [3, "9x16", "tall", "Adverts.Watson", 30], [4, "9x16", "tall", "Adverts.Kabuki", 40], [5, "16x9", "billboard_g", "Adverts.LittleChina", 50]], "the odd shape and the mesh are left out; a device's template fills in what its place does not say");
+    assert.ok(found.every((f) => f.screen.sector === S.toLowerCase()));
+    assert.match(as.adWords(game, 2), /always shows/);
+    assert.equal(as.adWords(game, 0), undefined);
+    const dir = fs.mkdtempSync(path.join(tmp, "adscreen-")), src = (...p) => path.join(dir, "source", ...p), t = { bridge: { request, fromJson: async (out, { json }) => fs.writeFileSync(out, json) }, cache: path.join(tmp, "adscreencache"), paint: async () => undefined };
+    fs.mkdirSync(src("archive"), { recursive: true });
+    const name = ap.addAd(dir, "Only Here", undefined, { groups: [], instead: [], screens: [found[0].screen, found[2].screen, found[3].screen, { ...found[0].screen, entry: -1 }, { ...found[0].screen, sector: "..\\..\\x.streamingsector" }] });
+    let s = ap.readAd(dir, name);
+    assert.deepEqual(s.where.screens, [found[0].screen, found[2].screen, found[3].screen], "a made up one is dropped");
+    s.ad.layers = [{ id: "t", name: "", kind: "gradient", to: [1, 0, 0], angle: 90, color: [0, 0, 1], opacity: 1, start: 0, end: 10, fadeIn: 0, fadeOut: 0, clips: [], place: { x: 512, y: 288, w: 1024, h: 576, turn: 0 } }];
+    s.ad.shapes = ["16x9"];
+    assert.deepEqual(ap.shapesToWrite(s), ["16x9", "9x16"], "a screen's shape comes with it");
+    s = await ap.applyAd(t, dir, "My Mod", name, s);
+    const f = ap.adFiles("My Mod", name), read = (p) => JSON.parse(fs.readFileSync(src("archive", ...p.split("\\")), "utf8")), record = `Adverts.${f.name}`;
+    const list = read(f.screens.sector).Data.RootChunk.nodes.map((n) => n.Data);
+    assert.deepEqual([list[0].enableOverride, list[0].adOverrideTDBID.$value, list[0].adGroupTDBID.$value], [1, record, "Adverts.LittleChina"]);
+    const chunk = list[1].instanceData.Data.buffer.Data.Chunks[0];
+    assert.deepEqual([chunk.enableOverride, chunk.adOverrideTDBID.$value], [1, record]);
+    assert.equal(list[2].entityTemplate.DepotPath.$value, f.screens.template(1), "one whose ad only its template names gets a template of the mod's own");
+    const mine = read(f.screens.template(1)).Data.RootChunk;
+    assert.deepEqual([mine.components[0].Data.adOverrideTDBID.$value, mine.compiledData.Data.Chunks[0].enableOverride], [record, 1]);
+    assert.equal(read(f.screens.block).of, f.screens.sector);
+    const xl = fs.readFileSync(src("resources", ...f.screens.xl.path.split("\\")), "utf8");
+    assert.ok(xl.includes(f.screens.block) && !xl.includes("theirs") && !xl.includes("built"));
+    const build = calls.find((c) => c[0] === "sector.build")[1];
+    assert.deepEqual(build.removals.map((r) => [r.index, r.hash]), [[1, "h1"], [3, "h3"], [4, "h4"]]);
+    assert.deepEqual(fs.readdirSync(t.cache), [], "the build folder is gone");
+    // A game update numbered the entries again: it is found by its place, or named when it is gone.
+    s.where.screens = [{ ...found[0].screen, entry: 3 }];
+    s = await ap.applyAd(t, dir, "My Mod", name, s);
+    assert.equal(calls.filter((c) => c[0] === "sector.build").at(-1)[1].removals[0].index, 1);
+    assert.ok(!fs.existsSync(src("archive", ...f.screens.template(1).split("\\"))), "the template nobody needs is gone");
+    await assert.rejects(ap.applyAd(t, dir, "My Mod", name, { ...s, where: { ...s.where, screens: [{ ...found[0].screen, at: [500, 0, 0] }] } }), /not in the game any more/);
+    s = ap.takeOutAd(dir, s);
+    assert.deepEqual([s.made, fs.readdirSync(src("archive"))], [[], []]);
+  });
+
   await check("ad editor: a video plays from its bar's start, and Apply takes only the Bink videos that are needed", async () => {
     const { placeIn, repeats } = require("../dist/ads.js"), ap = require("../dist/adProject.js"), vd = require("../dist/videos.js"), sp = require("../dist/startupProject.js");
     const dir = fs.mkdtempSync(path.join(tmp, "advideo-")), at = (...p) => path.join(dir, "source", ...p), bink = (fill, frames = 90) => {

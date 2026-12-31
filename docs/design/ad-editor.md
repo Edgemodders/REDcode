@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, AD3b, one of the game's ads as a copy, and AD4, the effects and video, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, AD3b, one of the game's ads as a copy, AD4, the effects and video, and AD5, one screen that shows only this ad, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -18,7 +18,8 @@ Asked for by the owner on 2026-12-31 and agreed the same day, with all three rec
 - What the game's 907 ad animations use, most used first: slide, fade, grow, turn, an effect (glitch, wipe, a light passing over, blur), size, slant, color. Half run 9 seconds or less, the longest 62. They all loop.
 - Video in an ad is rare: 11 files.
 - From far away the game shows a **baked picture** of many billboards, made once and stored with the city. An ad that takes the place of another can still show the old picture from afar.
-- Vending machines use the same kind of ads, in shapes of their own. TVs and lifts do not.
+- About 30,700 screens: 23,266 are ad nodes in 2,729 sectors, 7,452 are devices in 1,622 sectors. In a sample of 90 sectors 15% of the ad nodes always show one ad and take none from a list. **In the City** never reaches those; **Instead of** and **On This Screen** do.
+- Vending machines hardly use ads. Nearly all of the 7,900 have a printed front, a material of the machine's mesh; two looks have a screen. TVs and lifts use none.
 
 ## What a modder sees
 
@@ -79,7 +80,7 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | AD3 | The timeline, with every clip but the effects | A moving ad plays the same in REDcode and in the game |
 | AD3b | One of the game's ads as a copy to change | The copy plays like the game's ad |
 | AD4 | The effects, and video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | A video of the modder's plays on a billboard |
-| AD5 | **On This Screen** from the sector view, and vending machines | |
+| AD5 | **On This Screen**: near V, and from the sector view | One billboard shows our ad and its neighbor keeps the game's |
 
 ## AD1 as built
 
@@ -124,7 +125,7 @@ Built on 2026-12-31. The tab has two lists: **Yours**, the open project's ads, o
 Players need TweakXL. Not in yet:
 
 - Fonts from the PC, made into pictures. A letter the game's font does not have shows nothing in the game.
-- Vending machines, whose ads have shapes of their own. They are left out of **Instead of**.
+- Vending machines. Their few ads have shapes of their own and are left out of **Instead of**. The printed fronts are materials, so they are EDGEmat's to change.
 
 ## AD3 as built
 
@@ -208,6 +209,25 @@ Built on 2026-12-31. A video is a layer like a picture: it is moved, sized, turn
 
 **Edit a Copy** of a game ad with a video still leaves the video out and says so.
 
+## AD5 as built: On This Screen
+
+Built on 2026-12-31. One screen of the city shows only this ad, all the time. The screens beside it keep the game's.
+
+| Part | How it is |
+|---|---|
+| **Pick a Screen** | In the ad's settings, with the game running. A list of the ad screens within 80 metres of V, nearest first: shape, distance, and what each shows in the game. One or more can be ticked. It uses the world index; without one, only the sector V stands in is looked at, and the list says so |
+| **Show My Ad** | In a sector's 3D view: click a screen, and the button is in the **Links** row. It asks which of the project's ads, or makes a **New Ad** in that screen's shape, and opens the Ad Editor |
+| The list | A row per screen with its shape and place. **Show** opens its sector with it selected, **Remove** gives it back to the game |
+| Its shape | A screen's shape is written even when it is not ticked under **Shapes** |
+| **Apply** | Needs REDbridge 0.25.0. Players need ArchiveXL as well as TweakXL |
+| After a game update | A screen with a new number is found by its place. One that is gone is named, and Apply stops |
+
+**How.** ArchiveXL can take a thing out of a sector but not change which ad it shows. So the game's screen goes, and an exact copy stands in its place, in one small sector of the mod's own (`src/adScreens.ts`, over REDbridge's `sector.build`). The copy names our ad: `enableOverride` and `adOverrideTDBID`, as the game's own fixed screens do. For about one device in eight only its template names the ad, so those get a template of the mod's own.
+
+**What it refuses.** A screen another ad of the project has. A screen in a sector the project has its own copy of: ArchiveXL checks how many things a sector has before it takes one out. The ad can be named in that copy by hand. A screen in a shape an ad cannot have.
+
+A second mod that takes out the same screen, or replaces that sector, gets in the way of this one, as with every ArchiveXL removal.
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -218,6 +238,7 @@ Built on 2026-12-31. A video is a layer like a picture: it is moved, sized, turn
 
 ## Not checked
 
+- **On This Screen** in the game (AD-5): that the copy lights its surroundings, and is not drawn twice from far away.
 - **Instead of** in the game. A new ad plays there as made (AD-1 and AD-2, 2026-12-31), on the screens; the tall street light boxes and the posters on walls are not from the ad list and keep the game's.
 - The game draws our blur as several copies side by side, cut at the layer's own box. To be looked at: the editor shows a soft blur.
 - How the game draws the glitch, the light and the blur; ours are our own.

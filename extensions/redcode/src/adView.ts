@@ -4,16 +4,19 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { cleanAd, cleanWhere, everywhere, isPicture, isVideo } from "./adClean";
+import { cleanAd, cleanWhere, everywhere, isPicture, isVideo, newAd } from "./adClean";
 import { cleanCuts } from "./adCuts";
 import { addAd, adFile, adKey, adVideos, applyAd, foreignAd, listAds, readAd, takeOutAd, writeAd, type AdSetup } from "./adProject";
-import { gameAds, readAdFile } from "./adRead";
-import { AdShapes, type AdShapeId } from "./ads";
+import { adName, gameAds, readAdFile } from "./adRead";
+import { adSays, readScreens, sameScreen, ScreensBridge, type AdOn } from "./adScreens";
+import { AdGroups, AdShapes, type AdScreen, type AdShapeId } from "./ads";
 import type { FromAdPage, MyAd, ToAdPage } from "./adTypes";
 import type { EditorTabHost } from "./editorTab";
 import { pictureFile } from "./inkArt";
+import { screensNear } from "./nearScreens";
 import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
+import { compareVersions, requestPlace } from "./rednodeService";
 import { addPicture, pictureFile as sourceFile } from "./themeProject";
 import { addAdVideo, VideoTypes } from "./videos";
 
@@ -27,9 +30,15 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
   constructor(
     host: EditorTabHost,
     private readonly openFile: (gamePath: string) => void,
+    /** A sector in 3D, at one of its entries. */
+    private readonly openSector: (sector: string, entry: number) => Promise<unknown>,
   ) {
     super(host, { viewType: "redcode.ads", name: "Ad Editor", folder: "ads", what: "the ad's files", of: "the ad", stays: "The ad, its pictures and its videos stay, so Apply puts them back." }, "ads");
   }
+
+  /** The page that said it is there, and screens it has to be told of once it is. */
+  private there: vscode.WebviewPanel | undefined;
+  private waiting: Extract<ToAdPage, { type: "screens" }> | undefined;
 
   /** The project's ads; the game's are the same for every project. */
   protected send(): void {
@@ -50,7 +59,10 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
   protected take(m: FromAdPage): void {
     switch (m.type) {
       case "ready":
+        this.there = this.panel;
         this.send();
+        if (this.waiting) this.post(this.waiting);
+        this.waiting = undefined;
         return void this.list();
       case "newProject":
         return void vscode.commands.executeCommand("redcode.newProject");
@@ -89,6 +101,10 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
         return void this.fonts(m.family);
       case "pickInstead":
         return this.next((project) => this.instead(project, m.id));
+      case "pickScreen":
+        return this.next((project) => this.pickScreen(project, m.id));
+      case "openScreen":
+        return void this.openSector(m.sector, m.entry).catch((e: unknown) => vscode.window.showErrorMessage(`Ad Editor: ${e instanceof Error ? e.message : String(e)}`));
       case "apply":
         return this.next((project) => this.apply(project, m.id));
       case "takeOut":
@@ -194,9 +210,85 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
     if (picked) this.post({ type: "instead", id, list: picked.map((p) => ({ id: p.id, shapes: p.shapes })) });
   }
 
+  // ---- one screen of the city ----
+
+  /** Show My Ad, from a sector's 3D view: asks which ad, and opens it here with the screen on its list. */
+  showOn(at: { sector: string; entry: number }): void {
+    if (!this.host.project()) {
+      void vscode.window.showInformationMessage("Show My Ad puts one of a project's ads on this screen. Open a project first, or make one.", "New Project").then((pick) => pick && vscode.commands.executeCommand("redcode.newProject"));
+      return;
+    }
+    this.next(async (project) => {
+      const { call } = await this.at(), found = (await readScreens(call, at.sector, [at.entry]))[0];
+      if (!found) throw new Error("this screen has a shape of its own, which an ad made here cannot have.");
+      this.mayTake(project, found.screen);
+      const id = await this.whichAd(project, found.screen, found.now);
+      if (!id) return;
+      this.waiting = { type: "screens", id, add: [found.screen] };
+      this.show();
+      if (this.there !== this.panel) return;
+      this.send();
+      this.post(this.waiting);
+      this.waiting = undefined;
+    });
+  }
+  /** Stops where the project has its own copy of the sector, or another of its ads has the screen. */
+  private mayTake(project: ProjectInfo, s: AdScreen, id?: string): void {
+    if (fs.existsSync(path.join(project.dir, "source", "archive", ...s.sector.split("\\")))) throw new Error(`the project has its own copy of ${s.sector.split("\\").pop()}. Name the ad in that copy: open it, and set enableOverride and adOverrideTDBID on the screen.`);
+    const other = this.takenBy(project, s, id);
+    if (other) throw new Error(`"${other}" has this screen already. Remove it there first, under On This Screen.`);
+  }
+  private takenBy(project: ProjectInfo, s: AdScreen, id?: string): string | undefined {
+    return listAds(project.dir).find((a) => a.id !== id && a.setup?.where.screens?.some((o) => sameScreen(o, s)))?.setup!.ad.name;
+  }
+  private async whichAd(project: ProjectInfo, s: AdScreen, now: AdOn): Promise<string | undefined> {
+    const label = AdShapes.find((x) => x.id === s.shape)!.label, ads = listAds(project.dir).flatMap((a) => (a.setup ? [{ label: a.setup.ad.name, description: a.setup.ad.shapes.includes(s.shape) ? "" : `gets the shape ${label} for this screen`, id: a.id }] : []));
+    const picked = ads.length ? await vscode.window.showQuickPick<{ label: string; description: string; id: string }>([...ads, { label: "$(add) New Ad", description: `made for ${label}, for this screen only`, id: "" }], { title: "Show My Ad", placeHolder: `The ad for this ${label} screen. ${adSays(now)}` }) : { id: "" };
+    if (!picked || picked.id) return picked?.id;
+    const name = await vscode.window.showInputBox({ title: "New Ad", prompt: `What the ad for this ${label} screen is called`, value: "My Ad", validateInput: (v) => (v.trim() ? undefined : "Give it a name") });
+    if (!name?.trim()) return undefined;
+    const ad = { ...newAd(name.trim().slice(0, 80)), shape: s.shape };
+    return addAd(project.dir, ad.name, ad, { groups: [], instead: [], screens: [s] });
+  }
+
+  /** The screens near V in the running game, for the ad that is open. */
+  private async pickScreen(project: ProjectInfo, id: string): Promise<void> {
+    const { call } = await this.at(), { gameDir } = await this.running().info();
+    const found = await this.progress("looking for screens near V", async (say) => {
+      say("asking the game where V is");
+      const place = await requestPlace();
+      if (!place) return undefined;
+      say("reading the screens around V");
+      return screensNear(call, gameDir!, place.position);
+    });
+    if (!found) {
+      const pick = await vscode.window.showInformationMessage("The game did not say where V is. Pick a Screen needs the game running with REDnode and a save loaded. Without the game: open a sector in 3D, click a screen and press Show My Ad.", "Run Game", "Search Game Files");
+      if (pick) await vscode.commands.executeCommand(pick === "Run Game" ? "redcode.runGame" : "redcode.searchGameFiles");
+      return;
+    }
+    if (!found.screens.length) return void vscode.window.showInformationMessage(`There is no ad screen near V${found.whole ? "" : " in the sector V stands in. With the world index (REDcode: Build World Index) this looks at all sectors around V"}.`);
+    const mine = readAd(project.dir, id).where.screens ?? [];
+    const shows = (now: AdOn) => (now.always ? `always ${adName(now.always)}` : now.list ? `from ${AdGroups.find((g) => g.id === now.list)?.label ?? adName(now.list)}` : "");
+    const items = found.screens
+      .filter((s) => !mine.some((o) => sameScreen(o, s.screen)))
+      .map((s) => {
+        const taken = this.takenBy(project, s.screen, id);
+        return { label: `${AdShapes.find((x) => x.id === s.screen.shape)!.label}, ${s.away < 10 ? s.away.toFixed(1) : Math.round(s.away)} m from V`, description: [shows(s.now), taken ? `taken by "${taken}"` : ""].filter(Boolean).join(" · "), detail: `${s.screen.name} at ${s.screen.at.map((n) => Math.round(n)).join(", ")}`, screen: s.screen };
+      });
+    const picked = await vscode.window.showQuickPick(items, { title: "Pick a Screen", placeHolder: found.whole ? "These will show only this ad" : "These will show only this ad. Only the sector V stands in was looked at: there is no world index yet", canPickMany: true, matchOnDescription: true, matchOnDetail: true });
+    if (!picked?.length) return;
+    for (const p of picked) this.mayTake(project, p.screen, id);
+    this.post({ type: "screens", id, add: picked.map((p) => p.screen) });
+  }
+
   private async apply(project: ProjectInfo, id: string): Promise<void> {
     if (this.busy) return;
     const s = readAd(project.dir, id), tools = await this.tools();
+    if (s.where.screens?.length) {
+      const { version } = await this.running().info();
+      if (compareVersions(version, ScreensBridge) < 0) throw new Error(`On This Screen needs REDbridge ${ScreensBridge} or later, and this is ${version}. Run REDcode: Update REDbridge.`);
+      for (const x of s.where.screens) this.mayTake(project, x, id);
+    }
     if (!(await this.mayWrite(foreignAd(project.dir, project.modName, id, s)))) return;
     this.busy = true;
     this.post({ type: "busy", on: true });

@@ -199,7 +199,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   const editorTab = (folder: string) => ({ extensionUri: context.extensionUri, bridge: () => bridge, project: () => project, projectChanged: projectChanged.event, cache: path.join(storage.fsPath, folder), log });
   const startupEditor = new StartupView(editorTab("startup"));
   const themeEditor = new ThemeView(editorTab("theme"));
-  const adEditor = new AdView(editorTab("ads"), (gamePath) => void openGameFileByPath(gamePath));
+  const adEditor = new AdView(editorTab("ads"), (gamePath) => void openGameFileByPath(gamePath), (sector, select) => openSectorInEditor(sector, { select }));
   explorer = new ProjectExplorer(() => project, context.workspaceState);
   textures = new TextureViewer(() => bridge, storage, log);
   const cr2w = new Cr2wEditorProvider(
@@ -272,6 +272,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.openStartupEditor", () => startupEditor.show()),
     vscode.commands.registerCommand("redcode.openThemeEditor", () => themeEditor.show()),
     vscode.commands.registerCommand("redcode.openAdEditor", () => adEditor.show()),
+    vscode.commands.registerCommand("redcode.showAdHere", (at?: { sector: string; entry: number }) => (at ? adEditor.showOn(at) : adEditor.show())),
     vscode.commands.registerCommand("redcode.openPerkTrees", () => perkTrees.show()),
     vscode.commands.registerCommand("redcode.openTweakRecord", (arg?: string | TweakNode) => openTweakRecord(arg)),
     vscode.commands.registerCommand("redcode.openTweakRecordIn", (arg?: string | TweakNode) => openTweakRecordIn(arg)),

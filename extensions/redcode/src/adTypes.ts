@@ -1,7 +1,7 @@
 // What the Ad Editor's page and its host say to each other (docs/design/ad-editor.md). No imports of Node.
 
 import type { AdWhere } from "./adClean";
-import type { Ad } from "./ads";
+import type { Ad, AdScreen } from "./ads";
 import type { InkPart } from "./inkTypes";
 import type { PlaySequence } from "./inkPlay";
 
@@ -88,6 +88,8 @@ export type ToAdPage =
   | { type: "ownVideo"; file: string; url?: string }
   | { type: "fonts"; family: string; fonts: { key: string; url: string }[] }
   | { type: "instead"; id: string; list: AdWhere["instead"] }
+  /** Screens that were picked for an ad: show it and add them. */
+  | { type: "screens"; id: string; add: AdScreen[] }
   /** The copy that was asked for is made, or was not wanted. */
   | { type: "copied" }
   | { type: "busy"; on: boolean }
@@ -113,6 +115,9 @@ export type FromAdPage =
   | { type: "getRad" }
   | { type: "wantFonts"; family: string }
   | { type: "pickInstead"; id: string }
+  | { type: "pickScreen"; id: string }
+  /** Opens a screen's sector in 3D, with the screen picked. */
+  | { type: "openScreen"; sector: string; entry: number }
   | { type: "apply"; id: string }
   | { type: "takeOut"; id: string }
   | { type: "delete"; id: string }

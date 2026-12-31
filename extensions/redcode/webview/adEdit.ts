@@ -3,7 +3,7 @@
 // drawn by the same code as the game's own ads, from the same description the game's files are written from.
 
 import { freeId, showsNowhere, type AdWhere } from "../src/adClean";
-import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, repeats, setOwnTime, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdShapeId, type LayerState } from "../src/ads";
+import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, repeats, setOwnTime, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdScreen, type AdShapeId, type LayerState } from "../src/ads";
 import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
 import type { Rgb } from "../src/inkWrite";
 import { OwnCanvas, type OwnThings } from "./adOwn";
@@ -278,6 +278,11 @@ export class AdEditor {
   }
   instead(id: string, list: AdWhere["instead"]): void {
     if (id === this.my?.id) this.change("instead", (x) => (x.where.instead = list), true);
+  }
+  /** Screens of the city for this ad alone. */
+  addScreens(id: string, add: readonly AdScreen[]): void {
+    const now = this.my?.where.screens ?? [], fresh = add.filter((s) => !now.some((o) => o.sector === s.sector && o.entry === s.entry));
+    if (id === this.my?.id && fresh.length) this.change("screens", (x) => (x.where.screens = [...now, ...fresh]), true);
   }
 
   // ---- changes ----
@@ -1221,10 +1226,23 @@ export class AdEditor {
     }
     form.append(button("Choose Ads", "Pick them from the list of the game's ads", () => this.host.post({ type: "pickInstead", id: this.flush() })));
 
+    const screens = where.screens ?? [];
+    form.append(el("h2", "", "On This Screen"), el("p", "dim", screens.length ? "These screens show only this ad:" : "One screen can show only this ad: pick it here near V, or in a sector's 3D view with Show My Ad."));
+    for (const s of screens) {
+      const line = el("div", "bbinstead"), place = s.at.map((n) => Math.round(n)).join(", ");
+      line.append(
+        el("span", "", `${AdShapes.find((x) => x.id === s.shape)!.label} at ${place}`),
+        button("Show", `${s.name}, in ${s.sector.split("\\").pop()}. Shows where it stands, in the sector's 3D view`, () => this.host.post({ type: "openScreen", sector: s.sector, entry: s.entry })),
+        button("Remove", "The screen shows the game's ads again", () => this.change("screens", (x) => (x.where.screens = x.where.screens?.filter((o) => o.sector !== s.sector || o.entry !== s.entry)), true)),
+      );
+      form.append(line);
+    }
+    form.append(button("Pick a Screen", "Lists the screens near V in the running game", () => this.host.post({ type: "pickScreen", id: this.flush() })));
+
     const shapes = el("div", "bbticks");
     for (const s of AdShapes)
       shapes.append(this.tick(s.label, ad.shapes.includes(s.id), (yes) => this.change("shapes", (x) => (x.ad.shapes = AdShapes.map((o) => o.id).filter((o) => (o === s.id ? yes : ad.shapes.includes(o)))), true), s.id === ad.shape ? "The ad's own shape: the others follow it" : "", s.id === ad.shape));
-    form.append(el("h2", "", "Shapes"), el("p", "dim", "A screen shows the ad only in a shape the ad has."), shapes, el("p", "dim", "Players need TweakXL for the ad to show."));
+    form.append(el("h2", "", "Shapes"), el("p", "dim", "A screen shows the ad only in a shape the ad has."), shapes, el("p", "dim", `Players need TweakXL${screens.length ? " and ArchiveXL" : ""} for the ad to show.`));
   }
 
   private ownTime(on: boolean): void {

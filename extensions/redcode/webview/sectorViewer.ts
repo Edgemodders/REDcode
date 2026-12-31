@@ -199,6 +199,8 @@ export interface SectorSource {
   scripts?(entries: number[], ids?: string[]): Promise<unknown>;
   /** The picked panel's Links (docs/design/sector-layers.md, L3): a thing's definition, placements, inner record and files. */
   links?(sector: string, entry: number): Promise<LinksInfo>;
+  /** Show My Ad: an ad of the project's for one screen (docs/design/ad-editor.md, AD5). */
+  showAd?(sector: string, entry: number): Promise<unknown>;
   /** A layer's thing in its own sector's tab, picked there. */
   openAt?(sector: string, entry: number, copy?: number): Promise<unknown>;
   /** A file a thing uses, opened in REDcode. */
@@ -250,6 +252,8 @@ export interface LinksInfo {
   copies?: { path: string; from: number; count: number };
   /** The thing is the opened sector's: its tree is this tab's. */
   opened: boolean;
+  /** It is an ad screen: what it shows, in words. */
+  ad?: string;
 }
 
 /** A property every selected thing has (src/sectorProps.ts). */
@@ -579,6 +583,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             const t = l.copies.from + Number(copy);
             linksRow.append(linkButton(`Transform ${t}`, `Copy ${copy} of ${l.copies.count}: its place is transform ${t} of nodes[${l.node}], in the tree`, own(`${l.copies.path}.${t}`)));
           }
+          if (l.ad !== undefined && source.showAd) linksRow.append(linkButton("Show My Ad", `An ad screen. ${l.ad}\nGive this one screen an ad of your own, made in the Ad Editor`, () => source.showAd!(at.sector, at.entry).catch((e) => source.say?.(e instanceof Error ? e.message : String(e)))));
           if (!l.opened && source.openAt) linksRow.append(linkButton("Open Its Sector", `${at.sector}\nOpens in its own tab with this thing picked`, openThere));
           for (const f of l.files) {
             const b = linkButton(f.slice(f.lastIndexOf("\\") + 1), `${f}\nOpen it in REDcode`, () => source.openFile?.(f).catch((e) => source.say?.(e instanceof Error ? e.message : String(e))));

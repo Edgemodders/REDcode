@@ -20,6 +20,19 @@ export const AdShapes = [
 export type AdShapeId = (typeof AdShapes)[number]["id"];
 export const shapeSize = (id: AdShapeId): Vec2 => AdShapes.find((s) => s.id === id)!.size;
 
+/** One screen of the city (src/adScreens.ts). */
+export interface AdScreen {
+  /** The game's sector and the entry in it. */
+  sector: string;
+  entry: number;
+  kind: string;
+  shape: AdShapeId;
+  /** What stands there: its file's name. */
+  name: string;
+  /** Where, in metres. Also how it is found again when a game update gives it another number. */
+  at: [number, number, number];
+}
+
 /** The ones with a 4 start or end much slower than the plain ones: the game's own ads are full of them. */
 export type AdEase = "smooth" | "linear" | "in" | "out" | "smooth4" | "in4" | "out4" | "overshoot" | "hold";
 /** The game's name for each easing. Hold has none: it is a step at the end. */

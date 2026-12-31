@@ -361,6 +361,9 @@ class Page {
         return this.editor.chosenVideo(m);
       case "instead":
         return this.editor.instead(m.id, m.list);
+      case "screens":
+        if (this.editor.id !== m.id) this.open(m.id);
+        return this.editor.addScreens(m.id, m.add);
       case "ownPicture":
       case "noPicture":
       case "ownVideo":

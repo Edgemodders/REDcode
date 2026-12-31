@@ -7,6 +7,7 @@
 import { buttonLinks } from "./buttons";
 import { readNode, takeBack, type Cr2wNode } from "./cr2wValues";
 import { nodeIndexOf, propChanges, sharedProps, type PropsNode } from "./sectorProps";
+import { adWords } from "./adScreens";
 import { entryLinks, placementsOf } from "./sectorNodes";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -1936,9 +1937,14 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "sectorLinks": {
             // The picked panel's Links (docs/design/sector-layers.md, L3): its definition, placements, inner record and files.
             if (!m.sector || !Number.isInteger(m.entry)) throw new Error("No sector entry");
-            const links = entryLinks(m.sector, await sectorJson(m.sector), m.entry!);
-            return reply(m.id, { ...links, opened: m.sector.toLowerCase() === (meshGamePath() ?? "").toLowerCase() });
+            const json = await sectorJson(m.sector), links = entryLinks(m.sector, json, m.entry!), ad = adWords(json, links.node);
+            return reply(m.id, { ...links, opened: m.sector.toLowerCase() === (meshGamePath() ?? "").toLowerCase(), ...(ad !== undefined ? { ad } : {}) });
           }
+          case "sectorShowAd":
+            // An ad of the project's for one screen (docs/design/ad-editor.md, AD5): the Ad Editor asks which.
+            if (!m.sector || !Number.isInteger(m.entry)) throw new Error("No sector entry");
+            void vscode.commands.executeCommand("redcode.showAdHere", { sector: m.sector, entry: m.entry });
+            return reply(m.id, null);
           case "sectorPlacements": {
             // The tree's Select Placements in 3D: the entries that place the node, or the inner record, the path is in.
             const sector = meshGamePath();
