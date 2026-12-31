@@ -4932,7 +4932,7 @@ After: turn off and remove all four EDGE Perk Test mods in EDGEdeck and deploy. 
 
 Tests of `docs/design/startup-editor.md`, `theme-editor.md` and `ad-editor.md` with files made by a script (`tools/probes/editors`), before the editors are built. They answer which way each part works in the game. Two starts of the game, and a third for one start option.
 
-Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PATH` and `REDBRIDGE_EXE` set makes six zips. With the game closed, add **EDGE Startup Test**, **EDGE Theme Test** and **EDGE Ad Test** in EDGEdeck and deploy. No other mod may change the start videos or the menu's background. Any save will do: these tests put nothing into a save.
+Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PATH` and `REDBRIDGE_EXE` set makes six zips. With the game closed, add **EDGE Startup Test**, **EDGE Theme Test** and **EDGE Ad Test** in EDGEdeck and deploy. No other mod may change the start videos or the menu's background: on the owner's PC turn **Fast Launch** off for these tests, as it empties the same start videos. Any save will do: these tests put nothing into a save.
 
 **First start** (EDGE Startup Test, EDGE Theme Test and EDGE Ad Test on)
 
@@ -4964,7 +4964,7 @@ Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PA
 |---|---|---|
 | SU-7 | Start the game with the start option `-skipStartScreen`, and press a key during `TEAM CARD ONE` | Write down what the key skips: the card alone, or everything. Then whether **Press any key** is passed over |
 
-After: turn off and remove all six in EDGEdeck and deploy.
+After: turn off and remove all six in EDGEdeck, turn **Fast Launch** back on, and deploy.
 
 | Run | Result |
 |---|---|
