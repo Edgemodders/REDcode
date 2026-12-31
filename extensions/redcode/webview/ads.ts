@@ -1,11 +1,18 @@
 // The Ad Editor's page (docs/design/ad-editor.md). AD1: the list of the game's ads, each with a picture, and the picked
-// one playing in any of its shapes. The host is src/adView.ts.
+// one playing in any of its shapes. AD2: above them the project's own, edited by webview/adEdit.ts. The host is src/adView.ts.
 
-import type { AdFile, FromAdPage, GameAd, ToAdPage } from "../src/adTypes";
+import type { AdShapeId } from "../src/ads";
+import type { AdFile, FromAdPage, GameAd, MyAd, ToAdPage } from "../src/adTypes";
 import { AdPainter, AdScene } from "./adDraw";
+import { AdEditor, button } from "./adEdit";
+import { fonts, loadFont, OwnThings } from "./adOwn";
 import { el } from "./viewerKit";
 
 interface PageState {
+  /** One of the project's own, while it is open. */
+  mine?: string;
+  mineShape?: AdShapeId;
+  side?: number;
   ad?: string;
   shape?: number;
   filter?: string;
@@ -19,13 +26,6 @@ const remember = (s: PageState) => vscode.setState(Object.assign(state, s));
 const root = document.getElementById("ads")!;
 const bar = document.getElementById("bar")!;
 
-const button = (label: string, title: string, click: () => void, cls = ""): HTMLButtonElement => {
-  const b = el("button", cls, label);
-  b.type = "button";
-  b.title = title;
-  b.addEventListener("click", click);
-  return b;
-};
 const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** A file of ads with its pictures, ready for a painter. */
@@ -37,7 +37,6 @@ type Answer = Extract<ToAdPage, { type: "file" }>;
 /** Who waits for a file: a file let go of while it was still read can be asked for again before its answer comes. */
 const asked = new Map<string, { done: (m: Answer) => void; failed: (e: Error) => void }[]>();
 const files = new Map<string, Promise<Loaded>>();
-const fonts = new Map<string, Promise<void>>();
 
 function file(path: string): Promise<Loaded> {
   let f = files.get(path);
@@ -69,15 +68,7 @@ async function load(path: string): Promise<Loaded> {
       .then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))
       .catch(lost(m.data.textures[i]!)),
   );
-  for (const { key, url } of m.fonts)
-    if (!fonts.has(key))
-      fonts.set(
-        key,
-        new FontFace(`REDcode ${key}`, `url("${url}")`)
-          .load()
-          .then((f) => void document.fonts.add(f))
-          .catch(lost(`font ${key}`)),
-      );
+  for (const { key, url } of m.fonts) void loadFont(key, url, lost(`font ${key}`));
   await Promise.all(m.fonts.map((f) => fonts.get(f.key)));
   return { data: m.data, images: await Promise.all(images) };
 }
@@ -100,6 +91,15 @@ const Small = { w: 176, h: 100 };
 class Page {
   private readonly rows = new Map<string, { row: HTMLButtonElement; picture: HTMLCanvasElement; ad: GameAd }>();
   private readonly list = el("div", "bblist");
+  private readonly own = el("div", "bbown");
+  private readonly newAd = button("New Ad", "Make an ad of your own in this project", () => vscode.postMessage({ type: "newAd" }));
+  private readonly viewer = el("div", "bbmain");
+  private readonly editor: AdEditor;
+  private readonly things = new OwnThings((m) => vscode.postMessage(m), () => this.fresh());
+  private mine: MyAd[] = [];
+  private readonly mineRows = new Map<string, { row: HTMLButtonElement; picture: HTMLCanvasElement; name: HTMLElement }>();
+  private smallFrame = 0;
+  private project: string | undefined;
   private readonly shapes = el("div", "bbshapes");
   private readonly stage = el("div", "bbstage");
   private readonly note = el("p", "dim");
@@ -121,11 +121,10 @@ class Page {
   private last = 0;
   private playing = true;
 
-  constructor(
-    ads: GameAd[],
-    private readonly pictures: Record<string, string>,
-  ) {
-    const body = el("div", "bbbody"), left = el("div", "bbleft"), main = el("div", "bbmain"), play = el("div", "bbplay");
+  private pictures: Record<string, string> = {};
+
+  constructor() {
+    const body = el("div", "bbbody"), left = el("div", "bbleft"), main = this.viewer, play = el("div", "bbplay");
     const filter = el("input");
     filter.type = "search";
     filter.placeholder = "Filter";
@@ -147,10 +146,23 @@ class Page {
     play.append(this.play, this.slider, this.time);
     this.stage.append(this.big.canvas, this.note);
     main.append(this.shapes, this.stage, play, this.facts);
-    left.append(filter, this.list);
-    body.append(left, main);
+    this.editor = new AdEditor({
+      post: (m) => vscode.postMessage(m),
+      things: this.things,
+      gameAd: (id) => this.rows.get(id)?.ad.name ?? id,
+      changed: (my) => this.changed(my),
+      side: state.side,
+      onSide: (side) => remember({ side }),
+    });
+    const yours = el("div", "bbtop"), theirs = el("div", "bbtop");
+    yours.append(el("h2", "", "Yours"), this.newAd);
+    theirs.append(el("h2", "", "The game's ads"), this.count);
+    this.count.textContent = "";
+    left.append(filter, yours, this.own, theirs, this.list);
+    this.list.append(el("p", "dim", "Reading them. The first time takes about half a minute."));
+    body.append(left, main, this.editor.body);
     root.replaceChildren(body);
-    bar.replaceChildren(el("span", "path", "The game's ads"), this.count);
+    this.front();
 
     this.seen = new IntersectionObserver(
       (entries) => {
@@ -163,19 +175,6 @@ class Page {
       },
       { root: this.list, rootMargin: "120px" },
     );
-    for (const ad of ads) {
-      const row = button("", ad.file, () => this.pick(ad), "bbrow"), picture = el("canvas");
-      picture.width = Small.w;
-      picture.height = Small.h;
-      row.dataset.ad = ad.id;
-      row.append(picture, el("span", "", ad.name));
-      this.rows.set(ad.id, { row, picture, ad });
-      this.list.append(row);
-      const known = pictures[ad.id];
-      if (known) this.fill(picture, known);
-      else this.seen.observe(row);
-    }
-    this.filter();
     this.list.addEventListener("keydown", (e) => {
       const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
       if (!step) return;
@@ -184,30 +183,170 @@ class Page {
       const next = shown[Math.max(0, Math.min(shown.length - 1, at + step))];
       if (next) {
         next.row.focus();
-        this.pick(next.ad);
+        this.look(next.ad);
       }
     });
     addEventListener("keydown", (e) => {
-      if (e.key !== " " || (e.target as Element).closest("input[type=search], button")) return;
+      if (e.key !== " " || state.mine || (e.target as Element).closest("input[type=search], button")) return;
       e.preventDefault();
       this.toggle();
     });
     new ResizeObserver(() => this.fit()).observe(this.stage);
-    const first = this.rows.get(state.ad ?? "")?.ad ?? ads.find((a) => /animated/i.test(a.id)) ?? ads[0];
-    if (first) {
-      this.pick(first, state.shape);
-      this.rows.get(first.id)!.row.scrollIntoView({ block: "center" });
-    }
     const tick = (t: number) => {
       const passed = Math.min(0.25, (t - this.last) / 1000);
       this.last = t;
-      if (this.playing && this.scene?.length && !document.hidden) {
+      if (this.playing && this.scene?.length && !document.hidden && !state.mine) {
         this.now = (this.now + passed) % this.scene.length;
         this.show();
       }
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
+  }
+
+  // ---- the project's own ----
+
+  /** Either the game's ad that is picked is in sight, or the project's own. */
+  private front(): void {
+    const own = this.mine.some((m) => m.id === state.mine);
+    this.viewer.hidden = own;
+    this.editor.body.hidden = !own;
+    bar.replaceChildren(...(own ? this.editor.bar : [el("span", "name", this.ad?.name ?? "Ad Editor"), el("span", "meta", this.ad ? "One of the game's ads, to look at" : "")]));
+    for (const [id, { row }] of this.mineRows) row.classList.toggle("on", own && id === state.mine);
+    if (this.ad) this.rows.get(this.ad.id)?.row.classList.toggle("on", !own);
+  }
+  /** One of the game's, picked by hand. */
+  private look(ad: GameAd): void {
+    this.leave();
+    this.pick(ad);
+    this.front();
+    this.fit();
+  }
+  private leave(): void {
+    if (!state.mine) return;
+    this.editor.show(undefined);
+    remember({ mine: undefined });
+  }
+  private open(id: string, shape?: AdShapeId): void {
+    const my = this.mine.find((m) => m.id === id);
+    if (!my) return;
+    remember({ mine: id });
+    this.front();
+    this.editor.show(my, shape);
+  }
+  takeMine(m: Extract<ToAdPage, { type: "mine" }>): void {
+    if (this.project !== m.project) {
+      this.things.forget();
+      this.editor.show(undefined);
+    }
+    this.project = m.project;
+    // What is open here is newer than what the project had a moment ago.
+    const open = this.editor.id, now = this.mine.find((x) => x.id === open);
+    this.mine = m.ads.map((a) => (a.id === open && now ? now : a));
+    if (open && !this.mine.some((x) => x.id === open)) this.editor.show(undefined);
+    this.newAd.disabled = !m.project;
+    this.drawMine(m.unread);
+    if (state.mine && this.mine.some((x) => x.id === state.mine)) this.open(state.mine, state.mineShape);
+    else if (m.project && state.mine) {
+      remember({ mine: undefined });
+      this.front();
+      this.fit();
+    } else this.front();
+  }
+  private drawMine(unread: string[]): void {
+    this.mineRows.clear();
+    this.own.replaceChildren(
+      ...this.mine.map((m) => {
+        const row = button("", `source/ads/${m.id}.redcode-ad.json`, () => this.open(m.id), "bbrow"), picture = el("canvas"), name = el("span", "", m.ad.name);
+        [picture.width, picture.height] = [Small.w, Small.h];
+        row.append(picture, name);
+        this.mineRows.set(m.id, { row, picture, name });
+        return row;
+      }),
+      ...unread.map((text) => el("p", "warn", text)),
+    );
+    if (!this.project) this.own.append(el("p", "dim", "Open a project to make ads of your own."), button("New Project", "A new WolvenKit project", () => vscode.postMessage({ type: "newProject" })));
+    else if (!this.mine.length && !unread.length) this.own.append(el("p", "dim", "None yet."));
+    this.filter();
+    this.smallSoon();
+  }
+  private changed(my: MyAd): void {
+    const at = this.mine.findIndex((m) => m.id === my.id), row = this.mineRows.get(my.id);
+    if (at >= 0) this.mine[at] = my;
+    if (row) row.name.textContent = my.ad.name;
+    this.smallSoon();
+  }
+  private fresh(): void {
+    this.editor.fresh();
+    this.smallSoon();
+  }
+  /** The small pictures of one's own, a moment after the last change. */
+  private smallSoon(): void {
+    clearTimeout(this.smallFrame);
+    this.smallFrame = window.setTimeout(() => {
+      for (const m of this.mine) {
+        const row = this.mineRows.get(m.id);
+        if (row) this.editor.small(m.ad, row.picture);
+      }
+    }, 300);
+  }
+  take(m: ToAdPage): void {
+    switch (m.type) {
+      case "mine":
+        return this.takeMine(m);
+      case "made":
+        return this.open(m.id);
+      case "state": {
+        const my = this.mine.find((x) => x.id === m.id);
+        if (this.editor.id === m.id) this.editor.told(m.applied, m.made);
+        else if (my) Object.assign(my, { applied: m.applied, made: m.made });
+        return;
+      }
+      case "busy":
+        return this.editor.setBusy(m.on);
+      case "chosen":
+        return this.editor.chosen(m.file, m.name, m.w, m.h);
+      case "instead":
+        return this.editor.instead(m.id, m.list);
+      case "ownPicture":
+      case "noPicture":
+      case "fonts":
+        return void this.things.take(m).catch((e: unknown) => vscode.postMessage({ type: "log", text: reason(e) }));
+    }
+  }
+
+  // ---- the game's ----
+
+  /** The game's ads came: their rows, and the one that was picked before. */
+  fill(ads: GameAd[], pictures: Record<string, string>): void {
+    this.pictures = pictures;
+    this.rows.clear();
+    this.list.replaceChildren();
+    for (const ad of ads) {
+      const row = button("", ad.file, () => this.look(ad), "bbrow"), picture = el("canvas");
+      picture.width = Small.w;
+      picture.height = Small.h;
+      row.dataset.ad = ad.id;
+      row.append(picture, el("span", "", ad.name));
+      this.rows.set(ad.id, { row, picture, ad });
+      this.list.append(row);
+      const known = pictures[ad.id];
+      if (known) this.paste(picture, known);
+      else this.seen.observe(row);
+    }
+    this.filter();
+    const first = this.rows.get(state.ad ?? "")?.ad ?? ads.find((a) => /animated/i.test(a.id)) ?? ads[0];
+    if (first) {
+      this.pick(first, state.shape);
+      this.rows.get(first.id)!.row.scrollIntoView({ block: "center" });
+    }
+    this.front();
+    // The names of the ads it takes the place of.
+    this.editor.fresh();
+  }
+  /** Why the game's ads cannot be read. One's own can still be made. */
+  noGame(text: string): void {
+    this.list.replaceChildren(el("p", "warn", text));
   }
 
   private filter(): void {
@@ -218,10 +357,14 @@ class Page {
       row.hidden = !words.every((w) => name.includes(w));
       if (!row.hidden) shown++;
     }
-    this.count.textContent = words.length ? `${shown} of ${this.rows.size}, filtered` : `${this.rows.size}`;
+    for (const m of this.mine) {
+      const row = this.mineRows.get(m.id)?.row;
+      if (row) row.hidden = !words.every((w) => `${m.ad.name} ${m.id}`.toLowerCase().includes(w));
+    }
+    if (this.rows.size) this.count.textContent = words.length ? `${shown} of ${this.rows.size}, filtered` : `${this.rows.size}`;
   }
 
-  private fill(canvas: HTMLCanvasElement, url: string): void {
+  private paste(canvas: HTMLCanvasElement, url: string): void {
     const img = new Image();
     img.onload = () => canvas.getContext("2d")!.drawImage(img, 0, 0);
     img.src = url;
@@ -349,24 +492,24 @@ class Page {
   }
 
   /** For the checks outside VS Code. */
-  look(id: string, shape: number, t: number): void {
+  still(id: string, shape: number, t: number): void {
     this.playing = false;
     this.now = t;
     this.pick(this.rows.get(id)!.ad, shape);
   }
 }
 
-const say = (text: string) => root.replaceChildren(el("div", "bbsay", text));
+let page: Page | undefined;
+try {
+  page = (window as unknown as { ads: Page }).ads = new Page();
+} catch (x) {
+  root.replaceChildren(el("div", "bbsay", reason(x)));
+}
 addEventListener("message", (e: MessageEvent<ToAdPage>) => {
   const m = e.data;
   switch (m.type) {
     case "ads":
-      try {
-        (window as unknown as { ads: Page }).ads = new Page(m.ads, m.pictures);
-      } catch (x) {
-        say(reason(x));
-      }
-      return;
+      return page?.fill(m.ads, m.pictures);
     case "file":
       asked.get(m.file)?.forEach((w) => w.done(m));
       return void asked.delete(m.file);
@@ -374,8 +517,9 @@ addEventListener("message", (e: MessageEvent<ToAdPage>) => {
       asked.get(m.file)?.forEach((w) => w.failed(new Error(m.text)));
       return void asked.delete(m.file);
     case "say":
-      return say(m.text);
+      return page?.noGame(m.text);
+    default:
+      return page?.take(m);
   }
 });
-say("Reading the game's ads. The first time takes about half a minute.");
 vscode.postMessage({ type: "ready" });

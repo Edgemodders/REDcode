@@ -23,3 +23,54 @@ button.bbrow.on, .bbshapes button.on { border-color: var(--accent); background: 
 .bbplay [hidden] { display: none; }
 .bbtime { font-variant-numeric: tabular-nums; min-width: 9ch; text-align: right; }
 .bbfacts { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; overflow-wrap: anywhere; white-space: normal; }
+.bbmain[hidden], .bbedit[hidden], .bbscreen[hidden], .bbgrid[hidden] { display: none; }
+.bbtop { display: flex; align-items: baseline; gap: 8px; }
+.bbtop h2 { flex: 1; }
+.bbbody h2 { margin: 2px 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+.bbown { flex: none; max-height: 34%; overflow: auto; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding-right: 8px; }
+.bbown p, .bblist p { margin: 0; white-space: normal; line-height: 1.4; overflow-wrap: anywhere; }
+.bbbody .warn { color: var(--vscode-editorWarning-foreground); }
+
+/* Making one: the picture, its layers and the settings beside it. */
+.meshbody.bbedit { --side: 270px; min-width: 0; grid-template-columns: minmax(200px, 1fr) 14px var(--side); }
+.meshbody.bbedit.drawerclosed { grid-template-columns: minmax(200px, 1fr) 24px; }
+.bbroom { flex: 1; min-height: 80px; display: grid; place-items: center; overflow: hidden; position: relative; touch-action: none; }
+.bbroom:focus { outline: none; }
+.bbscreen { position: relative; outline: 1px solid var(--line); background: #000; }
+.bbscreen canvas { display: block; width: 100%; height: 100%; }
+.bbmarks { position: absolute; inset: 0; pointer-events: none; }
+.bbframe { position: absolute; outline: 1.5px solid var(--accent); box-shadow: 0 0 0 2.5px rgb(0 0 0 / .55); cursor: move; pointer-events: auto; }
+.bbhold, .bbturn { position: absolute; width: 11px; height: 11px; transform: translate(-50%, -50%); background: #fff; border: 1.5px solid #000; }
+.bbhold::after, .bbturn::after { content: ""; position: absolute; inset: -7px; }
+.bbturn { left: 50%; top: -24px; border-radius: 50%; background: var(--accent); cursor: grab; }
+.bbline { position: absolute; background: #ff3df2; }
+.bbgrid { width: 100%; height: 100%; overflow: auto; display: flex; flex-wrap: wrap; gap: 12px; align-content: flex-start; align-items: flex-end; }
+button.bbone { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 6px; }
+.bbone canvas { display: block; background: #000; }
+.bbadd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bblayers { flex: none; max-height: 26%; min-height: 34px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.bblayers p { margin: 0; white-space: normal; }
+.bblayer { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 4px; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
+.bblayer.before { border-top-color: var(--cyan); }
+.bblayer.after { border-bottom-color: var(--cyan); }
+button.bbname { display: flex; gap: 10px; justify-content: space-between; text-align: left; white-space: nowrap; overflow: hidden; touch-action: none; }
+.bblayer.on .bbname, .bbrowof button.on { border-color: var(--accent); background: var(--vscode-list-activeSelectionBackground); }
+.bblayer.off .bbname { opacity: .5; }
+.bbside { overflow: auto; min-width: 0; }
+.bbform { padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 10px; }
+.bbform h2 { margin: 6px 0 0; }
+.bbform h2:first-child { margin-top: 0; }
+.bbform p { margin: 0; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
+.bbform label { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--dim); font-size: 12px; }
+.bbform input[type="text"], .bbform input[type="number"], .bbform textarea, .bbform select { width: 100%; box-sizing: border-box; min-width: 0; }
+.bbform textarea { resize: vertical; font: inherit; color: var(--vscode-input-foreground); background: var(--vscode-input-background); border: 1px solid var(--line); }
+.bbform input[type="color"] { width: 100%; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
+.bbrowof { display: flex; flex-wrap: wrap; gap: 6px; }
+.bbrowof > label { flex: 1 1 60px; }
+.bbslide { display: flex; gap: 8px; align-items: center; }
+.bbslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.bbslide span { width: 38px; text-align: right; }
+.bbticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 4px 8px; }
+.bbform label.bbtick { flex-direction: row; align-items: center; gap: 6px; color: inherit; }
+.bbinstead { display: flex; gap: 8px; align-items: center; }
+.bbinstead span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

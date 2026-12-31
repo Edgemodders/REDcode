@@ -7,7 +7,8 @@
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's red and blue changed by script, F9 for another set and larger text, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
-//   EDGE Ad Test              a new ad in every district and the only one in Kabuki; one of the game's ads replaced
+//   EDGE Ad Test              a new ad in every district and the only one in Kabuki; two of the game's ads replaced, one at its
+//                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it
 // EDGE Startup Test and EDGE Startup Test Team change the same file: only one of them is on at a time.
 // The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
 // (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
@@ -171,9 +172,12 @@ mods.push(
     // The game's still Abydos ad, at its own paths and with its own names.
     const abydos = "base\\gameplay\\gui\\world\\adverts\\abydos\\abydos.inkwidget";
     await writeAd(m, testAd("IN PLACE OF ABYDOS"), "abydos", abydos, `${at}abydos.inkanim`, atlas, (s) => `abydos_${s.replace("3_3", "3.3")}`);
+    // The game's still Gotchrome ad, by its TweakDB record alone.
+    await writeAd(m, testAd("IN PLACE OF GOTCHROME"), "edge_gotchrome", `${at}gotchrome.inkwidget`, `${at}gotchrome.inkanim`, atlas);
+    const gotchrome = ads.adTweak({ id: "edge_gotchrome", library: `${at}gotchrome.inkwidget`, shapes: ads.AdShapes.map((s) => s.id), groups: [], instead: [{ id: "Adverts.gotchrome", shapes: ["16x9", "1x1", "4x3", "21x9", "3_3x1"] }] });
     const groups = ads.AdGroups.map((g) => g.id).filter((g) => g !== "Adverts.Kabuki");
     const tweak = ads.adTweak({ id: "edge_ad_test", library: `${at}ad_test.inkwidget`, shapes: ads.AdShapes.map((s) => s.id), groups });
-    fs.writeFileSync(file(m.dir, "r6/tweaks/EdgeAdTest/ad.yaml"), `${tweak}\n# Kabuki shows nothing else, so the test needs no luck.\nAdverts.Kabuki.advertisements:\n  - Adverts.edge_ad_test\n`);
+    fs.writeFileSync(file(m.dir, "r6/tweaks/EdgeAdTest/ad.yaml"), `${tweak}\n${gotchrome}\n# Kabuki shows nothing else, so the test needs no luck.\nAdverts.Kabuki.advertisements:\n  - Adverts.edge_ad_test\n`);
   }),
 );
 await bridge.stopAndWait();

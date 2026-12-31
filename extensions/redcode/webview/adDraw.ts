@@ -223,10 +223,11 @@ export class AdPainter extends InkPainter {
       }
       case "text": {
         const x = d.text!, key = fontKey(x.family ?? "", x.weight ?? ""), h = x.size * FontLine.height;
-        x.value.split("\n").forEach((line, i) => {
+        const lines = x.value.split("\n"), top = (d.h - lines.length * h) * (x.down === "Center" ? 0.5 : x.down === "Bottom" ? 1 : 0);
+        lines.forEach((line, i) => {
           const tex = this.written(line, key, x.size, this.view.k * Math.hypot(d.m[2], d.m[3])), w = this.width(line, key, x.size);
           const left = x.align === "Center" ? (d.w - w) / 2 : x.align === "Right" ? d.w - w : 0;
-          if (tex) this.paint(d.m, [left, i * h, w, h], tex, [0, 0, 1, 1], d.tint, alpha);
+          if (tex) this.paint(d.m, [left, top + i * h, w, h], tex, [0, 0, 1, 1], d.tint, alpha);
         });
         break;
       }

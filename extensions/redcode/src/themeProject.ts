@@ -4,7 +4,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanBackdrop, gameBackdrop, type Backdrop, type BackdropPicture } from "./backdrop";
-import { cleanMade, foreignFiles, hashOf, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
+import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { imageSize } from "./newFile";
 import type { PaintJob, PaintOut } from "./themePaint";
 import type { TextureSetup } from "./types";
@@ -31,8 +31,10 @@ export interface ThemeSetup {
   applied?: string;
 }
 
+/** Where an editor keeps the modder's own pictures, in source/raw. */
+export type PictureFolder = "theme" | "ads";
 export const themeFile = (projectDir: string): string => path.join(projectDir, "source", "theme.json");
-export const pictureFile = (projectDir: string, file: string): string => path.join(projectDir, "source", "raw", "theme", file);
+export const pictureFile = (projectDir: string, file: string, folder: PictureFolder = "theme"): string => path.join(projectDir, "source", "raw", folder, file);
 export const themeKey = (backdrop: Backdrop): string => hashOf(Buffer.from(JSON.stringify(backdrop)));
 export const emptyTheme = (): ThemeSetup => ({ version: 1, backdrop: gameBackdrop(), made: [] });
 
@@ -53,14 +55,14 @@ export const PictureTypes = ["png", "jpg", "jpeg", "tga", "dds", "bmp", "tif", "
 const LargestSide = 8192;
 
 /** Copies a picture into the project and says what it is called there. Another one of the same name keeps its own. */
-export async function addPicture(projectDir: string, source: string): Promise<Pick<BackdropPicture, "file" | "name">> {
+export async function addPicture(projectDir: string, source: string, folder: PictureFolder = "theme"): Promise<Pick<BackdropPicture, "file" | "name">> {
   const ext = path.extname(source).slice(1).toLowerCase(), name = path.basename(source);
   if (!PictureTypes.includes(ext)) throw new Error(`${name} is not a picture the editor can read (${PictureTypes.join(", ")}).`);
   const bytes = await fs.promises.readFile(source), size = imageSize(bytes, ext);
-  if (size && Math.max(size.width, size.height) > LargestSide) throw new Error(`${name} is ${size.width} by ${size.height}. Make it ${LargestSide} pixels or smaller each way; the game's own is 3840 by 2160.`);
+  if (size && Math.max(size.width, size.height) > LargestSide) throw new Error(`${name} is ${size.width} by ${size.height}. Make it ${LargestSide} pixels or smaller each way${folder === "theme" ? "; the game's own is 3840 by 2160" : ""}.`);
   const base = path.basename(source, path.extname(source)).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "picture";
   for (let i = 1; ; i++) {
-    const file = `${i === 1 ? base : `${base}_${i}`}.${ext}`, to = pictureFile(projectDir, file);
+    const file = `${i === 1 ? base : `${base}_${i}`}.${ext}`, to = pictureFile(projectDir, file, folder);
     if (fs.existsSync(to)) {
       if (hashOf(await fs.promises.readFile(to)) === hashOf(bytes)) return { file, name };
       continue;
@@ -100,9 +102,9 @@ export async function gamePng(t: ThemeTools, gamePath: string): Promise<string> 
 }
 
 /** The modder's picture as a PNG: itself, or a copy in the cache when it is of another kind. */
-export async function picturePng(t: ThemeTools, projectDir: string, file: string): Promise<string> {
-  const from = pictureFile(projectDir, file);
-  if (!fs.existsSync(from)) throw new Error(`The picture ${file} is not in the project's source/raw/theme any more. Choose it again.`);
+export async function picturePng(t: ThemeTools, projectDir: string, file: string, folder: PictureFolder = "theme"): Promise<string> {
+  const from = pictureFile(projectDir, file, folder);
+  if (!fs.existsSync(from)) throw new Error(`The picture ${file} is not in the project's source/raw/${folder} any more. Choose it again.`);
   if (file.endsWith(".png")) return from;
   const to = path.join(t.cache, "pictures", `${hashOf(await fs.promises.readFile(from)).slice(0, 24)}.png`);
   if (!fs.existsSync(to)) {
@@ -132,7 +134,7 @@ export async function perkSheets(bridge: Pick<ThemeBridge, "toJson">): Promise<{
   return out;
 }
 
-const pngSize = (file: string): { width: number; height: number } => {
+export const pngSize = (file: string): { width: number; height: number } => {
   const head = Buffer.alloc(24), fd = fs.openSync(file, "r");
   try {
     fs.readSync(fd, head, 0, 24, 0);
@@ -169,8 +171,7 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
           if (!fs.existsSync(file)) throw new Error(`WolvenKit's import wrote no texture at ${o.path}. Its reason is in the REDcode log.`);
         }),
       );
-    // What the last Apply wrote and this one does not need.
-    removeMade(projectDir, setup.made.filter((m) => !made.some((x) => x.path === m.path)));
+    removeMade(projectDir, leftOver(setup.made, made));
     return { version: 1, backdrop, made, applied };
   } finally {
     // Our own folder, made above.

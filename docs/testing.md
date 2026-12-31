@@ -4949,7 +4949,7 @@ Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PA
 | AD-1 | Go to Kabuki (fast travel **Kabuki: Central**) and look at the screens and billboards near and far | The ad `EDGE AD TEST` on every ad screen that is near: yellow title, `2077`, an orange disc, a box, a violet and blue ground |
 | AD-2 | Watch one such ad for 24 seconds, two rounds | The ground wipes in; the title moves down and back past its place, grows and gets a light over it; the disc turns, blurs and flickers; the box goes red to green, leans and jumps; `2077` comes at 2 s and breaks up near 8 s. Write down each that does not happen |
 | AD-3 | Walk away from one large billboard until it is far, then back | Write down when our ad gives way to a still picture of a game ad, and when it comes back |
-| AD-4 | In another district, such as Little China, look at ten ad screens | `EDGE AD TEST` on some of them, the game's own on the rest. Write down how many. `IN PLACE OF ABYDOS` where the game had its still Abydos ad |
+| AD-4 | In another district, such as Little China, look at ten ad screens | `EDGE AD TEST` on some of them, the game's own on the rest. Write down how many. `IN PLACE OF ABYDOS` where the game had its still Abydos ad, and `IN PLACE OF GOTCHROME` where it had its still Gotchrome ad. The second is how the Ad Editor's **Instead of** works: write down if you see the game's own Gotchrome near you |
 
 **Second start** (quit; turn EDGE Startup Test off; add **EDGE Startup Test Team**, **EDGE Startup Test Swap** and **EDGE Startup Test Key**; deploy). EDGE Startup Test and EDGE Startup Test Team are never on together.
 
@@ -4991,10 +4991,35 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: the easings, the steps, wipes, gradients, masks, effects, reading and keeping. The page in Chrome over the real REDbridge 0.25.0: 303 ads listed and every file read, no error. 118 moving ads compared with their still twins by numbers: most the same to the last pixel at some moment, those that differ and were looked at differ by design. Perk Trees' six screens the same to the last pixel as before. Not run in VS Code |
+| 2026-12-31, EDGEweb's run on ff13df7 (EDGEkit, REDbridge 0.25.0) | AE-1 to AE-8 pass; the first list came after 13 seconds. In 1:1, 4:3 and 3:4 **Combatcab Animated** shows a brighter orange block at the lower left while the taxi drives in or out. That is in the game's own file: a plain rectangle lies there under a picture that ends above it. AE-9 waits for the game |
+
+## Ad Editor: a still ad of your own (AD2)
+
+`docs/design/ad-editor.md`, AD2 as built. No game needed: AD0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), and two pictures, one of them a `.png` that is see-through in places.
+
+| Step | Do | Should see |
+|---|---|---|
+| AO-1 | Press F1, run **REDcode: Open Ad Editor**, click **New Ad** beside **Yours**, type `Noodle Night` and press Enter | A dark empty ad opens, **Noodle Night** under **Yours**, "Empty" at the top right and **Apply** grey |
+| AO-2 | Under the picture click **Gradient**, then **Text**. At the right change **Words** to `NOODLE NIGHT` | The gradient fills the screen behind the text. The text changes as you type, and its yellow frame fits it |
+| AO-3 | At the right pick another **Font** and **Style**, and a **Color** | The text changes at once, or within two seconds the first time a font is used |
+| AO-4 | Click **Picture** under the picture and choose both of yours | Both are in the ad, in front. The see-through one shows what is behind it, with no dark or white rim |
+| AO-5 | Drag a picture slowly to the middle, drag one of its corners, then drag the round handle above it | A pink line shows where it snaps to the middle; it keeps its form as it grows; it turns, and stops for a moment when straight |
+| AO-6 | Press Ctrl+Z three times, then Ctrl+Y three times | Each change goes back one by one, then comes again |
+| AO-7 | Drag the text's row below a picture's row in the list under the ad, then click **Hide** on that picture's row and again | The picture covers the text where they meet; it goes and comes back |
+| AO-8 | Click **All Shapes** above the ad, then **9:16**, and drag the text there. Click **16:9** | Nine shapes, each with everything inside. The text moves in 9:16 only; in 16:9 it is where it was. **Look:** do the nine look like an ad you could use? |
+| AO-9 | Click beside the ad so nothing is picked. At the right under **Instead of** click **Choose Ads**, type `gotchrome`, tick **Gotchrome** and press Enter | "Gotchrome" stands under **Instead of** with **Remove** beside it |
+| AO-10 | Click **Apply** and look into the project's folder | A progress message, then "In the project" at the top right. New files: `source/archive/<your mod>/ads/noodle_night.*` (six) and `source/resources/r6/tweaks/<your mod>/ad_noodle_night.yaml` |
+| AO-11 | Change the text's color, then run **Developer: Reload Window** from F1 | "Changed since Apply" before and after, with the same ad open and everything in it |
+| AO-12 | Click **Take Out** and answer the question | The seven files are gone, the ad and its pictures stay, and **Apply** can be clicked |
+| AO-13 | Click **Delete** and answer **Delete** | It is gone from **Yours**. Its file is in the recycle bin; the pictures are still in `source/raw/ads` |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: the sheet, cleaning a foreign ad, Apply and Take Out, the preview, moving, sizing and turning. Over the real REDbridge 0.25.0 in a scratch project: Apply took 7 seconds; its files read back draw the same as the editor in all nine shapes, number by number, and a see-through picture comes back with the edges the preview shows. The page in Chrome: a new ad, a text, a picture, dragging, sizing, Undo, a second shape, All Shapes, Apply, Delete, and back to the game's ads, with no error of the page's own. Not run in VS Code, nothing run in the game |
 
 ## Theme Editor, the background (TH1)
 
-`docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.
+`docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.
 
 | Step | Do | Should see |
 |---|---|---|

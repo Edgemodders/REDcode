@@ -4912,6 +4912,124 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     await assert.rejects(paintAside(require.resolve("../dist/themePaint.js"), { do: "shrink", from: path.join(cache, "nothing.png"), to: path.join(cache, "x.png"), width: 1, height: 1 }), /nothing\.png/);
   });
 
+  await check("an ad's picture: moving, sizing, turning and what it snaps to", () => {
+    const a = require("../dist/adPlace.js"), p = { x: 100, y: 100, w: 80, h: 40, turn: 0 }, lines = a.linesFor(1000, 500, [{ x: 300, y: 300, w: 100, h: 100, turn: 0 }, { x: 500, y: 250, w: 1000, h: 500, turn: 0 }]);
+    assert.deepEqual(lines, { x: [0, 500, 1000, 250, 300, 350], y: [0, 250, 500, 250, 300, 350] }, "one that covers the screen gives no lines of its own");
+    assert.deepEqual(a.moved(p, 107, 3, lines, 6), { place: { ...p, x: 210, y: 103 }, on: { x: [250], y: [] } }, "its right side on the other's left");
+    assert.deepEqual(a.moved(p, 107, 3, undefined, 6).place, { ...p, x: 207, y: 103 });
+    assert.deepEqual(a.sized(p, { x: 1, y: 0 }, [140, 100], [160, 130], false, undefined, 6).place, { ...p, x: 110, w: 100 }, "the left side stays");
+    assert.deepEqual(a.sized(p, { x: -1, y: -1 }, [60, 80], [20, 60], true, undefined, 6).place, { ...p, x: 80, y: 90, w: 120, h: 60 }, "the corner across stays, and the form");
+    assert.deepEqual(a.sized(p, { x: 1, y: 0 }, [140, 100], [247, 100], false, lines, 6), { place: { ...p, x: 155, w: 190 }, on: { x: [250], y: [] } });
+    // The side across stays where it is on a turned one too.
+    const t = { ...p, turn: 90 }, big = a.sized(t, { x: 1, y: 0 }, [100, 140], [100, 170], false, undefined, 6).place;
+    assert.ok(Math.abs(big.w - 110) < 1e-9 && Math.abs(big.x - 100) < 1e-9 && Math.abs(big.y - 115) < 1e-9);
+    assert.ok(a.sized(p, { x: 1, y: 1 }, [140, 120], [-500, -500], true, undefined, 6).place.h >= 4, "never turned inside out");
+    assert.equal(a.turnedTo(p, [100, 50], [150, 100], false).turn, 90);
+    assert.equal(a.turnedTo(p, [100, 50], [101, 50], false).turn, 0, "nearly straight is straight");
+    assert.equal(a.turnedTo(p, [100, 50], [100, 150], false).turn, 180);
+    assert.deepEqual(a.regrown(p, 100, 60, "Left"), { ...p, x: 110, y: 110, w: 100, h: 60 });
+    assert.ok(a.inside(t, [100, 138]) && !a.inside(t, [138, 100]));
+    assert.equal(a.covers({ ...t, w: 2000, h: 2000 }, 1000, 500), false, "a turned one does not cover");
+  });
+
+  await check("ad editor: a sheet holds every picture once, apart, and divides by two and three", () => {
+    const { packSheet, sheetSize, SheetEdge } = require("../dist/adSheet.js");
+    assert.deepEqual([sheetSize({ width: 4000, height: 2000 }, { w: 500, h: 250 }), sheetSize({ width: 100, height: 100 }, { w: 500, h: 250 }), sheetSize({ width: 4000, height: 2000 }, { w: 500, h: 500 })], [{ width: 1000, height: 500 }, { width: 100, height: 100 }, { width: 2000, height: 1000 }]);
+    const many = Array.from({ length: 23 }, (_, i) => ({ file: `p${i}.png`, width: 7 + ((i * 97) % 900), height: 5 + ((i * 61) % 700) }));
+    for (const list of [many, [{ file: "a", width: 1, height: 1 }], Array.from({ length: 12 }, (_, i) => ({ file: `b${i}`, width: 2048, height: 2048 }))]) {
+      const s = packSheet(list), boxes = s.pictures;
+      assert.ok(s.width % 24 === 0 && s.height % 24 === 0 && s.width <= 4096 && s.height <= 4096 && boxes.length === list.length);
+      for (const [i, a] of boxes.entries()) {
+        assert.ok(a.left >= SheetEdge && a.top >= SheetEdge && a.left + a.width + SheetEdge <= s.width && a.top + a.height + SheetEdge <= s.height, a.file);
+        for (const b of boxes.slice(i + 1)) assert.ok(a.left + a.width + 2 * SheetEdge <= b.left || b.left + b.width + 2 * SheetEdge <= a.left || a.top + a.height + 2 * SheetEdge <= b.top || b.top + b.height + 2 * SheetEdge <= a.top, `${a.file} and ${b.file}`);
+      }
+    }
+    const { width, height } = packSheet(many);
+    assert.ok(many.reduce((n, p) => n + p.width * p.height, 0) / (width * height) > 0.6, "most of the sheet is used");
+  });
+
+  await check("ad editor: an ad from somebody else is cleaned", () => {
+    const ap = require("../dist/adProject.js"), dir = path.join(tmp, "adbad"), at = path.join(dir, "source", "ads");
+    fs.mkdirSync(at, { recursive: true });
+    fs.writeFileSync(path.join(dir, "source", "keep.txt"), "keep");
+    const ad = { name: "Bad", shape: "5x5", shapes: ["1x1", "7x7"], length: -1, background: ["x"], layers: [{ kind: "picture", file: "..\\..\\x.png" }, { kind: "text", text: "hi", font: "C:\\x", style: "Black", size: 1e9, id: "a", place: { x: NaN, w: -4 }, places: { "16x9": {}, "9x9": {} }, clips: [{ kind: "slide", to: 3, start: 0, end: 1 }, { kind: "constructor", to: 3, start: 0, end: 1 }, { kind: "fade", to: 0, start: 1, end: 2, ease: "x" }] }, { kind: "box", id: "a" }, null, 7] };
+    fs.writeFileSync(path.join(at, "bad.redcode-ad.json"), JSON.stringify({ version: 1, ad, where: { groups: ["Adverts.Kabuki", "Adverts.X: evil"], instead: [{ id: "Adverts.Abydos", shapes: ["16x9", "c"] }, { id: "a b:\n  x", shapes: ["16x9"] }] }, made: [{ path: "..\\keep.txt", hash: "x" }, { path: "r6\\tweaks\\a.yaml", hash: "y", in: "resources" }, { path: "a.xbm", hash: "z", in: "elsewhere" }] }));
+    fs.writeFileSync(path.join(at, "newer.redcode-ad.json"), '{"version":2}');
+    fs.writeFileSync(path.join(at, "Not One.redcode-ad.json"), "{}");
+    const [a, b, ...more] = ap.listAds(dir);
+    assert.equal(more.length, 0);
+    assert.match(b.error, /another version/);
+    const s = a.setup, [text, box] = s.ad.layers;
+    assert.deepEqual([s.ad.shape, s.ad.shapes, s.ad.length, s.ad.background, s.ad.layers.length], ["1x1", ["1x1"], 0.5, [0, 0, 0], 2]);
+    assert.deepEqual([text.size, text.style, text.place, Object.keys(text.places), text.clips.map((c) => [c.kind, c.ease])], [1000, "Regular", { x: 512, y: 512, w: 1, h: 512, turn: 0 }, ["16x9"], [["fade", "smooth"]]]);
+    assert.ok(box.id !== text.id);
+    assert.deepEqual(s.where, { groups: ["Adverts.Kabuki"], instead: [{ id: "Adverts.Abydos", shapes: ["16x9"] }] });
+    assert.deepEqual(s.made, [{ path: "r6\\tweaks\\a.yaml", hash: "y", in: "resources" }, { path: "a.xbm", hash: "z" }]);
+    assert.throws(() => ap.adFile(dir, "..\\x"), /not the name/);
+  });
+
+  await check("ad editor: Apply writes an ad's files and its tweak, Take Out leaves none, and nothing foreign is lost", async () => {
+    const ap = require("../dist/adProject.js"), tp = require("../dist/themeProject.js"), { runPaint } = require("../dist/themePaint.js"), { PNG } = require("pngjs");
+    const dir = path.join(tmp, "adproject"), cache = path.join(tmp, "adcache"), at = (...p) => path.join(dir, "source", ...p);
+    fs.mkdirSync(at("archive"), { recursive: true });
+    const p = new PNG({ width: 90, height: 60 });
+    for (let i = 0; i < p.data.length; i++) p.data[i] = [200, 100, 50, 128][i % 4];
+    fs.writeFileSync(path.join(tmp, "Logo.PNG"), PNG.sync.write(p));
+    const picture = await tp.addPicture(dir, path.join(tmp, "Logo.PNG"), "ads");
+    assert.ok(fs.existsSync(at("raw", "ads", picture.file)));
+    const bridge = { fromJson: async (out, { json }) => fs.writeFileSync(out, json), importFile: async (f, raw, archive, keep, template, setup) => (assert.equal(setup.compression, "TCM_DXTAlpha"), fs.mkdirSync(path.dirname(path.join(archive, path.relative(raw, f))), { recursive: true }), fs.copyFileSync(f, path.join(archive, path.relative(raw, f).replace(/\.png$/, ".xbm")))) };
+    const t = { bridge, cache, paint: async (job) => runPaint(job) };
+    const id = ap.addAd(dir, "Night Noodles!");
+    assert.deepEqual([id, ap.addAd(dir, "night noodles")], ["night_noodles", "night_noodles_2"]);
+    let s = ap.readAd(dir, id);
+    assert.equal(s.where.groups.length, 17);
+    await assert.rejects(ap.applyAd(t, dir, "My Mod", id, s), /nothing in it/);
+    const layer = (o) => ({ name: o.id, color: [1, 1, 1], opacity: 1, start: 0, end: 10, fadeIn: 0, fadeOut: 0, clips: [], ...o });
+    s.ad.layers = [layer({ id: "t", kind: "text", text: 'Say "NOODLES": 5', font: "base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily", style: "Bold", size: 60, align: "Center", place: { x: 512, y: 100, w: 400, h: 80, turn: 0 } }), layer({ id: "p", kind: "picture", file: picture.file, place: { x: 512, y: 300, w: 300, h: 200, turn: 0 } })];
+    s.ad.shapes = ["16x9"];
+    await assert.rejects(ap.applyAd(t, dir, "My Mod", id, { ...s, where: { groups: [], instead: [] } }), /shows nowhere/);
+    s.where = { groups: ["Adverts.Kabuki"], instead: [{ id: "Adverts.Gotchrome", shapes: ["16x9", "1x1"] }] };
+    ap.writeAd(dir, id, s);
+    assert.deepEqual(ap.readAd(dir, id), s, "it comes back as it was kept");
+    const f = ap.adFiles("My Mod", id);
+    s = await ap.applyAd(t, dir, "My Mod", id, s);
+    assert.deepEqual(s.made.map((m) => m.path), [...f.sheets, f.atlas, f.animations, f.library, f.tweak.path]);
+    assert.deepEqual([ap.foreignAd(dir, "My Mod", id, s), s.applied === ap.adKey(s), fs.readdirSync(cache)], [[], true, []]);
+    const sizes = f.sheets.map((x) => PNG.sync.read(fs.readFileSync(at("archive", ...x.split("\\"))))), [big] = sizes;
+    assert.deepEqual(sizes.map((x) => [x.width, x.height]), [[120, 72], [60, 36], [40, 24]]);
+    assert.deepEqual([...big.data.subarray((30 * 120 + 40) * 4, (30 * 120 + 40) * 4 + 4)], [200, 100, 50, 128], "a see-through picture goes in as it is: the import multiplies its opacity in");
+    assert.deepEqual(fs.readFileSync(at("resources", ...f.tweak.path.split("\\")), "utf8").split("\n").slice(1), [
+      "Adverts.my_mod_night_noodles:", "  $type: gamedataAdvertisement_Record", "  resource: my_mod\\ads\\night_noodles.inkwidget", "  definitions:", "    - Adverts.my_mod_night_noodles_16x9", "    - Adverts.my_mod_night_noodles_1x1", "",
+      "Adverts.my_mod_night_noodles_16x9:", "  $type: gamedataAdvertisementFormatDef_Record", "  format: Format_16x9", "  libraryName: my_mod_night_noodles_16x9", "",
+      "Adverts.my_mod_night_noodles_1x1:", "  $type: gamedataAdvertisementFormatDef_Record", "  format: Format_1x1", "  libraryName: my_mod_night_noodles_1x1", "",
+      "Adverts.Kabuki.advertisements:", "  - !append Adverts.my_mod_night_noodles", "",
+      "Adverts.Gotchrome:", "  resource: my_mod\\ads\\night_noodles.inkwidget", "  definitions:", "    - Adverts.my_mod_night_noodles_16x9", "    - Adverts.my_mod_night_noodles_1x1", "",
+    ]);
+    // Without the picture its sheet goes; a tweak changed by hand is named and stays.
+    s = await ap.applyAd(t, dir, "My Mod", id, { ...s, ad: { ...s.ad, layers: s.ad.layers.slice(0, 1) } });
+    assert.deepEqual([s.made.length, fs.existsSync(at("archive", ...f.atlas.split("\\")))], [3, false]);
+    fs.appendFileSync(at("resources", ...f.tweak.path.split("\\")), "# mine\n");
+    assert.deepEqual(ap.foreignAd(dir, "My Mod", id, s), [f.tweak.path]);
+    s = ap.takeOutAd(dir, s);
+    assert.deepEqual([s.made, fs.readdirSync(at("archive")), fs.readdirSync(at("resources", "r6", "tweaks", "my_mod"))], [[], [], [`ad_${id}.yaml`]]);
+  });
+
+  await check("ad editor: the preview draws an ad from the same steps the game's files have", () => {
+    const { previewShape } = require("../dist/adPreview.js"), { InkPlay } = require("../dist/inkPlay.js"), { InkHandles, inkDrawables } = require("../dist/inkLayout.js");
+    const at = { start: 0, end: 10, fadeIn: 0, fadeOut: 0, opacity: 0.5, color: [1, 0.5, 0] };
+    const ad = { version: 1, name: "a", length: 10, loop: 0, shape: "16x9", shapes: ["16x9"], background: [0, 0, 0.2], light: [1, 1, 1], layers: [{ ...at, id: "t", name: "t", kind: "text", text: "HI", font: "base\\f\\raj.inkfontfamily", style: "Bold", size: 60, align: "Right", place: { x: 500, y: 100, w: 200, h: 100, turn: 0 }, clips: [{ id: "c", kind: "slide", to: [0.5, 0], start: 0, end: 10, ease: "linear" }] }, { ...at, id: "p", name: "p", kind: "picture", file: "x.png", place: { x: 500, y: 300, w: 100, h: 100, turn: 90 }, clips: [] }] };
+    const { file, item } = previewShape(ad, "16x9"), root = file.items[item].root;
+    const play = new InkPlay(root, file.sequences[0]);
+    play.at(5);
+    const list = inkDrawables(new InkHandles(undefined), root, { full: true, partSize: () => undefined, textSize: () => ({ w: 1, h: 1 }) });
+    assert.deepEqual(list.map((d) => d.kind), ["rect", "image", "text"], "the lowest first");
+    const [ground, image, text] = list;
+    assert.deepEqual([ground.w, ground.h, ground.tint], [1024, 576, [0, 0, 0.2, 1]]);
+    assert.deepEqual([image.atlas, image.part, image.opacity], ["own", "x.png", 0.5]);
+    assert.deepEqual(image.m.map((n) => Math.round(n)), [0, 1, -1, 0, 550, 250]);
+    assert.deepEqual([text.text.value, text.text.align, text.text.down, text.text.size, text.text.weight, text.m[4], text.m[5]], ["HI", "Right", "Center", 60, "Bold", 656, 50]);
+  });
+
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {
     const sp = require("../dist/startupProject.js"), dir = path.join(tmp, "startbad");
     fs.mkdirSync(path.join(dir, "source"), { recursive: true });

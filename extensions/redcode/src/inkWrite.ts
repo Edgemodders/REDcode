@@ -24,6 +24,20 @@ export type InkEffect =
   | { type: "LightSweep"; name: string; angle: number; width: number; intensity: number; position: Vec2 }
   | { type: "BoxBlur"; name: string; intensity: number; dimension: "Horizontal" | "Vertical" };
 
+/** An effect's own values, by the names its file has for them. */
+export function effectValues(e: InkEffect): Json {
+  switch (e.type) {
+    case "Glitch":
+      return { intensity: e.intensity, offsetX: 0, offsetY: 0, sizeX: e.size[0], sizeY: e.size[1] };
+    case "LinearWipe":
+      return { angle: e.angle, transition: e.transition };
+    case "LightSweep":
+      return { positionX: e.position[0], positionY: e.position[1], angle: e.angle, width: e.width, intensity: e.intensity };
+    case "BoxBlur":
+      return { samples: 10, intensity: e.intensity, blurDimension: e.dimension };
+  }
+}
+
 interface InkBase {
   name: string;
   /** The left top corner in the parent, before the scale and the turn, which go around the middle. */
@@ -72,17 +86,7 @@ class ItemWriter {
   }
 
   private effect(e: InkEffect): Json {
-    const base = { $type: `ink${e.type}Effect`, effectName: cname(e.name), isEnabled: 1 };
-    switch (e.type) {
-      case "Glitch":
-        return this.make({ ...base, intensity: e.intensity, offsetX: 0, offsetY: 0, sizeX: e.size[0], sizeY: e.size[1] });
-      case "LinearWipe":
-        return this.make({ ...base, angle: e.angle, transition: e.transition });
-      case "LightSweep":
-        return this.make({ ...base, positionX: e.position[0], positionY: e.position[1], angle: e.angle, width: e.width, intensity: e.intensity });
-      case "BoxBlur":
-        return this.make({ ...base, samples: 10, intensity: e.intensity, blurDimension: e.dimension });
-    }
+    return this.make({ $type: `ink${e.type}Effect`, effectName: cname(e.name), isEnabled: 1, ...effectValues(e) });
   }
 
   private widget(n: InkBase, type: string, parent: string | undefined, own: (id: string) => Json): Json {

@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, is built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, and AD2, a still ad of one's own, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -63,10 +63,10 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | Part | Way |
 |---|---|
 | The ad | One file of our own in the project (`.redcode-ad.json`), from which REDcode makes the game's files. The editor opens that file again as it was left |
-| The game's files | One `.inkwidget` with a drawing per shape, one `.inkanim` with an animation per shape, one atlas in three sizes with all the pictures |
+| The game's files | One `.inkwidget` with a drawing per shape, one `.inkanim` with an animation per shape, one atlas in three sizes with all the pictures, in `<mod>\ads` |
 | The timeline | Worked out to plain steps from one value to the next, the only kind the game's own ads use. Each step says what it moves, from what, to what, when and with which easing |
 | In the City | TweakXL: new records for the ad and its shapes, added to the districts' groups. No game file is replaced |
-| Instead of | The same paths as the game's ad |
+| Instead of | TweakXL too: the game's record for that ad points at our file. No game file is replaced, and two mods that replace different ads get on |
 | Drawing | The drawing part Perk Trees has, shared by all these editors. It learns time, gradients, the effects and the game's other fonts |
 
 ## Stages
@@ -100,6 +100,31 @@ What the game's files say, found on the way:
 - A gradient at 0 degrees runs down from its first color, at 90 to the right.
 - A mask cuts everything beside it in the same canvas. Its own opacity (often 0.01) says nothing.
 - Many ads are in the game twice, still and moving, under two names. The moving ones pass through the still one's picture, to the last pixel for most, which is how the drawing was checked.
+
+## AD2 as built
+
+Built on 2026-12-31. The tab has two lists: **Yours**, the open project's ads, over **The game's ads**.
+
+| Part | How it is |
+|---|---|
+| The ad | `source/ads/<name>.redcode-ad.json`, kept a moment after each change. A file from somebody else's project is cleaned as it is read (`src/adClean.ts`) |
+| **New Ad** | Asks for a name. Drawn in 16:9, for all nine shapes; **Shapes** takes some off |
+| Layers | **Picture**, **Text**, **Box** and **Gradient**. The top row is in front; drag a row, or Alt with an arrow key, to change that. **Hide** on each row |
+| In the picture | Drag to move, corners and sides to size, the handle above to turn (Shift: steps of 15 degrees). It snaps to the edges and middles of the screen and of the other layers; Ctrl held stops that. Pictures and texts keep their form at the corners. Arrow keys move by a pixel, with Shift by ten. Undo, Redo, copy, paste, Ctrl+D |
+| Text | The game's fonts, seven families with their styles. It stays text in the game |
+| Pictures | Copied into `source/raw/ads`. Apply puts all of them on one sheet of at most 4096 pixels a side, each as large as it is drawn at most twice over, and writes the three sizes |
+| See-through pictures | Go in as they are. WolvenKit's import mixes the edges in linear light, as the game draws, so they get no dark rim |
+| **In the City** | A tick for each of the game's districts, all on for a new ad |
+| **Instead of** | A list of the game's ads with a filter. It says when another ad of the project has one already |
+| **Lamps** | The color a billboard's lamps take from the ad, by hand or from the picture |
+| **Apply**, **Take Out**, **Delete** | As in the Theme Editor: only files Apply wrote are ever replaced or removed without a question |
+| What draws it | The preview is made from the same description the game's files are written from (`src/adPreview.ts`) and drawn by the painter AD1 checked against the game's own ads |
+
+Players need TweakXL. Not in yet:
+
+- Opening one of the game's ads as a copy: with the timeline, AD3, since most of them move.
+- Fonts from the PC, made into pictures. A letter the game's font does not have shows nothing in the game.
+- Vending machines, whose ads have shapes of their own. They are left out of **Instead of**.
 
 ## Agreed
 

@@ -146,6 +146,11 @@ export class InkPainter {
   protected font(weight: string, size: number): string {
     return `${size}px "${this.family(weight)}", Bahnschrift, "Segoe UI", sans-serif`;
   }
+  /** For when a font has come: letters drawn before it are in another. */
+  forgetLetters(): void {
+    for (const t of this.letters.values()) this.gl.deleteTexture(t.tex);
+    this.letters.clear();
+  }
   /** How wide a text is, in the screen's units. */
   protected width(text: string, weight: string, size: number): number {
     this.pen.font = this.font(weight, 100);

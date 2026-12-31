@@ -50,9 +50,9 @@ export interface InkDrawable {
   /** What the widgets around it take from its opacity. */
   around: number;
   bind?: InkBindings;
-  /** Text: the point it is held by, as a share of its own size, and its alignment. */
+  /** Text: the point it is held by, as a share of its own size, and its alignment across and down. */
   /** `row`: it stands in this row with others, each as wide as its letters, so only the page can part them. */
-  text?: { value: string; key?: string; size: number; weight?: string; ax: number; ay: number; row?: string; family?: string; align?: string };
+  text?: { value: string; key?: string; size: number; weight?: string; ax: number; ay: number; row?: string; family?: string; align?: string; down?: string };
   /** A gradient's two colors; the angle in degrees. */
   gradient?: { from: InkColor; to: InkColor; angle: number; round?: true };
   /** A shape's corners, in the widget's own box. */
@@ -317,7 +317,7 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
         if (key.startsWith("LocKey#")) d.text.key = key;
         const weight = str(w.fontStyle);
         if (weight && weight !== "None") d.text.weight = weight;
-        if (options.full) Object.assign(d.text, { family: depot(w.fontFamily), align: str(w.textHorizontalAlignment) });
+        if (options.full) Object.assign(d.text, { family: depot(w.fontFamily), align: str(w.textHorizontalAlignment), down: str(w.textVerticalAlignment) });
       }
       if (effects.length) out.push(group(), d, end);
       else out.push(d);

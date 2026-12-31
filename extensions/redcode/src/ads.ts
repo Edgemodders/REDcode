@@ -380,6 +380,20 @@ export function adShape(ad: Ad, id: string, shape: AdShapeId, pictures: AdPictur
   return { item: { name: adItem(id, shape), size, children: nodes, advert: { animation, light: ad.light } }, sequence: { name: animation, targets } };
 }
 
+const Fonts = "base\\gameplay\\gui\\fonts\\";
+/** The game's fonts an ad can use, with the styles each file has (read from game 2.5). */
+export const AdFonts = [
+  { path: `${Fonts}raj\\raj.inkfontfamily`, label: "Rajdhani", styles: ["Regular", "Medium", "Semi-Bold", "Bold"] },
+  { path: `${Fonts}orbitron\\orbitron.inkfontfamily`, label: "Orbitron", styles: ["Regular", "Medium", "Bold", "Black"] },
+  { path: `${Fonts}industry\\industry.inkfontfamily`, label: "Industry", styles: ["Demi"] },
+  { path: `${Fonts}blender\\blender.inkfontfamily`, label: "Blender", styles: ["Book", "Book Italic", "Bold", "Bold Italic"] },
+  { path: `${Fonts}arame\\arame.inkfontfamily`, label: "Arame", styles: ["Regular", "Bold"] },
+  { path: `${Fonts}digital_readout\\digitalreadout.inkfontfamily`, label: "Digital Readout", styles: ["Regular"] },
+  { path: `${Fonts}arial\\arial.inkfontfamily`, label: "Arial", styles: ["Regular", "Bold"] },
+  { path: `${Fonts}foreign\\russian\\raj_rus.inkfontfamily`, label: "Rajdhani Cyrillic", styles: ["Medium", "Semi-Bold"] },
+  { path: `${Fonts}foreign\\japanese\\mgenplus\\mgenplus.inkfontfamily`, label: "Mgen+ (Japanese)", styles: ["Light", "Regular", "Medium", "Semi-Bold", "Bold", "Heavy"] },
+] as const;
+
 /** The districts whose screens draw from a list of ads, by the game's own names. */
 export const AdGroups = [
   { id: "Adverts.Kabuki", label: "Kabuki" },
@@ -401,10 +415,15 @@ export const AdGroups = [
   { id: "Adverts.AllAdvertisements", label: "Screens with no district" },
 ] as const;
 
-/** The TweakXL file that brings an ad into the city: its records, and the groups it joins. */
-export function adTweak(o: { id: string; library: string; shapes: readonly AdShapeId[]; groups: readonly string[] }): string {
-  const lines = [`Adverts.${o.id}:`, "  $type: gamedataAdvertisement_Record", `  resource: ${o.library}`, "  definitions:", ...o.shapes.map((s) => `    - Adverts.${adItem(o.id, s)}`), ""];
+/**
+ * The TweakXL file that brings an ad into the city: its records, the groups it joins, and the ads of the game it takes the
+ * place of. Those keep their record, which then names our drawing, so a screen that asks for one by name shows it too.
+ */
+export function adTweak(o: { id: string; library: string; shapes: readonly AdShapeId[]; groups: readonly string[]; instead?: readonly { id: string; shapes: readonly AdShapeId[] }[] }): string {
+  const drawing = (shapes: readonly AdShapeId[]) => [`  resource: ${o.library}`, "  definitions:", ...shapes.map((s) => `    - Adverts.${adItem(o.id, s)}`), ""];
+  const lines = [`Adverts.${o.id}:`, "  $type: gamedataAdvertisement_Record", ...drawing(o.shapes)];
   for (const s of o.shapes) lines.push(`Adverts.${adItem(o.id, s)}:`, "  $type: gamedataAdvertisementFormatDef_Record", `  format: Format_${s}`, `  libraryName: ${adItem(o.id, s)}`, "");
   for (const g of o.groups) lines.push(`${g}.advertisements:`, `  - !append Adverts.${o.id}`, "");
+  for (const r of o.instead ?? []) lines.push(`${r.id}:`, ...drawing(r.shapes));
   return lines.join("\n");
 }

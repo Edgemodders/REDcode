@@ -1,0 +1,773 @@
+// Making an ad of one's own (docs/design/ad-editor.md, AD2): the picture with its layers to move, size and turn, the shapes,
+// the list of layers under it, and the settings beside it. The host (src/adView.ts) keeps the ad in the project; the picture is
+// drawn by the same code as the game's own ads, from the same description the game's files are written from.
+
+import { freeId, showsNowhere, type AdWhere } from "../src/adClean";
+import { AdFonts, AdGroups, AdShapes, placeIn, shapeSize, type Ad, type AdLayer, type AdLook, type AdPlace, type AdShapeId } from "../src/ads";
+import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
+import type { Rgb } from "../src/inkWrite";
+import { OwnCanvas, type OwnThings } from "./adOwn";
+import { covers, inside, linesFor, moved, regrown, sized, tidy, turnedTo, type Hold, type Lines, type Spot } from "./adPlace";
+import { el, sideSplitter } from "./viewerKit";
+
+export interface EditorHost {
+  post(m: FromAdPage): void;
+  things: OwnThings;
+  /** The game's name for one of its ads. */
+  gameAd(id: string): string;
+  /** The ad changed: its row in the list may look or be called different. */
+  changed(my: MyAd): void;
+  side?: number;
+  onSide(width: number | undefined): void;
+}
+type TextLayer = Extract<AdLayer, { kind: "text" }>;
+interface Whole {
+  ad: Ad;
+  where: AdWhere;
+}
+
+export const button = (label: string, title: string, click: () => void, cls = ""): HTMLButtonElement => {
+  const b = el("button", cls, label);
+  b.type = "button";
+  b.title = title;
+  b.addEventListener("click", click);
+  return b;
+};
+const hex = (c: Rgb): string => `#${[c[0], c[1], c[2]].map((n) => Math.round(Math.max(0, Math.min(1, n)) * 255).toString(16).padStart(2, "0")).join("")}`;
+const rgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as unknown as Rgb;
+const near = (n: number, a: number, z: number) => Math.max(a, Math.min(z, n));
+const Holds: Hold[] = [{ x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }];
+const KindNames: Record<AdLook["kind"], string> = { picture: "Picture", text: "Text", box: "Box", gradient: "Gradient" };
+/** How near a line pulls, in the window's pixels. */
+const Pull = 6;
+const LineHeight = 1.276;
+
+export class AdEditor {
+  readonly body = el("div", "meshbody bbedit");
+  readonly bar: HTMLElement[];
+  private readonly name = el("span", "name");
+  private readonly status = el("span", "dim");
+  private readonly applyButton = button("Apply", "Make the ad's files for the game in the project. Pack and install as always", () => this.host.post({ type: "apply", id: this.flush() }), "main");
+  private readonly outButton = button("Take Out", "Take the ad's files for the game out of the project. The ad stays", () => this.host.post({ type: "takeOut", id: this.flush() }));
+  private readonly shapes = el("div", "bbshapes");
+  private readonly stage = el("div", "bbroom");
+  private readonly screen = el("div", "bbscreen");
+  private readonly marks = el("div", "bbmarks");
+  private readonly grid = el("div", "bbgrid");
+  private readonly rows = el("div", "bblayers");
+  private readonly side = el("div", "meshside bbside");
+  private readonly main: OwnCanvas;
+  private readonly other: OwnCanvas;
+  private my: MyAd | undefined;
+  private shape: AdShapeId = "16x9";
+  private all = false;
+  private picked: string | undefined;
+  private undo: string[] = [];
+  private redo: string[] = [];
+  private lastKind = "";
+  private waiting = 0;
+  private busy = false;
+  private frame = 0;
+  private k = 1;
+  private lines: Lines = { x: [], y: [] };
+  private copied: AdLayer | undefined;
+  /** The numbers of the picked layer's place, filled again while it is dragged. */
+  private placeFields: (() => void) | undefined;
+  /** Where a chosen picture goes: into this layer, else it becomes a new one. */
+  private swap: string | undefined;
+
+  constructor(private readonly host: EditorHost) {
+    this.main = new OwnCanvas(host.things);
+    this.other = new OwnCanvas(host.things);
+    this.bar = [this.name, el("span", "spacer"), this.status, button("Delete", "Delete this ad", () => this.host.post({ type: "delete", id: this.flush() })), this.outButton, this.applyButton];
+    const main = el("div", "bbmain"), add = el("div", "bbadd");
+    add.append(
+      el("span", "dim", "Add"),
+      button("Picture", "One or more pictures from the PC", () => this.choose()),
+      button("Text", "Words in one of the game's fonts", () => this.add({ kind: "text", text: "TEXT", font: AdFonts[0].path, style: "Bold", size: 100, align: "Center" })),
+      button("Box", "A rectangle in one color", () => this.add({ kind: "box" })),
+      button("Gradient", "One color running into another", () => this.add({ kind: "gradient", to: [0.1, 0.05, 0.3], angle: 0 })),
+    );
+    this.screen.append(this.main.canvas, this.marks);
+    this.stage.append(this.screen, this.grid);
+    this.stage.tabIndex = 0;
+    main.append(this.shapes, this.stage, add, this.rows);
+    this.body.append(main, this.side);
+    sideSplitter(this.body, this.side, { view: "ads", name: "Settings", width: host.side, onWidth: (w) => host.onSide(w) });
+    this.stage.addEventListener("pointerdown", (e) => this.press(e));
+    this.stage.addEventListener("dblclick", () => this.side.querySelector<HTMLElement>("textarea")?.focus());
+    this.rows.addEventListener("pointerdown", (e) => this.dragRow(e));
+    new ResizeObserver(() => this.fit()).observe(this.stage);
+    document.addEventListener("keydown", (e) => this.key(e));
+  }
+
+  // ---- what it shows ----
+
+  get id(): string | undefined {
+    return this.my?.id;
+  }
+  show(my: MyAd | undefined, shape?: AdShapeId): void {
+    if (this.my?.id === my?.id && my) return;
+    this.save(true);
+    this.my = my;
+    this.undo = [];
+    this.redo = [];
+    this.picked = undefined;
+    this.all = false;
+    this.lastKind = "";
+    if (!my) return;
+    this.shape = shape && my.ad.shapes.includes(shape) ? shape : my.ad.shape;
+    this.drawAll();
+    // An ad from elsewhere, or one closed before its font came.
+    this.refit();
+  }
+  told(applied: boolean, made: boolean): void {
+    if (!this.my) return;
+    this.my.applied = applied && !this.waiting;
+    this.my.made = made;
+    this.drawBar();
+  }
+  setBusy(on: boolean): void {
+    this.busy = on;
+    this.drawBar();
+  }
+  /** A picture or a font came. */
+  fresh(): void {
+    if (!this.my) return;
+    // Texts typed while their font was still on the way were measured in another.
+    this.refit();
+    this.paint();
+    if (!this.side.contains(document.activeElement)) this.drawSide();
+  }
+  chosen(file: string, name: string, w: number, h: number): void {
+    const swap = this.swap, title = name.replace(/\.\w+$/, "");
+    this.swap = undefined;
+    if (swap && this.my?.ad.layers.some((l) => l.id === swap && l.kind === "picture"))
+      return this.change("swap", ({ ad }) => {
+        const l = ad.layers.find((x) => x.id === swap)!;
+        if (l.kind !== "picture") return;
+        // As wide as before; the height follows the new picture's form.
+        const form = (p: AdPlace): AdPlace => ({ ...p, h: (p.w * h) / w });
+        Object.assign(l, { file, name: title, place: form(l.place), ...(l.places ? { places: Object.fromEntries(Object.entries(l.places).map(([s, p]) => [s, form(p)])) } : {}) });
+      }, true);
+    const [sw, sh] = shapeSize(this.shape), k = Math.min(1, (sw * 0.8) / w, (sh * 0.8) / h);
+    this.add({ kind: "picture", file }, { w: w * k, h: h * k }, title);
+  }
+  instead(id: string, list: AdWhere["instead"]): void {
+    if (id === this.my?.id) this.change("instead", (x) => (x.where.instead = list), true);
+  }
+
+  // ---- changes ----
+
+  private get now(): Whole {
+    return { ad: this.my!.ad, where: this.my!.where };
+  }
+  private get layer(): AdLayer | undefined {
+    return this.my?.ad.layers.find((l) => l.id === this.picked);
+  }
+  /** One change. A drag, or one field typed in, is one step of Undo. `all`: also the panel beside it. */
+  private change(kind: string, make: (x: Whole) => void, all = false): void {
+    if (!this.my) return;
+    const old = JSON.stringify(this.now), x = JSON.parse(old) as Whole;
+    make(x);
+    if (JSON.stringify(x) === old) return;
+    const goesOn = kind.startsWith("field:") || kind.startsWith("drag:");
+    if (!goesOn || kind !== this.lastKind) this.undo.push(old);
+    if (this.undo.length > 300) this.undo.shift();
+    this.lastKind = kind;
+    this.redo = [];
+    this.take(x, all);
+  }
+  private take(x: Whole, all: boolean): void {
+    Object.assign(this.my!, x, { applied: false });
+    this.save();
+    if (!this.my!.ad.shapes.includes(this.shape)) this.shape = this.my!.ad.shape;
+    if (all) this.drawAll();
+    else {
+      this.drawBar();
+      this.paint();
+      this.placeFields?.();
+    }
+    this.host.changed(this.my!);
+  }
+  private step(from: string[], to: string[]): void {
+    const x = from.pop();
+    if (!x || !this.my) return;
+    to.push(JSON.stringify(this.now));
+    this.lastKind = "";
+    this.take(JSON.parse(x) as Whole, true);
+  }
+  private save(now = false): void {
+    if (!this.my || (now && !this.waiting)) return;
+    clearTimeout(this.waiting);
+    const { id } = this.my;
+    const send = () => {
+      this.waiting = 0;
+      if (this.my?.id === id) this.host.post({ type: "keep", id, ad: this.my.ad, where: this.my.where });
+    };
+    if (now) send();
+    else this.waiting = window.setTimeout(send, 250);
+  }
+  /** What was changed a moment ago goes first. */
+  private flush(): string {
+    this.save(true);
+    return this.my!.id;
+  }
+  /** Changes the picked layer. */
+  private edit(kind: string, make: (l: AdLayer, ad: Ad) => void, all = false): void {
+    const id = this.picked;
+    this.change(kind, ({ ad }) => {
+      const l = ad.layers.find((x) => x.id === id);
+      if (l) make(l, ad);
+    }, all);
+  }
+
+  private choose(swap?: string): void {
+    this.swap = swap;
+    this.host.post({ type: "choosePicture" });
+  }
+  private add(look: AdLook, size?: { w: number; h: number }, name = ""): void {
+    if (!this.my) return;
+    this.all = false;
+    const { ad } = this.my, id = freeId(ad.layers, "l"), [w, h] = shapeSize(ad.shape);
+    const full = look.kind === "gradient", s = size ?? (full ? { w, h } : { w: w * 0.4, h: h * 0.3 });
+    // A new thing is made in the ad's own shape, whichever is in sight: the others follow it.
+    const k = Math.min(1, w / s.w, h / s.h);
+    const l = { ...look, id, name, color: look.kind === "box" ? [1, 0.85, 0.1] : look.kind === "gradient" ? [0.02, 0.03, 0.1] : [1, 1, 1], opacity: 1, start: 0, end: ad.length, fadeIn: 0, fadeOut: 0, clips: [], place: { x: w / 2, y: h / 2, w: s.w * k, h: s.h * k, turn: 0 } } as AdLayer;
+    if (l.kind === "text") this.measure(l, true);
+    this.picked = id;
+    this.change("add", (x) => {
+      // What fills the screen goes behind the rest.
+      if (full) x.ad.layers.push(l);
+      else x.ad.layers.unshift(l);
+    }, true);
+  }
+  private remove(): void {
+    const id = this.picked;
+    if (!id) return;
+    this.picked = undefined;
+    this.change("remove", (x) => (x.ad.layers = x.ad.layers.filter((l) => l.id !== id)), true);
+  }
+  private paste(from: AdLayer | undefined): void {
+    if (!from || !this.my) return;
+    const l = structuredClone(from), at = this.my.ad.layers.findIndex((x) => x.id === from.id);
+    l.id = freeId(this.my.ad.layers, "l");
+    if (at >= 0) for (const p of [l.place, ...Object.values(l.places ?? {})]) if (!covers(p, ...shapeSize(this.my.ad.shape))) Object.assign(p, { x: p.x + 20, y: p.y + 20 });
+    this.picked = l.id;
+    this.change("paste", (x) => void x.ad.layers.splice(Math.max(0, at), 0, l), true);
+  }
+
+  /** A text's box is as large as its letters. Without its font it waits: `fresh` measures again. */
+  private measure(l: TextLayer, middle = false): void {
+    this.host.things.font(l.font, l.style);
+    const size = this.main.painter.textSize(l.text || " ", fontKey(l.font, l.style), l.size), w = Math.max(4, size.w), h = Math.max(4, l.text.split("\n").length * l.size * LineHeight);
+    const p = l.place;
+    if (Math.abs(p.w - w) < 0.05 && Math.abs(p.h - h) < 0.05) return;
+    if (middle) return void (l.place = tidy({ ...p, w, h }));
+    for (const [s, o] of Object.entries(l.places ?? {})) l.places![s as AdShapeId] = tidy(regrown(o, (w * o.h) / p.h, (h * o.h) / p.h, l.align));
+    l.place = { ...tidy(regrown(p, w, h, l.align)), h };
+  }
+  private refit(): void {
+    const { ad } = this.my!;
+    const changed = ad.layers.filter((l): l is TextLayer => l.kind === "text" && this.host.things.font(l.font, l.style)).filter((l) => {
+      const was = JSON.stringify([l.place, l.places]);
+      this.measure(l);
+      return JSON.stringify([l.place, l.places]) !== was;
+    });
+    if (changed.length) this.save();
+  }
+
+  // ---- places ----
+
+  private placeOf(l: AdLayer): AdPlace {
+    return placeIn(this.my!.ad, l, this.shape);
+  }
+  private put(l: AdLayer, ad: Ad, place: AdPlace): void {
+    const p = tidy(place);
+    if (this.shape !== ad.shape) return void (l.places = { ...l.places, [this.shape]: p });
+    // A text's letters grow with its box.
+    if (l.kind === "text") l.size = Math.round(((l.size * place.h) / l.place.h) * 100) / 100;
+    l.place = l.kind === "text" ? { ...p, h: place.h } : p;
+  }
+  private get shown(): AdLayer[] {
+    return this.my!.ad.layers.filter((l) => !l.hidden && !l.not?.includes(this.shape));
+  }
+
+  private at(e: { clientX: number; clientY: number }): Spot {
+    const r = this.screen.getBoundingClientRect();
+    return [(e.clientX - r.left) / this.k, (e.clientY - r.top) / this.k];
+  }
+
+  private press(e: PointerEvent): void {
+    if (e.button !== 0 || this.all || !this.my) return;
+    const start = this.at(e), handle = (e.target as HTMLElement).closest<HTMLElement>("[data-hold]")?.dataset.hold;
+    e.preventDefault();
+    this.stage.focus({ preventScroll: true });
+    const top = this.shown.find((l) => inside(this.placeOf(l), start)), before = this.layer;
+    const held = before && this.shown.includes(before) && (handle || inside(this.placeOf(before), start, 2 / this.k)) ? before : undefined;
+    let l = held;
+    if (!l) {
+      this.pick(top?.id);
+      // A background is not dragged away by the click that picks it.
+      if (!top || covers(this.placeOf(top), ...shapeSize(this.shape))) return;
+      l = top;
+    }
+    const from = this.placeOf(l), id = l.id, [w, h] = shapeSize(this.shape);
+    const lines = linesFor(w, h, this.shown.filter((o) => o.id !== id).map((o) => this.placeOf(o)));
+    const hold = handle && handle !== "turn" ? Holds[Number(handle)] : undefined, kind = l.kind, words = `drag:${id}:${this.shape}`;
+    this.lastKind = "";
+    this.stage.setPointerCapture(e.pointerId);
+    let went = false;
+    const move = (m: PointerEvent) => {
+      if (!went && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 3) return;
+      went = true;
+      const now = this.at(m), snap = m.ctrlKey || m.metaKey ? undefined : lines, pull = Pull / this.k;
+      let place: AdPlace;
+      this.lines = { x: [], y: [] };
+      if (handle === "turn") place = turnedTo(from, start, now, m.shiftKey);
+      else {
+        // A picture and a text keep their form at the corners; a box does with Shift.
+        const keep = kind === "text" || (kind === "picture" ? !m.shiftKey : m.shiftKey);
+        const s = hold ? sized(from, hold, start, now, keep && (kind === "text" || (hold.x !== 0 && hold.y !== 0)), snap, pull) : moved(from, m.shiftKey && Math.abs(now[0] - start[0]) < Math.abs(now[1] - start[1]) ? 0 : now[0] - start[0], m.shiftKey && Math.abs(now[0] - start[0]) >= Math.abs(now[1] - start[1]) ? 0 : now[1] - start[1], snap, pull);
+        place = s.place;
+        this.lines = s.on;
+      }
+      this.edit(words, (x, ad) => this.put(x, ad, place));
+    };
+    const up = () => {
+      for (const n of ["pointerup", "pointercancel"] as const) this.stage.removeEventListener(n, up);
+      this.stage.removeEventListener("pointermove", move);
+      this.lines = { x: [], y: [] };
+      this.lastKind = "";
+      if (went) this.drawSide();
+      // A click on what lies over the picked one picks that.
+      else if (held && !handle && top && top !== held) this.pick(top.id);
+      this.drawMarks();
+    };
+    this.stage.addEventListener("pointermove", move);
+    for (const n of ["pointerup", "pointercancel"] as const) this.stage.addEventListener(n, up);
+  }
+
+  private pick(id: string | undefined): void {
+    this.lastKind = "";
+    if (this.picked === id) return;
+    this.picked = id;
+    this.drawRows();
+    this.drawMarks();
+    this.drawSide();
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (!this.my || !this.body.isConnected || !this.body.offsetWidth || e.defaultPrevented) return;
+    const t = e.target as HTMLElement, mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (t.closest("textarea, select, input:not([type=range], [type=color], [type=checkbox])")) return;
+    const arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
+    if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
+    else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
+    else if (mod && k === "d" && this.layer) this.paste(this.layer);
+    else if (mod && k === "c" && this.layer && !String(getSelection())) this.copied = structuredClone(this.layer);
+    else if (mod && k === "v" && this.copied) this.paste(this.copied);
+    else if (e.altKey && this.layer && (k === "arrowup" || k === "arrowdown")) this.order(this.picked!, this.my.ad.layers.findIndex((l) => l.id === this.picked) + (k === "arrowup" ? -1 : 1));
+    else if (arrow && !mod && !e.altKey && this.layer && !this.all && !t.matches("input")) {
+      const far = e.shiftKey ? 10 : 1, p = this.placeOf(this.layer);
+      this.edit(`drag:keys:${this.picked}:${this.shape}`, (l, ad) => this.put(l, ad, { ...p, x: p.x + arrow[0]! * far, y: p.y + arrow[1]! * far }));
+    } else if ((k === "delete" || k === "backspace") && this.layer && !t.matches("input")) this.remove();
+    else if (k === "escape" && (this.picked || this.all)) this.all ? this.see(this.shape) : this.pick(undefined);
+    else return;
+    e.preventDefault();
+  }
+
+  // ---- drawing ----
+
+  private drawAll(): void {
+    if (this.picked && !this.layer) this.picked = undefined;
+    this.drawBar();
+    this.drawShapes();
+    this.drawRows();
+    this.drawSide();
+    this.fit();
+  }
+  private drawBar(): void {
+    const { my } = this;
+    if (!my) return;
+    const nowhere = showsNowhere(my.where), empty = !my.ad.layers.some((l) => !l.hidden);
+    this.name.textContent = my.ad.name;
+    this.status.textContent = this.busy ? "Making" : empty ? "Empty" : nowhere ? "Shows nowhere yet" : my.applied ? "In the project" : my.made ? "Changed since Apply" : "Not applied yet";
+    this.applyButton.disabled = this.busy || my.applied || nowhere || empty;
+    this.outButton.disabled = this.busy || !my.made;
+  }
+  private drawShapes(): void {
+    const { ad } = this.my!, all = button("All Shapes", "All of them at once", () => this.see(undefined), this.all ? "on" : "");
+    this.shapes.replaceChildren(
+      ...AdShapes.filter((s) => ad.shapes.includes(s.id)).map((s) => button(s.label, s.id === ad.shape ? "The ad's own shape: the others follow it" : "Follows the ad's own shape until you move something here", () => this.see(s.id), !this.all && s.id === this.shape ? "on" : "")),
+      all,
+    );
+  }
+  see(shape: AdShapeId | undefined): void {
+    this.all = shape === undefined;
+    if (shape) this.shape = shape;
+    // The whole ad is in sight, and its settings beside it.
+    else this.pick(undefined);
+    this.lastKind = "";
+    this.drawShapes();
+    this.drawSide();
+    this.fit();
+  }
+
+  /** Room around the picture, for what hangs over its edge and for the handles. */
+  private fit(): void {
+    if (!this.my) return;
+    const { clientWidth: w, clientHeight: h } = this.stage;
+    this.screen.hidden = this.all;
+    this.grid.hidden = !this.all;
+    if (w < 40 || h < 40) return;
+    const [sw, sh] = shapeSize(this.shape), room = Math.min(44, w / 8, h / 8);
+    this.k = Math.min((w - 2 * room) / sw, (h - 2 * room) / sh);
+    this.screen.style.width = `${sw * this.k}px`;
+    this.screen.style.height = `${sh * this.k}px`;
+    this.paint();
+  }
+  private paint(): void {
+    if (this.frame) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      if (!this.my) return;
+      if (this.all) return this.drawGrid();
+      this.main.draw(this.my.ad, this.shape, shapeSize(this.shape)[0] * this.k * Math.min(devicePixelRatio, 2));
+      this.drawMarks();
+    });
+  }
+  private drawGrid(): void {
+    const { ad } = this.my!;
+    if (this.grid.childElementCount !== ad.shapes.length) this.grid.replaceChildren(...ad.shapes.map(() => el("button", "bbone")));
+    ad.shapes.forEach((s, i) => {
+      const b = this.grid.children[i] as HTMLButtonElement, [w, h] = shapeSize(s), k = 200 / Math.max(w, h);
+      if (b.dataset.shape !== s) {
+        b.dataset.shape = s;
+        b.title = "Work in this shape";
+        b.onclick = () => this.see(s);
+        b.replaceChildren(el("canvas"), el("span", "dim", AdShapes.find((x) => x.id === s)!.label));
+      }
+      const c = b.firstElementChild as HTMLCanvasElement, dots = Math.min(devicePixelRatio, 2);
+      this.other.draw(ad, s, w * k * dots);
+      [c.width, c.height] = [this.other.canvas.width, this.other.canvas.height];
+      Object.assign(c.style, { width: `${w * k}px`, height: `${h * k}px` });
+      c.getContext("2d")!.drawImage(this.other.canvas, 0, 0);
+    });
+  }
+  /** The ad small, for the list. */
+  small(ad: Ad, into: HTMLCanvasElement): void {
+    const shape = ad.shape, [w, h] = shapeSize(shape), k = Math.min(into.width / w, into.height / h), g = into.getContext("2d")!;
+    this.other.draw(ad, shape, w * k);
+    g.fillStyle = "#000";
+    g.fillRect(0, 0, into.width, into.height);
+    g.drawImage(this.other.canvas, (into.width - this.other.canvas.width) / 2, (into.height - this.other.canvas.height) / 2);
+  }
+
+  /** The frame around the picked layer with its handles, and the lines it snaps to. */
+  private drawMarks(): void {
+    const l = this.layer, { k } = this;
+    if (!l || !this.shown.includes(l)) return this.marks.replaceChildren();
+    const p = this.placeOf(l), frame = el("div", "bbframe");
+    Object.assign(frame.style, { left: `${(p.x - p.w / 2) * k}px`, top: `${(p.y - p.h / 2) * k}px`, width: `${p.w * k}px`, height: `${p.h * k}px`, transform: `rotate(${p.turn}deg)` });
+    Holds.forEach((o, i) => {
+      // A text is sized by its corners only. A side too short for its handle has none.
+      if ((!o.x || !o.y) && (l.kind === "text" || (o.x ? p.h : p.w) * k < 34)) return;
+      const b = el("div", "bbhold");
+      b.dataset.hold = String(i);
+      Object.assign(b.style, { left: `${50 + o.x * 50}%`, top: `${50 + o.y * 50}%`, cursor: ["nwse-resize", "ns-resize", "nesw-resize", "ew-resize"][(((Math.round(p.turn / 45) + i) % 4) + 4) % 4] });
+      frame.append(b);
+    });
+    const turn = el("div", "bbturn");
+    turn.dataset.hold = "turn";
+    turn.title = "Turn it. Shift: in steps of 15 degrees";
+    frame.append(turn);
+    const [w, h] = shapeSize(this.shape);
+    const lines = [...this.lines.x.map((x) => ({ left: `${x * k}px`, top: "0", width: "1px", height: `${h * k}px` })), ...this.lines.y.map((y) => ({ left: "0", top: `${y * k}px`, width: `${w * k}px`, height: "1px" }))].map((s) => {
+      const d = el("div", "bbline");
+      Object.assign(d.style, s);
+      return d;
+    });
+    this.marks.replaceChildren(...lines, frame);
+  }
+
+  // ---- the layers ----
+
+  private title(l: AdLayer): string {
+    return (l.kind === "text" ? l.text.split("\n")[0]!.trim() : "") || l.name || KindNames[l.kind];
+  }
+  private drawRows(): void {
+    const { layers } = this.my!.ad;
+    if (!layers.length) return this.rows.replaceChildren(el("p", "dim", "Nothing in it yet. Add a picture, a text, a box or a gradient."));
+    this.rows.replaceChildren(
+      ...layers.map((l) => {
+        const row = el("div", `bblayer${l.id === this.picked ? " on" : ""}${l.hidden || l.not?.includes(this.shape) ? " off" : ""}`);
+        row.dataset.id = l.id;
+        const eye = button(l.hidden ? "Show" : "Hide", l.hidden ? "Hidden: not in the game either" : "Hide it, in the game too", () => this.change("eye", ({ ad }) => {
+          const x = ad.layers.find((o) => o.id === l.id)!;
+          if (x.hidden) delete x.hidden;
+          else x.hidden = true;
+        }, true), "bbeye");
+        const name = button(this.title(l), "Click to pick it, drag it up to bring it to the front (Alt+Up, Alt+Down)", () => this.pick(l.id), "bbname");
+        name.append(el("span", "dim", KindNames[l.kind]));
+        row.append(name, eye);
+        return row;
+      }),
+    );
+  }
+  private order(id: string, to: number): void {
+    this.change("order", ({ ad }) => {
+      const from = ad.layers.findIndex((l) => l.id === id), [l] = ad.layers.splice(from, 1);
+      ad.layers.splice(near(to, 0, ad.layers.length), 0, l!);
+    }, true);
+    this.rows.querySelector<HTMLElement>(`[data-id="${id}"] .bbname`)?.focus();
+  }
+  private dragRow(e: PointerEvent): void {
+    const row = (e.target as HTMLElement).closest<HTMLElement>(".bblayer");
+    if (e.button !== 0 || !row || !(e.target as HTMLElement).closest(".bbname")) return;
+    const id = row.dataset.id!, rows = [...this.rows.children] as HTMLElement[], from = rows.indexOf(row);
+    let to = from, went = false;
+    const move = (m: PointerEvent) => {
+      if (!went && Math.abs(m.clientY - e.clientY) < 5) return;
+      went = true;
+      const at = rows.findIndex((r) => m.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2);
+      to = at < 0 ? rows.length : at;
+      rows.forEach((r, i) => {
+        r.classList.toggle("before", i === to);
+        r.classList.toggle("after", to === rows.length && i === to - 1);
+      });
+    };
+    const up = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", up);
+      for (const r of rows) r.classList.remove("before", "after");
+      if (!went) return;
+      this.picked = id;
+      // Its own place is taken out first.
+      if (to !== from && to !== from + 1) this.order(id, to > from ? to - 1 : to);
+      else this.drawAll();
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", up);
+  }
+
+  // ---- the settings ----
+
+  private field(label: string, input: HTMLElement, title = ""): HTMLElement {
+    const l = el("label", "", label);
+    if (title) l.title = title;
+    l.append(input);
+    return l;
+  }
+  private number(label: string, get: () => number, set: (n: number) => void, o: { min?: number; max?: number; step?: number; title?: string } = {}): { box: HTMLElement; fill(): void } {
+    const i = el("input");
+    i.type = "number";
+    if (o.min !== undefined) i.min = String(o.min);
+    if (o.max !== undefined) i.max = String(o.max);
+    i.step = String(o.step ?? 1);
+    const fill = () => {
+      if (document.activeElement !== i) i.value = String(Math.round(get() * 10) / 10);
+    };
+    fill();
+    i.addEventListener("input", () => {
+      if (i.value !== "" && Number.isFinite(i.valueAsNumber)) set(near(i.valueAsNumber, o.min ?? -8192, o.max ?? 8192));
+    });
+    i.addEventListener("blur", () => {
+      this.lastKind = "";
+      fill();
+    });
+    return { box: this.field(label, i, o.title), fill };
+  }
+  private color(label: string, get: Rgb, set: (c: Rgb) => void, title = ""): HTMLElement {
+    const i = el("input");
+    i.type = "color";
+    i.value = hex(get);
+    i.addEventListener("input", () => set(rgb(i.value)));
+    i.addEventListener("change", () => (this.lastKind = ""));
+    return this.field(label, i, title);
+  }
+  private slide(label: string, get: number, set: (n: number) => void, title = ""): HTMLElement {
+    const i = el("input"), box = el("span", "bbslide"), v = el("span", "dim");
+    i.type = "range";
+    i.min = "0";
+    i.max = "1";
+    i.step = "0.01";
+    i.value = String(get);
+    const say = () => (v.textContent = `${Math.round(Number(i.value) * 100)}%`);
+    i.addEventListener("input", () => {
+      say();
+      set(Number(i.value));
+    });
+    i.addEventListener("change", () => (this.lastKind = ""));
+    say();
+    box.append(i, v);
+    return this.field(label, box, title);
+  }
+  private text(label: string, get: string, set: (v: string) => void, title = ""): HTMLElement {
+    const i = el("input");
+    i.type = "text";
+    i.maxLength = 80;
+    i.value = get;
+    i.addEventListener("input", () => set(i.value));
+    i.addEventListener("blur", () => (this.lastKind = ""));
+    return this.field(label, i, title);
+  }
+  private tick(label: string, on: boolean, set: (on: boolean) => void, title = "", disabled = false): HTMLElement {
+    const l = el("label", "bbtick"), i = el("input");
+    i.type = "checkbox";
+    i.checked = on;
+    i.disabled = disabled;
+    i.addEventListener("change", () => set(i.checked));
+    l.title = title;
+    l.append(i, label);
+    return l;
+  }
+  private select(label: string, list: readonly { value: string; label: string }[], value: string, set: (v: string) => void): HTMLElement {
+    const s = el("select");
+    for (const o of list) s.append(new Option(o.label, o.value, false, o.value === value));
+    s.addEventListener("change", () => set(s.value));
+    return this.field(label, s);
+  }
+  private row(...of: HTMLElement[]): HTMLElement {
+    const r = el("div", "bbrowof");
+    r.append(...of);
+    return r;
+  }
+
+  private drawSide(): void {
+    if (!this.my) return;
+    const l = this.layer, form = el("div", "bbform"), top = this.side.scrollTop;
+    this.placeFields = undefined;
+    if (l && !this.all) this.layerForm(form, l);
+    else this.adForm(form);
+    this.side.replaceChildren(form);
+    this.side.scrollTop = top;
+  }
+
+  private layerForm(form: HTMLElement, l: AdLayer): void {
+    const { ad } = this.my!, id = l.id, key = (what: string) => `field:${what}:${id}`;
+    form.append(el("h2", "", KindNames[l.kind]));
+    if (l.kind === "text") {
+      const t = el("textarea"), font = AdFonts.find((f) => f.path === l.font)!;
+      t.value = l.text;
+      t.rows = Math.min(6, l.text.split("\n").length + 1);
+      t.maxLength = 2000;
+      t.spellcheck = false;
+      t.addEventListener("input", () => {
+        this.edit(key("text"), (x) => x.kind === "text" && ((x.text = t.value), this.measure(x)));
+        this.drawRows();
+      });
+      t.addEventListener("blur", () => (this.lastKind = ""));
+      const letters = (kind: string, make: (x: TextLayer) => void, all = false) => this.edit(kind, (x) => x.kind === "text" && (make(x), this.measure(x)), all);
+      const size = this.number("Size", () => (l.kind === "text" ? ((this.layer as TextLayer | undefined)?.size ?? l.size) : 0), (n) => letters(key("size"), (x) => (x.size = n)), { min: 4, max: 1000, title: "The letters' size in the ad's own shape" });
+      form.append(
+        this.field("Words", t, "A letter the font does not have shows here in another font, and may be missing in the game"),
+        this.select("Font", AdFonts.map((f) => ({ value: f.path, label: f.label })), l.font, (v) => letters("font", (x) => {
+          const f = AdFonts.find((o) => o.path === v)!;
+          Object.assign(x, { font: v, style: (f.styles as readonly string[]).includes(x.style) ? x.style : (f.styles.find((s) => /Bold/.test(s)) ?? f.styles[0]) });
+        }, true)),
+        this.row(this.select("Style", font.styles.map((s) => ({ value: s, label: s })), l.style, (v) => letters("style", (x) => (x.style = v), true)), size.box),
+        this.row(...(["Left", "Center", "Right"] as const).map((a) => button(a, `Several lines are held ${a === "Center" ? "in the middle" : `at the ${a.toLowerCase()}`}`, () => this.edit("align", (x) => x.kind === "text" && (x.align = a), true), l.align === a ? "on" : ""))),
+        this.color("Color", l.color, (c) => this.edit(key("color"), (x) => (x.color = c))),
+      );
+      this.placeFields = size.fill;
+    } else if (l.kind === "picture") {
+      const p = this.host.things.picture(l.file), [w, h] = shapeSize(this.shape);
+      if (p?.failed) form.append(el("p", "warn", p.failed));
+      const fill = (k: number) => p && this.edit("fill", (x, a) => this.put(x, a, { x: w / 2, y: h / 2, w: p.w * k, h: p.h * k, turn: 0 }), true);
+      form.append(
+        this.row(button("Replace", "Another picture in its place", () => this.choose(id)), button("Fill Screen", "As large as the screen, its edges cut off where they do not fit", () => p && fill(Math.max(w / p.w, h / p.h))), button("Own Size", "One pixel of the picture to one of the ad", () => fill(1))),
+        this.text("Name", l.name, (v) => (this.edit(key("name"), (x) => (x.name = v)), this.drawRows())),
+        this.color("Tint", l.color, (c) => this.edit(key("color"), (x) => (x.color = c)), "White leaves the picture's own colors"),
+      );
+    } else {
+      form.append(this.text("Name", l.name, (v) => (this.edit(key("name"), (x) => (x.name = v)), this.drawRows())));
+      if (l.kind === "box") form.append(this.color("Color", l.color, (c) => this.edit(key("color"), (x) => (x.color = c))));
+      else
+        form.append(
+          this.row(this.color("From", l.color, (c) => this.edit(key("color"), (x) => (x.color = c))), this.color("To", l.to, (c) => this.edit(key("to"), (x) => x.kind === "gradient" && (x.to = c)))),
+          this.number("Angle", () => l.angle, (n) => this.edit(key("angle"), (x) => x.kind === "gradient" && (x.angle = n)), { min: -360, max: 360, title: "Where it runs to: 0 is down, 90 to the right" }).box,
+          button("Fill Screen", "As large as the screen", () => this.edit("fill", (x, a) => this.put(x, a, { x: shapeSize(this.shape)[0] / 2, y: shapeSize(this.shape)[1] / 2, w: shapeSize(this.shape)[0], h: shapeSize(this.shape)[1], turn: 0 }), true)),
+        );
+    }
+    form.append(this.slide("Opacity", l.opacity, (n) => this.edit(key("opacity"), (x) => (x.opacity = n))));
+
+    const own = this.shape !== ad.shape && !!l.places?.[this.shape], label = AdShapes.find((s) => s.id === this.shape)!.label;
+    const place = () => (this.layer ? this.placeOf(this.layer) : l.place);
+    const set = (what: "x" | "y" | "w" | "h" | "turn") => (n: number) =>
+      this.edit(key(what), (x, a) => {
+        const p = this.placeOf(x), to = { ...p, [what]: n };
+        // A text keeps its form.
+        if (x.kind === "text" && what === "w") to.h = (p.h * n) / p.w;
+        if (x.kind === "text" && what === "h") to.w = (p.w * n) / p.h;
+        this.put(x, a, to);
+      });
+    const f = [this.number("Across", () => place().x, set("x"), { title: "Its middle, from the left edge" }), this.number("Down", () => place().y, set("y"), { title: "Its middle, from the top" }), this.number("Width", () => place().w, set("w"), { min: 1 }), this.number("Height", () => place().h, set("h"), { min: 1 }), this.number("Turn", () => place().turn, set("turn"), { min: -360, max: 360 })];
+    const letters = this.placeFields;
+    this.placeFields = () => {
+      letters?.();
+      for (const x of f) x.fill();
+    };
+    form.append(el("h2", "", `Place in ${label}`), this.row(f[0]!.box, f[1]!.box), this.row(f[2]!.box, f[3]!.box, f[4]!.box));
+    if (this.shape !== ad.shape) {
+      form.append(el("p", "dim", own ? "Placed by hand in this shape." : "Follows the ad's own shape until you move it here."));
+      if (own) form.append(button("Follow", "Forget its own place in this shape", () => this.edit("follow", (x) => {
+        delete x.places?.[this.shape];
+        if (x.places && !Object.keys(x.places).length) delete x.places;
+      }, true)));
+    }
+    form.append(
+      this.tick(`Show in ${label}`, !l.not?.includes(this.shape), (on) => this.edit("not", (x) => {
+        const not = (x.not ?? []).filter((s) => s !== this.shape);
+        if (!on) not.push(this.shape);
+        if (not.length) x.not = not;
+        else delete x.not;
+      }, true)),
+      this.row(button("Duplicate", "Ctrl+D", () => this.paste(this.layer)), button("Delete Layer", "Delete", () => this.remove())),
+    );
+  }
+
+  private adForm(form: HTMLElement): void {
+    const { ad, where } = this.my!;
+    form.append(
+      el("h2", "", "Ad"),
+      this.text("Name", ad.name, (v) => this.change("field:name", (x) => (x.ad.name = v.trim() ? v : x.ad.name))),
+      this.row(this.color("Background", ad.background, (c) => this.change("field:background", (x) => (x.ad.background = c))), this.color("Lamps", ad.light, (c) => this.change("field:light", (x) => (x.ad.light = c)), "The light the billboard throws on what is around it")),
+      button("Lamps from Picture", "The ad's own color, as light as it goes", () => this.change("lamps", (x) => (x.ad.light = this.average()), true)),
+    );
+
+    const city = el("div", "bbticks"), on = (id: string) => where.groups.includes(id);
+    for (const g of AdGroups) city.append(this.tick(g.label, on(g.id), (yes) => this.change("city", (x) => (x.where.groups = AdGroups.map((o) => o.id).filter((o) => (o === g.id ? yes : on(o)))), true)));
+    form.append(
+      el("h2", "", "In the City"),
+      el("p", "dim", "It joins the game's own ads in these districts. Which one a screen shows is the game's choice."),
+      this.row(button("All", "Every district", () => this.change("city", (x) => (x.where.groups = AdGroups.map((g) => g.id)), true)), button("None", "No district", () => this.change("city", (x) => (x.where.groups = []), true))),
+      city,
+    );
+
+    form.append(el("h2", "", "Instead of"), el("p", "dim", where.instead.length ? "It takes the place of these everywhere:" : "It can take the place of the game's own ads everywhere."));
+    for (const r of where.instead) {
+      const line = el("div", "bbinstead");
+      line.append(el("span", "", this.host.gameAd(r.id)), button("Remove", "The game's ad shows again", () => this.change("instead", (x) => (x.where.instead = x.where.instead.filter((o) => o.id !== r.id)), true)));
+      form.append(line);
+    }
+    form.append(button("Choose Ads", "Pick them from the list of the game's ads", () => this.host.post({ type: "pickInstead", id: this.flush() })));
+
+    const shapes = el("div", "bbticks");
+    for (const s of AdShapes)
+      shapes.append(this.tick(s.label, ad.shapes.includes(s.id), (yes) => this.change("shapes", (x) => (x.ad.shapes = AdShapes.map((o) => o.id).filter((o) => (o === s.id ? yes : ad.shapes.includes(o)))), true), s.id === ad.shape ? "The ad's own shape: the others follow it" : "", s.id === ad.shape));
+    form.append(el("h2", "", "Shapes"), el("p", "dim", "A screen shows the ad only in a shape the ad has."), shapes, el("p", "dim", "Players need TweakXL for the ad to show."));
+  }
+
+  /** What the lamps would throw: the picture's average, made as bright as a color can be. */
+  private average(): Rgb {
+    const c = el("canvas"), g = c.getContext("2d", { willReadFrequently: true })!;
+    [c.width, c.height] = [32, 32];
+    this.other.draw(this.my!.ad, this.my!.ad.shape, 128);
+    g.drawImage(this.other.canvas, 0, 0, 32, 32);
+    const d = g.getImageData(0, 0, 32, 32).data, sum = [0, 0, 0];
+    for (let i = 0; i < d.length; i++) if (i % 4 < 3) sum[i % 4]! += d[i]!;
+    const most = Math.max(...sum);
+    return most ? (sum.map((n) => Math.round((n / most) * 255) / 255) as unknown as Rgb) : [1, 1, 1];
+  }
+}

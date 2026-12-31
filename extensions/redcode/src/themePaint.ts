@@ -1,9 +1,10 @@
-// The Theme Editor's heavy work with PNG files: painting the game's background at full size takes seconds, so it runs in a
-// thread of its own (dist/themePaint.js) and the editor stays quick. No VS Code imports.
+// The Theme and Ad Editors' heavy work with PNG files: painting the game's background at full size takes seconds, so it runs
+// in a thread of its own (dist/themePaint.js) and the editor stays quick. No VS Code imports.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import type { SheetPicture } from "./adSheet";
 import { fit, linesOf, paintBackdrop, putInto, shrink, straighten, type Backdrop, type Pixels } from "./backdrop";
 
 interface PngModule {
@@ -23,7 +24,9 @@ export interface PaintOut {
 
 export type PaintJob =
   | { do: "shrink"; from: string; to: string; width: number; height: number }
-  | { do: "paint"; backdrop: Backdrop; game: string; picture?: string; outs: PaintOut[] };
+  | { do: "paint"; backdrop: Backdrop; game: string; picture?: string; outs: PaintOut[] }
+  /** Puts pictures on one sheet and writes it in sizes of 1, 1/2 and 1/3. */
+  | { do: "sheet"; width: number; height: number; edge: number; pictures: (SheetPicture & { from: string })[]; files: readonly [string, string, string] };
 
 const read = (file: string): Pixels => pngjs().PNG.sync.read(fs.readFileSync(file));
 function write(file: string, p: Pixels): void {
@@ -37,6 +40,11 @@ export function runPaint(job: PaintJob): void {
   if (job.do === "shrink") {
     const p = read(job.from);
     return write(job.to, shrink(p, ...fit(p.width, p.height, job.width, job.height)));
+  }
+  if (job.do === "sheet") {
+    const sheet: Pixels = { width: job.width, height: job.height, data: new Uint8Array(job.width * job.height * 4) };
+    for (const p of job.pictures) putInto(sheet, shrink(read(p.from), p.width, p.height), p.left, p.top, job.edge);
+    return job.files.forEach((file, i) => write(file, i ? shrink(sheet, job.width / (i + 1), job.height / (i + 1)) : sheet));
   }
   const game = read(job.game), picture = job.picture ? read(job.picture) : undefined, lines = job.backdrop.lines > 0 ? linesOf(game) : undefined;
   for (const o of job.outs) {

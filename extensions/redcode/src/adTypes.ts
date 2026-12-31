@@ -1,5 +1,7 @@
 // What the Ad Editor's page and its host say to each other (docs/design/ad-editor.md). No imports of Node.
 
+import type { AdWhere } from "./adClean";
+import type { Ad } from "./ads";
 import type { InkPart } from "./inkTypes";
 import type { PlaySequence } from "./inkPlay";
 
@@ -39,11 +41,43 @@ export interface AdFile {
   fonts: AdFont[];
 }
 
+/** One of the project's own ads. `applied`: its files in the project are what it is now. `made`: it has files there. */
+export interface MyAd {
+  id: string;
+  ad: Ad;
+  where: AdWhere;
+  applied: boolean;
+  made: boolean;
+}
+
 export type ToAdPage =
+  /** The project's ads; no name when no project is open. `unread`: why one cannot be shown. */
+  | { type: "mine"; project?: string; ads: MyAd[]; unread: string[] }
+  /** A new one was made: show it. */
+  | { type: "made"; id: string }
+  | { type: "state"; id: string; applied: boolean; made: boolean }
+  /** A picture of the project's, small, as a PNG in the URL, with its own size. */
+  | { type: "ownPicture"; file: string; url: string; w: number; h: number }
+  | { type: "noPicture"; file: string; text: string }
+  | { type: "chosen"; file: string; name: string; w: number; h: number }
+  | { type: "fonts"; family: string; fonts: { key: string; url: string }[] }
+  | { type: "instead"; id: string; list: AdWhere["instead"] }
+  | { type: "busy"; on: boolean }
   /** `pictures`: the small pictures drawn before, by the ad's id. */
   | { type: "ads"; ads: GameAd[]; pictures: Record<string, string> }
   | { type: "file"; file: string; data: AdFile; textures: string[]; fonts: { key: string; url: string }[] }
   | { type: "failed"; file: string; text: string }
   | { type: "say"; text: string };
 /** `picture`: a small picture of an ad the page drew, as a data URL, to be kept for the next time. */
-export type FromAdPage = { type: "ready" } | { type: "read"; file: string } | { type: "picture"; id: string; url: string } | { type: "open"; file: string } | { type: "log"; text: string };
+export type FromAdPage =
+  | { type: "newAd" }
+  | { type: "newProject" }
+  | { type: "keep"; id: string; ad: Ad; where: AdWhere }
+  | { type: "choosePicture" }
+  | { type: "wantPicture"; file: string }
+  | { type: "wantFonts"; family: string }
+  | { type: "pickInstead"; id: string }
+  | { type: "apply"; id: string }
+  | { type: "takeOut"; id: string }
+  | { type: "delete"; id: string }
+  | { type: "ready" } | { type: "read"; file: string } | { type: "picture"; id: string; url: string } | { type: "open"; file: string } | { type: "log"; text: string };

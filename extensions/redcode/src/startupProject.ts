@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Ad } from "./ads";
 import { binkInfo, forGame } from "./bink";
-import { cleanMade, foreignFiles, hashOf, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
+import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
 import type { StartupRow } from "./startupTypes";
 
@@ -140,8 +140,7 @@ export async function applyStartup(b: StartupBridge, projectDir: string, modName
   for (const v of videos) await write(`${own}${v.id}.bk2`, (file) => fs.promises.copyFile(videoFile(projectDir, v.id), file));
   if (made.widget) await write(StartWidget, (file) => b.fromJson(file, { json: made.widget! }));
   await write(StartAnim, (file) => b.fromJson(file, { json: made.anim }));
-  // What the last Apply wrote and this one does not need.
-  removeMade(projectDir, setup.made.filter((m) => !list.some((x) => x.path === m.path)));
+  removeMade(projectDir, leftOver(setup.made, list));
   return { version: 1, rows: setup.rows, made: list, applied: listKey(setup.rows) };
 }
 

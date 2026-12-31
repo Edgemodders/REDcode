@@ -14,7 +14,7 @@ import type { InkCurve, InkMode } from "./inkWrite";
 
 type Json = Record<string, unknown>;
 /** Raise it when what is kept of a file changes shape. */
-export const AdFileVersion = 1;
+export const AdFileVersion = 2;
 
 type Rec = { path: string; flats: Record<string, unknown> };
 async function records(call: InkCall, type: string, flats: string[]): Promise<Rec[]> {
@@ -74,7 +74,7 @@ async function readList(call: InkCall): Promise<GameAd[]> {
 }
 
 /** What the drawing of an ad needs of a widget. */
-const Kept = new Set(["$type", "name", "size", "layout", "renderTransform", "renderTransformPivot", "opacity", "visible", "tintColor", "effects", "children", "childOrder", "fitToContent", "affectsLayoutWhenHidden", "textureAtlas", "texturePart", "useNineSliceScale", "mirrorType", "contentHAlign", "contentVAlign", "tileType", "text", "fontFamily", "fontSize", "fontStyle", "textHorizontalAlignment", "gradientMode", "angle", "startColor", "endColor", "vertexList", "thickness", "invertMask", "videoResource"]);
+const Kept = new Set(["$type", "name", "size", "layout", "renderTransform", "renderTransformPivot", "opacity", "visible", "tintColor", "effects", "children", "childOrder", "fitToContent", "affectsLayoutWhenHidden", "textureAtlas", "texturePart", "useNineSliceScale", "mirrorType", "contentHAlign", "contentVAlign", "tileType", "text", "fontFamily", "fontSize", "fontStyle", "textHorizontalAlignment", "textVerticalAlignment", "gradientMode", "angle", "startColor", "endColor", "vertexList", "thickness", "invertMask", "videoResource"]);
 
 /** A widget and all in it, without the handles and the rest of the file. */
 function slim(handles: InkHandles, widget: Json): Json {
@@ -175,7 +175,8 @@ export async function readAdFile(call: InkCall, dir: string, file: string): Prom
 }
 
 const fontName = (family: string, weight: string): string => `${fontKey(family, weight).toLowerCase().replace(/[^\w-]+/g, "_")}.ttf`;
-async function fontsOf(call: InkCall, family: string, dir: string): Promise<AdFont[]> {
+/** A font family's files in `dir`, one for each style. */
+export async function fontsOf(call: InkCall, family: string, dir: string): Promise<AdFont[]> {
   const known = path.join(dir, "fonts", `${fontKey(family, "list").replace(/[^\w-]+/g, "_")}.json`);
   if (fs.existsSync(known)) return JSON.parse(fs.readFileSync(known, "utf8")) as AdFont[];
   const list = (await readFonts(call, family, dir, (w) => fontName(family, w))).map((w): AdFont => ({ key: fontKey(family, w), file: fontName(family, w) }));
