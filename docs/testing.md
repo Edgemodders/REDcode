@@ -4928,7 +4928,7 @@ After: turn off and remove all four EDGE Perk Test mods in EDGEdeck and deploy. 
 | Run | Result |
 |---|---|
 | 2026-12-30, built, by script | The scripts compile with the installed game's own compiler (in a folder of its own): the screen alone, with the new perk under 900 and under 901, and beside every script mod installed on the dev PC. A copy with a mistake put in on purpose fails, so the check works. Nothing has run in the game |
-| 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.2, AutoSave-0, Body 6) | **PK-1 to PK-7 as expected**; PK-8 and PK-9 to come. V's highest health went from 447.9 to 547.9 with the new perk. After loading save A the second line reads `0:1 900:1 189:0`; `0:1` and `189:0` were there before anything was bought. Two things for the editor: a moved perk whose old parent was bought before looks ready to buy too early, though the click is refused (why: the design page), and the test's own screen lets the Character screen show through behind it |
+| 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.2, AutoSave-0, Body 6) | **PK-1 to PK-8 as expected**; PK-9 to come. **PK-8: a save keeps a perk by its name** (`0:1 901:1 189:0`, save A = ManualSave-1609). V's highest health went from 447.9 to 547.9 with the new perk. After loading save A the second line reads `0:1 900:1 189:0`; `0:1` and `189:0` were there before anything was bought. Two things for the editor: a moved perk whose old parent was bought before looks ready to buy too early, though the click is refused (why: the design page), and the test's own screen lets the Character screen show through behind it |
 
 ## The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)
 
