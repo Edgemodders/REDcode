@@ -2,7 +2,7 @@
 // asked of the host once and shared by the editor and the list's small pictures.
 
 import type { AdShapeId } from "../src/ads";
-import { shapeSize, type Ad } from "../src/ads";
+import { lengthIn, shapeSize, type Ad } from "../src/ads";
 import { ownPart, previewShape } from "../src/adPreview";
 import { fontKey, type FromAdPage, type ToAdPage } from "../src/adTypes";
 import { AdPainter, AdScene } from "./adDraw";
@@ -104,7 +104,7 @@ export class OwnCanvas {
   constructor(private readonly things: OwnThings) {}
 
   /** Draws one shape of an ad so many pixels wide. */
-  draw(ad: Ad, shape: AdShapeId, width: number, t = ad.length / 2): void {
+  draw(ad: Ad, shape: AdShapeId, width: number, t = lengthIn(ad, shape) / 2): void {
     const [w, h] = shapeSize(shape), k = width / w;
     const size: [number, number] = [Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))];
     if (this.canvas.width !== size[0] || this.canvas.height !== size[1]) [this.canvas.width, this.canvas.height] = size;
@@ -125,6 +125,6 @@ export class OwnCanvas {
       this.made.scenes.set(shape, (scene = new AdScene(file, item)));
     }
     // At its very end it would be at its start again.
-    this.painter.draw(scene, Math.min(t, ad.length - 0.001));
+    this.painter.draw(scene, Math.min(t, lengthIn(ad, shape) - 0.001));
   }
 }

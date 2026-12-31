@@ -104,7 +104,7 @@ const seen = (ad: Ad, shapes: readonly AdShapeId[]) => ad.layers.filter((l) => !
 
 /** How much larger a layer grows than its place, across and down. */
 const largest = (l: AdLayer): [number, number] => {
-  const all = l.clips.flatMap((c) => (c.kind === "grow" ? [c.to, ...(c.from ? [c.from as Vec2] : [])] : []));
+  const all = [l, ...Object.values(l.own ?? {})].flatMap((t) => t.clips).flatMap((c) => (c.kind === "grow" ? [c.to, ...(c.from ? [c.from as Vec2] : [])] : []));
   return [Math.max(1, ...all.map((v) => Math.abs(v[0]))), Math.max(1, ...all.map((v) => Math.abs(v[1])))];
 };
 

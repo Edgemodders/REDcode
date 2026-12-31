@@ -5,10 +5,10 @@
 // src/adCuts.ts makes the pictures.
 
 import { cleanAd, freeId } from "./adClean";
-import { AdFonts, AdShapes, eased, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdMoveKind, type AdPlace, type AdShapeId } from "./ads";
+import { AdFonts, AdShapes, eased, shapeSize, timingOf, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdMoveKind, type AdPlace, type AdShapeId, type AdTiming } from "./ads";
 import type { AdCut, AdFile } from "./adTypes";
 import { FontLine, InkHandles, inkDrawables, times, type InkColor, type InkDrawable, type InkEffectOn, type Matrix } from "./inkLayout";
-import { childrenOf, InkPlay, wipeTurned, type PlaySequence } from "./inkPlay";
+import { childrenOf, InkPlay, wipeTurned } from "./inkPlay";
 import { partKey } from "./inkTypes";
 import type { Rgb } from "./inkWrite";
 
@@ -107,7 +107,7 @@ const numberOf = (e: InkEffectOn, k: string): number => Number(e[k]) || 0;
 const starts = (path: readonly number[], of: readonly number[]): boolean => path.every((n, i) => of[i] === n);
 
 /** Reads one shape of the ad: every piece in it, back first, and how each looks from beginning to end. */
-function readShape(file: AdFile, item: string, [w, h]: readonly [number, number], textSize: TextSize, left: Set<string>): { pieces: Piece[]; cuts: ReadonlySet<number>; length: number; sequence?: PlaySequence } {
+function readShape(file: AdFile, item: string, [w, h]: readonly [number, number], textSize: TextSize, left: Set<string>): { pieces: Piece[]; cuts: ReadonlySet<number>; length: number } {
   const own = file.items[item];
   if (!own) throw new Error(`The file has no ${item}.`);
   const root = structuredClone(own.root), sequence = file.sequences.find((s) => s.name === own.plays), play = new InkPlay(root, sequence);
@@ -205,7 +205,7 @@ function readShape(file: AdFile, item: string, [w, h]: readonly [number, number]
     }
   }
   for (const p of pieces.values()) settle(p, length, left);
-  return { pieces: [...pieces.values()], cuts, length, ...(sequence ? { sequence } : {}) };
+  return { pieces: [...pieces.values()], cuts, length };
 }
 const masksAt = new WeakMap<Look, Piece["masks"]>();
 const round6 = (m: Matrix): Matrix => m.map((n) => round(n, 100)) as Matrix;
@@ -527,29 +527,30 @@ function fileName(base: string, taken: Set<string>): string {
 }
 
 /**
- * The ad as a copy. `shapes` is what it has, `main` the one its movements are taken from: the game times every shape by
- * itself, an ad here has one time for all. The others keep their own layout.
+ * The ad as a copy. `shapes` is what it has, `main` the one that becomes the ad's own. The others keep their own layout, and
+ * their own time where they do not run as `main` does.
  */
 export function copyAd(file: AdFile, name: string, shapes: readonly { id: AdShapeId; item: string }[], main: AdShapeId, textSize: TextSize, prefix = ""): AdCopy {
   const left = new Set<string>(), read = new Map(shapes.map((s) => [s.id, readShape(file, s.item, shapeSize(s.id), textSize, left)]));
   const lead = read.get(main);
   if (!lead) throw new Error("The ad does not have that shape.");
   const length = lead.length >= 0.5 ? Math.min(120, round(lead.length)) : 10;
-  type Row = Made & { opacity: number; rel: AdPlace; layer: AdLayer; at: Map<AdShapeId, AdPlace> };
+  type Row = Made & { opacity: number; rel: AdPlace; layer: AdLayer; at: Map<AdShapeId, AdPlace>; times: Map<AdShapeId, AdTiming> };
+  const longIn = (id: AdShapeId): number => (read.get(id)!.length >= 0.5 ? Math.min(120, round(read.get(id)!.length)) : length);
   const rowsOf = (id: AdShapeId): Row[] => {
-    const s = read.get(id)!, [w, h] = shapeSize(id), out: Row[] = [];
+    const s = read.get(id)!, [w, h] = shapeSize(id), out: Row[] = [], long = longIn(id);
     for (const p of s.pieces) {
       if (!onScreen(p, w, h)) continue;
-      const made = madeOf(p, file, left), moves = made && motion(p, [w, h], s.cuts, s.length, s.length > 0 ? length / s.length : 1);
+      const made = madeOf(p, file, left), moves = made && motion(p, [w, h], s.cuts, s.length, s.length > 0 ? long / s.length : 1);
       if (!made || !moves) continue;
-      if (!s.length) Object.assign(moves, { end: length, clips: moves.clips.map((c) => ({ ...c, end: length })) });
+      if (!s.length) Object.assign(moves, { end: long, clips: moves.clips.map((c) => ({ ...c, end: long })) });
       const place = made.place;
       const layer = { ...made.look, id: "", name: words(p.name, made.named), color: made.color.map((n) => round(n ?? 1)) as unknown as Rgb, place, ...moves } as AdLayer;
-      out.push({ ...made, opacity: moves.opacity, rel: { ...place, x: place.x / w, y: place.y / h, w: place.w / w }, layer, at: new Map([[id, place]]) });
+      out.push({ ...made, opacity: moves.opacity, rel: { ...place, x: place.x / w, y: place.y / h, w: place.w / w }, layer, at: new Map([[id, place]]), times: new Map([[id, timingOf(layer)]]) });
     }
     return out;
   };
-  // Back first, as they are drawn. The first shape's movements are the ones that count where a thing is in several.
+  // Back first, as they are drawn. What is the same thing in several shapes becomes one layer.
   let all = rowsOf(main);
   const order = [main, ...AdShapes.map((s) => s.id).filter((id) => id !== main && read.has(id))];
   for (const id of order.slice(1)) {
@@ -559,6 +560,7 @@ export function copyAd(file: AdFile, name: string, shapes: readonly { id: AdShap
       out.push(...all.slice(i, a), ...own.slice(j, b));
       if (a < all.length) {
         all[a]!.at.set(id, own[b]!.place);
+        all[a]!.times.set(id, timingOf(own[b]!.layer));
         // The larger picture serves both.
         const x = all[a]!.cut, y = own[b]!.cut;
         if (x && y && y.w * y.h > x.w * x.h) Object.assign(x, { w: y.w, h: y.h });
@@ -571,10 +573,12 @@ export function copyAd(file: AdFile, name: string, shapes: readonly { id: AdShap
   // A plain color behind everything is the ad's own ground.
   let background: Rgb = [0, 0, 0];
   const ground = all[0];
-  if (ground?.look.kind === "box" && ground.at.size === order.length && ground.opacity > 0.995 && !ground.layer.clips.length && ground.layer.start === 0 && ground.layer.end >= length && order.every((id) => fills(ground.at.get(id)!, shapeSize(id)))) {
+  if (ground?.look.kind === "box" && ground.at.size === order.length && ground.opacity > 0.995 && [...ground.times].every(([id, t]) => !t.clips.length && t.start === 0 && !t.fadeIn && !t.fadeOut && t.end >= longIn(id) - 0.01) && order.every((id) => fills(ground.at.get(id)!, shapeSize(id)))) {
     background = ground.layer.color;
     all.shift();
   }
+  // Many of the game's ads are staged anew for each shape: such a shape keeps its own time.
+  const itself = order.filter((id) => id !== main && (Math.abs(longIn(id) - length) > 0.02 || all.some((r) => r.times.has(id) && r.times.has(main) && !alike(r.times.get(id)!, r.times.get(main)!))));
   const cuts = new Map<string, AdCut>(), taken = new Set<string>(), layers: AdLayer[] = [];
   for (const r of all.reverse()) {
     if (r.cut && r.layer.kind === "picture") {
@@ -584,10 +588,11 @@ export function copyAd(file: AdFile, name: string, shapes: readonly { id: AdShap
       r.layer.file = cuts.get(r.key)!.file;
     }
     const own = r.at.get(main) ?? [...r.at.values()][0]!, places = Object.fromEntries([...r.at].filter(([id]) => id !== main)), not = order.filter((id) => !r.at.has(id));
-    layers.push({ ...r.layer, id: freeId(layers, "l"), place: own, ...(Object.keys(places).length ? { places } : {}), ...(not.length ? { not } : {}) });
+    // What the shapes that follow the ad's own have; else what the first one has.
+    const timing = r.times.get(main) ?? [...r.times].find(([id]) => !itself.includes(id))?.[1] ?? [...r.times.values()][0]!, mine = [...r.times].filter(([id]) => itself.includes(id));
+    layers.push({ ...r.layer, ...timing, ...(mine.length ? { own: Object.fromEntries(mine) } : {}), id: freeId(layers, "l"), place: own, ...(Object.keys(places).length ? { places } : {}), ...(not.length ? { not } : {}) });
   }
-  if ([...read.values()].some((s) => s !== lead && s.length > 0 && differs(s.sequence, lead.sequence))) left.add(`the other shapes' own timing: they move as ${AdShapes.find((s) => s.id === main)!.label} does`);
-  const ad = cleanAd({ version: 1, name, length, loop: 0, shape: main, shapes: order, background, light: file.light ?? white, layers });
+  const ad = cleanAd({ version: 1, name, length, loop: 0, ...(itself.length ? { times: Object.fromEntries(itself.map((id) => [id, { length: longIn(id), loop: 0 }])) } : {}), shape: main, shapes: order, background, light: file.light ?? white, layers });
   if (ad.layers.length < layers.length) left.add(`${layers.length - ad.layers.length} of its ${layers.length} layers, which are more than an ad can have`);
   return { ad, cuts: [...cuts.values()].filter((c) => ad.layers.some((l) => l.kind === "picture" && l.file === c.file)), left: [...left] };
 }
@@ -596,7 +601,11 @@ const words = (name: string, or: string): string => {
   const plainName = /^(image|rectangle|canvas|text|gradient|none|)\d*$/i.test(name) ? or : name;
   return plainName.replace(/[_\s]+/g, " ").trim().slice(0, 80);
 };
-const differs = (a: PlaySequence | undefined, b: PlaySequence | undefined): boolean => {
-  const times = (s: PlaySequence | undefined) => JSON.stringify((s?.targets ?? []).flatMap((t) => t.steps.map((x) => [x.what, round(x.start, 100), round(x.duration, 100)])).sort());
-  return times(a) !== times(b);
+/** Whether a layer comes, moves and goes the same way in two shapes, as far as one could see. */
+const alike = (a: AdTiming, b: AdTiming): boolean => {
+  const same = (x: unknown, y: unknown, by: number): boolean => (x === undefined || y === undefined ? x === y : far([x].flat() as number[], [y].flat() as number[]) <= by);
+  return a.clips.length === b.clips.length && same([a.start, a.end, a.fadeIn, a.fadeOut], [b.start, b.end, b.fadeIn, b.fadeOut], 0.02) && a.clips.every((c, i) => {
+    const d = b.clips[i]!;
+    return c.kind === d.kind && c.ease === d.ease && same([c.start, c.end], [d.start, d.end], 0.02) && same(c.to, d.to, Same[c.kind] * 2) && same(c.from, d.from, Same[c.kind] * 2);
+  });
 };

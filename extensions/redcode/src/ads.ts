@@ -69,7 +69,16 @@ export type AdLook =
   /** `angle`: where it runs to, 0 down, 90 to the right. */
   | { kind: "gradient"; to: Rgb; angle: number };
 
-export type AdLayer = AdLook & {
+/** When a layer is there, in seconds, how long it takes to come and go, and what it does meanwhile. */
+export interface AdTiming {
+  start: number;
+  end: number;
+  fadeIn: number;
+  fadeOut: number;
+  clips: AdClip[];
+}
+
+export type AdLayer = AdLook & AdTiming & {
   id: string;
   name: string;
   /** Its color; a picture is tinted with it. A gradient starts from it. */
@@ -82,12 +91,8 @@ export type AdLayer = AdLook & {
   /** Left out of these shapes. */
   not?: AdShapeId[];
   hidden?: boolean;
-  /** When it is there, in seconds, and how long it takes to come and go. */
-  start: number;
-  end: number;
-  fadeIn: number;
-  fadeOut: number;
-  clips: AdClip[];
+  /** In the shapes that run by their own time (`Ad.times`). */
+  own?: Partial<Record<AdShapeId, AdTiming>>;
 };
 
 export interface Ad {
@@ -97,6 +102,8 @@ export interface Ad {
   length: number;
   /** Seconds at the end that lead back to the start; 0 for a cut. */
   loop: number;
+  /** The shapes that do not follow the ad's own shape in time, as many of the game's ads have them. */
+  times?: Partial<Record<AdShapeId, { length: number; loop: number }>>;
   /** The shape it is drawn in. */
   shape: AdShapeId;
   shapes: AdShapeId[];
@@ -153,6 +160,60 @@ function along(c: number, size: number, from: number, newSize: number, to: numbe
   else at = to - far * s - newSize / 2;
   // One that hangs over an edge in the ad's own shape may do so here too.
   return near < 0 || far < 0 ? at : clamp(at, newSize / 2, Math.max(newSize / 2, to - newSize / 2));
+}
+
+// --- Shapes with a time of their own -------------------------------------------------------------------------------
+
+export const timingOf = (l: AdTiming): AdTiming => ({ start: l.start, end: l.end, fadeIn: l.fadeIn, fadeOut: l.fadeOut, clips: l.clips });
+export const lengthIn = (ad: Ad, shape: AdShapeId): number => ad.times?.[shape]?.length ?? ad.length;
+
+/** The ad as it runs in one shape: every layer has that shape's times and clips, and nothing is left of the others'. */
+export function adIn(ad: Ad, shape: AdShapeId): Ad {
+  if (!ad.times) return ad;
+  const { times, ...rest } = ad, t = times[shape];
+  const layers = ad.layers.map(({ own, ...l }): AdLayer => {
+    const mine = t && own?.[shape];
+    // One made later follows the ad's own shape until it is changed here; what is there to the end is so here too.
+    return mine ? { ...l, ...mine } : t && l.end >= ad.length - 0.001 ? { ...l, end: t.length } : l;
+  });
+  return { ...rest, ...t, layers };
+}
+
+/** Changes the ad as it runs in one shape. In a shape with its own time, times and clips change there only. */
+export function changeIn(ad: Ad, shape: AdShapeId, make: (view: Ad) => void): void {
+  if (!ad.times) return make(ad);
+  const was = adIn(ad, shape), view = structuredClone(was), t = ad.times[shape];
+  make(view);
+  const { layers, length, loop, ...rest } = view, before = new Map(was.layers.map((l) => [l.id, JSON.stringify(timingOf(l))])), whole = new Map(ad.layers.map((l) => [l.id, l]));
+  Object.assign(ad, rest);
+  if (t) ad.times[shape] = { length, loop };
+  else Object.assign(ad, { length, loop });
+  ad.layers = layers.map((l) => {
+    const own = whole.get(l.id) as (AdLayer & Record<string, unknown>) | undefined;
+    if (!own) return l;
+    const { start, end, fadeIn, fadeOut, clips, ...look } = l, timing: AdTiming = { start, end, fadeIn, fadeOut, clips };
+    for (const k of Object.keys(own)) if (k !== "own" && !(k in l)) delete own[k];
+    Object.assign(own, look);
+    if (!t) Object.assign(own, timing);
+    else if (JSON.stringify(timing) !== before.get(l.id)) own.own = { ...own.own, [shape]: timing };
+    return own;
+  });
+}
+
+/** Gives a shape its own time, which starts as what it has now, or takes it away again. */
+export function setOwnTime(ad: Ad, shape: AdShapeId, on: boolean): void {
+  if (on === !!ad.times?.[shape] || shape === ad.shape) return;
+  if (on) {
+    ad.times = { ...ad.times, [shape]: { length: ad.length, loop: ad.loop } };
+    for (const l of ad.layers) l.own = { ...l.own, [shape]: structuredClone(timingOf(l)) };
+    return;
+  }
+  delete ad.times![shape];
+  if (!Object.keys(ad.times!).length) delete ad.times;
+  for (const l of ad.layers) {
+    delete l.own?.[shape];
+    if (l.own && !Object.keys(l.own).length) delete l.own;
+  }
 }
 
 // --- Timing -------------------------------------------------------------------------------------------------------
@@ -246,7 +307,7 @@ export interface LayerState {
 /** A gradient has two colors and the game moves only one tint, so its colors stay as they are. */
 const colorAt = (layer: AdLayer, v: (kind: AdMoveKind) => readonly number[]) => (layer.kind === "gradient" ? restOf("color", layer) : v("color"));
 
-/** What a layer looks like at a moment, for the editor's picture. */
+/** What a layer looks like at a moment, for the editor's picture. The ad and the layer as `adIn` gives them. */
 export function layerAt(ad: Ad, layer: AdLayer, shape: AdShapeId, t: number): LayerState {
   const [w, h] = shapeSize(shape);
   const v = (kind: AdMoveKind) => {
@@ -335,8 +396,8 @@ export const adItem = (id: string, shape: AdShapeId) => `${id}_${shape}`;
 const effectName = (kind: string) => `${kind}_0`;
 
 /** One shape of an ad, as the game's library item and its animation. */
-export function adShape(ad: Ad, id: string, shape: AdShapeId, pictures: AdPictures): { item: InkItem; sequence: InkSequence } {
-  const size = shapeSize(shape);
+export function adShape(whole: Ad, id: string, shape: AdShapeId, pictures: AdPictures): { item: InkItem; sequence: InkSequence } {
+  const size = shapeSize(shape), ad = adIn(whole, shape);
   const layers = ad.layers.filter((l) => !l.hidden && !l.not?.includes(shape));
   const targets: InkSequence["targets"] = [];
   const nodes = layers.map((l, index): InkNode => {

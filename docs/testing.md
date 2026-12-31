@@ -5050,19 +5050,25 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | Step | Do | Should see |
 |---|---|---|
 | AC-1 | Press F1, run **REDcode: Open Ad Editor**, type `all foods 2` into the box at the top left and click **All Foods 2 Animated** under **The game's ads** | The ad plays. At the top beside its name: **Edit a Copy** |
-| AC-2 | Click **Edit a Copy**, type `My Foods` and press Enter | "Taking it apart", then a progress message, within about 5 seconds. **My Foods** is under **Yours** and open, with a timeline of 61 tracks. A message says that the other shapes move as 16:9 does |
+| AC-2 | Click **Edit a Copy**, type `My Foods` and press Enter | "Taking it apart", then a progress message, within about 5 seconds. **My Foods** is under **Yours** and open, with a timeline of 11 tracks and **50 More** under their names |
 | AC-3 | Press Space and let it play once (16 seconds). Then click **All Foods 2 Animated** in the list again and watch the same | **Look:** do the two play the same? |
-| AC-4 | Click **My Foods**. Click **9:16**, then **All Shapes** | Every shape is laid out as the game's own is, not as a stretched 16:9 |
-| AC-5 | Click **16:9**. In the timeline click the track **logo**, and in the picture drag the logo to the lower left corner | The logo is there, and slides in and out from there |
+| AC-4 | Click **My Foods**. Click **9:16**, then **All Shapes** | In 9:16 the time above the timeline says 23.78 s, in 16:9 it says 16.37 s. **Look:** in **All Shapes**, does every shape have its whole figure, its logo and its words, as the game's ad has in that shape? Press Space: nothing is missing or out of place while it plays |
+| AC-5 | Click **16:9**. In the timeline click the track **logo**, the only one of that name, and in the picture drag the logo to the lower left corner | The logo is there, and slides in and out from there |
 | AC-6 | Click beside the ad so nothing is picked and look at the right under **Instead of** and **In the City** | **All Foods 2 Animated** stands under **Instead of**; no district is ticked |
 | AC-7 | Click **Apply** | "In the project" at the top right |
 | AC-8 | Click **All Foods 2 Animated** under **The game's ads**, then **Edit a Copy**, type `Second Foods` and press Enter | A second copy. It has nothing under **Instead of**, and all districts ticked, since the first has the game's ad's place |
 | AC-9 | In the list type `vending` and click any of the ads | **Edit a Copy** is grey, and its tooltip says that the screen has a shape of its own |
 | AC-10 | Type `combatcab` into the box, click **Combatcab**, click **Edit a Copy** and then press Escape in the box that asks for the name | Nothing is made. **Edit a Copy** can be clicked again |
+| AC-11 | Click **My Foods** under **Yours**, then **9:16**, and click beside the ad so nothing is picked. At the right, under **Time in 9:16**, type `20` into **Length** and press Enter. Click **16:9** | In 9:16 the ad is 20 s long; in 16:9 still 16.37 s |
+| AC-12 | Click **9:16** and untick **Own Time in 9:16**. Then press Ctrl+Z twice | Unticked, 9:16 runs 16.37 s, as 16:9 does. After Ctrl+Z twice it is 23.78 s again, and the tick is back |
+| AC-13 | Under the names of the tracks click **31 More**, then **Hide Others** | All 61 tracks, those that are not in 9:16 in grey; then 30 again |
+| AC-14 | Click **New Ad**, type `Loop` and press Enter. Click **Box**, then **Add Move** and **Turn**. Click on the ruler exactly at `9s`, where the hatched part begins | The time marker goes to 9 s. The hatched part stays as it was |
 
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | All 215 ads that can be copied, against the game's drawing: 192 within 2 %, 208 within 10 %. Unit checks: an ad to a copy and back, the pictures' pixels, masks, cleaning what the page asks for. The page in Chrome over the real REDbridge 0.25.0: All Foods 2 Animated (61 layers, 858 clips, 31 pictures, made in a second) and Combatcab Animated look like the game's; Apply of the first, read back, draws the same in nine shapes at 41 moments. Not run in VS Code, nothing run in the game |
+| 2026-12-31, EDGEweb's run in EDGEkit (05082ab, REDbridge 0.25.0) | **AC-1 to AC-3 and AC-5 to AC-10 pass** (AC-3's Look: yes). **AC-4 failed**: in the shapes other than 16:9 figures were missing or stood wrong, since the copy had one timeline for shapes the game stages each by itself. Fixed the same day: a shape can have its own time. Also from its notes: only the tracks of the shape in sight are listed, the question for the name says which shape becomes the copy's own, and a click on the ruler where the loop begins moves the time marker |
+| 2026-12-31, by script, after the fix | All 215 ads in every shape against the game's drawing: 176 within 2 %, 203 within 10 %. In Chrome over the real REDbridge: a copy of All Foods 2 Animated is whole in all nine shapes; length, Own Time, Undo, order and the hidden tracks as in AC-11 to AC-14; Apply, read back, draws the same in nine shapes at 61 moments. **To run: AC-2, AC-4, AC-5 and AC-11 to AC-14** |
 
 ## Ad Editor: the effects (AD4)
 
@@ -5070,7 +5076,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 
 | Step | Do | Should see |
 |---|---|---|
-| AF-1 | Press F1, run **REDcode: Open Ad Editor**, click **New Ad** beside **Yours**, type `Effects` and press Enter. Under the picture click **Text**. Click **Add Move** above the timeline, then **Wipe In** | A clip **Wipe in** at the start of the text's track. The text is gone from the picture |
+| AF-1 | Press F1, run **REDcode: Open Ad Editor**, click **New Ad** beside **Yours**, type `Effects` and press Enter. Under the picture click **Text** and give it a red **Color** at the right (on white the light of AF-4 cannot be seen). Click **Add Move** above the timeline, then **Wipe In** | A clip **Wipe in** at the start of the text's track. The text is gone from the picture |
 | AF-2 | Click on the ruler a little before `1s` | The left letters stand there, cut off straight; the rest is not there yet |
 | AF-3 | At the right type `90` into **Angle** and press Enter | The right letters stand there instead |
 | AF-4 | Click `3s` on the ruler, then **Add Move** and **Light** | A clip **Light** from 3 to 4 s. In the middle of it a leaning band of light lies over the letters. After 4 s it is gone |
@@ -5082,6 +5088,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: where the clips start and end, the shared angle, the way back, and that each effect's steps in the game's files run without a gap. The page in Chrome over the real REDbridge 0.25.0: every effect on a picture and a text, and Apply; its files, read back, have the same effect values as the preview in nine shapes at 91 moments, but for the light's strength, which was lowered after that Apply. Not run in VS Code, nothing run in the game |
+| 2026-12-31, EDGEweb's run in EDGEkit (9738c7a, REDbridge 0.25.0) | **AF-1 to AF-8 pass** (AF-7's Look: yes). It asked for a color on the text before the light: AF-1 says so now, and so do a Light clip's settings on a white layer |
 
 ## Theme Editor, the background (TH1)
 

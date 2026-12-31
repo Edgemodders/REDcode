@@ -157,14 +157,28 @@ Built on 2026-12-31. **Edit a Copy**, at the top while one of the game's ads is 
 | Layers | One for each thing the ad draws, with its name from the game's file. Texts stay texts, boxes stay boxes. Every picture is cut out of the game's sheet into `source/raw/ads` |
 | What the editor has no layer for | Drawn as a picture: a circle, a drawn shape, a frame, a gradient that fades away, a picture cut by a mask that stands still |
 | Moves | The game's own steps become clips: slides, grows, turns, slants, fades, colors and the effects. A mover higher up in the game's file is worked into each layer it moves |
-| Shapes | Every shape the game's ad has, each with its own places. They move as the shape that was shown does: an ad has one timeline |
+| Shapes | Every shape the game's ad has, each with its own places. The shape shown last becomes the ad's own. Many of the game's ads are staged anew for each shape, with other lengths and other moves: such a shape has its own time (below) |
 | Where it shows | **Instead of** the game's ad, so the change is seen where the ad hangs. If another ad of the project has that place already, the copy joins the districts instead |
-| What did not come along | Named in a message: films, masks that move, a second wipe on one part, the other shapes' own timing |
+| What did not come along | Named in a message: films, masks that move, a second wipe on one part |
 | Which ads | 215 of the game's 303. The others are for screens with a shape of their own, such as vending machines, and the button says so |
 
 A moving ad of the game has many small clips: about 120 in the middle, 2,838 in the largest. A clip too narrow for its name shows a small sign for its kind.
 
-The copy is worked out from what is drawn, not from the game's file: `src/adCopy.ts` plays the ad, finds where each thing stands longest and fits clips to how it moves; `src/adCuts.ts` makes the pictures. Checked for all 215 ads against the game's drawing at many moments: 192 are within 2 %, 208 within 10 %. Most of what is left is a few pixels in the middle of a fast move.
+The copy is worked out from what is drawn, not from the game's file: `src/adCopy.ts` plays the ad, finds where each thing stands longest and fits clips to how it moves; `src/adCuts.ts` makes the pictures. Checked for all 215 ads, in every shape, against the game's drawing at many moments: 176 are within 2 %, 203 within 10 %. Most of what is left is a few pixels in the middle of a fast move.
+
+### A shape with its own time
+
+Built the same day, after EDGEweb's run: a copy first had one timeline for all shapes, and the shapes other than its own showed figures missing or standing wrong. Of the game's 81 moving ads with several shapes, 34 even have shapes whose lengths differ by more than a tenth.
+
+| Part | How it is |
+|---|---|
+| **Own Time** | A tick under the ad's settings in every shape but the ad's own. Ticked, the shape has its own length, loop, bars, fades and clips; what is changed there changes only there. Unticked, it follows the ad's own shape again |
+| What stays shared | What a layer is: its picture or words, color, opacity, name and order. A change of those shows in every shape |
+| New ads | Have it nowhere until it is ticked |
+| Tracks | Only the layers that are in the shape in sight. **50 More** under the names shows the others too, in grey |
+| **All Shapes** | Plays as long as the longest shape; the shorter ones go round meanwhile |
+
+In the ad's file: `times` for each such shape, and `own` on a layer beside its `places`. `adIn` in `src/ads.ts` gives the ad as it runs in one shape, and `changeIn` puts a change back where it belongs; the editor's page works only through these two.
 
 ## AD4 as built: the effects
 

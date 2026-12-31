@@ -139,7 +139,7 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
   private async copy(project: ProjectInfo, m: Extract<FromAdPage, { type: "copy" }>): Promise<void> {
     const { call, dir } = await this.at(), game = (await gameAds(call, dir)).find((a) => a.id === m.of);
     if (!game) throw new Error(`The game has no ad ${m.of}.`);
-    const name = await vscode.window.showInputBox({ title: "Edit a Copy", prompt: "What your copy is called", value: game.name, validateInput: (v) => (v.trim() ? undefined : "Give it a name") });
+    const name = await vscode.window.showInputBox({ title: "Edit a Copy", prompt: `What your copy is called. Its own shape is ${AdShapes.find((s) => s.id === m.ad.shape)?.label ?? m.ad.shape}, the one you looked at last`, value: game.name, validateInput: (v) => (v.trim() ? undefined : "Give it a name") });
     if (!name?.trim()) return;
     const ad = cleanAd({ ...m.ad, name: name.trim().slice(0, 80) }), data = await readAdFile(call, dir, game.file);
     const cuts = cleanCuts(m.cuts, isPicture, (part) => Object.hasOwn(data.parts, part));

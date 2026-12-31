@@ -1,7 +1,7 @@
 // An ad as it can be trusted (docs/design/ad-editor.md, AD2): its file may come from somebody else's project, or be changed by
 // hand. Whatever is not as it should be takes its usual value. No imports of Node: the page makes new ads here too.
 
-import { AdFonts, AdGroups, AdShapes, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMoveKind, type AdPlace, type AdShapeId } from "./ads";
+import { AdFonts, AdGroups, AdShapes, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMoveKind, type AdPlace, type AdShapeId, type AdTiming } from "./ads";
 import type { Rgb } from "./inkWrite";
 
 /** Where an ad shows. */
@@ -70,12 +70,18 @@ function look(l: Loose): AdLook | undefined {
   }
 }
 
-function layer(v: unknown, i: number, ad: { shape: AdShapeId; length: number }): AdLayer[] {
+function timing(v: unknown, length: number): AdTiming {
+  const l = obj(v), start = num(l.start, 0, length, 0);
+  return { start, end: num(l.end, start, length, length), fadeIn: num(l.fadeIn, 0, length, 0), fadeOut: num(l.fadeOut, 0, length, 0), clips: ownIds(list(l.clips).slice(0, Most).flatMap(clip)) };
+}
+
+function layer(v: unknown, i: number, ad: Pick<Ad, "shape" | "length" | "times">): AdLayer[] {
   const l = obj(v), own = look(l);
   if (!own) return [];
   const [w, h] = shapeSize(ad.shape), at = place(l.place, { x: w / 2, y: h / 2, w: w / 2, h: h / 2, turn: 0 });
   const places = Object.fromEntries(Object.entries(obj(l.places)).flatMap(([s, p]) => (shapeOf(s) && s !== ad.shape ? [[s, place(p, at)]] : [])));
-  const not = shapesOf(l.not), start = num(l.start, 0, ad.length, 0);
+  const not = shapesOf(l.not), times = obj(l.own);
+  const mine = Object.entries(ad.times ?? {}).flatMap(([s, t]) => (times[s] ? [[s, timing(times[s], t.length)]] : []));
   return [
     {
       ...own,
@@ -87,11 +93,8 @@ function layer(v: unknown, i: number, ad: { shape: AdShapeId; length: number }):
       ...(Object.keys(places).length ? { places } : {}),
       ...(not.length ? { not } : {}),
       ...(l.hidden === true ? { hidden: true } : {}),
-      start,
-      end: num(l.end, start, ad.length, ad.length),
-      fadeIn: num(l.fadeIn, 0, ad.length, 0),
-      fadeOut: num(l.fadeOut, 0, ad.length, 0),
-      clips: ownIds(list(l.clips).slice(0, Most).flatMap(clip)),
+      ...timing(l, ad.length),
+      ...(mine.length ? { own: Object.fromEntries(mine) } : {}),
     } as AdLayer,
   ];
 }
@@ -99,9 +102,14 @@ function layer(v: unknown, i: number, ad: { shape: AdShapeId; length: number }):
 export function cleanAd(v: unknown): Ad {
   const a = obj(v), shapes = shapesOf(a.shapes), shape = shapeOf(a.shape) ?? shapes[0] ?? "16x9", length = num(a.length, 0.5, 120, 10);
   if (!shapes.includes(shape)) shapes.push(shape);
+  const own = AdShapes.flatMap(({ id }) => {
+    const t = obj(obj(a.times)[id]), long = num(t.length, 0.5, 120, 0);
+    return long && id !== shape ? [[id, { length: long, loop: num(t.loop, 0, long / 2, 0) }]] : [];
+  });
+  const times: Ad["times"] = own.length ? Object.fromEntries(own) : undefined;
   const layers: AdLayer[] = [];
-  for (const [i, l] of list(a.layers).slice(0, Most).entries()) for (const x of layer(l, i, { shape, length })) layers.push(layers.some((o) => o.id === x.id) ? { ...x, id: freeId(layers, "l") } : x);
-  return { version: 1, name: words(a.name, 80) || "Ad", length, loop: num(a.loop, 0, length / 2, 0), shape, shapes: AdShapes.map((s) => s.id).filter((s) => shapes.includes(s)), background: color(a.background, [0, 0, 0]), light: color(a.light, [1, 1, 1]), layers };
+  for (const [i, l] of list(a.layers).slice(0, Most).entries()) for (const x of layer(l, i, { shape, length, times })) layers.push(layers.some((o) => o.id === x.id) ? { ...x, id: freeId(layers, "l") } : x);
+  return { version: 1, name: words(a.name, 80) || "Ad", length, loop: num(a.loop, 0, length / 2, 0), ...(times ? { times } : {}), shape, shapes: AdShapes.map((s) => s.id).filter((s) => shapes.includes(s)), background: color(a.background, [0, 0, 0]), light: color(a.light, [1, 1, 1]), layers };
 }
 
 export function cleanWhere(v: unknown): AdWhere {

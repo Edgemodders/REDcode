@@ -5135,19 +5135,50 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       const { file, item } = previewShape(own, id), root = structuredClone(file.items[item].root), play = new InkPlay(root, file.sequences[0]);
       return (t) => (play.at(t), inkDrawables(new InkHandles(undefined), root, { full: true, partSize: () => undefined, textSize: () => ({ w: 60, h: 60 }) }).filter((d) => d.opacity > 0.001).map((d) => ({ kind: d.kind, all: [...d.m.slice(0, 4).map((n, i) => n * (i < 2 ? d.w : d.h)), d.m[0] * d.w * 0.5 + d.m[2] * d.h * 0.5 + d.m[4], d.m[1] * d.w * 0.5 + d.m[3] * d.h * 0.5 + d.m[5], 100 * d.opacity] })));
     };
+    // The square is staged by itself: another length, and the picture moves another way.
+    ad.times = { "1x1": { length: 4, loop: 0 } };
+    ad.layers[1].own = { "1x1": { start: 0, end: 4, fadeIn: 0, fadeOut: 0, clips: [clip({ kind: "slide", to: [0, 0.3], start: 1, end: 2 })] } };
+    ad.layers[0].own = { "1x1": { start: 2, end: 4, fadeIn: 0, fadeOut: 0, clips: [] } };
+    ad.layers[2].own = { "1x1": { start: 0, end: 4, fadeIn: 0, fadeOut: 0, clips: [] } };
     const a = previewShape(ad, "16x9"), b = previewShape(ad, "1x1");
-    const game = { version: 1, items: { wide: a.file.items[a.item], square: b.file.items[b.item] }, sequences: a.file.sequences, parts: { "own|x.png": { texture: 0, x: 0, y: 0, w: 120, h: 80 } }, textures: ["x.xbm"], fonts: [], light: [1, 0, 0] };
+    const game = { version: 1, items: { wide: a.file.items[a.item], square: b.file.items[b.item] }, sequences: [...a.file.sequences, ...b.file.sequences], parts: { "own|x.png": { texture: 0, x: 0, y: 0, w: 120, h: 80 } }, textures: ["x.xbm"], fonts: [], light: [1, 0, 0] };
     const { ad: own, cuts, left } = copyAd(game, "Mine", [{ id: "16x9", item: "wide" }, { id: "1x1", item: "square" }], "16x9", () => ({ w: 60, h: 60 }), "m_");
     assert.deepEqual([own.name, own.shape, own.shapes, own.length, own.light, own.background.map((n) => +n.toFixed(3))], ["Mine", "16x9", ["16x9", "1x1"], 6, [1, 0, 0], [0, 0, 0.2]]);
     assert.deepEqual(own.layers.map((l) => l.kind), ["text", "picture", "box"]);
     assert.equal(own.layers[0].text, "HI");
     assert.deepEqual([cuts.length, cuts[0].draw.what, cuts[0].draw.part, cuts[0].file === own.layers[1].file, cuts[0].file.startsWith("m_"), left], [1, "part", "own|x.png", true, true, []]);
-    const was = show(ad, "16x9"), is = show(own, "16x9");
-    for (const t of [0.5, 1.5, 2.5, 3.5, 5.5]) {
-      const x = was(t), y = is(t);
-      assert.deepEqual(y.map((d) => d.kind), x.map((d) => d.kind), `at ${t}`);
+    assert.deepEqual([own.times, own.layers.map((l) => Object.keys(l.own)), own.layers[1].own["1x1"].clips.map((c) => c.kind)], [{ "1x1": { length: 4, loop: 0 } }, [["1x1"], ["1x1"], ["1x1"]], ["slide"]], "one layer in both shapes, with a time in each");
+    for (const [shape, t] of [["16x9", 0.5], ["16x9", 1.5], ["16x9", 2.5], ["16x9", 3.5], ["16x9", 5.5], ["1x1", 0.5], ["1x1", 1.5], ["1x1", 3]]) {
+      const x = show(ad, shape)(t), y = show(own, shape)(t);
+      assert.deepEqual(y.map((d) => d.kind), x.map((d) => d.kind), `${shape} at ${t}`);
       for (const [i, d] of x.entries()) if (d.kind !== "text") for (const [k, v] of d.all.entries()) assert.ok(Math.abs(v - y[i].all[k]) < 3, `${d.kind} ${k} at ${t}: ${v} and ${y[i].all[k]}`);
     }
+  });
+
+  await check("ad editor: a shape with its own time changes by itself, and what a layer looks like changes in all", () => {
+    const { adIn, changeIn, setOwnTime, lengthIn } = require("../dist/ads.js"), ap = require("../dist/adProject.js"), dir = fs.mkdtempSync(path.join(tmp, "owntime-"));
+    const cleanAd = (ad) => ap.readAd(dir, ap.addAd(dir, "Own Time", ad)).ad;
+    const place = { x: 500, y: 300, w: 100, h: 100, turn: 0 }, clips = [{ id: "c1", kind: "turn", to: 90, start: 1, end: 2, ease: "smooth" }];
+    const ad = cleanAd({ name: "a", length: 6, shape: "16x9", shapes: ["16x9", "1x1", "4x3"], layers: [{ id: "a", kind: "box", place, end: 6, clips, hidden: true }, { id: "b", kind: "box", place, end: 6 }] }), old = structuredClone(ad);
+    setOwnTime(ad, "16x9", true);
+    assert.deepEqual(ad, old, "the ad's own shape is the one the others follow");
+    setOwnTime(ad, "1x1", true);
+    changeIn(ad, "1x1", (v) => {
+      v.length = 9;
+      Object.assign(v.layers[0], { end: 9, clips: [], opacity: 0.5 });
+      delete v.layers[0].hidden;
+    });
+    assert.deepEqual([ad.length, lengthIn(ad, "1x1"), ad.layers[0].clips.length, ad.layers[0].opacity, "hidden" in ad.layers[0], ad.layers[0].own["1x1"].end], [6, 9, 1, 0.5, false, 9]);
+    assert.deepEqual([adIn(ad, "4x3").layers[0].clips.length, adIn(ad, "1x1").layers[0].clips.length, "own" in adIn(ad, "1x1").layers[0]], [1, 0, false]);
+    // A new layer follows the ad's own shape, to the end of each; taken out in one shape it is gone in all.
+    changeIn(ad, "1x1", (v) => (v.layers = [{ ...v.layers[1], id: "n", end: 6, clips }, v.layers[0]]));
+    assert.deepEqual([ad.layers.map((l) => l.id), adIn(ad, "1x1").layers[0].end, adIn(ad, "16x9").layers[0].end], [["n", "a"], 9, 6]);
+    changeIn(ad, "16x9", (v) => (v.layers[1].clips = []));
+    assert.deepEqual([ad.layers[1].clips, ad.layers[1].own["1x1"].end, cleanAd(JSON.parse(JSON.stringify(ad)))], [[], 9, ad], "the file gives back what was kept");
+    const bad = cleanAd({ ...ad, times: { "16x9": { length: 3 }, "1x1": { length: 1e9, loop: 1e9 }, "4x3": { length: "x" }, nope: { length: 2 } } });
+    assert.deepEqual(bad.times, { "1x1": { length: 120, loop: 60 } });
+    setOwnTime(ad, "1x1", false);
+    assert.ok(!ad.times && ad.layers.every((l) => !l.own));
   });
 
   await check("ad editor: a copy's pictures are cut exactly, mirrored, masked and drawn", () => {

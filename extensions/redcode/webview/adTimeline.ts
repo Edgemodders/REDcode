@@ -10,6 +10,8 @@ import { el } from "./viewerKit";
 export interface AdTimelineHost {
   /** None while no ad is open. */
   ad(): Ad | undefined;
+  /** Whether a layer has a track now: the names beside them are the editor's. */
+  shows(l: AdLayer): boolean;
   now(): number;
   seek(t: number): void;
   playing(): boolean;
@@ -151,7 +153,7 @@ export class AdTimeline {
     this.recordButton.classList.toggle("on", host.recording());
     if (w < 20) return;
     if (!this.byHand) [this.left, this.perPixel] = [0, (ad.length * 1.04) / w];
-    const h = Ruler + ad.layers.reduce((n, l) => n + trackHeight(l), 0) + 1, dots = devicePixelRatio || 1, { canvas, x } = this;
+    const tracks = ad.layers.filter((l) => host.shows(l)), h = Ruler + tracks.reduce((n, l) => n + trackHeight(l), 0) + 1, dots = devicePixelRatio || 1, { canvas, x } = this;
     canvas.style.height = `${h}px`;
     canvas.width = Math.round(w * dots);
     canvas.height = Math.round(h * dots);
@@ -159,7 +161,7 @@ export class AdTimeline {
     g.setTransform(dots, 0, 0, dots, 0, 0);
     g.font = `10px ${k.font}`;
     let top = Ruler;
-    for (const l of ad.layers) {
+    for (const l of tracks) {
       const high = trackHeight(l);
       if (l.id === picked.layer) {
         g.fillStyle = k.shade;
@@ -303,11 +305,11 @@ export class AdTimeline {
     const r = this.canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, ad = this.host.ad()!, { x } = this, ry = py - this.lanes.scrollTop;
     if (ry < Ruler) {
       if (Math.abs(px - x(ad.length)) < Edge && ry < 11) return { on: "end" };
-      if (ad.loop > 0 && Math.abs(px - x(ad.length - ad.loop)) < Edge && ry >= 8) return { on: "loop" };
+      if (ad.loop > 0 && Math.abs(px - x(ad.length - ad.loop)) < Edge && ry >= Ruler - 6) return { on: "loop" };
       return { on: "ruler" };
     }
     let top = Ruler;
-    for (const l of ad.layers) {
+    for (const l of ad.layers.filter((o) => this.host.shows(o))) {
       const high = trackHeight(l);
       if (py >= top + high) {
         top += high;
@@ -353,7 +355,7 @@ export class AdTimeline {
   private press(e: PointerEvent): void {
     this.closeMenu();
     if (e.button !== 0) return;
-    const h = this.hit(e), { host, canvas } = this, before = structuredClone(host.ad()!);
+    const h = this.hit(e), { host, canvas } = this, before = structuredClone(host.ad()!), inSight = { ...before, layers: before.layers.filter((l) => host.shows(l)) };
     canvas.focus({ preventScroll: true });
     if (!h) return host.pick(undefined);
     const px = e.clientX - canvas.getBoundingClientRect().left, t0 = this.at(px), reach = Edge * this.perPixel;
@@ -364,18 +366,18 @@ export class AdTimeline {
     const snap = (t: number, free: boolean, edges: number[]) => (free ? t : snapTime(t, edges, reach));
     const change = (what: string, make: (ad: Ad, l: AdLayer) => void) => host.change(`drag:${what}`, (ad) => make(ad, ad.layers.find((l) => l.id === own?.id)!));
     if (h.on === "ruler") {
-      const edges = before.layers.flatMap((l) => [l.start, l.end, ...l.clips.flatMap((c) => [c.start, c.end])]);
+      const edges = inSight.layers.flatMap((l) => [l.start, l.end, ...l.clips.flatMap((c) => [c.start, c.end])]);
       host.play(false);
       drag = (t, _by, free) => host.seek(Math.max(0, Math.min(before.length, snap(t, free, [0, before.length, ...edges]))));
       drag(t0, 0, e.altKey);
-    } else if (h.on === "end") drag = (t, _by, free) => change("end", (ad) => (Object.assign(ad, structuredClone(before)), setLength(ad, snap(t, free, [host.now(), ...before.layers.flatMap((l) => l.clips.map((c) => c.end))]))));
-    else if (h.on === "loop") drag = (t, _by, free) => change("loop", (ad) => (ad.loop = Math.max(0, Math.min(ad.length / 2, ad.length - snap(t, free, edgesOf({ ...before, loop: 0 }, host.now()))))));
+    } else if (h.on === "end") drag = (t, _by, free) => change("end", (ad) => (Object.assign(ad, structuredClone(before)), setLength(ad, snap(t, free, [host.now(), ...inSight.layers.flatMap((l) => l.clips.map((c) => c.end))]))));
+    else if (h.on === "loop") drag = (t, _by, free) => change("loop", (ad) => (ad.loop = Math.max(0, Math.min(ad.length / 2, ad.length - snap(t, free, edgesOf({ ...inSight, loop: 0 }, host.now()))))));
     else if (h.on === "fade") drag = (t, _by, free) => change(`fade${h.side}`, (_ad, l) => setFade(l, h.side, h.side === "left" ? snap(t, free, [host.now()]) - l.start : l.end - snap(t, free, [host.now()])));
     else if (h.on === "bar") {
-      const edges = edgesOf(before, host.now(), { layer: own!.id });
+      const edges = edgesOf(inSight, host.now(), { layer: own!.id });
       drag = h.part === "body" ? (_t, by, free) => change("bar", (ad, l) => moveBar(l, own!, free ? by : by + snapBoth(own!.start + by, own!.end + by, edges, reach), ad.length)) : (_t, by, free) => change("bar", (ad, l) => sizeBar(l, own!, h.part as Side, snap((h.part === "left" ? own!.start : own!.end) + by, free, edges), ad.length));
     } else {
-      const from = clipIn(own, h.clip.id)!, edges = edgesOf(before, host.now(), { layer: own!.id, clip: from.id });
+      const from = clipIn(own, h.clip.id)!, edges = edgesOf(inSight, host.now(), { layer: own!.id, clip: from.id });
       drag = h.part === "body" ? (_t, by, free) => change("clip", (ad, l) => moveClip(l, from.id, from, free ? by : by + snapBoth(from.start + by, from.end + by, edges, reach), ad.length)) : (_t, by, free) => change("clip", (ad, l) => sizeClip(l, from.id, from, h.part as Side, snap((h.part === "left" ? from.start : from.end) + by, free, edges), ad.length));
     }
     canvas.setPointerCapture(e.pointerId);
@@ -394,6 +396,8 @@ export class AdTimeline {
       this.byHand = held;
       this.draw();
       if (went && h.on !== "ruler") host.settled();
+      // A click on the ruler is a click on the ruler, also where the end or the loop can be dragged.
+      else if (!went && (h.on === "loop" || h.on === "end")) host.seek(Math.max(0, Math.min(before.length, snapTime(t0, [], 0))));
     };
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("lostpointercapture", up, { once: true });

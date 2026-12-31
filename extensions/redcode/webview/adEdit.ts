@@ -3,7 +3,7 @@
 // drawn by the same code as the game's own ads, from the same description the game's files are written from.
 
 import { freeId, showsNowhere, type AdWhere } from "../src/adClean";
-import { AdFonts, AdGroups, AdShapes, layerAt, placeIn, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdShapeId, type LayerState } from "../src/ads";
+import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, setOwnTime, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdShapeId, type LayerState } from "../src/ads";
 import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
 import type { Rgb } from "../src/inkWrite";
 import { OwnCanvas, type OwnThings } from "./adOwn";
@@ -60,6 +60,13 @@ export class AdEditor {
   private readonly marks = el("div", "bbmarks");
   private readonly grid = el("div", "bbgrid");
   private readonly rows = el("div", "bblayers");
+  private readonly others = button("", "", () => {
+    this.withOthers = !this.withOthers;
+    this.drawRows();
+    this.timeline.draw();
+  }, "bbothers");
+  /** The tracks of layers that are not in this shape show too. */
+  private withOthers = false;
   private readonly nothing = el("p", "dim", "Nothing in it yet. Add a picture, a text, a box or a gradient.");
   private readonly timeline: AdTimeline;
   private readonly side = el("div", "meshside bbside");
@@ -106,8 +113,9 @@ export class AdEditor {
     this.stage.tabIndex = 0;
     this.timeline = new AdTimeline(
       {
-        ad: () => this.my?.ad,
-        now: () => this.time,
+        ad: () => (this.my ? this.ad : undefined),
+        shows: (l) => this.hasRow(l),
+        now: () => (this.time > this.ad.length ? this.time % this.ad.length : this.time),
         seek: (t) => this.seek(t),
         playing: () => this.played !== undefined,
         play: (on) => this.play(on),
@@ -159,10 +167,10 @@ export class AdEditor {
     this.lastKind = "";
     this.play(false);
     if (!my) return;
-    // One that moves is all there somewhere in its middle, rarely at its start.
-    this.time = moves(my.ad) ? tidyTime(my.ad.length / 2) : 0;
-    this.timeline.fit();
     this.shape = shape && my.ad.shapes.includes(shape) ? shape : my.ad.shape;
+    // One that moves is all there somewhere in its middle, rarely at its start.
+    this.time = moves(this.ad) ? tidyTime(this.ad.length / 2) : 0;
+    this.timeline.fit();
     this.drawAll();
     // An ad from elsewhere, or one closed before its font came.
     this.refit();
@@ -208,18 +216,39 @@ export class AdEditor {
   private get now(): Whole {
     return { ad: this.my!.ad, where: this.my!.where };
   }
+  private viewed: { of?: Ad; shape?: AdShapeId; view?: Ad } = {};
+  /** The ad as it runs in the shape in sight. What is changed goes through `change`. */
+  private get ad(): Ad {
+    const of = this.my!.ad;
+    if (this.viewed.of !== of || this.viewed.shape !== this.shape) this.viewed = { of, shape: this.shape, view: adIn(of, this.shape) };
+    return this.viewed.view!;
+  }
+  /** How long it plays: with all shapes in sight, as long as the longest. */
+  private get length(): number {
+    const { ad } = this.my!;
+    return this.all ? Math.max(...ad.shapes.map((s) => lengthIn(ad, s))) : this.ad.length;
+  }
   private get layer(): AdLayer | undefined {
+    return this.my && this.ad.layers.find((l) => l.id === this.picked);
+  }
+  /** The picked layer with its times in every shape, to be copied. */
+  private get whole(): AdLayer | undefined {
     return this.my?.ad.layers.find((l) => l.id === this.picked);
   }
   /** One change. A drag, or one field typed in, is one step of Undo. `all`: also the panel beside it. */
   private change(kind: string, make: (x: Whole) => void, all = false): void {
     if (!this.my) return;
     const old = JSON.stringify(this.now), x = JSON.parse(old) as Whole;
-    make(x);
+    changeIn(x.ad, this.shape, (ad) => {
+      const y = { ad, where: x.where };
+      make(y);
+      x.where = y.where;
+    });
     if (JSON.stringify(x) === old) return;
     const goesOn = kind.startsWith("field:") || kind.startsWith("drag:");
     if (!goesOn || kind !== this.lastKind) this.undo.push(old);
-    if (this.undo.length > 300) this.undo.shift();
+    // A copy of a large ad of the game's is a few MB.
+    for (let size = this.undo.reduce((n, u) => n + u.length, 0); this.undo.length > 300 || (size > 60e6 && this.undo.length > 1); ) size -= this.undo.shift()!.length;
     this.lastKind = kind;
     this.redo = [];
     this.take(x, all);
@@ -234,7 +263,7 @@ export class AdEditor {
       this.paint();
       this.placeFields?.();
     }
-    this.time = Math.min(this.time, this.my!.ad.length);
+    this.time = Math.min(this.time, this.length);
     this.timeline.draw();
     this.host.changed(this.my!);
   }
@@ -311,7 +340,7 @@ export class AdEditor {
   // ---- time ----
 
   private seek(t: number): void {
-    this.time = near(t, 0, this.my!.ad.length);
+    this.time = near(t, 0, this.length);
     this.paint();
     this.timeline.draw();
   }
@@ -321,14 +350,14 @@ export class AdEditor {
       this.played = undefined;
       this.time = tidyTime(this.time);
     } else {
-      if (this.time >= this.my!.ad.length - 0.01) this.time = 0;
+      if (this.time >= this.length - 0.01) this.time = 0;
       this.played = performance.now();
       const next = (at: number) => {
         // Out of sight or closed: it would play for nobody.
         if (this.played === undefined) return;
         if (!this.my || !this.body.offsetWidth) return this.play(false);
         // It goes round, as in the city.
-        this.time = (this.time + Math.max(0, Math.min(0.25, (at - this.played) / 1000))) % this.my.ad.length;
+        this.time = (this.time + Math.max(0, Math.min(0.25, (at - this.played) / 1000))) % this.length;
         this.played = at;
         this.drawNow();
         this.timeline.draw();
@@ -402,7 +431,7 @@ export class AdEditor {
   }
   private isIn = (l: AdLayer): boolean => !l.hidden && !l.not?.includes(this.shape);
   private state(l: AdLayer): LayerState {
-    return layerAt(this.my!.ad, l, this.shape, this.time);
+    return layerAt(this.ad, l, this.shape, this.time);
   }
   /** Where a layer is seen at the time marker. */
   private seen(l: AdLayer): AdPlace {
@@ -413,7 +442,7 @@ export class AdEditor {
   }
   /** What can be picked in the picture now. */
   private get shown(): AdLayer[] {
-    return this.my!.ad.layers.filter((l) => this.isIn(l) && this.isThere(l));
+    return this.ad.layers.filter((l) => this.isIn(l) && this.isThere(l));
   }
 
   /**
@@ -424,7 +453,7 @@ export class AdEditor {
     const id = l.id, own = clipIn(l, this.clip), size = shapeSize(this.shape);
     this.play(false);
     const record = this.recording && this.time > Grid / 2, into = !record && own?.kind === kind ? own.id : undefined;
-    if (into) this.seek(Math.min(own!.end, heldUntil(this.my!.ad, l, own!) || own!.end));
+    if (into) this.seek(Math.min(own!.end, heldUntil(this.ad, l, own!) || own!.end));
     const place = this.placeOf(l), state = this.state(l), from = seenAt(place, state), t = this.time;
     if (!record && !into) return { from, put: (seen) => this.edit(words, (x, ad) => this.put(x, ad, placeFor(seen, state))) };
     return {
@@ -533,17 +562,17 @@ export class AdEditor {
     if (!this.my || !this.body.isConnected || !this.body.offsetWidth || e.defaultPrevented) return;
     const t = e.target as HTMLElement, mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (t.closest("textarea, select, input:not([type=range], [type=color], [type=checkbox])")) return;
-    const line = t === this.timeline.canvas, { ad } = this.my;
+    const line = t === this.timeline.canvas;
     const arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
     if (k === " " && !mod && !(t.closest("button, input") && !t.closest(".bbname"))) this.play(this.played === undefined);
     else if (line && !mod && !e.altKey && (k === "arrowleft" || k === "arrowright")) (this.play(false), this.seek(tidyTime((Math.round(this.time / Grid) + (k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 10 : 1)) * Grid)));
-    else if ((k === "home" || k === "end") && !mod && !t.matches("input")) this.seek(k === "home" ? 0 : ad.length);
+    else if ((k === "home" || k === "end") && !mod && !t.matches("input")) this.seek(k === "home" ? 0 : this.length);
     else if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
-    else if (mod && k === "d" && this.layer) this.paste(this.layer);
-    else if (mod && k === "c" && this.layer && !String(getSelection())) this.copied = structuredClone(clipIn(this.layer, this.clip) ? { clip: clipIn(this.layer, this.clip)! } : { layer: this.layer });
+    else if (mod && k === "d" && this.layer) this.paste(this.whole);
+    else if (mod && k === "c" && this.layer && !String(getSelection())) this.copied = structuredClone(clipIn(this.layer, this.clip) ? { clip: clipIn(this.layer, this.clip)! } : { layer: this.whole! });
     else if (mod && k === "v" && this.copied) "clip" in this.copied ? this.pasteClip(this.copied.clip) : this.paste(this.copied.layer);
-    else if (e.altKey && this.layer && (k === "arrowup" || k === "arrowdown")) this.order(this.picked!, this.my.ad.layers.findIndex((l) => l.id === this.picked) + (k === "arrowup" ? -1 : 1));
+    else if (e.altKey && this.layer && (k === "arrowup" || k === "arrowdown")) this.order(this.picked!, this.rowsShown.findIndex((l) => l.id === this.picked) + (k === "arrowup" ? -1 : 1));
     else if (arrow && !mod && !e.altKey && !line && this.layer && !this.all && !t.matches("input")) {
       const far = e.shiftKey ? 10 : 1, g = this.grip(this.layer, "slide", `drag:keys:${this.picked}:${this.shape}`);
       g.put({ ...g.from, x: g.from.x + arrow[0]! * far, y: g.from.y + arrow[1]! * far });
@@ -580,7 +609,7 @@ export class AdEditor {
   private drawShapes(): void {
     const { ad } = this.my!, all = button("All Shapes", "All of them at once", () => this.see(undefined), this.all ? "on" : "");
     this.shapes.replaceChildren(
-      ...AdShapes.filter((s) => ad.shapes.includes(s.id)).map((s) => button(s.label, s.id === ad.shape ? "The ad's own shape: the others follow it" : "Follows the ad's own shape until you move something here", () => this.see(s.id), !this.all && s.id === this.shape ? "on" : "")),
+      ...AdShapes.filter((s) => ad.shapes.includes(s.id)).map((s) => button(s.label, s.id === ad.shape ? "The ad's own shape: the others follow it" : ad.times?.[s.id] ? "Has its own time: times and clips changed here change only here" : "Follows the ad's own shape until you move something here", () => this.see(s.id), !this.all && s.id === this.shape ? "on" : "")),
       all,
     );
   }
@@ -590,7 +619,11 @@ export class AdEditor {
     // The whole ad is in sight, and its settings beside it.
     else this.pick(undefined);
     this.lastKind = "";
+    if (!clipIn(this.layer, this.clip)) this.clip = undefined;
+    this.time = Math.min(this.time, this.length);
     this.drawShapes();
+    this.drawRows();
+    this.timeline.draw();
     this.drawSide();
     this.fit();
   }
@@ -633,7 +666,8 @@ export class AdEditor {
         b.replaceChildren(el("canvas"), el("span", "dim", AdShapes.find((x) => x.id === s)!.label));
       }
       const c = b.firstElementChild as HTMLCanvasElement, dots = Math.min(devicePixelRatio, 2);
-      this.other.draw(ad, s, w * k * dots, this.time);
+      const long = lengthIn(ad, s);
+      this.other.draw(ad, s, w * k * dots, this.time > long ? this.time % long : this.time);
       [c.width, c.height] = [this.other.canvas.width, this.other.canvas.height];
       Object.assign(c.style, { width: `${w * k}px`, height: `${h * k}px` });
       c.getContext("2d")!.drawImage(this.other.canvas, 0, 0);
@@ -681,9 +715,18 @@ export class AdEditor {
   private title(l: AdLayer): string {
     return (l.kind === "text" ? l.text.split("\n")[0]!.trim() : "") || l.name || KindNames[l.kind];
   }
+  /** A layer that is not in this shape has no track, or the game's ads would show a wall of empty ones. */
+  private hasRow(l: AdLayer): boolean {
+    return this.withOthers || !l.not?.includes(this.shape) || l.id === this.picked;
+  }
+  private get rowsShown(): AdLayer[] {
+    return this.ad.layers.filter((l) => this.hasRow(l));
+  }
   private drawRows(): void {
-    const { layers } = this.my!.ad;
-    this.nothing.hidden = layers.length > 0;
+    const layers = this.rowsShown, out = this.ad.layers.filter((l) => l.not?.includes(this.shape)).length, { label } = AdShapes.find((s) => s.id === this.shape)!;
+    this.nothing.hidden = this.ad.layers.length > 0;
+    this.others.textContent = this.withOthers ? "Hide Others" : `${out} More`;
+    this.others.title = this.withOthers ? `Only the layers that are in ${label}` : `Layers that are in other shapes and not in ${label}: show them here too`;
     this.rows.replaceChildren(
       ...layers.map((l) => {
         const row = el("div", `bblayer${l.id === this.picked ? " on" : ""}${l.hidden || l.not?.includes(this.shape) ? " off" : ""}`);
@@ -704,19 +747,22 @@ export class AdEditor {
         row.append(eye, name);
         return row;
       }),
+      ...(out ? [this.others] : []),
     );
   }
+  /** `to`: its place among the tracks in sight. */
   private order(id: string, to: number): void {
+    const rows = this.rowsShown.map((l) => l.id).filter((o) => o !== id), next = rows[Math.max(0, to)], last = rows.at(-1);
     this.change("order", ({ ad }) => {
-      const from = ad.layers.findIndex((l) => l.id === id), [l] = ad.layers.splice(from, 1);
-      ad.layers.splice(near(to, 0, ad.layers.length), 0, l!);
+      const at = (o: string | undefined) => ad.layers.findIndex((l) => l.id === o), [l] = ad.layers.splice(at(id), 1);
+      ad.layers.splice(next ? at(next) : at(last) + 1, 0, l!);
     }, true);
     this.rows.querySelector<HTMLElement>(`[data-id="${id}"] .bbname`)?.focus();
   }
   private dragRow(e: PointerEvent): void {
     const row = (e.target as HTMLElement).closest<HTMLElement>(".bblayer");
     if (e.button !== 0 || !row || !(e.target as HTMLElement).closest(".bbname")) return;
-    const id = row.dataset.id!, rows = [...this.rows.children] as HTMLElement[], from = rows.indexOf(row);
+    const id = row.dataset.id!, rows = [...this.rows.querySelectorAll<HTMLElement>(".bblayer")], from = rows.indexOf(row);
     let to = from, went = false;
     const move = (m: PointerEvent) => {
       if (!went && Math.abs(m.clientY - e.clientY) < 5) return;
@@ -841,7 +887,7 @@ export class AdEditor {
   }
 
   private clipForm(form: HTMLElement, l: AdLayer, c: AdClip): void {
-    const { ad } = this.my!, id = c.id, now = () => clipIn(this.layer, id) ?? c, fills: (() => void)[] = [];
+    const { ad } = this, id = c.id, now = () => clipIn(this.layer, id) ?? c, fills: (() => void)[] = [];
     const set = (what: string, make: (x: AdClip, l: AdLayer, ad: Ad) => void, all = false) => this.edit(`field:${what}:${l.id}:${id}`, (x, a) => {
       const o = clipIn(x, id);
       if (o) make(o, x, a);
@@ -872,7 +918,8 @@ export class AdEditor {
     if (c.from !== undefined) form.append(this.valueFields("From", c, () => now().from ?? c.to, (v) => set("from", (x) => (x.from = v)), fills));
     if (heldUntil(ad, l, c) < c.end) form.append(el("p", "dim", "Its end is cut off: the next clip of its kind, or the way back to the start, begins before it."));
     if (c.kind === "wipe" || c.kind === "light") form.append(field(c.kind === "wipe" ? "Angle" : "Lean", () => angleOf(this.layer ?? l, c.kind), (n) => set("angle", (_x, y) => setAngle(y, c.kind, n)), { min: -360, max: 360, title: c.kind === "wipe" ? "The side it comes in from: -90 is the left, 90 the right, 0 the bottom, 180 the top. For all wipes of this layer" : "How the band of light leans: 0 is upright. For all lights of this layer" }));
-    form.append(this.row(button("Delete Clip", "Delete", () => this.removeClip())));
+    if (c.kind === "light" && l.kind !== "picture" && Math.min(l.color[0], l.color[1], l.color[2]) > 0.9) form.append(el("p", "dim", "A light cannot be seen on white: give the layer a color."));
+    form.append(this.row(button("Delete Clip", "Delete", () => this.removeClip())), ...this.whose());
     this.placeFields = () => {
       for (const f of fills) f();
     };
@@ -911,7 +958,7 @@ export class AdEditor {
   }
 
   private layerForm(form: HTMLElement, l: AdLayer): void {
-    const { ad } = this.my!, id = l.id, key = (what: string) => `field:${what}:${id}`;
+    const { ad } = this, id = l.id, key = (what: string) => `field:${what}:${id}`;
     form.append(el("h2", "", KindNames[l.kind]));
     if (l.kind === "text") {
       const t = el("textarea"), font = AdFonts.find((f) => f.path === l.font)!;
@@ -985,7 +1032,8 @@ export class AdEditor {
     const at = (what: string, make: (x: AdLayer, was: AdLayer, a: Ad) => void) => this.edit(`time:${what}`, (x, a) => make(x, structuredClone(x), a), true);
     const time = (name: string, n: number, make: (n: number) => (x: AdLayer, was: AdLayer, a: Ad) => void, title: string) => this.number(name, () => n, (v) => at(name, make(v)), { min: 0, max: ad.length, step: 0.05, late: true, title }).box;
     form.append(
-      el("h2", "", "Time"),
+      el("h2", "", this.my!.ad.times?.[this.shape] ? `Time in ${label}` : "Time"),
+      ...this.whose(),
       this.row(
         time("From", l.start, (n) => (x, was, a) => sizeBar(x, was, "left", n, a.length), "When it comes, in seconds"),
         time("Until", l.end, (n) => (x, was, a) => sizeBar(x, was, "right", n, a.length), "When it is gone, in seconds"),
@@ -998,12 +1046,19 @@ export class AdEditor {
         if (not.length) x.not = not;
         else delete x.not;
       }, true)),
-      this.row(button("Duplicate", "Ctrl+D", () => this.paste(this.layer)), button("Delete Layer", "Delete", () => this.remove())),
+      this.row(button("Duplicate", "Ctrl+D", () => this.paste(this.whole)), button("Delete Layer", "Delete", () => this.remove())),
     );
   }
 
+  /** In whose time a change of times and clips counts, where that is not every shape's. */
+  private whose(): HTMLElement[] {
+    const { times, shapes } = this.my!.ad, name = (s: AdShapeId) => AdShapes.find((x) => x.id === s)!.label, own = shapes.filter((s) => times?.[s]);
+    if (!own.length) return [];
+    return [el("p", "dim", times?.[this.shape] ? `Times and clips changed here change only in ${name(this.shape)}.` : `${own.length > 1 && own.length === shapes.length - 1 ? "The other shapes" : own.map(name).join(", ")} ${own.length > 1 ? "have their" : "has its"} own time: times and clips changed here do not change there.`)];
+  }
+
   private adForm(form: HTMLElement): void {
-    const { ad, where } = this.my!;
+    const { where } = this.my!, { ad } = this, label = AdShapes.find((s) => s.id === this.shape)!.label;
     form.append(
       el("h2", "", "Ad"),
       this.text("Name", ad.name, (v) => this.change("field:name", (x) => (x.ad.name = v.trim() ? v : x.ad.name))),
@@ -1012,6 +1067,9 @@ export class AdEditor {
     );
 
     form.append(
+      el("h2", "", this.my!.ad.times?.[this.shape] ? `Time in ${label}` : "Time"),
+      ...this.whose(),
+      ...(this.shape === ad.shape ? [] : [this.tick(`Own Time in ${label}`, !!this.my!.ad.times?.[this.shape], (on) => this.ownTime(on), "Ticked, this shape has its own length, times and clips. Unticked, it runs as the ad's own shape does")]),
       this.row(
         this.number("Length", () => ad.length, (n) => this.change("length", (x) => setLength(x.ad, n), true), { min: 0.5, max: 120, step: 0.5, late: true, title: "How long one round takes, in seconds" }).box,
         this.number("Loop", () => ad.loop, (n) => this.change("loop", (x) => (x.ad.loop = tidyTime(near(n, 0, x.ad.length / 2))), true), { min: 0, max: ad.length / 2, step: 0.05, late: true, title: "The last seconds, in which every layer goes back to how it starts. 0: it jumps there" }).box,
@@ -1039,6 +1097,16 @@ export class AdEditor {
     for (const s of AdShapes)
       shapes.append(this.tick(s.label, ad.shapes.includes(s.id), (yes) => this.change("shapes", (x) => (x.ad.shapes = AdShapes.map((o) => o.id).filter((o) => (o === s.id ? yes : ad.shapes.includes(o)))), true), s.id === ad.shape ? "The ad's own shape: the others follow it" : "", s.id === ad.shape));
     form.append(el("h2", "", "Shapes"), el("p", "dim", "A screen shows the ad only in a shape the ad has."), shapes, el("p", "dim", "Players need TweakXL for the ad to show."));
+  }
+
+  private ownTime(on: boolean): void {
+    if (!this.my) return;
+    const x = JSON.parse(JSON.stringify(this.now)) as Whole;
+    setOwnTime(x.ad, this.shape, on);
+    this.undo.push(JSON.stringify(this.now));
+    this.redo = [];
+    this.lastKind = "";
+    this.take(x, true);
   }
 
   /** What the lamps would throw: the picture's average, made as bright as a color can be. */
