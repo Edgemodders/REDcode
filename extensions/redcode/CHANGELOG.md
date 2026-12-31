@@ -64,6 +64,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 **Fixed**
 
 - In the sector view, a mesh that two sectors use could miss some of its copies when both came at the same moment, until the view was opened again.
+- In a narrow panel, the sector view's **Overlaps** tab shows each sector's name again: its controls go to a second line, and the area's numbers fit on two.
 - **Undock puts the game back where it was**: a borderless game that already ran when you docked it stayed where the tab had been, partly off its screen.
 - **A size picked in the game's tab always fits**: the game could end up a little smaller than the size you picked, or cut and stretched, until you clicked it. The tab now lets the game go for the change and takes it back once it has the new size, about two seconds. It also says so when you make the tab smaller than the game.
 - **Try in Game** notices when REDnode's speaking slots are no longer whole in the game folder, for example after the game was installed again or cleaned: it names the missing file and offers **Install Slots** again. It used to say that no scene took the line ([#51](https://github.com/Edgemodders/REDcode/issues/51)).

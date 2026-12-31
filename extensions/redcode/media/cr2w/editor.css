@@ -206,18 +206,19 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .sidetab[hidden] { display: none; }
 .sectorside .sidepane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .sectorside .sidepane[hidden] { display: none; }
-.sectorside .ovhead .selcount { font-weight: 400; }
+.sectorside .selhead.ovhead .selcount { flex: 1 1 7em; min-width: 5em; white-space: normal; }
 .sectorside .ovtint { display: inline-flex; align-items: center; cursor: pointer; }
 .sectorside .ovtint input[type="color"] { width: 22px; height: 18px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: none; cursor: pointer; }
 .sectorside .ovtint input[type="color"]::-webkit-color-swatch-wrapper { padding: 1px; }
 .sectorside .ovtint input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 2px; }
-.sectorside .ovgroup { display: flex; gap: 6px; align-items: center; padding: 4px 6px; font-size: 12px; font-weight: 500; cursor: pointer; background: var(--vscode-sideBarSectionHeader-background, transparent); border-top: 1px solid var(--line); }
-.sectorside .ovgroup .ovgname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sectorside .ovgroup { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; padding: 4px 6px; font-size: 12px; font-weight: 500; cursor: pointer; background: var(--vscode-sideBarSectionHeader-background, transparent); border-top: 1px solid var(--line); }
+.sectorside .ovgroup .ovgname { flex: 1 1 7em; min-width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sectorside .ovcaret { width: 1em; flex: none; }
 .sectorside .ovswatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
-.sectorside .ovrow { display: flex; gap: 6px; align-items: center; padding: 2px 6px 2px 22px; font-size: 12px; white-space: nowrap; }
+.sectorside .ovrow { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; padding: 2px 6px 2px 22px; font-size: 12px; white-space: nowrap; }
 .sectorside .ovrow:hover { background: var(--vscode-list-hoverBackground); }
-.sectorside .ovrow .selname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+.sectorside .ovrow .selname { flex: 1 1 11em; min-width: 11em; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+.sectorside .ovacts { display: inline-flex; flex: none; gap: 6px; align-items: center; margin-left: auto; }
 .sectorside .ovmeta { flex: none; min-width: 2.5em; text-align: right; }
 .sectorside .ovtag { flex: none; font-size: 10px; padding: 0 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--vscode-descriptionForeground); }
 .sectorside .ovfull { flex: none; display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--vscode-descriptionForeground); cursor: pointer; }
@@ -235,7 +236,7 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshside.sectorside .sidetab { padding: 5px 3px; }
 .sectorside .toolhead { cursor: default; }
 .sectorside .toolrow { padding-left: 6px; }
-.sectorside .toolrow .selname { font-family: inherit; }
+.sectorside .toolrow .selname { flex-basis: 6em; min-width: 6em; font-family: inherit; }
 .sectorside .toolrow.off .selname, .sectorside .toolrow.off .toolswatch { opacity: .5; }
 .sectorside .toolrow input[type="checkbox"] { margin: 0; flex: none; }
 .sectorside .toolswatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
@@ -243,9 +244,13 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .toolwarn { flex: none; font-size: 11px; color: var(--vscode-editorWarning-foreground, #ffcc33); }
 .sectorside .ovcontrols, .sectorside .ovarea { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 6px; font-size: 12px; border-bottom: 1px solid var(--line); }
 .sectorside .ovarea[hidden] { display: none; }
+.sectorside .ovcamera { display: inline-flex; gap: 6px; align-items: center; }
+.sectorside .ovgroup .laystate { margin-left: auto; }
 .sectorside .ovcheck { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
 .sectorside .ovnum { width: 4.5em; }
-.sectorside .ovarea .ovnum { width: 5.5em; }
+.sectorside .ovcorner { display: grid; grid-template-columns: 2.2em repeat(3, minmax(0, 1fr)); gap: 4px; align-items: center; flex: 1 1 17em; max-width: 24em; }
+.sectorside .ovcorner .ovnum { width: 100%; box-sizing: border-box; appearance: textfield; }
+.sectorside .ovcorner .ovnum::-webkit-inner-spin-button { display: none; }
 .sectorside .ovnote { padding: 4px 6px; font-size: 11px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .sectorside .ovnote[hidden] { display: none; }
 .sectorside .ovnote span { flex: 1 1 180px; }

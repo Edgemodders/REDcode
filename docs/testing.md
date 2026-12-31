@@ -81,7 +81,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 **passed** (EDGEweb's run on 01402c9); WV-2 half passed (EDGEweb's run, 2026-12-29: the slots' `.xl` was gone from the game, fixed); WV-4 **passed** (EDGEweb's run); WV-2 **passed** (EDGEweb's run); WV-3, the look, is the owner's |
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6's look **passed** (the owner, 2026-12-30); VL-7, in the game, **failed** on 4cd3250 (EDGEweb's run: the mouth hung open in a pause), fixed the same day, not run again |
 | [Other tools in the sector view (P1)](#other-tools-in-the-sector-view-p1) | Unit checks; by script, in VS Code | Sector view plugins P1 (#35) | 2026-12-30 | **Pass**: SV-1 to SV-9 by EDGEweb's run on d24fe5a |
-| [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | The checks and SV-10 to SV-16 **pass** by REDcode's own script; EDGEweb's run on a packaged build not done |
+| [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | **Passed**: the checks, and SV-10 to SV-16 (EDGEweb's run on 25ab763); its three small finds fixed |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -3960,7 +3960,7 @@ Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDc
 | Step | Do | Expected |
 |---|---|---|
 | SV-10 | In the new window: Ctrl+Shift+P, **Opens Test: Open the Sector at a Place** | `exterior_-22_7_0_0` opens in 3D with the camera at a rest area with two benches. The message: "the place is in exterior_-22_7_0_0.streamingsector" |
-| SV-11 | Ctrl+Shift+P, **Opens Test: Draw in the Sector View**; the menu, **Draw a Scene of Chairs**; then the menu, **Move the Orange Chair** | Three chairs by the benches: one in the colours of the sector's things, an orange one, one at twice the size; and a small box named "Missing chair". On the **Tools** tab, **Scene** 4 says "1 not drawn", and its tooltip why. The orange chair then stands nearer the pin, turned |
+| SV-11 | Ctrl+Shift+P, **Opens Test: Draw in the Sector View**; the menu, **Draw a Scene of Chairs**; then the menu, **Move the Orange Chair** | Three chairs by the benches: one in the colours of the sector's things, an orange one, one at twice the size; and a small box named "Missing chair". On the **Tools** tab, **Scene** 4 says "1 not drawn", and its tooltip why. The orange chair then stands farther from the pin (from half a metre to about two), turned |
 | SV-12 | The menu, **Give the Benches a Look** | One bench is see-through and red, the other green, and the bin behind the crate is gone. **Looks** 4 says "1 not found", with #70 in its tooltip |
 | SV-13 | The menu, **Select the Chairs and a Bench**; the menu, **Say What Is Selected**; then click any other thing | "3 of the 3 are selected", and the Selections tab lists two chairs of Opens Test's and entry 67. The message names the three. The line under the view names the chair's mesh, with **View in 3D**, **Open in EDGEmat**, **Add Mesh to Project** and **Find Every Copy**. After the click, the status bar at the bottom says "Opens Test: 1 selected" |
 | SV-14 | The menu, **Ghost the Other Sectors Round Here** | "4 other sector(s) here", among them `exterior_-21_7_0_0`; their things in that box come in red, see-through. The **Overlaps** tab lists them with **Ghost** on, and its area is the tool's box. Seconds with a world index |
@@ -3968,6 +3968,12 @@ Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDc
 | SV-16 | The menu, **Take Everything Away** | Chairs, looks and places go, the benches and the bin are as before, and the **Tools** tab goes. The ghosted sectors stay: they are the Overlaps tab's |
 
 2026-12-31, by REDcode's own script in a test copy of VS Code (REDbridge 0.24.0, the PC's world index): **SV-10 to SV-16 as expected**, the pictures looked at. 65 frames a second with 5,000 chairs and the view turning.
+
+2026-12-31, **passed by EDGEweb's run** on 25ab763, in EDGEkit with REDbridge 0.25.0, no game: SV-10 to SV-16 as expected, 60 frames a second with the 5,000 chairs. Also as expected: Materials on a tool's chair, and Reload Webviews keeps the tool's things, its looks, the moved chair and the camera. Its small finds, fixed the same day and looked at in the page harness with the panel 300 and 200 pixels wide:
+
+- In a narrow panel the **Overlaps** tab's heading ran under its buttons, the area's six boxes stood one per line and the rows showed no sector name; on **Tools** the names were cut. A row now puts its controls on a second line, and Min and Max keep one line each.
+- The **Looks** row's tooltip counted a thing it had not found as hidden.
+- Reload Webviews drops the ghosted sectors and the area, as it always has on the Overlaps tab: `docs/api.md` says so now.
 
 ### Find Every Copy (W3)
 

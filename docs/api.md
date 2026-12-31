@@ -289,7 +289,7 @@ if (api.sectorView) {
 | `show(target)` | Moves the camera; answers `false` when the target is not there |
 | `selection()` | What is selected now, in the form of a picked thing (below) |
 | `select(things, { add })` | Selects your items (`{ overlay, item }`) and sectors' things (`{ entry, copy?, sector? }`), or adds them to what is selected. Answers how many it found; an instanced mesh with no `copy` counts, and is selected, as all its copies |
-| `showSectors({ min, max }, { ghost })` | Draws the other sectors' things that are in a box, as the **Overlaps** tab does with Area: for a scene that crosses a sector's border. Answers `[{ sector, things }]`, and the modder can turn each one off. Seconds with the world index; without it each sector near by is read, which can take a minute the first time |
+| `showSectors({ min, max }, { ghost })` | Draws the other sectors' things that are in a box, as the **Overlaps** tab does with Area: for a scene that crosses a sector's border. Answers `[{ sector, things }]`, and the modder can turn each one off. Seconds with the world index; without it each sector near by is read, which can take a minute the first time. Unlike your overlays, they are gone when the page is made again (the window reloads, or **Developer: Reload Webviews**), as everything on the **Overlaps** tab is: ask again when you need them |
 
 `show` takes one of:
 

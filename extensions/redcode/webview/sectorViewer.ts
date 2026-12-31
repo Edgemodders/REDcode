@@ -908,7 +908,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const lost = here.size ? view.overlayNodesMissing(o.id).filter((n) => here.has(n.sector.toLowerCase()) && !(layerOf(n.sector) && !fullLayers.has(n.sector.toLowerCase()))) : [];
     const said = (n: { sector: string; entry: number; copy?: number }) => `#${n.entry}${n.copy === undefined ? "" : `.${n.copy}`}${n.sector.toLowerCase() === source.sector.toLowerCase() ? "" : ` of ${shortSector(n.sector)}`}`;
     const words = { ghost: "ghosted", hide: "hidden", highlight: "highlighted" };
-    const looks = (["ghost", "hide", "highlight"] as const).map((k) => [nodes.filter((n) => n.look === k).length, words[k]] as const).filter(([n]) => n);
+    // Only the things that were found: one that is not there is not hidden either.
+    const gone = new Set(lost.map(said));
+    const looks = (["ghost", "hide", "highlight"] as const).map((k) => [nodes.filter((n) => n.look === k && !gone.has(said(n))).length, words[k]] as const).filter(([n]) => n);
     return {
       waiting: [...meshes.keys()].some((m) => askedMeshes.has(m)),
       short: [bad.length ? `${bad.length} not drawn` : "", lost.length ? `${lost.length} not found` : ""].filter((x) => x).join(", "),
@@ -973,7 +975,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       }
       if (notes.waiting) row.append(el("span", "makespin"));
       if (notes.short) row.append(el("span", "toolwarn", notes.short));
-      row.append(el("span", "dim mono", n.toLocaleString()), fly);
+      const acts = el("span", "ovacts");
+      acts.append(el("span", "dim mono", n.toLocaleString()), fly);
+      row.append(acts);
       toolRows.append(row);
     }
   };
@@ -1365,7 +1369,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   radius.value = "50";
   radius.className = "num ovnum";
   radiusBox.append(radius, document.createTextNode("m"));
-  ovArea.append(el("span", "dim", "Min"), ...areaInputs.slice(0, 3), el("span", "dim", "Max"), ...areaInputs.slice(3), camButton, radiusBox);
+  // Min and Max each keep their three boxes on one line, however narrow the panel is.
+  const corner = (name: string, inputs: HTMLElement[]) => {
+    const line = el("div", "ovcorner");
+    line.append(el("span", "dim", name), ...inputs);
+    return line;
+  };
+  const camera = el("span", "ovcamera");
+  camera.append(camButton, radiusBox);
+  ovArea.append(corner("Min", areaInputs.slice(0, 3)), corner("Max", areaInputs.slice(3)), camera);
   // Shown while a search reads each sector, not when the world index answers it. Its button stays here, where VS Code's
   // own question goes away after some seconds (EDGEweb's WQ3, 2026-12-15).
   const ovNote = el("div", "dim ovnote");
@@ -1545,6 +1557,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         if (l.project) row.appendChild(el("span", "ovtag", "project"));
         if (l.replaces) row.appendChild(el("span", "ovtag", "PL"));
         if (loadingLayers.has(l.path.toLowerCase())) row.appendChild(el("span", "makespin"));
+        // Its controls stay together: a narrow panel puts them on a second line, and the name keeps its room.
+        const acts = el("span", "ovacts");
         // Full: the whole sector, not only the things that matched; for this row, and only while it is on.
         if (state !== "off") {
           const key = l.path.toLowerCase();
@@ -1562,17 +1576,18 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             renderOverlaps();
           });
           full.append(box, document.createTextNode("Full"));
-          row.appendChild(full);
+          acts.appendChild(full);
         }
-        row.appendChild(stateSwitch(state, "this sector", (st) => setLayers([l], st)));
+        acts.appendChild(stateSwitch(state, "this sector", (st) => setLayers([l], st)));
         if (source.openSector) {
           const open = iconButton(Icons.open, "Open: this sector in its own tab");
           open.addEventListener("click", (e) => {
             e.stopPropagation();
             source.openSector!(l.path).catch((err) => source.say?.(err instanceof Error ? err.message : String(err)));
           });
-          row.appendChild(open);
+          acts.appendChild(open);
         }
+        row.appendChild(acts);
         out.push(row);
         if (open) out.push(...whyLines(l));
       }
