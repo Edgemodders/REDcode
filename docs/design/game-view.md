@@ -124,6 +124,7 @@ Built for REDcode 0.10.20 at the owner's word ([#58](https://github.com/Edgemodd
 
 | Found (2026-12-20) | Detail |
 |---|---|
+| Virtual desktops (2026-12-30) | Undock leaves the game on whichever Windows desktop is in front at that moment. While docked its window belongs to VS Code's, and Windows picks the desktop when that ends. A modder who presses Undock is on the right one, so it shows only when a script undocks from another desktop. Windows has no public call to move another program's window between desktops, so REDcode leaves it |
 | A window's size after Undock | REDbridge puts the frame back around the same picture. A window that knows about display scaling keeps its size to the pixel, and the game's does (awareness 2, 192 dpi here). One that does not loses a part of it at 200%, and Electron's own windows grow |
 
 ## Plan
