@@ -23,7 +23,7 @@ const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const fakes = {
   vscode: `module.exports = globalThis.fake.vscode;`,
   "node:child_process": `module.exports = { execFile: (c, a, o, done) => done(null, globalThis.fake.running ? "Cyberpunk2077.exe" : ""), spawn: (...a) => { globalThis.fake.spawned.push(a); return { on() {}, unref() {} }; } };`,
-  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return globalThis.fake.stopping ?? Promise.resolve(); } pause() { this.calls.push("pause"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } blink() { this.calls.push("blink"); return Promise.resolve(); } refit() { this.calls.push("refit"); return Promise.resolve(); } static letGoLeft(pid) { globalThis.fake.letGo.push(pid); return globalThis.fake.stopping ?? Promise.resolve(); } }, PauseSeconds: 0.3 };`,
+  "./gameDock": `module.exports = { GameDock: class { constructor(o) { this.o = o; this.calls = []; globalThis.fake.docks.push(this); } start(size) { this.size = size; this.calls.push("start"); return Promise.resolve(); } stop() { this.calls.push("stop"); return globalThis.fake.stopping ?? Promise.resolve(); } pause() { this.calls.push("pause"); return Promise.resolve(); } setVisible(v) { this.calls.push("visible " + v); } async resize(change) { this.calls.push("resize"); this.to = await change(); if (this.to) this.o.on({ event: "docked", ...this.to, cut: this.to.width > 1600, releaseKey: true }); } refit() { this.calls.push("refit"); return Promise.resolve(); } static letGoLeft(pid) { globalThis.fake.letGo.push(pid); return globalThis.fake.stopping ?? Promise.resolve(); } }, PauseSeconds: 0.3 };`,
   "./gameDisplay": `module.exports = { WindowModes: ["Windowed"], userSettingsFile: () => "settings", fitsTab: (r) => r !== "3840x2160", pickResolution: () => "1280x720", setWindowed: (r) => { globalThis.fake.windowed.push(r); return { file: "settings", windowMode: { value: "BorderlessWindowed", index: 1 }, resolution: { value: "3840x2160", index: 9 } }; }, restoreDisplay: () => { globalThis.fake.restored++; return true; } };`,
   "./gameRun": `module.exports = { finishRestore: () => { globalThis.fake.kept = undefined; }, keptRestore: () => globalThis.fake.kept, gamePids: async () => [7], tabTaken: () => globalThis.fake.taken || globalThis.fake.claims > 0, claimTab: (lost) => { const f = globalThis.fake; if (f.taken) return undefined; f.claims++; f.lost = lost; f.left = undefined; return { release: () => f.claims--, silent: (pid) => (f.noted = pid) }; }, leftGame: () => globalThis.fake.left, watchTabRequests: () => ({ dispose() {} }) };`,
   "./gameStart": `module.exports = { readStart: (g, since) => { globalThis.fake.since = since; return globalThis.fake.start; } };`,
@@ -124,8 +124,23 @@ a.visible = true;
 a.on.state();
 ok("hidden and shown with the tab", d.calls.includes("visible false") && d.calls.at(-1) === "visible true");
 a.on.message({ type: "resolution", value: "1920x1080" });
-await tick(400);
-ok("a size pick blinks first, then asks the game", d.calls.at(-1) === "blink" && fake.asked.at(-1).resolution === "1920x1080");
+a.on.message({ type: "resolution", value: "1280x720" });
+await tick();
+ok("size picks go through the docking, one after the other", d.calls.slice(-2).join() === "resize,resize" && d.to.width === 1280 && fake.asked.slice(-2).map((x) => x.resolution).join() === "1920x1080,1280x720" && said(a) === "Click the game to play.");
+a.on.message({ type: "resolution", value: "1920x1080" });
+await tick();
+ok("a size bigger than the tab still says so", /1920x1080, bigger than this tab.*smaller size/.test(said(a)));
+a.on.message({ type: "size", width: 2400, height: 1200, bar: 40 });
+await tick(600);
+const wide = said(a);
+a.on.message({ type: "size", width: 1400, height: 1200, bar: 40 });
+await tick(600);
+ok("a tab made wider, then narrower: said each time", wide === "Click the game to play." && /bigger than this tab/.test(said(a)));
+fake.silent = true;
+a.on.message({ type: "resolution", value: "1280x720" });
+await tick();
+ok("REDnode that does not answer: said, and the list shows the size it has", /did not answer/.test(said(a)) && a.posted.filter((m) => m.type === "sizes").at(-1).current === "1920x1080");
+fake.silent = false;
 a.on.message({ type: "size", width: 1600, height: 960, bar: 60 });
 await tick(600);
 ok("a changed tab fits again", d.calls.at(-1) === "refit" && d.o.bottom() === 60);

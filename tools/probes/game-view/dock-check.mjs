@@ -111,9 +111,17 @@ try {
   dock.setVisible(true);
   await sleep(200);
   ok("shown again", (await state()).shown);
+  let loose;
   const t = Date.now();
-  await dock.blink(300);
-  ok("a blink takes its time and ends", Date.now() - t >= 290 && Date.now() - t < 900);
+  await dock.resize(async () => {
+    loose = await win();
+    game.say({ size: [600, 440] });
+    const now = await until(async () => ((await win()).clientWidth !== loose.clientWidth ? win() : undefined));
+    return now && { width: now.clientWidth, height: now.clientHeight };
+  });
+  s = await until(async () => ((await state()).webviewRect ? state() : undefined));
+  const sized = await win();
+  ok("a new size: let go for it, docked again at that size", loose.owner === 0 && sized.owner === s.owner && s.shown && sized.clientWidth >= 600 && s.windowRect.width === sized.clientWidth && last("docked").width === sized.clientWidth, `${loose.clientWidth}x${loose.clientHeight} to ${sized.clientWidth}x${sized.clientHeight} in ${Date.now() - t} ms`);
 
   bottom = 90;
   await dock.refit();
@@ -139,8 +147,9 @@ try {
 
   // REDbridge ends by itself: another takes the game up.
   const n = dockClients.length;
+  const docks = events.filter((e) => e.event === "docked").length;
   dockClients.at(-1).process.kill();
-  ok("a REDbridge that stops is replaced and docks again", !!(await until(async () => dockClients.length > n && events.filter((e) => e.event === "docked").length >= 4 && (await state()).shown, 12000)));
+  ok("a REDbridge that stops is replaced and docks again", !!(await until(async () => dockClients.length > n && events.filter((e) => e.event === "docked").length > docks && (await state()).shown, 12000)));
 
   await dock.stop();
   const left = await win();

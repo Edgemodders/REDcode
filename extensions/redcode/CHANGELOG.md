@@ -63,6 +63,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 **Fixed**
 
 - **Undock puts the game back where it was**: a borderless game that already ran when you docked it stayed where the tab had been, partly off its screen.
+- **A size picked in the game's tab always fits**: the game could end up a little smaller than the size you picked, or cut and stretched, until you clicked it. The tab now lets the game go for the change and takes it back once it has the new size, about two seconds. It also says so when you make the tab smaller than the game.
 - **Try in Game** notices when REDnode's speaking slots are no longer whole in the game folder, for example after the game was installed again or cleaned: it names the missing file and offers **Install Slots** again. It used to say that no scene took the line ([#51](https://github.com/Edgemodders/REDcode/issues/51)).
 - **Build World Index** and **Rebuild World Index** run again while the last build's message is still unanswered.
 - A click in the 3D view goes through a part that shows nothing at that spot, such as an invisible part in front of a patch of graffiti or the gap in a fence, and picks what you see behind it (https://github.com/Edgemodders/REDcode/issues/65).

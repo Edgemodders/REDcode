@@ -245,6 +245,7 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
   let sized: () => void = () => {};
   const firstSize = new Promise<void>((r) => (sized = r));
   let resize: (resolution: string) => void = () => {};
+  let refitted: () => void = () => {};
   panel.webview.onDidReceiveMessage((m: { type: string; width?: number; height?: number; bar?: number; value?: string }) => {
     if (m.type === "resolution" && m.value) return resize(m.value);
     if (m.type === "size" && m.width && m.height) {
@@ -252,7 +253,10 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
       tab = { width: m.width, height: Math.max(1, m.height - bar) };
       sized();
       clearTimeout(refit);
-      refit = setTimeout(() => void mine.dock?.refit(), 500);
+      refit = setTimeout(() => {
+        refitted();
+        void mine.dock?.refit();
+      }, 500);
     } else if (m.type === "stop") panel.dispose();
   });
   panel.onDidChangeViewState(() => mine.dock?.setVisible(panel.visible));
@@ -344,8 +348,10 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
   // The running game's size, through the redcode package in REDnode: the list for the selector, a
   // fitting size for a game docked as it ran, and the selector's changes.
   let first: LiveDisplay | undefined;
+  let sizes: LiveDisplay | undefined;
   const showSizes = (d: LiveDisplay) => {
     first ??= d;
+    sizes = d;
     void panel.webview.postMessage({ type: "sizes", list: d.resolutions, current: d.resolution });
   };
   /** The player's own values, for when the tab closes or the game ends. */
@@ -365,26 +371,45 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
     try {
       if (was) await keepOwn(was);
       status(`Changing the game to ${resolution}…`);
-      // Hidden and shown again first, as a switch away from the tab and back does: with that the game
-      // took the new size every time, and without it only sometimes (the owner, retest R5, 2026-11-29).
-      // Why is unverified.
-      await mine.dock?.blink(300);
-      await new Promise((r) => setTimeout(r, 300));
+      let got: LiveDisplay | undefined;
+      let why = "The game was not let go for it, so it keeps its size.";
+      const change = async () => {
+        why = "REDnode did not answer: the game keeps its size.";
+        got = await requestDisplay({ windowMode: WindowModes[0], resolution }, 15000).catch((e: Error) => void (why = e.message));
+        const [width, height] = (got?.resolution ?? "").split("x").map(Number);
+        return width && height ? { width, height } : undefined;
+      };
+      await (mine.dock ? mine.dock.resize(change) : change());
       if (mine.ended || mine.done) return;
-      const got = await requestDisplay({ windowMode: WindowModes[0], resolution }, 15000);
-      if (mine.ended || mine.done) return;
-      if (!got) return status("REDnode did not answer: the game keeps its size.");
-      showSizes(got);
-      status(Idle);
+      if (got) return showSizes(got);
+      status(why);
+      // The list shows the size it has, not the one that did not come.
+      if (sizes) showSizes(sizes);
     } catch (e) {
       if (!mine.done) status((e as Error).message);
     }
   };
   // The size the game had first is the player's own, also when it fitted the tab as it was.
+  let sizing: Promise<void> = Promise.resolve();
   resize = (resolution) => {
-    if (!mine.done) void setSize(resolution, first);
+    // One after the other: each lets the game go and docks it again.
+    sizing = sizing.then(() => (mine.ended || mine.done ? undefined : setSize(resolution, first)));
   };
+  let docked: { width: number; height: number; cut: boolean } | undefined;
   let cutLine: string | undefined;
+  /** What the line says of a docked game that is not played: that a part of it is cut, or nothing special. */
+  const cutNow = () => {
+    cutLine = docked?.cut ? `The game is ${docked.width}x${docked.height}, bigger than this tab: a part of it shows.${sizes ? " Pick a smaller size." : ""}` : undefined;
+    return cutLine ?? Idle;
+  };
+  refitted = () => {
+    if (!docked || !tab) return;
+    // The page's size is rounded: a pixel more or less is no cut.
+    docked.cut = docked.width > tab.width + 1 || docked.height > tab.height + 1;
+    const idle = line === Idle || line === cutLine;
+    const now = cutNow();
+    if (idle && line !== now) status(now);
+  };
   let asked = false;
   const askDisplay = async (): Promise<void> => {
     if (asked) return;
@@ -462,20 +487,21 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
           return void waiting(e.seconds);
         case "docked":
           looking = false;
-          cutLine = e.cut ? `The game is ${e.width}x${e.height}, bigger than this tab: a part of it shows.` : undefined;
+          docked = { width: e.width, height: e.height, cut: e.cut };
+          cutNow();
           if (e.hung) status(NotAnswering);
           else if (!e.releaseKey) status(`Another program holds ${releaseKey}. Alt+Tab leaves the game.`);
           else status(cutLine ?? Idle);
           void askDisplay();
           return;
         case "focus":
-          return status(e.game ? "Playing." : Idle);
+          return status(e.game ? "Playing." : cutNow());
         case "released":
           return deps.log.appendLine("Game in tab: released");
         case "hung":
           return status(NotAnswering);
         case "answering":
-          return status(Idle);
+          return status(cutNow());
         case "updating":
           return status("REDbridge is being updated. The game is let go until that is done.");
         case "lost":

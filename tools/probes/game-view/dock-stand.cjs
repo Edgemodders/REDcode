@@ -1,6 +1,6 @@
 // A stand-in window for dock-check.mjs, run by Electron, far off the screens and never taking the focus.
 // Roles: owner (a "VS Code" window with a page titled like the game's tab), other (a second one) and game (framed).
-// Commands come as lines in a file: {"title": "..."} sets the page's title, {"front": true} raises the window, {"quit": true}.
+// Commands come as lines in a file: {"title": "..."} sets the page's title, {"front": true} raises the window, {"size": [w, h]}, {"quit": true}.
 const { app, BrowserWindow } = require("electron");
 const fs = require("node:fs");
 const [role, control, title] = process.argv.slice(-3);
@@ -27,6 +27,7 @@ app.whenReady().then(() => {
       if (m.title) void at.webContents.executeJavaScript(`document.title = ${JSON.stringify(m.title)}`);
       if (m.front) at.moveTop();
       if (m.move) at.setPosition(...m.move);
+      if (m.size) at.setContentSize(...m.size);
       if (m.quit) app.exit(0);
     }
   }, 50);

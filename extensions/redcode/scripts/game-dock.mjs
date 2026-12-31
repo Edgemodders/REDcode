@@ -17,7 +17,17 @@ const until = async (test, ms = 8000) => {
 };
 
 /** A window as Windows has it. hung: it does not answer, and Windows knows. stuck: it does not answer, and Windows does not say so yet. */
-const gameWindow = (hwnd, pid) => ({ hwnd, pid, framed: true, cut: false, owner: 0, hung: false, stuck: false, x: 0, y: 0 });
+const gameWindow = (hwnd, pid) => ({ hwnd, pid, framed: true, cut: false, owner: 0, hung: false, stuck: false, x: 0, y: 0, width: 1280, height: 720 });
+/**
+ * The game changes its size as it does: its frame on first, then the size. Docked, REDbridge takes that frame off in
+ * between, and the window ends at its old size less the frame.
+ */
+const toSize = async (g, width, height) => {
+  g.framed = true;
+  await sleep(40);
+  if (g.framed) [g.width, g.height] = [width, height];
+  else [g.width, g.height] = [g.width - 26, g.height - 71];
+};
 const world = () => ({ games: [gameWindow(100, 7)], front: 1, tab: 1, bridges: [], updating: false });
 
 /** REDbridge 0.24.0's window.*, as far as the docking goes by it. Ended, it leaves the window as it is. */
@@ -55,7 +65,7 @@ class FakeBridge extends EventEmitter {
     if (method === "window.find") {
       if (p.class !== GameWindowClass) return { hwnd: this.w.front, visible: true, title: "Visual Studio Code" };
       const g = this.w.games.find((x) => p.pid === undefined || x.pid === p.pid);
-      return g ? { hwnd: g.hwnd, pid: g.pid, clientWidth: 1280, clientHeight: 720 } : null;
+      return g ? { hwnd: g.hwnd, pid: g.pid, clientWidth: g.width, clientHeight: g.height } : null;
     }
     if (method === "window.dock") {
       const game = this.w.games.find((x) => p.pid === undefined || x.pid === p.pid);
@@ -78,7 +88,7 @@ class FakeBridge extends EventEmitter {
     return this.state();
   }
   state(d = this.d) {
-    return { docked: !!d && !d.ended, hwnd: d?.game.hwnd ?? 0, owner: d?.owner ?? 0, webviewRect: d?.rect ?? null, windowRect: d ? { x: d.game.x, y: d.game.y, width: 1280, height: 720 } : null, shown: !!d?.shown, focused: false, hung: !!d?.hung, releaseKey: "", releaseKeyRegistered: true, ended: d?.ended ?? null };
+    return { docked: !!d && !d.ended, hwnd: d?.game.hwnd ?? 0, owner: d?.owner ?? 0, webviewRect: d?.rect ?? null, windowRect: d ? { x: d.game.x, y: d.game.y, width: d.game.width, height: d.game.height } : null, shown: !!d?.shown, focused: false, hung: !!d?.hung, releaseKey: "", releaseKeyRegistered: true, ended: d?.ended ?? null };
   }
   tick() {
     const d = this.d;
@@ -160,6 +170,45 @@ await Promise.all([
     await t.dock.start();
     ok("and back where it was before the tab took it", g.x === 0 && g.y === 0, show(t));
     ok("a docking that was stopped does not start", t.w.bridges.length === 1);
+  })(),
+  (async () => {
+    const t = open(world());
+    const g = t.w.games[0];
+    await t.dock.start();
+    let during;
+    await t.dock.resize(async () => {
+      during = { ...g };
+      await toSize(g, 1920, 1080);
+      return { width: 1920, height: 1080 };
+    });
+    ok("a new size: let go for it, then docked again at exactly that", free(during) && during.framed && g.width === 1920 && g.height === 1080 && g.owner === 1 && g.cut && !g.framed && t.said("docked").at(-1).width === 1920 && t.said("docked").length === 2, show(t));
+    await t.dock.resize(async () => undefined);
+    ok("no new size: docked again as it was", g.owner === 1 && g.width === 1920 && t.said("docked").length === 3, show(t));
+    await t.dock.stop();
+    ok("and still let go where it was before the tab", free(g) && g.framed && g.x === 0 && g.y === 0, show(t));
+  })(),
+  (async () => {
+    const t = open(world());
+    const g = t.w.games[0];
+    await t.dock.start();
+    let end;
+    await t.dock.resize(async () => void (end = t.dock.stop()));
+    await end;
+    ok("Undock in the middle of a new size: not docked again, back where it was", free(g) && g.x === 0 && t.said("docked").length === 1 && t.w.bridges.every((b) => !b.running), show(t));
+  })(),
+  (async () => {
+    const t = open(world());
+    await t.dock.start();
+    await t.dock.resize(async () => void (t.w.games.length = 0));
+    ok("the game closed in the middle of a new size: said as ever", t.said("lost").length === 1 && !t.said("failed").length, show(t));
+  })(),
+  (async () => {
+    const t = open(world());
+    const g = t.w.games[0];
+    await t.dock.start();
+    await t.dock.resize(async () => void t.w.bridges[0].die());
+    ok("REDbridge stopped in the middle of a new size: the next one docks the game", await until(() => t.said("docked").length === 2 && g.owner === 1 && !t.said("failed").length, 5000), show(t));
+    await t.dock.stop();
   })(),
   (async () => {
     const t = open(world());

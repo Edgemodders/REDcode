@@ -180,6 +180,8 @@ export class GameDock {
   private taken = false;
   /** A REDbridge was told to dock the game and has not let it go: one that stops now leaves it cut and owned. */
   private held = false;
+  /** The game is let go for a change of its size: nothing else docks or hides it meanwhile. */
+  private sizing = false;
   private leaving: Promise<void> | undefined;
   private pausing: Promise<void> | undefined;
 
@@ -229,15 +231,48 @@ export class GameDock {
     this.hold = setInterval(() => void this.reclip(HoldMs), HoldEveryMs);
   }
 
-  /** Hides the game for a moment, as a switch away from the tab and back does: with that it takes a new size every time. */
-  async blink(ms: number): Promise<void> {
-    if (this.visible) await this.reclip(ms);
-    await sleep(ms);
+  /**
+   * Changes the game's size with its window let go, and docks it again once it has that size. Docked, REDbridge takes
+   * the frame off that the game puts on first when it changes, and the window ended at a size less that frame: 1254x649
+   * (2026-12-20), 1894x1009 (2026-12-30). change: has the game change, and says what to, or undefined when it does not.
+   * Once start() has docked the game; before that it only runs change.
+   */
+  async resize(change: () => Promise<{ width: number; height: number } | undefined>): Promise<void> {
+    await this.docking?.catch(() => undefined);
+    const client = this.client;
+    if (this.over || !this.taken || !client) return void (await change());
+    this.sizing = true;
+    try {
+      const whole = await this.release(client, Date.now() + 5000, false).catch((e) => this.o.log(`undock: ${message(e)}`));
+      if (this.over) return;
+      if (!whole) this.o.log("the game was not let go: its size stays");
+      else {
+        this.held = false;
+        const size = await change();
+        if (size) await this.waitForSize(size);
+      }
+    } finally {
+      this.sizing = false;
+      // Another REDbridge by now, or none while its files are replaced: again() docks with that one.
+      if (!this.over && this.client === client) await this.dockAgain();
+    }
+  }
+
+  private async dockAgain(): Promise<void> {
+    const client = this.client;
+    try {
+      const there = await this.call("window.find", this.game);
+      if (this.over || this.client !== client) return;
+      if (!there) return this.lost();
+      await this.dock();
+    } catch (e) {
+      if (this.client === client) this.fail(message(e));
+    }
   }
 
   /** The tab's free strip changed, such as on a screen with another scaling: docks again when it did. */
   async refit(): Promise<void> {
-    if (this.over || !this.owner || Math.abs(this.o.bottom() - this.bottom) < 2) return;
+    if (this.over || this.sizing || !this.owner || Math.abs(this.o.bottom() - this.bottom) < 2) return;
     await this.dock().catch((e) => this.o.log(`dock: ${message(e)}`));
   }
 
@@ -318,8 +353,8 @@ export class GameDock {
     }
   }
 
-  /** Undocks the game once it answers. False when it did not until then: its window may stay cut. */
-  private async release(client: BridgeClient, until: number): Promise<boolean> {
+  /** Undocks the game once it answers. False when it did not until then: its window may stay cut. back: to where it was. */
+  private async release(client: BridgeClient, until: number, back = true): Promise<boolean> {
     const ask = (method: string) => within(LetGoCallMs, client.request<DockState>(method));
     // A game that does not answer stays docked until it does, though its owner is cleared: undocked now, it would
     // keep its cut, or stay invisible, and only this REDbridge can put its frame back.
@@ -330,11 +365,13 @@ export class GameDock {
         await sleep(500);
         s = await ask("window.state");
       }
-      const from = (await ask("window.state")).windowRect;
+      let from: Point | null | undefined = (await ask("window.state")).windowRect;
+      // Let go already, for a change of its size that Undock cut short: where it is now.
+      if (!from && back && !this.held && this.before) from = await this.windows.place(this.before.hwnd).catch(() => undefined);
       const gone = await ask("window.undock");
       const whole = letGoWhole(gone);
       this.setHung(!whole);
-      if (whole && from && this.before && gone.ended !== "window") {
+      if (back && whole && from && this.before && gone.ended !== "window") {
         const why = await this.windows.putBack(this.before.hwnd, from, this.before.place);
         if (why) this.o.log(`could not put the game back where it was: ${why}`);
       }
@@ -441,11 +478,7 @@ export class GameDock {
       this.connect();
       // Before the first docking, start() is still waiting for the game and goes on with the new one.
       if (!this.taken) return;
-      const client = this.client;
-      const there = await this.call("window.find", this.game).catch((e) => (client && this.client === client ? Promise.reject(e) : true));
-      if (this.over || this.client !== client) return;
-      if (!there) return this.lost();
-      await this.dock().catch((e) => (this.client === client ? Promise.reject(e) : undefined));
+      await this.dockAgain();
     } catch (e) {
       this.fail(message(e));
     }
@@ -562,7 +595,7 @@ export class GameDock {
 
   /** The tab shows and the game does not: look for the tab in the VS Code window in front, when that is another one. */
   private async follow(): Promise<void> {
-    if (this.over || !this.client || !this.visible || this.minimised || (this.shown && !this.hung)) return;
+    if (this.over || this.sizing || !this.client || !this.visible || this.minimised || (this.shown && !this.hung)) return;
     try {
       // Asked, not only told: of a game that did not answer when it was docked, REDbridge never says that it shows.
       const s = await this.call<DockState>("window.state");
@@ -580,7 +613,7 @@ export class GameDock {
   }
 
   private async reclip(holdMs: number): Promise<void> {
-    if (this.over || !this.owner || !this.client) return;
+    if (this.over || this.sizing || !this.owner || !this.client) return;
     await this.call("window.reclip", { holdMs }).catch((e) => this.o.log(`reclip: ${message(e)}`));
   }
 }
