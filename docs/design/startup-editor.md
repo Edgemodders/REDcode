@@ -48,10 +48,10 @@ A line on top adds up the time saved.
 
 **Menu video**
 
-1. **Choose Video...**: an MP4 or anything else Windows plays.
+1. **Choose Video...**: a Bink video (`.bk2`), the kind the game plays. With RAD Video Tools on the PC an MP4 or another video works too, and **Convert** makes the Bink video from it. Without them the editor shows a link to download them.
 2. Set where it starts and ends, how it fills a wide or a narrow screen, and how strong it is (the game's own is at 70 percent).
 3. The preview plays it in a loop behind the game's real menu, drawn from the modder's own copy of the game: the panel, the logo and the menu's lines. **Panel** and **Logo** can each be hidden, or given another picture.
-4. REDcode turns the video into the game's format in the background.
+4. A finished `.bk2` is used as it is.
 
 **Menu music**
 
@@ -65,7 +65,7 @@ A line on top adds up the time saved.
 | Part | Way |
 |---|---|
 | Skipping | A copy of the game's animation file, read from the modder's own game, with the switched-off animations empty |
-| The video | RAD Video Tools, which the modder installs once, runs in the background: the free program with the Bink 2 encoder. REDcode finds it, or says where to get it, and never includes it. The game wants one byte at the start of the file changed; REDcode does that |
+| The video | A Bink video in the project. REDcode sets the one byte at its start that the game wants. **Convert** is a convenience: it starts the modder's own RAD Video Tools by their command line, in the background. There is no MCP server for them, and none is needed. REDcode does not include them |
 | The preview | The chosen file itself. The game's own video is turned into an MP4 by the same tool, in REDcode's cache |
 | Showing it | By our own small script, which gives the menu our video from a path of its own. No game file is replaced, so it works beside other mods. If the script way fails in the test: by taking the place of the game's video |
 | The music | A `.wem` made by EDGEwave with the modder's own Wwise, as made lines are today. How the menu plays it is what the test decides |
@@ -90,7 +90,7 @@ Later, if wanted: the loading screens (18 records in TweakDB, each with its own 
 |---|---|---|
 | 1 | The warning video holds the game's health warning about flashing lights. Skip it with the rest? | Yes, as its own switch, with a line that says what it is |
 | 2 | May the menu video need our own small script, and so redscript, in the player's game? | Yes. Most players with mods have it, and then no game file is replaced |
-| 3 | RAD Video Tools as something the modder installs, never part of REDcode? | Yes. Its site forbids commercial use of the encoder without a licence and says nothing about free mods. An email to RAD would settle that before a release |
+| 3 | RAD Video Tools as something the modder installs, never part of REDcode? | Yes: a link to them, and **Convert** when they are there. No mod for the game may be commercial, so their license is no obstacle (the owner, 2026-12-31) |
 
 ## Not checked
 
