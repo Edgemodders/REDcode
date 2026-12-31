@@ -2094,6 +2094,11 @@
           "default": "",
           "description": "blender.exe, or the folder it is in, for Edit in Blender. REDcode fills this in when it finds Blender, under Program Files\\Blender Foundation (the newest version) or in a Steam library, and looks again when the path is gone. Empty means it found none."
         },
+        "redcode.radVideoToolsPath": {
+          "type": "string",
+          "default": "",
+          "description": "radvideo64.exe of RAD Video Tools, or the folder it is in, for the Startup Editor, which makes the game's videos from MP4 files with it. REDcode fills this in when it finds them where their installer puts them. Empty means it found none."
+        },
         "redcode.loc.language": {
           "type": "string",
           "default": "en-us",

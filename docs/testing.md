@@ -5161,6 +5161,24 @@ SE-2's words changed with it: a notice is a card now. It needs a WolvenKit proje
 |---|---|
 | 2026-12-31, by script | Unit checks: a card's pictures get their own sheet, and its moves reach the game's file. The pages in Chrome over scratch projects and the real REDbridge 0.25.0: what SE-10 to SE-18 ask for, mostly on a notice with a picture. Not tried: a card playing to its very end (SE-12), the **Remove** button (the Delete key was, SE-19) and a new ad (SE-20; one made before was changed and applied). The two game files read back with the notice, the card, the sheet and the moves. Not run in VS Code |
 
+### MP4 videos (SU1b)
+
+It needs an MP4 of a few seconds (H.264, the common kind), and RAD Video Tools on the PC (`C:\Program Files (x86)\RADVideo`). No game needed.
+
+| Step | Do | Should see |
+|---|---|---|
+| SE-21 | In the Startup Editor click **Add Video...** and pick the MP4 | A row with its name and length, and a still of it in the picture. At the right: "Apply makes the game's Bink video from it, with your RAD Video Tools." |
+| SE-22 | Click **Play** at the top right of the page | The MP4 plays when its turn comes, without sound |
+| SE-23 | Click **Apply** | A notification counts up in percent (too short to see for a small file), no window of RAD's appears, then **In the project**. The mod's `startup` folder in `source/archive` has a `.bk2` with the row's name |
+| SE-24 | Click **Skipped** on **Trailer**, then **Apply** again | No percent this time: the video is not made again |
+| SE-25 | Drag an MP4 from Windows Explorer onto the page and hold Shift while letting go | A second row for it |
+| SE-26 | Add an MP4 of a minute or more, click **Apply**, and click **Cancel** in the notification | It stops at once. The page says **Not applied yet**, and no `radvideo64.exe` is left running (Task Manager) |
+| SE-27 | Rename a text file to `bad.mp4` and add it with **Add Video...** | A message that it is neither a Bink video nor an MP4 that REDcode can read. No row |
+
+| When | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks with a stand-in for RAD's tool: made, made once, made again for a newer MP4, a refusal, nothing for too long, Cancel, no tool. The real RAD Video Tools: two MP4s made, one cancelled, one broken file refused with the reason. The page in Chrome: SE-21 to SE-23, what it says without RAD Video Tools, and a dropped file's bytes sent (SE-25's first half). Not run in VS Code |
+
 ## Stop REDbridge
 
 The owner's ask of 2026-12-31: free the memory of every REDbridge nobody is using (that day 54 of them held 59 GB on the owner's PC: 20 of REDcode windows on 0.10.20, 20 of EDGEdeck, 13 of assistants' servers, 1 of REDnode).

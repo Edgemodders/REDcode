@@ -9,6 +9,7 @@ import { picturesOf, sheetFiles, writeSheet, type AdTools } from "./adPictures";
 import { shapeSize, type Ad, type AdPictures } from "./ads";
 import { binkInfo, forGame } from "./bink";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
+import { mp4Info } from "./mp4";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
 import type { StartupRow } from "./startupTypes";
 
@@ -28,6 +29,8 @@ export interface StartupSetup {
 export const startupFile = (projectDir: string): string => path.join(projectDir, "source", "startup.json");
 /** Where a video of the modder's own waits, so Apply can bring it in again after Back to the Game's. */
 export const videoFile = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.bk2`);
+/** An MP4 of the modder's own. Its Bink video lies beside it once Apply has made it. */
+export const mp4File = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.mp4`);
 export const listKey = (rows: readonly StartupRow[]): string => hashOf(Buffer.from(JSON.stringify(rows)));
 
 export const firstRows = (): StartupRow[] => StartParts.map((p) => ({ kind: "game", part: p.id, skip: true }));
@@ -49,7 +52,7 @@ export function cleanRows(rows: unknown): StartupRow[] {
     }
     if (!isId(r.id) || seen.has(r.id)) continue;
     const base = { id: r.id, name: String(r.name ?? r.id).slice(0, 80), ...(r.off === true ? { off: true } : {}) };
-    if (r.kind === "video" && isNumber(r.length, 0.05, 600)) out.push({ kind: "video", ...base, length: r.length });
+    if (r.kind === "video" && isNumber(r.length, 0.05, 600)) out.push({ kind: "video", ...base, length: r.length, ...(r.mp4 === true ? { mp4: true as const } : {}) });
     else if (r.kind === "card" && isCard(r.card)) out.push({ kind: "card", ...base, card: cleanCard(r.card) });
     else continue;
     seen.add(r.id);
@@ -87,37 +90,58 @@ export function readSetup(projectDir: string): StartupSetup {
 export const writeSetup = (projectDir: string, setup: StartupSetup): void => writeJson(startupFile(projectDir), setup);
 
 /** A name no row has yet, made from a file's or a card's name. */
-export function newId(rows: readonly StartupRow[], from: string): string {
+export function newId(rows: readonly StartupRow[], from: string, used: (id: string) => boolean = () => false): string {
   const base = from.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "clip";
   const taken = new Set(rows.flatMap((r) => (r.kind === "game" ? [r.part as string] : [r.id])));
   for (let i = 1; ; i++) {
     const id = i === 1 ? base : `${base}_${i}`;
-    if (!taken.has(id)) return id;
+    if (!taken.has(id) && !used(id)) return id;
   }
 }
 
-/** Copies a Bink video into the project and gives its row. */
-export async function addVideo(projectDir: string, rows: readonly StartupRow[], source: string): Promise<Extract<StartupRow, { kind: "video" }>> {
-  const name = path.basename(source, path.extname(source)), id = newId(rows, name);
+type Video = Extract<StartupRow, { kind: "video" }>;
+const Longest = 600;
+
+/** The MP4s that play and have no Bink video yet, or an older one. */
+export function toConvert(projectDir: string, rows: readonly StartupRow[]): Video[] {
+  const at = (file: string) => {
+    try {
+      return fs.statSync(file).mtimeMs;
+    } catch {
+      return undefined;
+    }
+  };
+  return rows.filter((r): r is Video => {
+    if (r.kind !== "video" || !r.mp4 || r.off) return false;
+    const from = at(mp4File(projectDir, r.id)), made = at(videoFile(projectDir, r.id));
+    // With the MP4 gone there is nothing to make it from: Apply says so when the Bink video is gone too.
+    return from !== undefined && (made === undefined || made < from);
+  });
+}
+
+/** Copies a video into the project and gives its row: a Bink video, or an MP4. The file of a row that was removed is never written over, since Undo may bring the row back. */
+export async function addVideo(projectDir: string, rows: readonly StartupRow[], source: string): Promise<Video> {
+  const name = path.basename(source, path.extname(source)), id = newId(rows, name, (x) => [videoFile(projectDir, x), mp4File(projectDir, x)].some((f) => fs.existsSync(f)));
   const head = Buffer.alloc(44), from = await fs.promises.open(source, "r");
   try {
     await from.read(head, 0, 44, 0);
   } finally {
     await from.close();
   }
-  const info = binkInfo(head);
-  if (!info) throw new Error(`${path.basename(source)} is not a Bink video. The game plays .bk2 files; RAD Video Tools make them.`);
-  if (info.length > 600) throw new Error(`${path.basename(source)} is longer than ten minutes.`);
-  const to = videoFile(projectDir, id);
+  const info = binkInfo(head), mp4 = info ? undefined : await mp4Info(source), length = (info ?? mp4)?.length;
+  if (!length) throw new Error(`${path.basename(source)} is neither a Bink video (.bk2) nor an MP4 that REDcode can read.`);
+  if (length > Longest) throw new Error(`${path.basename(source)} is longer than ten minutes.`);
+  const to = (info ? videoFile : mp4File)(projectDir, id), row = { kind: "video" as const, id, name, length: Math.round(length * 1000) / 1000 };
   await fs.promises.mkdir(path.dirname(to), { recursive: true });
   await fs.promises.copyFile(source, to);
+  if (!info) return { ...row, mp4: true };
   const at = await fs.promises.open(to, "r+");
   try {
     await at.write(forGame(head), 0, 4, 0);
   } finally {
     await at.close();
   }
-  return { kind: "video", id, name, length: Math.round(info.length * 1000) / 1000 };
+  return row;
 }
 
 /** The folder of the mod's own files in the game, from the project's name. */
@@ -129,11 +153,11 @@ export const changesStart = (rows: readonly StartupRow[]): boolean => rows.some(
 /** The game's two files in the project that are not as Apply left them: another tool's work, or the modder's own. */
 export const foreign = (projectDir: string, setup: StartupSetup): string[] => foreignFiles(projectDir, [StartWidget, StartAnim], setup.made);
 
-/** Writes the game's files for the list. The caller has asked about `foreign` first. */
+/** Writes the game's files for the list. The caller has asked about `foreign` first, and has made the videos of `toConvert`. */
 export async function applyStartup(t: AdTools, projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
   if (!changesStart(setup.rows)) return { ...(await backToGame(projectDir, setup)), applied: listKey(setup.rows) };
   const own = `${ownFolder(modName)}\\startup\\`;
-  const videos = setup.rows.filter((r) => r.kind === "video" && !r.off) as Extract<StartupRow, { kind: "video" }>[];
+  const videos = setup.rows.filter((r) => r.kind === "video" && !r.off) as Video[];
   for (const v of videos) if (!fs.existsSync(videoFile(projectDir, v.id))) throw new Error(`The video "${v.name}" is not in the project any more. Add it again, or take its row out.`);
   const read = async (p: string) => {
     const { json } = await t.bridge.toJson(p);

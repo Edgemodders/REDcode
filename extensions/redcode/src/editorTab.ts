@@ -54,7 +54,11 @@ export abstract class EditorTab<From, To> {
 
   register(): vscode.Disposable {
     return vscode.Disposable.from(
-      this.host.projectChanged(() => this.send()),
+      this.host.projectChanged(() => {
+        // The page may read its project's folder, and no longer the last one's.
+        if (this.panel && this.folders().join() !== this.sees) this.look(this.panel);
+        this.send();
+      }),
       vscode.window.registerWebviewPanelSerializer(this.kind.viewType, { deserializeWebviewPanel: async (panel) => this.dress(panel) }),
     );
   }
@@ -69,7 +73,7 @@ export abstract class EditorTab<From, To> {
     this.panel = panel;
     const { webview } = panel, { folder, name, styleOf } = this.kind;
     const media = vscode.Uri.joinPath(this.host.extensionUri, "media");
-    webview.options = { enableScripts: true, localResourceRoots: [media, vscode.Uri.file(this.host.cache)] };
+    this.look(panel);
     panel.onDidDispose(() => {
       if (this.panel === panel) this.panel = undefined;
     });
@@ -80,7 +84,7 @@ export abstract class EditorTab<From, To> {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; connect-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${webview.cspSource};">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src blob:; connect-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${webview.cspSource};">
 <link rel="stylesheet" href="${asset("cr2w", "editor.css")}">
 ${styleOf ? `<link rel="stylesheet" href="${asset(styleOf, `${styleOf}.css`)}">\n` : ""}<link rel="stylesheet" href="${asset(folder, `${folder}.css`)}">
 ${buttonLinks(webview, nonce)}
@@ -92,6 +96,16 @@ ${buttonLinks(webview, nonce)}
 <script nonce="${nonce}" src="${asset(folder, `${folder}.js`)}"></script>
 </body>
 </html>`;
+  }
+
+  /** Folders of its own that the page may read, besides REDcode's media and its cache. */
+  protected folders(): string[] {
+    return [];
+  }
+  private sees = "";
+  private look(panel: vscode.WebviewPanel): void {
+    this.sees = this.folders().join();
+    panel.webview.options = { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(this.host.extensionUri, "media"), ...[this.host.cache, ...this.folders()].map((f) => vscode.Uri.file(f))] };
   }
 
   protected post(m: To): void {
@@ -121,8 +135,17 @@ ${buttonLinks(webview, nonce)}
     return bridge;
   }
 
-  protected progress<T>(title: string, job: () => Promise<T>): Promise<T> {
-    return Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${this.kind.name}: ${title}` }, job));
+  protected progress<T>(title: string, job: (say: (message: string) => void) => Promise<T>): Promise<T>;
+  /** With a Cancel button, which ends `stop`. */
+  protected progress<T>(title: string, job: (say: (message: string) => void, stop: AbortSignal) => Promise<T>, cancellable: true): Promise<T>;
+  protected progress<T>(title: string, job: (say: (message: string) => void, stop: AbortSignal) => Promise<T>, cancellable = false): Promise<T> {
+    return Promise.resolve(
+      vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `${this.kind.name}: ${title}`, cancellable }, (p, token) => {
+        const stop = new AbortController();
+        token.onCancellationRequested(() => stop.abort());
+        return job((message) => p.report({ message }), stop.signal);
+      }),
+    );
   }
 
   /** Asks before Apply writes over files that are somebody's own work. */

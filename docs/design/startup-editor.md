@@ -107,7 +107,7 @@ Later, if wanted: the team's names in the menu's **Credits** (the game's credits
 Built 2026-12-31: **REDcode: Open Startup Editor**, one tab over the open project.
 
 - The list is at the left: the game's three parts, each **Plays** or **Skipped**, and the modder's own rows between them. A row is dragged, or moved with Alt+Up and Alt+Down. A line under it adds up the time.
-- **Add Video...** takes a `.bk2`. The page cannot play Bink, so it shows the video's name and length.
+- **Add Video...** takes a `.bk2` (and an MP4 since SU1b, see below). The page cannot play Bink, so it shows such a video's name and length.
 - **Add Notice** makes a card with a heading and a few lines (since SU1b a card like any other, see below).
 - **Play** runs the whole start in the preview, and a strip under it shows what is on.
 - The list is kept at each change in `source/startup.json`, and the videos in `source/raw/startup`. **Apply** writes the game's files into `source/archive`; **Back to the Game's** takes them out again. Both leave a file alone that somebody else changed, or ask first.
@@ -125,16 +125,35 @@ Built 2026-12-31.
 - **Apply** puts a card's pictures into one sheet of its own (`<mod>\startup\<card>.inkatlas`), as sharp as a 4K screen shows them, and its moves into the start's animation file.
 - Code: `webview/adEdit.ts` is the editor for both (`EditorHost.card` is its card mode), `src/adPictures.ts` and `src/pictureTab.ts` hold what ads and cards share.
 
-Still to come in SU1b: MP4 files made into Bink videos on Apply.
+## SU1b as built: MP4 videos
 
-**RAD's tool from the command line** (tried 2026-12-31 on a 3 second MP4 with sound, 1280 x 720, on a PC with the free RAD Video Tools):
+Built 2026-12-31.
+
+- **Add Video...** takes an MP4 as well, and one can be dropped on the page (VS Code asks for Shift while a file is dropped into an editor). It is kept in `source/raw/startup` and plays in the page as it is, without its sound.
+- **Apply** makes the Bink video beside it with the modder's own RAD Video Tools, their window hidden. A notification shows how far it is, with **Cancel**. It is made again only when the MP4 is newer.
+- Without RAD Video Tools the row says so, with **Get RAD Video Tools** (their download page), and Apply offers the same. They are found where their installer puts them, or by the setting `redcode.radVideoToolsPath`, which REDcode fills in.
+- Code: `src/rad.ts` (runs the tool), `media/startup/radwatch.ps1` (reads and closes that one process's window; without it the video is still made, but with no percent and no reason for an error), `src/mp4.ts` (an MP4's length and size).
+
+**RAD's tool from the command line** (tried 2026-12-31 with the free RAD Video Tools: an MP4 of 3 seconds at 1280 x 720 with sound, and one of 12 seconds at 1920 x 1080):
 
 | Found | |
 |---|---|
 | The command | `radvideo64.exe bink2c <in.mp4> <out.bk2> /O` makes a Bink 2 video (`KB2n`) with its sound track, in about 2 seconds. Its own text says that Bink 2 encoders need a license, but this ran without one |
-| The end | Its window stays open when it is done, and no switch to close it was found (`/#` and `/AutoClose` make it stop at once with code 8005). The file is written in one go: it is whole when the size in its header (bytes 4 to 7, plus 8) is the file's size. REDcode then ends the process it started |
+| The end | Its window stays open when it is done, and no switch to close it was found (`/#` and `/AutoClose` make it stop at once with code 8005). Its title then ends in ` - Done!`, and closing the window ends it. The file is whole when the size in its header (bytes 4 to 7, plus 8) is the file's size |
+| How far it is | The title begins with the percent: `43% - Bink Video Compressor`. The 12 seconds at 1920 x 1080 took 23 seconds |
+| Paths | With backslashes. A slash begins a switch |
 | Hidden | It also works with its window hidden |
-| A broken file | It stays open and makes no file, so REDcode needs a limit of time and a **Cancel** |
+| A file it cannot read | An error box. Once that is closed it ends with code 8002. Other codes: 8001 stopped, 8003 would not write over, 8005 bad switches, 8006 cannot make the file, 8007 cannot write it |
+| Size | By default as large as the MP4. Whether that looks good enough on a large screen is not judged yet (`/D` and `/Q` change it) |
+
+**Other ways to a Bink video** (four repositories the owner found, read 2026-12-31; nothing of theirs is used):
+
+| Repository | What it is | For us |
+|---|---|---|
+| [unbikit](https://github.com/blennies/unbikit) | A TypeScript reader of Bink 1. It makes no videos | No: the game's are Bink 2 |
+| [bink2enc](https://github.com/SBerda/bink2enc) | A Bink 2 encoder in Rust, of the very variant the game has (`KB2j`). No sound; first published in October 2026; AGPL-3.0, so it would be a program of its own beside REDcode, as REDbridge is | Perhaps later: nothing to install, and it could run on Linux. Not tried, neither its picture nor whether the game plays it |
+| [Converted_BIK](https://github.com/YoVVassup/Converted_BIK) | Batch files around RAD's tool, for Bink 1 | No |
+| [evilvideo](https://github.com/Suprnova/evilvideo) | Starts RAD's tool hidden and closes it | It showed what the exit codes and the title mean |
 
 ## Agreed
 

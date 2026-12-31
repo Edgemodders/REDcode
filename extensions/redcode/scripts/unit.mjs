@@ -4768,7 +4768,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(fs.readFileSync(at("raw", "startup", "our_team.bk2")).subarray(0, 8).toString("latin1"), "KB2j\x07\x07\x07\x07", "only the letter changes");
     assert.equal(fs.readFileSync(path.join(tmp, "Our Team!.bk2")).subarray(0, 4).toString(), "KB2n", "the modder's own file stays as it is");
     assert.equal(sp.newId([row], "Our team"), "our_team_2");
-    await assert.rejects(sp.addVideo(dir, [], path.join(import.meta.dirname, "unit.mjs")), /not a Bink video/);
+    await assert.rejects(sp.addVideo(dir, [], path.join(import.meta.dirname, "unit.mjs")), /neither a Bink video/);
     setup = { ...setup, rows: [row, ...setup.rows] };
     sp.writeSetup(dir, setup);
     assert.deepEqual(sp.readSetup(dir), setup, "the list comes back as it was kept");
@@ -4791,6 +4791,68 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     // All played and nothing added is the game's own start: no files.
     const plain = await sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
     assert.deepEqual(plain.made, []);
+  });
+
+  await check("startup editor: an MP4 is read, waits for its Bink video, and is made one by the modder's RAD Video Tools", async () => {
+    const sp = require("../dist/startupProject.js"), { mp4Info } = require("../dist/mp4.js"), { findRad, toBink } = require("../dist/rad.js");
+    const box = (type, ...parts) => {
+      const d = Buffer.concat(parts), h = Buffer.alloc(8);
+      h.writeUInt32BE(d.length + 8), h.write(type, 4, "latin1");
+      return Buffer.concat([h, d]);
+    };
+    const put = (size, ...at) => at.reduce((b, [o, v, w = 4]) => (typeof v === "string" ? b.write(v, o, "latin1") : w === 2 ? b.writeUInt16BE(v, o) : b.writeUInt32BE(v, o), b), Buffer.alloc(size));
+    const trak = (kind, entry) => box("trak", box("mdia", box("hdlr", put(24, [8, kind])), box("minf", box("stbl", box("stsd", put(8, [4, 1]), entry)))));
+    const moov = box("moov", box("mvhd", put(100, [12, 1000], [16, 4500])), trak("soun", box("mp4a", Buffer.alloc(28))), trak("vide", box("avc1", put(70, [24, 1280, 2], [26, 720, 2]))));
+    const dir = path.join(tmp, "mp4project"), at = (...p) => path.join(dir, ...p);
+    fs.mkdirSync(at("source", "archive"), { recursive: true });
+    fs.writeFileSync(at("Our Clip.mp4"), Buffer.concat([box("ftyp", Buffer.from("isom")), box("mdat", Buffer.alloc(300)), moov]));
+    assert.deepEqual(await mp4Info(at("Our Clip.mp4")), { length: 4.5, width: 1280, height: 720, codec: "avc1" });
+    for (const [name, bytes] of [["cut", fs.readFileSync(at("Our Clip.mp4")).subarray(0, 420)], ["other", Buffer.from("RIFF    WAVE and more")], ["empty", Buffer.alloc(0)], ["sound", Buffer.concat([box("ftyp", Buffer.from("M4A ")), box("moov", box("mvhd", put(100, [12, 1000], [16, 4500])), trak("soun", box("mp4a", Buffer.alloc(28))))])]]) {
+      fs.writeFileSync(at(name), bytes);
+      assert.equal(await mp4Info(at(name)), undefined, name);
+    }
+    const row = await sp.addVideo(dir, sp.firstRows(), at("Our Clip.mp4"));
+    assert.deepEqual(row, { kind: "video", id: "our_clip", name: "Our Clip", length: 4.5, mp4: true });
+    assert.deepEqual(sp.cleanRows([row]).find((r) => r.kind === "video"), row);
+    assert.equal((await sp.addVideo(dir, sp.firstRows(), at("Our Clip.mp4"))).id, "our_clip_2", "a removed row's file is not written over: Undo may bring it back");
+    assert.deepEqual(sp.toConvert(dir, [row]), [row]);
+    assert.deepEqual(sp.toConvert(dir, [{ ...row, off: true }]), []);
+    const game = gameFiles(), bridge = { toJson: async (p) => ({ json: p === sp.StartWidget ? game.widget : game.anim }), fromJson: async (f, { json }) => fs.writeFileSync(f, json) };
+    await assert.rejects(sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, made: [], rows: [row, ...sp.firstRows()] }), /not in the project/);
+
+    // Tools of our own in place of RAD's: Node itself takes "bink2c" for the script to run.
+    const work = at("tools"), cwd = process.cwd(), exe = process.execPath, to = sp.videoFile(dir, "our_clip"), from = sp.mp4File(dir, "our_clip");
+    fs.mkdirSync(work);
+    const tool = (body) => fs.writeFileSync(path.join(work, "bink2c"), `const fs=require("fs"),[from,to,o]=process.argv.slice(2);if(o!=="/O")process.exit(8005);const h=Buffer.alloc(200,7);h.write("KB2n");for(const [a,n] of [[4,192],[8,135],[20,1280],[24,720],[28,30],[32,1],[40,1]])h.writeUInt32LE(n,a);${body}`);
+    process.chdir(work);
+    try {
+      // It stays open when it is done, as RAD's does, and writes its file in two goes.
+      tool("fs.writeFileSync(to,h.subarray(0,90));setTimeout(()=>fs.writeFileSync(to,h),600);setInterval(()=>{},1000)");
+      await toBink({ exe, from, to });
+      const made = fs.readFileSync(to);
+      assert.deepEqual([made.length, made.toString("latin1", 0, 4)], [200, "KB2j"]);
+      assert.deepEqual(sp.toConvert(dir, [row]), [], "made once");
+      fs.utimesSync(from, new Date(), new Date(Date.now() + 60000));
+      assert.deepEqual(sp.toConvert(dir, [row]), [row], "and again when the MP4 is newer");
+      tool("process.exit(8002)");
+      await assert.rejects(toBink({ exe, from, to }), /our_clip\.mp4: they cannot read this video/);
+      tool("setInterval(()=>{},1000)");
+      await assert.rejects(toBink({ exe, from, to, patience: 0.5 }), /nothing for 0\.5 seconds/);
+      const stop = new AbortController();
+      setTimeout(() => stop.abort(), 300);
+      await assert.rejects(toBink({ exe, from, to, stop: stop.signal }), /Stopped/);
+      assert.deepEqual(fs.readFileSync(to), made, "the video that was there stays when a new one fails");
+      assert.ok(!fs.readdirSync(path.dirname(to)).some((f) => f.includes("making")), "nothing half made is left");
+      await assert.rejects(toBink({ exe: path.join(work, "none.exe"), from, to }), /did not start/);
+    } finally {
+      process.chdir(cwd);
+    }
+    const done = await sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, made: [], rows: [row, ...sp.firstRows()] });
+    assert.equal(done.made[0].path, "my_mod\\startup\\our_clip.bk2");
+    fs.mkdirSync(path.join(work, "RADVideo"));
+    fs.writeFileSync(path.join(work, "RADVideo", "radvideo64.exe"), "");
+    const found = path.join(work, "RADVideo", "radvideo64.exe"), env = { "ProgramFiles(x86)": work };
+    assert.deepEqual([findRad(undefined, env), findRad(path.join(work, "RADVideo"), {}), findRad(found, {}), findRad(path.join(work, "RADVideo", "other.exe"), {}), findRad(undefined, {})], [found, found, found, undefined, undefined]);
   });
 
   await check("a game file opens on REDbridge once for all who ask, and closes when its tab went first", async () => {

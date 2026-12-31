@@ -59,6 +59,7 @@ class Page {
   private readonly list = el("div", "startlist");
   private readonly total = el("p", "dim starttotal");
   private readonly stage = el("div", "startstage");
+  private readonly screen = el("div", "startscreen");
   private readonly things = new OwnThings((m) => vscode.postMessage(m), () => this.fresh());
   private readonly picture = new OwnCanvas(this.things);
   private readonly view = el("div", "meshbody startview");
@@ -66,6 +67,8 @@ class Page {
   /** The list waits a moment before it goes to the host: a drag changes it many times. */
   private waiting = 0;
   private readonly said = el("div", "startsaid");
+  /** The modder's MP4s, by row: this page plays them as they are. None: asked for, or it cannot be shown. */
+  private readonly videos = new Map<string, HTMLVideoElement | undefined>();
   private readonly strip = el("div", "startstrip");
   private readonly side = el("div", "meshside startside");
   private readonly status = el("span", "dim");
@@ -80,6 +83,7 @@ class Page {
     rows: StartupRow[],
     private applied: boolean,
     private made: boolean,
+    private rad: boolean,
   ) {
     this.rows = rows;
     // Before the editor's own: the keys of the list are the list's.
@@ -97,15 +101,15 @@ class Page {
       onTimeline: (timeline) => remember({ timeline }),
       card: { step: () => this.keepStep(), undo: (back) => (back ? this.step(this.undo, this.redo) : this.step(this.redo, this.undo)), more: () => this.tools(this.picked) },
     });
-    const main = el("div", "startmain"), screen = el("div", "startscreen");
-    screen.append(this.picture.canvas, this.said);
-    this.stage.append(screen);
+    const main = el("div", "startmain");
+    this.screen.append(this.picture.canvas, this.said);
+    this.stage.append(this.screen);
     main.append(this.stage, this.strip);
     const body = el("div", "startbody");
     const left = el("div", "startleft");
     const adds = el("div", "startadds");
     adds.append(
-      button("Add Video...", "Add a Bink video (.bk2) of your own. RAD Video Tools make one from any video", () => this.host({ type: "addVideo" })),
+      button("Add Video...", "Add a video of your own: an MP4, or a Bink video (.bk2). An MP4 can be dropped on this page too", () => this.host({ type: "addVideo" })),
       button("Add Card", "Add an empty card: pictures, texts and colors that move, made as in the Ad Editor", () => this.addCard("Card", [])),
       button("Add Notice", "Add a card with a heading and a few lines to start from: your team's name, credits, a warning", () => this.addCard("Notice", notice())),
     );
@@ -122,6 +126,7 @@ class Page {
     bar.replaceChildren(el("span", "name", "Startup Editor"), el("span", "meta", this.project), el("span", "spacer"), this.status, this.playButton, this.backButton, this.applyButton);
     // What the cards need is asked for now, so that Play finds it.
     for (const r of rows) if (r.kind === "card") for (const l of r.card.layers) l.kind === "text" ? this.things.font(l.font, l.style) : l.kind === "picture" && this.things.picture(l.file);
+    for (const r of rows) this.film(r);
     this.draw();
   }
 
@@ -131,10 +136,45 @@ class Page {
   }
 
   /** The host's answer after Apply and Back. The page's own list stays: it is the newer one. */
-  told(applied: boolean, made: boolean): void {
-    this.applied = applied;
+  told(applied: boolean, made: boolean, rad: boolean): void {
+    // A change on its way is newer than the host's answer.
+    this.applied = applied && !this.waiting;
     this.made = made;
     this.drawBar();
+    if (this.rad === rad) return;
+    this.rad = rad;
+    if (!this.card) this.drawSide();
+  }
+
+  /** The MP4 of a row, once it is here. */
+  private film(r: StartupRow): HTMLVideoElement | undefined {
+    if (r.kind !== "video" || !r.mp4) return undefined;
+    if (!this.videos.has(r.id)) {
+      this.videos.set(r.id, undefined);
+      // After the list, which may hold the row only since a moment ago.
+      this.host({ type: "wantVideo", id: r.id });
+    }
+    return this.videos.get(r.id);
+  }
+  async takeVideo(id: string, url: string | undefined): Promise<void> {
+    if (!url) return this.noVideo(id, "is not in the project any more");
+    const got = await fetch(url);
+    if (!got.ok) return this.noVideo(id, "cannot be read");
+    const v = document.createElement("video");
+    v.muted = true;
+    v.preload = "auto";
+    v.addEventListener("loadeddata", () => {
+      if (this.closed) return;
+      this.videos.set(id, v);
+      if (!this.playing) this.drawStage();
+    });
+    v.addEventListener("error", () => this.noVideo(id, "is of a kind this page cannot play. RAD Video Tools may still take it"));
+    v.src = URL.createObjectURL(new Blob([await got.arrayBuffer()], { type: "video/mp4" }));
+  }
+  private readonly troubles = new Map<string, string>();
+  private noVideo(id: string, why: string): void {
+    this.troubles.set(id, why);
+    if (!this.playing) this.drawStage();
   }
 
   setBusy(on: boolean): void {
@@ -287,6 +327,18 @@ class Page {
   }
   private closed = false;
 
+  /** Videos let go over the page. It learns their names and bytes, not where they lie. */
+  async drop(files: readonly File[]): Promise<void> {
+    for (const f of files) {
+      if (!/\.(mp4|m4v|bk2)$/i.test(f.name)) return this.hint(`${f.name} is not a video that can be added. Drop an MP4 or a .bk2.`);
+      if (f.size > 1024 ** 3) return this.hint(`${f.name} is large. Add it with Add Video... instead.`);
+      this.host({ type: "dropped", name: f.name, bytes: await f.arrayBuffer() });
+    }
+  }
+  private hint(words: string): void {
+    this.total.textContent = words;
+  }
+
   private key(e: KeyboardEvent): void {
     if (this.closed) return;
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
@@ -410,9 +462,19 @@ class Page {
       if (r.part === "trailer" && !r.skip) box.append(el("p", "dim", "The game may not play it at every start."));
     } else {
       if (r.kind === "video") row("Name", input(r.name, (v) => set("name", (x) => ({ ...x, name: v.slice(0, 80) }))), "Only for this list. The player does not see it");
-      box.append(el("p", "", r.kind === "video" ? `A Bink video, ${secs(r.length)}. It has no sound in the game yet.` : `A card of yours, ${secs(lengthOf(r))}.`), ...(r.kind === "video" ? this.tools(r) : []));
+      box.append(el("p", "", r.kind === "video" ? `${r.mp4 ? "An MP4" : "A Bink video"}, ${secs(r.length)}. It has no sound in the game yet.` : `A card of yours, ${secs(lengthOf(r))}.`), ...(r.kind === "video" ? [...this.radPart(r), ...this.tools(r)] : []));
     }
     this.side.replaceChildren(box);
+  }
+
+  /** What an MP4 needs to get into the game. */
+  private radPart(r: Extract<StartupRow, { kind: "video" }>): HTMLElement[] {
+    if (!r.mp4) return [];
+    if (this.rad) return [el("p", "dim", "Apply makes the game's Bink video from it, with your RAD Video Tools.")];
+    return [
+      el("p", "", "The game plays Bink videos. RAD Video Tools make one from your MP4, but they are not on this PC."),
+      button("Get RAD Video Tools", "Open their download page. They are free for a mod. Once they are installed, Apply uses them by itself", () => this.host({ type: "getRad" })),
+    ];
   }
 
   /** What every row of one's own can do, under its settings. */
@@ -430,7 +492,7 @@ class Page {
     if (!this.playing) {
       const r = this.picked;
       // A still in the middle, where everything is there.
-      this.show(r, r.kind === "card" ? r.card.length / 2 : 0);
+      this.show(r, r.kind === "game" ? 0 : lengthOf(r) / 2);
       this.still = this.rows.filter(plays).findIndex((x) => keyOf(x) === keyOf(r));
     }
     const list = this.rows.filter(plays), all = list.reduce((n, r) => n + lengthOf(r), 0) || 1;
@@ -444,12 +506,21 @@ class Page {
   }
 
   private show(r: StartupRow, t: number): void {
-    const card = r.kind === "card";
+    const card = r.kind === "card", film = this.film(r);
     this.picture.canvas.hidden = !card;
-    this.said.hidden = card;
+    this.said.hidden = card || !!film;
+    for (const v of this.screen.querySelectorAll("video")) if (v !== film) v.pause(), v.remove();
+    if (film) {
+      if (!film.isConnected) this.screen.append(film);
+      if (!this.playing) film.pause();
+      // While it plays it keeps its own time.
+      if (!this.playing || film.paused) film.currentTime = Math.min(t, Math.max(0, film.duration - 0.05) || 0);
+      if (this.playing && film.paused) void film.play().catch(() => undefined);
+      return;
+    }
     if (card) return this.picture.draw(r.card, Card, Math.max(320, this.stage.clientWidth) * Math.min(devicePixelRatio, 2), t);
     const name = el("div", "startsaidname", labelOf(r));
-    this.said.replaceChildren(name, el("div", "dim", r.kind === "game" ? `The game's own video, about ${lengthOf(r)} s` : `Your video, ${secs(r.length)}`));
+    this.said.replaceChildren(name, el("div", "dim", r.kind === "game" ? `The game's own video, about ${lengthOf(r)} s` : this.troubles.has(r.id) ? `This video ${this.troubles.get(r.id)!}` : `Your video, ${secs(r.length)}`));
   }
 
   private play(): void {
@@ -502,12 +573,23 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "error") say(m.text);
   else if (m.type === "added") page?.added(m.row);
   else if (m.type === "busy") page?.setBusy(m.on);
+  else if (m.type === "ownVideo") void page?.takeVideo(m.id, m.url).catch((e: unknown) => vscode.postMessage({ type: "log", text: String(e) }));
   else if (m.type === "ownPicture" || m.type === "noPicture" || m.type === "fonts" || m.type === "chosen") page?.take(m);
   else if (m.type === "setup") {
-    if (page && shown === m.project) return page.told(m.applied, m.made);
+    if (page && shown === m.project) return page.told(m.applied, m.made, m.rad);
     page?.close();
-    page = new Page(m.project, m.rows, m.applied, m.made);
+    page = new Page(m.project, m.rows, m.applied, m.made, m.rad);
     shown = m.project;
   }
+});
+// Rows of the list are dragged too: only files are taken here.
+document.addEventListener("dragover", (e) => {
+  if (page && e.dataTransfer?.types.includes("Files")) e.preventDefault();
+});
+document.addEventListener("drop", (e) => {
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (!page || !files.length) return;
+  e.preventDefault();
+  void page.drop(files);
 });
 vscode.postMessage({ type: "ready" });

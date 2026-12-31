@@ -29,3 +29,6 @@ dist/adTime.js
 dist/adSheet.js
 dist/adCopy.js
 dist/adCuts.js
+dist/bink.js
+dist/rad.js
+dist/mp4.js

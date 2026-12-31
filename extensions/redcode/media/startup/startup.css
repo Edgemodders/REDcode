@@ -25,6 +25,7 @@ button.startplay { width: 68px; }
 .startstage { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
 .startscreen { width: min(100cqw, 100cqh * 16 / 9); aspect-ratio: 16 / 9; background: #000; border: 1px solid var(--line); box-sizing: border-box; }
 .startscreen canvas { display: block; width: 100%; height: 100%; }
+.startscreen video { display: block; width: 100%; height: 100%; object-fit: contain; }
 .startscreen [hidden] { display: none; }
 .startsaid { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #d7dde8; }
 .startsaidname { font-size: 20px; }

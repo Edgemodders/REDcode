@@ -203,6 +203,7 @@ The rocket button in the Project view, **REDcode: Pack and Install**, packs and 
 | `redcode.launch` | `auto` | How Run Game starts the game: `auto` (Steam for a Steam install, else the exe), `steam` or `exe` |
 | `redcode.statusBar.runGame` | `true` | Shows **Run Game** in the status bar |
 | `redcode.blenderPath` | empty | `blender.exe`, or its folder, for Edit in Blender. REDcode fills it in when it finds Blender |
+| `redcode.radVideoToolsPath` | empty | `radvideo64.exe` of RAD Video Tools, or its folder, for MP4 videos in the Startup Editor. REDcode fills it in when it finds them |
 
 ## Running from source
 
