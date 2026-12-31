@@ -13,6 +13,7 @@ rtti-dump*
 # built by extensions/redcode/esbuild.mjs
 extensions/redcode/media/mesh/
 extensions/redcode/media/perks/perks.js
+extensions/redcode/media/startup/startup.js
 
 # copied from the repository root by packages/redcode-mcp/esbuild.mjs for npm
 packages/redcode-mcp/LICENSE

@@ -69,7 +69,7 @@ export function lightControls(stage: Stage, onChange?: (s: LightSettings) => voi
 /** What a side panel's drawer needs to know. */
 export interface SideDrawerOptions {
   /** Which view's drawer it is: open or closed is kept for each. */
-  view: "anim" | "mesh" | "sector" | "perks";
+  view: "anim" | "mesh" | "sector" | "perks" | "startup";
   /** What the closed drawer says when the panel has no tabs. */
   name: string;
   width?: number;

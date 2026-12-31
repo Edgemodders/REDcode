@@ -48,6 +48,7 @@
     "workspaceContains:**/*.cpmodproj",
     "onWebviewPanel:redcode.lipsync",
     "onWebviewPanel:redcode.perkTrees",
+    "onWebviewPanel:redcode.startup",
     "onWebviewPanel:redcode.cr2wTree",
     "onWebviewPanel:redcode.model"
   ],
@@ -833,6 +834,12 @@
         "title": "Open Perk Trees",
         "category": "REDcode",
         "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "redcode.openStartupEditor",
+        "title": "Open Startup Editor",
+        "category": "REDcode",
+        "icon": "$(play-circle)"
       },
       {
         "command": "redcode.buildWorldIndex",
@@ -1869,6 +1876,10 @@
         },
         {
           "command": "redcode.openPerkTrees",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.openStartupEditor",
           "when": "redcode.gameLoaded"
         },
         {

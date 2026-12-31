@@ -4970,6 +4970,28 @@ After: turn off and remove all six in EDGEdeck, turn **Fast Launch** back on, an
 |---|---|
 | 2026-12-31, built, by script | All six mods build. The scripts compile with the installed game's own compiler beside Codeware's. Read back through REDbridge: the game's own part of the start screen is unchanged in both of its copies, with our card, video and notice in front; the font's bytes are those of its file; both copies of the ad are alike. Nothing has run in the game |
 
+## Startup Editor (SU1)
+
+The tab that sets what plays before the main menu (`docs/design/startup-editor.md`, SU1 as built). No game needed.
+
+Before: a REDcode built from main in VS Code, a REDcode project open that has no `source/startup.json`, and any `.bk2` file outside the game folder (copy one out with **Extract To...** in Game Assets, such as `base\movies\misc\main_menu_splash_screen-solid.bk2`).
+
+| Step | Do | Should see |
+|---|---|---|
+| SE-1 | Press F1 and run **REDcode: Open Startup Editor** | Logos, Warning and Trailer, each **Skipped**. "Nothing plays before the menu. Skips about 78 s of the game's own." Top right: **Not applied yet** |
+| SE-2 | Click **Add Notice**, type a heading and two lines, and pick another **Background** | The preview shows them at once, in the game's own letters |
+| SE-3 | Click **Add Video...** and pick the `.bk2` | A row with its name and length, under the notice |
+| SE-4 | Drag the video's row above **Logos**. Press Ctrl+Z, then Ctrl+Y | It moves there, back, and there again |
+| SE-5 | Click **Play** in the header | The strip under the preview goes from the video to the notice, which comes and goes softly |
+| SE-6 | Click **Apply** | After a few seconds **In the project**. The project's `source/archive` has the two files in `base/gameplay/gui/fullscreen/splash_screen_loading` and the video in a `startup` folder of the mod's own |
+| SE-7 | Close the tab and run **REDcode: Open Startup Editor** again | The same list, **In the project** |
+| SE-8 | Open `splash_screen_loading.inkwidget` from the project, change any value, save, then click **Warning**'s button and **Apply** in the Startup Editor | It asks before it replaces the changed file. **Cancel** leaves it |
+| SE-9 | Click **Back to the Game's**, then **Take Out** | The files Apply wrote are gone; the one changed in SE-8 stays, and a message names it |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: the list, Apply, Back, and a list from somebody else. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-1 to SE-6 as expected, and the files read back right. Not run in VS Code |
+
 ## Stop REDbridge
 
 The owner's ask of 2026-12-31: free the memory of every REDbridge nobody is using (that day 54 of them held 59 GB on the owner's PC: 20 of REDcode windows on 0.10.20, 20 of EDGEdeck, 13 of assistants' servers, 1 of REDnode).

@@ -4,7 +4,7 @@ title: Startup Editor
 
 # Startup Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. The code that writes the start is built and checked against the game's files; the editor is not. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1 is built, with the first of SU1b (see SU1 as built). The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for three jobs.
 
@@ -101,6 +101,19 @@ The settings are kept in one file in the project, so the editor opens again as i
 | SU4 | The panel and the logo | A picture of the modder's own |
 
 Later, if wanted: the team's names in the menu's **Credits** (the game's credits are a list of sections with names, `creditslong_ep1_pc.credits`, so a section can be added), the loading screens (18 records in TweakDB, each with its own screen file), and the video behind Press any key and Breaching.
+
+## SU1 as built
+
+Built 2026-12-31: **REDcode: Open Startup Editor**, one tab over the open project.
+
+- The list is at the left: the game's three parts, each **Plays** or **Skipped**, and the modder's own rows between them. A row is dragged, or moved with Alt+Up and Alt+Down. A line under it adds up the time.
+- **Add Video...** takes a `.bk2`. The page cannot play Bink, so it shows the video's name and length.
+- **Add Notice** makes a card with a heading, a few lines, two colors and a length. The preview draws it with the game's own font.
+- **Play** runs the whole start in the preview, and a strip under it shows what is on.
+- The list is kept at each change in `source/startup.json`, and the videos in `source/raw/startup`. **Apply** writes the game's files into `source/archive`; **Back to the Game's** takes them out again. Both leave a file alone that somebody else changed, or ask first.
+- Code: `src/startup.ts` (the game's files), `src/startupProject.ts` (the project), `src/startupView.ts` (the tab), `webview/startup.ts` (the page).
+
+Still to come in SU1b: cards with pictures and moves from the Ad Editor, and MP4 files converted on Apply. Nothing of it has run in the game: SU-1 and SU-4 in `docs/testing.md` say whether the game takes it.
 
 ## Agreed
 

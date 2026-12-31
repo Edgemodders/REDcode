@@ -58,7 +58,7 @@ export class PerkPictures {
 }
 
 /** The game's font, each weight as the font file it holds, in `dir`/fonts. */
-async function readFonts(call: PerkCall, dir: string): Promise<string[]> {
+export async function readFonts(call: PerkCall, dir: string): Promise<string[]> {
   const out: string[] = [];
   fs.mkdirSync(path.join(dir, "fonts"), { recursive: true });
   for (const s of (chunk(await gameJson(call, FontFile)).fontStyles as Json[] | undefined) ?? []) {

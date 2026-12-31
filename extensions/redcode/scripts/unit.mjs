@@ -4649,6 +4649,59 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const font = Buffer.from([0, 1, 0, 0, 200, 255]);
     assert.deepEqual(Buffer.from(JSON.parse(ink.fontFile(font.toString("base64"))).Data.RootChunk.fontBuffer.Bytes, "base64"), font);
   });
+
+  await check("startup editor: Apply writes the start into the project, and Back takes only its own files out", async () => {
+    const sp = require("../dist/startupProject.js"), dir = path.join(tmp, "startproject"), at = (...p) => path.join(dir, "source", ...p);
+    fs.mkdirSync(at("archive"), { recursive: true });
+    const game = gameFiles(), bridge = { toJson: async (p) => ({ json: p === sp.StartWidget ? game.widget : game.anim }), fromJson: async (f, { json }) => fs.writeFileSync(f, json) };
+    // A Bink video of 90 frames at 30, with a later letter than the game's.
+    const head = Buffer.alloc(200, 7);
+    head.write("KB2n");
+    for (const [o, n] of [[8, 90], [20, 1920], [24, 1080], [28, 30], [32, 1], [40, 0]]) head.writeUInt32LE(n, o);
+    fs.writeFileSync(path.join(tmp, "Our Team!.bk2"), head);
+    let setup = sp.readSetup(dir);
+    assert.deepEqual(setup.rows.map((r) => [r.part, r.skip]), [["logos", true], ["warning", true], ["trailer", true]], "a new list skips all");
+    const row = await sp.addVideo(dir, setup.rows, path.join(tmp, "Our Team!.bk2"));
+    assert.deepEqual(row, { kind: "video", id: "our_team", name: "Our Team!", length: 3 });
+    assert.equal(fs.readFileSync(at("raw", "startup", "our_team.bk2")).subarray(0, 8).toString("latin1"), "KB2j\x07\x07\x07\x07", "only the letter changes");
+    assert.equal(fs.readFileSync(path.join(tmp, "Our Team!.bk2")).subarray(0, 4).toString(), "KB2n", "the modder's own file stays as it is");
+    assert.equal(sp.newId([row], "Our team"), "our_team_2");
+    await assert.rejects(sp.addVideo(dir, [], path.join(import.meta.dirname, "unit.mjs")), /not a Bink video/);
+    setup = { ...setup, rows: [row, ...setup.rows] };
+    sp.writeSetup(dir, setup);
+    assert.deepEqual(sp.readSetup(dir), setup, "the list comes back as it was kept");
+    setup = await sp.applyStartup(bridge, dir, "My Mod", setup);
+    assert.deepEqual(setup.made.map((m) => m.path), ["my_mod\\startup\\our_team.bk2", sp.StartWidget, sp.StartAnim]);
+    assert.ok(fs.readFileSync(at("archive", ...sp.StartWidget.split("\\")), "utf8").includes("my_mod\\\\startup\\\\our_team.bk2"));
+    assert.deepEqual(sp.foreign(dir, setup), []);
+    assert.equal(setup.applied, sp.listKey(setup.rows));
+    // Without the video the screen's file is not needed any more, and neither is the video in the archive.
+    setup = await sp.applyStartup(bridge, dir, "My Mod", { ...setup, rows: setup.rows.map((r) => (r.kind === "video" ? { ...r, off: true } : r)) });
+    assert.deepEqual(setup.made.map((m) => m.path), [sp.StartAnim]);
+    assert.ok(!fs.existsSync(at("archive", ...sp.StartWidget.split("\\"))) && !fs.existsSync(at("archive", "my_mod", "startup", "our_team.bk2")));
+    assert.ok(fs.existsSync(at("raw", "startup", "our_team.bk2")), "the modder's video stays in raw");
+    // A file somebody changed since is named, and Back leaves it.
+    fs.appendFileSync(at("archive", ...sp.StartAnim.split("\\")), " ");
+    assert.deepEqual(sp.foreign(dir, setup), [sp.StartAnim]);
+    const back = await sp.backToGame(dir, setup);
+    assert.deepEqual([back.made, back.applied, back.rows.length, fs.existsSync(at("archive", ...sp.StartAnim.split("\\")))], [[], undefined, 4, true]);
+    // All played and nothing added is the game's own start: no files.
+    const plain = await sp.applyStartup(bridge, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
+    assert.deepEqual(plain.made, []);
+  });
+
+  await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {
+    const sp = require("../dist/startupProject.js"), dir = path.join(tmp, "startbad");
+    fs.mkdirSync(path.join(dir, "source"), { recursive: true });
+    const file = path.join(dir, "outside.txt");
+    fs.writeFileSync(file, "keep");
+    fs.writeFileSync(sp.startupFile(dir), JSON.stringify({ version: 1, rows: [{ kind: "video", id: "..\\..\\x", length: 2 }, { kind: "video", id: "ok", length: 1e9 }, { kind: "card", id: "c", card: { version: 1 } }, { kind: "game", part: "warning", skip: false }, { kind: "game", part: "nothing" }, null, 5], made: [{ path: "..\\..\\outside.txt", hash: "x" }, { path: "base\\a.bk2", hash: "y" }] }));
+    const setup = sp.readSetup(dir);
+    assert.deepEqual(setup.rows, [{ kind: "game", part: "logos", skip: true }, { kind: "game", part: "warning", skip: false }, { kind: "game", part: "trailer", skip: true }]);
+    assert.deepEqual(setup.made.map((m) => m.path), ["base\\a.bk2"]);
+    fs.writeFileSync(sp.startupFile(dir), '{"version":2}');
+    assert.throws(() => sp.readSetup(dir), /another version/);
+  });
 }
 
 {
