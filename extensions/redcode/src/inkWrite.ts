@@ -186,6 +186,11 @@ class ItemWriter {
     }
   }
 
+  /** A node to go into a file that is there already, under one of its widgets. */
+  inside(n: InkNode, parent: string): Json {
+    return this.node(n, parent);
+  }
+
   instance(item: InkItem): Json {
     const color = (c: Rgb): Json => ({ $type: "Color", Alpha: 255, Blue: byte(c[2]), Green: byte(c[1]), Red: byte(c[0]) });
     const root = this.widget({ name: item.name, x: 0, y: 0, w: item.size[0], h: item.size[1] }, "inkCanvasWidget", undefined, (id) => ({
@@ -202,6 +207,44 @@ const byte = (n: number) => Math.max(0, Math.min(255, Math.round(n * 255)));
 
 const Wrapper = "WolvenKit.RED4.Archive.Buffer.CR2WWrapper, WolvenKit.RED4, Version=10.0.0.0, Culture=neutral, PublicKeyToken=null";
 const Package = "WolvenKit.RED4.Archive.Buffer.RedPackage, WolvenKit.RED4, Version=10.0.0.0, Culture=neutral, PublicKeyToken=null";
+
+/** The first handle number that is free in a file. */
+export function freeHandle(file: unknown): number {
+  let top = -1;
+  const stack = [file];
+  while (stack.length) {
+    const o = stack.pop();
+    if (!o || typeof o !== "object") continue;
+    const id = (o as Json).HandleId;
+    if (typeof id === "string") top = Math.max(top, Number(id));
+    stack.push(...Object.values(o));
+  }
+  return top + 1;
+}
+
+/**
+ * Puts a node in front of everything in one item of a file of the game's own, in both of the item's copies. The paths
+ * of the file's animations then count one more at their start. The node stands in the middle of the screen.
+ */
+export function insertFront(file: Json, item: number, node: InkNode, resources: readonly string[]): void {
+  type Handle = { HandleId: string; Data: Json };
+  const root = (file.Data as Json).RootChunk as Json, it = (root.libraryItems as Json[])[item]!;
+  const plain = (((it.package as Json).Data as Json).File as Json).RootChunk as Json, full = (((it.packageData as Json).Data as Json).Chunks as Json[])[0]!;
+  [plain, full].forEach((copy, i) => {
+    const top = copy.rootWidget as Handle, writer = new ItemWriter(freeHandle(file), i === 1);
+    const made = writer.inside(node, top.HandleId) as Handle;
+    Object.assign(made.Data.layout as Json, { anchor: "Centered", anchorPoint: vec([0.5, 0.5]) });
+    ((top.Data.children as Handle).Data.children as unknown[]).unshift(made);
+  });
+  (root.externalDependenciesForInternalItems as unknown[]).push(...resources.map((r) => resource(r)));
+}
+
+/** A node and all in it, larger or smaller: places, sizes and letters. */
+export function scaled(n: InkNode, k: number): InkNode {
+  const base = { ...n, x: n.x * k, y: n.y * k, w: n.w * k, h: n.h * k, effects: n.effects?.map((e) => (e.type === "Glitch" ? { ...e, size: [e.size[0] * k, e.size[1] * k] as Vec2 } : e)) };
+  if (base.kind === "canvas") return { ...base, children: base.children.map((c) => scaled(c, k)) };
+  return base.kind === "text" ? { ...base, size: base.size * k } : base;
+}
 
 /** A widget library: one item per screen or shape, with an empty Root in front as in the game's own files. */
 export function widgetLibrary(o: { items: InkItem[]; animations?: string; atlases: string[] }): string {
@@ -246,6 +289,8 @@ export type InkStep = InkStepBase &
     | { what: "Transparency" | "Rotation"; from: number; to: number }
     | { what: "Translation" | "Scale" | "Shear" | "Size"; from: Vec2; to: Vec2 }
     | { what: "Color"; from: Rgb; to: Rgb }
+    /** Plays a video widget's video from its start. */
+    | { what: "Video" }
     | { what: "Effect"; effect: InkEffect["type"]; name: string; param: string; from: number; to: number }
   );
 export interface InkSequence {
@@ -255,45 +300,39 @@ export interface InkSequence {
 }
 
 export function animLibrary(sequences: readonly InkSequence[]): string {
-  let next = 0;
+  return cr2w({ $type: "inkanimAnimationLibraryResource", cookingPlatform: "PLATFORM_PC", sequences: sequenceList(sequences, 0) });
+}
+
+/** The sequences as a library holds them, with handles from `next` on, to go beside others in one file. */
+export function sequenceList(sequences: readonly InkSequence[], next: number): Json[] {
   const make = (data: () => Json): Json => {
     const HandleId = String(next++);
     return { HandleId, Data: data() };
   };
   const value = (s: InkStep, v: number | Vec2 | Rgb): unknown => (typeof v === "number" ? v : s.what === "Color" ? hdr(v as Rgb) : vec(v as Vec2));
-  return cr2w({
-    $type: "inkanimAnimationLibraryResource",
-    cookingPlatform: "PLATFORM_PC",
-    sequences: sequences.map((s) =>
-      make(() => ({
-        $type: "inkanimSequence",
-        name: cname(s.name),
-        definitions: s.targets.map((t) =>
-          make(() => ({
-            $type: "inkanimDefinition",
-            events: [],
-            interpolators: t.steps.map((i) =>
-              make(() => ({
-                $type: `inkanim${i.what}Interpolator`,
-                duration: i.duration,
-                startDelay: i.start,
-                interpolationDirection: "FromTo",
-                interpolationMode: i.mode,
-                interpolationType: i.curve,
-                isAdditive: 0,
-                useRelativeDuration: 0,
-                startValue: value(i, i.from),
-                endValue: value(i, i.to),
-                ...(i.what === "Rotation" ? { goShortPath: 0 } : {}),
-                ...(i.what === "Effect" ? { effectType: i.effect, effectName: cname(i.name), paramName: cname(i.param) } : {}),
-              })),
-            ),
-          })),
-        ),
-        targets: s.targets.map((t) => make(() => ({ $type: "inkanimSequenceTargetInfo", path: t.path }))),
-      })),
-    ),
+  const step = (i: InkStep): Json => ({
+    $type: `inkanim${i.what}Interpolator`,
+    duration: i.duration,
+    startDelay: i.start,
+    interpolationDirection: "FromTo",
+    interpolationMode: i.mode,
+    interpolationType: i.curve,
+    isAdditive: 0,
+    useRelativeDuration: 0,
+    ...(i.what === "Video"
+      ? { startValue: 0, endValue: 0, allowSkipBackward: 1, audioEvent: cname("None"), retriggerAudioOnLoop: 0, synchronizeToAudio: 1 }
+      : { startValue: value(i, i.from), endValue: value(i, i.to) }),
+    ...(i.what === "Rotation" ? { goShortPath: 0 } : {}),
+    ...(i.what === "Effect" ? { effectType: i.effect, effectName: cname(i.name), paramName: cname(i.param) } : {}),
   });
+  return sequences.map((s) =>
+    make(() => ({
+      $type: "inkanimSequence",
+      name: cname(s.name),
+      definitions: s.targets.map((t) => make(() => ({ $type: "inkanimDefinition", events: [], interpolators: t.steps.map((i) => make(() => step(i))) }))),
+      targets: s.targets.map((t) => make(() => ({ $type: "inkanimSequenceTargetInfo", path: t.path }))),
+    })),
+  );
 }
 
 /** A font file (.ttf or .otf) as the game keeps one: the file itself inside a small wrapper. */

@@ -1,12 +1,15 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes five mods, each a folder and a zip to add in EDGEdeck:
+// Writes six mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
+//   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Swap    the menu's video replaced at the game's own path, in case the script way fails
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
-//   EDGE Theme Test           the game's red and blue changed by script, F9 for another set, a new menu background
+//   EDGE Theme Test           the game's red and blue changed by script, F9 for another set and larger text, a new menu
+//                             background, a pixel font by script and wide headers by replacing a font file
 //   EDGE Ad Test              a new ad in every district and the only one in Kabuki; one of the game's ads replaced
-// The ads are written by REDcode's own code (src/ads.ts, src/inkWrite.ts). The game's folder is only read
+// EDGE Startup Test and EDGE Startup Test Team change the same file: only one of them is on at a time.
+// The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
 // (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
 // game files (a video, a song) for this PC's test only.
 import { spawnSync } from "node:child_process";
@@ -24,9 +27,9 @@ if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder f
 if (!game || !process.env.REDBRIDGE_EXE) throw new Error("Set REDCODE_GAME_PATH and REDBRIDGE_EXE");
 fs.mkdirSync(out, { recursive: true });
 
-need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
+need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
 const load = createRequire(path.join(out, "code", "x.js"));
-const ads = load("./ads.js"), ink = load("./inkWrite.js");
+const ads = load("./ads.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), bink = load("./bink.js");
 const { PNG } = need("pngjs");
 const { BridgeClient } = load(path.join(repo, "extensions/redcode/dist/bridgeClient.js"));
 const bridge = new BridgeClient({ exe: process.env.REDBRIDGE_EXE, gamePath: game });
@@ -53,7 +56,10 @@ async function mod(name, from, fill) {
     await fill({
       dir,
       write: (p, json) => bridge.fromJson(file(archive, win(p)), { json }),
-      copy: (from, to) => bridge.extract(from, file(archive, win(to))),
+      copy: async (from, to) => {
+        await bridge.extract(from, file(archive, win(to)));
+        return path.join(archive, win(to));
+      },
       picture: async (p, w, h, draw) => {
         const png = new PNG({ width: w, height: h });
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) png.data.set(draw(x / w, y / h).map((n) => Math.round(Math.max(0, Math.min(1, n)) * 255)), (y * w + x) * 4);
@@ -92,6 +98,24 @@ mods.push(
     for (const n of [1040680541, 749435057, 460511222, 117878362, 51955112]) await m.copy("base\\sound\\soundbanks\\media\\706265378.wem", `base\\sound\\soundbanks\\media\\${n}.wem`);
   }),
 );
+// The team's start, by the Startup Editor's own code: a card, a video, a notice.
+const words = (id, text, y, size, more) => ({ id, name: id, kind: "text", text, size, font: "base\\gameplay\\gui\\fonts\\orbitron\\orbitron.inkfontfamily", style: "Medium", align: "Center", color: [1, 1, 1], opacity: 1, start: 0, end: 5, fadeIn: 0.5, fadeOut: 0.5, clips: [], place: { x: 512, y, w: 900, h: size * 1.4, turn: 0 }, ...more });
+const card = (background, layers) => ({ version: 1, name: "card", length: 5, loop: 0, shape: "16x9", shapes: ["16x9"], background, light: [1, 1, 1], layers });
+mods.push(
+  await mod("EDGE Startup Test Team", undefined, async (m) => {
+    const folder = `${Gui}splash_screen_loading\\`, own = "edge\\startup_team\\clip.bk2";
+    const head = fs.readFileSync(await m.copy("base\\movies\\misc\\main_menu_splash_screen-solid.bk2", own)).subarray(0, 44), info = bink.binkInfo(head);
+    console.log(`the team's video: ${info.width}x${info.height}, ${info.length.toFixed(1)} s, ${info.version}`);
+    const first = card([0.05, 0.1, 0.35], [words("a", "TEAM CARD ONE", 240, 80, { color: [1, 0.9, 0.2], clips: [{ id: "s", kind: "slide", start: 0, end: 2, from: [-0.5, 0], to: [0, 0], ease: "out" }] }), words("b", "A MOD BY THE EDGE TEST TEAM", 360, 36)]);
+    const notice = card([0.35, 0.05, 0.05], [words("a", "OUR OWN NOTICE", 240, 80), words("b", "IN PLACE OF THE GAME'S WARNING", 360, 36)]);
+    const pictures = { atlas: "", part: (f) => f }, skip = (part) => ({ kind: "game", part, skip: true });
+    const rows = [{ kind: "card", id: "team", name: "Team", card: first, pictures }, skip("logos"), { kind: "video", id: "clip", name: "Clip", video: own, length: Math.min(info.length, 8) }, skip("warning"), { kind: "card", id: "notice", name: "Notice", card: notice, pictures }, skip("trailer")];
+    const json = async (p) => (await bridge.toJson(p)).json;
+    const made = startup.startFiles(rows, { widget: await json(`${folder}splash_screen_loading.inkwidget`), anim: await json(`${folder}splash_screen_loading_animations.inkanim`) });
+    await m.write(`${folder}splash_screen_loading.inkwidget`, made.widget);
+    await m.write(`${folder}splash_screen_loading_animations.inkanim`, made.anim);
+  }),
+);
 mods.push(await mod("EDGE Startup Test Swap", undefined, (m) => m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, `${Movies}logo_splashscreen\\cp_bg_alpha_faded.bk2`)));
 mods.push(await mod("EDGE Startup Test Key", "startup-key"));
 
@@ -104,6 +128,11 @@ mods.push(
   await mod("EDGE Theme Test", "theme", async (m) => {
     await m.picture(`${Gui}pause_menu\\tex\\menu_bg_texture.xbm`, 3840, 2160, background);
     await m.picture(`${Gui}pause_menu\\tex\\menu_bg_texture_1080p.xbm`, 1920, 1080, background);
+    // The script gives the main font's Medium and Regular this pixel font (Kenney's, CC0, from three.js' examples), and
+    // its Semi-Bold, which headers use, is replaced at the game's own path by another font of the game.
+    const pixel = path.join(path.dirname(need.resolve("three")), "..", "examples/fonts/ttf/kenpixel.ttf");
+    await m.write("edge\\theme_test\\pixel.fnt", ink.fontFile(fs.readFileSync(pixel).toString("base64")));
+    await m.copy("base\\gameplay\\gui\\fonts\\orbitron\\orbitron-black.fnt", "base\\gameplay\\gui\\fonts\\raj\\raj-semibold.fnt");
   }),
 );
 

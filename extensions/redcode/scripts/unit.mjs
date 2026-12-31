@@ -4571,6 +4571,80 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.match(tweak, /Adverts\.Kabuki\.advertisements:\n  - !append Adverts\.mine\n/);
   });
 
+  const su = require("../dist/startup.js"), { binkInfo, forGame } = require("../dist/bink.js");
+  // The game's two files in small: a skip line and a video in one item, and its four animations.
+  const gameFiles = () => {
+    const video = (length) => [{ path: [1], steps: [{ what: "Video", start: 0, duration: length, mode: "EasyIn", curve: "Linear" }] }];
+    const anim = JSON.parse(ink.animLibrary([{ name: "logo_train", targets: video(12) }, { name: "game_intro", targets: video(56) }, { name: "logo_train_long", targets: video(15) }, { name: "after_skip_pressed", targets: [{ path: [0], steps: [] }] }, { name: "loc_message", targets: video(9) }]));
+    // The game's own trailer has a target that points at nothing.
+    anim.Data.RootChunk.sequences[1].Data.targets.push({ HandleRefId: "-1" });
+    const lib = JSON.parse(ink.widgetLibrary({ items: [], atlases: [] }));
+    const box = { x: 0, y: 0, w: 10, h: 10 };
+    ink.insertFront(lib, 0, { ...box, kind: "video", name: "VideoPlayer", video: "game.bk2", loop: false }, []);
+    ink.insertFront(lib, 0, { ...box, kind: "rectangle", name: "skip" }, []);
+    return { widget: JSON.stringify(lib), anim: JSON.stringify(anim) };
+  };
+  const seq = (json, name) => {
+    const s = JSON.parse(json).Data.RootChunk.sequences.find((x) => x.Data.name.$value === name).Data;
+    return s.definitions.map((d, i) => ({ path: s.targets[i].Data?.path, steps: d.Data.interpolators.map((x) => [x.Data.$type.replace(/^inkanim|Interpolator$/g, ""), x.Data.startDelay, x.Data.duration, x.Data.startValue]) }));
+  };
+  const games = (skip = {}) => su.StartParts.map((p) => ({ kind: "game", part: p.id, skip: skip[p.id] ?? true }));
+  const vid = (id, length) => ({ kind: "video", id, name: id, video: `m\\${id}.bk2`, length });
+
+  await check("startup: a list with only the game's parts empties the skipped ones and leaves the screen's file alone", () => {
+    const made = su.startFiles(games({ warning: false }), gameFiles());
+    assert.equal(made.widget, undefined);
+    for (const n of ["logo_train", "logo_train_long", "game_intro"]) assert.deepEqual(seq(made.anim, n), [], n);
+    assert.deepEqual(seq(made.anim, "loc_message"), [{ path: [1], steps: [["Video", 0, 9, 0]] }], "the warning plays as it did");
+    assert.equal(JSON.parse(made.anim).Data.RootChunk.sequences.length, 5);
+  });
+
+  await check("startup: a clip before the logos moves them later, one after them waits, and both show only then", () => {
+    const rows = [vid("a", 4), ...games({ logos: false }).slice(0, 1), vid("b", 3), ...games().slice(1)];
+    const made = su.startFiles(rows, gameFiles());
+    assert.deepEqual(seq(made.anim, "logo_train"), [
+      { path: [2], steps: [["Video", 4, 12, 0]] },
+      { path: [0, 0], steps: [["Transparency", 0, 4, 1], ["Transparency", 4, 15, 0], ["Video", 0, 4, 0]] },
+      { path: [0, 1], steps: [["Transparency", 0, 16, 0], ["Transparency", 16, 3, 1], ["Video", 16, 3, 0]] },
+    ]);
+    assert.deepEqual(seq(made.anim, "logo_train_long").map((t) => t.steps[0]), [["Video", 4, 15, 0], ["Transparency", 0, 4, 1], ["Transparency", 0, 19, 0]], "the long logos have the same clips at their own times");
+    assert.deepEqual(seq(made.anim, "after_skip_pressed")[0].path, [1], "the skip line has moved on by one");
+    const root = JSON.parse(made.widget).Data.RootChunk;
+    for (const top of [root.libraryItems[0].package.Data.File.RootChunk.rootWidget, root.libraryItems[0].packageData.Data.Chunks[0].rootWidget]) {
+      const kids = top.Data.children.Data.children;
+      assert.deepEqual(kids.map((c) => c.Data.name.$value), ["edge_start", "skip", "VideoPlayer"]);
+      assert.equal(kids[0].Data.parentWidget.HandleRefId, top.HandleId);
+      assert.deepEqual(kids[0].Data.children.Data.children.map((c) => [c.Data.name.$value, c.Data.opacity, c.Data.videoResource.DepotPath.$value]), [["a", 1, "m\\a.bk2"], ["b", 0, "m\\b.bk2"]]);
+    }
+    for (const json of [made.widget, made.anim]) {
+      const ids = json.match(/"HandleId":"(\d+)"/g);
+      assert.equal(new Set(ids).size, ids.length, "every handle has a number of its own");
+    }
+    assert.deepEqual(root.externalDependenciesForInternalItems.map((r) => r.DepotPath.$value), ["m\\a.bk2", "m\\b.bk2"]);
+  });
+
+  await check("startup: a card's moves play at its own time and in the screen's size, and clips keep to the part they stand behind", () => {
+    const card = adOf([box({ end: 5, clips: [{ id: "s", kind: "slide", start: 1, end: 3, to: [0.5, 0], ease: "linear" }] })], { length: 5 });
+    const rows = [...games().slice(0, 2), { kind: "card", id: "notice", name: "Notice", card, pictures }, { ...vid("off", 9), off: true }, ...games().slice(2)];
+    assert.deepEqual(su.startPlan(rows).map((p) => [p.part, p.before.length, p.after.map((r) => r.id)]), [["logos", 0, []], ["warning", 0, ["notice"]], ["trailer", 0, []]]);
+    const made = su.startFiles([vid("x", 2), ...rows], gameFiles()), moves = seq(made.anim, "loc_message");
+    assert.deepEqual(moves[0], { path: [0, 1], steps: [["Transparency", 0, 5, 1]] }, "the second box, seen from the start");
+    assert.deepEqual(moves[1].steps.filter((s) => s[0] === "Translation").map((s) => s.slice(1, 3)), [[0, 1], [1, 2], [3, 2]]);
+    const slide = JSON.parse(made.anim).Data.RootChunk.sequences.find((s) => s.Data.name.$value === "loc_message").Data.definitions[1].Data.interpolators.find((i) => i.Data.$type.includes("Translation") && i.Data.startDelay === 1).Data;
+    assert.equal(slide.endValue.X, 1920, "half of 3840");
+    // A list with a part missing or out of order is put right.
+    assert.deepEqual(su.startRows([{ kind: "game", part: "trailer", skip: false }, vid("a", 1)]).map((r) => r.id ?? `${r.part} ${r.skip}`), ["a", "logos true", "warning true", "trailer false"]);
+  });
+
+  await check("startup: a Bink video's length and size, and the letter the game wants", () => {
+    const h = Buffer.alloc(44);
+    h.write("KB2n", 0, "latin1");
+    [[8, 150], [20, 1920], [24, 1080], [28, 30], [32, 1], [40, 1]].forEach(([at, n]) => h.writeUInt32LE(n, at));
+    assert.deepEqual(binkInfo(h), { version: "KB2n", width: 1920, height: 1080, frames: 150, fps: 30, length: 5, sounds: 1 });
+    assert.equal(binkInfo(forGame(h)).version, "KB2j");
+    assert.equal(binkInfo(Buffer.from("\0\0\0\x18ftypmp42".padEnd(60, " "), "latin1")), undefined, "an MP4 is none");
+  });
+
   await check("theme: a font file goes into the game's wrapper byte for byte", () => {
     const font = Buffer.from([0, 1, 0, 0, 200, 255]);
     assert.deepEqual(Buffer.from(JSON.parse(ink.fontFile(font.toString("base64"))).Data.RootChunk.fontBuffer.Bytes, "base64"), font);

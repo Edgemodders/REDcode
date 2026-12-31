@@ -1,6 +1,7 @@
 // TH0 of docs/design/theme-editor.md: the game's list of colors changed by script as it loads, and changed again in
-// the running game with F9: violet and lime, then lime and orange, then violet and lime again. A test, not a mod: it
-// is taken out of the game after the run.
+// the running game with F9: violet and lime, then lime and orange with larger text, then violet and lime again. The main
+// font's Medium and Regular are a pixel font of our own path, given to the family as it loads. A test, not a mod: it is
+// taken out of the game after the run.
 
 module EdgeThemeTest
 
@@ -10,11 +11,29 @@ public class EdgeThemeTest extends ScriptableService {
   private cb func OnLoad() {
     let target: ref<CallbackSystemTarget> = ResourceTarget.Path(r"base\\gameplay\\gui\\common\\main_colors.inkstyle");
     GameInstance.GetCallbackSystem().RegisterCallback(n"Resource/PostLoad", this, n"OnColors").AddTarget(target);
+    let font: ref<CallbackSystemTarget> = ResourceTarget.Path(r"base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Resource/PostLoad", this, n"OnFont").AddTarget(font);
     GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKey");
   }
 
   private cb func OnColors(event: ref<ResourceEvent>) {
     this.Paint(event.GetResource() as inkStyleResource);
+  }
+
+  private cb func OnFont(event: ref<ResourceEvent>) {
+    let family: ref<inkFontFamilyResource> = event.GetResource() as inkFontFamilyResource;
+    if !IsDefined(family) {
+      return;
+    };
+    let styles: array<inkFontStyle> = family.fontStyles;
+    let i: Int32 = 0;
+    while i < ArraySize(styles) {
+      if Equals(styles[i].styleName, n"Medium") || Equals(styles[i].styleName, n"Regular") {
+        styles[i].font = ResourceRef.FromPath(r"edge\\theme_test\\pixel.fnt");
+      };
+      i += 1;
+    };
+    family.fontStyles = styles;
   }
 
   private cb func OnKey(event: ref<KeyInputEvent>) {
@@ -54,6 +73,10 @@ public class EdgeThemeTest extends ScriptableService {
             case n"MainColors.ActiveBlue":
             case n"MainColors.PanelBlue":
               list[k].value = ToVariant(second);
+              break;
+            case n"MainColors.ReadableMedium":
+            case n"MainColors.ReadableSmall":
+              list[k].value = ToVariant(this.m_turn == 0 ? 42 : 56);
           };
           k += 1;
         };
