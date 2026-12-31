@@ -7,109 +7,18 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { Atlases, chunk, GameFont, gameJson, pictureFile, Pictures, readFonts, str, type InkCall } from "./inkArt";
 import { InkHandles, inkDrawables, plain, type InkDrawable } from "./inkLayout";
-import { fontFile, partKey, type CellPiece, type PerkArt, type PerkData, type PerkPart, type PerkScreen, type PerkStyle, type PerkTree, type PerkTreePerk, type PerkTrees, type Rgba } from "./perkTypes";
+import { partKey, type CellPiece, type PerkArt, type PerkData, type PerkPart, type PerkScreen, type PerkStyle, type PerkTree, type PerkTreePerk, type PerkTrees, type Rgba } from "./perkTypes";
 
-export type PerkCall = <T = unknown>(method: string, params: Record<string, unknown>) => Promise<T>;
+export { pictureFile };
+export type PerkCall = InkCall;
 
 type Json = Record<string, unknown>;
-const str = (v: unknown): string => String(plain(v) ?? "");
-
 const ScreenFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks.inkwidget";
-const FontFile = "base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily";
 const StyleFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks_style.inkstyle";
 /** Raise it when the art worked out from the files changes shape. */
 const ArtVersion = 4;
-
-const pngSize = (file: string): { w: number; h: number } => {
-  const fd = fs.openSync(file, "r");
-  try {
-    const head = Buffer.alloc(24);
-    fs.readSync(fd, head, 0, 24, 0);
-    return { w: head.readUInt32BE(16), h: head.readUInt32BE(20) };
-  } finally {
-    fs.closeSync(fd);
-  }
-};
-
-async function gameJson(call: PerkCall, file: string): Promise<Json> {
-  const r = await call<string | { json: string }>("cr2w.toJson", { path: file });
-  return JSON.parse(typeof r === "string" ? r : r.json) as Json;
-}
-const chunk = (j: Json): Json => ((j.Data as Json).RootChunk as Json) ?? {};
-
-export const pictureFile = (dir: string, texture: string): string => path.join(dir, "textures", `${texture.replace(/[\\/]/g, "_")}.png`);
-
-/** Where a texture's picture is kept; it is made on the first ask. */
-export class PerkPictures {
-  constructor(
-    private readonly call: PerkCall,
-    private readonly dir: string,
-  ) {}
-
-  async file(texture: string): Promise<string> {
-    const file = pictureFile(this.dir, texture);
-    if (!fs.existsSync(file)) {
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      await this.call("texture.toPng", { path: texture, outFile: file });
-    }
-    return file;
-  }
-}
-
-/** The game's font, each weight as the font file it holds, in `dir`/fonts. */
-export async function readFonts(call: PerkCall, dir: string): Promise<string[]> {
-  const out: string[] = [];
-  fs.mkdirSync(path.join(dir, "fonts"), { recursive: true });
-  for (const s of (chunk(await gameJson(call, FontFile)).fontStyles as Json[] | undefined) ?? []) {
-    const weight = str(s.styleName);
-    const file = str((s.font as Json | undefined)?.DepotPath);
-    if (!/^[\w-]+$/.test(weight) || !file || /^\d+$/.test(file)) continue;
-    const bytes = Buffer.from(String((chunk(await gameJson(call, file)).fontBuffer as Json | undefined)?.Bytes ?? ""), "base64");
-    if (bytes.length < 100) continue;
-    fs.writeFileSync(path.join(dir, "fonts", fontFile(weight)), bytes);
-    out.push(weight);
-  }
-  return out;
-}
-
-/** Atlases, read once each: their parts join `parts`, their pictures `textures`. */
-class Atlases {
-  private readonly read = new Set<string>();
-
-  constructor(
-    private readonly call: PerkCall,
-    private readonly pictures: PerkPictures,
-    readonly parts: Record<string, PerkPart>,
-    readonly textures: string[],
-  ) {
-  }
-
-  async add(atlas: string): Promise<void> {
-    if (!atlas || /^\d+$/.test(atlas) || this.read.has(atlas)) return;
-    this.read.add(atlas);
-    const root = chunk(await gameJson(this.call, atlas));
-    const slots = (root.slots as { Elements?: Json[] } | Json[] | undefined) ?? [];
-    // The first slot is the 4K picture.
-    const slot = (Array.isArray(slots) ? slots : (slots.Elements ?? []))[0] as { texture?: Json; parts?: Json[]; slices?: Json[] } | undefined;
-    const texture = str(slot?.texture?.DepotPath);
-    if (!slot || !texture || /^\d+$/.test(texture)) return;
-    const size = pngSize(await this.pictures.file(texture));
-    const known = this.textures.indexOf(texture);
-    const at = known >= 0 ? known : this.textures.push(texture) - 1;
-    for (const p of slot.parts ?? []) {
-      const uv = p.clippingRectInUVCoords as { Left: number; Top: number; Right: number; Bottom: number };
-      const x = Math.round(uv.Left * size.w);
-      const y = Math.round(uv.Top * size.h);
-      this.parts[partKey(atlas, str(p.partName))] = { texture: at, x, y, w: Math.round(uv.Right * size.w) - x, h: Math.round(uv.Bottom * size.h) - y };
-    }
-    for (const s of slot.slices ?? []) {
-      const part = this.parts[partKey(atlas, str(s.partName))];
-      const r = s.nineSliceScaleRect as { Left: number; Top: number; Right: number; Bottom: number };
-      if (part) part.slice = { left: r.Left, top: r.Top, right: r.Right, bottom: r.Bottom };
-    }
-  }
-}
 
 /** The styles of a file and of the ones it imports, the values looked up. */
 async function readStyle(call: PerkCall, file: string): Promise<PerkStyle> {
@@ -275,7 +184,7 @@ export async function perkArt(call: PerkCall, dir: string, progress?: (text: str
   }
   progress?.("the perk screens");
   const root = chunk(await gameJson(call, ScreenFile));
-  const pictures = new PerkPictures(call, dir);
+  const pictures = new Pictures(call, dir);
   const atlases = new Atlases(call, pictures, {}, []);
   const item = (name: string): Item => {
     const found = ((root.libraryItems as Json[] | undefined) ?? []).find((i) => str(i.name) === name);
@@ -301,7 +210,7 @@ export async function perkArt(call: PerkCall, dir: string, progress?: (text: str
   progress?.("the colours");
   const style = await readStyle(call, StyleFile);
   progress?.("the font");
-  const fonts = await readFonts(call, dir);
+  const fonts = await readFonts(call, GameFont, dir);
   const art: PerkArt = { version: ArtVersion, attribute: readScreen(attribute, atlases), relic: readScreen(relic, atlases), style: {}, parts: {}, textures: atlases.textures, fonts };
   // Only what the screens use is kept.
   const use = (d: InkDrawable & { mask?: InkDrawable }) => {
@@ -388,7 +297,7 @@ export async function perkTrees(call: PerkCall, art: PerkArt, dir: string, langu
   };
 
   const icons: Record<string, string> = {};
-  const pictures = new PerkPictures(call, dir);
+  const pictures = new Pictures(call, dir);
   const read: Record<string, PerkPart> = {};
   const atlases = new Atlases(call, pictures, read, art.textures);
   const wanted = new Set([...perks.values()].map((p) => p.flats.perkIcon).filter((i): i is string => typeof i === "string"));

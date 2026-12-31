@@ -6,8 +6,8 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
-import { readFonts } from "./perkTrees";
-import { fontFile } from "./perkTypes";
+import { GameFont, readFonts } from "./inkArt";
+import { fontFile } from "./inkTypes";
 import type { ProjectInfo } from "./project";
 import { addVideo, applyStartup, backToGame, cleanRows, foreign, listKey, readSetup, startupFile, writeSetup } from "./startupProject";
 import type { FromPage, ToPage } from "./startupTypes";
@@ -58,7 +58,7 @@ export class StartupView extends EditorTab<FromPage, ToPage> {
       const { gameDir } = await bridge.info();
       if (!gameDir) return;
       const dir = path.join(this.host.cache, stampFolder(gameStamp(gameDir))), file = path.join(dir, "fonts", fontFile("Medium"));
-      if (!fs.existsSync(file)) await readFonts((method, params) => bridge.request(method, params), dir);
+      if (!fs.existsSync(file)) await readFonts((method, params) => bridge.request(method, params), GameFont, dir);
       if (fs.existsSync(file) && this.panel) this.post({ type: "font", url: this.panel.webview.asWebviewUri(vscode.Uri.file(file)).toString() });
     } catch (e) {
       this.log(`the game's font: ${e instanceof Error ? e.message : String(e)}`);

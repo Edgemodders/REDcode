@@ -15,6 +15,7 @@ extensions/redcode/media/mesh/
 extensions/redcode/media/perks/perks.js
 extensions/redcode/media/startup/startup.js
 extensions/redcode/media/theme/theme.js
+extensions/redcode/media/ads/ads.js
 
 # copied from the repository root by packages/redcode-mcp/esbuild.mjs for npm
 packages/redcode-mcp/LICENSE

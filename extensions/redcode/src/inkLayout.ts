@@ -30,7 +30,8 @@ export interface InkBindings {
 export const FontLine = { ascent: 0.93, height: 1.276 };
 
 export interface InkDrawable {
-  kind: "image" | "rect" | "text" | "mask";
+  /** With `InkOptions.full`, "group" and "end" stand around what is drawn together and then changed by effects or cut by a mask. */
+  kind: "image" | "rect" | "text" | "mask" | "gradient" | "circle" | "shape" | "border" | "video" | "group" | "end";
   /** The widget's handle in its file, so that a controller's reference finds it. */
   id: string;
   name: string;
@@ -51,12 +52,25 @@ export interface InkDrawable {
   bind?: InkBindings;
   /** Text: the point it is held by, as a share of its own size, and its alignment. */
   /** `row`: it stands in this row with others, each as wide as its letters, so only the page can part them. */
-  text?: { value: string; key?: string; size: number; weight?: string; ax: number; ay: number; row?: string };
+  text?: { value: string; key?: string; size: number; weight?: string; ax: number; ay: number; row?: string; family?: string; align?: string };
+  /** A gradient's two colors; the angle in degrees. */
+  gradient?: { from: InkColor; to: InkColor; angle: number; round?: true };
+  /** A shape's corners, in the widget's own box. */
+  points?: [number, number][];
+  thickness?: number;
+  /** A group's: the effects that are on, in order, and the mask that cuts it. A mask of the group's own box when `part` is not there. */
+  effects?: InkEffectOn[];
+  mask?: InkDrawable;
+  invert?: true;
   /** Hidden in the file, and kept because the caller asked for it: by itself only, or by a widget around it. */
   hidden?: "self" | "around";
   /** What the caller called the widget it is in, or itself (InkOptions.tag). */
   tag?: string;
 }
+
+export type InkColor = [number, number, number, number];
+/** An effect as its file has it, such as `{ $type: "inkLinearWipeEffect", angle: 90, transition: 0 }`. */
+export type InkEffectOn = Record<string, unknown>;
 
 type Json = Record<string, unknown>;
 
@@ -190,6 +204,11 @@ export interface InkOptions {
   /** Called for each widget before its pieces; true leaves its pieces out (the caller takes them itself). `at` is where
    *  the widget's own box lies, and how many pieces lie below it. */
   enter?(widget: Json, id: string, at: { m: Matrix; w: number; h: number; hidden: boolean; index: number }): boolean | void;
+  /** Everything an ad can hold: gradients, shapes, videos, and groups for masks and effects. Without it only pictures, boxes,
+   *  texts and masks are listed, and the caller sees to the masks. */
+  full?: true;
+  /** How large a text is, for `full`. */
+  textSize?(text: { value: string; family: string; weight: string; size: number }): { w: number; h: number };
   /** A name for a widget, which every piece in it gets as its `tag`. */
   tag?(id: string): string | undefined;
 }
@@ -210,6 +229,7 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
     if (!isFit(w) && k !== "Flex") return own;
     if (k === "Image") return options.partSize(str((w.textureAtlas as Json | undefined)?.DepotPath), str(w.texturePart)) ?? own;
     // A fitted text's size is its letters', which only the page knows: it is held by its point instead.
+    if (k === "Text" && options.textSize) return options.textSize({ value: str(w.text), family: depot(w.fontFamily), weight: str(w.fontStyle), size: Number(w.fontSize) || 0 });
     if (k === "Text") return { w: 0, h: (Number(w.fontSize) || 0) * FontLine.height };
     if (k === "VerticalPanel" || k === "HorizontalPanel" || k === "Flex") {
       let across = 0;
@@ -232,15 +252,18 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
   const place = (w: Json, box: Box, parent: Matrix, around: number, hidden: boolean, hold: [number, number], outer?: string) => {
     const id = handles.id(w);
     const tag = options.tag?.(id) ?? outer;
-    const t = w.renderTransform as { rotation: number; scale: InkPoint; translation: InkPoint } | undefined;
+    const t = w.renderTransform as { rotation: number; scale: InkPoint; shear?: InkPoint; translation: InkPoint } | undefined;
     let m: Matrix = times(parent, [1, 0, 0, 1, box.x + (t?.translation.X ?? 0), box.y + (t?.translation.Y ?? 0)]);
-    if (t && (t.rotation || t.scale.X !== 1 || t.scale.Y !== 1)) {
+    const shear = t?.shear;
+    if (t && (t.rotation || t.scale.X !== 1 || t.scale.Y !== 1 || shear?.X || shear?.Y)) {
       const pivot = (w.renderTransformPivot as InkPoint | undefined) ?? { X: 0.5, Y: 0.5 };
       const px = pivot.X * box.w;
       const py = pivot.Y * box.h;
       const a = (t.rotation * Math.PI) / 180;
       const [c, s] = [Math.cos(a), Math.sin(a)];
-      m = times(m, times([c * t.scale.X, s * t.scale.X, -s * t.scale.Y, c * t.scale.Y, px, py], [1, 0, 0, 1, -px, -py]));
+      let turned: Matrix = [c * t.scale.X, s * t.scale.X, -s * t.scale.Y, c * t.scale.Y, px, py];
+      if (shear?.X || shear?.Y) turned = times(times([c, s, -s, c, px, py], [1, shear.Y, shear.X, 1, 0, 0]), [t.scale.X, 0, 0, t.scale.Y, 0, 0]);
+      m = times(m, times(turned, [1, 0, 0, 1, -px, -py]));
     }
     const off = hidden || !shown(w);
     if (options.enter?.(w, id, { m, w: box.w, h: box.h, hidden: off, index: out.length })) return;
@@ -252,11 +275,18 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
     const opacity = Number(w.opacity ?? 1);
     const kept = options.keep?.has(id);
     const k = kind(w);
-    if (k === "Image" || k === "Rectangle" || k === "Text" || k === "Mask") {
+    // What is drawn together, to be changed as one picture: a widget's effects, and the mask that stands among its children.
+    const effects = options.full ? ((w.effects as unknown[] | undefined) ?? []).map((e) => handles.get(e)).filter((e): e is Json => !!e && !!e.isEnabled && e.$type !== "inkCensorshipEffect") : [];
+    const group = (mask?: InkDrawable): InkDrawable => ({ kind: "group", id, name: str(w.name), m, w: box.w, h: box.h, tint: [1, 1, 1, 1], opacity: 1, around: 1, effects, ...(mask ? { mask } : {}) });
+    const end: InkDrawable = { kind: "end", id, name: "", m, w: 0, h: 0, tint: [1, 1, 1, 1], opacity: 1, around: 1 };
+    if (Leaves.has(k) || (options.full && More.has(k))) {
       // What the file hides is left out, except what the game or the caller shows.
       if (!kept && (off || (opacity === 0 && !bind.opacity) || around === 0)) return;
-      const c = (w.tintColor as { Red: number; Green: number; Blue: number; Alpha: number } | undefined) ?? { Red: 1, Green: 1, Blue: 1, Alpha: 1 };
-      const d: InkDrawable = { kind: k === "Rectangle" ? "rect" : (k.toLowerCase() as "image" | "text" | "mask"), id, name: str(w.name), m, w: box.w, h: box.h, tint: [c.Red, c.Green, c.Blue, c.Alpha], opacity, around };
+      const d: InkDrawable = { kind: Leaves.get(k) ?? More.get(k)!, id, name: str(w.name), m, w: box.w, h: box.h, tint: colorOf(w.tintColor), opacity, around };
+      if (k === "Gradient") d.gradient = { from: colorOf(w.startColor), to: colorOf(w.endColor), angle: Number(w.angle) || 0, ...(str(w.gradientMode) === "Rectangular" ? { round: true } : {}) };
+      if (k === "QuadShape") d.points = ((w.vertexList as InkPoint[] | undefined) ?? []).map((p) => [p.X, p.Y]);
+      if (k === "Border") d.thickness = Number(w.thickness) || 1;
+      if (k === "Mask" && (w.invertMask === 1 || w.invertMask === true)) d.invert = true;
       if (Object.keys(bind).length) d.bind = bind;
       if (off) d.hidden = hidden ? "around" : "self";
       if (tag) d.tag = tag;
@@ -287,8 +317,10 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
         if (key.startsWith("LocKey#")) d.text.key = key;
         const weight = str(w.fontStyle);
         if (weight && weight !== "None") d.text.weight = weight;
+        if (options.full) Object.assign(d.text, { family: depot(w.fontFamily), align: str(w.textHorizontalAlignment) });
       }
-      out.push(d);
+      if (effects.length) out.push(group(), d, end);
+      else out.push(d);
       return;
     }
     const inside = around * opacity;
@@ -314,12 +346,24 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       });
     }
     if (str(w.childOrder) === "Backward") boxes.reverse();
+    // A mask cuts everything beside it; its own opacity says nothing (most of the game's have 0.01).
+    const cut = options.full ? boxes.find(([c]) => kind(c) === "Mask" && shown(c)) : undefined;
+    let mask: InkDrawable | undefined;
+    if (cut) {
+      const before = out.length;
+      place({ ...cut[0], opacity: 1 }, cut[1], m, 1, false, cut[2], tag);
+      mask = out.splice(before)[0];
+    }
+    const together = !!mask || effects.length > 0;
+    if (together) out.push(group(mask));
     for (const [c, b, h2] of boxes) {
+      if (options.full && kind(c) === "Mask") continue;
       const from = out.length;
       place(c, b, m, inside, off, h2, tag);
       const text = k === "HorizontalPanel" && out.length === from + 1 && kind(c) === "Text" && isFit(c) ? out[from].text : undefined;
       if (text) text.row = id;
     }
+    if (together) out.push(end);
   };
 
   const own = measure(root);
@@ -327,5 +371,24 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
   return out;
 }
 
+/** The widgets that are drawn, and the ones only `full` lists. */
+const Leaves = new Map<string, InkDrawable["kind"]>([
+  ["Image", "image"],
+  ["Rectangle", "rect"],
+  ["Text", "text"],
+  ["Mask", "mask"],
+]);
+const More = new Map<string, InkDrawable["kind"]>([
+  ["Gradient", "gradient"],
+  ["Circle", "circle"],
+  ["QuadShape", "shape"],
+  ["Border", "border"],
+  ["Video", "video"],
+]);
+const depot = (v: unknown): string => str((v as Json | undefined)?.DepotPath);
+const colorOf = (v: unknown): InkColor => {
+  const c = v as { Red: number; Green: number; Blue: number; Alpha: number } | undefined;
+  return c ? [c.Red, c.Green, c.Blue, c.Alpha] : [1, 1, 1, 1];
+};
 const Holds: Record<string, number> = { Left: 0, Top: 0, Center: 0.5, Fill: 0.5, Right: 1, Bottom: 1 };
 const holdOf = (l: Layout): [number, number] => [Holds[l.HAlign] ?? 0, Holds[l.VAlign] ?? 0];

@@ -1,0 +1,25 @@
+/* The Ad Editor's page. Its class names start with bb (billboard): a browser's ad blocker hides .adlist and the like. Loaded after media/cr2w/editor.css, which gives the colours, header, buttons and drawer. */
+body { overflow: hidden; }
+#ads { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 12px; }
+#bar { flex-wrap: wrap; row-gap: 4px; }
+.bbsay { padding: 24px; max-width: 60ch; }
+.bbbody { flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(200px, 1fr); gap: 12px; }
+.bbleft { min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.bbleft input { width: 100%; box-sizing: border-box; }
+.bblist { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding-right: 8px; }
+button.bbrow { flex: none; display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 8px; align-items: center; padding: 3px; text-align: left; content-visibility: auto; contain-intrinsic-size: auto 58px; }
+button.bbrow[hidden] { display: none; }
+button.bbrow.on, .bbshapes button.on { border-color: var(--accent); background: var(--vscode-list-activeSelectionBackground); }
+.bbrow canvas { display: block; width: 88px; height: 50px; background: #000; }
+.bbrow span { overflow: hidden; text-overflow: ellipsis; white-space: normal; line-height: 1.25; max-height: 2.5em; }
+.bbmain { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.bbshapes { display: flex; flex-wrap: wrap; gap: 4px; }
+.bbstage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; position: relative; }
+.bbstage canvas { display: block; background: #000; outline: 1px solid var(--line); }
+.bbstage p { position: absolute; margin: 0; padding: 8px 12px; max-width: 50ch; background: var(--vscode-editor-background); }
+.bbstage p[hidden] { display: none; }
+.bbplay { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+.bbplay input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.bbplay [hidden] { display: none; }
+.bbtime { font-variant-numeric: tabular-nums; min-width: 9ch; text-align: right; }
+.bbfacts { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; overflow-wrap: anywhere; white-space: normal; }

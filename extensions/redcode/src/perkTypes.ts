@@ -3,22 +3,13 @@
 
 import type { InkDrawable, Matrix } from "./inkLayout";
 export { FontLine } from "./inkLayout";
+import type { InkPart, Rgba } from "./inkTypes";
+export { fontFile, partKey } from "./inkTypes";
+export type { InkPart as PerkPart, Rgba } from "./inkTypes";
 import type { PerkLevelMark, PerkNode, WireLink } from "./perkState";
 
-export type Rgba = [number, number, number, number];
 /** A style's property, such as `PerkCellBase.iconColor`, in each of its states. */
 export type PerkStyle = Record<string, Record<string, Rgba | number | string>>;
-
-export interface PerkPart {
-  /** Which picture of `textures`, and where in it: pixels. */
-  texture: number;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** The nine-slice borders, when the atlas has them. */
-  slice?: { left: number; top: number; right: number; bottom: number };
-}
 
 export interface PerkPlace {
   slot: string;
@@ -52,7 +43,7 @@ export interface PerkArt {
   relic: PerkScreen;
   style: PerkStyle;
   /** By `partKey`. */
-  parts: Record<string, PerkPart>;
+  parts: Record<string, InkPart>;
   /** The pictures' game paths. */
   textures: string[];
   /** The weights of the game's font there are files of, beside the pictures: `fontFile`. */
@@ -77,11 +68,9 @@ export interface PerkTree {
   perks: PerkTreePerk[];
 }
 
-/** The page's name for a weight of the game's font, and its file. */
+/** The page's name for a weight of the game's font. */
 export const fontFamily = (weight: string): string => `REDcode Raj ${weight}`;
-export const fontFile = (weight: string): string => `${weight.toLowerCase()}.ttf`;
 
-export const partKey = (atlas: string, part: string): string => `${atlas}|${part}`;
 
 export interface PerkTrees {
   trees: PerkTree[];

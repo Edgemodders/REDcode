@@ -52,6 +52,7 @@ import { findEDGEdeck, runningEDGEdeck, type DeployResult } from "./edgedeck";
 import { findGames, isGameFolder, steamPath } from "./gameFinder";
 import { writeBlenderAnimScript, findBlender, writeBlenderScript } from "./blender";
 import { TweakClaims, TweakDb, TweakHover, TweakTree, type TweakNode } from "./tweakView";
+import { AdView } from "./adView";
 import { PerkTreesView } from "./perkTreesView";
 import { StartupView } from "./startupView";
 import { ThemeView } from "./themeView";
@@ -198,6 +199,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   const editorTab = (folder: string) => ({ extensionUri: context.extensionUri, bridge: () => bridge, project: () => project, projectChanged: projectChanged.event, cache: path.join(storage.fsPath, folder), log });
   const startupEditor = new StartupView(editorTab("startup"));
   const themeEditor = new ThemeView(editorTab("theme"));
+  const adEditor = new AdView(editorTab("ads"), (gamePath) => void openGameFileByPath(gamePath));
   explorer = new ProjectExplorer(() => project, context.workspaceState);
   textures = new TextureViewer(() => bridge, storage, log);
   const cr2w = new Cr2wEditorProvider(
@@ -266,8 +268,10 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     perkTrees.register(),
     startupEditor.register(),
     themeEditor.register(),
+    adEditor.register(),
     vscode.commands.registerCommand("redcode.openStartupEditor", () => startupEditor.show()),
     vscode.commands.registerCommand("redcode.openThemeEditor", () => themeEditor.show()),
+    vscode.commands.registerCommand("redcode.openAdEditor", () => adEditor.show()),
     vscode.commands.registerCommand("redcode.openPerkTrees", () => perkTrees.show()),
     vscode.commands.registerCommand("redcode.openTweakRecord", (arg?: string | TweakNode) => openTweakRecord(arg)),
     vscode.commands.registerCommand("redcode.openTweakRecordIn", (arg?: string | TweakNode) => openTweakRecordIn(arg)),

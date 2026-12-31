@@ -79,6 +79,8 @@ const inkLayout = { ...client, entryPoints: ["src/inkLayout.ts"], outfile: "dist
 // The editors' files and the ads' timing (docs/design/ad-editor.md), for scripts/unit.mjs.
 const inkWrite = { ...client, entryPoints: ["src/inkWrite.ts"], outfile: "dist/inkWrite.js" };
 const ads = { ...client, entryPoints: ["src/ads.ts"], outfile: "dist/ads.js" };
+const inkPlay = { ...client, entryPoints: ["src/inkPlay.ts"], outfile: "dist/inkPlay.js" };
+const adRead = { ...client, entryPoints: ["src/adRead.ts"], outfile: "dist/adRead.js" };
 const startup = { ...client, entryPoints: ["src/startup.ts"], outfile: "dist/startup.js" };
 const bink = { ...client, entryPoints: ["src/bink.ts"], outfile: "dist/bink.js" };
 const perkTrees = { ...client, entryPoints: ["src/perkTrees.ts"], outfile: "dist/perkTrees.js" };
@@ -134,6 +136,8 @@ const perkPage = { ...meshViewer, entryPoints: ["webview/perkTrees.ts"], outfile
 const startupPage = { ...meshViewer, entryPoints: ["webview/startup.ts"], outfile: "media/startup/startup.js" };
 // The Theme Editor's page (docs/design/theme-editor.md); its style is media/theme/theme.css.
 const themePage = { ...meshViewer, entryPoints: ["webview/theme.ts"], outfile: "media/theme/theme.js" };
+// The Ad Editor's page (docs/design/ad-editor.md); its style is media/ads/ads.css.
+const adPage = { ...meshViewer, entryPoints: ["webview/ads.ts"], outfile: "media/ads/ads.js" };
 // Paints the theme's pictures in a thread of its own; the other two are for scripts/unit.mjs.
 const themePaint = { ...client, entryPoints: ["src/themePaint.ts"], outfile: "dist/themePaint.js" };
 const themeProject = { ...client, entryPoints: ["src/themeProject.ts"], outfile: "dist/themeProject.js" };
@@ -147,7 +151,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, inkLayout, inkWrite, ads, startup, bink, bridgeRest, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage, startupPage, startupProject, oneOpening, themePage, themePaint, themeProject, backdrop];
+const builds = [extension, client, inkLayout, inkWrite, ads, inkPlay, adRead, adPage, startup, bink, bridgeRest, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage, startupPage, startupProject, oneOpening, themePage, themePaint, themeProject, backdrop];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

@@ -4461,6 +4461,108 @@ await check("packing several projects into one mod: the last wins, nothing is wr
 }
 
 {
+  const near = (a, b, why) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < 1e-6, `${why}: ${a} for ${b}`));
+  const play = require("../dist/inkPlay.js"), adsFile = require("../dist/ads.js"), { inkDrawables, InkHandles } = require("../dist/inkLayout.js");
+
+  await check("ads: every easing starts at 0 and ends at 1, and its mode turns it around", () => {
+    for (const curve of ["Linear", "Quadratic", "Qubic", "Quartic", "Quintic", "Sinusoidal", "Exponential", "Circular", "Back", "Elastic"])
+      for (const mode of ["EasyIn", "EasyOut", "EasyInOut", "EasyOutIn"]) near([play.inkEase(mode, curve, 0), play.inkEase(mode, curve, 1)], [0, 1], `${mode} ${curve}`);
+    near(["EasyIn", "EasyOut", "EasyInOut", "EasyOutIn"].map((m) => play.inkEase(m, "Quadratic", 0.25)), [0.0625, 0.4375, 0.125, 0.375], "a quarter of the way");
+  });
+
+  await check("ads: a wipe and a gradient run down at 0 degrees and to the right at 90, and a wipe is turned round from 180 on", () => {
+    near(play.inkDown(0), [0, 1], "down");
+    near(play.inkDown(90), [1, 0], "right");
+    near(play.inkDown(180), [0, -1], "up");
+    assert.deepEqual([0, 90, 179, 180, 270, 359, 360, -90].map(play.wipeTurned), [false, false, false, true, true, true, false, true]);
+    // All shown is always the picture whole, whatever the angle.
+    near([adsFile.wipeValue(1, 30), adsFile.wipeValue(0, 30), adsFile.wipeValue(1, 210), adsFile.wipeValue(0, 210)], [0, 1, 1, 0], "a wipe's value");
+  });
+
+  const w = (type, name, more = {}, kids) => ({
+    $type: `ink${type}Widget`, name, visible: 1, opacity: 1, size: { X: 100, Y: 50 },
+    layout: { anchor: "TopLeft", anchorPoint: { X: 0, Y: 0 }, margin: { left: 0, top: 0, right: 0, bottom: 0 }, HAlign: "Fill", VAlign: "Fill" },
+    tintColor: { Red: 1, Green: 1, Blue: 1, Alpha: 1 }, renderTransform: { translation: { X: 0, Y: 0 }, scale: { X: 1, Y: 1 }, shear: { X: 0, Y: 0 }, rotation: 0 }, renderTransformPivot: { X: 0, Y: 0 }, effects: [],
+    ...more, ...(kids ? { children: { children: kids } } : {}),
+  });
+
+  await check("ads: before its first step a value is what the step starts from, after the last what it ended at, and a hidden widget comes on time", () => {
+    const root = w("Canvas", "root", {}, [w("Rectangle", "a"), w("Rectangle", "b", { visible: 0 }), w("Rectangle", "c", { effects: [{ $type: "inkLinearWipeEffect", effectName: "W", angle: 0, transition: 0.7, isEnabled: 1 }] })]);
+    const timed = { mode: "EasyIn", curve: "Linear" };
+    const p = new play.InkPlay(root, {
+      name: "s",
+      targets: [
+        { path: [0], steps: [{ what: "Transparency", from: 1, to: 0, start: 4, duration: 2, ...timed }, { what: "Transparency", from: 0, to: 1, start: 1, duration: 2, ...timed }] },
+        { path: [1], steps: [], toggles: [3, 7] },
+        { path: [2], steps: [{ what: "Effect", effect: "LinearWipe", name: "W", param: "transition", from: 0, to: 1, start: 2, duration: 4, ...timed }] },
+      ],
+    });
+    const [a, b, c] = root.children.children, seen = (t) => (p.at(t), [a.opacity, Number(b.visible), c.effects[0].transition]);
+    assert.equal(p.length, 7);
+    near(seen(0), [0, 0, 0], "waits");
+    near(seen(2), [0.5, 0, 0], "half in");
+    near(seen(3.5), [1, 1, 0.375], "stays, and the second is there");
+    near(seen(5), [0.5, 1, 0.75], "half out");
+    near(seen(9), [0, 0, 1], "after the end");
+    near(seen(2), [0.5, 0, 0], "and back again");
+  });
+
+  await check("ads: a mask cuts what stands beside it, effects change their widget as one picture, and a slant is laid out", () => {
+    const root = w("Canvas", "root", {}, [
+      w("Rectangle", "wiped", { effects: [{ $type: "inkLinearWipeEffect", effectName: "W", isEnabled: 1 }, { $type: "inkBoxBlurEffect", isEnabled: 0 }, { $type: "inkCensorshipEffect", isEnabled: 1 }] }),
+      w("Canvas", "cut", {}, [w("Mask", "mask", { opacity: 0.01, texturePart: "m" }), w("Rectangle", "inside")]),
+      w("Rectangle", "slanted", { renderTransform: { translation: { X: 5, Y: 0 }, scale: { X: 2, Y: 1 }, shear: { X: 0.5, Y: 0 }, rotation: 0 } }),
+    ]);
+    const list = inkDrawables(new InkHandles(undefined), root, { full: true, partSize: () => undefined });
+    assert.deepEqual(list.map((d) => `${d.kind} ${d.name}`.trim()), ["group wiped", "rect wiped", "end", "group cut", "rect inside", "end", "rect slanted"]);
+    assert.deepEqual(list[0].effects.map((e) => e.$type), ["inkLinearWipeEffect"]);
+    assert.deepEqual([list[3].mask.name, list[3].mask.opacity, list[3].effects], ["mask", 1, []]);
+    near(list[6].m, [2, 0, 0.5, 1, 5, 0], "scaled first, then slanted");
+    // Only for the ads: the other editors get what they got before.
+    assert.deepEqual(inkDrawables(new InkHandles(undefined), root, { partSize: () => undefined }).map((d) => d.kind), ["rect", "mask", "rect", "rect"]);
+  });
+
+  await check("ads: the game's list and an ad's file are read once and kept", async () => {
+    const { adName, gameAds, readAdFile } = require("../dist/adRead.js");
+    assert.deepEqual(["Adverts.Us_Cracks", "VendingAd.budget_arms2"].map(adName), ["Us Cracks", "Budget Arms 2"]);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-ads-")), asks = [];
+    const tables = {
+      Advertisement: [{ path: "Adverts.b_ad", flats: { resource: "ads\\b.inkwidget", definitions: ["Adverts.b9", "Adverts.b16"] } }, { path: "Adverts.none", flats: { resource: "ads\\n.inkwidget", definitions: ["Adverts.gone"] } }, { path: "Adverts.A_ad", flats: { resource: "ads\\a.inkwidget", definitions: ["Adverts.b16"] } }],
+      AdvertisementFormatDef: [{ path: "Adverts.b9", flats: { format: "Format_9x16", libraryName: "tall" } }, { path: "Adverts.b16", flats: { format: "Format_16x9", libraryName: "wide" } }],
+      AdvertisementGroup: [{ path: "Adverts.g", flats: { advertisements: ["Adverts.b_ad", "Adverts.b_ad"] } }],
+    };
+    const color = (n) => ({ $type: "HDRColor", Red: n, Green: 0, Blue: 0, Alpha: 1 });
+    const top = { HandleId: "1", Data: { $type: "inkCanvasWidget", name: { $value: "Root" }, visible: 1, opacity: 1, state: { $value: "Default" }, userData: [{ HandleId: "2", Data: { $type: "inkUserData" } }], effects: [], logicController: { HandleId: "3", Data: { $type: "inkAnimatedAdvertController", animName: { $value: "go" } } }, children: { HandleId: "4", Data: { $type: "inkMultiChildren", children: [{ HandleId: "5", Data: { $type: "inkRectangleWidget", name: { $value: "bar" }, tintColor: color(1), effects: [{ HandleId: "6", Data: { $type: "inkGlitchEffect", effectName: { $value: "G" }, isEnabled: 1 } }] } }] } } } };
+    const files = {
+      "ads\\b.inkwidget": { animationLibraryResRef: { DepotPath: { $value: "ads\\b.inkanim" } }, libraryItems: [{ name: { $value: "wide" }, packageData: { Data: { Chunks: [{ rootWidget: top }] } } }] },
+      "ads\\b.inkanim": { sequences: [{ HandleId: "1", Data: { name: { $value: "go" }, targets: [{ HandleId: "2", Data: { path: [0] } }], definitions: [{ HandleId: "3", Data: { events: [{ HandleId: "4", Data: { $type: "inkanimAdvertPauseEvent", startTime: 2.5 } }], interpolators: [{ HandleId: "5", Data: { $type: "inkanimColorInterpolator", startDelay: 1, duration: 2, interpolationMode: "EasyIn", interpolationType: "Linear", startValue: color(0), endValue: color(1) } }, { HandleId: "6", Data: { $type: "inkanimEffectInterpolator", duration: 1, interpolationMode: "EasyIn", interpolationType: "Linear", effectType: "Glitch", effectName: { $value: "G" }, paramName: { $value: "intensity" }, startValue: 1, endValue: 0 } }] } }] } }] },
+    };
+    const call = async (method, p) => {
+      asks.push(method);
+      if (method === "tweakdb.records") return { items: tables[p.type].slice(p.offset), total: tables[p.type].length };
+      return { json: JSON.stringify({ Data: { RootChunk: files[p.path] } }) };
+    };
+    try {
+      const ads = await gameAds(call, dir);
+      assert.deepEqual(ads.map((a) => [a.id, a.lists, a.shapes.map((s) => s.item)]), [["Adverts.A_ad", 0, ["wide"]], ["Adverts.b_ad", 1, ["wide", "tall"]]]);
+      const file = await readAdFile(call, dir, "ads\\b.inkwidget"), n = asks.length;
+      const { root, plays } = file.items.wide;
+      assert.equal(plays, "go");
+      assert.deepEqual([root.name, root.userData, root.children.children[0].name, root.children.children[0].effects], ["Root", undefined, "bar", [{ effectName: "G", isEnabled: 1, $type: "inkGlitchEffect" }]]);
+      assert.equal(file.sequences[0].still, 2.5);
+      const [step, glitch] = file.sequences[0].targets[0].steps;
+      assert.deepEqual([step.what, step.from, step.to, step.start, step.duration], ["Color", [0, 0, 0, 1], [1, 0, 0, 1], 1, 2]);
+      assert.deepEqual([glitch.what, glitch.effect, glitch.name, glitch.param, glitch.start], ["Effect", "Glitch", "G", "intensity", 0]);
+      assert.deepEqual(await gameAds(call, dir), ads);
+      assert.deepEqual(await readAdFile(call, dir, "ads\\b.inkwidget"), JSON.parse(JSON.stringify(file)));
+      assert.equal(asks.length, n, "the second time asks REDbridge nothing");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+{
   const ads = require("../dist/ads.js"), ink = require("../dist/inkWrite.js");
   // The game's easings, written apart from the editor's.
   const curve = {
@@ -4523,7 +4625,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
         near(see("Transparency", [node.opacity]), [at.opacity], `${why} fade`, 0.01);
         near(see("Glitch", [0]), [at.glitch], `${why} glitch`);
         near(see("BoxBlur", [0]), [at.blur], `${why} blur`);
-        if (at.wipe) near(see("LinearWipe"), [at.wipe.amount], `${why} wipe`);
+        if (at.wipe) near(see("LinearWipe"), [1 - at.wipe.amount], `${why} wipe`);
         if (at.light) near(see("LightSweep"), [at.light.amount], `${why} light`);
       }
     }

@@ -124,6 +124,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9 to GA-14 **passed** (EDGEweb's script; GA-11 after a fix); GA-7 and GA-8 closed without a run (2026-12-29, covered by the rest) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
+| [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4970,6 +4971,27 @@ After: turn off and remove all six in EDGEdeck, turn **Fast Launch** back on, an
 |---|---|
 | 2026-12-31, built, by script | All six mods build. The scripts compile with the installed game's own compiler beside Codeware's. Read back through REDbridge: the game's own part of the start screen is unchanged in both of its copies, with our card, video and notice in front; the font's bytes are those of its file; both copies of the ad are alike. Nothing has run in the game |
 
+## Ad Editor: the game's ads (AD1)
+
+`docs/design/ad-editor.md`, AD1 as built. No game and no project needed. You need the game folder set and REDbridge running. Some of the game's ads show naked people: the steps name ads that do not.
+
+| Step | Do | Should see |
+|---|---|---|
+| AE-1 | Press F1 and run **REDcode: Open Ad Editor** | "Reading the game's ads" for up to half a minute the first time. Then a list on the left with small pictures filling in, "The game's ads 303" at the top, and one ad playing |
+| AE-2 | Type `combatcab animated` in **Filter** and click **Combatcab Animated** | "1 of 303, filtered" or a few more at the top. The ad plays. When its big letters are together they read COMBATCAB, with no letter cut wrong |
+| AE-3 | Click each shape above the picture, such as **9:16** and **3.3:1** | The same ad laid out for each, always whole inside the tab |
+| AE-4 | Press Space, then drag the slider under the picture | It stops; the picture follows the slider. Space plays on |
+| AE-5 | Type `gotchrome` in **Filter** and click **Gotchrome** | "Does not move" under it, texts in the ad's own wide letters, darker towards the top and the bottom with no hard edge |
+| AE-6 | Click **Open File** | `gotchrome.inkwidget` opens in REDcode, read-only |
+| AE-7 | Type `palladia` in **Filter** and click **Palladia Center Billboard** | A black picture and "A video, not played here: palladia_center.bk2" |
+| AE-8 | Clear **Filter**, click **All Foods 2 Animated**, then run **Developer: Reload Window** from F1 | The tab comes back with the same ad picked, and the list at once, with the small pictures it had |
+
+In the game, with AD0's tests or on any other day: AE-9, find the billboards of **Combatcab**, **Tiancha** and **All Foods 2** and take a picture of each beside the editor's. **Look:** are they the same? Write down each difference, first of all in colors, in the glitch and the light passing over, and whether the moving Tiancha ad has a box with hard edges around the face.
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: the easings, the steps, wipes, gradients, masks, effects, reading and keeping. The page in Chrome over the real REDbridge 0.25.0: 303 ads listed and every file read, no error. 118 moving ads compared with their still twins by numbers: most the same to the last pixel at some moment, those that differ and were looked at differ by design. Perk Trees' six screens the same to the last pixel as before. Not run in VS Code |
+
 ## Theme Editor, the background (TH1)
 
 `docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.
@@ -5034,4 +5056,5 @@ Before: a REDcode built from main in two VS Code windows, each with a REDcode pr
 |---|---|
 | 2026-12-31, by script | Unit checks: the client's rules, the request and its answers, the message. Against a real REDbridge 0.25.0: kept while a file was open in it, then ended (1.2 GB) and its process gone, and the next search woke it in 4.6 s. SB-1 to SB-3 in VS Code not run |
 | 2026-12-31, by EDGEweb's run | **SB-1 to SB-3 passed** in EDGEkit with REDbridge 0.25.0 (2abdfe4): "2 REDbridges stopped, 2.6 GB freed", awake again in 5.2 to 5.4 s, kept while a mesh was open and freed once its tab was closed. Seen once: a window that started with a `.streamingsector` tab from last time still said "game files open" after every tab was closed. The file could be opened twice at the start, or open after its tab had gone; fixed the same day, covered by a unit check, not run in an editor |
-| 2026-12-31, by EDGEweb's run on b8862c9 | SB-3 with a sector tab from last time: **failed when the tab is closed within about 4 s of the start** (4 of 4 stay "game files open"), freed when closed after 14 s (2 of 2). VS Code never lets go of a document whose tab closes while it opens. Fixed the same day: REDcode closes such a file itself 5 seconds after its tab is gone. Not run in an editor yet |
+| 2026-12-31, by EDGEweb's run on b8862c9 | SB-3 with a sector tab from last time: **failed when the tab is closed within about 4 s of the start** (4 of 4 stay "game files open"), freed when closed after 14 s (2 of 2). VS Code never lets go of a document whose tab closes while it opens. Fixed the same day: REDcode closes such a file itself 5 seconds after its tab is gone |
+| 2026-12-31, by EDGEweb's run on 88f1c33 | **SB-3 with a sector tab from last time passed**, its tab closed at once (freed 3 of 3, 1.4 GB). A project's mesh with Properties beside it still stands after 15 s and is named as in use |

@@ -2,6 +2,7 @@
 // for the others. This is the model and its timing: what a layer looks like at a moment, for the editor's page, and
 // the plain steps the game plays, for the game's files. No VS Code imports and no Node ones.
 
+import { inkEase, wipeTurned } from "./inkPlay";
 import type { InkCurve, InkEffect, InkItem, InkMode, InkNode, InkSequence, InkStep, Rgb, Vec2 } from "./inkWrite";
 
 /** The screen shapes of billboards: the game's name for each, and the size it draws an ad at. */
@@ -61,6 +62,7 @@ export type AdLook =
   | { kind: "picture"; file: string }
   | { kind: "text"; text: string; font: string; style: string; size: number; align: "Left" | "Center" | "Right"; tracking?: number }
   | { kind: "box" }
+  /** `angle`: where it runs to, 0 down, 90 to the right. */
   | { kind: "gradient"; to: Rgb; angle: number };
 
 export type AdLayer = AdLook & {
@@ -107,24 +109,12 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** How far a move is at `t` of its time, by the same curves the game has. */
 export function eased(ease: AdEase, t: number): number {
-  t = clamp(t, 0, 1);
-  switch (ease) {
-    case "smooth":
-      return (1 - Math.cos(Math.PI * t)) / 2;
-    case "linear":
-      return t;
-    case "in":
-      return t * t;
-    case "out":
-      return 1 - (1 - t) * (1 - t);
-    case "overshoot": {
-      const s = 1.70158, u = t - 1;
-      return u * u * ((s + 1) * u + s) + 1;
-    }
-    case "hold":
-      return t < 1 ? 0 : 1;
-  }
+  if (ease === "hold") return t < 1 ? 0 : 1;
+  return inkEase(Eases[ease].mode, Eases[ease].curve, t);
 }
+
+/** The game's value for a wipe that shows this much of its layer, 0 to 1 (see `wipeTurned`). */
+export const wipeValue = (shown: number, angle: number): number => (wipeTurned(angle) ? shown : 1 - shown);
 
 /**
  * Where a layer sits in a shape. One placed there by hand stays; the others follow the ad's own shape: a layer that
@@ -358,13 +348,14 @@ export function adShape(ad: Ad, id: string, shape: AdShapeId, pictures: AdPictur
     const shown = fade ? times(there, fade) : there;
     if (fade || shown.length > 1) list.push(...steps(shown, (from, to, at): InkStep => ({ what: "Transparency", from: from[0]! * l.opacity, to: to[0]! * l.opacity, ...at })));
     const effects: InkEffect[] = [];
-    const effect = (kind: "wipe" | "glitch" | "light" | "blur", type: InkEffect["type"], param: string, made: InkEffect) => {
+    const effect = (kind: "wipe" | "glitch" | "light" | "blur", type: InkEffect["type"], param: string, made: InkEffect, game = (v: number) => v) => {
       const s = of(kind);
       if (!s) return;
       effects.push(made);
-      list.push(...steps(s, (from, to, at): InkStep => ({ what: "Effect", effect: type, name: made.name, param, from: from[0]!, to: to[0]!, ...at })));
+      list.push(...steps(s, (from, to, at): InkStep => ({ what: "Effect", effect: type, name: made.name, param, from: game(from[0]!), to: game(to[0]!), ...at })));
     };
-    effect("wipe", "LinearWipe", "transition", { type: "LinearWipe", name: effectName("LinearWipe"), angle: first.wipe?.angle ?? 0, transition: first.wipe?.amount ?? 1 });
+    const wipe = first.wipe ?? { angle: 0, amount: 1 };
+    effect("wipe", "LinearWipe", "transition", { type: "LinearWipe", name: effectName("LinearWipe"), angle: wipe.angle, transition: wipeValue(wipe.amount, wipe.angle) }, (v) => wipeValue(v, wipe.angle));
     effect("glitch", "Glitch", "intensity", { type: "Glitch", name: effectName("Glitch"), intensity: first.glitch, size: [p.w, p.h] });
     effect("light", "LightSweep", "positionX", { type: "LightSweep", name: effectName("LightSweep"), angle: first.light?.angle ?? 0, width: 0.3, intensity: 2, position: [first.light?.amount ?? 0, 0.5] });
     effect("blur", "BoxBlur", "intensity", { type: "BoxBlur", name: effectName("BoxBlur"), intensity: first.blur, dimension: "Horizontal" });

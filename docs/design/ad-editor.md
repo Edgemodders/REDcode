@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. Nothing is built yet. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, is built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -80,6 +80,27 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | AD4 | The effects, then video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | |
 | AD5 | **On This Screen** from the sector view, and vending machines | |
 
+## AD1 as built
+
+Built on 2026-12-31. **REDcode: Open Ad Editor** opens a tab with the game's own ads, to look at. Making and changing ads comes with AD2 and AD3.
+
+| Part | How it is |
+|---|---|
+| The list | The 303 ads of the game's database that have a drawing, each with a small picture and a Filter. The first time takes about 20 seconds; the list, the ads looked at and the small pictures are kept until the game is updated |
+| The picture | Any shape the ad has, playing, with **Pause**, a slider for the time marker, the ad's file and in how many of the game's lists it is |
+| Drawing | Pictures, texts in the ad's own font, boxes, gradients, circles, shapes, lines and masks, mixed in linear light as Perk Trees does. One painter (`webview/inkDraw.ts`) for both; Perk Trees' six screens came out the same to the last pixel |
+| Moving | `src/inkPlay.ts` plays the game's animation files: slide, fade, grow, turn, slant, size, color, and the effects' values |
+| Effects | Wipe and color correction as worked out below. Glitch, light and blur are our own drawing of what they are named after |
+| Video | 8 ads show a video. The page says which one and does not play it |
+
+What the game's files say, found on the way:
+
+- Before a value's first step the game must show what that step starts from, not what the file says, or most of its ads would flash at the start. The step's own delay counts from the start of the animation.
+- A wipe at 0 degrees goes down, at 90 to the right, and its value runs from edge to edge of the layer at every angle. Up to 180 degrees it hides what lies behind its line, from 180 on what lies ahead. The cut letters of the Combat Cab ad fit together only so.
+- A gradient at 0 degrees runs down from its first color, at 90 to the right.
+- A mask cuts everything beside it in the same canvas. Its own opacity (often 0.01) says nothing.
+- Many ads are in the game twice, still and moving, under two names. The moving ones pass through the still one's picture, to the last pixel for most, which is how the drawing was checked.
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -91,6 +112,9 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 ## Not checked
 
 - Anything in the game.
+- How the game draws the glitch, the light and the blur; ours are our own.
+- The color fill (North Oak and a few more): its values are read, what it does to a picture is not known, and it is not drawn.
+- The moving Tiancha ad shows its face in a box with hard edges in REDcode, since its file makes that background about half as large. To be compared with the game.
 - How the game picks an ad from a group, and so how often a new one is seen.
 - Whether anything can be done about the baked pictures seen from afar.
 - Each drawing is stored twice in its file. Which one the game reads is not known, so REDcode writes both.
