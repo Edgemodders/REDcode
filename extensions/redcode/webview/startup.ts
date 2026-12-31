@@ -1,24 +1,30 @@
-// The Startup Editor's page (docs/design/startup-editor.md, SU1): the list of what plays before the main menu, a picture of
-// the picked row, and its settings. The host (src/startupView.ts) keeps the list in the project.
+// The Startup Editor's page (docs/design/startup-editor.md): the list of what plays before the main menu, and beside it the
+// picked row. A card of the modder's own is made with the Ad Editor's picture, layers and timeline (webview/adEdit.ts). The
+// host (src/startupView.ts) keeps the list in the project.
 
-import { layerAt, shapeSize, type Ad, type AdLayer } from "../src/ads";
+import type { Ad, AdLayer } from "../src/ads";
 import { StartParts, startRows, type StartRow } from "../src/startup";
 import type { FromPage, StartupRow, ToPage } from "../src/startupTypes";
+import { AdEditor } from "./adEdit";
+import { OwnCanvas, OwnThings } from "./adOwn";
+import { button } from "./bbKit";
 import { el, sideSplitter } from "./viewerKit";
 
 interface PageState {
   picked?: string;
   side?: number;
+  cardSide?: number;
+  timeline?: number;
 }
 declare function acquireVsCodeApi(): { postMessage(m: FromPage): void; getState(): PageState | undefined; setState(s: PageState): void };
 const vscode = acquireVsCodeApi();
 const state: PageState = vscode.getState() ?? {};
-const keep = () => vscode.setState(state);
+const remember = (s: PageState) => vscode.setState(Object.assign(state, s));
 
 /** Seconds, as the game has them. The logos take 12 or 15, by the graphics card and the shop. */
 const GameTimes = { logos: 12, warning: 9, trailer: 57 } as const;
+const Card = "16x9";
 const MainFont = "base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily";
-const FontName = "REDcode game font";
 
 const root = document.getElementById("startup")!;
 const bar = document.getElementById("bar")!;
@@ -29,69 +35,41 @@ const secs = (n: number): string => `${Math.round(n * 10) / 10} s`;
 const infoOf = (r: StartupRow) => (r.kind === "game" ? StartParts.find((p) => p.id === r.part)! : undefined);
 const labelOf = (r: StartupRow): string => infoOf(r)?.label ?? (r as { name: string }).name;
 
-const button = (label: string, title: string, click: () => void, cls = ""): HTMLButtonElement => {
-  const b = el("button", cls, label) as HTMLButtonElement;
-  b.type = "button";
-  b.title = title;
-  b.addEventListener("click", click);
-  return b;
-};
-
 // --- a notice of the modder's own ---------------------------------------------------------------------------------
 
-const text = (id: string, words: string, y: number, size: number, h: number): AdLayer => ({ id, name: id, kind: "text", text: words, font: MainFont, style: "Medium", size, align: "Center", color: [1, 1, 1], opacity: 1, place: { x: 512, y, w: 920, h, turn: 0 }, start: 0, end: 5, fadeIn: 0.5, fadeOut: 0.5, clips: [] });
-const newCard = (heading: string, lines: string): Ad => ({ version: 1, name: heading, length: 5, loop: 0, shape: "16x9", shapes: ["16x9"], background: [0, 0, 0], light: [1, 1, 1], layers: [text("heading", heading, 200, 64, 90), text("text", lines, 330, 30, 160)] });
-const wordsOf = (l: AdLayer | undefined): string => (l?.kind === "text" ? l.text : "");
-const hex = (c: readonly (number | undefined)[]): string => `#${c.slice(0, 3).map((n) => Math.round(Math.max(0, Math.min(1, n ?? 0)) * 255).toString(16).padStart(2, "0")).join("")}`;
-const rgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
-
-/** A card at a moment, as the game will show it. */
-function paint(canvas: HTMLCanvasElement, card: Ad, t: number): void {
-  const [w, h] = shapeSize("16x9"), k = canvas.width / w, g = canvas.getContext("2d")!;
-  g.setTransform(k, 0, 0, k, 0, 0);
-  g.globalAlpha = 1;
-  g.fillStyle = hex(card.background);
-  g.fillRect(0, 0, w, h);
-  for (const l of [...card.layers].reverse()) {
-    if (l.hidden) continue;
-    const s = layerAt(card, l, "16x9", t), p = l.place;
-    if (s.opacity <= 0) continue;
-    g.save();
-    g.globalAlpha = Math.min(1, s.opacity);
-    g.translate(p.x + s.dx, p.y + s.dy);
-    g.rotate(((p.turn + s.turn) * Math.PI) / 180);
-    g.scale(s.scale[0], s.scale[1]);
-    g.fillStyle = hex(s.color);
-    if (l.kind === "text") {
-      const lines = l.text.split("\n"), step = l.size * 1.2;
-      g.font = `${l.size}px "${FontName}", Bahnschrift, "Segoe UI", sans-serif`;
-      g.textBaseline = "middle";
-      g.textAlign = l.align === "Left" ? "left" : l.align === "Right" ? "right" : "center";
-      const x = l.align === "Left" ? -p.w / 2 : l.align === "Right" ? p.w / 2 : 0;
-      lines.forEach((line, i) => g.fillText(line, x, (i - (lines.length - 1) / 2) * step));
-    } else if (l.kind === "box") g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-    g.restore();
-  }
-}
+const text = (id: string, words: string, y: number, size: number, h: number): AdLayer => ({ id, name: "", kind: "text", text: words, font: MainFont, style: "Medium", size, align: "Center", color: [1, 1, 1], opacity: 1, place: { x: 512, y, w: 920, h, turn: 0 }, start: 0, end: 5, fadeIn: 0.5, fadeOut: 0.5, clips: [] });
+const newCard = (name: string, layers: AdLayer[]): Ad => ({ version: 1, name, length: 5, loop: 0, shape: Card, shapes: [Card], background: [0, 0, 0], light: [1, 1, 1], layers });
+const notice = (): AdLayer[] => [text("heading", "YOUR HEADING", 215, 64, 82), text("text", "A few lines of your own", 320, 30, 38)];
 
 // --- the page -----------------------------------------------------------------------------------------------------
 
+interface Step {
+  rows: string;
+  picked?: string;
+}
+
 class Page {
   private rows: StartupRow[];
-  private undo: string[] = [];
-  private redo: string[] = [];
+  /** The list before each change, and what was picked then. */
+  private undo: Step[] = [];
+  private redo: Step[] = [];
   private lastKind = "";
   private busy = false;
   private dragged: string | undefined;
   private readonly list = el("div", "startlist");
   private readonly total = el("p", "dim starttotal");
   private readonly stage = el("div", "startstage");
-  private readonly canvas = el("canvas");
+  private readonly things = new OwnThings((m) => vscode.postMessage(m), () => this.fresh());
+  private readonly picture = new OwnCanvas(this.things);
+  private readonly view = el("div", "meshbody startview");
+  private readonly editor: AdEditor;
+  /** The list waits a moment before it goes to the host: a drag changes it many times. */
+  private waiting = 0;
   private readonly said = el("div", "startsaid");
   private readonly strip = el("div", "startstrip");
   private readonly side = el("div", "meshside startside");
   private readonly status = el("span", "dim");
-  private readonly playButton = button("Play", "Play the whole start from the top (Space). A video of yours shows as its name: this page cannot play Bink", () => this.play());
+  private readonly playButton = button("Play", "Play the whole start from the top. A video of yours shows as its name: this page cannot play Bink", () => this.play());
   private readonly applyButton = button("Apply", "Write the start into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
   private readonly backButton = button("Back to the Game's", "Take the changed start out of the project. The list stays", () => this.host({ type: "back" }));
   private playing: { from: number; frame: number } | undefined;
@@ -104,38 +82,51 @@ class Page {
     private made: boolean,
   ) {
     this.rows = rows;
-    const main = el("div", "startmain");
-    this.canvas.width = 1280;
-    this.canvas.height = 720;
-    const screen = el("div", "startscreen");
-    screen.append(this.canvas, this.said);
+    // Before the editor's own: the keys of the list are the list's.
+    document.addEventListener("keydown", (e) => this.key(e));
+    this.editor = new AdEditor({
+      post: (m) => {
+        if (m.type === "choosePicture") this.host(m);
+      },
+      things: this.things,
+      gameAd: (id) => id,
+      changed: (my) => this.carded(my.id, my.ad),
+      side: state.cardSide,
+      onSide: (cardSide) => remember({ cardSide }),
+      timeline: state.timeline,
+      onTimeline: (timeline) => remember({ timeline }),
+      card: { step: () => this.keepStep(), undo: (back) => (back ? this.step(this.undo, this.redo) : this.step(this.redo, this.undo)), more: () => this.tools(this.picked) },
+    });
+    const main = el("div", "startmain"), screen = el("div", "startscreen");
+    screen.append(this.picture.canvas, this.said);
     this.stage.append(screen);
     main.append(this.stage, this.strip);
-    const body = el("div", "meshbody startbody");
+    const body = el("div", "startbody");
     const left = el("div", "startleft");
     const adds = el("div", "startadds");
     adds.append(
       button("Add Video...", "Add a Bink video (.bk2) of your own. RAD Video Tools make one from any video", () => this.host({ type: "addVideo" })),
-      button("Add Notice", "Add a card with a heading and a few lines: your team's name, credits, a warning", () => this.addNotice()),
+      button("Add Card", "Add an empty card: pictures, texts and colors that move, made as in the Ad Editor", () => this.addCard("Card", [])),
+      button("Add Notice", "Add a card with a heading and a few lines to start from: your team's name, credits, a warning", () => this.addCard("Notice", notice())),
     );
     left.append(el("h2", "", "Plays before the main menu"), this.list, adds, this.total);
-    body.append(left, main, this.side);
+    this.view.append(main, this.side);
+    body.append(left, this.view, this.editor.body);
     root.replaceChildren(body);
-    sideSplitter(body, this.side, {
+    sideSplitter(this.view, this.side, {
       view: "startup",
       name: "Settings",
       width: state.side,
-      onWidth: (w) => {
-        state.side = w;
-        keep();
-      },
+      onWidth: (side) => remember({ side }),
     });
     bar.replaceChildren(el("span", "name", "Startup Editor"), el("span", "meta", this.project), el("span", "spacer"), this.status, this.playButton, this.backButton, this.applyButton);
-    document.addEventListener("keydown", (e) => this.key(e));
+    // What the cards need is asked for now, so that Play finds it.
+    for (const r of rows) if (r.kind === "card") for (const l of r.card.layers) l.kind === "text" ? this.things.font(l.font, l.style) : l.kind === "picture" && this.things.picture(l.file);
     this.draw();
   }
 
   private host(m: FromPage): void {
+    this.send();
     vscode.postMessage(m);
   }
 
@@ -156,8 +147,14 @@ class Page {
     this.pick(keyOf(row));
   }
 
-  redraw(): void {
-    this.drawStage();
+  /** Pictures and fonts for the cards. */
+  take(m: Extract<ToPage, { type: "ownPicture" | "noPicture" | "fonts" | "chosen" }>): void {
+    if (m.type === "chosen") return void (this.card && this.editor.chosen(m.file, m.name, m.w, m.h));
+    void this.things.take(m).catch((e: unknown) => vscode.postMessage({ type: "log", text: String(e) }));
+  }
+  private fresh(): void {
+    this.editor.fresh();
+    if (!this.playing) this.drawStage();
   }
 
   private get picked(): StartupRow {
@@ -166,33 +163,63 @@ class Page {
 
   private pick(key: string): void {
     this.stop();
-    state.picked = key;
-    keep();
+    remember({ picked: key });
     this.draw();
   }
+  /** The picked card, while it can be worked on. */
+  private get card(): Extract<StartupRow, { kind: "card" }> | undefined {
+    const r = this.picked;
+    return r.kind === "card" && !this.playing ? r : undefined;
+  }
+  /** The editor changed the card it shows. */
+  private carded(id: string, ad: Ad): void {
+    this.rows = this.rows.map((r) => (r.kind === "card" && r.id === id ? { ...r, name: ad.name.slice(0, 80), card: ad } : r));
+    this.save();
+    this.drawList();
+  }
 
-  /** One change, kept by the host at once. Typing in one box is one step of Undo. */
+  private keepStep(rows = JSON.stringify(this.rows), picked = keyOf(this.picked)): void {
+    this.undo.push({ rows, picked });
+    if (this.undo.length > 300) this.undo.shift();
+    this.redo = [];
+    this.lastKind = "";
+  }
+  /** One change. Typing in one box is one step of Undo. */
   private change(kind: string, make: () => void): void {
-    const before = JSON.stringify(this.rows);
+    const before = JSON.stringify(this.rows), picked = keyOf(this.picked), goesOn = kind.startsWith("type:") && kind === this.lastKind;
     make();
     this.rows = startRows(this.rows as StartRow[]) as StartupRow[];
     if (JSON.stringify(this.rows) === before) return;
-    if (!kind.startsWith("type:") || kind !== this.lastKind) this.undo.push(before);
+    if (!goesOn) this.keepStep(before, picked);
     this.lastKind = kind;
-    this.redo = [];
+    this.editor.fence();
     this.save();
   }
   private save(): void {
     this.applied = false;
-    this.host({ type: "rows", rows: this.rows });
+    clearTimeout(this.waiting);
+    this.waiting = window.setTimeout(() => this.send(), 250);
     this.drawBar();
   }
-  private step(from: string[], to: string[]): void {
-    const rows = from.pop();
-    if (!rows) return;
-    to.push(JSON.stringify(this.rows));
-    this.rows = JSON.parse(rows) as StartupRow[];
+  /** What was changed a moment ago goes to the host. */
+  private send(): void {
+    if (!this.waiting) return;
+    clearTimeout(this.waiting);
+    this.waiting = 0;
+    vscode.postMessage({ type: "rows", rows: this.rows });
+  }
+  /** Undo and Redo show the row that they change. */
+  private step(from: Step[], to: Step[]): void {
+    const s = from.pop();
+    if (!s) return;
+    this.stop();
+    const was = new Map(this.rows.map((r) => [keyOf(r), JSON.stringify(r)]));
+    to.push({ rows: JSON.stringify(this.rows), picked: keyOf(this.picked) });
+    this.rows = JSON.parse(s.rows) as StartupRow[];
     this.lastKind = "";
+    const other = this.rows.filter((r) => was.get(keyOf(r)) !== JSON.stringify(r));
+    remember({ picked: other.length === 1 ? keyOf(other[0]!) : s.picked });
+    if (this.card) this.editor.renew(this.card.card);
     this.save();
     this.draw();
   }
@@ -203,14 +230,14 @@ class Page {
     this.rows.splice(at + 1, 0, row);
   }
 
-  private addNotice(): void {
-    const taken = new Set(this.rows.map(keyOf));
+  private addCard(what: string, layers: AdLayer[]): void {
+    const taken = new Set(this.rows.map(keyOf)), base = what.toLowerCase();
     let n = 1;
-    while (taken.has(n === 1 ? "notice" : `notice_${n}`)) n++;
-    const id = n === 1 ? "notice" : `notice_${n}`;
-    const row: StartupRow = { kind: "card", id, name: n === 1 ? "Notice" : `Notice ${n}`, card: newCard("YOUR HEADING", "A few lines of your own") };
-    this.added(row);
-    this.side.querySelector<HTMLInputElement>("input[type=text]")?.focus();
+    while (taken.has(n === 1 ? base : `${base}_${n}`)) n++;
+    const name = n === 1 ? what : `${what} ${n}`;
+    this.added({ kind: "card", id: n === 1 ? base : `${base}_${n}`, name, card: newCard(name, layers) });
+    // A notice begins with its heading.
+    if (layers.length) this.editor.work(layers[0]!.id);
   }
 
   private move(key: string, before: string | undefined): void {
@@ -223,6 +250,7 @@ class Page {
       this.rows.splice(at < 0 ? this.rows.length : at, 0, row);
     });
     this.draw();
+    if (this.card) this.editor.moved();
   }
   /** One place up or down. */
   private nudge(key: string, by: 1 | -1): void {
@@ -245,15 +273,28 @@ class Page {
   }
 
   private remove(r: StartupRow): void {
+    const at = this.rows.findIndex((x) => keyOf(x) === keyOf(r));
     this.change("remove", () => (this.rows = this.rows.filter((x) => keyOf(x) !== keyOf(r))));
-    this.pick(keyOf(this.rows[0]!));
+    this.pick(keyOf(this.rows[Math.min(at, this.rows.length - 1)]!));
   }
 
+  /** Another project's list takes its place: nothing of this one may reach it. */
+  close(): void {
+    clearTimeout(this.waiting);
+    this.waiting = 0;
+    this.stop();
+    this.closed = true;
+  }
+  private closed = false;
+
   private key(e: KeyboardEvent): void {
+    if (this.closed) return;
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     // A slider or a tick keeps its own keys, but has nothing to undo.
     if (typing && !(mod && e.target instanceof HTMLInputElement && /^(range|checkbox|color)$/.test(e.target.type))) return;
+    // A card in sight has the keys, but for those of the list.
+    if (this.card && !(e.target as HTMLElement).closest(".startleft")) return;
     const own = this.picked.kind !== "game";
     if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
@@ -272,8 +313,13 @@ class Page {
   // ---- drawing ----
 
   private draw(): void {
+    const { card } = this;
+    this.view.hidden = !!card;
+    this.editor.body.hidden = !card;
+    if (card && this.editor.id !== card.id) this.editor.show({ id: card.id, ad: card.card, where: { groups: [], instead: [] }, applied: false, made: false });
     this.drawList();
     this.drawBar();
+    if (card) return;
     this.drawSide();
     this.drawStage();
   }
@@ -285,10 +331,14 @@ class Page {
   }
 
   private drawList(): void {
+    // The rows are drawn new: the keys stay with Plays of the same row, or go to the picked one.
+    const had = this.list.contains(document.activeElement) ? document.activeElement! : undefined;
+    const row = had && (had.classList.contains("startplay") ? this.rows.findIndex((r) => keyOf(r) === (had.parentElement as HTMLElement).dataset["key"]) : this.rows.indexOf(this.picked));
     this.list.replaceChildren(
       ...this.rows.map((r) => {
         const key = keyOf(r), on = plays(r);
         const line = el("div", `startrow${key === keyOf(this.picked) ? " on" : ""}${on ? "" : " off"}${r.kind === "game" ? " game" : ""}`);
+        line.dataset["key"] = key;
         const name = el("button", "startname", labelOf(r)) as HTMLButtonElement;
         name.title = infoOf(r)?.tip ?? (r.kind === "video" ? "A video of yours. Drag it to another place, or press Alt+Up or Alt+Down" : "A card of yours. Drag it to another place, or press Alt+Up or Alt+Down");
         name.setAttribute("aria-current", String(key === keyOf(this.picked)));
@@ -328,6 +378,7 @@ class Page {
         return line;
       }),
     );
+    if (had) this.list.children[row!]?.querySelector<HTMLElement>(had.classList.contains("startplay") ? ".startplay" : ".startname")?.focus({ preventScroll: true });
     const time = this.rows.filter(plays).reduce((n, r) => n + lengthOf(r), 0), saved = this.rows.reduce((n, r) => n + (r.kind === "game" && r.skip ? lengthOf(r) : 0), 0);
     this.total.textContent = `${time ? `Plays for about ${Math.round(time)} s` : "Nothing plays"} before the menu.${saved ? ` Skips about ${saved} s of the game's own.` : ""}`;
   }
@@ -358,51 +409,21 @@ class Page {
       if (r.part === "warning" && r.skip) box.append(el("p", "dim", "This is a health warning. If your mod flashes, add a notice of your own that says so."));
       if (r.part === "trailer" && !r.skip) box.append(el("p", "dim", "The game may not play it at every start."));
     } else {
-      row("Name", input(r.name, (v) => set("name", (x) => ({ ...x, name: v.slice(0, 80) }))), "Only for this list. The player does not see it");
-      if (r.kind === "video") box.append(el("p", "", `A Bink video, ${secs(r.length)}. It has no sound in the game yet.`));
-      else {
-        const card = (what: string, make: (c: Ad) => Ad) => set(what, (x) => (x.kind === "card" ? { ...x, card: make(x.card) } : x));
-        const layer = (id: string, make: (l: AdLayer) => AdLayer) => (c: Ad): Ad => ({ ...c, layers: c.layers.map((l) => (l.id === id ? make(l) : l)) });
-        const words = (id: string) => (v: string) => card(id, layer(id, (l) => (l.kind === "text" ? { ...l, text: v } : l)));
-        const color = (value: string, take: (v: string) => void) => {
-          const i = el("input") as HTMLInputElement;
-          i.type = "color";
-          i.value = value;
-          i.addEventListener("input", () => take(i.value));
-          return i;
-        };
-        const heading = r.card.layers.find((l) => l.id === "heading"), lines = r.card.layers.find((l) => l.id === "text");
-        row("Heading", input(wordsOf(heading), words("heading")));
-        const area = el("textarea") as HTMLTextAreaElement;
-        area.rows = 4;
-        area.value = wordsOf(lines);
-        area.addEventListener("input", () => words("text")(area.value));
-        row("Text", area);
-        row("Text color", color(hex(heading?.color ?? [1, 1, 1]), (v) => card("color", (c) => ({ ...c, layers: c.layers.map((l) => ({ ...l, color: rgb(v) })) }))));
-        row("Background", color(hex(r.card.background), (v) => card("background", (c) => ({ ...c, background: rgb(v) }))));
-        const time = el("input") as HTMLInputElement;
-        time.type = "number";
-        time.min = "1";
-        time.max = "60";
-        time.step = "0.5";
-        time.value = String(r.card.length);
-        time.addEventListener("input", () => {
-          const n = Math.max(1, Math.min(60, Number(time.value)));
-          if (time.value && Number.isFinite(n)) card("length", (c) => ({ ...c, length: n, layers: c.layers.map((l) => ({ ...l, end: n })) }));
-        });
-        row("Seconds", time);
-      }
-      const at = this.rows.findIndex((x) => keyOf(x) === keyOf(r)), trailer = this.rows.findIndex((x) => x.kind === "game" && x.part === "trailer");
-      if (at > trailer) box.append(el("p", "dim", "Under Trailer it plays only when the game would play its trailer, which may not be at every start. Put it above to be sure."));
-      const tools = el("div", "starttools");
-      tools.append(
-        button("Up", "One place earlier (Alt+Up)", () => this.nudge(keyOf(r), -1)),
-        button("Down", "One place later (Alt+Down)", () => this.nudge(keyOf(r), 1)),
-        button("Remove", "Take it out of the list (Delete)", () => this.remove(r)),
-      );
-      box.append(tools);
+      if (r.kind === "video") row("Name", input(r.name, (v) => set("name", (x) => ({ ...x, name: v.slice(0, 80) }))), "Only for this list. The player does not see it");
+      box.append(el("p", "", r.kind === "video" ? `A Bink video, ${secs(r.length)}. It has no sound in the game yet.` : `A card of yours, ${secs(lengthOf(r))}.`), ...(r.kind === "video" ? this.tools(r) : []));
     }
     this.side.replaceChildren(box);
+  }
+
+  /** What every row of one's own can do, under its settings. */
+  private tools(r: StartupRow): HTMLElement[] {
+    const at = this.rows.findIndex((x) => keyOf(x) === keyOf(r)), trailer = this.rows.findIndex((x) => x.kind === "game" && x.part === "trailer"), tools = el("div", "starttools");
+    tools.append(
+      button("Up", "One place earlier in the list (Alt+Up there)", () => this.nudge(keyOf(r), -1)),
+      button("Down", "One place later in the list (Alt+Down there)", () => this.nudge(keyOf(r), 1)),
+      button("Remove", "Take it out of the list", () => this.remove(r)),
+    );
+    return [...(at > trailer ? [el("p", "dim", "Under Trailer it plays only when the game would play its trailer, which may not be at every start. Put it above to be sure.")] : []), tools];
   }
 
   private drawStage(): void {
@@ -424,9 +445,9 @@ class Page {
 
   private show(r: StartupRow, t: number): void {
     const card = r.kind === "card";
-    this.canvas.hidden = !card;
+    this.picture.canvas.hidden = !card;
     this.said.hidden = card;
-    if (card) return paint(this.canvas, r.card, t);
+    if (card) return this.picture.draw(r.card, Card, Math.max(320, this.stage.clientWidth) * Math.min(devicePixelRatio, 2), t);
     const name = el("div", "startsaidname", labelOf(r));
     this.said.replaceChildren(name, el("div", "dim", r.kind === "game" ? `The game's own video, about ${lengthOf(r)} s` : `Your video, ${secs(r.length)}`));
   }
@@ -436,6 +457,8 @@ class Page {
     const list = this.rows.filter(plays), all = list.reduce((n, r) => n + lengthOf(r), 0);
     if (!all) return;
     this.playButton.textContent = "Stop";
+    this.playing = { from: 0, frame: 0 };
+    this.draw();
     const from = performance.now();
     let last = -1;
     const tick = () => {
@@ -458,12 +481,13 @@ class Page {
     cancelAnimationFrame(this.playing.frame);
     this.playing = undefined;
     this.playButton.textContent = "Play";
-    if (draw) this.drawStage();
+    if (draw) this.draw();
   }
 }
 
 let page: Page | undefined, shown = "";
 const say = (words: string, more?: HTMLElement) => {
+  page?.close();
   page = undefined;
   shown = "";
   bar.replaceChildren(el("span", "name", "Startup Editor"));
@@ -478,16 +502,10 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "error") say(m.text);
   else if (m.type === "added") page?.added(m.row);
   else if (m.type === "busy") page?.setBusy(m.on);
-  else if (m.type === "font")
-    void new FontFace(FontName, `url("${m.url}")`)
-      .load()
-      .then((f) => {
-        document.fonts.add(f);
-        page?.redraw();
-      })
-      .catch((err) => vscode.postMessage({ type: "log", text: `the game's font: ${err}` }));
+  else if (m.type === "ownPicture" || m.type === "noPicture" || m.type === "fonts" || m.type === "chosen") page?.take(m);
   else if (m.type === "setup") {
     if (page && shown === m.project) return page.told(m.applied, m.made);
+    page?.close();
     page = new Page(m.project, m.rows, m.applied, m.made);
     shown = m.project;
   }

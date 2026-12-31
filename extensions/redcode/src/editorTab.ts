@@ -29,6 +29,8 @@ export interface EditorTabKind {
   of: string;
   /** What stays after Take Out. */
   stays: string;
+  /** Another editor's folder in media whose style comes before its own. */
+  styleOf?: string;
 }
 
 export abstract class EditorTab<From, To> {
@@ -41,6 +43,10 @@ export abstract class EditorTab<From, To> {
     protected readonly host: EditorTabHost,
     private readonly kind: EditorTabKind,
   ) {}
+
+  protected get name(): string {
+    return this.kind.name;
+  }
 
   protected abstract take(m: From): void;
   /** Tells the page how things stand in the project. */
@@ -61,7 +67,7 @@ export abstract class EditorTab<From, To> {
   private dress(panel: vscode.WebviewPanel): void {
     this.panel?.dispose();
     this.panel = panel;
-    const { webview } = panel, { folder, name } = this.kind;
+    const { webview } = panel, { folder, name, styleOf } = this.kind;
     const media = vscode.Uri.joinPath(this.host.extensionUri, "media");
     webview.options = { enableScripts: true, localResourceRoots: [media, vscode.Uri.file(this.host.cache)] };
     panel.onDidDispose(() => {
@@ -76,7 +82,7 @@ export abstract class EditorTab<From, To> {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; connect-src ${webview.cspSource}; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; font-src ${webview.cspSource};">
 <link rel="stylesheet" href="${asset("cr2w", "editor.css")}">
-<link rel="stylesheet" href="${asset(folder, `${folder}.css`)}">
+${styleOf ? `<link rel="stylesheet" href="${asset(styleOf, `${styleOf}.css`)}">\n` : ""}<link rel="stylesheet" href="${asset(folder, `${folder}.css`)}">
 ${buttonLinks(webview, nonce)}
 <title>${name}</title>
 </head>

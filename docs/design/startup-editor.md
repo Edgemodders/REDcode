@@ -108,12 +108,33 @@ Built 2026-12-31: **REDcode: Open Startup Editor**, one tab over the open projec
 
 - The list is at the left: the game's three parts, each **Plays** or **Skipped**, and the modder's own rows between them. A row is dragged, or moved with Alt+Up and Alt+Down. A line under it adds up the time.
 - **Add Video...** takes a `.bk2`. The page cannot play Bink, so it shows the video's name and length.
-- **Add Notice** makes a card with a heading, a few lines, two colors and a length. The preview draws it with the game's own font.
+- **Add Notice** makes a card with a heading and a few lines (since SU1b a card like any other, see below).
 - **Play** runs the whole start in the preview, and a strip under it shows what is on.
 - The list is kept at each change in `source/startup.json`, and the videos in `source/raw/startup`. **Apply** writes the game's files into `source/archive`; **Back to the Game's** takes them out again. Both leave a file alone that somebody else changed, or ask first.
 - Code: `src/startup.ts` (the game's files), `src/startupProject.ts` (the project), `src/startupView.ts` (the tab), `webview/startup.ts` (the page).
 
-Still to come in SU1b: cards with pictures and moves from the Ad Editor, and MP4 files converted on Apply. Nothing of it has run in the game: SU-1 and SU-4 in `docs/testing.md` say whether the game takes it.
+Nothing of it has run in the game: SU-1 and SU-4 in `docs/testing.md` say whether the game takes it.
+
+## SU1b as built: cards
+
+Built 2026-12-31.
+
+- **Add Card** makes an empty card, **Add Notice** one with a heading and a few lines, with the heading ready to type over. A picked card is worked on in the Ad Editor's own picture, layers and timeline: pictures, texts, boxes and gradients, moves, effects, **Record**.
+- A card has one shape, the screen's 16:9, and plays once: it does not loop, and there is no city, no lamps and no other shape to see it in. Its settings are its name, length and background, with **Up**, **Down** and **Remove**.
+- Undo and Redo are one history over the list and every card, and show the row that they change.
+- **Apply** puts a card's pictures into one sheet of its own (`<mod>\startup\<card>.inkatlas`), as sharp as a 4K screen shows them, and its moves into the start's animation file.
+- Code: `webview/adEdit.ts` is the editor for both (`EditorHost.card` is its card mode), `src/adPictures.ts` and `src/pictureTab.ts` hold what ads and cards share.
+
+Still to come in SU1b: MP4 files made into Bink videos on Apply.
+
+**RAD's tool from the command line** (tried 2026-12-31 on a 3 second MP4 with sound, 1280 x 720, on a PC with the free RAD Video Tools):
+
+| Found | |
+|---|---|
+| The command | `radvideo64.exe bink2c <in.mp4> <out.bk2> /O` makes a Bink 2 video (`KB2n`) with its sound track, in about 2 seconds. Its own text says that Bink 2 encoders need a license, but this ran without one |
+| The end | Its window stays open when it is done, and no switch to close it was found (`/#` and `/AutoClose` make it stop at once with code 8005). The file is written in one go: it is whole when the size in its header (bytes 4 to 7, plus 8) is the file's size. REDcode then ends the process it started |
+| Hidden | It also works with its window hidden |
+| A broken file | It stays open and makes no file, so REDcode needs a limit of time and a **Cancel** |
 
 ## Agreed
 

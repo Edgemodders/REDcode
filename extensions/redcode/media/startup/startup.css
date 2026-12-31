@@ -1,12 +1,14 @@
-/* The Startup Editor's page. Loaded after media/cr2w/editor.css, which gives the colours, header, buttons and drawer. */
-body { overflow: hidden; }
+/* The Startup Editor's page. Loaded after media/cr2w/editor.css, which gives the colours, header, buttons and drawer, and
+   media/ads/ads.css, whose editor makes the cards. */
 #startup { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 12px; }
-#bar { flex-wrap: wrap; row-gap: 4px; }
 .startnote { padding: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 60ch; }
-.meshbody.startbody { --side: 280px; grid-template-columns: minmax(240px, 320px) minmax(200px, 1fr) 14px var(--side); }
-.meshbody.startbody.drawerclosed { grid-template-columns: minmax(240px, 320px) minmax(200px, 1fr) 24px; }
+.startbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
+.meshbody.startview { --side: 280px; min-width: 0; grid-template-columns: minmax(200px, 1fr) 14px var(--side); }
+.meshbody.startview.drawerclosed { grid-template-columns: minmax(200px, 1fr) 24px; }
+.meshbody.startview[hidden] { display: none; }
 .startleft { overflow: auto; padding-right: 12px; }
-.startbody h2 { margin: 4px 0 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
+.startbody .warn { color: var(--vscode-editorWarning-foreground); }
+.startleft h2, .startform h2, .startbody .bbform h2 { margin: 4px 0 8px; font-size: 13px; font-weight: 600; color: var(--accent); }
 .startrow { display: grid; grid-template-columns: 14px 1fr auto auto; gap: 8px; align-items: center; padding: 3px 4px; border: 1px solid transparent; border-left: 2px solid transparent; position: relative; }
 .startrow.on { background: var(--vscode-list-activeSelectionBackground); border-left-color: var(--accent); }
 .startrow:not(.game) { cursor: grab; }
@@ -32,7 +34,4 @@ button.startplay { width: 68px; }
 .startform { padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 10px; }
 .startform p { margin: 0; line-height: 1.45; }
 .startform label { display: flex; flex-direction: column; gap: 3px; color: var(--dim); font-size: 12px; }
-.startform input[type="text"], .startform textarea { color: var(--vscode-input-foreground); width: 100%; box-sizing: border-box; }
-.startform textarea { resize: vertical; }
-.startform input[type="color"] { width: 64px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
-.startform input[type="number"] { width: 80px; }
+.startform input[type="text"] { color: var(--vscode-input-foreground); width: 100%; box-sizing: border-box; }

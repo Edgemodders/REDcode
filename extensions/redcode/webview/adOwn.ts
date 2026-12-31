@@ -57,7 +57,7 @@ export class OwnThings {
   private readonly ready = new Set<string>();
 
   constructor(
-    private readonly post: (m: FromAdPage) => void,
+    private readonly post: (m: Extract<FromAdPage, { type: "wantPicture" | "wantFonts" | "log" }>) => void,
     private readonly came: () => void,
   ) {}
 

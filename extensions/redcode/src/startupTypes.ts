@@ -1,5 +1,6 @@
 // What the Startup Editor's tab and its page tell each other. No imports but types: the page's bundle takes this too.
 import type { Ad } from "./ads";
+import type { FromAdPage, ToAdPage } from "./adTypes";
 import type { StartPart } from "./startup";
 
 /** A row of the list as the project keeps it. A video's file is known by its id. */
@@ -10,7 +11,7 @@ export type StartupRow =
 
 export type ToPage =
   | { type: "setup"; project: string; rows: StartupRow[]; applied: boolean; made: boolean }
-  | { type: "font"; url: string }
+  | Extract<ToAdPage, { type: "ownPicture" | "noPicture" | "chosen" | "fonts" }>
   | { type: "none" }
   | { type: "added"; row: StartupRow }
   | { type: "busy"; on: boolean }
@@ -22,5 +23,4 @@ export type FromPage =
   | { type: "addVideo" }
   | { type: "apply" }
   | { type: "back" }
-  | { type: "newProject" }
-  | { type: "log"; text: string };
+  | Extract<FromAdPage, { type: "newProject" | "choosePicture" | "wantPicture" | "wantFonts" | "log" }>;

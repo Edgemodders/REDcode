@@ -4772,13 +4772,13 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     setup = { ...setup, rows: [row, ...setup.rows] };
     sp.writeSetup(dir, setup);
     assert.deepEqual(sp.readSetup(dir), setup, "the list comes back as it was kept");
-    setup = await sp.applyStartup(bridge, dir, "My Mod", setup);
+    setup = await sp.applyStartup({ bridge }, dir, "My Mod", setup);
     assert.deepEqual(setup.made.map((m) => m.path), ["my_mod\\startup\\our_team.bk2", sp.StartWidget, sp.StartAnim]);
     assert.ok(fs.readFileSync(at("archive", ...sp.StartWidget.split("\\")), "utf8").includes("my_mod\\\\startup\\\\our_team.bk2"));
     assert.deepEqual(sp.foreign(dir, setup), []);
     assert.equal(setup.applied, sp.listKey(setup.rows));
     // Without the video the screen's file is not needed any more, and neither is the video in the archive.
-    setup = await sp.applyStartup(bridge, dir, "My Mod", { ...setup, rows: setup.rows.map((r) => (r.kind === "video" ? { ...r, off: true } : r)) });
+    setup = await sp.applyStartup({ bridge }, dir, "My Mod", { ...setup, rows: setup.rows.map((r) => (r.kind === "video" ? { ...r, off: true } : r)) });
     assert.deepEqual(setup.made.map((m) => m.path), [sp.StartAnim]);
     assert.ok(!fs.existsSync(at("archive", ...sp.StartWidget.split("\\"))) && !fs.existsSync(at("archive", "my_mod", "startup", "our_team.bk2")));
     assert.ok(!fs.existsSync(at("archive", "my_mod")) && fs.existsSync(at("archive", "base")), "its empty folders go with it, and no other");
@@ -4789,7 +4789,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const back = await sp.backToGame(dir, setup);
     assert.deepEqual([back.made, back.applied, back.rows.length, fs.existsSync(at("archive", ...sp.StartAnim.split("\\")))], [[], undefined, 4, true]);
     // All played and nothing added is the game's own start: no files.
-    const plain = await sp.applyStartup(bridge, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
+    const plain = await sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
     assert.deepEqual(plain.made, []);
   });
 
@@ -5198,6 +5198,38 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.ok(px(fade, 0, 0)[3] < 3 && Math.abs(px(fade, 50, 0)[3] - 128) < 3 && px(fade, 99, 0)[3] > 252);
     const ok = { file: "a.png", w: 9, h: 9, draw: { what: "part", part: "a" } }, clean = (list) => cleanCuts(list, (f) => /^[a-z]+\.png$/.test(f), (k) => Object.hasOwn(parts, k));
     assert.deepEqual(clean([ok, { ...ok, file: "..\\a.png" }, { ...ok, draw: { what: "part", part: "constructor" } }, { ...ok, draw: { what: "run" } }, { ...ok, w: 1e9, masks: [{ to: [1, 2] }, { to: [1, 0, 0, 1, 0, 0], part: "gone" }] }, null]), [ok, { ...ok, w: 4096 }]);
+  });
+
+  await check("startup editor: a card's pictures get a sheet of their own, as sharp as a 4K screen shows them, and its moves reach the game's file", async () => {
+    const sp = require("../dist/startupProject.js"), { PNG } = require("pngjs"), dir = path.join(tmp, "startcard"), at = (...p) => path.join(dir, "source", ...p);
+    fs.mkdirSync(at("raw", "startup"), { recursive: true });
+    const png = new PNG({ width: 3000, height: 1000 });
+    png.data.fill(200);
+    fs.writeFileSync(at("raw", "startup", "logo.png"), PNG.sync.write(png));
+    const jobs = [], game = gameFiles();
+    const tools = {
+      cache: path.join(tmp, "startcache"),
+      paint: async (j) => void jobs.push(j),
+      bridge: { toJson: async (p) => ({ json: p === sp.StartWidget ? game.widget : game.anim }), fromJson: async (f, { json }) => fs.writeFileSync(f, json), importFile: async (from, raw, archive) => fs.writeFileSync(path.join(archive, path.relative(raw, from).replace(/\.png$/, ".xbm")), "xbm") },
+    };
+    const picture = { id: "p", name: "", kind: "picture", file: "logo.png", color: [1, 1, 1], opacity: 1, place: { x: 512, y: 288, w: 300, h: 100, turn: 0 }, start: 0, end: 4, fadeIn: 0, fadeOut: 0, clips: [{ id: "g", kind: "grow", to: [1.5, 1.5], start: 0, end: 2, ease: "linear" }] };
+    const card = { version: 1, name: "Team", length: 4, loop: 2, times: { "9x16": { length: 3, loop: 0 } }, shape: "9x16", shapes: ["9x16", "1x1"], background: [0, 0, 0], light: [1, 1, 1], layers: [{ ...picture, not: ["16x9"], places: { "1x1": picture.place } }] };
+    sp.writeSetup(dir, { version: 1, made: [], rows: [{ kind: "card", id: "team", name: "Team", card }, ...sp.firstRows()] });
+    const setup = sp.readSetup(dir), own = setup.rows[0].card;
+    assert.deepEqual([own.shape, own.shapes, own.loop, own.times, own.layers[0].not, own.layers[0].places, own.layers[0].clips.length], ["16x9", ["16x9"], 0, undefined, undefined, undefined, 1], "a card has one shape and plays once");
+    const done = await sp.applyStartup(tools, dir, "My Mod", setup);
+    assert.deepEqual(done.made.map((m) => m.path), ["my_mod\\startup\\team.xbm", "my_mod\\startup\\team_1080p.xbm", "my_mod\\startup\\team_720p.xbm", "my_mod\\startup\\team.inkatlas", sp.StartWidget, sp.StartAnim]);
+    // 300 across, grown by half, on a screen of 3840 instead of 1024.
+    assert.deepEqual(jobs[0].pictures.map((p) => [p.file, p.width, p.height]), [["logo.png", 1688, 563]]);
+    assert.ok(!fs.readdirSync(tools.cache).length, "the working folder is gone");
+    const root = JSON.parse(fs.readFileSync(at("archive", ...sp.StartWidget.split("\\")), "utf8")).Data.RootChunk;
+    const image = root.libraryItems[0].package.Data.File.RootChunk.rootWidget.Data.children.Data.children[0].Data.children.Data.children[0].Data.children.Data.children[0].Data;
+    assert.deepEqual([image.textureAtlas.DepotPath.$value, image.texturePart.$value, image.size.X], ["my_mod\\startup\\team.inkatlas", "picture_1", 1125]);
+    assert.ok(root.externalDependenciesForInternalItems.some((r) => r.DepotPath.$value === "my_mod\\startup\\team.inkatlas"));
+    assert.deepEqual(seq(fs.readFileSync(at("archive", ...sp.StartAnim.split("\\")), "utf8"), "logo_train").flatMap((t) => t.steps.filter((x) => x[0] === "Scale").map((x) => [x[1], x[2]])), [[0, 2], [2, 2]], "it grows, then stands");
+    // Switched off, its pictures leave the archive and stay in raw.
+    const off = await sp.applyStartup(tools, dir, "My Mod", { ...done, rows: done.rows.map((r) => (r.kind === "card" ? { ...r, off: true } : r)) });
+    assert.deepEqual([off.made.map((m) => m.path), fs.existsSync(at("archive", "my_mod")), fs.existsSync(at("raw", "startup", "logo.png"))], [[sp.StartAnim], false, true]);
   });
 
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {

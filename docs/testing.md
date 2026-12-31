@@ -5124,7 +5124,7 @@ Before: a REDcode built from main in VS Code, a REDcode project open that has no
 | Step | Do | Should see |
 |---|---|---|
 | SE-1 | Press F1 and run **REDcode: Open Startup Editor** | Logos, Warning and Trailer, each **Skipped**. "Nothing plays before the menu. Skips about 78 s of the game's own." Top right: **Not applied yet** |
-| SE-2 | Click **Add Notice**, type a heading and two lines, and pick another **Background** | The preview shows them at once, in the game's own letters |
+| SE-2 | Click **Add Notice**, type a heading. Click the second text in the picture and type two lines. Click the empty black of the picture and pick another **Background** at the right | The picture shows each at once, in the game's own letters |
 | SE-3 | Click **Add Video...** and pick the `.bk2` | A row with its name and length, under the notice |
 | SE-4 | Drag the video's row above **Logos**. Press Ctrl+Z, then Ctrl+Y | It moves there, back, and there again |
 | SE-5 | Click **Play** in the header | The strip under the preview goes from the video to the notice, which comes and goes softly |
@@ -5138,6 +5138,28 @@ Before: a REDcode built from main in VS Code, a REDcode project open that has no
 | 2026-12-31, by script | Unit checks: the list, Apply, Back, and a list from somebody else. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-1 to SE-6 as expected, and the files read back right. Not run in VS Code |
 | 2026-12-31, by EDGEweb's run | **SE-1 to SE-9 passed** in EDGEkit with REDbridge 0.25.0 (d6e7c6f), on a scratch project. Three small things, fixed the same day: **Take Out** listed the changed file that stays, the message said "stay" for one file, and an empty `startup` folder was left in `source/archive`. The fixes are covered by the unit checks, not run in an editor |
 | 2026-12-31, by EDGEweb's run | **SE-1, SE-5 and SE-9 passed** again on b8862c9, with the three small things put right |
+
+### Cards with pictures and moves (SU1b)
+
+SE-2's words changed with it: a notice is a card now. It needs a WolvenKit project open and a PNG picture of any size on the PC.
+
+| Step | Do | Should see |
+|---|---|---|
+| SE-10 | Run **REDcode: Open Startup Editor** and click **Add Notice** | A row **Notice** in the list. At the right its picture with two texts, a timeline under it, and the settings with **YOUR HEADING** marked, so typing replaces it |
+| SE-11 | Click **Add Card**, then **Picture** above the timeline, and pick the PNG | A second row **Card**, and the picture in the middle of it. The settings have **Replace**, **Fill Screen** and **Own Size** |
+| SE-12 | With the picture picked, click **Add Move** and then **Slide In from Left**. Click **Play** above the timeline | The picture slides in once. At the end it stops: it does not begin again |
+| SE-13 | Press Ctrl+Z three times, then Ctrl+Y three times | The move, the picture and the card go, one after the other, and come back in turn. The list shows the row that changes |
+| SE-14 | Click **Card** in the list and press Alt+Up twice, then Alt+Down once | The row moves each time and stays the picked one. The picture in the card does not move |
+| SE-15 | Click **Play** at the top right of the page | The rows that play run one after the other, with the card's move |
+| SE-16 | Click **Apply** | **In the project**. The mod's own `startup` folder in `source/archive` has `card.inkatlas` and three `card` pictures (`.xbm`), and none for the notice, which has no picture |
+| SE-17 | Close the tab and open it again. Click **Card** | The card as you left it, with its move, and **In the project** |
+| SE-18 | Click **Down** in the card's settings until it is under **Trailer** | A line says that it plays there only when the game would play its trailer |
+| SE-19 | Click **Remove** | The card is gone and the row above or below it is picked. Ctrl+Z brings it back |
+| SE-20 | Run **REDcode: Open Ad Editor**, click **New Ad**, add a **Box** and click **Apply** | As before: the ad has its shapes above the picture, loops, and is **In the project** |
+
+| When | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: a card's pictures get their own sheet, and its moves reach the game's file. The pages in Chrome over scratch projects and the real REDbridge 0.25.0: what SE-10 to SE-18 ask for, mostly on a notice with a picture. Not tried: a card playing to its very end (SE-12), the **Remove** button (the Delete key was, SE-19) and a new ad (SE-20; one made before was changed and applied). The two game files read back with the notice, the card, the sheet and the moves. Not run in VS Code |
 
 ## Stop REDbridge
 

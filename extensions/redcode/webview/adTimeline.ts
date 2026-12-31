@@ -85,7 +85,7 @@ export class AdTimeline {
     const grip = el("div", "tlgrip"), bar = el("div", "toolbar tlbar"), column = el("div", "bbnames");
     grip.title = "Drag to give the timeline more or less height";
     this.canvas.tabIndex = 0;
-    bar.append(this.playButton, this.time, this.addButton, this.deleteButton, this.recordButton, el("span", "spacer"), button("Fit", "The whole ad in sight", () => this.fit()));
+    bar.append(this.playButton, this.time, this.addButton, this.deleteButton, this.recordButton, el("span", "spacer"), button("Fit", "All of it in sight", () => this.fit()));
     column.append(el("div", "bbcorner"), names);
     this.lanes.append(column, this.canvas);
     this.lanes.style.height = `${host.height ?? Heights.usual}px`;
@@ -352,7 +352,7 @@ export class AdTimeline {
         ? `${KindWords[h.clip.kind]}${describe(h.clip)}, ${seconds(h.clip.start)} to ${seconds(h.clip.end)}`
         : h.on === "bar"
           ? `There from ${seconds(h.layer.start)} to ${seconds(h.layer.end)}. Drag its ends; drag it to move it with its clips`
-          : { ruler: "", end: "The ad's end: drag it", loop: "From here the ad goes back to how it starts: drag it", fade: "How long it takes to come or go: drag it", track: "" }[h.on];
+          : { ruler: "", end: "The end: drag it", loop: "From here the ad goes back to how it starts: drag it", fade: "How long it takes to come or go: drag it", track: "" }[h.on];
   }
 
   private press(e: PointerEvent): void {

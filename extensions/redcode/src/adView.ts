@@ -7,20 +7,19 @@ import * as vscode from "vscode";
 import { cleanAd, cleanWhere, everywhere, isPicture } from "./adClean";
 import { cleanCuts } from "./adCuts";
 import { addAd, adFile, adKey, applyAd, foreignAd, listAds, readAd, takeOutAd, writeAd, type AdSetup } from "./adProject";
-import { fontsOf, gameAds, readAdFile } from "./adRead";
-import { AdFonts, AdShapes, type AdShapeId } from "./ads";
+import { gameAds, readAdFile } from "./adRead";
+import { AdShapes, type AdShapeId } from "./ads";
 import type { FromAdPage, MyAd, ToAdPage } from "./adTypes";
-import { EditorTab, type EditorTabHost } from "./editorTab";
-import { gameStamp, stampFolder } from "./exportCache";
+import type { EditorTabHost } from "./editorTab";
 import { pictureFile } from "./inkArt";
+import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
-import { paintAside } from "./themePaint";
-import { addPicture, picturePng, pngSize, PictureTypes, smallPng, type ThemeTools } from "./themeProject";
+import { addPicture } from "./themeProject";
 
 /** Raise it when the page draws an ad differently, so the small pictures of the list are drawn again. */
 const PictureVersion = 1;
 
-export class AdView extends EditorTab<FromAdPage, ToAdPage> {
+export class AdView extends PictureTab<FromAdPage, ToAdPage> {
   /** The small pictures by the ad's id, and where they are kept. */
   private pictures: { file: string; of: Record<string, string>; timer?: NodeJS.Timeout } | undefined;
 
@@ -28,7 +27,7 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
     host: EditorTabHost,
     private readonly openFile: (gamePath: string) => void,
   ) {
-    super(host, { viewType: "redcode.ads", name: "Ad Editor", folder: "ads", what: "the ad's files", of: "the ad", stays: "The ad and its pictures stay, so Apply puts them back." });
+    super(host, { viewType: "redcode.ads", name: "Ad Editor", folder: "ads", what: "the ad's files", of: "the ad", stays: "The ad and its pictures stay, so Apply puts them back." }, "ads");
   }
 
   /** The project's ads; the game's are the same for every project. */
@@ -71,7 +70,7 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
           this.state(m.id, s);
         });
       case "choosePicture":
-        return this.next((project) => this.choose(project));
+        return this.next((project) => this.choose(project, "Pictures for the ad"));
       case "wantPicture":
         return this.next(async (project) => void (await this.picture(project, m.file)));
       case "wantFonts":
@@ -93,16 +92,6 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
       case "log":
         return this.log(m.text);
     }
-  }
-
-  private async at(): Promise<{ call: <T>(method: string, params?: Record<string, unknown>) => Promise<T>; dir: string }> {
-    // After a reload the tab can come back before REDbridge has started: give it half a minute.
-    for (let i = 0; i < 60 && !this.host.bridge()?.running; i++) await new Promise((r) => setTimeout(r, 500));
-    const bridge = this.host.bridge();
-    if (!bridge?.running) throw new Error("REDbridge is not running. Run REDcode: Restart REDbridge, then open the Ad Editor again.");
-    const { gameDir } = await bridge.info();
-    if (!gameDir) throw new Error("REDcode does not know the game's folder. Run REDcode: Set Game Folder, then open the Ad Editor again.");
-    return { call: (method, params) => bridge.request(method, params), dir: path.join(this.host.cache, stampFolder(gameStamp(gameDir))) };
   }
 
   private async list(): Promise<void> {
@@ -171,48 +160,6 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
     if (left.length) void vscode.window.showInformationMessage(`"${ad.name}" is a copy to change as you like. Not as in the game: ${left.join("; ")}.`);
   }
 
-  private async tools(): Promise<ThemeTools> {
-    const { dir } = await this.at();
-    return { bridge: this.running(), cache: path.join(dir, "making"), paint: (job) => paintAside(path.join(this.host.extensionUri.fsPath, "dist", "themePaint.js"), job) };
-  }
-
-  /** Sends a picture small. Its name comes from the page: only one an ad may hold. */
-  private async picture(project: ProjectInfo, file: string): Promise<{ w: number; h: number } | undefined> {
-    if (!isPicture(file)) return undefined;
-    try {
-      const t = await this.tools(), png = await picturePng(t, project.dir, file, "ads"), { width: w, height: h } = pngSize(png);
-      const small = await smallPng(t, png, 1024, 1024);
-      this.post({ type: "ownPicture", file, url: `data:image/png;base64,${small.toString("base64")}`, w, h });
-      return { w, h };
-    } catch (e) {
-      const text = e instanceof Error ? e.message : String(e);
-      this.log(`${file}: ${text}`);
-      this.post({ type: "noPicture", file, text });
-      return undefined;
-    }
-  }
-
-  private async choose(project: ProjectInfo): Promise<void> {
-    const picked = await vscode.window.showOpenDialog({ title: "Pictures for the ad", openLabel: "Add", canSelectMany: true, filters: { Pictures: PictureTypes } });
-    for (const p of picked ?? []) {
-      const { file, name } = await addPicture(project.dir, p.fsPath, "ads");
-      const size = await this.progress("reading the picture", () => this.picture(project, file));
-      if (!size) throw new Error(`${name} cannot be read as a picture.`);
-      this.post({ type: "chosen", file, name, ...size });
-    }
-  }
-
-  private async fonts(family: string): Promise<void> {
-    if (!AdFonts.some((f) => f.path === family)) return;
-    try {
-      const { call, dir } = await this.at();
-      this.post({ type: "fonts", family, fonts: (await fontsOf(call, family, dir)).map((f) => ({ key: f.key, url: this.url(path.join(dir, "fonts", f.file)) })) });
-    } catch (e) {
-      this.log(`${family}: ${e instanceof Error ? e.message : String(e)}`);
-      this.post({ type: "fonts", family, fonts: [] });
-    }
-  }
-
   /** The game's ads this one takes the place of. Vending machines have shapes of their own, which the editor does not draw yet. */
   private async instead(project: ProjectInfo, id: string): Promise<void> {
     const { call, dir } = await this.at(), now = readAd(project.dir, id).where.instead;
@@ -266,8 +213,6 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
     this.toldStaying(changed);
     this.send();
   }
-
-  private readonly url = (file: string): string => this.panel?.webview.asWebviewUri(vscode.Uri.file(file)).toString() ?? "";
 
   private async read(file: string): Promise<void> {
     try {

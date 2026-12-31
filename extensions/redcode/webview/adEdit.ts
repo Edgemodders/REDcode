@@ -24,6 +24,17 @@ export interface EditorHost {
   onSide(width: number | undefined): void;
   timeline?: number;
   onTimeline(height: number): void;
+  /**
+   * It edits a card of the start (webview/startup.ts): one shape, played once, and no screen in the city. The list the card
+   * is in keeps the steps of Undo, with everything else in it.
+   */
+  card?: {
+    /** A step begins: how things are now can be gone back to. */
+    step(): void;
+    undo(back: boolean): void;
+    /** What the settings of the whole card end with. */
+    more(): HTMLElement[];
+  };
 }
 type TextLayer = Extract<AdLayer, { kind: "text" }>;
 interface Whole {
@@ -141,7 +152,7 @@ export class AdEditor {
       },
       this.rows,
     );
-    main.append(this.shapes, this.stage, add, this.nothing, this.timeline.box);
+    main.append(...(host.card ? [] : [this.shapes]), this.stage, add, this.nothing, this.timeline.box);
     this.body.append(main, this.side);
     sideSplitter(this.body, this.side, { view: "ads", name: "Settings", width: host.side, onWidth: (w) => host.onSide(w) });
     this.stage.addEventListener("pointerdown", (e) => this.press(e));
@@ -176,6 +187,31 @@ export class AdEditor {
     // An ad from elsewhere, or one closed before its font came.
     this.refit();
   }
+  /** The same ad as it was before, or after, a step of Undo that the list keeps. */
+  renew(ad: Ad): void {
+    if (!this.my) return;
+    this.lastKind = "";
+    this.my.ad = ad;
+    this.time = Math.min(this.time, this.length);
+    this.drawAll();
+  }
+  /** Picks a layer to be worked on: a text's words have the keyboard. */
+  work(layer: string): void {
+    this.pick(layer);
+    const words = this.side.querySelector("textarea");
+    words?.focus();
+    words?.select();
+  }
+  /** Something else was changed: typing on in the same box is a new step of Undo. */
+  fence(): void {
+    this.lastKind = "";
+  }
+  /** The card has another place in its list, which its settings may speak of. */
+  moved(): void {
+    const had = this.side.contains(document.activeElement) ? document.activeElement!.textContent : undefined;
+    this.drawSide();
+    if (had) [...this.side.querySelectorAll("button")].find((b) => b.textContent === had)?.focus({ preventScroll: true });
+  }
   told(applied: boolean, made: boolean): void {
     if (!this.my) return;
     this.my.applied = applied && !this.waiting;
@@ -193,6 +229,7 @@ export class AdEditor {
     this.refit();
     this.paint();
     if (!this.side.contains(document.activeElement)) this.drawSide();
+    else this.placeFields?.();
   }
   chosen(file: string, name: string, w: number, h: number): void {
     const swap = this.swap, title = name.replace(/\.\w+$/, "");
@@ -247,7 +284,7 @@ export class AdEditor {
     });
     if (JSON.stringify(x) === old) return;
     const goesOn = kind.startsWith("field:") || kind.startsWith("drag:");
-    if (!goesOn || kind !== this.lastKind) this.undo.push(old);
+    if (!goesOn || kind !== this.lastKind) this.host.card ? this.host.card.step() : this.undo.push(old);
     // A copy of a large ad of the game's is a few MB.
     for (let size = this.undo.reduce((n, u) => n + u.length, 0); this.undo.length > 300 || (size > 60e6 && this.undo.length > 1); ) size -= this.undo.shift()!.length;
     this.lastKind = kind;
@@ -269,6 +306,7 @@ export class AdEditor {
     this.host.changed(this.my!);
   }
   private step(from: string[], to: string[]): void {
+    if (this.host.card) return this.host.card.undo(from === this.undo);
     const x = from.pop();
     if (!x || !this.my) return;
     to.push(JSON.stringify(this.now));
@@ -276,7 +314,8 @@ export class AdEditor {
     this.take(JSON.parse(x) as Whole, true);
   }
   private save(now = false): void {
-    if (!this.my || (now && !this.waiting)) return;
+    // A card's list keeps it at once.
+    if (this.host.card || !this.my || (now && !this.waiting)) return;
     clearTimeout(this.waiting);
     const { id } = this.my;
     const send = () => {
@@ -357,8 +396,13 @@ export class AdEditor {
         // Out of sight or closed: it would play for nobody.
         if (this.played === undefined) return;
         if (!this.my || !this.body.offsetWidth) return this.play(false);
-        // It goes round, as in the city.
-        this.time = (this.time + Math.max(0, Math.min(0.25, (at - this.played) / 1000))) % this.length;
+        const t = this.time + Math.max(0, Math.min(0.25, (at - this.played) / 1000));
+        // An ad goes round, as in the city; a card stands at its end.
+        if (this.host.card && t >= this.length) {
+          this.time = this.length;
+          return this.play(false);
+        }
+        this.time = t % this.length;
         this.played = at;
         this.drawNow();
         this.timeline.draw();
@@ -375,7 +419,7 @@ export class AdEditor {
     this.play(false);
     this.edit("move", (l, ad) => {
       // The first move brings a way back to the start: without one the picture would jump there.
-      if (!ad.loop && ad.layers.every((o) => !o.clips.length)) ad.loop = Math.min(1, ad.length / 2);
+      if (!this.host.card && !ad.loop && ad.layers.every((o) => !o.clips.length)) ad.loop = Math.min(1, ad.length / 2);
       made = this.clip = addMove(ad, l, m, at);
     }, true);
     if (made) this.timeline.canvas.focus({ preventScroll: true });
@@ -416,6 +460,7 @@ export class AdEditor {
     if (!changed.length) return;
     this.my!.ad = ad;
     this.save();
+    if (this.host.card) this.host.changed(this.my!);
   }
 
   // ---- places ----
@@ -464,7 +509,7 @@ export class AdEditor {
         this.edit(`${words}:${kind}:${into ?? t}`, (x, ad) => {
           const c = clipIn(x, into ?? clipUpTo(ad, x, kind, t))!;
           c.to = valueFor(kind, place, seen, size);
-          if (!ad.loop && record) ad.loop = Math.min(1, ad.length / 2);
+          if (!this.host.card && !ad.loop && record) ad.loop = Math.min(1, ad.length / 2);
           this.clip = c.id;
         }),
     };
@@ -973,7 +1018,7 @@ export class AdEditor {
       });
       t.addEventListener("blur", () => (this.lastKind = ""));
       const letters = (kind: string, make: (x: TextLayer) => void, all = false) => this.edit(kind, (x) => x.kind === "text" && (make(x), this.measure(x)), all);
-      const size = this.number("Size", () => (l.kind === "text" ? ((this.layer as TextLayer | undefined)?.size ?? l.size) : 0), (n) => letters(key("size"), (x) => (x.size = n)), { min: 4, max: 1000, title: "The letters' size in the ad's own shape" });
+      const size = this.number("Size", () => (l.kind === "text" ? ((this.layer as TextLayer | undefined)?.size ?? l.size) : 0), (n) => letters(key("size"), (x) => (x.size = n)), { min: 4, max: 1000, title: this.host.card ? "The letters' size: the screen is 1024 across" : "The letters' size in the ad's own shape" });
       form.append(
         this.field("Words", t, "A letter the font does not have shows here in another font, and may be missing in the game"),
         this.select("Font", AdFonts.map((f) => ({ value: f.path, label: f.label })), l.font, (v) => letters("font", (x) => {
@@ -990,7 +1035,7 @@ export class AdEditor {
       if (p?.failed) form.append(el("p", "warn", p.failed));
       const fill = (k: number) => p && this.edit("fill", (x, a) => this.put(x, a, { x: w / 2, y: h / 2, w: p.w * k, h: p.h * k, turn: 0 }), true);
       form.append(
-        this.row(button("Replace", "Another picture in its place", () => this.choose(id)), button("Fill Screen", "As large as the screen, its edges cut off where they do not fit", () => p && fill(Math.max(w / p.w, h / p.h))), button("Own Size", "One pixel of the picture to one of the ad", () => fill(1))),
+        this.row(button("Replace", "Another picture in its place", () => this.choose(id)), button("Fill Screen", "As large as the screen, its edges cut off where they do not fit", () => p && fill(Math.max(w / p.w, h / p.h))), this.host.card ? button("Own Size", "One pixel of the picture to one of a 4K screen", () => fill(w / 3840)) : button("Own Size", "One pixel of the picture to one of the ad", () => fill(1))),
         this.text("Name", l.name, (v) => (this.edit(key("name"), (x) => (x.name = v)), this.drawRows())),
         this.color("Tint", l.color, (c) => this.edit(key("color"), (x) => (x.color = c)), "White leaves the picture's own colors"),
       );
@@ -1022,7 +1067,7 @@ export class AdEditor {
       letters?.();
       for (const x of f) x.fill();
     };
-    form.append(el("h2", "", `Place in ${label}`), this.row(f[0]!.box, f[1]!.box), this.row(f[2]!.box, f[3]!.box, f[4]!.box));
+    form.append(el("h2", "", this.host.card ? "Place" : `Place in ${label}`), this.row(f[0]!.box, f[1]!.box), this.row(f[2]!.box, f[3]!.box, f[4]!.box));
     if (this.shape !== ad.shape) {
       form.append(el("p", "dim", own ? "Placed by hand in this shape." : "Follows the ad's own shape until you move it here."));
       if (own) form.append(button("Follow", "Forget its own place in this shape", () => this.edit("follow", (x) => {
@@ -1041,12 +1086,12 @@ export class AdEditor {
         time("Fade In", l.fadeIn, (n) => (x) => setFade(x, "left", n), "How long it takes to come, in seconds"),
         time("Fade Out", l.fadeOut, (n) => (x) => setFade(x, "right", n), "How long it takes to go, in seconds"),
       ),
-      this.tick(`Show in ${label}`, !l.not?.includes(this.shape), (on) => this.edit("not", (x) => {
+      ...(this.host.card ? [] : [this.tick(`Show in ${label}`, !l.not?.includes(this.shape), (on) => this.edit("not", (x) => {
         const not = (x.not ?? []).filter((s) => s !== this.shape);
         if (!on) not.push(this.shape);
         if (not.length) x.not = not;
         else delete x.not;
-      }, true)),
+      }, true))]),
       this.row(button("Duplicate", "Ctrl+D", () => this.paste(this.whole)), button("Delete Layer", "Delete", () => this.remove())),
     );
   }
@@ -1058,7 +1103,21 @@ export class AdEditor {
     return [el("p", "dim", times?.[this.shape] ? `Times and clips changed here change only in ${name(this.shape)}.` : `${own.length > 1 && own.length === shapes.length - 1 ? "The other shapes" : own.map(name).join(", ")} ${own.length > 1 ? "have their" : "has its"} own time: times and clips changed here do not change there.`)];
   }
 
+  private cardForm(form: HTMLElement, more: HTMLElement[]): void {
+    const { ad } = this;
+    form.append(
+      el("h2", "", "Card"),
+      this.text("Name", ad.name, (v) => this.change("field:name", (x) => (x.ad.name = v.trim() ? v : x.ad.name)), "Only for the list. The player does not see it"),
+      this.row(
+        this.number("Length", () => ad.length, (n) => this.change("length", (x) => setLength(x.ad, n), true), { min: 0.5, max: 120, step: 0.5, late: true, title: "How long it shows, in seconds" }).box,
+        this.color("Background", ad.background, (c) => this.change("field:background", (x) => (x.ad.background = c))),
+      ),
+      ...more,
+    );
+  }
+
   private adForm(form: HTMLElement): void {
+    if (this.host.card) return this.cardForm(form, this.host.card.more());
     const { where } = this.my!, { ad } = this, label = AdShapes.find((s) => s.id === this.shape)!.label;
     form.append(
       el("h2", "", "Ad"),

@@ -1,34 +1,34 @@
-// The Startup Editor's tab (docs/design/startup-editor.md, SU1): what plays before the main menu, as a list, kept in the
+// The Startup Editor's tab (docs/design/startup-editor.md, SU1 and SU1b): what plays before the main menu, as a list, kept in the
 // open project. src/startupProject.ts reads and writes the project's files; this is the tab and its questions.
 
-import * as fs from "node:fs";
-import * as path from "node:path";
 import * as vscode from "vscode";
-import { EditorTab, type EditorTabHost } from "./editorTab";
-import { gameStamp, stampFolder } from "./exportCache";
-import { GameFont, readFonts } from "./inkArt";
-import { fontFile } from "./inkTypes";
+import type { EditorTabHost } from "./editorTab";
+import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
 import { addVideo, applyStartup, backToGame, cleanRows, foreign, listKey, readSetup, startupFile, writeSetup } from "./startupProject";
 import type { FromPage, ToPage } from "./startupTypes";
 
-export class StartupView extends EditorTab<FromPage, ToPage> {
+export class StartupView extends PictureTab<FromPage, ToPage> {
   constructor(host: EditorTabHost) {
-    super(host, { viewType: "redcode.startup", name: "Startup Editor", folder: "startup", what: "the changed start", of: "the game's start", stays: "The list and your videos stay, so Apply puts it back." });
+    super(host, { viewType: "redcode.startup", name: "Startup Editor", folder: "startup", what: "the changed start", of: "the game's start", stays: "The list, your videos and your pictures stay, so Apply puts it back.", styleOf: "ads" }, "startup");
   }
 
   protected take(m: FromPage): void {
     switch (m.type) {
       case "ready":
-        this.send();
-        void this.font();
-        return;
+        return this.send();
       case "log":
         return this.log(m.text);
       case "newProject":
         return void vscode.commands.executeCommand("redcode.newProject");
       case "rows":
         return this.next(async (project) => writeSetup(project.dir, { ...readSetup(project.dir), rows: cleanRows(m.rows) }));
+      case "choosePicture":
+        return this.next((project) => this.choose(project, "Pictures for the card"));
+      case "wantPicture":
+        return this.next(async (project) => void (await this.picture(project, m.file)));
+      case "wantFonts":
+        return void this.fonts(m.family);
       case "addVideo":
         return this.next((project) => this.addVideo(project));
       case "apply":
@@ -50,21 +50,6 @@ export class StartupView extends EditorTab<FromPage, ToPage> {
     }
   }
 
-  /** The game's main font for the picture of a notice. Without it the page uses one of its own. */
-  private async font(): Promise<void> {
-    try {
-      const bridge = this.host.bridge();
-      if (!bridge?.running) return;
-      const { gameDir } = await bridge.info();
-      if (!gameDir) return;
-      const dir = path.join(this.host.cache, stampFolder(gameStamp(gameDir))), file = path.join(dir, "fonts", fontFile("Medium"));
-      if (!fs.existsSync(file)) await readFonts((method, params) => bridge.request(method, params), GameFont, dir);
-      if (fs.existsSync(file) && this.panel) this.post({ type: "font", url: this.panel.webview.asWebviewUri(vscode.Uri.file(file)).toString() });
-    } catch (e) {
-      this.log(`the game's font: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-
   private async addVideo(project: ProjectInfo): Promise<void> {
     const picked = await vscode.window.showOpenDialog({ title: "Add a video to the start", openLabel: "Add", filters: { "Bink video": ["bk2"] } });
     if (!picked?.[0]) return;
@@ -73,12 +58,12 @@ export class StartupView extends EditorTab<FromPage, ToPage> {
 
   private async apply(project: ProjectInfo): Promise<void> {
     if (this.busy) return;
-    const setup = readSetup(project.dir), bridge = this.running();
+    const setup = readSetup(project.dir), tools = await this.tools();
     if (!(await this.mayWrite(foreign(project.dir, setup)))) return;
     this.busy = true;
     this.post({ type: "busy", on: true });
     try {
-      const done = await this.progress("writing the start into the project", () => applyStartup(bridge, project.dir, project.modName, setup));
+      const done = await this.progress("writing the start into the project", () => applyStartup({ ...tools, bridge: this.running() }, project.dir, project.modName, setup));
       writeSetup(project.dir, done);
       this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the start is the game's own");
     } finally {

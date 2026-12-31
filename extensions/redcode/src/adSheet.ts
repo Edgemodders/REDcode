@@ -22,9 +22,9 @@ const Whole = 24;
 const Largest = 4096;
 const up = (n: number, to: number) => Math.ceil(n / to) * to;
 
-/** How large a picture has to be on the sheet: twice what the ad draws, which the largest screens show, and never larger than it is. */
-export function sheetSize(own: { width: number; height: number }, drawn: { w: number; h: number }): { width: number; height: number } {
-  const k = Math.min(1, Math.max((2 * drawn.w) / own.width, (2 * drawn.h) / own.height));
+/** How large a picture has to be on the sheet: what is drawn times the dots the largest screen has for it, and never larger than it is. */
+export function sheetSize(own: { width: number; height: number }, drawn: { w: number; h: number }, dots = 2): { width: number; height: number } {
+  const k = Math.min(1, Math.max((dots * drawn.w) / own.width, (dots * drawn.h) / own.height));
   return { width: Math.max(1, Math.round(own.width * k)), height: Math.max(1, Math.round(own.height * k)) };
 }
 

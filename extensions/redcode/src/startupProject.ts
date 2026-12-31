@@ -4,7 +4,9 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { Ad } from "./ads";
+import { cleanAd } from "./adClean";
+import { picturesOf, sheetFiles, writeSheet, type AdTools } from "./adPictures";
+import { shapeSize, type Ad, type AdPictures } from "./ads";
 import { binkInfo, forGame } from "./bink";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
@@ -48,16 +50,26 @@ export function cleanRows(rows: unknown): StartupRow[] {
     if (!isId(r.id) || seen.has(r.id)) continue;
     const base = { id: r.id, name: String(r.name ?? r.id).slice(0, 80), ...(r.off === true ? { off: true } : {}) };
     if (r.kind === "video" && isNumber(r.length, 0.05, 600)) out.push({ kind: "video", ...base, length: r.length });
-    else if (r.kind === "card" && isCard(r.card)) out.push({ kind: "card", ...base, card: r.card });
+    else if (r.kind === "card" && isCard(r.card)) out.push({ kind: "card", ...base, card: cleanCard(r.card) });
     else continue;
     seen.add(r.id);
   }
   return startRows(out as StartRow[]) as StartupRow[];
 }
 
-function isCard(card: unknown): card is Ad {
-  const c = card as Ad | undefined;
-  return !!c && typeof c === "object" && c.version === 1 && c.shape === "16x9" && isNumber(c.length, 0.5, 120) && Array.isArray(c.background) && Array.isArray(c.layers) && c.layers.every((l) => l && typeof l === "object" && Array.isArray(l.color) && Array.isArray(l.clips) && !!l.place);
+const Card = "16x9";
+/** The start is drawn at 3840 by 2160. */
+const Dots = 3840 / shapeSize(Card)[0];
+
+const isCard = (card: unknown): card is Ad => !!card && typeof card === "object" && (card as Ad).version === 1 && Array.isArray((card as Ad).layers);
+/** A card is an ad of the screen's shape that plays once. */
+function cleanCard(card: Ad): Ad {
+  const c = cleanAd({ ...card, shape: Card, shapes: [Card], times: undefined, loop: 0 });
+  for (const l of c.layers) {
+    delete l.not;
+    delete l.places;
+  }
+  return c;
 }
 
 export function readSetup(projectDir: string): StartupSetup {
@@ -117,29 +129,31 @@ export const changesStart = (rows: readonly StartupRow[]): boolean => rows.some(
 /** The game's two files in the project that are not as Apply left them: another tool's work, or the modder's own. */
 export const foreign = (projectDir: string, setup: StartupSetup): string[] => foreignFiles(projectDir, [StartWidget, StartAnim], setup.made);
 
-export interface StartupBridge {
-  toJson(gamePath: string): Promise<{ json: string | null }>;
-  fromJson(outFile: string, source: { json: string }): Promise<unknown>;
-}
-
 /** Writes the game's files for the list. The caller has asked about `foreign` first. */
-export async function applyStartup(b: StartupBridge, projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
+export async function applyStartup(t: AdTools, projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
   if (!changesStart(setup.rows)) return { ...(await backToGame(projectDir, setup)), applied: listKey(setup.rows) };
   const own = `${ownFolder(modName)}\\startup\\`;
-  const rows = setup.rows.map((r): StartRow => (r.kind === "game" ? r : r.kind === "video" ? { ...r, video: `${own}${r.id}.bk2` } : { ...r, pictures: { atlas: "", part: (f) => f } }));
   const videos = setup.rows.filter((r) => r.kind === "video" && !r.off) as Extract<StartupRow, { kind: "video" }>[];
   for (const v of videos) if (!fs.existsSync(videoFile(projectDir, v.id))) throw new Error(`The video "${v.name}" is not in the project any more. Add it again, or take its row out.`);
   const read = async (p: string) => {
-    const { json } = await b.toJson(p);
+    const { json } = await t.bridge.toJson(p);
     if (!json) throw new Error(`REDbridge gave nothing for ${p}.`);
     return json;
   };
+  const list: MadeFile[] = [], sheets = new Map<string, AdPictures>();
+  for (const r of setup.rows) {
+    const pictures = r.kind === "card" && !r.off ? picturesOf(r.card, [Card]) : [];
+    if (r.kind !== "card" || !pictures.length) continue;
+    const f = sheetFiles(`${own}${r.id}`), sheet = await writeSheet(t, projectDir, "startup", f, pictures, Dots);
+    list.push(...sheet.made);
+    sheets.set(r.id, { atlas: f.atlas, part: sheet.part });
+  }
+  const rows = setup.rows.map((r): StartRow => (r.kind === "game" ? r : r.kind === "video" ? { ...r, video: `${own}${r.id}.bk2` } : { ...r, pictures: sheets.get(r.id) ?? { atlas: "", part: () => "" } }));
   const made = startFiles(rows, { widget: await read(StartWidget), anim: await read(StartAnim) });
-  const list: StartupSetup["made"] = [];
   const write = async (gamePath: string, make: (file: string) => Promise<unknown>) => void list.push(await makeFile(projectDir, gamePath, make));
   for (const v of videos) await write(`${own}${v.id}.bk2`, (file) => fs.promises.copyFile(videoFile(projectDir, v.id), file));
-  if (made.widget) await write(StartWidget, (file) => b.fromJson(file, { json: made.widget! }));
-  await write(StartAnim, (file) => b.fromJson(file, { json: made.anim }));
+  if (made.widget) await write(StartWidget, (file) => t.bridge.fromJson(file, { json: made.widget! }));
+  await write(StartAnim, (file) => t.bridge.fromJson(file, { json: made.anim }));
   removeMade(projectDir, leftOver(setup.made, list));
   return { version: 1, rows: setup.rows, made: list, applied: listKey(setup.rows) };
 }

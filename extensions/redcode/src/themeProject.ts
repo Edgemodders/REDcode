@@ -32,7 +32,7 @@ export interface ThemeSetup {
 }
 
 /** Where an editor keeps the modder's own pictures, in source/raw. */
-export type PictureFolder = "theme" | "ads";
+export type PictureFolder = "theme" | "ads" | "startup";
 export const themeFile = (projectDir: string): string => path.join(projectDir, "source", "theme.json");
 export const pictureFile = (projectDir: string, file: string, folder: PictureFolder = "theme"): string => path.join(projectDir, "source", "raw", folder, file);
 export const themeKey = (backdrop: Backdrop): string => hashOf(Buffer.from(JSON.stringify(backdrop)));
