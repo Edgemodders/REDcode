@@ -1,15 +1,12 @@
 // The Startup Editor's part in a project (docs/design/startup-editor.md): the list in source/startup.json, the modder's own
 // videos in source/raw, and Apply, which writes the game's files for it under source/archive. No VS Code imports.
-//
-// Apply remembers what it wrote by its hash. A file that is not as Apply left it is somebody's own work: it is named in
-// `foreign`, and neither written over nor deleted without a yes.
+// src/madeFiles.ts remembers what Apply wrote, so a file somebody changed is named and never lost.
 
-import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Ad } from "./ads";
 import { binkInfo, forGame } from "./bink";
-import { isInside, safeGamePath } from "./library";
+import { cleanMade, foreignFiles, hashOf, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
 import type { StartupRow } from "./startupTypes";
 
@@ -21,16 +18,14 @@ export interface StartupSetup {
   version: 1;
   rows: StartupRow[];
   /** What Apply wrote last: game paths and their hashes. */
-  made: { path: string; hash: string }[];
+  made: MadeFile[];
   /** The list Apply wrote last, as `listKey` has it. */
   applied?: string;
 }
 
 export const startupFile = (projectDir: string): string => path.join(projectDir, "source", "startup.json");
-const archiveFile = (projectDir: string, gamePath: string): string => path.join(projectDir, "source", "archive", ...gamePath.split("\\"));
 /** Where a video of the modder's own waits, so Apply can bring it in again after Back to the Game's. */
 export const videoFile = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.bk2`);
-const hashOf = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 export const listKey = (rows: readonly StartupRow[]): string => hashOf(Buffer.from(JSON.stringify(rows)));
 
 export const firstRows = (): StartupRow[] => StartParts.map((p) => ({ kind: "game", part: p.id, skip: true }));
@@ -74,17 +69,10 @@ export function readSetup(projectDir: string): StartupSetup {
   }
   const j = JSON.parse(text) as Partial<StartupSetup>;
   if (j?.version !== 1) throw new Error("source/startup.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  const made = (Array.isArray(j.made) ? j.made : []).filter((m) => m && typeof m.hash === "string" && typeof m.path === "string" && safeGamePath(m.path) === m.path);
-  return { version: 1, rows: cleanRows(j.rows), made, ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  return { version: 1, rows: cleanRows(j.rows), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 
-export function writeSetup(projectDir: string, setup: StartupSetup): void {
-  const file = startupFile(projectDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const part = `${file}.${process.pid}.part`;
-  fs.writeFileSync(part, `${JSON.stringify(setup, undefined, 2)}\n`);
-  fs.renameSync(part, file);
-}
+export const writeSetup = (projectDir: string, setup: StartupSetup): void => writeJson(startupFile(projectDir), setup);
 
 /** A name no row has yet, made from a file's or a card's name. */
 export function newId(rows: readonly StartupRow[], from: string): string {
@@ -126,21 +114,8 @@ export const ownFolder = (modName: string): string => modName.toLowerCase().repl
 /** Whether the list asks for anything the game does not do by itself. */
 export const changesStart = (rows: readonly StartupRow[]): boolean => rows.some((r) => (r.kind === "game" ? r.skip : !r.off));
 
-const now = (projectDir: string, gamePath: string): string | undefined => {
-  try {
-    return hashOf(fs.readFileSync(archiveFile(projectDir, gamePath)));
-  } catch {
-    return undefined;
-  }
-};
-
 /** The game's two files in the project that are not as Apply left them: another tool's work, or the modder's own. */
-export function foreign(projectDir: string, setup: StartupSetup): string[] {
-  return [StartWidget, StartAnim, ...setup.made.map((m) => m.path).filter((p) => p !== StartWidget && p !== StartAnim)].filter((p) => {
-    const h = now(projectDir, p);
-    return h !== undefined && h !== setup.made.find((m) => m.path === p)?.hash;
-  });
-}
+export const foreign = (projectDir: string, setup: StartupSetup): string[] => foreignFiles(projectDir, [StartWidget, StartAnim], setup.made);
 
 export interface StartupBridge {
   toJson(gamePath: string): Promise<{ json: string | null }>;
@@ -161,36 +136,13 @@ export async function applyStartup(b: StartupBridge, projectDir: string, modName
   };
   const made = startFiles(rows, { widget: await read(StartWidget), anim: await read(StartAnim) });
   const list: StartupSetup["made"] = [];
-  const write = async (gamePath: string, make: (file: string) => Promise<unknown>) => {
-    const file = archiveFile(projectDir, gamePath);
-    await fs.promises.mkdir(path.dirname(file), { recursive: true });
-    await make(file);
-    list.push({ path: gamePath, hash: hashOf(await fs.promises.readFile(file)) });
-  };
+  const write = async (gamePath: string, make: (file: string) => Promise<unknown>) => void list.push(await makeFile(projectDir, gamePath, make));
   for (const v of videos) await write(`${own}${v.id}.bk2`, (file) => fs.promises.copyFile(videoFile(projectDir, v.id), file));
   if (made.widget) await write(StartWidget, (file) => b.fromJson(file, { json: made.widget! }));
   await write(StartAnim, (file) => b.fromJson(file, { json: made.anim }));
   // What the last Apply wrote and this one does not need.
   removeMade(projectDir, setup.made.filter((m) => !list.some((x) => x.path === m.path)));
   return { version: 1, rows: setup.rows, made: list, applied: listKey(setup.rows) };
-}
-
-/** Deletes files Apply wrote, only while they are as it left them. */
-function removeMade(projectDir: string, made: StartupSetup["made"]): void {
-  const root = path.join(projectDir, "source", "archive");
-  for (const m of made) {
-    const file = archiveFile(projectDir, m.path);
-    if (!isInside(file, root) || file === root || now(projectDir, m.path) !== m.hash) continue;
-    fs.unlinkSync(file);
-    // The folders that are empty now go too: rmdir takes no folder with something in it.
-    for (let dir = path.dirname(file); dir !== root && isInside(dir, root); dir = path.dirname(dir)) {
-      try {
-        fs.rmdirSync(dir);
-      } catch {
-        break;
-      }
-    }
-  }
 }
 
 /** Takes Apply's files out again. The list and the modder's videos stay. */

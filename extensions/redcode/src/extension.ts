@@ -54,6 +54,7 @@ import { writeBlenderAnimScript, findBlender, writeBlenderScript } from "./blend
 import { TweakClaims, TweakDb, TweakHover, TweakTree, type TweakNode } from "./tweakView";
 import { PerkTreesView } from "./perkTreesView";
 import { StartupView } from "./startupView";
+import { ThemeView } from "./themeView";
 import { TweakRecordPanel } from "./tweakRecordPanel";
 import { LocHover, LocTree, locKeyOf, locLanguage, locTextOf, type LocNode } from "./locView";
 import type { LocEntry } from "./types";
@@ -194,7 +195,9 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   locTree = new LocTree(() => bridge, () => project?.dir);
   tweakPanel = new TweakRecordPanel(context.extensionUri, tweakDb, tweakClaims, log, (gamePath) => void openGameFileByPath(gamePath));
   const perkTrees = new PerkTreesView(context.extensionUri, () => bridge, path.join(storage.fsPath, "perks"), log);
-  const startupEditor = new StartupView(context.extensionUri, () => bridge, () => project, projectChanged.event, path.join(storage.fsPath, "startup"), log);
+  const editorTab = (folder: string) => ({ extensionUri: context.extensionUri, bridge: () => bridge, project: () => project, projectChanged: projectChanged.event, cache: path.join(storage.fsPath, folder), log });
+  const startupEditor = new StartupView(editorTab("startup"));
+  const themeEditor = new ThemeView(editorTab("theme"));
   explorer = new ProjectExplorer(() => project, context.workspaceState);
   textures = new TextureViewer(() => bridge, storage, log);
   const cr2w = new Cr2wEditorProvider(
@@ -262,7 +265,9 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.languages.registerHoverProvider([{ language: "yaml" }, { language: "tweak" }], new TweakHover(tweakDb)),
     perkTrees.register(),
     startupEditor.register(),
+    themeEditor.register(),
     vscode.commands.registerCommand("redcode.openStartupEditor", () => startupEditor.show()),
+    vscode.commands.registerCommand("redcode.openThemeEditor", () => themeEditor.show()),
     vscode.commands.registerCommand("redcode.openPerkTrees", () => perkTrees.show()),
     vscode.commands.registerCommand("redcode.openTweakRecord", (arg?: string | TweakNode) => openTweakRecord(arg)),
     vscode.commands.registerCommand("redcode.openTweakRecordIn", (arg?: string | TweakNode) => openTweakRecordIn(arg)),

@@ -1,0 +1,78 @@
+// The Theme Editor's heavy work with PNG files: painting the game's background at full size takes seconds, so it runs in a
+// thread of its own (dist/themePaint.js) and the editor stays quick. No VS Code imports.
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { fit, linesOf, paintBackdrop, putInto, shrink, straighten, type Backdrop, type Pixels } from "./backdrop";
+
+interface PngModule {
+  PNG: { sync: { read(bytes: Buffer): Pixels; write(png: Pixels, options?: { deflateLevel?: number }): Buffer }; new (options: { width: number; height: number }): Pixels & { data: Buffer } };
+}
+const pngjs = (): PngModule => require("pngjs") as PngModule;
+
+export interface PaintOut {
+  /** The PNG to write. */
+  file: string;
+  width: number;
+  height: number;
+  bright?: number;
+  /** A part of an atlas: the sheet it goes into, and where. */
+  sheet?: { file: string; left: number; top: number };
+}
+
+export type PaintJob =
+  | { do: "shrink"; from: string; to: string; width: number; height: number }
+  | { do: "paint"; backdrop: Backdrop; game: string; picture?: string; outs: PaintOut[] };
+
+const read = (file: string): Pixels => pngjs().PNG.sync.read(fs.readFileSync(file));
+function write(file: string, p: Pixels): void {
+  const { PNG } = pngjs(), png = new PNG({ width: p.width, height: p.height });
+  png.data.set(p.data);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, PNG.sync.write(png, { deflateLevel: 1 }));
+}
+
+export function runPaint(job: PaintJob): void {
+  if (job.do === "shrink") {
+    const p = read(job.from);
+    return write(job.to, shrink(p, ...fit(p.width, p.height, job.width, job.height)));
+  }
+  const game = read(job.game), picture = job.picture ? read(job.picture) : undefined, lines = job.backdrop.lines > 0 ? linesOf(game) : undefined;
+  for (const o of job.outs) {
+    const p = paintBackdrop(job.backdrop, o.width, o.height, { game, lines, picture, bright: o.bright });
+    if (!o.sheet) write(o.file, p);
+    else {
+      const sheet = read(o.sheet.file);
+      straighten(sheet);
+      putInto(sheet, p, o.sheet.left, o.sheet.top);
+      write(o.file, sheet);
+    }
+  }
+}
+
+/** Runs a job in a thread of its own. `script` is this file's bundle. */
+export function paintAside(script: string, job: PaintJob): Promise<void> {
+  return new Promise((done, fail) => {
+    const worker = new Worker(script, { workerData: job });
+    let said = false;
+    worker.once("message", (error: string | null) => {
+      said = true;
+      if (error) fail(new Error(error));
+      else done();
+    });
+    worker.once("error", fail);
+    worker.once("exit", (code) => {
+      if (!said) fail(new Error(`The picture could not be painted (code ${code}).`));
+    });
+  });
+}
+
+if (!isMainThread && parentPort && (workerData as PaintJob | undefined)?.do) {
+  try {
+    runPaint(workerData as PaintJob);
+    parentPort.postMessage(null);
+  } catch (e) {
+    parentPort.postMessage(e instanceof Error ? e.message : String(e));
+  }
+}

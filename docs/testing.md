@@ -4970,6 +4970,29 @@ After: turn off and remove all six in EDGEdeck, turn **Fast Launch** back on, an
 |---|---|
 | 2026-12-31, built, by script | All six mods build. The scripts compile with the installed game's own compiler beside Codeware's. Read back through REDbridge: the game's own part of the start screen is unchanged in both of its copies, with our card, video and notice in front; the font's bytes are those of its file; both copies of the ad are alike. Nothing has run in the game |
 
+## Theme Editor, the background (TH1)
+
+`docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.
+
+| Step | Do | Should see |
+|---|---|---|
+| TE-1 | Press F1 and run **REDcode: Open Theme Editor** | The game's own dark red background, **Game's Own** picked on the left, "The game's own" at the top right |
+| TE-2 | Under **Start from**, click **Harbor** | A blue-green gradient with a dashed line over it, three colors on the right, "Not applied yet" |
+| TE-3 | On the preview, drag the circle at the line's top left end to the middle, then click **Round** on the right | The gradient follows the drag, then runs outwards from the circle |
+| TE-4 | Click the preview's empty part, press Ctrl+Z twice, then Ctrl+Y twice | Back to straight and to the corner, then both again |
+| TE-5 | Click **Picture** on the left and pick your photo | The photo fills the preview, half as light as it is |
+| TE-6 | Drag the photo on the preview, turn the mouse wheel over it, then move **Blur** on the right | It moves, grows and shrinks, and goes soft |
+| TE-7 | Move **Darker** to 0 with a light photo | The line under the preview says that it is light and may be hard to read on |
+| TE-8 | Press and hold **Before** at the top | The game's own background while it is held |
+| TE-9 | Click **Apply** and wait about half a minute | "In the project". `source/archive/base/gameplay/gui/fullscreen` has two files in `pause_menu/tex` and three in `perks`. The editor stays quick while it paints |
+| TE-10 | Double-click `menu_bg_texture.xbm` in the project | The picture as on the preview |
+| TE-11 | Close the Theme Editor's tab and run **REDcode: Open Theme Editor** again | The same picture and settings, "In the project" |
+| TE-12 | Click **Back to the Game's**, then **Take Out** | The five files and their empty folders are gone; the photo stays in `source/raw/theme` |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: the painter, a theme from somebody else, Apply and Back. The page in Chrome over a scratch project and the real REDbridge 0.25.0: TE-1 to TE-9 and TE-12 as expected. The five textures read back at the game's sizes and setups, the perk screen's copy 0.80 as bright, the rest of its sheet as it was. Not run in VS Code |
+
 ## Startup Editor (SU1)
 
 The tab that sets what plays before the main menu (`docs/design/startup-editor.md`, SU1 as built). No game needed.

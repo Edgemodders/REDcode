@@ -4712,6 +4712,104 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(n, 3, "and nothing opens after the tab is gone");
   });
 
+  await check("theme editor: a gradient, the game's lines, a picture and the edges are painted where they belong", () => {
+    const bd = require("../dist/backdrop.js");
+    const solid = (w, h, c) => ({ width: w, height: h, data: Uint8Array.from({ length: w * h * 4 }, (_, i) => c[i % 4]) });
+    const at = (p, x, y) => [...p.data.subarray((y * p.width + x) * 4, (y * p.width + x) * 4 + 4)];
+    const near = (a, b, by, why) => assert.ok(a.every((n, i) => Math.abs(n - b[i]) <= by), `${why}: ${a} for ${b}`);
+    const flat = { ...bd.gameBackdrop(), kind: "gradient", lines: 0, stops: [{ at: 0, color: [1, 0, 0] }, { at: 1, color: [0, 0, 1] }], from: [0, 0.5], to: [1, 0.5] };
+    const p = bd.paintBackdrop(flat, 160, 90);
+    // The first pixel's middle is a little way along already.
+    near(at(p, 0, 45), [255, 0, 0, 255], 8, "starts red");
+    near(at(p, 159, 5), [0, 0, 255, 255], 8, "ends blue, on every row");
+    const round = bd.paintBackdrop({ ...flat, shape: "round", from: [0.5, 0.5], to: [0.5, 1] }, 160, 90);
+    near(at(round, 80 + 30, 45), at(round, 80, 45 + 30), 12, "a round one is round on a wide frame");
+    near(at(round, 2, 45), [0, 0, 255, 255], 3, "and the last color goes on past its edge");
+    // A game picture with one light line: only the line is added, and it takes the color it lies on.
+    const game = solid(160, 90, [20, 20, 20, 255]);
+    for (let x = 0; x < 160; x++) game.data.set([60, 20, 20, 255], (40 * 160 + x) * 4);
+    const blue = { ...flat, stops: [{ at: 0, color: [0, 0, 0.5] }, { at: 1, color: [0, 0, 0.5] }] };
+    const lined = bd.paintBackdrop({ ...blue, lines: 1 }, 160, 90, { game });
+    assert.ok(at(lined, 80, 40)[2] > at(lined, 80, 60)[2] + 3 && at(lined, 80, 40)[2] - at(lined, 80, 60)[2] > at(lined, 80, 40)[0]);
+    near(at(lined, 80, 60), [0, 0, 128, 255], 1, "beside it nothing changes");
+    // A picture half as large as the frame, darker: the gradient shows around it and through what is see-through.
+    const picture = solid(32, 18, [200, 100, 50, 255]);
+    picture.data[(9 * 32 + 16) * 4 + 3] = 0;
+    const laid = { ...blue, kind: "picture", picture: { file: "a.png", name: "a", x: 0.5, y: 0.5, scale: 0.5, darker: 0.5, blur: 0 } };
+    near(at(bd.paintBackdrop(laid, 160, 90, { picture }), 50, 30), [100, 50, 25, 255], 1, "the picture, half as light");
+    near(at(bd.paintBackdrop(laid, 160, 90, { picture }), 10, 10), [0, 0, 128, 255], 1, "the gradient around it");
+    assert.ok(at(bd.paintBackdrop({ ...laid, picture: { ...laid.picture, scale: 5 } }, 160, 90, { picture }), 90, 50)[2] > 60, "and through its hole");
+    const edged = bd.paintBackdrop({ ...blue, edges: 1 }, 160, 90);
+    assert.ok(at(edged, 0, 0)[2] < 5 && at(edged, 80, 45)[2] > 125);
+    assert.deepEqual(at(bd.paintBackdrop(bd.gameBackdrop(), 160, 90, { game }), 5, 40), [60, 20, 20, 255], "the game's own stays as it is");
+    assert.ok(bd.Backdrops.every((b) => bd.lightness(bd.paintBackdrop(b.backdrop, 80, 45)) < 0.12), "the ready ones are dark enough to read on");
+    // A see-through white of the game's comes back from the import as it was: straightened here, multiplied there in linear light.
+    const soft = solid(1, 1, [57, 57, 57, 57]), lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), dis = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+    bd.straighten(soft);
+    assert.equal(Math.round(dis(lin(soft.data[0] / 255) * (57 / 255)) * 255), 57);
+    const sheet = solid(10, 10, [9, 9, 9, 9]);
+    bd.putInto(sheet, solid(4, 4, [200, 0, 0, 255]), 1, 1);
+    assert.deepEqual([at(sheet, 0, 0)[0], at(sheet, 5, 5)[0], at(sheet, 6, 6)[0]], [200, 200, 9], "a part repeats its border by one pixel and no further");
+  });
+
+  await check("theme editor: a theme from somebody else is cleaned", () => {
+    const { cleanBackdrop, gameBackdrop } = require("../dist/backdrop.js");
+    assert.deepEqual(cleanBackdrop(undefined), gameBackdrop());
+    const b = cleanBackdrop({ kind: "picture", picture: { file: "..\\..\\x.png" }, stops: [{ at: 5, color: [2, -1, "x"] }, { at: 0, color: [0, 0, 0] }, null], from: [NaN, 9], lines: 99, edges: "a" });
+    assert.deepEqual([b.kind, b.picture, b.stops, b.from, b.lines, b.edges], ["game", undefined, [{ at: 0, color: [0, 0, 0] }, { at: 1, color: [1, 0, 0] }], [0.15, 2], 2, 0]);
+    assert.equal(cleanBackdrop({ kind: "gradient", stops: Array.from({ length: 9 }, () => ({ at: 0, color: [0, 0, 0] })) }).stops.length, 5);
+  });
+
+  await check("theme editor: Apply paints the menus' background and the perk screen's copy, and Back takes them out", async () => {
+    const tp = require("../dist/themeProject.js"), { Backdrops } = require("../dist/backdrop.js"), { runPaint, paintAside } = require("../dist/themePaint.js");
+    const { PNG } = require("pngjs"), dir = path.join(tmp, "themeproject"), at = (...p) => path.join(dir, "source", ...p), cache = path.join(tmp, "themecache");
+    fs.mkdirSync(at("archive"), { recursive: true });
+    const png = (w, h, c) => {
+      const p = new PNG({ width: w, height: h });
+      for (let i = 0; i < p.data.length; i++) p.data[i] = c[i % 4];
+      return PNG.sync.write(p);
+    };
+    const sheet = tp.PerkAtlas.replace(".inkatlas", ".xbm"), asked = [];
+    const atlas = { Data: { RootChunk: { slots: { Elements: [{ texture: { DepotPath: { $value: sheet } }, parts: [{ partName: { $value: "vignette" } }, { partName: { $value: "Background" }, clippingRectInUVCoords: { Left: 0.0125, Top: 0.0125, Right: 0.9875, Bottom: 0.5 } }] }, { texture: { DepotPath: { $value: "0" } }, parts: [] }] } } } };
+    const bridge = {
+      toJson: async () => ({ json: JSON.stringify(atlas) }),
+      toPng: async (p, out) => (asked.push(p), fs.writeFileSync(out, p === sheet ? png(80, 80, [7, 7, 7, 255]) : png(64, 36, [30, 10, 10, 255]))),
+      imageToPng: async (f, out) => fs.writeFileSync(out, png(8, 8, [250, 250, 250, 255])),
+      importFile: async (f, raw, archive, keep, template, setup) => fs.writeFileSync(path.join(archive, path.relative(raw, f).replace(/\.png$/, ".xbm")), Buffer.concat([Buffer.from(`${setup.compression}|`), fs.readFileSync(f)])),
+    };
+    // Smaller than the game's, so the check stays quick; the last is made in a thread of its own, as in the editor.
+    let sizes = [];
+    const paint = async (job) => (sizes = job.outs?.map((o) => [o.width, o.height]) ?? [], runPaint(job.outs ? { ...job, outs: job.outs.map((o) => (o.sheet ? o : { ...o, width: 64, height: 36 })) } : job));
+    const t = { bridge, cache, paint };
+    let theme = { ...tp.readTheme(dir), backdrop: Backdrops[0].backdrop };
+    tp.writeTheme(dir, theme);
+    assert.deepEqual(tp.readTheme(dir), theme, "the theme comes back as it was kept");
+    theme = await tp.applyTheme(t, dir, theme);
+    assert.deepEqual(theme.made.map((m) => m.path), [...tp.MenuPictures.map((m) => m.path), sheet]);
+    assert.deepEqual(sizes, [[3840, 2160], [1920, 1080], [78, 39]]);
+    const written = fs.readFileSync(at("archive", ...sheet.split("\\"))), made = PNG.sync.read(written.subarray(written.indexOf("|") + 1));
+    assert.ok(written.subarray(0, 12).toString() === "TCM_DXTAlpha" && made.data[(20 * 80 + 5) * 4 + 2] > 20 && made.data[(60 * 80 + 40) * 4] === 7, "only the background's part of the sheet changes");
+    assert.deepEqual([tp.foreignTheme(dir, theme), theme.applied === tp.themeKey(theme.backdrop), fs.readdirSync(cache).filter((f) => f.startsWith("making-"))], [[], true, []]);
+    // Another kind of picture is read once, and the game's own are not asked for again.
+    fs.writeFileSync(path.join(tmp, "Night City.JPG"), "not really one");
+    const picture = await tp.addPicture(dir, path.join(tmp, "Night City.JPG"));
+    assert.deepEqual([picture, await tp.addPicture(dir, path.join(tmp, "Night City.JPG"))], [{ file: "night_city.jpg", name: "Night City.JPG" }, picture], "the same picture twice is one file");
+    fs.writeFileSync(path.join(tmp, "Night City.JPG"), "another");
+    assert.equal((await tp.addPicture(dir, path.join(tmp, "Night City.JPG"))).file, "night_city_2.jpg");
+    await assert.rejects(tp.addPicture(dir, path.join(import.meta.dirname, "unit.mjs")), /not a picture/);
+    const before = asked.length;
+    theme = await tp.applyTheme(t, dir, { ...theme, backdrop: { ...theme.backdrop, kind: "picture", picture: { ...picture, x: 0.5, y: 0.5, scale: 1, darker: 0, blur: 0 } } });
+    assert.equal(asked.length, before);
+    // One changed since stays, and is named.
+    fs.appendFileSync(at("archive", ...sheet.split("\\")), "x");
+    assert.deepEqual(tp.foreignTheme(dir, theme), [sheet]);
+    const back = tp.takeOutTheme(dir, theme);
+    assert.deepEqual([back.made, back.backdrop.kind, fs.existsSync(at("archive", ...sheet.split("\\"))), fs.existsSync(at("archive", ...tp.MenuPictures[0].path.split("\\")))], [[], "picture", true, false]);
+    await paintAside(require.resolve("../dist/themePaint.js"), { do: "shrink", from: path.join(cache, "menu_bg_texture.png"), to: path.join(cache, "small.png"), width: 16, height: 16 });
+    assert.deepEqual([PNG.sync.read(fs.readFileSync(path.join(cache, "small.png"))).width, PNG.sync.read(fs.readFileSync(path.join(cache, "small.png"))).height], [16, 9]);
+    await assert.rejects(paintAside(require.resolve("../dist/themePaint.js"), { do: "shrink", from: path.join(cache, "nothing.png"), to: path.join(cache, "x.png"), width: 1, height: 1 }), /nothing\.png/);
+  });
+
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {
     const sp = require("../dist/startupProject.js"), dir = path.join(tmp, "startbad");
     fs.mkdirSync(path.join(dir, "source"), { recursive: true });

@@ -4,7 +4,7 @@ title: Theme Editor
 
 # Theme Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. Nothing is built yet but the code that writes a font file. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1) is built, not yet seen in the game; the rest is not. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for three jobs.
 
@@ -110,6 +110,25 @@ The theme is one file in the project, so the editor opens again as it was left, 
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
 | TH3b | The fonts and text sizes, with the preview | A chosen font is in the game's menus and HUD, and Russian and Japanese still read |
 | TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode | A changed color shows without a restart |
+
+## TH1 as built
+
+Built on 2026-12-31. **REDcode: Open Theme Editor** opens a tab with the menu background.
+
+| Part | How it is |
+|---|---|
+| Kinds | **Game's Own**, **Gradient**, **Picture**, and seven ready gradients of our own under **Start from** |
+| Gradient | Two to five colors on a line, straight or round. The line's ends and the colors are dragged on the preview, or moved with the arrow keys. Colors blend in OKLab, so the middle does not go grey |
+| Picture | PNG, JPG, TGA, DDS, BMP or TIFF, copied into `source/raw/theme`. Dragged on the preview, sized with the wheel. Where it does not reach, or is see-through, the gradient shows |
+| Game's lines | The game's own faint lines, taken out of its picture and drawn in the color they lie on, 0 to 200% |
+| Dark edges | Darkens our picture, on top of the game's own darkening. Making the edges **lighter** than the game's waits for TH0: that darkening is in a settings file for all menus (`composition_params.inkfullscreencomposition`), and we have not seen yet which screen uses which |
+| Too light | A line says so when the text would be hard to read |
+| Preview and file | One painter (`src/backdrop.ts`) makes both, so they match. The large ones are painted in a thread of their own |
+| Apply | Five textures: the background in two sizes, and the perk screen's copy in three. About 25 s |
+| The perk screen | Its copy is 0.81 as bright as the background (measured in the game's files), and the game does not darken its edges (measured in pictures of the game). Only that part of its sheet changes |
+| Kept in | `source/theme.json`. A file changed by somebody else is named before it is replaced, and stays when the theme is taken out |
+
+Found on the way: the import of a picture multiplies see-through colors by their opacity in linear light, where the game's own files have it done in display values. The perk screen's sheet is prepared for that, and comes back within 0.03 of 255.
 
 ## Agreed
 

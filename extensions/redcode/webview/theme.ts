@@ -1,0 +1,496 @@
+// The Theme Editor's page (docs/design/theme-editor.md, TH1): the background of the game's pause screens, a gradient or a
+// picture, painted by the same code that writes it for the game. The host (src/themeView.ts) keeps the theme in the project.
+
+import { Backdrops, gameBackdrop, lightness, linesOf, MaxStops, paintBackdrop, type Backdrop, type Pixels, type Rgb } from "../src/backdrop";
+import type { FromPage, ToPage } from "../src/themeTypes";
+import { el, sideSplitter } from "./viewerKit";
+
+interface PageState {
+  side?: number;
+}
+declare function acquireVsCodeApi(): { postMessage(m: FromPage): void; getState(): PageState | undefined; setState(s: PageState): void };
+const vscode = acquireVsCodeApi();
+const state: PageState = vscode.getState() ?? {};
+
+const root = document.getElementById("theme")!;
+const bar = document.getElementById("bar")!;
+const Width = 960;
+/** Lighter than this as a whole, the menus' light text gets hard to read. The game's own is about 0.06. */
+const TooLight = 0.2;
+
+const button = (label: string, title: string, click: () => void, cls = ""): HTMLButtonElement => {
+  const b = el("button", cls, label);
+  b.type = "button";
+  b.title = title;
+  b.addEventListener("click", click);
+  return b;
+};
+const hex = (c: Rgb): string => `#${c.map((n) => Math.round(n * 255).toString(16).padStart(2, "0")).join("")}`;
+const rgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as Rgb;
+const near = (n: number, a: number, z: number): number => Math.max(a, Math.min(z, n));
+const percent = (n: number): string => `${Math.round(n * 100)}%`;
+
+/** What the host sent, kept over a change of project. */
+let game: { pixels: Pixels; lines: Float32Array } | undefined;
+const pictures = new Map<string, Pixels>();
+
+async function pixelsOf(url: string): Promise<Pixels> {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = el("canvas"), g = c.getContext("2d", { willReadFrequently: true })!;
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  g.drawImage(img, 0, 0);
+  return g.getImageData(0, 0, c.width, c.height);
+}
+function draw(canvas: HTMLCanvasElement, b: Backdrop): Pixels {
+  const p = paintBackdrop(b, canvas.width, canvas.height, { game: game?.pixels, lines: game?.lines, picture: b.picture && pictures.get(b.picture.file) });
+  const image = canvas.getContext("2d")!.createImageData(canvas.width, canvas.height);
+  image.data.set(p.data);
+  canvas.getContext("2d")!.putImageData(image, 0, 0);
+  return p;
+}
+
+class Page {
+  private undo: string[] = [];
+  private redo: string[] = [];
+  private lastKind = "";
+  private busy = false;
+  private before = false;
+  private frame = 0;
+  private full = 0;
+  private waiting = 0;
+  private readonly kinds = el("div", "themekinds");
+  private readonly swatches = el("div", "themeswatches");
+  private readonly canvas = el("canvas");
+  private readonly handles = el("div", "themehandles");
+  private readonly note = el("p", "dim themenote");
+  private readonly side = el("div", "meshside themeside");
+  private readonly status = el("span", "dim");
+  private readonly beforeButton = button("Before", "Hold it to see the game's own background", () => undefined);
+  private readonly applyButton = button("Apply", "Paint the background for the game into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
+  private readonly backButton = button("Back to the Game's", "Take the theme's files out of the project. The theme stays", () => this.host({ type: "back" }));
+
+  constructor(
+    private readonly project: string,
+    private b: Backdrop,
+    private applied: boolean,
+    private made: boolean,
+  ) {
+    const body = el("div", "meshbody themebody"), left = el("div", "themeleft"), main = el("div", "thememain"), stage = el("div", "themestage"), screen = el("div", "themescreen");
+    screen.append(this.canvas, this.handles);
+    stage.append(screen);
+    main.append(stage, this.note);
+    left.append(el("h2", "", "Menu background"), this.kinds, el("h2", "", "Start from"), this.swatches);
+    body.append(left, main, this.side);
+    root.replaceChildren(body);
+    sideSplitter(body, this.side, {
+      view: "theme",
+      name: "Settings",
+      width: state.side,
+      onWidth: (w) => {
+        state.side = w;
+        vscode.setState(state);
+      },
+    });
+    bar.replaceChildren(el("span", "name", "Theme Editor"), el("span", "meta", this.project), el("span", "spacer"), this.status, this.beforeButton, this.backButton, this.applyButton);
+    const hold = (on: boolean) => {
+      if (this.before === on) return;
+      this.before = on;
+      this.paint();
+    };
+    this.beforeButton.addEventListener("pointerdown", () => hold(true));
+    for (const e of ["pointerup", "pointerleave", "pointercancel", "blur"]) this.beforeButton.addEventListener(e, () => hold(false));
+    this.beforeButton.addEventListener("keydown", (e) => (e.key === " " || e.key === "Enter") && hold(true));
+    this.beforeButton.addEventListener("keyup", () => hold(false));
+    this.dragPicture(screen);
+    for (const w of Backdrops) {
+      const s = button("", w.name, () => this.change("ready", (b) => ({ ...w.backdrop, lines: b.lines, edges: b.edges, ...(b.picture ? { picture: b.picture } : {}) }), true), "themeswatch"), c = el("canvas");
+      c.width = 96;
+      c.height = 54;
+      draw(c, { ...w.backdrop, lines: 0 });
+      s.append(c, el("span", "", w.name));
+      this.swatches.append(s);
+    }
+    document.onkeydown = (e) => this.key(e);
+    this.drawAll();
+    this.wantPicture();
+  }
+
+  private host(m: FromPage): void {
+    // What was dragged a moment ago goes first.
+    if (m.type === "apply" || m.type === "back") this.save(true);
+    vscode.postMessage(m);
+  }
+
+  told(applied: boolean, made: boolean): void {
+    this.applied = applied && !this.waiting;
+    this.made = made;
+    this.drawBar();
+  }
+  setBusy(on: boolean): void {
+    this.busy = on;
+    this.drawBar();
+  }
+  /** The host sent a picture or the game's own. */
+  fresh(): void {
+    this.paint();
+  }
+  chosen(picture: { file: string; name: string }): void {
+    this.change("picture", (b) => ({ ...b, kind: "picture", picture: { x: 0.5, y: 0.5, scale: 1, darker: 0.5, blur: 0, ...picture } }), true);
+  }
+  private wantPicture(): void {
+    const p = this.b.picture;
+    if (p && !pictures.has(p.file)) vscode.postMessage({ type: "wantPicture", file: p.file });
+  }
+
+  /** One change. A drag, or one slider, is one step of Undo. */
+  private change(kind: string, make: (b: Backdrop) => Backdrop, all = false): void {
+    const old = JSON.stringify(this.b);
+    this.b = make(this.b);
+    if (JSON.stringify(this.b) === old) return;
+    if (!kind.startsWith("slide:") || kind !== this.lastKind) this.undo.push(old);
+    this.lastKind = kind;
+    this.redo = [];
+    this.applied = false;
+    this.save();
+    if (all) this.drawAll();
+    else {
+      this.drawBar();
+      this.drawHandles();
+      this.paint(kind.startsWith("slide:"));
+    }
+  }
+  /** A drag ended: the next one is a step of its own. */
+  private settled(): void {
+    this.lastKind = "";
+  }
+  private save(now = false): void {
+    if (now && !this.waiting) return;
+    clearTimeout(this.waiting);
+    const send = () => {
+      this.waiting = 0;
+      vscode.postMessage({ type: "backdrop", backdrop: this.b });
+    };
+    if (now) send();
+    else this.waiting = window.setTimeout(send, 200);
+  }
+  private step(from: string[], to: string[]): void {
+    const b = from.pop();
+    if (!b) return;
+    to.push(JSON.stringify(this.b));
+    this.b = JSON.parse(b) as Backdrop;
+    this.lastKind = "";
+    this.applied = false;
+    this.save();
+    this.drawAll();
+    this.wantPicture();
+  }
+  private key(e: KeyboardEvent): void {
+    const t = e.target;
+    if ((t instanceof HTMLInputElement && t.type !== "range" && t.type !== "color") || t instanceof HTMLSelectElement) return;
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
+    else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
+    else return;
+    e.preventDefault();
+  }
+
+  // ---- drawing ----
+
+  private drawAll(): void {
+    this.drawBar();
+    this.drawKinds();
+    this.drawHandles();
+    this.drawSide();
+    this.paint();
+  }
+  private drawBar(): void {
+    this.status.textContent = this.busy ? "Painting" : this.applied ? (this.made ? "In the project" : "The game's own") : "Not applied yet";
+    this.applyButton.disabled = this.busy || this.applied;
+    this.backButton.disabled = this.busy || !this.made;
+  }
+  /** While something is dragged it is painted at half the size, and in full a moment later. */
+  private paint(quick = false): void {
+    clearTimeout(this.full);
+    if (quick) this.full = window.setTimeout(() => this.paint(), 150);
+    const width = quick ? Width / 2 : Width;
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      if (this.canvas.width !== width) {
+        this.canvas.width = width;
+        this.canvas.height = (width * 9) / 16;
+      }
+      const own = this.before || this.b.kind === "game", p = draw(this.canvas, own ? gameBackdrop() : this.b);
+      this.handles.hidden = own;
+      const missing = !own && this.b.kind === "picture" && this.b.picture && !pictures.has(this.b.picture.file);
+      this.note.textContent = own
+        ? game
+          ? "The game's own background, behind the inventory, cyberware, character and the other pause screens."
+          : "The game's own background shows once REDbridge has read it."
+        : missing
+          ? "The picture is being read. If it stays away, choose it again."
+          : lightness(p) > TooLight
+            ? "This is light. The menus' text is light too, and may be hard to read on it."
+            : "Behind the inventory, cyberware, character and the other pause screens. The game darkens the edges a little more itself.";
+      this.note.classList.toggle("warn", !own && !missing && lightness(p) > TooLight);
+    });
+  }
+
+  private drawKinds(): void {
+    const row = (kind: Backdrop["kind"], label: string, tip: string, click: () => void) => {
+      const b = button(label, tip, click, this.b.kind === kind ? "on" : "");
+      b.setAttribute("aria-pressed", String(this.b.kind === kind));
+      return b;
+    };
+    this.kinds.replaceChildren(
+      row("game", "Game's Own", "Leave the game's background as it is", () => this.change("kind", (b) => ({ ...b, kind: "game" }), true)),
+      row("gradient", "Gradient", "Two to five colors that run into each other", () => this.change("kind", (b) => ({ ...b, kind: "gradient" }), true)),
+      row("picture", "Picture", "A picture of your own", () => (this.b.picture ? this.change("kind", (b) => ({ ...b, kind: "picture" }), true) : this.host({ type: "choosePicture" }))),
+    );
+  }
+
+  /** The gradient's line on the preview: its two ends, and its colors between them. */
+  private drawHandles(): void {
+    if (this.b.kind !== "gradient") return this.handles.replaceChildren();
+    const { from, to, stops, shape } = this.b, svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    [from[0], from[1], to[0], to[1]].forEach((n, i) => line.setAttribute(["x1", "y1", "x2", "y2"][i]!, percent(n)));
+    svg.append(line);
+    const dot = (id: string, cls: string, x: number, y: number, title: string, move: (x: number, y: number) => void) => {
+      const d = this.handles.querySelector<HTMLButtonElement>(`[data-id="${id}"]`) ?? el("button");
+      if (!d.dataset.id) {
+        d.type = "button";
+        d.dataset.id = id;
+      }
+      d.className = `themedot ${cls}`;
+      d.title = title;
+      d.setAttribute("aria-label", title);
+      d.style.left = `${x * 100}%`;
+      d.style.top = `${y * 100}%`;
+      d.onpointerdown = (e) => {
+        d.setPointerCapture(e.pointerId);
+        this.settled();
+      };
+      d.onpointermove = (e) => {
+        if (!d.hasPointerCapture(e.pointerId)) return;
+        const r = this.canvas.getBoundingClientRect();
+        move((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      };
+      d.onpointerup = () => this.settled();
+      d.onkeydown = (e) => {
+        const by = { ArrowLeft: [-0.01, 0], ArrowRight: [0.01, 0], ArrowUp: [0, -0.01], ArrowDown: [0, 0.01] }[e.key];
+        if (!by || e.ctrlKey) return;
+        e.preventDefault();
+        move(x + by[0]!, y + by[1]!);
+      };
+      return d;
+    };
+    const end = (which: "from" | "to") => (x: number, y: number) => this.change(`slide:${which}`, (b) => ({ ...b, [which]: [near(x, 0, 1), near(y, 0, 1)] }));
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    const along = (i: number) => (x: number, y: number) => {
+      // Measured on the 16 by 9 frame, as the gradient is.
+      const kx = dx * 16, ky = dy * 9, long = kx * kx + ky * ky;
+      if (long) this.setStop(i, { at: ((x - from[0]) * 16 * kx + (y - from[1]) * 9 * ky) / long }, "at");
+    };
+    const dots = stops.map((s, i) => {
+      const d = dot(`stop${i}`, "stop", from[0] + dx * s.at, from[1] + dy * s.at, `Color ${i + 1}. Drag it along the line`, along(i));
+      d.style.background = hex(s.color);
+      // On an end of the line the end is what a drag moves; the color's own slider moves it off there.
+      d.classList.toggle("atend", s.at < 0.02 || s.at > 0.98);
+      d.tabIndex = d.classList.contains("atend") ? -1 : 0;
+      return d;
+    });
+    const kept = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.id : undefined;
+    const now: Element[] = [svg, ...dots, dot("from", "end", from[0], from[1], shape === "round" ? "The middle. Drag it" : "Where it starts. Drag it", end("from")), dot("to", "end", to[0], to[1], shape === "round" ? "Its edge. Drag it" : "Where it ends. Drag it", end("to"))];
+    // The same buttons stay in the page, or a drag would lose the one it holds.
+    for (const c of [...this.handles.children]) if (!now.includes(c)) c.remove();
+    this.handles.prepend(svg);
+    for (const n of now.slice(1)) if (!n.isConnected) this.handles.append(n);
+    if (kept && document.activeElement?.getAttribute("data-id") !== kept) this.handles.querySelector<HTMLElement>(`[data-id="${kept}"]`)?.focus();
+  }
+
+  private setStop(i: number, to: Partial<Backdrop["stops"][number]>, what: string): void {
+    this.change(`slide:stop${i}:${what}`, (b) => {
+      const s = b.stops[i]!, below = b.stops[i - 1]?.at ?? 0, above = b.stops[i + 1]?.at ?? 1;
+      return { ...b, stops: b.stops.map((x, j) => (j === i ? { ...s, ...to, at: near(to.at ?? s.at, below, above) } : x)) };
+    });
+  }
+
+  private dragPicture(screen: HTMLElement): void {
+    let last: { x: number; y: number } | undefined;
+    const on = () => this.b.kind === "picture" && this.b.picture;
+    screen.addEventListener("pointerdown", (e) => {
+      if (!on() || e.button) return;
+      last = { x: e.clientX, y: e.clientY };
+      screen.setPointerCapture(e.pointerId);
+      this.settled();
+    });
+    screen.addEventListener("pointermove", (e) => {
+      if (!last) return;
+      const r = this.canvas.getBoundingClientRect(), x = (e.clientX - last.x) / r.width, y = (e.clientY - last.y) / r.height;
+      last = { x: e.clientX, y: e.clientY };
+      this.setPicture("place", (p) => ({ x: near(p.x + x, -1, 2), y: near(p.y + y, -1, 2) }));
+    });
+    const end = () => {
+      last = undefined;
+      this.settled();
+    };
+    screen.addEventListener("pointerup", end);
+    screen.addEventListener("pointercancel", end);
+    screen.addEventListener(
+      "wheel",
+      (e) => {
+        if (!on()) return;
+        e.preventDefault();
+        this.setPicture("scale", (p) => ({ scale: near(p.scale * 1.0015 ** -e.deltaY, 0.1, 8) }));
+        this.drawSide();
+      },
+      { passive: false },
+    );
+  }
+  private setPicture(what: string, make: (p: NonNullable<Backdrop["picture"]>) => Partial<NonNullable<Backdrop["picture"]>>): void {
+    this.change(`slide:picture:${what}`, (b) => (b.picture ? { ...b, picture: { ...b.picture, ...make(b.picture) } } : b));
+  }
+
+  private drawSide(): void {
+    const box = el("div", "themeform"), b = this.b;
+    const slide = (label: string, tip: string, value: number, max: number, take: (n: number) => void, min = 0) => {
+      const l = el("label", "", label), i = el("input"), n = el("span", "themevalue", percent(value)), line = el("span", "themeslide");
+      l.title = tip;
+      i.type = "range";
+      i.min = String(min);
+      i.max = String(max);
+      i.step = "0.01";
+      i.value = String(value);
+      i.addEventListener("input", () => {
+        n.textContent = percent(Number(i.value));
+        take(Number(i.value));
+      });
+      i.addEventListener("change", () => this.settled());
+      line.append(i, n);
+      l.append(line);
+      return l;
+    };
+    if (b.kind === "game") {
+      box.append(el("h2", "", "Game's own"), el("p", "", "Nothing changes. Pick Gradient, Picture or one under Start from."));
+      return this.side.replaceChildren(box);
+    }
+    if (b.kind === "gradient") {
+      box.append(el("h2", "", "Gradient"));
+      const shapes = el("div", "themetools");
+      for (const [shape, label, tip] of [["straight", "Straight", "From one end of the line to the other"], ["round", "Round", "From a middle outwards"]] as const) {
+        const s = button(label, tip, () => this.change("shape", (x) => ({ ...x, shape }), true), b.shape === shape ? "on" : "");
+        s.setAttribute("aria-pressed", String(b.shape === shape));
+        shapes.append(s);
+      }
+      box.append(shapes);
+      b.stops.forEach((s, i) => {
+        const line = el("div", "themestop"), c = el("input");
+        c.type = "color";
+        c.value = hex(s.color);
+        c.title = `Color ${i + 1}`;
+        c.setAttribute("aria-label", `Color ${i + 1}`);
+        c.addEventListener("input", () => this.setStop(i, { color: rgb(c.value) }, "color"));
+        c.addEventListener("change", () => this.settled());
+        const at = el("input");
+        at.type = "range";
+        at.min = "0";
+        at.max = "1";
+        at.step = "0.01";
+        at.value = String(s.at);
+        at.title = "Where on the line it stands";
+        at.setAttribute("aria-label", `Where color ${i + 1} stands`);
+        at.addEventListener("input", () => {
+          this.setStop(i, { at: Number(at.value) }, "at");
+          // It stops at its neighbors.
+          at.value = String(this.b.stops[i]!.at);
+        });
+        at.addEventListener("change", () => this.settled());
+        const out = button("Remove", "Take this color out", () => this.change("stops", (x) => ({ ...x, stops: x.stops.filter((_, j) => j !== i) }), true));
+        out.disabled = b.stops.length <= 2;
+        line.append(c, at, out);
+        box.append(line);
+      });
+      const add = button("Add Color", "One more color, in the widest gap of the line", () => this.addStop());
+      add.disabled = b.stops.length >= MaxStops;
+      const tools = el("div", "themetools");
+      tools.append(add, button("Turn Around", "The colors the other way round", () => this.change("stops", (x) => ({ ...x, stops: x.stops.map((s) => ({ ...s, at: 1 - s.at })).reverse() }), true)));
+      box.append(tools, el("p", "dim", "Drag the line's ends and its colors on the preview. A color's slider moves it along the line."));
+    } else if (b.picture) {
+      const p = b.picture, name = el("p", "", p.name);
+      box.append(el("h2", "", "Picture"), name);
+      const tools = el("div", "themetools");
+      tools.append(
+        button("Choose...", "Another picture", () => this.host({ type: "choosePicture" })),
+        button("Fit", "In the middle, just filling the screen", () => this.change("fit", (x) => ({ ...x, picture: { ...p, x: 0.5, y: 0.5, scale: 1 } }), true)),
+      );
+      box.append(
+        tools,
+        slide("Size", "100% just fills the screen. The mouse wheel on the preview does the same", p.scale, 4, (n) => this.setPicture("scale", () => ({ scale: n })), 0.1),
+        slide("Darker", "The menus' text is light, so a dark picture reads best", p.darker, 1, (n) => this.setPicture("darker", () => ({ darker: n }))),
+        slide("Blur", "Softer, so it does not fight with what lies on it", p.blur, 1, (n) => this.setPicture("blur", () => ({ blur: n }))),
+        el("p", "dim", "Drag the picture on the preview to move it. Where it does not reach, or is see-through, the gradient shows."),
+      );
+    }
+    box.append(
+      el("h2", "", "Over it"),
+      slide("Game's lines", "The faint lines the game's own background has, in your colors. 100% is as in the game", b.lines, 2, (n) => this.change("slide:lines", (x) => ({ ...x, lines: n }))),
+      slide("Dark edges", "Darkens the edges, on top of what the game does itself", b.edges, 1, (n) => this.change("slide:edges", (x) => ({ ...x, edges: n }))),
+    );
+    this.side.replaceChildren(box);
+  }
+
+  private addStop(): void {
+    this.change(
+      "stops",
+      (b) => {
+        let at = 0;
+        for (let i = 1; i < b.stops.length - 1; i++) if (b.stops[i + 1]!.at - b.stops[i]!.at > b.stops[at + 1]!.at - b.stops[at]!.at) at = i;
+        const a = b.stops[at]!, z = b.stops[at + 1]!, middle = { at: (a.at + z.at) / 2, color: a.color.map((n, k) => (n + z.color[k]!) / 2) as Rgb };
+        return { ...b, stops: [...b.stops.slice(0, at + 1), middle, ...b.stops.slice(at + 1)] };
+      },
+      true,
+    );
+  }
+}
+
+let page: Page | undefined, shown = "";
+const say = (words: string, more?: HTMLElement) => {
+  page = undefined;
+  shown = "";
+  bar.replaceChildren(el("span", "name", "Theme Editor"));
+  const box = el("div", "themesay", words);
+  if (more) box.append(more);
+  root.replaceChildren(box);
+};
+const failed = (what: string) => (e: unknown) => vscode.postMessage({ type: "log", text: `${what}: ${e}` });
+
+window.addEventListener("message", (e: MessageEvent<ToPage>) => {
+  const m = e.data;
+  if (m.type === "none") say("The Theme Editor keeps its theme in a project. Open the folder of one, or make a new one.", button("New Project...", "Make a WolvenKit project in a folder", () => vscode.postMessage({ type: "newProject" }), "main"));
+  else if (m.type === "error") say(m.text);
+  else if (m.type === "chosen") page?.chosen(m.picture);
+  else if (m.type === "busy") page?.setBusy(m.on);
+  else if (m.type === "game")
+    void pixelsOf(m.url)
+      .then((pixels) => {
+        game = { pixels, lines: linesOf(pixels) };
+        page?.fresh();
+      })
+      .catch(failed("the game's own background"));
+  else if (m.type === "picture")
+    void pixelsOf(m.url)
+      .then((p) => {
+        pictures.set(m.file, p);
+        page?.fresh();
+      })
+      .catch(failed(m.file));
+  else if (m.type === "setup") {
+    if (page && shown === m.project) return page.told(m.applied, m.made);
+    page = new Page(m.project, m.backdrop, m.applied, m.made);
+    shown = m.project;
+  }
+});
+vscode.postMessage({ type: "ready" });

@@ -49,6 +49,7 @@
     "onWebviewPanel:redcode.lipsync",
     "onWebviewPanel:redcode.perkTrees",
     "onWebviewPanel:redcode.startup",
+    "onWebviewPanel:redcode.theme",
     "onWebviewPanel:redcode.cr2wTree",
     "onWebviewPanel:redcode.model"
   ],
@@ -840,6 +841,12 @@
         "title": "Open Startup Editor",
         "category": "REDcode",
         "icon": "$(play-circle)"
+      },
+      {
+        "command": "redcode.openThemeEditor",
+        "title": "Open Theme Editor",
+        "category": "REDcode",
+        "icon": "$(symbol-color)"
       },
       {
         "command": "redcode.buildWorldIndex",
@@ -1880,6 +1887,10 @@
         },
         {
           "command": "redcode.openStartupEditor",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.openThemeEditor",
           "when": "redcode.gameLoaded"
         },
         {
