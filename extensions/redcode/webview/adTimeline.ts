@@ -13,6 +13,8 @@ export interface AdTimelineHost {
   /** Whether a layer has a track now: the names beside them are the editor's. */
   shows(l: AdLayer): boolean;
   now(): number;
+  /** What the clock says: with all shapes in sight it runs as long as the longest. */
+  clock(): { at: number; of: number };
   seek(t: number): void;
   playing(): boolean;
   play(on: boolean): void;
@@ -147,7 +149,8 @@ export class AdTimeline {
     if (!ad) return;
     const w = this.width, picked = host.picked(), layer = ad.layers.find((l) => l.id === picked.layer), k = colors();
     this.playButton.textContent = host.playing() ? "Pause" : "Play";
-    this.time.textContent = `${host.now().toFixed(2)} / ${seconds(ad.length)}`;
+    const { at, of } = host.clock();
+    this.time.textContent = `${at.toFixed(2)} / ${seconds(of)}`;
     this.addButton.disabled = !layer;
     this.deleteButton.disabled = !clipIn(layer, picked.clip);
     this.recordButton.classList.toggle("on", host.recording());

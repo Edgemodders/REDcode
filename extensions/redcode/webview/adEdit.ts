@@ -116,6 +116,7 @@ export class AdEditor {
         ad: () => (this.my ? this.ad : undefined),
         shows: (l) => this.hasRow(l),
         now: () => (this.time > this.ad.length ? this.time % this.ad.length : this.time),
+        clock: () => ({ at: this.time, of: this.length }),
         seek: (t) => this.seek(t),
         playing: () => this.played !== undefined,
         play: (on) => this.play(on),
