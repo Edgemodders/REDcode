@@ -1,6 +1,6 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes six mods, each a folder and a zip to add in EDGEdeck:
+// Writes seven mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
@@ -10,6 +10,7 @@
 //   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
+//   EDGE Ad Screen Test       three screens of Little China that show only the ad of EDGE Ad Test, which has to be on too
 // EDGE Startup Test is never on together with Team (they change the same file) or with Menu (the same script).
 // The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
 // (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
@@ -29,9 +30,9 @@ if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder f
 if (!game || !process.env.REDBRIDGE_EXE) throw new Error("Set REDCODE_GAME_PATH and REDBRIDGE_EXE");
 fs.mkdirSync(out, { recursive: true });
 
-need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
+need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/adScreens.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
 const load = createRequire(path.join(out, "code", "x.js"));
-const ads = load("./ads.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), bink = load("./bink.js");
+const ads = load("./ads.js"), screens = load("./adScreens.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), bink = load("./bink.js");
 const { PNG } = need("pngjs");
 const { BridgeClient } = load(path.join(repo, "extensions/redcode/dist/bridgeClient.js"));
 const bridge = new BridgeClient({ exe: process.env.REDBRIDGE_EXE, gamePath: game });
@@ -57,6 +58,7 @@ async function mod(name, from, fill) {
     for (const d of [archive, raw]) fs.mkdirSync(d, { recursive: true });
     await fill({
       dir,
+      archive,
       write: (p, json) => bridge.fromJson(file(archive, win(p)), { json }),
       copy: async (from, to) => {
         await bridge.extract(from, file(archive, win(to)));
@@ -199,6 +201,20 @@ mods.push(
     const groups = ads.AdGroups.map((g) => g.id).filter((g) => !["Adverts.Kabuki", "Adverts.LittleChina"].includes(g));
     const tweak = ads.adTweak({ id: "edge_ad_test", library: `${at}ad_test.inkwidget`, shapes: ads.AdShapes.map((s) => s.id), groups });
     fs.writeFileSync(file(m.dir, "r6/tweaks/EdgeAdTest/ad.yaml"), `${tweak}\n${gotchrome}\n# Short lists, so the test needs no luck: the two that ours take the place of, and three moving ads of the game to compare.\nAdverts.Kabuki.advertisements:\n  - Adverts.Abydos\n  - Adverts.gotchrome\nAdverts.LittleChina.advertisements:\n  - Adverts.combatcab_Animated\n  - Adverts.Tiancha_Animated\n  - Adverts.All_Foods_2_Animated\n`);
+  }),
+);
+// One screen of each kind, by the Ad Editor's own code (AD5): a plain one, a device that names its ads itself, a device
+// whose template names them. The one beside each stays the game's, to compare.
+const Sectors = "base\\worlds\\03_night_city\\_compiled\\default\\";
+mods.push(
+  await mod("EDGE Ad Screen Test", undefined, async (m) => {
+    const call = (method, params) => bridge.request(method, params), at = "edge\\ad_test\\screens", picked = [];
+    for (const [sector, entry] of [["exterior_-22_20_0_0", 779], ["exterior_-22_21_0_0", 338], ["exterior_-21_20_0_0", 652]])
+      picked.push(...(await screens.readScreens(call, `${Sectors}${sector}.streamingsector`, [entry])).map((s) => s.screen));
+    if (picked.length !== 3) throw new Error("A screen of the test is not where it was");
+    const files = { sector: `${at}.streamingsector`, block: `${at}.streamingblock`, xl: { path: "archive\\pc\\mod\\edge_ad_screen_test.archive.xl", in: "resources" }, template: (n) => `${at}\\screen_${n}.ent` };
+    await screens.makeScreens(call, fs.mkdtempSync(path.join(out, "work", "screens-")), picked, "Adverts.edge_ad_test", files, (place, write) => write(typeof place === "string" ? file(m.archive, win(place)) : file(m.dir, win(place.path))));
+    for (const s of picked) console.log(`  ${s.name}, ${s.shape}, at ${s.at.join(", ")}`);
   }),
 );
 await bridge.stopAndWait();

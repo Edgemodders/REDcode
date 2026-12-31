@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanAd, cleanWhere, everywhere, isAdId, newAd, showsNowhere, type AdWhere } from "./adClean";
 import { picturesOf, seenIn, sheetFiles, writeSheet, type AdTools } from "./adPictures";
+import { makeScreens } from "./adScreens";
 import { AdShapes, adShape, adTweak, type Ad, type AdShapeId } from "./ads";
 import { animLibrary, widgetLibrary } from "./inkWrite";
 import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
@@ -92,15 +93,21 @@ export function adFiles(modName: string, id: string) {
     ...sheetFiles(at),
     video: (file: string) => `${at}\\${file.replace(/\.\w+$/, "")}.bk2`,
     tweak: { path: `r6\\tweaks\\${mod}\\ad_${id}.yaml`, in: "resources" } satisfies MadePlace,
+    screens: {
+      sector: `${at}.streamingsector`,
+      block: `${at}.streamingblock`,
+      xl: { path: `archive\\pc\\mod\\${mod}_ad_${id}.archive.xl`, in: "resources" } as const,
+      template: (n: number) => `${at}\\screen_${n}.ent`,
+    },
   };
 }
 
-/** The shapes to write: the ad's own, and those of the ads it takes the place of. */
-export const shapesToWrite = (s: Pick<AdSetup, "ad" | "where">): AdShapeId[] => AdShapes.map((x) => x.id).filter((x) => s.ad.shapes.includes(x) || s.where.instead.some((r) => r.shapes.includes(x)));
+/** The shapes to write: the ad's own, and those of the ads it takes the place of and of the screens it has. */
+export const shapesToWrite = (s: Pick<AdSetup, "ad" | "where">): AdShapeId[] => AdShapes.map((x) => x.id).filter((x) => s.ad.shapes.includes(x) || s.where.instead.some((r) => r.shapes.includes(x)) || s.where.screens?.some((o) => o.shape === x));
 
 export function foreignAd(projectDir: string, modName: string, id: string, setup: AdSetup): string[] {
   const f = adFiles(modName, id), shapes = shapesToWrite(setup), pictures = picturesOf(setup.ad, shapes).length > 0;
-  return foreignFiles(projectDir, [f.library, f.animations, f.tweak, ...videosOf(setup.ad, shapes).map((v) => f.video(v.file)), ...(pictures ? [f.atlas, ...f.sheets] : [])], setup.made);
+  return foreignFiles(projectDir, [f.library, f.animations, f.tweak, ...videosOf(setup.ad, shapes).map((v) => f.video(v.file)), ...(pictures ? [f.atlas, ...f.sheets] : []), ...(setup.where.screens?.length ? [f.screens.sector, f.screens.block, f.screens.xl] : [])], setup.made);
 }
 
 /** The ad's videos, and for each whether the project has the game's copy as it has to be. */
@@ -116,7 +123,7 @@ export async function adVideos(projectDir: string, modName: string, id: string, 
 /** Writes the ad's files for the game. The caller has asked about `foreignAd` first; `bink`: the Bink videos made from its MP4s, by the MP4's name. */
 export async function applyAd(t: AdTools, projectDir: string, modName: string, id: string, setup: AdSetup, bink: ReadonlyMap<string, string> = new Map()): Promise<AdSetup> {
   const { ad, where } = setup, shapes = shapesToWrite(setup), f = adFiles(modName, id), layers = seenIn(ad, shapes);
-  if (showsNowhere(where)) throw new Error(`"${ad.name}" shows nowhere. Pick a district under In the City, or one of the game's ads under Instead of.`);
+  if (showsNowhere(where)) throw new Error(`"${ad.name}" shows nowhere. Pick a district under In the City, one of the game's ads under Instead of, or a screen under On This Screen.`);
   if (!layers.length) throw new Error(`"${ad.name}" has nothing in it. Add a picture, a video, a text or a box.`);
   const pictures = picturesOf(ad, shapes), made: MadeFile[] = [];
   let part = (_file: string) => "";
@@ -136,6 +143,16 @@ export async function applyAd(t: AdTools, projectDir: string, modName: string, i
   made.push(await makeFile(projectDir, f.library, (file) => t.bridge.fromJson(file, { json: widgetLibrary({ items: drawn.map((d) => d.item), animations: f.animations, atlases: [...(pictures.length ? [f.atlas] : []), ...videos.map((v) => v.path)] }) })));
   const tweak = adTweak({ id: f.name, library: f.library, shapes, groups: where.groups, instead: where.instead });
   made.push(await makeFile(projectDir, f.tweak, (file) => fs.promises.writeFile(file, `# Made by REDcode's Ad Editor. Apply writes it again.\n${tweak}`)));
+  if (where.screens?.length) {
+    await fs.promises.mkdir(t.cache, { recursive: true });
+    const work = await fs.promises.mkdtemp(path.join(t.cache, "screens-"));
+    try {
+      await makeScreens((method, params) => t.bridge.request(method, params), work, where.screens, `Adverts.${f.name}`, f.screens, async (place, write) => void made.push(await makeFile(projectDir, place, write)));
+    } finally {
+      // Our own folder, made above.
+      await fs.promises.rm(work, { recursive: true, force: true });
+    }
+  }
   removeMade(projectDir, leftOver(setup.made, made));
   return { version: 1, ad, where, made, applied: adKey(setup), ...(videos.length ? { videos: Object.fromEntries(videos.map((v) => [v.path, v.key])) } : {}) };
 }

@@ -12,6 +12,7 @@ import type { TextureSetup } from "./types";
 
 export interface JsonBridge {
   fromJson(outFile: string, source: { json: string }): Promise<unknown>;
+  request<T>(method: string, params?: Record<string, unknown>): Promise<T>;
 }
 export type AdTools = ThemeTools & { bridge: JsonBridge };
 

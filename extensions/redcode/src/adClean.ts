@@ -2,6 +2,7 @@
 // hand. Whatever is not as it should be takes its usual value. No imports of Node: the page makes new ads here too.
 
 import { AdFonts, AdGroups, AdShapes, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMoveKind, type AdPlace, type AdShapeId, type AdTiming } from "./ads";
+import type { AdScreen } from "./adScreens";
 import type { Rgb } from "./inkWrite";
 
 /** Where an ad shows. */
@@ -10,9 +11,11 @@ export interface AdWhere {
   groups: string[];
   /** The game's ads it takes the place of, with the shapes each has. */
   instead: { id: string; shapes: AdShapeId[] }[];
+  /** The screens of the city that show only this ad. */
+  screens?: AdScreen[];
 }
 export const everywhere = (): AdWhere => ({ groups: AdGroups.map((g) => g.id), instead: [] });
-export const showsNowhere = (w: AdWhere): boolean => !w.groups.length && !w.instead.length;
+export const showsNowhere = (w: AdWhere): boolean => !w.groups.length && !w.instead.length && !w.screens?.length;
 
 /** A picture's name in the project's source/raw/ads. */
 export const isPicture = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_]{1,40}\.(png|jpg|jpeg|bmp|tga|dds|tif|tiff)$/.test(v);
@@ -122,7 +125,15 @@ export function cleanWhere(v: unknown): AdWhere {
     const { id, shapes } = obj(x), own = shapesOf(shapes);
     if (isRecord(id) && own.length) instead.set(id, own);
   }
-  return { groups: AdGroups.map((g) => g.id).filter((g) => list(w.groups).includes(g)), instead: [...instead].map(([id, shapes]) => ({ id, shapes })) };
+  const screens: AdScreen[] = [];
+  for (const s of list(w.screens).slice(0, 200).map(screen)) if (s && !screens.some((o) => o.sector === s.sector && o.entry === s.entry)) screens.push(s);
+  return { groups: AdGroups.map((g) => g.id).filter((g) => list(w.groups).includes(g)), instead: [...instead].map(([id, shapes]) => ({ id, shapes })), ...(screens.length ? { screens } : {}) };
+}
+function screen(v: unknown): AdScreen | undefined {
+  const s = obj(v), shape = shapeOf(s.shape), at = list(s.at).filter((n): n is number => typeof n === "number" && Number.isFinite(n));
+  if (typeof s.sector !== "string" || !/^[\w\\+-]{1,240}\.streamingsector$/i.test(s.sector) || !Number.isInteger(s.entry) || !shape || at.length !== 3) return undefined;
+  if (s.kind !== "worldAdvertisementNode" && s.kind !== "worldEntityNode") return undefined;
+  return { sector: s.sector.toLowerCase(), entry: s.entry as number, kind: s.kind, shape, name: words(s.name, 120).replace(/[^\w -]/g, "") || "screen", at: at as AdScreen["at"] };
 }
 
 /** An id no layer has yet. */
