@@ -24,6 +24,26 @@ export interface AdFont {
 }
 export const fontKey = (family: string, weight: string): string => `${family.split("\\").pop()!.replace(/\.\w+$/, "")} ${weight || "Regular"}`;
 
+/**
+ * A picture to be made for a copy of one of the game's ads: a part of its sheets, or something the editor has no layer for.
+ * `to` leads from 0 to 1 over the picture to 0 to 1 over the mask.
+ */
+export interface AdCut {
+  file: string;
+  w: number;
+  h: number;
+  draw:
+    /** `box`: drawn at this size with the part's borders kept. */
+    | { what: "part"; part: string; box?: [number, number] }
+    | { what: "full" }
+    | { what: "gradient"; from: [number, number, number, number]; to: [number, number, number, number]; angle: number; round?: true }
+    | { what: "circle" }
+    | { what: "shape"; points: [number, number][] }
+    | { what: "border"; thickness: number; box: [number, number] };
+  flip?: [boolean, boolean];
+  masks?: { to: [number, number, number, number, number, number]; part?: string; invert?: true }[];
+}
+
 export interface AdItem {
   /** The widget tree, as src/inkLayout.ts reads it. */
   root: Record<string, unknown>;
@@ -39,6 +59,8 @@ export interface AdFile {
   /** The pictures' game paths. */
   textures: string[];
   fonts: AdFont[];
+  /** The color its billboards' lamps take. */
+  light?: [number, number, number];
 }
 
 /** One of the project's own ads. `applied`: its files in the project are what it is now. `made`: it has files there. */
@@ -62,6 +84,8 @@ export type ToAdPage =
   | { type: "chosen"; file: string; name: string; w: number; h: number }
   | { type: "fonts"; family: string; fonts: { key: string; url: string }[] }
   | { type: "instead"; id: string; list: AdWhere["instead"] }
+  /** The copy that was asked for is made, or was not wanted. */
+  | { type: "copied" }
   | { type: "busy"; on: boolean }
   /** `pictures`: the small pictures drawn before, by the ad's id. */
   | { type: "ads"; ads: GameAd[]; pictures: Record<string, string> }
@@ -73,6 +97,8 @@ export type FromAdPage =
   | { type: "newAd" }
   | { type: "newProject" }
   | { type: "keep"; id: string; ad: Ad; where: AdWhere }
+  /** One of the game's ads as an ad of one's own. `left`: what of it did not come along. */
+  | { type: "copy"; of: string; ad: Ad; cuts: AdCut[]; left: string[] }
   | { type: "choosePicture" }
   | { type: "wantPicture"; file: string }
   | { type: "wantFonts"; family: string }

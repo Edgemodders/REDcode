@@ -1,8 +1,9 @@
 // The Ad Editor's page (docs/design/ad-editor.md). AD1: the list of the game's ads, each with a picture, and the picked
 // one playing in any of its shapes. AD2: above them the project's own, edited by webview/adEdit.ts. The host is src/adView.ts.
 
-import type { AdShapeId } from "../src/ads";
-import type { AdFile, FromAdPage, GameAd, MyAd, ToAdPage } from "../src/adTypes";
+import { copyAd } from "../src/adCopy";
+import { AdShapes, type AdShapeId } from "../src/ads";
+import { fontKey, type AdFile, type FromAdPage, type GameAd, type MyAd, type ToAdPage } from "../src/adTypes";
 import { AdPainter, AdScene } from "./adDraw";
 import { AdEditor } from "./adEdit";
 import { fonts, loadFont, OwnThings } from "./adOwn";
@@ -95,6 +96,8 @@ class Page {
   private readonly list = el("div", "bblist");
   private readonly own = el("div", "bbown");
   private readonly newAd = button("New Ad", "Make an ad of your own in this project", () => vscode.postMessage({ type: "newAd" }));
+  private readonly copyIt = button("Edit a Copy", "", () => this.copy(), "main");
+  private copying = false;
   private readonly viewer = el("div", "bbmain");
   private readonly editor: AdEditor;
   private readonly things = new OwnThings((m) => vscode.postMessage(m), () => this.fresh());
@@ -215,9 +218,49 @@ class Page {
     const own = this.mine.some((m) => m.id === state.mine);
     this.viewer.hidden = own;
     this.editor.body.hidden = !own;
-    bar.replaceChildren(...(own ? this.editor.bar : [el("span", "name", this.ad?.name ?? "Ad Editor"), el("span", "meta", this.ad ? "One of the game's ads, to look at" : "")]));
+    bar.replaceChildren(...(own ? this.editor.bar : [el("span", "name", this.ad?.name ?? "Ad Editor"), el("span", "meta", this.ad ? "One of the game's ads, to look at" : ""), ...(this.ad ? [this.copyIt] : [])]));
+    this.mayCopy();
     for (const [id, { row }] of this.mineRows) row.classList.toggle("on", own && id === state.mine);
     if (this.ad) this.rows.get(this.ad.id)?.row.classList.toggle("on", !own);
+  }
+  /** The shapes of the picked ad the editor knows. Some ads have two drawings of a shape: the one shown, or the same one of the others. */
+  private toCopy(): { id: AdShapeId; item: string }[] {
+    const ad = this.ad, data = this.loaded?.data, at = state.shape ?? 0;
+    if (!ad || !data) return [];
+    const nth = ad.shapes.slice(0, at).filter((s) => s.id === ad.shapes[at]?.id).length;
+    return AdShapes.flatMap(({ id }) => {
+      const own = ad.shapes.filter((s) => s.id === id && data.items[s.item]), one = own[nth] ?? own[0];
+      return one ? [{ id, item: one.item }] : [];
+    });
+  }
+  private mayCopy(): void {
+    const shapes = this.toCopy(), shown = this.ad?.shapes[state.shape ?? 0];
+    const why = !this.project ? "Open a project first: the copy goes into it" : !this.scene ? "Not read yet" : !shapes.some((s) => s.id === shown?.id) ? "Its screen has a shape of its own, which the editor cannot make yet" : "";
+    this.copyIt.disabled = !!why || this.copying;
+    this.copyIt.title = why || `Make an ad of your own from this one, in your project. It moves as this shape does (${shown!.label}).`;
+  }
+  private copy(): void {
+    const ad = this.ad, l = this.loaded, shown = ad?.shapes[state.shape ?? 0];
+    if (!ad || !l || !shown || this.copying) return;
+    this.copying = true;
+    this.mayCopy();
+    this.say("Taking it apart");
+    // Large ads take a second or two: the words first.
+    setTimeout(() => {
+      try {
+        const short = ad.name.replace(/ Animated\b.*/i, "").slice(0, 14), { painter } = this.big;
+        const { ad: own, cuts, left } = copyAd(l.data, ad.name, this.toCopy(), shown.id as AdShapeId, (x) => painter.textSize(x.value, fontKey(x.family, x.weight), x.size), `${short}_`);
+        vscode.postMessage({ type: "copy", of: ad.id, ad: own, cuts, left });
+      } catch (e) {
+        this.copied();
+        this.say(`This ad cannot be copied: ${reason(e)}`);
+      }
+    }, 30);
+  }
+  private copied(): void {
+    this.copying = false;
+    this.say("");
+    this.mayCopy();
   }
   /** One of the game's, picked by hand. */
   private look(ad: GameAd): void {
@@ -307,6 +350,8 @@ class Page {
         else if (my) Object.assign(my, { applied: m.applied, made: m.made });
         return;
       }
+      case "copied":
+        return this.copied();
       case "busy":
         return this.editor.setBusy(m.on);
       case "chosen":
@@ -454,6 +499,7 @@ class Page {
     this.now = this.playing ? 0 : Math.min(this.now, this.scene.length);
     this.slider.max = String(this.scene.length);
     this.play.hidden = this.slider.hidden = !moves;
+    this.mayCopy();
     this.say("");
     this.fit();
   }

@@ -4,6 +4,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
+import { drawCut, type CutJob } from "./adCuts";
 import type { SheetPicture } from "./adSheet";
 import { fit, linesOf, paintBackdrop, putInto, shrink, straighten, type Backdrop, type Pixels } from "./backdrop";
 
@@ -25,6 +26,8 @@ export interface PaintOut {
 export type PaintJob =
   | { do: "shrink"; from: string; to: string; width: number; height: number }
   | { do: "paint"; backdrop: Backdrop; game: string; picture?: string; outs: PaintOut[] }
+  /** The pictures of a copy of one of the game's ads. */
+  | { do: "cuts"; cuts: CutJob[] }
   /** Puts pictures on one sheet and writes it in sizes of 1, 1/2 and 1/3. */
   | { do: "sheet"; width: number; height: number; edge: number; pictures: (SheetPicture & { from: string })[]; files: readonly [string, string, string] };
 
@@ -40,6 +43,15 @@ export function runPaint(job: PaintJob): void {
   if (job.do === "shrink") {
     const p = read(job.from);
     return write(job.to, shrink(p, ...fit(p.width, p.height, job.width, job.height)));
+  }
+  if (job.do === "cuts") {
+    const sheets = new Map<string, Pixels>();
+    const sheet = (file: string): Pixels => {
+      let p = sheets.get(file);
+      if (!p) sheets.set(file, (p = read(file)));
+      return p;
+    };
+    return job.cuts.forEach((c) => write(c.to, drawCut(c, sheet)));
   }
   if (job.do === "sheet") {
     const sheet: Pixels = { width: job.width, height: job.height, data: new Uint8Array(job.width * job.height * 4) };

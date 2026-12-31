@@ -14,7 +14,7 @@ import type { InkCurve, InkMode } from "./inkWrite";
 
 type Json = Record<string, unknown>;
 /** Raise it when what is kept of a file changes shape. */
-export const AdFileVersion = 2;
+export const AdFileVersion = 3;
 
 type Rec = { path: string; flats: Record<string, unknown> };
 async function records(call: InkCall, type: string, flats: string[]): Promise<Rec[]> {
@@ -150,6 +150,8 @@ export async function readAdFile(call: InkCall, dir: string, file: string): Prom
     const plays = str(handles.controller(top, "inkAnimatedAdvertController")?.animName);
     const own: AdItem = { root: slim(handles, top), ...(plays && plays !== "None" ? { plays } : {}) };
     out.items[str(item.name)] = own;
+    const lamp = handles.controller(top, "gameuiAdvertLightColorPickerController")?.lightColor as Record<string, number> | undefined;
+    if (lamp && !out.light) out.light = [lamp.Red! / 255, lamp.Green! / 255, lamp.Blue! / 255];
     const walk = (w: Json) => {
       const atlas = str((w.textureAtlas as Json | undefined)?.DepotPath), family = str((w.fontFamily as Json | undefined)?.DepotPath);
       if (atlas && !/^\d+$/.test(atlas)) atlases.add(atlas);

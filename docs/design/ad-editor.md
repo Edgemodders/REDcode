@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, and AD3, its timeline, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, and AD3b, one of the game's ads as a copy, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -77,6 +77,7 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | AD1 | The game's ads play in the editor | Ten of the game's ads look the same in REDcode as in the game |
 | AD2 | A still ad: layers, pictures, text, shapes, **In the City** and **Instead of** | An ad made in REDcode hangs in Watson |
 | AD3 | The timeline, with every clip but the effects | A moving ad plays the same in REDcode and in the game |
+| AD3b | One of the game's ads as a copy to change | The copy plays like the game's ad |
 | AD4 | The effects, then video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | |
 | AD5 | **On This Screen** from the sector view, and vending machines | |
 
@@ -122,7 +123,6 @@ Built on 2026-12-31. The tab has two lists: **Yours**, the open project's ads, o
 
 Players need TweakXL. Not in yet:
 
-- Opening one of the game's ads as a copy: AD3b, after the timeline, since most of them move.
 - Fonts from the PC, made into pictures. A letter the game's font does not have shows nothing in the game.
 - Vending machines, whose ads have shapes of their own. They are left out of **Instead of**.
 
@@ -147,6 +147,24 @@ Built on 2026-12-31. The list of layers under the picture is now the left column
 **Record** is a small change from the plan, in which a drag always made a clip. With the marker anywhere but at the start, simply placing a layer would then have made it move.
 
 Each step the game plays is worked out from the same clips as the preview (`src/ads.ts`, `adShape`). Checked over REDbridge 0.25.0: a moving ad's files, read back, draw the same as the editor in all nine shapes at 91 moments.
+
+## AD3b as built
+
+Built on 2026-12-31. **Edit a Copy**, at the top while one of the game's ads is shown, asks for a name and makes an ad of your own from it, in the project.
+
+| Part | How it is |
+|---|---|
+| Layers | One for each thing the ad draws, with its name from the game's file. Texts stay texts, boxes stay boxes. Every picture is cut out of the game's sheet into `source/raw/ads` |
+| What the editor has no layer for | Drawn as a picture: a circle, a drawn shape, a frame, a gradient that fades away, a picture cut by a mask that stands still |
+| Moves | The game's own steps become clips: slides, grows, turns, slants, fades, colors and the effects. A mover higher up in the game's file is worked into each layer it moves |
+| Shapes | Every shape the game's ad has, each with its own places. They move as the shape that was shown does: an ad has one timeline |
+| Where it shows | **Instead of** the game's ad, so the change is seen where the ad hangs. If another ad of the project has that place already, the copy joins the districts instead |
+| What did not come along | Named in a message: films, masks that move, a second wipe on one part, the other shapes' own timing |
+| Which ads | 215 of the game's 303. The others are for screens with a shape of their own, such as vending machines, and the button says so |
+
+A moving ad of the game has many small clips: about 120 in the middle, 2,838 in the largest. A clip too narrow for its name shows a small sign for its kind.
+
+The copy is worked out from what is drawn, not from the game's file: `src/adCopy.ts` plays the ad, finds where each thing stands longest and fits clips to how it moves; `src/adCuts.ts` makes the pictures. Checked for all 215 ads against the game's drawing at many moments: 192 are within 2 %, 208 within 10 %. Most of what is left is a few pixels in the middle of a fast move.
 
 ## Agreed
 

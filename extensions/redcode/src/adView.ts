@@ -4,7 +4,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { cleanAd, cleanWhere, isPicture } from "./adClean";
+import { cleanAd, cleanWhere, everywhere, isPicture } from "./adClean";
+import { cleanCuts } from "./adCuts";
 import { addAd, adFile, adKey, applyAd, foreignAd, listAds, readAd, takeOutAd, writeAd, type AdSetup } from "./adProject";
 import { fontsOf, gameAds, readAdFile } from "./adRead";
 import { AdFonts, AdShapes, type AdShapeId } from "./ads";
@@ -55,6 +56,14 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
         return void vscode.commands.executeCommand("redcode.newProject");
       case "newAd":
         return this.next((project) => this.add(project));
+      case "copy":
+        return this.next(async (project) => {
+          try {
+            await this.copy(project, m);
+          } finally {
+            this.post({ type: "copied" });
+          }
+        });
       case "keep":
         return this.next(async (project) => {
           const s = { ...readAd(project.dir, m.id), ad: cleanAd(m.ad), where: cleanWhere(m.where) };
@@ -124,6 +133,42 @@ export class AdView extends EditorTab<FromAdPage, ToAdPage> {
     const id = addAd(project.dir, name.trim().slice(0, 80));
     this.send();
     this.post({ type: "made", id });
+  }
+
+  /** One of the game's ads, taken apart by the page: its pictures go into the project, and it takes the game's ad's place. */
+  private async copy(project: ProjectInfo, m: Extract<FromAdPage, { type: "copy" }>): Promise<void> {
+    const { call, dir } = await this.at(), game = (await gameAds(call, dir)).find((a) => a.id === m.of);
+    if (!game) throw new Error(`The game has no ad ${m.of}.`);
+    const name = await vscode.window.showInputBox({ title: "Edit a Copy", prompt: "What your copy is called", value: game.name, validateInput: (v) => (v.trim() ? undefined : "Give it a name") });
+    if (!name?.trim()) return;
+    const ad = cleanAd({ ...m.ad, name: name.trim().slice(0, 80) }), data = await readAdFile(call, dir, game.file);
+    const cuts = cleanCuts(m.cuts, isPicture, (part) => Object.hasOwn(data.parts, part));
+    const tools = await this.tools();
+    await this.progress(`copying "${game.name}"`, async () => {
+      await fs.promises.mkdir(tools.cache, { recursive: true });
+      const made = await fs.promises.mkdtemp(path.join(tools.cache, "copy-"));
+      try {
+        const parts = Object.fromEntries(Object.entries(data.parts).map(([key, p]) => [key, { ...p, from: pictureFile(dir, data.textures[p.texture]!) }]));
+        const need = (c: (typeof cuts)[number]) => [...(c.draw.what === "part" ? [c.draw.part] : []), ...(c.masks ?? []).flatMap((x) => x.part ?? [])];
+        await tools.paint({ do: "cuts", cuts: cuts.map((c) => ({ cut: c, parts: Object.fromEntries(need(c).map((k) => [k, parts[k]!])), to: path.join(made, c.file) })) });
+        const names = new Map<string, string>();
+        for (const c of cuts) names.set(c.file, (await addPicture(project.dir, path.join(made, c.file), "ads")).file);
+        ad.layers = ad.layers.filter((l) => l.kind !== "picture" || names.has(l.file));
+        for (const l of ad.layers) if (l.kind === "picture") l.file = names.get(l.file)!;
+      } finally {
+        // Our own folder, made above.
+        await fs.promises.rm(made, { recursive: true, force: true });
+      }
+    });
+    if (!ad.layers.length) throw new Error(`There is nothing in "${game.name}" that can be copied.`);
+    // It is for the game's ad's screens, unless another ad of the project has them already.
+    const taken = listAds(project.dir).some((a) => a.setup?.where.instead.some((r) => r.id === game.id)), known = game.shapes.every((s) => AdShapes.some((x) => x.id === s.id));
+    const where = known && !taken ? cleanWhere({ groups: [], instead: [{ id: game.id, shapes: [...new Set(game.shapes.map((s) => s.id))] }] }) : everywhere();
+    const id = addAd(project.dir, ad.name, ad, where);
+    this.send();
+    this.post({ type: "made", id });
+    const left = m.left.filter((x) => typeof x === "string").slice(0, 12);
+    if (left.length) void vscode.window.showInformationMessage(`"${ad.name}" is a copy to change as you like. Not as in the game: ${left.join("; ")}.`);
   }
 
   private async tools(): Promise<ThemeTools> {

@@ -5015,6 +5015,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 
 | Run | Result |
 |---|---|
+| 2026-12-31, EDGEweb's run on 9ed4475 (EDGEkit, REDbridge 0.25.0) | **AO-6 passed by EDGEweb's run**, so all 13 are. Ctrl+Z was tried in the Startup Editor and the Theme Editor too: both good |
 | 2026-12-31, EDGEweb's run on d1dd349 (EDGEkit, REDbridge 0.25.0) | **12 of 13 passed by EDGEweb's run:** AO-1 to AO-5 and AO-7 to AO-13; the nine shapes were looked at and could be used as they are. Apply took 2.4 seconds. Not checked: two pictures chosen at once in Windows' own box. **AO-6 failed:** the first Ctrl+Z worked, the next did nothing. VS Code heard the key too and undid the last typing in the Filter box, which then had the cursor. Fixed the same day here and in the Startup and Theme Editors, which had the same fault; AO-6 is to be run again. Also changed: a new ad stays in the list when a filter is on |
 | 2026-12-31, by script | Unit checks: the sheet, cleaning a foreign ad, Apply and Take Out, the preview, moving, sizing and turning. Over the real REDbridge 0.25.0 in a scratch project: Apply took 7 seconds; its files read back draw the same as the editor in all nine shapes, number by number, and a see-through picture comes back with the edges the preview shows. The page in Chrome: a new ad, a text, a picture, dragging, sizing, Undo, a second shape, All Shapes, Apply, Delete, and back to the game's ads, with no error of the page's own. Not run in VS Code, nothing run in the game |
 
@@ -5039,7 +5040,29 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 
 | Run | Result |
 |---|---|
+| 2026-12-31, EDGEweb's run on 9ed4475 (EDGEkit, REDbridge 0.25.0) | **All 12 passed by EDGEweb's run**, the two looks among them. It noted that a clip of a second is too narrow for its name in a small window, so all kinds look alike; since then a narrow clip shows a small sign for its kind |
 | 2026-12-31, by script | Unit checks: bars, clips, snapping, new moves, Record, the ad's length. The page in Chrome: a slide in, Record with a slide and a grow, a shortened bar, moved clips, Undo and Redo, a picked clip changed in the picture, a pasted Color clip, the loop and the end dragged, All Shapes playing (25 ms a picture for all nine), an empty ad and a small window, with no error of the page's own. Over the real REDbridge 0.25.0: the files Apply wrote, read back, draw the same as the editor in nine shapes at 91 moments. Not run in VS Code, nothing run in the game |
+
+## Ad Editor: one of the game's ads as a copy (AD3b)
+
+`docs/design/ad-editor.md`, AD3b as built. No game needed. You need the game folder set, REDbridge running, and a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**).
+
+| Step | Do | Should see |
+|---|---|---|
+| AC-1 | Press F1, run **REDcode: Open Ad Editor**, type `all foods 2` into the box at the top left and click **All Foods 2 Animated** under **The game's ads** | The ad plays. At the top beside its name: **Edit a Copy** |
+| AC-2 | Click **Edit a Copy**, type `My Foods` and press Enter | "Taking it apart", then a progress message, within about 5 seconds. **My Foods** is under **Yours** and open, with a timeline of 61 tracks. A message says that the other shapes move as 16:9 does |
+| AC-3 | Press Space and let it play once (16 seconds). Then click **All Foods 2 Animated** in the list again and watch the same | **Look:** do the two play the same? |
+| AC-4 | Click **My Foods**. Click **9:16**, then **All Shapes** | Every shape is laid out as the game's own is, not as a stretched 16:9 |
+| AC-5 | Click **16:9**. In the timeline click the track **logo**, and in the picture drag the logo to the lower left corner | The logo is there, and slides in and out from there |
+| AC-6 | Click beside the ad so nothing is picked and look at the right under **Instead of** and **In the City** | **All Foods 2 Animated** stands under **Instead of**; no district is ticked |
+| AC-7 | Click **Apply** | "In the project" at the top right |
+| AC-8 | Click **All Foods 2 Animated** under **The game's ads**, then **Edit a Copy**, type `Second Foods` and press Enter | A second copy. It has nothing under **Instead of**, and all districts ticked, since the first has the game's ad's place |
+| AC-9 | In the list type `vending` and click any of the ads | **Edit a Copy** is grey, and its tooltip says that the screen has a shape of its own |
+| AC-10 | Type `combatcab` into the box, click **Combatcab**, click **Edit a Copy** and then press Escape in the box that asks for the name | Nothing is made. **Edit a Copy** can be clicked again |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | All 215 ads that can be copied, against the game's drawing: 192 within 2 %, 208 within 10 %. Unit checks: an ad to a copy and back, the pictures' pixels, masks, cleaning what the page asks for. The page in Chrome over the real REDbridge 0.25.0: All Foods 2 Animated (61 layers, 858 clips, 31 pictures, made in a second) and Combatcab Animated look like the game's; Apply of the first, read back, draws the same in nine shapes at 41 moments. Not run in VS Code, nothing run in the game |
 
 ## Theme Editor, the background (TH1)
 

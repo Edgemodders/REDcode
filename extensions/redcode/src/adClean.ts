@@ -20,7 +20,7 @@ export const isAdId = (v: unknown): v is string => typeof v === "string" && /^[a
 /** The game's own records: "Adverts.Abydos". */
 const isRecord = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z]\w{0,60}\.\w{1,120}$/.test(v);
 
-const Most = 200;
+const Most = 400;
 type Loose = Record<string, unknown>;
 const obj = (v: unknown): Loose => (v && typeof v === "object" ? (v as Loose) : {});
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -36,7 +36,7 @@ function place(v: unknown, or: AdPlace): AdPlace {
 }
 
 const Moves: Record<AdMoveKind, number> = { slide: 2, fade: 1, grow: 2, turn: 1, slant: 2, color: 3, wipe: 1, glitch: 1, light: 1, blur: 1 };
-const Eases: AdEase[] = ["smooth", "linear", "in", "out", "overshoot", "hold"];
+const Eases: AdEase[] = ["smooth", "linear", "in", "out", "smooth4", "in4", "out4", "overshoot", "hold"];
 function clip(v: unknown, i: number): AdClip[] {
   const c = obj(v), kind = c.kind as AdMoveKind, n = Object.hasOwn(Moves, String(kind)) ? Moves[kind] : 0;
   const start = num(c.start, 0, 600, 0), end = num(c.end, 0, 600, 0);

@@ -9,12 +9,17 @@ import { around } from "./adPlace";
 export const Least = 0.1;
 export const Grid = 0.05;
 export const KindOrder: readonly AdMoveKind[] = ["slide", "grow", "turn", "slant", "fade", "color", "wipe", "glitch", "light", "blur"];
+/** For a clip too narrow for its word. */
+export const KindSigns: Record<AdMoveKind, string> = { slide: "\u2192", grow: "\u2922", turn: "\u21bb", slant: "\u25b1", fade: "\u25d0", color: "\u25cf", wipe: "\u25e7", glitch: "\u224b", light: "\u2600", blur: "\u25cc" };
 export const KindWords: Record<AdMoveKind, string> = { slide: "Slide", grow: "Grow", turn: "Turn", slant: "Slant", fade: "Fade", color: "Color", wipe: "Wipe", glitch: "Glitch", light: "Light", blur: "Blur" };
 export const EaseWords: readonly { value: AdEase; label: string }[] = [
   { value: "smooth", label: "Smooth" },
   { value: "linear", label: "Even" },
   { value: "in", label: "Slow Start" },
   { value: "out", label: "Slow End" },
+  { value: "smooth4", label: "Smoother" },
+  { value: "in4", label: "Slower Start" },
+  { value: "out4", label: "Slower End" },
   { value: "overshoot", label: "Overshoot" },
   { value: "hold", label: "Jump at End" },
 ];

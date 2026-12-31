@@ -3,7 +3,7 @@
 // The sums are in webview/adTime.ts; the editor (webview/adEdit.ts) keeps the ad and does what is asked here.
 
 import type { Ad, AdClip, AdLayer, AdMoveKind } from "../src/ads";
-import { clipIn, EaseWords, edgesOf, heldUntil, KindOrder, KindWords, moveBar, moveClip, rowsOf, setFade, setLength, sizeBar, sizeClip, snapBoth, snapTime, type NewMove, type Side, type Way } from "./adTime";
+import { clipIn, EaseWords, edgesOf, heldUntil, KindOrder, KindSigns, KindWords, moveBar, moveClip, rowsOf, setFade, setLength, sizeBar, sizeClip, snapBoth, snapTime, type NewMove, type Side, type Way } from "./adTime";
 import { button } from "./bbKit";
 import { el } from "./viewerKit";
 
@@ -286,10 +286,10 @@ export class AdTimeline {
     // Where the next one of its kind takes over, or the way back begins.
     const until = heldUntil(ad, l, c);
     if (until < c.end) this.hatch(g, k.dim, x(until), y, x1 - x(until), high, 4);
-    const way = describe(c), name = KindWords[c.kind];
+    const way = describe(c), name = KindWords[c.kind], room = x1 - Math.max(x0, 0);
     g.fillStyle = on ? k.accent : k.fg;
-    const text = [`${name}${way} · ${EaseWords.find((e) => e.value === c.ease)!.label}`, `${name}${way}`, name].find((t) => g.measureText(t).width <= x1 - Math.max(x0, 0) - 8) ?? "";
-    g.fillText(text, Math.max(x0, 0) + 4, y + high - 5);
+    const text = [`${name}${way} · ${EaseWords.find((e) => e.value === c.ease)!.label}`, `${name}${way}`, name, KindSigns[c.kind]].find((t) => g.measureText(t).width <= room - (t.length > 1 ? 8 : 2)) ?? "";
+    g.fillText(text, Math.max(x0, 0) + Math.min(4, (room - g.measureText(text).width) / 2), y + high - 5);
     g.restore();
     g.strokeStyle = on ? k.accent : k.line;
     g.lineWidth = on ? 2 : 1;

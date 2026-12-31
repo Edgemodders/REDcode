@@ -5099,6 +5099,52 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual([text.text.value, text.text.align, text.text.down, text.text.size, text.text.weight, text.m[4], text.m[5]], ["HI", "Right", "Center", 60, "Bold", 656, 50]);
   });
 
+  await check("ad editor: one of the game's ads becomes layers and clips that draw the same", () => {
+    const { copyAd } = require("../dist/adCopy.js"), { previewShape } = require("../dist/adPreview.js"), { InkPlay } = require("../dist/inkPlay.js"), { InkHandles, inkDrawables } = require("../dist/inkLayout.js");
+    const at = { start: 0, end: 6, fadeIn: 0, fadeOut: 0, opacity: 1, color: [1, 0.5, 0] }, clip = (o) => ({ id: o.kind, ease: "linear", ...o });
+    const ad = { version: 1, name: "a", length: 6, loop: 0, shape: "16x9", shapes: ["16x9", "1x1"], background: [0, 0, 0.2], light: [1, 1, 1], layers: [
+      { ...at, id: "t", name: "t", kind: "text", text: "HI", font: "base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily", style: "Bold", size: 60, align: "Center", place: { x: 500, y: 100, w: 200, h: 100, turn: 0 }, start: 1, fadeIn: 1, clips: [] },
+      { ...at, id: "p", name: "p", kind: "picture", file: "x.png", color: [1, 1, 1], place: { x: 500, y: 300, w: 120, h: 80, turn: 30 }, clips: [clip({ kind: "slide", to: [0.25, 0], start: 1, end: 3 }), clip({ kind: "turn", to: 90, start: 2, end: 4 })] },
+      { ...at, id: "b", name: "b", kind: "box", place: { x: 200, y: 400, w: 60, h: 60, turn: 0 }, clips: [clip({ kind: "grow", to: [2, 2], start: 0, end: 2 })] },
+    ] };
+    const show = (own, id, name) => {
+      const { file, item } = previewShape(own, id), root = structuredClone(file.items[item].root), play = new InkPlay(root, file.sequences[0]);
+      return (t) => (play.at(t), inkDrawables(new InkHandles(undefined), root, { full: true, partSize: () => undefined, textSize: () => ({ w: 60, h: 60 }) }).filter((d) => d.opacity > 0.001).map((d) => ({ kind: d.kind, all: [...d.m.slice(0, 4).map((n, i) => n * (i < 2 ? d.w : d.h)), d.m[0] * d.w * 0.5 + d.m[2] * d.h * 0.5 + d.m[4], d.m[1] * d.w * 0.5 + d.m[3] * d.h * 0.5 + d.m[5], 100 * d.opacity] })));
+    };
+    const a = previewShape(ad, "16x9"), b = previewShape(ad, "1x1");
+    const game = { version: 1, items: { wide: a.file.items[a.item], square: b.file.items[b.item] }, sequences: a.file.sequences, parts: { "own|x.png": { texture: 0, x: 0, y: 0, w: 120, h: 80 } }, textures: ["x.xbm"], fonts: [], light: [1, 0, 0] };
+    const { ad: own, cuts, left } = copyAd(game, "Mine", [{ id: "16x9", item: "wide" }, { id: "1x1", item: "square" }], "16x9", () => ({ w: 60, h: 60 }), "m_");
+    assert.deepEqual([own.name, own.shape, own.shapes, own.length, own.light, own.background.map((n) => +n.toFixed(3))], ["Mine", "16x9", ["16x9", "1x1"], 6, [1, 0, 0], [0, 0, 0.2]]);
+    assert.deepEqual(own.layers.map((l) => l.kind), ["text", "picture", "box"]);
+    assert.equal(own.layers[0].text, "HI");
+    assert.deepEqual([cuts.length, cuts[0].draw.what, cuts[0].draw.part, cuts[0].file === own.layers[1].file, cuts[0].file.startsWith("m_"), left], [1, "part", "own|x.png", true, true, []]);
+    const was = show(ad, "16x9"), is = show(own, "16x9");
+    for (const t of [0.5, 1.5, 2.5, 3.5, 5.5]) {
+      const x = was(t), y = is(t);
+      assert.deepEqual(y.map((d) => d.kind), x.map((d) => d.kind), `at ${t}`);
+      for (const [i, d] of x.entries()) if (d.kind !== "text") for (const [k, v] of d.all.entries()) assert.ok(Math.abs(v - y[i].all[k]) < 3, `${d.kind} ${k} at ${t}: ${v} and ${y[i].all[k]}`);
+    }
+  });
+
+  await check("ad editor: a copy's pictures are cut exactly, mirrored, masked and drawn", () => {
+    const { drawCut, cleanCuts } = require("../dist/adCuts.js"), sheet = { width: 8, height: 4, data: new Uint8Array(8 * 4 * 4) };
+    for (let i = 0; i < 32; i++) sheet.data.set([i * 8, 255 - i * 8, 7, i % 8 < 4 ? 255 : 0], i * 4);
+    const parts = { a: { texture: 0, x: 2, y: 1, w: 3, h: 2, from: "s" }, whole: { texture: 0, x: 0, y: 0, w: 8, h: 4, from: "s" } }, draw = (cut) => drawCut({ cut: { file: "x.png", ...cut }, parts }, () => sheet), px = (p, x, y) => [...p.data.subarray((y * p.width + x) * 4, (y * p.width + x) * 4 + 4)];
+    const plain = draw({ w: 3, h: 2, draw: { what: "part", part: "a" } });
+    assert.deepEqual([px(plain, 0, 0), px(plain, 1, 1)], [[80, 175, 7, 255], [152, 103, 7, 255]], "pixel for pixel");
+    assert.deepEqual(px(draw({ w: 3, h: 2, flip: [true, true], draw: { what: "part", part: "a" } }), 2, 1), [80, 175, 7, 255]);
+    const half = draw({ w: 8, h: 4, draw: { what: "full" }, masks: [{ to: [1, 0, 0, 1, 0, 0], part: "whole" }] }), other = draw({ w: 8, h: 4, draw: { what: "full" }, masks: [{ to: [1, 0, 0, 1, 0, 0], part: "whole", invert: true }] });
+    assert.deepEqual([px(half, 1, 1)[3], px(half, 6, 1)[3], px(other, 1, 1)[3], px(other, 6, 1)[3]], [255, 0, 0, 255]);
+    const circle = draw({ w: 40, h: 40, draw: { what: "circle" } }), area = circle.data.filter((_, i) => i % 4 === 3).reduce((n, v) => n + v / 255, 0);
+    assert.ok(Math.abs(area / 1600 - Math.PI / 4) < 0.005 && px(circle, 0, 0)[3] === 0 && px(circle, 20, 20)[3] === 255);
+    const border = draw({ w: 20, h: 10, draw: { what: "border", thickness: 2, box: [20, 10] } });
+    assert.deepEqual([px(border, 1, 5)[3], px(border, 2, 5)[3], px(border, 10, 8)[3]], [255, 0, 255]);
+    const fade = draw({ w: 100, h: 1, draw: { what: "gradient", from: [1, 1, 1, 0], to: [1, 1, 1, 1], angle: 90 } });
+    assert.ok(px(fade, 0, 0)[3] < 3 && Math.abs(px(fade, 50, 0)[3] - 128) < 3 && px(fade, 99, 0)[3] > 252);
+    const ok = { file: "a.png", w: 9, h: 9, draw: { what: "part", part: "a" } }, clean = (list) => cleanCuts(list, (f) => /^[a-z]+\.png$/.test(f), (k) => Object.hasOwn(parts, k));
+    assert.deepEqual(clean([ok, { ...ok, file: "..\\a.png" }, { ...ok, draw: { what: "part", part: "constructor" } }, { ...ok, draw: { what: "run" } }, { ...ok, w: 1e9, masks: [{ to: [1, 2] }, { to: [1, 0, 0, 1, 0, 0], part: "gone" }] }, null]), [ok, { ...ok, w: 4096 }]);
+  });
+
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {
     const sp = require("../dist/startupProject.js"), dir = path.join(tmp, "startbad");
     fs.mkdirSync(path.join(dir, "source"), { recursive: true });

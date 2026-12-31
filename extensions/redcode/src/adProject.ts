@@ -5,9 +5,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanAd, cleanWhere, everywhere, isAdId, newAd, showsNowhere, type AdWhere } from "./adClean";
-import { AdShapes, adShape, adTweak, placeIn, type Ad, type AdShapeId } from "./ads";
+import { AdShapes, adShape, adTweak, placeIn, type Ad, type AdLayer, type AdShapeId } from "./ads";
 import { packSheet, SheetEdge, sheetSize } from "./adSheet";
-import { animLibrary, atlasFile, widgetLibrary } from "./inkWrite";
+import { animLibrary, atlasFile, widgetLibrary, type Vec2 } from "./inkWrite";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { ownFolder } from "./startupProject";
 import { picturePng, pngSize, type ThemeTools } from "./themeProject";
@@ -65,13 +65,13 @@ export function listAds(projectDir: string): { id: string; setup?: AdSetup; erro
     .sort((a, b) => (a.setup?.ad.name ?? a.id).localeCompare(b.setup?.ad.name ?? b.id, "en"));
 }
 
-/** Makes an ad with nothing in it, for every district. Its id comes from the name and stays when the name changes. */
-export function addAd(projectDir: string, name: string): string {
+/** Makes an ad, with nothing in it and for every district. Its id comes from the name and stays when the name changes. */
+export function addAd(projectDir: string, name: string, ad = newAd(name), where = everywhere()): string {
   const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "ad";
   for (let i = 1; ; i++) {
     const id = i === 1 ? base : `${base}_${i}`;
     if (fs.existsSync(adFile(projectDir, id))) continue;
-    writeAd(projectDir, id, { version: 1, ad: newAd(name), where: everywhere(), made: [] });
+    writeAd(projectDir, id, { version: 1, ad, where, made: [] });
     return id;
   }
 }
@@ -102,6 +102,12 @@ export function adFiles(modName: string, id: string) {
 export const shapesToWrite = (s: Pick<AdSetup, "ad" | "where">): AdShapeId[] => AdShapes.map((x) => x.id).filter((x) => s.ad.shapes.includes(x) || s.where.instead.some((r) => r.shapes.includes(x)));
 const seen = (ad: Ad, shapes: readonly AdShapeId[]) => ad.layers.filter((l) => !l.hidden && shapes.some((s) => !l.not?.includes(s)));
 
+/** How much larger a layer grows than its place, across and down. */
+const largest = (l: AdLayer): [number, number] => {
+  const all = l.clips.flatMap((c) => (c.kind === "grow" ? [c.to, ...(c.from ? [c.from as Vec2] : [])] : []));
+  return [Math.max(1, ...all.map((v) => Math.abs(v[0]))), Math.max(1, ...all.map((v) => Math.abs(v[1])))];
+};
+
 export function foreignAd(projectDir: string, modName: string, id: string, setup: AdSetup): string[] {
   const f = adFiles(modName, id), pictures = seen(setup.ad, shapesToWrite(setup)).some((l) => l.kind === "picture");
   return foreignFiles(projectDir, [f.library, f.animations, f.tweak, ...(pictures ? [f.atlas, ...f.sheets] : [])], setup.made);
@@ -123,7 +129,12 @@ export async function applyAd(t: AdTools, projectDir: string, modName: string, i
       for (const file of files) pngs.set(file, await picturePng(t, projectDir, file, "ads"));
       const sheet = packSheet(
         files.map((file) => {
-          const drawn = layers.filter((l) => l.kind === "picture" && l.file === file).flatMap((l) => shapes.filter((s) => !l.not?.includes(s)).map((s) => placeIn(ad, l, s)));
+          const drawn = layers
+            .filter((l) => l.kind === "picture" && l.file === file)
+            .flatMap((l) => {
+              const [kx, ky] = largest(l);
+              return shapes.filter((s) => !l.not?.includes(s)).map((s) => placeIn(ad, l, s)).map((p) => ({ w: p.w * kx, h: p.h * ky }));
+            });
           return { file, ...sheetSize(pngSize(pngs.get(file)!), { w: Math.max(...drawn.map((p) => p.w)), h: Math.max(...drawn.map((p) => p.h)) }) };
         }),
       );

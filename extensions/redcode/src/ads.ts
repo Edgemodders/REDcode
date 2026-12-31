@@ -20,13 +20,17 @@ export const AdShapes = [
 export type AdShapeId = (typeof AdShapes)[number]["id"];
 export const shapeSize = (id: AdShapeId): Vec2 => AdShapes.find((s) => s.id === id)!.size;
 
-export type AdEase = "smooth" | "linear" | "in" | "out" | "overshoot" | "hold";
+/** The ones with a 4 start or end much slower than the plain ones: the game's own ads are full of them. */
+export type AdEase = "smooth" | "linear" | "in" | "out" | "smooth4" | "in4" | "out4" | "overshoot" | "hold";
 /** The game's name for each easing. Hold has none: it is a step at the end. */
 const Eases: Record<Exclude<AdEase, "hold">, { mode: InkMode; curve: InkCurve }> = {
   smooth: { mode: "EasyInOut", curve: "Sinusoidal" },
   linear: { mode: "EasyIn", curve: "Linear" },
   in: { mode: "EasyIn", curve: "Quadratic" },
   out: { mode: "EasyOut", curve: "Quadratic" },
+  smooth4: { mode: "EasyInOut", curve: "Quartic" },
+  in4: { mode: "EasyIn", curve: "Quartic" },
+  out4: { mode: "EasyOut", curve: "Quartic" },
   overshoot: { mode: "EasyOut", curve: "Back" },
 };
 
