@@ -85,7 +85,7 @@ async function getBridge(): Promise<BridgeClient> {
   starting = (async () => {
     // --keys: the anim_* tools read the Uthana key from the shared store when the environment has none (REDcode's
     // docs/design/keys.md: MCP servers read the store through REDbridge). request() still refuses keys.*.
-    const b = new BridgeClient({ exe: config.exe, gamePath: config.gamePath, dotnetRoot: config.dotnetRoot, keys: true });
+    const b = new BridgeClient({ exe: config.exe, gamePath: config.gamePath, dotnetRoot: config.dotnetRoot, keys: true, idleMs: 15 * 60_000 });
     b.on("log", (line) => log(`bridge | ${line}`));
     b.on("exit", (code) => {
       log(`bridge exited with ${code}; it restarts on the next call, and open document sessions are gone`);

@@ -15,6 +15,10 @@ What changed in each redcode-mcp release. The release notes on GitHub come from 
 
 - `anim_edit` no longer loses changes saved in an animation's tree in REDcode without a word: it stops, and `overTree` edits anyway.
 
+**Changed**
+
+- REDbridge ends after 15 minutes without a call, to free about 1 GB of memory, and starts again at the next one, which then takes about 7 seconds longer. A document left open with `cr2w_open` keeps it running.
+
 ## 0.10.0 (2026-12-20)
 
 Clips for the big man, and a `sector_build` that never does less than it was asked without saying so. Goes out with REDcode 0.10.20 and works with REDbridge 0.24.0.

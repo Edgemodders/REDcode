@@ -1679,6 +1679,60 @@ await check("keys: only REDcode's own key code reaches keys.*; request() refuses
   await assert.rejects(() => k.listKeys({ running: false }), /needs REDbridge running/);
 });
 
+await check("REDbridge client: an idle process is ended and the next call starts it again; a call or an open document keeps it", async () => {
+  const { BridgeClient } = require("../dist/bridgeClient.js");
+  const make = (idleMs) => {
+    const c = new BridgeClient({ exe: "none", idleMs });
+    const seen = { starts: 0, kills: 0, asked: [], hold: undefined };
+    c.spawnBridge = function () {
+      seen.starts++;
+      this.stopping = false;
+      this.process = { exitCode: null, kill: () => seen.kills++ };
+      this.connection = { dispose() {}, sendRequest: async (method, params) => { seen.asked.push(`${seen.starts} ${method}`); await seen.hold; if (method === "bad") throw new Error("no"); return method === "cr2w.open" ? { doc: "d1" } : params; } };
+    };
+    c.start();
+    return [c, seen];
+  };
+  const after = (ms) => new Promise((r) => setTimeout(r, ms));
+  const [c, seen] = make(40);
+  c.start();
+  assert.equal(seen.starts, 1, "started once");
+  await after(90);
+  assert.deepEqual([seen.kills, c.running], [1, true], "ended when idle, and still there for callers");
+  assert.deepEqual(await c.request("a", { x: 1 }), { x: 1 });
+  assert.equal(seen.starts, 2);
+  // A failed call counts as a call, and leaves nothing behind.
+  await assert.rejects(c.request("bad"), /^Error: no$/);
+  await after(90);
+  assert.equal(seen.kills, 2);
+  // The game folder a call loaded is loaded again by the new process, before the call that woke it.
+  await c.load("G");
+  await after(90);
+  await c.request("b");
+  assert.deepEqual(seen.asked.slice(-3), ["3 archive.load", "4 archive.load", "4 b"]);
+  // An open document keeps it, a closed one lets it go; so does a long call.
+  await c.openDocument({ file: "f" });
+  await after(90);
+  assert.equal(seen.kills, 3);
+  let go;
+  seen.hold = new Promise((r) => (go = r));
+  const closing = c.closeDocument("d1");
+  await after(90);
+  assert.equal(seen.kills, 3);
+  go();
+  await closing;
+  await after(90);
+  assert.equal(seen.kills, 4);
+  // stop() is an end: nothing wakes it.
+  c.stop();
+  assert.equal(c.running, false);
+  await assert.rejects(c.request("a"), /not running/);
+  const [d, kept] = make(undefined);
+  await after(60);
+  assert.equal(kept.kills, 0, "without idleMs it stays");
+  d.stop();
+});
+
 // ---- Animations A3: synced sets (docs/design/animation.md) ----
 
 const as = require("../dist/animsSet.js");

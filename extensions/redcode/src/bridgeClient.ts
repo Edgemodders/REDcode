@@ -25,6 +25,12 @@ export interface BridgeOptions {
    * (src/gameDock.ts): they move other programs' windows, and other extensions hold REDcode's main one.
    */
   windows?: boolean;
+  /**
+   * Ends the process after this long without a call, and starts it again at the next one: an idle REDbridge holds
+   * about 1 GB, and every editor window and assistant session has its own. `running` stays true meanwhile. An open
+   * document (cr2w.open) keeps it awake, since its unsaved changes live in the process.
+   */
+  idleMs?: number;
 }
 
 /**
@@ -52,19 +58,33 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
   private stopping = false;
   /** .NET's last words before the process died ("Stack overflow."), which the exit then names. */
   private lastWords: string | undefined;
+  /** Ended for being idle: the next call starts it again. */
+  private asleep = false;
+  private idle: NodeJS.Timeout | undefined;
+  private calls = 0;
+  private readonly documentsOpen = new Set<string>();
+  /** The game folder a call loaded, which a new process does not know. */
+  private loaded: string | undefined;
 
   constructor(readonly options: BridgeOptions) {
     super();
   }
 
   get running(): boolean {
-    return this.process !== undefined && this.process.exitCode === null;
+    return this.asleep || (this.process !== undefined && this.process.exitCode === null);
   }
 
   start(): void {
-    if (this.running) {
+    if (this.running && !this.asleep) {
       return;
     }
+    this.asleep = false;
+    this.documentsOpen.clear();
+    this.spawnBridge();
+    this.rest();
+  }
+
+  private spawnBridge(): void {
     const args = this.options.gamePath ? ["--game", this.options.gamePath] : [];
     if (this.options.keys) args.push("--keys");
     if (this.options.windows) args.push("--windows");
@@ -89,11 +109,14 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       }
     });
     child.on("error", (error) => {
+      if (this.process !== child) return;
       this.connection?.dispose();
       this.connection = undefined;
       this.emit("error", error);
     });
     child.on("exit", (code, signal) => {
+      // A process stopped before can go after the next one has started: its end is no news of this one's.
+      if (this.process !== child) return;
       this.connection?.dispose();
       this.connection = undefined;
       if (!this.stopping) {
@@ -106,7 +129,22 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
     this.connection = connection;
   }
 
+  /** Counts the idle time from now. */
+  private rest(): void {
+    clearTimeout(this.idle);
+    if (!this.options.idleMs || this.calls > 0 || this.documentsOpen.size > 0) return;
+    this.idle = setTimeout(() => {
+      if (this.calls > 0 || this.documentsOpen.size > 0 || !this.running) return;
+      this.stop();
+      this.asleep = true;
+      this.emit("log", `REDbridge was idle for ${Math.round(this.options.idleMs! / 60_000)} minutes and was ended to free its memory. The next call starts it again.`);
+    }, this.options.idleMs);
+    this.idle.unref?.();
+  }
+
   stop(): void {
+    clearTimeout(this.idle);
+    this.asleep = false;
     this.stopping = true;
     this.connection?.dispose();
     this.connection = undefined;
@@ -135,11 +173,29 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
     this.connection?.onNotification(method, handler);
   }
 
-  private call<T>(method: string, params?: Record<string, unknown>): Promise<T> {
-    if (!this.connection) {
-      return Promise.reject(new Error("The bridge is not running."));
+  private async call<T>(method: string, params?: Record<string, unknown>): Promise<T> {
+    if (this.asleep) {
+      this.emit("log", "Starting REDbridge again after its idle time.");
+      this.start();
+      if (this.loaded && method !== "archive.load") void this.connection?.sendRequest("archive.load", { gameDir: this.loaded }).catch(() => undefined);
     }
-    return this.connection.sendRequest<T>(method, params ?? {});
+    const connection = this.connection;
+    if (!connection) throw new Error("The bridge is not running.");
+    this.calls++;
+    clearTimeout(this.idle);
+    try {
+      const result = await connection.sendRequest<T>(method, params ?? {});
+      // An answer that a process ended meanwhile gave is no document of the one running now.
+      if (connection === this.connection) {
+        if (method === "cr2w.open") this.documentsOpen.add((result as DocumentInfo).doc);
+        else if (method === "cr2w.close") this.documentsOpen.delete(String(params?.doc));
+        else if (method === "archive.load") this.loaded = params?.gameDir as string | undefined;
+      }
+      return result;
+    } finally {
+      this.calls--;
+      if (connection === this.connection) this.rest();
+    }
   }
 
   /**

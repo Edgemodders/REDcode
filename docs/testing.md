@@ -4829,6 +4829,15 @@ From EDGEmat ([REDcode issue #56](https://github.com/Edgemodders/REDcode/issues/
 | 2026-12-24, by script in a test copy of VS Code, on a game mesh | On: 39 colours in the whole picture where the lit one has 1,585, and the light controls faded. Through Tree and back it stays on and draws the same. Off: the light is back. CO-1 to CO-3 with the Opens Test and EDGEmat not run |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game), with EDGEmat 50c7b03 | **CO-1 to CO-3 as expected**. CO-3: with EDGEmat installed the view starts on EDGEmat, which the step says now |
 
+## REDbridge ends when idle
+
+EDGEweb counted 54 REDbridge processes on the owner's PC on 2026-12-30, about 59 GB: 20 from REDcode's windows, 20 from EDGEdeck's, 10 from redcode-mcp in assistant sessions. Since then `BridgeClient` takes `idleMs` (REDcode 30 minutes, redcode-mcp 15): the process ends when no call has run for that long and no document is open, and the next call starts it again.
+
+| Run | Result |
+|---|---|
+| 2026-12-30, unit check in `scripts/unit.mjs` | Pass: ended when idle, started by the next call, kept by a call that runs or an open document, a loaded game folder loaded again, `stop()` stays an end |
+| 2026-12-30, by script against REDbridge 0.24.0 and the game's files, with 3 seconds for the idle time | Pass: the process is gone, a search starts it again in 6.9 s, an open document keeps it for 5 s, and a call in the very moment it ends gets its answer with no exit reported. Not tried: a VS Code window left alone for the full 30 minutes |
+
 ## Perk Trees (PT1)
 
 The Perk Trees tab, which shows the game's six perk screens (`docs/design/perk-trees.md`, PT1 as built).

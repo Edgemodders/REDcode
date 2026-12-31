@@ -18,7 +18,7 @@ It needs Windows, the game, the .NET 10 runtime and REDbridge 0.24.0 for every t
 
 Releases go out from `.github/workflows/release.yml`, run with What redcode-mcp and Make a release ticked (`npm run release:mcp`): it stops when `mcp-v<version>` exists or the CHANGELOG has no section for the version, builds, publishes to npm with provenance (secret `NPM_TOKEN`) and makes a GitHub release from `packages/redcode-mcp/CHANGELOG.md`, which tags the commit `mcp-vX.Y.Z`.
 
-The server finds REDbridge.exe and the game folder from `--bridge` and `--game`, from `REDBRIDGE_EXE` and `REDCODE_GAME_PATH`, or from the VS Code settings `redcode.bridgePath` and `redcode.gamePath`. On a machine with REDcode set up, no configuration is needed. The bridge starts on the first tool call, loads the archive index in about three seconds, and stays up for the session.
+The server finds REDbridge.exe and the game folder from `--bridge` and `--game`, from `REDBRIDGE_EXE` and `REDCODE_GAME_PATH`, or from the VS Code settings `redcode.bridgePath` and `redcode.gamePath`. On a machine with REDcode set up, no configuration is needed. The bridge starts on the first tool call, loads the archive index in a few seconds, and ends after 15 minutes without a call, to free about 1 GB of memory; the next call starts it again. A document left open with `cr2w_open` keeps it running.
 
 ## Tools
 

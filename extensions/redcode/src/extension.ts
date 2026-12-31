@@ -2094,7 +2094,7 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
   const dotnetRoot = config.get<string>("dotnetRoot", "") || undefined;
 
   // --keys: the shared key store's methods (REDbridge 0.18.0; an older one ignores it). REDcode is their keeper.
-  const client = new BridgeClient({ exe, gamePath, dotnetRoot, keys: true });
+  const client = new BridgeClient({ exe, gamePath, dotnetRoot, keys: true, idleMs: 30 * 60_000 });
   bridge = client;
   /** bridge.info answered: REDbridge started, so a later exit is a crash, not a broken install. */
   let answered = false;

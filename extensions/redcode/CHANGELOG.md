@@ -38,6 +38,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Changed**
 
+- REDbridge, which holds about 1 GB of memory in each window, ends by itself after 30 minutes without use and starts again at the next thing that needs it, which then takes about 7 seconds longer. A game or project file open in the CR2W editor keeps it running.
 - A new Look or Follow Head clip on the Camera track eases in and out by itself, half a second each way. Drag the eases, or delete them for a hard cut.
 - The animation view uses one word for each thing: an **animation** is the whole thing you open and save, a **clip** is a piece on one of its tracks. The **Clip** tab is now **Make**, **Exit Clip** is **Exit Animation**, and what was "as made" is **unedited**. The commands are **Add an Animation from GLB** and **Replace a Game Animation**. Your files are the same.
 - The timeline's **Add** dropdown is in two groups, **Pose** and **Add a clip from**, names the track a blend goes on, and says so when a blend had to go on another track.
