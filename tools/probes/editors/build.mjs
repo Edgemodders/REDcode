@@ -3,13 +3,14 @@
 // Writes six mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
-//   EDGE Startup Test Swap    the menu's video replaced at the game's own path, in case the script way fails
+//   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
-//   EDGE Theme Test           the game's red and blue changed by script, F9 for another set and larger text, a new menu
+//   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
-//   EDGE Ad Test              a new ad in every district and the only one in Kabuki; two of the game's ads replaced, one at its
-//                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it
-// EDGE Startup Test and EDGE Startup Test Team change the same file: only one of them is on at a time.
+//   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
+//                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
+//                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
+// EDGE Startup Test is never on together with Team (they change the same file) or with Menu (the same script).
 // The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
 // (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
 // game files (a video, a song) for this PC's test only.
@@ -117,7 +118,7 @@ mods.push(
     await m.write(`${folder}splash_screen_loading_animations.inkanim`, made.anim);
   }),
 );
-mods.push(await mod("EDGE Startup Test Swap", undefined, (m) => m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, `${Movies}logo_splashscreen\\cp_bg_alpha_faded.bk2`)));
+mods.push(await mod("EDGE Startup Test Menu", "startup", (m) => m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, "edge\\startup_test\\menu.bk2")));
 mods.push(await mod("EDGE Startup Test Key", "startup-key"));
 
 /** Blue at the top left to orange at the bottom right, with a white line every tenth, so stretching and cropping show. */
@@ -134,6 +135,26 @@ mods.push(
     const pixel = path.join(path.dirname(need.resolve("three")), "..", "examples/fonts/ttf/kenpixel.ttf");
     await m.write("edge\\theme_test\\pixel.fnt", ink.fontFile(fs.readFileSync(pixel).toString("base64")));
     await m.copy("base\\gameplay\\gui\\fonts\\orbitron\\orbitron-black.fnt", "base\\gameplay\\gui\\fonts\\raj\\raj-semibold.fnt");
+    // The list of colors at the game's own path with its reds violet, and a theme of our own in it that F9 lays over
+    // everything: reds orange, blues white. The script changes the blues by itself.
+    const common = "base\\gameplay\\gui\\common\\", second = "edge\\theme_test\\second.inkstyle";
+    const reds = ["Red", "ActiveRed", "PanelRed"].map((x) => `MainColors.${x}`), blues = ["Blue", "ActiveBlue", "PanelBlue"].map((x) => `MainColors.${x}`);
+    const set = (doc, names, [Red, Green, Blue]) => {
+      let n = 0;
+      for (const s of doc.Data.RootChunk.styles) {
+        if (s.styleID.$value !== "MainColors" || s.state.$value !== "Default") continue;
+        for (const p of s.properties) if (names.includes(p.propertyPath.$value)) (Object.assign(p.value, { $type: "HDRColor", Value: { $type: "HDRColor", Alpha: 1, Blue, Green, Red } }), n++);
+      }
+      return n;
+    };
+    const list = JSON.parse((await bridge.toJson(`${common}main_colors.inkstyle`)).json), theme = JSON.parse((await bridge.toJson(`${common}themes\\main_colors_johnny.inkstyle`)).json);
+    const own = structuredClone(list.Data.RootChunk.themes[0]);
+    own.themeID.$value = "EdgeTest";
+    own.styleResource.DepotPath.$value = second;
+    list.Data.RootChunk.themes.push(own);
+    console.log(`violet: ${set(list, reds, [0.75, 0.2, 1.3])} colors; the theme: ${set(theme, reds, [1.3, 0.55, 0])} orange, ${set(theme, blues, [1, 1, 1])} white`);
+    await m.write(`${common}main_colors.inkstyle`, JSON.stringify(list));
+    await m.write(second, JSON.stringify(theme));
   }),
 );
 
@@ -175,15 +196,17 @@ mods.push(
     // The game's still Gotchrome ad, by its TweakDB record alone.
     await writeAd(m, testAd("IN PLACE OF GOTCHROME"), "edge_gotchrome", `${at}gotchrome.inkwidget`, `${at}gotchrome.inkanim`, atlas);
     const gotchrome = ads.adTweak({ id: "edge_gotchrome", library: `${at}gotchrome.inkwidget`, shapes: ads.AdShapes.map((s) => s.id), groups: [], instead: [{ id: "Adverts.gotchrome", shapes: ["16x9", "1x1", "4x3", "21x9", "3_3x1"] }] });
-    const groups = ads.AdGroups.map((g) => g.id).filter((g) => g !== "Adverts.Kabuki");
+    const groups = ads.AdGroups.map((g) => g.id).filter((g) => !["Adverts.Kabuki", "Adverts.LittleChina"].includes(g));
     const tweak = ads.adTweak({ id: "edge_ad_test", library: `${at}ad_test.inkwidget`, shapes: ads.AdShapes.map((s) => s.id), groups });
-    fs.writeFileSync(file(m.dir, "r6/tweaks/EdgeAdTest/ad.yaml"), `${tweak}\n${gotchrome}\n# Kabuki shows nothing else, so the test needs no luck.\nAdverts.Kabuki.advertisements:\n  - Adverts.edge_ad_test\n`);
+    fs.writeFileSync(file(m.dir, "r6/tweaks/EdgeAdTest/ad.yaml"), `${tweak}\n${gotchrome}\n# Short lists, so the test needs no luck: the two that ours take the place of, and three moving ads of the game to compare.\nAdverts.Kabuki.advertisements:\n  - Adverts.Abydos\n  - Adverts.gotchrome\nAdverts.LittleChina.advertisements:\n  - Adverts.combatcab_Animated\n  - Adverts.Tiancha_Animated\n  - Adverts.All_Foods_2_Animated\n`);
   }),
 );
 await bridge.stopAndWait();
 
 /** The game's own compiler in a box of its own, beside Codeware's scripts, as the mods would be in the game. */
 function compile(label, dirs) {
+  // Menu holds the same script as EDGE Startup Test, so it is not compiled beside it.
+  dirs = dirs.filter((d) => !d.endsWith("Menu") || !fs.existsSync(path.join(out, "EDGE Startup Test")));
   const box = path.join(out, "check", label);
   for (const d of ["engine/tools", "r6/cache", "r6/logs", "r6/scripts"]) fs.mkdirSync(path.join(box, d), { recursive: true });
   for (const f of ["scc.exe", "scc_lib.dll"]) fs.copyFileSync(path.join(game, "engine", "tools", f), path.join(box, "engine", "tools", f));

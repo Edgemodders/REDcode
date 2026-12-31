@@ -4,7 +4,7 @@ title: Perk Trees
 
 # Perk Trees
 
-Agreed by the owner on 2026-12-30 with all four recommendations, and asked for by the owner the same day. PT0's three test mods are written and compile (`tools/probes/perk-trees`); they have not run in the game, and nothing else is built. The facts come from reading the game's files, its decompiled scripts and other people's mods; nothing has been tried in the game yet.
+Agreed by the owner on 2026-12-30 with all four recommendations, and asked for by the owner the same day. PT0's test mods (`tools/probes/perk-trees`) ran in the game on 2026-12-31 and every step worked (PK-1 to PK-9 in `docs/testing.md`). PT1 is built. The facts come from reading the game's files and its decompiled scripts, and from those tests.
 
 **The goal:** one editor in REDcode for two jobs.
 
@@ -128,6 +128,6 @@ Next to the game's pictures all six trees have the same places, icons, wires and
 
 ## Not checked
 
-- Anything in the game. All of the above is from files and scripts.
+- A script that puts right what a save made without the mod loses (see what the test in the game showed).
 - What happens to points already spent on a perk that a mod moves or takes out of its tree.
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

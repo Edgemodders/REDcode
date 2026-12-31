@@ -1,5 +1,7 @@
 // SU0 of docs/design/startup-editor.md: a video of our own path behind the main menu, by script, with no game file
 // replaced. A test, not a mod: it is taken out of the game after the run. A line at the top left says what it did.
+// The game lays the loading screen of the newest save over its own menu video, in the canvas "backgroundContainer", so that
+// one is hidden too (the first run on 2026-12-31 hid only the video, and the loading screen covered ours).
 
 module EdgeStartupTest
 
@@ -28,10 +30,14 @@ protected cb func OnInitialize() -> Bool {
   let done: Bool = wrappedMethod();
   let root: ref<inkCompoundWidget> = this.GetRootCompoundWidget();
   let old: ref<inkWidget> = this.EdgeStartupFind(root, n"bganim");
+  let cover: ref<inkWidget> = this.EdgeStartupFind(root, n"backgroundContainer");
   let path: ResRef = r"edge\\startup_test\\menu.bk2";
   let there: Bool = GameInstance.GetResourceDepot().ResourceExists(path);
   if IsDefined(old) {
     old.SetVisible(false);
+    if IsDefined(cover) {
+      cover.SetVisible(false);
+    };
     let video: ref<inkVideo> = new inkVideo();
     video.SetName(n"edge_menu_video");
     video.SetSize(Vector2(3840.0, 2160.0));
@@ -51,7 +57,7 @@ protected cb func OnInitialize() -> Bool {
   line.SetFitToContent(true);
   line.SetMargin(inkMargin(1700.0, 60.0, 0.0, 0.0));
   line.SetTintColor(HDRColor(1.0, 1.0, 1.0, 1.0));
-  line.SetText("EDGE STARTUP TEST   video file found: " + BoolToString(there) + "   the game's video found: " + BoolToString(IsDefined(old)));
+  line.SetText("EDGE STARTUP TEST   video file found: " + BoolToString(there) + "   the game's video found: " + BoolToString(IsDefined(old)) + "   its cover found: " + BoolToString(IsDefined(cover)));
   line.Reparent(root);
   return done;
 }

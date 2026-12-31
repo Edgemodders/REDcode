@@ -4,7 +4,7 @@ title: Startup Editor
 
 # Startup Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1 is built, with the first of SU1b (see SU1 as built). The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1 is built, with the first of SU1b (see SU1 as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
 
 **The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for three jobs.
 
@@ -23,9 +23,10 @@ In this order, from the start of the game:
 | Trailer | 57 s. Whether it plays at every start is not known | `intro_after_splash_screens.bk2`, animation `game_intro` | Yes |
 | Press any key | A screen over a looping video | `engagement_screen.inkwidget`, `splash_logo.bk2` | Not by files. The game's exe knows the start option `-skipStartScreen`. A script may do it too (to test) |
 | Breaching | A real wait while the game reads the player's saves | `initialize_user_screen.inkwidget`, the same video | No. Its look can change |
-| Main menu | A 5 second video, seen at 70 percent, with a red panel and the logo over it | `cp_bg_alpha_faded.bk2` in `singleplayer_menu.inkwidget` | It is what we change |
+| Main menu | The loading screen of the player's newest save, with a red panel and the logo over it. Under it lies a 5 second video at 70 percent, which shows when there is no such picture (not seen by us) | The game puts the loading screen into the box `backgroundContainer` of `singleplayer_menu.inkwidget`. The video is `cp_bg_alpha_faded.bk2` | It is what we change |
 
 - The first three are four animations in one small file, `splash_screen_loading_animations.inkanim`. Each holds its video's length and starts its sound. Making one empty should take the video and its sound out together, with no new video needed.
+- With the first three empty, the game goes to **Press any key** after about 7 seconds of black (seen in the game, SU-1). Their sounds were not checked.
 - The licence, consent and patch note windows are the game's own and stay.
 - The credits are a menu item. They do not play at the start.
 - The red panel and the logo are one picture, `menu_background.inkatlas`, with another for owners of Phantom Liberty. The pause menu uses the same picture, so a change shows in both.
@@ -84,7 +85,7 @@ The same list, in the order it plays. The game's three parts keep their order, a
 | Your own start | The same animation file, and the screen it belongs to. A team's videos and cards are laid in front of the game's own, in a box of their own, and shown one after the other by the game's animations. The game's own part of the file stays as it is, which REDcode checks. This replaces two of the game's files, so two mods that change the start cannot both win |
 | The menu video | A Bink video in the project. REDcode sets the one byte at its start that the game wants. For an MP4 it starts the modder's own RAD Video Tools by their command line, in the background, as a convenience. There is no MCP server for them, and none is needed. REDcode does not include them |
 | The preview | The chosen file itself. The game's own video is turned into an MP4 by the same tool, in REDcode's cache |
-| Showing it | By our own small script, which gives the menu our video from a path of its own. No game file is replaced, so it works beside other mods. If the script way fails in the test: by taking the place of the game's video |
+| Showing it | By our own small script, which gives the menu our video from a path of its own. No game file is replaced, so it works beside other mods. The script also hides the box with the loading screen of the newest save, which would cover the video. Taking the place of the game's video is no way out: it lies under that box too |
 | The music | A `.wem` made by EDGEwave with the modder's own Wwise, as made lines are today. How the menu plays it is what the test decides |
 
 The settings are kept in one file in the project, so the editor opens again as it was left.
@@ -113,7 +114,7 @@ Built 2026-12-31: **REDcode: Open Startup Editor**, one tab over the open projec
 - The list is kept at each change in `source/startup.json`, and the videos in `source/raw/startup`. **Apply** writes the game's files into `source/archive`; **Back to the Game's** takes them out again. Both leave a file alone that somebody else changed, or ask first.
 - Code: `src/startup.ts` (the game's files), `src/startupProject.ts` (the project), `src/startupView.ts` (the tab), `webview/startup.ts` (the page).
 
-Nothing of it has run in the game: SU-1 and SU-4 in `docs/testing.md` say whether the game takes it.
+In the game: skipping works (SU-1, 2026-12-31). A team's own start waits on SU-4 in `docs/testing.md`.
 
 ## SU1b as built: cards
 
@@ -165,7 +166,7 @@ Built 2026-12-31.
 
 ## Not checked
 
-- Anything in the game.
+- A team's own start, and our own video behind the menu, in the game.
 - Whether a clip of ours holds the next part back until it ends, and what a key press does during it.
 - Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. SU3 finds out how a sound of ours can play.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.

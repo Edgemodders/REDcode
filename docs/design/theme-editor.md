@@ -123,6 +123,7 @@ Built on 2026-12-31. **REDcode: Open Theme Editor** opens a tab with the menu ba
 | Game's lines | The game's own faint lines, taken out of its picture and drawn in the color they lie on, 0 to 200% |
 | Dark edges | Darkens our picture, on top of the game's own darkening. Making the edges **lighter** than the game's waits for TH0: that darkening is in a settings file for all menus (`composition_params.inkfullscreencomposition`), and we have not seen yet which screen uses which |
 | Too light | A line says so when the text would be hard to read |
+| In the game | The background shows behind every screen (TH-2, 2026-12-31) |
 | Preview and file | One painter (`src/backdrop.ts`) makes both, so they match. The large ones are painted in a thread of their own |
 | Apply | Five textures: the background in two sizes, and the perk screen's copy in three. About 25 s |
 | The perk screen | Its copy is 0.81 as bright as the background (measured in the game's files), and the game does not darken its edges (measured in pictures of the game). Only that part of its sheet changes |
@@ -141,7 +142,8 @@ Found on the way: the import of a picture multiplies see-through colors by their
 
 ## Not checked
 
-- Anything in the game.
+- Colors in the game. The first try (2026-12-31), the list changed by a script as it loads, changed nothing to be seen. A second test tries that again beside a replaced list and a theme of our own in it, which the game would lay over everything as it does for Johnny.
+- Fonts in the HUD. In the menus both ways work: a family pointed to our font by a script, and a replaced font file. A wide font makes long headings run onto their icons.
 - Whether a font changes in the running game, or only after a restart.
 - Whether text drawn on screens in the world and in ads follows the same families.
 - Which screen uses which of the game's darkening settings.

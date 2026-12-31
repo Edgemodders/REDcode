@@ -4928,11 +4928,12 @@ After: turn off and remove all four EDGE Perk Test mods in EDGEdeck and deploy. 
 | Run | Result |
 |---|---|
 | 2026-12-30, built, by script | The scripts compile with the installed game's own compiler (in a folder of its own): the screen alone, with the new perk under 900 and under 901, and beside every script mod installed on the dev PC. A copy with a mistake put in on purpose fails, so the check works. Nothing has run in the game |
-| 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.2, AutoSave-0, Body 6) | **PK-1 to PK-8 as expected**; PK-9 to come. **PK-8: a save keeps a perk by its name** (`0:1 901:1 189:0`, save A = ManualSave-1609). V's highest health went from 447.9 to 547.9 with the new perk. After loading save A the second line reads `0:1 900:1 189:0`; `0:1` and `189:0` were there before anything was bought. Two things for the editor: a moved perk whose old parent was bought before looks ready to buy too early, though the click is refused (why: the design page), and the test's own screen lets the Character screen show through behind it |
+| 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.2, AutoSave-0, Body 6) | **PK-1 to PK-8 as expected**. **PK-8: a save keeps a perk by its name** (`0:1 901:1 189:0`, save A = ManualSave-1609). V's highest health went from 447.9 to 547.9 with the new perk. After loading save A the second line reads `0:1 900:1 189:0`; `0:1` and `189:0` were there before anything was bought. Two things for the editor: a moved perk whose old parent was bought before looks ready to buy too early, though the click is refused (why: the design page), and the test's own screen lets the Character screen show through behind it |
+| 2026-12-31, EDGEweb's run, the second half | **PK-9 answered, so all nine steps are run.** Save A without any EDGE Test Perk mod loads and nothing breaks: the other perks are as they were, the new one is not drawn, and V's highest health is back at 447.9. The second line reads `0:1 0:1 189:0`: the bought perk is an entry without a name. Saved so (save B) and loaded with the mod back, it reads `0:1 0:1 900:0 189:0`: **a save made without the mod loses the new perk for good**, and the point spent on it stays spent. After a reset of the attributes the second line reads `900:0 0:1` and the first `none`; the test screen's own three perks stay gold, since they are its own data. Not saved |
 
 ## The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)
 
-Tests of `docs/design/startup-editor.md`, `theme-editor.md` and `ad-editor.md` with files made by a script (`tools/probes/editors`), before the editors are built. They answer which way each part works in the game. Two starts of the game, and a third for one start option.
+Tests of `docs/design/startup-editor.md`, `theme-editor.md` and `ad-editor.md` with files made by a script (`tools/probes/editors`), before the editors are built. They answer which way each part works in the game. Two starts of the game, and a third for one start option. After the first start (2026-12-31) the steps SU-2, SU-6, TH-1, TH-4 and AD-4 were changed to what is asked now.
 
 Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PATH` and `REDBRIDGE_EXE` set makes six zips. With the game closed, add **EDGE Startup Test**, **EDGE Theme Test** and **EDGE Ad Test** in EDGEdeck and deploy. No other mod may change the start videos or the menu's background: on the owner's PC turn **Fast Launch** off for these tests, as it empties the same start videos. Any save will do: these tests put nothing into a save.
 
@@ -4941,36 +4942,37 @@ Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PA
 | Step | Do | Should see |
 |---|---|---|
 | SU-1 | Start the game and touch nothing until **Press any key** | No logos, no warning about flashing lights, no trailer, and none of their sounds. Write down how long it is black |
-| SU-2 | Press a key and wait for the main menu | Another video moves behind the menu in place of the game's: the game's own trailer, from the start again when it ends. The line at the top reads `EDGE STARTUP TEST   video file found: true   the game's video found: true` |
+| SU-2 | Press a key and wait for the main menu | Another video moves behind the menu in place of the game's picture: the game's own trailer, at full strength, from the start again when it ends. The line at the top reads `EDGE STARTUP TEST   video file found: true   the game's video found: true   its cover found: true` |
 | SU-3 | Listen in the main menu for a minute | A song that is not the menu's own. Write down if it stops, starts again or is silent |
-| TH-1 | Look at the main menu's lines and buttons | Violet where the game is red and lime where it is pale blue. The text is a blocky pixel font. Write down which texts are not |
+| TH-1 | Look at the main menu's lines and buttons, then load a save and press Esc | Violet where the game is red means that the list of colors replaced as a file works. Lime where it is pale blue means that the list changed by a script works. Write down which of the two you see, and the numbers in the line at the bottom right, `EDGE THEME TEST   colors loaded: ...`. The text is a blocky pixel font |
 | TH-2 | Load a save and press Esc, then open **Inventory**, **Cyberware** and **Character**, each from the game's menu | Behind each, blue at the top left to orange at the bottom right with a grid of white lines, in place of the dark red. Write down any screen that keeps the game's |
-| TH-3 | On those screens and in the HUD (health, minimap, quest text), look at headings and at normal text. **Look:** are headings in wide, square letters and normal text in pixel letters? | Headings wide (the font file replaced), normal text pixels (the font by script), colors violet and lime |
-| TH-4 | With **Inventory** open press **F9**. Then close and open it again | Lime and orange in place of violet and lime, and some text larger. Write down whether it changes at once, after opening again, or not at all |
+| TH-3 | On those screens and in the HUD (health, minimap, quest text), look at headings and at normal text. **Look:** are headings in wide, square letters and normal text in pixel letters? | Headings wide (the font file replaced), normal text pixels (the font by script) |
+| TH-4 | With **Inventory** open press **F9**. Then close and open it again | Orange where the game is red and white where it is pale blue: a theme of our own laid over everything. Write down whether it changes at once, after opening again, or not at all. Then open the Esc menu anew and write down the number behind `F9 heard`: at 0 the key did not reach the game's scripts. Press **F9** again before you quit, so the line says `theme: false` |
 | AD-1 | Go to Kabuki (fast travel **Kabuki: Central**) and look at the screens and billboards near and far | The ad `EDGE AD TEST` on every ad screen that is near: yellow title, `2077`, an orange disc, a box, a violet and blue ground |
 | AD-2 | Watch one such ad for 24 seconds, two rounds | The ground wipes in; the title moves down and back past its place, grows and gets a light over it; the disc turns, blurs and flickers; the box goes red to green, leans and jumps; `2077` comes at 2 s and breaks up near 8 s. Write down each that does not happen |
 | AD-3 | Walk away from one large billboard until it is far, then back | Write down when our ad gives way to a still picture of a game ad, and when it comes back |
-| AD-4 | In another district, such as Little China, look at ten ad screens | `EDGE AD TEST` on some of them, the game's own on the rest. Write down how many. `IN PLACE OF ABYDOS` where the game had its still Abydos ad, and `IN PLACE OF GOTCHROME` where it had its still Gotchrome ad. The second is how the Ad Editor's **Instead of** works: write down if you see the game's own Gotchrome near you |
+| AD-4 | Look at ten ad screens in the city center. Then, with the newer **EDGE Ad Test**, at the near screens in Kabuki | City center: `EDGE AD TEST` on some of them, the game's own on the rest. Write down how many. Kabuki: every near screen reads `IN PLACE OF ABYDOS` (the game's file replaced) or `IN PLACE OF GOTCHROME` (its record changed, which is how the Ad Editor's **Instead of** works), and none shows the game's own of these two |
 
-**Second start** (quit; turn EDGE Startup Test off; add **EDGE Startup Test Team**, **EDGE Startup Test Swap** and **EDGE Startup Test Key**; deploy). EDGE Startup Test and EDGE Startup Test Team are never on together.
+**Second start** (quit; turn EDGE Startup Test off; add **EDGE Startup Test Team**, **EDGE Startup Test Menu** and **EDGE Startup Test Key**; deploy). EDGE Startup Test is never on together with Team or Menu. SU-2 is looked at again here.
 
 | Step | Do | Should see |
 |---|---|---|
 | SU-4 | Start the game and touch nothing | `TEAM CARD ONE` in yellow on blue, sliding in from the left (5 s); a video of about 5 s; `OUR OWN NOTICE` on dark red (5 s). None of the game's logos, warning or trailer |
 | SU-5 | Then touch nothing at **Press any key** for ten seconds | The game goes on to the main menu by itself. If it hangs or shows an error, write down where and press a key |
-| SU-6 | Look at the main menu's video | The trailer's pictures again, now from the game's own path, as faint as the game's own (70 percent) |
 
-**Third start** (quit; turn EDGE Startup Test Key and EDGE Startup Test Swap off; deploy)
+**Third start** (quit; turn EDGE Startup Test Key off; deploy)
 
 | Step | Do | Should see |
 |---|---|---|
 | SU-7 | Start the game with the start option `-skipStartScreen`, and press a key during `TEAM CARD ONE` | Write down what the key skips: the card alone, or everything. Then whether **Press any key** is passed over |
 
-After: turn off and remove all six in EDGEdeck, turn **Fast Launch** back on, and deploy.
+After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, and deploy.
 
 | Run | Result |
 |---|---|
 | 2026-12-31, built, by script | All six mods build. The scripts compile with the installed game's own compiler beside Codeware's. Read back through REDbridge: the game's own part of the start screen is unchanged in both of its copies, with our card, video and notice in front; the font's bytes are those of its file; both copies of the ad are alike. Nothing has run in the game |
+| 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.2), first start | **As expected: SU-1** (about 7 s of black, then **Press any key**; sounds not checked), **TH-2** (every screen), **TH-3's fonts** (both ways; a long heading such as TECHNICAL ABILITY runs onto its icon; the HUD was hidden and not seen), **AD-1** (the screens; the tall street light boxes and the posters on walls keep the game's: they are not from the ad list) and **AD-2** (the blur is drawn as several copies side by side, cut at the disc's own box; at night the colors shift). **Partly: TH-1** (the font yes, the colors no) and **AD-4** (Little China: 6 of about 11 screens in one place, none of 5 in another; city center: 1 of about 9; the two **IN PLACE OF** ads not seen, as the step named a district without them). **Not as asked: SU-2** (the game's picture stayed, see below), **TH-4** (F9 changed nothing). **AD-3:** no still picture at 57 m or at 87 m, so the distance is not found. **SU-3** was not run: it needs ears |
+| 2026-12-31, why, and the mends | **SU-2:** the game lays the loading screen of the newest save over the menu's own video, in a box of its own (`backgroundContainer`). The test hid the video only. The mended script hides the box too. The mod that replaced the video's file (**EDGE Startup Test Swap**, SU-6) could show nothing for the same reason, and is gone. **Colors:** not known yet. The mended mod tries a replaced file, the script and a theme of our own at once, each with its own colors, and says in a line what the script saw. **AD-4:** Kabuki and Little China have short lists now. Built, and the scripts compile. Not run in the game yet |
 
 ## Ad Editor: the game's ads (AD1)
 

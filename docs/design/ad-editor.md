@@ -218,10 +218,12 @@ Built on 2026-12-31. A video is a layer like a picture: it is moved, sized, turn
 
 ## Not checked
 
-- Anything in the game.
+- **Instead of** in the game. A new ad plays there as made (AD-1 and AD-2, 2026-12-31), on the screens; the tall street light boxes and the posters on walls are not from the ad list and keep the game's.
+- The game draws our blur as several copies side by side, cut at the layer's own box. To be looked at: the editor shows a soft blur.
 - How the game draws the glitch, the light and the blur; ours are our own.
 - The color fill (North Oak and a few more): its values are read, what it does to a picture is not known, and it is not drawn.
 - The moving Tiancha ad shows its face in a box with hard edges in REDcode, since its file makes that background about half as large. To be compared with the game.
-- How the game picks an ad from a group, and so how often a new one is seen.
+- How the game picks an ad from a group. A new one in a full list was on 6 of about 11 screens in one place, on none of 5 in another, and on 1 of about 9 in the city center.
+- How far away a screen gives way to its still picture: not yet at 87 m.
 - Whether anything can be done about the baked pictures seen from afar.
 - Each drawing is stored twice in its file. Which one the game reads is not known, so REDcode writes both.
