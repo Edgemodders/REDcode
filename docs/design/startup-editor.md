@@ -30,7 +30,9 @@ In this order, from the start of the game:
 - The licence, consent and patch note windows are the game's own and stay.
 - The credits are a menu item. They do not play at the start.
 - The red panel and the logo are one picture, `menu_background.inkatlas`, with another for owners of Phantom Liberty. The pause menu uses the same picture, so a change shows in both.
-- None of the game's videos holds sound. The menu's music is a list of five music files in the game's music bank. Two of the five also play in other places.
+- None of the game's videos holds sound. The menu's music is a list of five music files in the game's music bank. Two of the five also play in other places. The bank says how long each piece plays, so a song in their place is cut to those lengths.
+- The game's program loads no sound part of the Bink player, so a sound inside a video is not heard (read from the program, not tried).
+- One event of the game stops the menu's music and nothing else, `mus_game_menus_03_STOP`; `mus_game_menus_00_title_screen_START` starts it again. Making a new V uses the same music player.
 - A script can give a video widget another video and let it loop (`SetVideoPath`, `SetLoop`): the game's own arcade machines and computers do.
 
 ## What a modder sees
@@ -86,7 +88,7 @@ The same list, in the order it plays. The game's three parts keep their order, a
 | The menu video | A Bink video in the project. REDcode sets the one byte at its start that the game wants. For an MP4 it starts the modder's own RAD Video Tools by their command line, in the background, as a convenience. There is no MCP server for them, and none is needed. REDcode does not include them |
 | The preview | The chosen file itself. The game's own video is turned into an MP4 by the same tool, in REDcode's cache |
 | Showing it | By our own small script, which gives the menu our video from a path of its own. No game file is replaced, so it works beside other mods. The script also hides the box with the loading screen of the newest save, which would cover the video. It works in the game (SU-2, 2026-12-31). Taking the place of the game's video is no way out: it lies under that box too |
-| The music | A `.wem` made by EDGEwave with the modder's own Wwise, as made lines are today. How the menu plays it is what the test decides |
+| The music | A sound of our own by REDmod, played and repeated by the same small script, which stops the game's song first and ends ours when a game loads or a new V is made. No game file is replaced and no Wwise is needed, but players must have the game's REDmods on, and the song follows the **effects** slider. SU-9 to SU-12 try it. Replacing the game's own five pieces (SU-3) is the way back if it fails |
 
 The settings are kept in one file in the project, so the editor opens again as it was left.
 
@@ -180,7 +182,6 @@ Built 2026-12-31.
 ## Not checked
 
 - What a key press does during a clip of ours (SU-7). Each clip holds the next part back until it ends (SU-4).
-- Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. SU3 finds out how a sound of ours can play.
+- Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. If SU-9 passes, a REDmod sound may do here too.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
-- Whether a video with sound of its own is heard in the menu. If so, one file does both jobs.
-- Whether a custom sound of REDmod can take the place of the menu's music.
+- Whether a custom sound of REDmod can take the place of the menu's music (SU-9).

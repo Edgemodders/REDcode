@@ -1,10 +1,11 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes eight mods, each a folder and a zip to add in EDGEdeck:
+// Writes nine mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
 //   EDGE Menu Video Test      the same as the Startup Editor writes it: its own script, at 70 percent, whole inside the screen
+//   EDGE Menu Music Test      a song of our own in the main menu, by script and a REDmod sound (SU-9); with any of the others
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
@@ -50,11 +51,12 @@ const file = (...p) => {
 };
 const win = (p) => p.replace(/\\/g, "/");
 /** A mod: its files under r6 as they are, its archive from `fill`, and a zip. */
-async function mod(name, from, fill) {
+async function mod(name, from, fill, more) {
   const dir = path.join(out, name), work = path.join(out, "work", name);
   if (!name.includes(only)) return dir;
   fs.mkdirSync(dir, { recursive: true });
   if (from) fs.cpSync(path.join(here, from), dir, { recursive: true });
+  more?.(dir);
   if (fill) {
     const archive = path.join(work, "archive"), raw = path.join(work, "raw");
     for (const d of [archive, raw]) fs.mkdirSync(d, { recursive: true });
@@ -129,6 +131,25 @@ mods.push(
     const info = bink.binkInfo(fs.readFileSync(await m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, video)).subarray(0, 44));
     // Said to be 4:3, so that Fit leaves black at both sides.
     fs.writeFileSync(file(m.dir, "r6/scripts", own, "startup_menu.reds"), menus.menuScript(own, video, { id: "trailer", name: "Trailer", length: info.length, w: 1440, h: 1080, strength: 0.7, fit: true }));
+  }),
+);
+/** The test's song, twelve seconds: four short high notes, one a second, then a low one of three seconds, then nothing. */
+function song() {
+  const rate = 48000, wav = Buffer.alloc(44 + 12 * rate * 4), notes = [[0, 0.5, 523.25], [1, 0.5, 659.25], [2, 0.5, 783.99], [3, 0.5, 1046.5], [5, 3, 130.81]];
+  wav.write("RIFF", 0), wav.writeUInt32LE(wav.length - 8, 4), wav.write("WAVEfmt ", 8), wav.writeUInt32LE(16, 16), wav.writeUInt16LE(1, 20), wav.writeUInt16LE(2, 22);
+  wav.writeUInt32LE(rate, 24), wav.writeUInt32LE(rate * 4, 28), wav.writeUInt16LE(4, 32), wav.writeUInt16LE(16, 34), wav.write("data", 36), wav.writeUInt32LE(wav.length - 44, 40);
+  for (const [from, long, pitch] of notes)
+    for (let i = 0; i < long * rate; i++) {
+      const t = i / rate, edge = Math.min(1, t / 0.01, (long - t) / 0.05), v = Math.round(edge * 0.35 * 32767 * (Math.sin(2 * Math.PI * pitch * t) + 0.3 * Math.sin(4 * Math.PI * pitch * t)) / 1.3);
+      for (const side of [0, 2]) wav.writeInt16LE(v, 44 + Math.round(from * rate + i) * 4 + side);
+    }
+  return wav;
+}
+mods.push(
+  await mod("EDGE Menu Music Test", "music", undefined, (dir) => {
+    const at = (...p) => file(dir, "mods", "EDGE Menu Music Test", ...p);
+    fs.writeFileSync(at("info.json"), JSON.stringify({ name: "EDGE Menu Music Test", version: "1.0", description: "A test of REDcode's Startup Editor", customSounds: [{ name: "edge_menu_music", type: "mod_sfx_2d", file: "edge_menu_music.wav", gain: 1, pitch: 0 }] }, null, 2));
+    fs.writeFileSync(at("customSounds", "edge_menu_music.wav"), song());
   }),
 );
 mods.push(await mod("EDGE Startup Test Key", "startup-key"));

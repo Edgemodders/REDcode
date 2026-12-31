@@ -4973,6 +4973,17 @@ Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PA
 |---|---|---|
 | SU-8 | Start the game, go to the main menu and wait a minute. Open **Settings** and come back, then **Load Game** and come back | The game's trailer behind the menu, a little darker than in SU-2 (70 percent), squeezed to a narrow picture with black at its left and right, and from the start again when it ends. No loading screen over it. **Look:** are the panel, the logo, the lines and the flicker over them as in the game without the mod, and do the two windows open and close as always? |
 
+**A song in the main menu** (**EDGE Menu Music Test**; in the same start as SU-8, or any other, but not with EDGE Startup Test, which has another song). It is a REDmod, so start the game with REDcode's **Run Game**, which starts it with its REDmods. The song is made for this test, 12 seconds long, over and over: four short high notes, one a second, then a low note of three seconds, then four seconds of nothing. A line at the top of the menu counts.
+
+It can be checked without listening: `powershell -NoProfile -File tools/probes/editors/levels.ps1 -Seconds 40` prints how loud the game is in each fifth of a second. It reads Windows' volume meter for the game's program, never the sound. The game has to be in front, since it is silent behind other windows.
+
+| Step | Do | Should see or hear |
+|---|---|---|
+| SU-9 | Go to the main menu and stay for 40 seconds | Only the test's song: the four notes, the low one, the silence, and again. No music of the game's under it: the meter is near 0 in the four seconds of nothing. The line says `playing: true`, and `rounds` goes up by one each 12 seconds. If it says `no system here`, write that down |
+| SU-10 | Open **Settings**, stay for 20 seconds and come back | The song goes on in there and is not doubled when the menu is back. `menu opened` is one more |
+| SU-11 | Click **New Game** and go on to the page where a life path is picked, then go back to the main menu | On that page the game's own music for making a new V, and not the test's song. In the menu the test's song again |
+| SU-12 | Click **Continue** (or load any save), and stand in the game for 30 seconds | The song ends when the game loads, and the four notes are not heard in the game. Its own music and sounds are as always |
+
 After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, and deploy.
 
 | Run | Result |
