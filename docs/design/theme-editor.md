@@ -91,10 +91,10 @@ A tab with the colors on the left, a preview in the middle and the picked color 
 
 | Part | Way |
 |---|---|
-| Colors | By our own small script, made for the theme. It writes the changed colors into the game's list as the list loads, and leaves the rest. No game file is replaced, so other mods that change the interface still work, and a game update does not bring back old values. It needs redscript and Codeware. If the test fails: a changed copy of the list in the mod |
-| Screens with colors of their own | The same script, on their own lists |
+| Colors | A changed copy of the game's list in the mod, made from the modder's own game on **Apply**. The first plan, a small script that changes the list as it loads, does not work: when a script is handed the list, the colors are no longer in it to be found (TH-1, 2026-12-31). A replaced list works (the same test). Two mods that replace the list cannot both win, and after a game update the theme is applied again so that it holds the game's new values |
+| Screens with colors of their own | The same way, with their own lists |
 | Fixed colors | Not in the first version. Later by changed copies of the few files where it shows |
-| Fonts | A family's weights point to our font, at a path of our own, by the same script, as the family loads. If the test fails: our font at the game's own path. Sizes and weights change with the colors, in the same list |
+| Fonts | A family's weights point to our font, at a path of our own, by the same script, as the family loads. If the test fails: our font at the game's own path. The script way works in the game, and so does the other (TH-3, 2026-12-31). Sizes and weights change with the colors, in the same list |
 | Background | A new picture at the game's path, in both sizes, and the perk screen's copy. This replaces the game's file: we found no other way. Two mods that change the background cannot both win |
 | Preview | The drawing that Perk Trees has, moved into a part that all these editors share. It must learn borders, scrolling lists, circles, grids and text with styles, and colors brighter than white |
 
@@ -135,14 +135,15 @@ Found on the way: the import of a picture multiplies see-through colors by their
 
 | # | Question | Agreed |
 |---|---|---|
-| 1 | Colors by a script, so a theme needs redscript and Codeware in the player's game? | Yes. Most players with mods have both, and themes then work beside other mods |
+| 1 | Colors by a script, so a theme needs redscript and Codeware in the player's game? | Yes, but the test in the game showed that a script cannot do it, so the colors are a replaced list and need neither |
 | 2 | Start with a few main colors that the rest follow, with all 92 underneath? | Yes. A whole new look takes six picks, and nothing is locked away |
 | 3 | A player with a color-blind setting on: keep the game's colors for them? | Yes. Their setting is there for a reason |
 | 4 | Johnny's scenes and the few story scenes: leave their own colors? | Yes for now. They can be a second set later |
 
 ## Not checked
 
-- Colors in the game. The first try (2026-12-31), the list changed by a script as it loads, changed nothing to be seen. A second test tries that again beside a replaced list and a theme of our own in it, which the game would lay over everything as it does for Johnny.
+- Whether a theme of our own in the list can be laid over everything in the running game, as the game does it for Johnny (TH-4). It would be the way to **Try in Game**.
+- How a theme goes with another mod that changes the same list.
 - Fonts in the HUD. In the menus both ways work: a family pointed to our font by a script, and a replaced font file. A wide font makes long headings run onto their icons.
 - Whether a font changes in the running game, or only after a restart.
 - Whether text drawn on screens in the world and in ads follows the same families.
