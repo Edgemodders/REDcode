@@ -304,10 +304,14 @@ export function silences(samples: Int16Array): [number, number][] {
   return out;
 }
 
+const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+
+/** The game's lines start and end at rest, brows too (44 of them measured), and are well open a tenth of a second in. */
+export const edges = (time: number, seconds: number): number => Math.min(ease(time / 0.1), ease((seconds - time) / 0.1));
+
 /** How much of the voice's lips to keep at a moment, 0 to 1. Audio2Face leaves the mouth hanging open in a pause; the
  *  game rests it as the sound ends and opens it a sixth of a second before the next (measured on 18 of its lines). */
 export function speaking(quiet: [number, number][], time: number, seconds: number): number {
-  const ease = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
   let keep = 1;
   for (const [from, to] of quiet) {
     // At the line's own start and end there is no sound on the other side.
@@ -331,7 +335,7 @@ export async function voiceClip(port: number, samples: Int16Array, name: string)
   for (const t of clip.tracks) {
     // The game's brows rest in a pause too, at about a third of what they do in speech.
     const rest = t.part === "brow" ? 0.35 : 0;
-    const values = Array.from({ length: frames + 1 }, (_, f) => +(sampleTrack(t, f / clip.fps) * (rest + (1 - rest) * keep[f])).toFixed(4));
+    const values = Array.from({ length: frames + 1 }, (_, f) => +(sampleTrack(t, f / clip.fps) * (rest + (1 - rest) * keep[f]) * edges(f / clip.fps, frames / clip.fps)).toFixed(4));
     Object.assign(t, { keys: values.flatMap((v, f) => [f / clip.fps, v]), min: Math.min(0, ...values), max: Math.max(0, ...values) });
   }
   return clip;

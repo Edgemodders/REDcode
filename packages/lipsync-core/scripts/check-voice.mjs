@@ -133,6 +133,8 @@ try {
   check(core.sampleTrack(track("lips_together_up"), 0.5) < 0.01, "and are open again while the jaw is, though MouthClose is up");
   check(clip.tracks.some((t) => /brows/.test(t.name)) && !clip.tracks.some((t) => /blink/.test(t.name)), "the brows come with it, the blinks do not");
 
+  check(clip.tracks.every((t) => Math.abs(t.keys[1]) === 0 && Math.abs(t.keys.at(-1)) === 0) && near(core.sampleTrack(track("lips_together_up"), 1), 1, 0.02) && core.edges(0.1, 2) === 1 && core.edges(1.9, 2) === 1, "it starts and ends at rest, as the game's lines do, and is whole a tenth of a second in");
+
   // ---- A pause: the same answer to a voice that is silent from 0.9 to 1.7 seconds.
   const paused = samples.map((v, i) => (i >= 0.9 * 16000 && i < 1.7 * 16000 ? v % 20 : v));
   const quiet = core.silences(paused);
