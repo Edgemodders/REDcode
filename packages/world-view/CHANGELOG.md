@@ -9,9 +9,15 @@ Every copy of a mesh across the world, and a tool's own things over it.
 **New**
 
 - Overlays (REDcode's `docs/design/sector-plugins.md`, P1): `WorldView.setOverlay`, `changeOverlay` and `removeOverlay` draw a tool's points, boxes, volumes and frustums in the game's own axes, with labels. `onPick` gives them by `overlayItemId(overlay, item)`, and `overlayItemOf` takes such an id apart. `checkItems` checks them; both halves export the kinds.
+- Overlays P2: `mesh` items, drawn in the same instanced sets as the sectors' meshes (`meshesWanted()` names the ones to hand to `addMesh` with no placements; a small box stands in until then), and `Overlay.nodes`, which ghosts, hides or highlights the sectors' own things (`overlayNodesMissing(id)` names those not found). `idsInRect`, `idsInBox` and `setHidden` take a tool's meshes too. `checkNodes` and `meshMatrix`.
+- `sectorAt` (host): the sector with the most things round a place, from the world index or without it. `plainGlb`: a mesh's plain `.glb` from a game path or a file.
 - `flyToOverlay` and `flyToPlace`, and the camera in the game's axes: `gameCamera` and `setGameCamera` (position, yaw, pitch).
 - `findCopies` (REDcode's `docs/design/sector-overlaps.md`, W3): every place a mesh, or another file sectors place, stands in the whole game, from the world index, by sector. A project's own sectors (`own`) are read through REDbridge and stand in place of the game's; `from` or `near` sorts the sectors nearest first. `copyNames` gives a sector's copies as the sector view names them.
 - `prepareCopies` makes the index's lookup by file once, in a worker thread; `WorldIndex.copiesOf` and `WorldIndex.sectorOf` read it.
+
+**Fixed**
+
+- `addMesh` called twice for one mesh before the first was parsed kept only one call's placements.
 
 ## 0.3.0 (2026-12-17)
 

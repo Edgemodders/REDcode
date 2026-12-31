@@ -10,7 +10,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createStage, type LightSettings, type Stage } from "./stage";
 import { createVolume, type Volume } from "./volume";
 import { createOverlays } from "./overlays";
-import { anglesOf, lookAlong, gamePoint, toView, type GamePoint, type Overlay, type OverlayChange, type OverlayItem } from "./overlayItems";
+import { anglesOf, lookAlong, gamePoint, meshMatrix, overlayItemId, overlayItemOf, toView, type GamePoint, type Overlay, type OverlayChange, type OverlayItem, type OverlayMesh, type OverlayNode } from "./overlayItems";
 
 export type { LightSettings } from "./stage";
 export type { Volume } from "./volume";
@@ -84,13 +84,19 @@ export interface WorldView {
   addObject(id: string, object: THREE.Object3D): void;
   removeObject(id: string): void;
   /**
-   * Draws a tool's overlay (overlayItems.ts: points, boxes, volumes, frustums, in the game's axes), or draws it anew.
-   * Its items are picked, highlighted and framed by overlayItemId(overlay, item); boxes on the screen and in the
-   * world, frame() and setHidden leave them alone.
+   * Draws a tool's overlay (overlayItems.ts: points, boxes, volumes, frustums and meshes, in the game's axes), or
+   * draws it anew, and gives the sectors' own things the looks in its nodes. Its items are picked, selected,
+   * highlighted and framed by overlayItemId(overlay, item); frame() of everything leaves them out. A mesh item is
+   * drawn as the sectors' meshes are once its .glb is there: meshesWanted() names the ones to hand to addMesh, with
+   * no placements. Until then a small box stands in for it.
    */
   setOverlay(id: string, overlay: Overlay): void;
   changeOverlay(id: string, change: OverlayChange): void;
   removeOverlay(id: string): void;
+  /** The meshes that overlays' items wait for, each once, as the items name them. */
+  meshesWanted(): string[];
+  /** Of an overlay's nodes, the ones that nothing loaded answers to: another number, another mesh, or not loaded. */
+  overlayNodesMissing(id: string): OverlayNode[];
   /** An overlay's item, by the id a pick gives. */
   overlayItem(id: string): OverlayItem | undefined;
   /** Flies to all of an overlay; false when it holds nothing. */
@@ -169,6 +175,9 @@ export type CameraMove = "forward" | "back" | "left" | "right" | "up" | "down" |
 
 export type WorldCamera = THREE.PerspectiveCamera & { readonly pose: Pose; setPose(pose: Pose): void };
 
+/** A place a mesh is drawn: a sector's, or an overlay's item. */
+type Placed = PagePlacement & { overlay?: string; tint?: THREE.Color };
+
 interface MeshRecord {
   key: string;
   name: string;
@@ -177,13 +186,32 @@ interface MeshRecord {
   /** From setMaterials: the material per submesh, by appearance name in lower case; first is the first appearance's. */
   materials?: { byName: Map<string, string[]>; first: string[] };
   box: THREE.Box3;
-  placements: PagePlacement[];
+  placements: Placed[];
   matrices: THREE.Matrix4[];
   boxes: THREE.Box3[];
   drawn: THREE.InstancedMesh[];
   /** Which placement each instance slot shows. */
   slots: number[];
 }
+
+/** An overlay's mesh items and its looks for the sectors' things. */
+interface ToolSet {
+  visible: boolean;
+  colour?: string;
+  items: Map<string, OverlayMesh>;
+  wants: Want[];
+}
+
+interface Want {
+  node: OverlayNode;
+  colour: THREE.Color;
+  visible: boolean;
+  found: boolean;
+}
+
+/** Which look counts where two overlays name one thing. */
+const LookStrength = { highlight: 1, ghost: 2, hide: 3 };
+const NodeGhost = 0xff8a8a;
 
 interface MarkerRecord {
   marker: PageMarker;
@@ -265,8 +293,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   };
   const materialColours = new Map<string, THREE.Color>();
   /** A copy's colour for one part: the selection's, or (by material) its material's, or white over the mesh's colour. */
-  const copyColour = (record: MeshRecord, part: MeshRecord["parts"][number], placement: PagePlacement) => {
+  const copyColour = (record: MeshRecord, part: MeshRecord["parts"][number], placement: Placed) => {
     if (highlighted.has(placement.id)) return highlightColour(placement.id);
+    const node = nodeLooks.get(placement.id);
+    if (node) return node.colour;
+    if (placement.tint) return placement.tint;
     const look = lookOf(placement.id);
     if (look) return look.colour;
     if (!byMaterial(record)) return white;
@@ -278,12 +309,144 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     return c;
   };
 
+  // ---- overlays' meshes, and their looks for the sectors' things (overlayItems.ts) ----
+  const toolSets = new Map<string, ToolSet>();
+  /** Where each mesh item is drawn, by its id in the view. */
+  const toolAt = new Map<string, MeshRecord>();
+  /** The items whose mesh is not here yet, by the mesh in lower case. */
+  const waiting = new Map<string, Map<string, { overlay: string; item: OverlayMesh }>>();
+  /** The sectors' things with a look, by their id as drawn. */
+  const nodeLooks = new Map<string, Want>();
+  /** The looks asked for, by "<sector>#<entry>" or "<sector>#<entry>.<copy>" in lower case. */
+  const wants = new Map<string, Want[]>();
+  /** A mesh drawn see-through (a ghosted thing), or in one plain colour (a tint, a highlight), beside the sectors' looks. */
+  const drawKey = (p: Placed) => {
+    const node = nodeLooks.get(p.id);
+    if (node) return node.node.look === "ghost" ? "ghost" : "flat";
+    return p.tint ? "flat" : (lookOf(p.id)?.key ?? "");
+  };
+  lookMaterials.set("ghost", new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false }));
+  lookMaterials.set("flat", new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 }));
+
+  /** Gives a thing its look, when one is asked for and it is still the thing meant. */
+  const lookFor = (id: string, mesh: string | undefined, cls: string | undefined) => {
+    if (!wants.size) return;
+    const key = id.toLowerCase();
+    const dot = key.lastIndexOf(".");
+    for (const k of dot > key.lastIndexOf("#") ? [key, key.slice(0, dot)] : [key]) {
+      for (const w of wants.get(k) ?? []) {
+        if (w.node.mesh && w.node.mesh.toLowerCase() !== mesh) continue;
+        if (w.node.class && w.node.class.toLowerCase() !== cls) continue;
+        w.found = true;
+        const now = nodeLooks.get(id);
+        if (w.visible && (!now || LookStrength[w.node.look] > LookStrength[now.node.look])) nodeLooks.set(id, w);
+      }
+    }
+  };
+  const lookAll = () => {
+    nodeLooks.clear();
+    wants.clear();
+    for (const s of toolSets.values())
+      for (const w of s.wants) {
+        w.found = false;
+        w.visible = s.visible;
+        const key = `${w.node.sector}#${w.node.entry}${w.node.copy === undefined ? "" : `.${w.node.copy}`}`.toLowerCase();
+        const list = wants.get(key);
+        if (list) list.push(w);
+        else wants.set(key, [w]);
+      }
+    if (!wants.size) return;
+    for (const r of records.values()) for (const p of r.placements) if (!p.overlay) lookFor(p.id, r.key, undefined);
+    for (const m of markers.values()) lookFor(m.marker.id, undefined, m.marker.class.toLowerCase());
+  };
+  /** Things drawn with another .glb follow what hides them. */
+  const showReplaced = () => {
+    for (const [id, o] of replaced) o.visible = !hidden.has(id) && !ghosted.has(id) && nodeLooks.get(id)?.node.look !== "hide" && toolSets.get(overlayItemOf(id)?.overlay ?? "")?.visible !== false;
+  };
+
+  const place = (record: MeshRecord, p: Placed) => {
+    const m = new THREE.Matrix4().fromArray(p.matrix);
+    record.placements.push(p);
+    record.matrices.push(m);
+    record.boxes.push(record.box.clone().applyMatrix4(m));
+  };
+  /** Takes places out of a mesh; false when none of them were its. */
+  const keepPlaces = (record: MeshRecord, keep: (p: Placed) => boolean) => {
+    const at = record.placements.map((p, i) => (keep(p) ? i : -1)).filter((i) => i >= 0);
+    if (at.length === record.placements.length) return false;
+    record.placements = at.map((i) => record.placements[i]);
+    record.matrices = at.map((i) => record.matrices[i]);
+    record.boxes = at.map((i) => record.boxes[i]);
+    return true;
+  };
+  /** Draws a mesh again, or forgets it when nothing draws it any more. */
+  const settle = (record: MeshRecord) => {
+    redraw(record);
+    if (record.placements.length) return;
+    for (const part of record.parts) part.geometry.dispose();
+    records.delete(record.key);
+  };
+  const placeItem = (record: MeshRecord, overlay: string, item: OverlayMesh) => {
+    const id = overlayItemId(overlay, item.id);
+    const tint = item.colour ?? toolSets.get(overlay)?.colour;
+    const matrix = meshMatrix(item);
+    place(record, { id, matrix, overlay, ...(item.appearance ? { appearance: item.appearance } : {}), ...(tint ? { tint: new THREE.Color(tint) } : {}) });
+    toolAt.set(id, record);
+    replaced.get(id)?.matrix.fromArray(matrix);
+  };
+  /** An overlay's mesh items taken out and put in: one moved is both. */
+  const placeMeshes = (overlay: string, gone: Iterable<string>, come: Iterable<OverlayMesh>) => {
+    const touched = new Set<MeshRecord>();
+    const out = new Map<MeshRecord, Set<string>>();
+    const left = new Set<string>();
+    for (const item of gone) {
+      const id = overlayItemId(overlay, item);
+      for (const [mesh, list] of waiting) if (list.delete(id) && !list.size) waiting.delete(mesh);
+      const record = toolAt.get(id);
+      if (!record) continue;
+      toolAt.delete(id);
+      left.add(id);
+      const ids = out.get(record);
+      if (ids) ids.add(id);
+      else out.set(record, new Set([id]));
+    }
+    for (const [record, ids] of out) if (keepPlaces(record, (p) => !ids.has(p.id))) touched.add(record);
+    for (const item of come) {
+      const key = item.mesh.toLowerCase();
+      const record = records.get(key);
+      if (record) {
+        placeItem(record, overlay, item);
+        touched.add(record);
+      } else {
+        const list = waiting.get(key) ?? new Map<string, { overlay: string; item: OverlayMesh }>();
+        list.set(overlayItemId(overlay, item.id), { overlay, item });
+        waiting.set(key, list);
+      }
+      left.delete(overlayItemId(overlay, item.id));
+    }
+    for (const record of touched) settle(record);
+    for (const id of left) {
+      const old = replaced.get(id);
+      if (old) world.remove(old);
+      replaced.delete(id);
+    }
+  };
+  /** Its nodes as looks, in the overlay's colour where they name none. */
+  const wantsOf = (nodes: OverlayNode[], colour?: string): Want[] =>
+    nodes.map((node) => ({ node, colour: new THREE.Color(node.colour ?? (node.look === "ghost" ? NodeGhost : (colour ?? 0xffd54a))), visible: true, found: false }));
+  const lookAgain = () => {
+    lookAll();
+    showReplaced();
+    redrawAll();
+  };
+
   // ---- drawing the placements ----
   const camPos = new THREE.Vector3();
   const centre = new THREE.Vector3();
   const visible = (record: MeshRecord, i: number) => {
     const p = record.placements[i];
-    if (hidden.has(p.id) || ghosted.has(p.id) || replaced.has(p.id)) return false;
+    if (hidden.has(p.id) || ghosted.has(p.id) || replaced.has(p.id) || nodeLooks.get(p.id)?.node.look === "hide") return false;
+    if (p.overlay) return toolSets.get(p.overlay)?.visible !== false;
     if (opts.culling !== "streaming" || ((p.range === undefined || p.range === null) && !p.hide)) return true;
     const d = record.boxes[i].getCenter(centre).distanceTo(camPos);
     // As the game: out of its streaming range, a proxy closer than it shows from, a mesh farther than it shows to.
@@ -291,7 +454,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     return !(p.hide?.near !== undefined && d < p.hide.near) && !(p.hide?.far !== undefined && d > p.hide.far);
   };
 
-  const overlays = createOverlays({ canvas, scene, camera });
+  const overlays = createOverlays({ canvas, scene, camera, meshBox: (item) => records.get(item.mesh.toLowerCase())?.box.clone().applyMatrix4(new THREE.Matrix4().fromArray(meshMatrix(item))) });
 
   /** Rebuilds a mesh's instanced draws for the placements that show now. */
   const redraw = (record: MeshRecord) => {
@@ -303,10 +466,10 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     record.slots = [];
     for (let i = 0; i < record.placements.length; i++) if (visible(record, i)) record.slots.push(i);
     if (!record.slots.length) return;
-    // Placements of a sector with a look go into their own see-through draw.
+    // Placements of a sector with a look go into their own see-through draw, and the tinted into a plain one.
     const groups = new Map<string, number[]>();
     for (const pi of record.slots) {
-      const key = lookOf(record.placements[pi].id)?.key ?? "";
+      const key = drawKey(record.placements[pi]);
       const g = groups.get(key);
       if (g) g.push(pi);
       else groups.set(key, [pi]);
@@ -322,7 +485,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
         im.frustumCulled = false;
         im.userData.record = record.key;
-        if (key) im.renderOrder = 1;
+        if (key && key !== "flat") im.renderOrder = 1;
         world.add(im);
         record.drawn.push(im);
       }
@@ -345,7 +508,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     const byKind = new Map<string, MarkerRecord[]>();
     for (const r of markers.values()) {
       const id = r.marker.id;
-      if (hidden.has(id) || ghosted.has(id)) continue;
+      if (hidden.has(id) || ghosted.has(id) || nodeLooks.get(id)?.node.look === "hide") continue;
       if (opts.culling === "streaming" && r.marker.range !== undefined && r.box.getCenter(centre).distanceTo(camPos) > r.marker.range) continue;
       const list = byKind.get(r.marker.kind) ?? [];
       list.push(r);
@@ -360,7 +523,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         const size = r.box.getSize(new THREE.Vector3()).max(new THREE.Vector3(0.05, 0.05, 0.05));
         m.compose(r.box.getCenter(new THREE.Vector3()), new THREE.Quaternion(), size);
         im.setMatrixAt(slot, m);
-        im.setColorAt(slot, highlighted.has(r.marker.id) ? highlightColour(r.marker.id) : white);
+        im.setColorAt(slot, highlighted.has(r.marker.id) ? highlightColour(r.marker.id) : (nodeLooks.get(r.marker.id)?.colour ?? white));
       });
       im.frustumCulled = false;
       world.add(im);
@@ -374,22 +537,20 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       ghostGroup.remove(c);
       (c as THREE.Box3Helper).dispose?.();
     }
-    for (const id of ghosted) {
-      const box = boxOf(id);
-      if (box) ghostGroup.add(new THREE.Box3Helper(box, 0xff6a6a));
-    }
+    for (const box of boxesOf(ghosted)) ghostGroup.add(new THREE.Box3Helper(box, 0xff6a6a));
   };
 
-  /** The world box of an id: a placement's, a marker's or an object's. */
-  const boxOf = (id: string): THREE.Box3 | undefined => {
-    for (const r of records.values()) {
-      const i = r.placements.findIndex((p) => p.id === id);
-      if (i >= 0) return r.boxes[i].clone();
+  /** The world boxes of ids: placements', markers', objects' and overlays' items'. In one pass over what is drawn. */
+  const boxesOf = (ids: Iterable<string>): THREE.Box3[] => {
+    const out: THREE.Box3[] = [];
+    const left = new Set(ids);
+    if (left.size) for (const r of records.values()) r.placements.forEach((p, i) => left.delete(p.id) && out.push(r.boxes[i].clone()));
+    for (const id of left) {
+      const o = objects.get(id) ?? replaced.get(id);
+      const box = markers.get(id)?.box.clone() ?? (o ? new THREE.Box3().setFromObject(o) : overlays.boxOf(id));
+      if (box) out.push(box);
     }
-    const m = markers.get(id);
-    if (m) return m.box.clone();
-    const o = objects.get(id) ?? replaced.get(id);
-    return o ? new THREE.Box3().setFromObject(o) : overlays.boxOf(id);
+    return out;
   };
 
   // ---- culling as the camera moves ----
@@ -512,7 +673,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("lostpointercapture", onLost);
 
-  /** Every placement and marker that shows, with its world box: what a selection box can take. */
+  /** Every placement, marker and overlay's item that shows, with its world box: what a selection box can take. */
   const shownBoxes = (): [string, THREE.Box3][] => {
     const out: [string, THREE.Box3][] = [];
     const c = new THREE.Vector3();
@@ -523,10 +684,12 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     };
     for (const r of records.values()) {
       r.placements.forEach((p, i) => {
-        if (!hidden.has(p.id) && inRange(r.boxes[i], p.range, p.hide)) out.push([p.id, r.boxes[i]]);
+        if (hidden.has(p.id) || nodeLooks.get(p.id)?.node.look === "hide" || (p.overlay && toolSets.get(p.overlay)?.visible === false)) return;
+        if (inRange(r.boxes[i], p.range, p.hide)) out.push([p.id, r.boxes[i]]);
       });
     }
-    if (opts.markers !== false) for (const [id, m] of markers) if (!hidden.has(id) && inRange(m.box, m.marker.range)) out.push([id, m.box]);
+    if (opts.markers !== false) for (const [id, m] of markers) if (!hidden.has(id) && nodeLooks.get(id)?.node.look !== "hide" && inRange(m.box, m.marker.range)) out.push([id, m.box]);
+    out.push(...overlays.boxes());
     return out;
   };
 
@@ -719,14 +882,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   /** Where the camera goes to frame these ids, or everything; null when there is nothing. */
   const framing = (ids?: string[], from?: "top" | "start"): Pose | null => {
     const box = new THREE.Box3();
-    if (ids?.length) for (const id of ids) {
-      const b = boxOf(id);
-      if (b) box.union(b);
-    }
+    if (ids?.length) for (const b of boxesOf(ids)) box.union(b);
     else {
       // The meshes and the caller's objects; markers only when there is nothing else, since sound and AI
       // spots can sit far from what is drawn.
-      for (const r of records.values()) for (const b of r.boxes) box.union(b);
+      for (const r of records.values()) r.boxes.forEach((b, i) => r.placements[i].overlay || box.union(b));
       for (const o of objects.values()) box.union(new THREE.Box3().setFromObject(o));
       if (box.isEmpty()) for (const m of markers.values()) box.union(m.box);
     }
@@ -780,33 +940,39 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       if (!record) {
         const gltf = await loader.parseAsync(glb, "");
         gltf.scene.updateMatrixWorld(true);
-        const parts: MeshRecord["parts"] = [];
-        const box = new THREE.Box3();
-        gltf.scene.traverse((o) => {
-          const m = o as THREE.Mesh;
-          if (!m.isMesh) return;
-          const geometry = m.geometry.clone().applyMatrix4(m.matrixWorld);
-          geometry.computeBoundingBox();
-          if (geometry.boundingBox) box.union(geometry.boundingBox);
-          const material = Array.isArray(m.material) ? m.material[0] : m.material;
-          // WolvenKit names each part submesh_03_LOD_1: the index is what an appearance's chunkMaterials go by.
-          const sub = /submesh_(\d+)/i.exec(m.name || m.parent?.name || "");
-          parts.push({ geometry, material: material?.name || m.name || key, submesh: sub ? Number(sub[1]) : parts.length });
-        });
-        if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
-        record = { key, name: mesh, parts, box, placements: [], matrices: [], boxes: [], drawn: [], slots: [] };
-        records.set(key, record);
+        // Another sector, or an overlay, handed the same mesh over while this one was read: that one stands.
+        record = records.get(key);
+        if (!record) {
+          const parts: MeshRecord["parts"] = [];
+          const box = new THREE.Box3();
+          gltf.scene.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (!m.isMesh) return;
+            const geometry = m.geometry.clone().applyMatrix4(m.matrixWorld);
+            geometry.computeBoundingBox();
+            if (geometry.boundingBox) box.union(geometry.boundingBox);
+            const material = Array.isArray(m.material) ? m.material[0] : m.material;
+            // WolvenKit names each part submesh_03_LOD_1: the index is what an appearance's chunkMaterials go by.
+            const sub = /submesh_(\d+)/i.exec(m.name || m.parent?.name || "");
+            parts.push({ geometry, material: material?.name || m.name || key, submesh: sub ? Number(sub[1]) : parts.length });
+          });
+          if (box.isEmpty()) box.setFromCenterAndSize(new THREE.Vector3(), new THREE.Vector3(1, 1, 1));
+          record = { key, name: mesh, parts, box, placements: [], matrices: [], boxes: [], drawn: [], slots: [] };
+          records.set(key, record);
+        }
       }
       const known = new Set(record.placements.map((p) => p.id));
       for (const p of placements) {
         if (known.has(p.id)) continue;
-        const m = new THREE.Matrix4().fromArray(p.matrix);
-        record.placements.push(p);
-        record.matrices.push(m);
-        record.boxes.push(record.box.clone().applyMatrix4(m));
+        place(record, p);
+        lookFor(p.id, key, undefined);
       }
+      const items = waiting.get(key);
+      waiting.delete(key);
+      for (const w of items?.values() ?? []) placeItem(record, w.overlay, w.item);
       camera.getWorldPosition(camPos);
-      redraw(record);
+      settle(record);
+      if (items) overlays.meshChanged(key);
     },
     addMarkers(list) {
       for (const marker of list) {
@@ -815,34 +981,20 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
           ? new THREE.Box3(new THREE.Vector3().fromArray(marker.box.min), new THREE.Vector3().fromArray(marker.box.max))
           : new THREE.Box3().setFromCenterAndSize(new THREE.Vector3().setFromMatrixPosition(matrix), new THREE.Vector3(0.4, 0.4, 0.4));
         markers.set(marker.id, { marker, matrix, box });
+        lookFor(marker.id, undefined, marker.class.toLowerCase());
       }
       drawMarkers();
     },
     unloadSector(sector) {
       const lower = sector.toLowerCase();
       const ofSector = (id: string) => sectorOf(id).toLowerCase() === lower;
-      for (const [key, r] of [...records]) {
-        const keep = r.placements.map((p, i) => (ofSector(p.id) ? -1 : i)).filter((i) => i >= 0);
-        if (keep.length === r.placements.length) continue;
-        if (!keep.length) {
-          for (const d of r.drawn) {
-            world.remove(d);
-            d.dispose();
-          }
-          for (const part of r.parts) part.geometry.dispose();
-          records.delete(key);
-          continue;
-        }
-        r.placements = keep.map((i) => r.placements[i]);
-        r.matrices = keep.map((i) => r.matrices[i]);
-        r.boxes = keep.map((i) => r.boxes[i]);
-        redraw(r);
-      }
+      for (const r of [...records.values()]) if (keepPlaces(r, (p) => !ofSector(p.id))) settle(r);
       for (const id of [...markers.keys()]) if (ofSector(id)) markers.delete(id);
       for (const [id, o] of [...replaced]) if (ofSector(id)) {
         world.remove(o);
         replaced.delete(id);
       }
+      if (wants.size) lookAll();
       drawMarkers();
     },
     addObject(id, object) {
@@ -856,14 +1008,66 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       if (o) world.remove(o);
       objects.delete(id);
     },
-    setOverlay: (id, overlay) => overlays.set(id, overlay),
-    changeOverlay: (id, change) => overlays.change(id, change),
-    removeOverlay: (id) => overlays.remove(id),
+    setOverlay(id, overlay) {
+      const old = toolSets.get(id);
+      const items = new Map(overlay.items.filter((x): x is OverlayMesh => x.kind === "mesh").map((x) => [x.id, x]));
+      toolSets.set(id, { visible: overlay.visible !== false, colour: overlay.colour, items, wants: wantsOf(overlay.nodes ?? [], overlay.colour) });
+      overlays.set(id, overlay);
+      placeMeshes(id, old?.items.keys() ?? [], items.values());
+      if (old?.wants.length || overlay.nodes?.length) lookAgain();
+    },
+    changeOverlay(id, change) {
+      const s = toolSets.get(id);
+      if (!s) return;
+      const shown = change.visible !== undefined && change.visible !== s.visible;
+      const coloured = change.colour !== undefined && change.colour !== s.colour;
+      if (change.visible !== undefined) s.visible = change.visible;
+      if (change.colour !== undefined) s.colour = change.colour;
+      overlays.change(id, change);
+      const had = s.wants.length;
+      if (change.nodes) s.wants = wantsOf(change.nodes, s.colour);
+      else if (coloured && had) s.wants = wantsOf(s.wants.map((w) => w.node), s.colour);
+      const gone = new Set([...(change.remove ?? []), ...(change.set ?? []).map((x) => x.id)].filter((x) => s.items.has(x)));
+      for (const x of change.remove ?? []) s.items.delete(x);
+      const come = new Map<string, OverlayMesh>();
+      for (const x of change.set ?? []) {
+        s.items.delete(x.id);
+        if (x.kind !== "mesh") continue;
+        s.items.set(x.id, x);
+        come.set(x.id, x);
+      }
+      // The overlay's colour is the tint of the meshes that name none: they are drawn again.
+      if (coloured) for (const [x, item] of s.items) if (!item.colour) come.set(x, item), gone.add(x);
+      if (gone.size || come.size) placeMeshes(id, gone, come.values());
+      if ((had || s.wants.length) && (change.nodes || shown || coloured)) lookAgain();
+      else if (shown && s.items.size) {
+        showReplaced();
+        for (const r of new Set([...s.items.keys()].map((x) => toolAt.get(overlayItemId(id, x))))) if (r) redraw(r);
+      }
+    },
+    removeOverlay(id) {
+      const s = toolSets.get(id);
+      if (!s) return;
+      placeMeshes(id, s.items.keys(), []);
+      toolSets.delete(id);
+      overlays.remove(id);
+      if (s.wants.length) lookAgain();
+    },
+    meshesWanted: () => [...waiting.values()].map((list) => [...list.values()][0].item.mesh),
+    overlayNodesMissing: (id) => (toolSets.get(id)?.wants ?? []).filter((w) => !w.found).map((w) => w.node),
     overlayItem: (id) => overlays.item(id),
     flyToOverlay(id) {
-      const box = overlays.boxOfAll(id);
-      if (box) glideTo(framingBox(box));
-      return !!box;
+      let box = overlays.boxOfAll(id);
+      if (!box) {
+        // Only looks for the sectors' things: to those.
+        const own = new Set(toolSets.get(id)?.wants);
+        const ids = [...records.values()].flatMap((r) => r.placements.map((p) => p.id)).concat([...markers.keys()]);
+        const keys = new Set([...wants].filter(([, list]) => list.some((w) => own.has(w))).map(([k]) => k));
+        box = boxesOf(ids.filter((x) => keys.has(x.toLowerCase()) || keys.has(x.toLowerCase().replace(/(#\d+)\.\d+$/, "$1")))).reduce((a, b) => a.union(b), new THREE.Box3());
+        if (box.isEmpty()) return false;
+      }
+      glideTo(framingBox(box));
+      return true;
     },
     flyToPlace(position, radius = 5) {
       const c = new THREE.Vector3(...toView(position));
@@ -932,13 +1136,16 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     },
     setHidden(ids, how) {
       for (const id of ids) {
+        // Of an overlay's items only its meshes: pins, lines and areas stay as they are.
+        if (overlayItemOf(id) && !toolAt.has(id)) continue;
         hidden.delete(id);
         ghosted.delete(id);
         if (how === "hidden") hidden.add(id);
         else if (how === "ghost") ghosted.add(id);
-        const o = objects.get(id) ?? replaced.get(id);
+        const o = objects.get(id);
         if (o) o.visible = how === "shown";
       }
+      showReplaced();
       redrawAll();
       drawGhosts();
     },
@@ -1045,20 +1252,15 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       const mine = (id: string) => !prefix || id.toLowerCase().startsWith(prefix);
       for (const r of records.values()) {
         draws += r.drawn.length;
-        if (!prefix) {
-          placements += r.placements.length;
-          shown += r.slots.length;
-          continue;
-        }
-        const own = r.placements.reduce((n, p) => n + (mine(p.id) ? 1 : 0), 0);
+        const own = r.placements.reduce((n, p) => n + (!p.overlay && mine(p.id) ? 1 : 0), 0);
         if (!own) continue;
         meshes++;
         placements += own;
-        shown += r.slots.reduce((n, i) => n + (mine(r.placements[i].id) ? 1 : 0), 0);
+        shown += r.slots.reduce((n, i) => n + (!r.placements[i].overlay && mine(r.placements[i].id) ? 1 : 0), 0);
       }
       let markerCount = 0;
       for (const id of markers.keys()) if (mine(id)) markerCount++;
-      return { meshes: prefix ? meshes : records.size, placements, shown, markers: markerCount, draws: draws + markerMeshes.length };
+      return { meshes, placements, shown, markers: markerCount, draws: draws + markerMeshes.length };
     },
     sectors() {
       const seen = new Map<string, string>();
@@ -1066,7 +1268,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         const cut = id.lastIndexOf("#");
         if (cut > 0 && !seen.has(id.slice(0, cut).toLowerCase())) seen.set(id.slice(0, cut).toLowerCase(), id.slice(0, cut));
       };
-      for (const r of records.values()) for (const p of r.placements) add(p.id);
+      for (const r of records.values()) for (const p of r.placements) if (!p.overlay) add(p.id);
       for (const id of markers.keys()) add(id);
       return [...seen.values()];
     },
@@ -1096,7 +1298,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         for (const p of r.parts) p.geometry.dispose();
       }
       for (const m of markerMeshes) m.dispose();
-      for (const m of materials.values()) m.dispose();
+      for (const m of [...materials.values(), ...lookMaterials.values()]) m.dispose();
       stage.dispose();
       renderer.dispose();
     },

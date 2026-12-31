@@ -14,11 +14,13 @@ import {
   overlayColour,
   overlayItemId,
   overlayItemOf,
+  isMeshFile,
   type CameraMove,
   type GameCamera,
   type GamePoint,
   type Overlay,
   type OverlayChange,
+  type OverlayItem,
   type PageAppearance,
   type PageMarker,
   type PagePlacement,
@@ -62,10 +64,20 @@ export type SectorMessage =
   | { type: "sectorOverlapLayer"; layer: OverlapLayer }
   | { type: "sectorOverlapProgress"; done: number; total: number }
   | { type: "sectorOverlapDone"; count: number; error?: string }
+  | { type: "sectorToolMesh"; mesh: string; data?: string; error?: string }
   | ToolOverlay
   | { type: "sectorOverlayChange"; id: string; change: OverlayChange & { unsaved?: boolean } }
   | { type: "sectorOverlayGone"; id: string }
-  | { type: "sectorAsk"; ask: number; camera?: true; show?: ToolTarget };
+  | ({ type: "sectorAsk"; ask: number } & ToolAsk);
+
+/** One question of a tool's (src/sectorTools.ts, PageAsk). */
+export interface ToolAsk {
+  camera?: true;
+  show?: ToolTarget;
+  selection?: true;
+  select?: { things: ({ overlay: string; item: string } | { sector: string; entry: number; copy?: number })[]; add: boolean };
+  sectors?: { box: GameBox; ghost: boolean };
+}
 
 /** Another tool's overlay (REDcode issue #35; src/sectorTools.ts sends them): id is "<tool>/<overlay>", name the tool's own. */
 export interface ToolOverlay {
@@ -208,10 +220,14 @@ export interface SectorSource {
   openSector?(path: string): Promise<unknown>;
   /** Show in Game: EDGEbuilder's camera to a sector's node data entry ("focus"), or the pick sent along to it ("select"). */
   showInGame?(sector: string, entry: number, how: "focus" | "select"): Promise<unknown>;
-  /** Other tools in the view (docs/design/sector-plugins.md, P1): their overlays as they stand, and what goes back to them. */
+  /** Other tools in the view (docs/design/sector-plugins.md): their overlays as they stand, and what goes back to them. */
   tools?: {
     overlays: ToolOverlay[];
     picked(thing: ToolThing | null): void;
+    /** How many things are selected, a moment after it changed. */
+    selected(count: number): void;
+    /** The meshes their items draw that are not here: each comes back as sectorToolMesh. */
+    meshes(meshes: string[]): void;
     shown(overlay: string, on: boolean): void;
     answer(ask: number, value: unknown, error?: string): void;
   };
@@ -606,14 +622,16 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       const name = what.mesh.slice(what.mesh.lastIndexOf("\\") + 1);
       const hides = hideText(what.hide);
       const hideTitle = what.hide ? `\nThe game hides it ${hides.slice(" · hidden ".length)}${what.hide.near !== undefined ? " (a stand-in for distance: up close the game draws the detail in its place)" : ""}. Streamed goes by this.` : "";
-      pickedMeta.textContent = `${name} · ${what.appearance || "default"}${hides}`;
+      // A tool's mesh says whose it is and where it stands too.
+      const whose = tools ? ` · ${tools.of.overlay.title} · ${tools.of.name} · ${tools.place}` : "";
+      pickedMeta.textContent = `${name} · ${what.appearance || "default"}${hides}${whose}`;
       pickedMeta.title = `${what.mesh}${hideTitle}`;
       void meshInfo(what.mesh).then(
         (list) => {
           if (picked !== id) return;
           const look = lookOf(list, what.appearance);
           const mats = [...new Set(look?.chunkMaterials ?? [])].filter((x) => x);
-          pickedMeta.textContent = `${name} · ${look?.name ?? what.appearance ?? "default"}${mats.length ? ` · ${mats.length} material${mats.length === 1 ? "" : "s"}: ${mats.join(", ")}` : ""}${hides}`;
+          pickedMeta.textContent = `${name} · ${look?.name ?? what.appearance ?? "default"}${mats.length ? ` · ${mats.length} material${mats.length === 1 ? "" : "s"}: ${mats.join(", ")}` : ""}${hides}${whose}`;
           const differs = what.appearance && look && look.name.toLowerCase() !== what.appearance.toLowerCase();
           pickedMeta.title = `${what.mesh}\nAppearance: ${look?.name ?? "(none)"}${differs ? ` (the node names ${what.appearance})` : ""}\nPer submesh: ${(look?.chunkMaterials ?? []).map((x, i) => `${i}: ${x}`).join(", ")}${hideTitle}`;
         },
@@ -645,18 +663,38 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   /** Set while a pick is not the modder's: a tool's own show, or the view going back to what it had. */
   let toolPick = false;
-  const tellTools = () => {
-    if (toolPick || !source.tools) return;
-    const id = picked;
-    if (!id) return source.tools.picked(null);
+  const toolThing = (id: string): ToolThing | null => {
     const item = overlayItemOf(id);
-    if (item) return source.tools.picked({ kind: "item", ...item });
+    if (item) return { kind: "item", ...item };
     const at = gameEntryOf(id);
-    if (!at) return;
+    if (!at) return null;
     const what = drawnAs.get(id);
     const copy = copyOf(id);
     const cls = markerOf.get(id)?.class;
-    source.tools.picked({ kind: "node", ...at, ...(copy !== undefined ? { copy } : {}), ...(what ? { mesh: what.mesh, ...(what.appearance ? { appearance: what.appearance } : {}) } : {}), ...(cls ? { class: cls } : {}) });
+    return { kind: "node", ...at, ...(copy !== undefined ? { copy } : {}), ...(what ? { mesh: what.mesh, ...(what.appearance ? { appearance: what.appearance } : {}) } : {}), ...(cls ? { class: cls } : {}) };
+  };
+  const tellTools = () => {
+    if (toolPick || !source.tools) return;
+    const thing = picked ? toolThing(picked) : null;
+    if (thing || !picked) source.tools.picked(thing);
+  };
+  /** The selection changed: said once it settles, as a volume dragged changes it ten times a second. */
+  let selectedTimer: ReturnType<typeof setTimeout> | undefined;
+  let selectedSaid = "";
+  let selectedLoud = false;
+  const tellSelection = () => {
+    if (!source.tools) return;
+    clearTimeout(selectedTimer);
+    // A tool's own select is not told back; a change of the modder's just before it still is.
+    selectedLoud ||= !toolPick;
+    selectedTimer = setTimeout(() => {
+      const now = selection.join("\n");
+      const loud = selectedLoud;
+      selectedLoud = false;
+      if (now === selectedSaid) return;
+      selectedSaid = now;
+      if (loud) source.tools!.selected(selection.length);
+    }, 150);
   };
   /** Set while a quiet selectEntry runs: the tree that asked already shows it. */
   let quietPick = false;
@@ -692,6 +730,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const select = (ids: string[], current?: string | null) => {
     selection = [...new Set(ids)];
+    tellSelection();
     const now = current && selection.includes(current) ? current : (selection[0] ?? null);
     picked = now;
     if (!travelling) remember(selection, now);
@@ -817,6 +856,70 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   propTab.hidden = !source.props;
   toolTab.addEventListener("click", () => showTab("tools"));
 
+  // ---- what tools' overlays draw as meshes: asked of the host, once each while it is not here ----
+  const askedMeshes = new Set<string>();
+  /** Why a mesh is not drawn, by its path in lower case. */
+  const failedMeshes = new Map<string, string>();
+  const askMeshes = () => {
+    const list = view.meshesWanted().filter((m) => !askedMeshes.has(m.toLowerCase()) && !failedMeshes.has(m.toLowerCase()));
+    if (!list.length || !source.tools) return;
+    for (const m of list) askedMeshes.add(m.toLowerCase());
+    source.tools.meshes(list);
+  };
+  const toolMesh = (m: { mesh: string; data?: string; error?: string }) => {
+    const key = m.mesh.toLowerCase();
+    const failedWith = (why: string) => {
+      failedMeshes.set(key, why);
+      askedMeshes.delete(key);
+      renderTools();
+    };
+    if (!m.data) return failedWith(m.error ?? "No mesh came");
+    view.addMesh(m.mesh, b64(m.data), []).then(
+      () => {
+        askedMeshes.delete(key);
+        drawnMeshes.set(key, m.mesh);
+        if (colour.value === "material") {
+          if (named.has(key)) void meshInfo(m.mesh).then((l) => view.setMaterials(m.mesh, l), () => undefined);
+          else void nameMeshes();
+        }
+        renderTools();
+        // One that was selected before it was drawn is drawn selected.
+        if (selection.some((id) => overlayItemOf(id))) paint();
+      },
+      (e) => failedWith(e instanceof Error ? e.message : String(e)),
+    );
+  };
+  /** Its items with a game mesh, among what is drawn: the picked panel's buttons, Materials and All Copies take them. */
+  const noteMeshes = (overlay: string, items: readonly OverlayItem[], gone: readonly string[] = []) => {
+    for (const x of gone) drawnAs.delete(overlayItemId(overlay, x));
+    for (const x of items) {
+      const id = overlayItemId(overlay, x.id);
+      if (x.kind === "mesh" && !isMeshFile(x.mesh)) drawnAs.set(id, { mesh: x.mesh, ...(x.appearance ? { appearance: x.appearance } : {}) });
+      else drawnAs.delete(id);
+    }
+  };
+  /** What an overlay's row says beside its count: meshes on their way or not to be had, things of the sector's not found. */
+  const toolNotes = (o: ToolOverlay): { waiting: boolean; short: string; long: string } => {
+    const meshes = new Map(o.overlay.items.flatMap((x) => (x.kind === "mesh" ? [[x.mesh.toLowerCase(), x.mesh] as const] : [])));
+    const bad = [...meshes].filter(([m]) => failedMeshes.has(m));
+    const nodes = o.overlay.nodes ?? [];
+    // Only of sectors that are drawn: the opened one, once it is loaded, and what else is on.
+    const here = new Set(loaded && nodes.length ? view.sectors().map((s) => s.toLowerCase()) : []);
+    const lost = here.size ? view.overlayNodesMissing(o.id).filter((n) => here.has(n.sector.toLowerCase()) && !(layerOf(n.sector) && !fullLayers.has(n.sector.toLowerCase()))) : [];
+    const said = (n: { sector: string; entry: number; copy?: number }) => `#${n.entry}${n.copy === undefined ? "" : `.${n.copy}`}${n.sector.toLowerCase() === source.sector.toLowerCase() ? "" : ` of ${shortSector(n.sector)}`}`;
+    const words = { ghost: "ghosted", hide: "hidden", highlight: "highlighted" };
+    const looks = (["ghost", "hide", "highlight"] as const).map((k) => [nodes.filter((n) => n.look === k).length, words[k]] as const).filter(([n]) => n);
+    return {
+      waiting: [...meshes.keys()].some((m) => askedMeshes.has(m)),
+      short: [bad.length ? `${bad.length} not drawn` : "", lost.length ? `${lost.length} not found` : ""].filter((x) => x).join(", "),
+      long: [
+        ...(looks.length ? [`Of the sector's own things: ${looks.map(([n, w]) => `${n.toLocaleString()} ${w}`).join(", ")}. Only here in the view: the sector's file stays as it is`] : []),
+        ...bad.slice(0, 10).map(([m, name]) => `Not drawn: ${name}: ${failedMeshes.get(m)}`),
+        ...(lost.length ? [`Not found in the sector as it is now (another game version, or another thing by that number): ${lost.slice(0, 20).map(said).join(", ")}${lost.length > 20 ? ` and ${lost.length - 20} more` : ""}`] : []),
+      ].join("\n"),
+    };
+  };
+
   // ---- the Tools tab: each tool's overlays, with a checkbox, a count and Fly To ----
   const renderTools = () => {
     const list = [...toolOverlays.values()].sort((a, b) => a.name.localeCompare(b.name) || a.tool.localeCompare(b.tool));
@@ -833,10 +936,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         toolRows.append(h);
       }
       const on = o.overlay.visible !== false;
-      const n = o.overlay.items.length;
+      const n = o.overlay.items.length + (o.overlay.nodes?.length ?? 0);
+      const notes = toolNotes(o);
       const row = el("div", `ovrow toolrow${on ? "" : " off"}`);
       row.dataset.overlay = o.id;
-      row.title = `${o.overlay.title}: ${n.toLocaleString()} thing${n === 1 ? "" : "s"}${o.overlay.unsaved ? `\nNot saved in ${o.name} yet` : ""}\nClick: fly to it`;
+      row.title = `${o.overlay.title}: ${n.toLocaleString()} thing${n === 1 ? "" : "s"}${o.overlay.unsaved ? `\nNot saved in ${o.name} yet` : ""}${notes.long ? `\n${notes.long}` : ""}\nClick: fly to it`;
       const box = el("input");
       box.type = "checkbox";
       box.checked = on;
@@ -867,6 +971,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         dot.title = `Not saved in ${o.name} yet`;
         row.append(dot);
       }
+      if (notes.waiting) row.append(el("span", "makespin"));
+      if (notes.short) row.append(el("span", "toolwarn", notes.short));
       row.append(el("span", "dim mono", n.toLocaleString()), fly);
       toolRows.append(row);
     }
@@ -882,8 +988,10 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         const t = toolItem(picked);
         if (t) {
           pickedLine.textContent = t.name;
-          pickedLine.title = pickedMeta.title = t.about;
-          pickedMeta.textContent = `${t.item.kind} · ${t.of.overlay.title} · ${t.of.name} · ${t.place}`;
+          pickedLine.title = t.about;
+          const mesh = drawnAs.get(picked);
+          pickedMeta.title = mesh?.mesh ?? t.about;
+          pickedMeta.textContent = `${mesh ? `${fileName(mesh.mesh)} · ${mesh.appearance || "default"}` : t.item.kind} · ${t.of.overlay.title} · ${t.of.name} · ${t.place}`;
         }
         renderList();
       }
@@ -893,8 +1001,13 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     select(kept, picked && kept.includes(picked) ? picked : null);
   };
   const setTool = (o: ToolOverlay) => {
+    const old = toolOverlays.get(o.id);
     toolOverlays.set(o.id, o);
+    // Drawn anew: a mesh that could not be had is tried again.
+    for (const x of o.overlay.items) if (x.kind === "mesh") failedMeshes.delete(x.mesh.toLowerCase());
+    noteMeshes(o.id, o.overlay.items, old?.overlay.items.map((x) => x.id));
     view.setOverlay(o.id, o.overlay);
+    askMeshes();
     renderTools();
     dropGoneItems();
   };
@@ -908,12 +1021,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       for (const x of remove ?? []) items.delete(x);
       for (const x of set ?? []) items.set(x.id, x);
       o.overlay.items = [...items.values()];
+      noteMeshes(id, set ?? [], remove);
     }
     view.changeOverlay(id, change);
+    askMeshes();
     renderTools();
     dropGoneItems();
   };
   const dropTool = (id: string) => {
+    noteMeshes(id, [], toolOverlays.get(id)?.overlay.items.map((x) => x.id));
     toolOverlays.delete(id);
     view.removeOverlay(id);
     renderTools();
@@ -934,7 +1050,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if ("camera" in t) go = () => view.setGameCamera(t.camera);
     else if ("overlay" in t) {
       const o = toolOverlays.get(t.overlay);
-      if (!o || !o.overlay.items.length) return false;
+      if (!o || !(o.overlay.items.length || o.overlay.nodes?.length)) return false;
       if (o.overlay.visible === false) {
         changeTool(o.id, { visible: true });
         source.tools?.shown(o.id, true);
@@ -957,8 +1073,61 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     go();
     return true;
   };
-  const answerTool = (m: { ask: number; camera?: true; show?: ToolTarget }) => {
+  /** A tool's things as the ids they are drawn by, those that are there: an instanced mesh with no copy named is all of them. */
+  const idsForTool = (things: NonNullable<ToolAsk["select"]>["things"]): string[] => {
+    const sectors = new Map(view.sectors().map((s) => [s.toLowerCase(), s]));
+    /** Each instanced entry's copies, read once for the whole list. */
+    let copies: Map<string, string[]> | undefined;
+    const copiesOf = (own: string) => {
+      if (!copies) {
+        copies = new Map();
+        for (const id of drawnAs.keys()) {
+          const entry = /^(.*#\d+)\.\d+$/.exec(id)?.[1];
+          if (entry) copies.set(entry, [...(copies.get(entry) ?? []), id]);
+        }
+      }
+      return copies.get(own) ?? [];
+    };
+    return things.flatMap((t) => {
+      if ("overlay" in t) {
+        const id = overlayItemId(t.overlay, t.item);
+        return view.overlayItem(id) ? [id] : [];
+      }
+      const own = `${sectors.get(t.sector.toLowerCase()) ?? t.sector}#${t.entry}`;
+      if (t.copy !== undefined) return drawnAs.has(`${own}.${t.copy}`) ? [`${own}.${t.copy}`] : [];
+      return drawnAs.has(own) || markerOf.has(own) ? [own] : copiesOf(own);
+    });
+  };
+  const selectForTool = (m: NonNullable<ToolAsk["select"]>): number => {
+    const ids = idsForTool(m.things);
+    // Things of an overlay that is off are drawn first, as show does.
+    for (const o of new Set(ids.map((id) => overlayItemOf(id)?.overlay))) {
+      if (o === undefined || toolOverlays.get(o)?.overlay.visible !== false) continue;
+      changeTool(o, { visible: true });
+      source.tools?.shown(o, true);
+    }
+    toolPick = true;
     try {
+      select(m.add ? [...selection, ...ids] : ids, m.add ? picked : null);
+    } finally {
+      toolPick = false;
+    }
+    return ids.length;
+  };
+  /** The sectors in a box, asked for by a tool: the Overlaps tab's Area on that box, its layers turned on when it ends. */
+  let sectorsAsked: { ask: number; state: LayerState } | null = null;
+  const sectorsForTool = (ask: number, m: NonNullable<ToolAsk["sectors"]>) => {
+    if (!source.overlaps) throw new Error("This view cannot look for other sectors");
+    if (sectorsAsked) source.tools?.answer(sectorsAsked.ask, null, "Another search took its place");
+    sectorsAsked = { ask, state: m.ghost ? "ghost" : "shown" };
+    toolArea = m.box;
+    setScope("area", true);
+  };
+  const answerTool = (m: { ask: number } & ToolAsk) => {
+    try {
+      if (m.sectors) return sectorsForTool(m.ask, m.sectors);
+      if (m.selection) return source.tools?.answer(m.ask, selection.map(toolThing).filter((x) => x));
+      if (m.select) return source.tools?.answer(m.ask, selectForTool(m.select));
       const camera: GameCamera | undefined = m.camera ? view.gameCamera() : undefined;
       source.tools?.answer(m.ask, camera ?? (m.show ? showForTool(m.show) : null));
     } catch (e) {
@@ -1103,6 +1272,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const hexOf = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
   const colourOf = (hex: string | undefined) => (hex && /^#[0-9a-f]{6}$/i.test(hex) ? parseInt(hex.slice(1), 16) : undefined);
   let ghostColour = colourOf(source.ghostTint) ?? DefaultGhostColour;
+  /** Area's box as a tool asked for it, in place of the Volume's; the modder's own Volume, numbers or scope take over from it. */
+  let toolArea: GameBox | null = null;
   const layers: OverlapLayer[] = [];
   const layerState = new Map<string, LayerState>();
   /** Layers drawn whole (Full), by path in lower case; the others draw only their matching things. */
@@ -1216,7 +1387,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const gltfBoxOf = (g: GameBox) => new THREE.Box3(new THREE.Vector3(g.min[0], g.min[2], -g.max[1]), new THREE.Vector3(g.max[0], g.max[2], -g.min[1]));
   const fillArea = () => {
     const b = view.volume.box;
-    const g = b ? gameBoxOf(b) : null;
+    const g = toolArea ?? (b ? gameBoxOf(b) : null);
     areaInputs.forEach((i, k) => {
       if (document.activeElement !== i) i.value = g ? String(Math.round((k < 3 ? g.min[k] : g.max[k - 3]) * 10) / 10) : "";
     });
@@ -1226,7 +1397,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     clearTimeout(runTimer);
     runTimer = setTimeout(() => runOverlaps(), ms);
   };
-  const setScope = (scope: "sector" | "area") => {
+  const setScope = (scope: "sector" | "area", tool = false) => {
+    if (!tool) toolArea = null;
     ovSettings.scope = scope;
     scopeSector.classList.toggle("on", scope === "sector");
     scopeArea.classList.toggle("on", scope === "area");
@@ -1265,6 +1437,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   });
   // The volume drawn, moved or typed: the numbers follow, and Area searches again once it settles.
   view.volume.onChange(() => {
+    toolArea = null;
     fillArea();
     if (ovSettings.scope === "area" && overlapsStarted) scheduleRun(800);
   });
@@ -1472,7 +1645,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (!source.overlaps) return;
     overlapsStarted = true;
     const box = view.volume.box;
-    const area = ovSettings.scope === "area" ? (box ? gameBoxOf(box) : null) : null;
+    const area = ovSettings.scope === "area" ? (toolArea ?? (box ? gameBoxOf(box) : null)) : null;
     layers.length = 0;
     overlapQuery = null;
     whyOpen.clear();
@@ -1486,8 +1659,19 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     renderOverlaps();
     source.overlaps({ margin: ovSettings.margin, helpers: ovSettings.helpers, proxies: ovSettings.proxies, area }).catch((e) => {
       overlapRun = { ...overlapRun, finished: true, error: e instanceof Error ? e.message : String(e) };
+      endOverlaps(overlapRun.error);
       renderOverlaps();
     });
+  };
+  /** A search ended, or failed: a tool that asked for it gets its sectors drawn, and its answer. */
+  const endOverlaps = (error?: string) => {
+    dropGoneLayers();
+    const asked = sectorsAsked;
+    sectorsAsked = null;
+    if (!asked) return;
+    if (error) return source.tools?.answer(asked.ask, null, error);
+    setLayers([...layers], asked.state);
+    source.tools?.answer(asked.ask, layers.map((l) => ({ sector: l.path, things: l.reach })));
   };
   /** After a search: a layer turned on that it no longer lists is turned off and unloaded. */
   const dropGoneLayers = () => {
@@ -1509,11 +1693,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const MaxRows = 500;
   const fileName = (p: string) => p.slice(p.lastIndexOf("\\") + 1);
   const labelOf = (id: string) => {
+    const tool = overlayItemOf(id) ? toolItem(id) : null;
+    if (tool) return { kind: tool.item.kind, name: tool.name };
     const w = drawnAs.get(id);
     if (w) return { kind: "mesh", name: fileName(w.mesh) };
     const mk = markerOf.get(id);
-    const t = mk ? null : toolItem(id);
-    if (t) return { kind: t.item.kind, name: t.name };
     return { kind: mk?.kind ?? "thing", name: mk?.class ?? "" };
   };
   /** "#12", "exterior_-20_7_-1_0#12" for another sector's thing, or the tool's name for a tool's. */
@@ -2094,6 +2278,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           } else progress.textContent = "";
           progress.title = m.current ?? "";
           return;
+        case "sectorToolMesh":
+          toolMesh(m);
+          return;
         case "sectorOverlay":
           setTool(m);
           return;
@@ -2123,7 +2310,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           return;
         case "sectorOverlapDone":
           overlapRun = { ...overlapRun, finished: true, error: m.error };
-          dropGoneLayers();
+          endOverlaps(m.error);
           renderOverlaps();
           return;
         case "sectorDone":
@@ -2156,6 +2343,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             } else view.frame();
             toolShow = null;
           }
+          // What a tool's looks did not find shows once everything is drawn.
+          if (toolOverlays.size) renderTools();
           showStats();
           return;
       }

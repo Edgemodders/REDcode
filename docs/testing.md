@@ -81,6 +81,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Made lines W2](#made-lines-w2-the-voice-for-the-game-51) | Script, with the real Wwise; by hand, in VS Code and in the game | Made lines W2 (#51) | 2026-12-28 | The checks **pass**. WV-1 **passed** (EDGEweb's run on 01402c9); WV-2 half passed (EDGEweb's run, 2026-12-29: the slots' `.xl` was gone from the game, fixed); WV-4 **passed** (EDGEweb's run); WV-2 **passed** (EDGEweb's run); WV-3, the look, is the owner's |
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6's look **passed** (the owner, 2026-12-30); VL-7, in the game, **failed** on 4cd3250 (EDGEweb's run: the mouth hung open in a pause), fixed the same day, not run again |
 | [Other tools in the sector view (P1)](#other-tools-in-the-sector-view-p1) | Unit checks; by script, in VS Code | Sector view plugins P1 (#35) | 2026-12-30 | **Pass**: SV-1 to SV-9 by EDGEweb's run on d24fe5a |
+| [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | The checks and SV-10 to SV-16 **pass** by REDcode's own script; EDGEweb's run on a packaged build not done |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -3914,7 +3915,9 @@ Built 2026-12-30 ([Made lines](design/made-lines.html), W4 as built). The Lip Sy
 
 2026-12-30, by EDGEweb's run in the game on 4cd3250: **VL-7 fails**. On "Home. Something definitely feels different." the letters' lips looked better than the voice's: between "Home." and the sentence the take is silent for a second, and there her mouth hung half open (the jaw at 0.165, more than in the words themselves). **Fixed the same day**: the mouth rests where the voice is silent for a fifth of a second or longer. Checked by `check-voice.mjs` and on the saved answers for 18 of the game's lines, not yet on this line or in the game: VL-7 is to be run again, with **Voice** pressed anew on the line, since lips already written keep the old shape.
 
-**A busy sign while it works** (the owner's ask, 2026-12-30): while Audio2Face starts, a notification with a moving bar says so, and it stays when another line is opened; and a thin line moves under the tab's header while anything there is being read, made, voiced or tried. 2026-12-30, by script in a test copy of VS Code, with stand-ins for Docker and Audio2Face (`fake-docker.mjs` with `ports`): **as expected** at a first start, with another line opened meanwhile, with Audio2Face running already (the line only, no notification), at a start that failed, and with the tab closed during a start. Not watched during a real first start.
+**A busy sign while it works** (the owner's ask, 2026-12-30): while Audio2Face starts, a notification with a moving bar says so, and it stays when another line is opened; and a thin line moves under the tab's header while anything there is being read, made, voiced or tried. 2026-12-30, by script in a test copy of VS Code, with stand-ins for Docker and Audio2Face (`fake-docker.mjs` with `ports`): **as expected** at a first start, with another line opened meanwhile, with Audio2Face running already (the line only, no notification), at a start that failed, and with the tab closed during a start. Not watched during a real first start by that script. **EDGEweb's run watched one**, 2026-12-31 on 2b87bbd with a new container and the game closed: **as expected**. The notification with its moving bar and the thin line came half a second after **Voice**, both buttons were grey, the notification stayed when another line was opened, and Audio2Face answered after about 45 s.
+
+**VL-7's half with the game closed passed by EDGEweb's run**, 2026-12-31 on 2b87bbd: on "Home. Something definitely feels different." the voice's lips, made anew, rest with the mouth closed through the whole pause (0.6 to 1.4 s, jaw, lips and tongue at zero), and **Update Line** wrote them. Left: the look in the game. One thing to watch there: the jaw is at its highest (0.33) in the very first frame, where the letters' rises from zero.
 
 ### Other tools in the sector view (P1)
 
@@ -3942,6 +3945,29 @@ Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDc
 
 - **Two tools at once: works.** A stand-in tool used the same overlay and item ids as Opens Test. Their groups are listed apart, a pick is told to both with the right `tool`, a checkbox only to its own, and one tool's clearing leaves the other's.
 - **A project's own copy with a save: works.** The file on disk changed, and the pin, its group, the unsaved dot, the camera and the Tools tab stayed; a pick after the save was told as before.
+
+### Other tools in the sector view (P2)
+
+Built 2026-12-31 ([design](design/sector-plugins.html), P2 as built). No game; the test tool is Opens Test again.
+
+**Checks, passed (2026-12-31):**
+- Six unit checks: a mesh's place against the sector's own, bad items and looks refused, looks kept and replaced, the selection told, read and set, the sectors in a box, and a view opened at a place.
+- REDbridge 0.24.0: the sector for Corpo Plaza's rest area, V's flat and a spot in the sea (none), the same with the world index and without it; a mesh's export from a game path, a `.mesh` file and a `.glb`.
+- The page alone in Chrome over a made-up sector: tints, turns and sizes, the stand-in box, each look by entry and by copy, hide over another tool's highlight, a box drawn over everything, a mesh removed while it was on its way, a missing one tried again, and two sectors handing over the same mesh at once.
+
+Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. **The menu** below is Ctrl+Shift+P, **Opens Test: Sector View Actions...** A script can read what the tool heard from `vscode.extensions.getExtension("edgemodders.opens-test").exports.heard`.
+
+| Step | Do | Expected |
+|---|---|---|
+| SV-10 | In the new window: Ctrl+Shift+P, **Opens Test: Open the Sector at a Place** | `exterior_-22_7_0_0` opens in 3D with the camera at a rest area with two benches. The message: "the place is in exterior_-22_7_0_0.streamingsector" |
+| SV-11 | Ctrl+Shift+P, **Opens Test: Draw in the Sector View**; the menu, **Draw a Scene of Chairs**; then the menu, **Move the Orange Chair** | Three chairs by the benches: one in the colours of the sector's things, an orange one, one at twice the size; and a small box named "Missing chair". On the **Tools** tab, **Scene** 4 says "1 not drawn", and its tooltip why. The orange chair then stands nearer the pin, turned |
+| SV-12 | The menu, **Give the Benches a Look** | One bench is see-through and red, the other green, and the bin behind the crate is gone. **Looks** 4 says "1 not found", with #70 in its tooltip |
+| SV-13 | The menu, **Select the Chairs and a Bench**; the menu, **Say What Is Selected**; then click any other thing | "3 of the 3 are selected", and the Selections tab lists two chairs of Opens Test's and entry 67. The message names the three. The line under the view names the chair's mesh, with **View in 3D**, **Open in EDGEmat**, **Add Mesh to Project** and **Find Every Copy**. After the click, the status bar at the bottom says "Opens Test: 1 selected" |
+| SV-14 | The menu, **Ghost the Other Sectors Round Here** | "4 other sector(s) here", among them `exterior_-21_7_0_0`; their things in that box come in red, see-through. The **Overlaps** tab lists them with **Ghost** on, and its area is the tool's box. Seconds with a world index |
+| SV-15 | The menu, **Draw 5,000 Chairs**; turn the view | A sheet of chairs over the street; the view turns smoothly |
+| SV-16 | The menu, **Take Everything Away** | Chairs, looks and places go, the benches and the bin are as before, and the **Tools** tab goes. The ghosted sectors stay: they are the Overlaps tab's |
+
+2026-12-31, by REDcode's own script in a test copy of VS Code (REDbridge 0.24.0, the PC's world index): **SV-10 to SV-16 as expected**, the pictures looked at. 65 frames a second with 5,000 chairs and the view turning.
 
 ### Find Every Copy (W3)
 

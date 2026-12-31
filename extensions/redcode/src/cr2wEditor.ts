@@ -21,7 +21,7 @@ import { listSet, memberGlb, newSetSession, placeSet, toMatrix, type SetMember }
 import { Rigs as AnimRigs, type GamePiece } from "../../../packages/anim-core/src/index";
 import { buildWorkspotIndex, listWorkspots, loadWorkspot, loadWorkspotIndex, parseWorkspot, playThrough, searchWorkspots, workspotBodies, type WorkspotBody, type WorkspotIndex, type WorkspotInfo, type WorkspotPlay } from "./workspot";
 import { SectorScriptsUi, type ScriptHost } from "./sectorScriptsUi";
-import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, openWorldIndex, sectorsOver, texturedGlb, worldIndexStatus, type SectorLoader, type SectorRef, type WorldIndex } from "../../../packages/world-view/src/host";
+import { appearanceOf, cachedGlb, createSectorLoader, findOverlaps, meshMaterials, openWorldIndex, plainGlb, sectorsOver, texturedGlb, worldIndexStatus, type SectorLoader, type SectorRef, type WorldIndex } from "../../../packages/world-view/src/host";
 import { sameNodeRef, type SectorPage, type SectorTools } from "./sectorTools";
 import { offerWorldIndex } from "./worldIndexCommand";
 import { bridgeOver, renderMaterials } from "@edgemodders/edgemat-core";
@@ -361,7 +361,9 @@ interface Request {
   set?: string;
   /** sectorScripts: the sector view's selected node data entries. */
   entries?: number[];
-  /** sectorPicked, sectorOverlayShown, sectorAnswer: for the tools in the sector view (src/sectorTools.ts, which checks them). */
+  /** sectorSelected: how many things are selected. */
+  count?: number;
+  /** sectorPicked, sectorSelected, sectorOverlayShown, sectorAnswer: for the tools in the sector view (src/sectorTools.ts, which checks them). */
   thing?: unknown;
   overlay?: string;
   on?: boolean;
@@ -1159,6 +1161,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     const setSource = (x: SetMember) => (x.self ? animsSource() : { gamePath: x.file });
     /** The sector view's loader (docs/design/sector-view.md), made when its 3D mode first loads. */
     let sectorLoader: SectorLoader | undefined;
+    let viewGone = false;
     /** This sector view as the other tools have it. */
     let sectorPage: SectorPage | undefined;
     // What the loader draws: the opened sector, the coarser ones over it when asked, and the layers turned on.
@@ -1691,7 +1694,24 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             });
             return;
           }
+          case "sectorToolMeshes": {
+            // What tools' overlays draw (docs/design/sector-plugins.md, P2): each mesh as a plain .glb, one after another.
+            const sector = meshGamePath();
+            const cache = await worldCacheDir();
+            for (const mesh of m.meshes ?? []) {
+              if (viewGone) return;
+              try {
+                const glb = await plainGlb(this.requireBridge(), mesh, cache, sector ? sectorRef(sector) : undefined);
+                post({ type: "sectorToolMesh", mesh, data: fs.readFileSync(glb).toString("base64") });
+              } catch (e) {
+                this.log.appendLine(`sector view: a tool's mesh ${mesh}: ${e instanceof Error ? e.message : String(e)}`);
+                post({ type: "sectorToolMesh", mesh, error: e instanceof Error ? e.message : String(e) });
+              }
+            }
+            return;
+          }
           case "sectorPicked":
+          case "sectorSelected":
           case "sectorOverlayShown":
           case "sectorAnswer":
             sectorPage?.receive(m);
@@ -2319,6 +2339,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
       messages.dispose();
       partWatch?.();
       materialWatch?.dispose();
+      viewGone = true;
       sectorLoader?.dispose();
       sectorPage?.close();
       if (overlapsRun) overlapsRun.stopped = true;

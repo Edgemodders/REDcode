@@ -4128,7 +4128,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual(wv.checkItems([{ ...point, colour: "#FFAA00", other: 1 }]), [{ ...point, colour: "#ffaa00" }]);
     assert.throws(() => wv.checkItems([point, point]), /two items have the id a/);
     assert.throws(() => wv.checkItem({ ...point, position: { x: 1, y: NaN, z: 3 } }), /item\.position is a place/);
-    assert.throws(() => wv.checkItem({ kind: "mesh", id: "a" }), /item\.kind is/);
+    assert.throws(() => wv.checkItem({ kind: "light", id: "a" }), /item\.kind is/);
     assert.throws(() => wv.checkItem({ kind: "volume", id: "v", outline: [point.position], height: 1 }), /outline is 3 to/);
     const id = wv.overlayItemId("a.b/x#1", "base\\s.streamingsector#12");
     assert.deepEqual(wv.overlayItemOf(id), { overlay: "a.b/x#1", item: "base\\s.streamingsector#12" });
@@ -4251,6 +4251,114 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     await assert.rejects(late, /tab was closed/);
     assert.deepEqual([closed, v.open, a.views.length], [["b.streamingsector"], false, 0]);
     assert.throws(() => v.setOverlay("p", { title: "P", items: [] }), /is closed/);
+  });
+
+  // P2: a tool's meshes, looks for the sector's own things, the selection, and a view opened at a place.
+  await check("sector view tools (#35 P2): a mesh stands where the sector's things would, turned and sized the same way", () => {
+    const put = (more) => wv.meshMatrix({ kind: "mesh", id: "m", mesh: "a.mesh", position: { x: 10, y: -20, z: 3 }, ...more });
+    const same = (a, b) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${i}: ${a} against ${b}`));
+    const half = (deg) => [0, 0, Math.sin((deg * Math.PI) / 360), Math.cos((deg * Math.PI) / 360)];
+    same(put({}), wv.transformToGltf([10, -20, 3], [0, 0, 0, 1]));
+    same(put({ yaw: 37, scale: 2 }), wv.transformToGltf([10, -20, 3], half(37), [2, 2, 2]));
+    same(put({ rotation: { i: 0.2, j: -0.5, k: 0.1, r: 0.9 }, scale: { x: 1, y: 2, z: 3 } }), wv.transformToGltf([10, -20, 3], [0.2, -0.5, 0.1, 0.9], [1, 2, 3]));
+  });
+
+  await check("sector view tools (#35 P2): a mesh's path, size and turn are checked, and so are the looks", () => {
+    const mesh = { kind: "mesh", id: "m", mesh: "base/props/chair.mesh", position: { x: 0, y: 0, z: 0 } };
+    assert.deepEqual(wv.checkItem({ ...mesh, appearance: "" }), { ...mesh, mesh: "base\\props\\chair.mesh" });
+    for (const file of ["E:\\props\\chair.glb", "E:/props/chair.mesh"]) assert.equal(wv.checkItem({ ...mesh, mesh: file }).mesh, file);
+    for (const bad of ["base\\chair.ent", "base\\chair.glb", "E:\\chair.fbx", ""]) assert.throws(() => wv.checkItem({ ...mesh, mesh: bad }), /item\.mesh is/, bad);
+    for (const scale of [0, NaN, { x: 1, y: 0, z: 1 }, { x: 1 }]) assert.throws(() => wv.checkItem({ ...mesh, scale }), /item\.scale is/);
+    assert.throws(() => wv.checkItem({ ...mesh, rotation: { i: 0, j: 0, k: 0, r: 0 } }), /item\.rotation is/);
+    const here = "base\\s.streamingsector";
+    assert.deepEqual(wv.checkNodes([{ entry: 4, look: "ghost", other: 1 }, { sector: "base/t.streamingsector", entry: 0, copy: 2, look: "highlight", colour: "#FFF000", mesh: "a/b.mesh" }], "nodes", here), [
+      { sector: here, entry: 4, look: "ghost" },
+      { sector: "base\\t.streamingsector", entry: 0, copy: 2, look: "highlight", colour: "#fff000", mesh: "a\\b.mesh" },
+    ]);
+    for (const [bad, says] of [[{ entry: -1, look: "hide" }, /nodes\[0\]\.entry/], [{ entry: 1, look: "gone" }, /nodes\[0\]\.look/], [{ entry: 1, copy: 1.5, look: "hide" }, /nodes\[0\]\.copy/], [{ sector: "a.mesh", entry: 1, look: "hide" }, /nodes\[0\]\.sector/]]) assert.throws(() => wv.checkNodes([bad], "nodes", here), says);
+    assert.throws(() => wv.checkNodes([{ entry: 1, look: "hide" }]), /sector/);
+  });
+
+  await check("sector view tools (#35 P2): looks go to the page with the view's own sector, and a list given anew takes the old one's place", () => {
+    const a = new st.SectorTools(async () => "");
+    const t = a.register("maker.a", { name: "A" });
+    const one = page(a);
+    const v = t.views[0];
+    v.setOverlay("p", { title: "P", items: [], nodes: [{ entry: 3, look: "hide" }] });
+    const at = { sector: "base\\a.streamingsector" };
+    assert.deepEqual(one.take()[0].overlay.nodes, [{ ...at, entry: 3, look: "hide" }]);
+    assert.throws(() => v.changeOverlay("p", { title: "New", nodes: [{ entry: 3, look: "no" }] }), /changeOverlay\.nodes\[0\]\.look/);
+    assert.equal(one.page.overlays()[0].overlay.title, "P");
+    v.changeOverlay("p", { nodes: [{ entry: 5, look: "ghost" }] });
+    assert.deepEqual(one.take()[0].change, { nodes: [{ ...at, entry: 5, look: "ghost" }] });
+    // Kept for a page built anew, and left alone by a change that names none.
+    v.changeOverlay("p", { set: [pin("one")] });
+    assert.deepEqual(one.page.overlays()[0].overlay.nodes, [{ ...at, entry: 5, look: "ghost" }]);
+    v.changeOverlay("p", { nodes: [] });
+    assert.deepEqual(one.page.overlays()[0].overlay.nodes, []);
+  });
+
+  await check("sector view tools (#35 P2): the selection is told, read and set, by the tools' own names", async () => {
+    const tools = new st.SectorTools(async () => "");
+    const [a, b] = [tools.register("maker.a", { name: "A" }), tools.register("maker.b", { name: "B" })];
+    const one = page(tools);
+    const heard = [];
+    for (const t of [a, b]) t.onDidChangeSelection((e) => heard.push(e.count));
+    one.page.receive({ type: "sectorSelected", count: 3 });
+    assert.deepEqual(heard, [3, 3]);
+    const answer = (value) => one.page.receive({ type: "sectorAnswer", ask: one.posts.at(-1).ask, value });
+    const v = a.views[0];
+    const node = { kind: "node", sector: "base\\a.streamingsector", entry: 7 };
+    const got = v.selection();
+    assert.equal(one.posts.at(-1).selection, true);
+    answer([node, { kind: "item", overlay: "maker.b/x/y", item: "i" }, "broken", null]);
+    assert.deepEqual(await got, [node, { kind: "item", tool: "maker.b", overlay: "x/y", item: "i" }]);
+    const set = v.select([{ overlay: "p", item: "one" }, { entry: 7 }, { sector: "base/b.streamingsector", entry: 1, copy: 2 }], { add: true });
+    await new Promise((r) => setTimeout(r));
+    assert.deepEqual(one.posts.at(-1).select, { things: [{ overlay: "maker.a/p", item: "one" }, { sector: "base\\a.streamingsector", entry: 7 }, { sector: "base\\b.streamingsector", entry: 1, copy: 2 }], add: true });
+    answer(2);
+    assert.equal(await set, 2);
+    await assert.rejects(v.select([{ entry: "7" }]), /select\[0\] is/);
+    await assert.rejects(v.select({}), /select takes a list/);
+  });
+
+  await check("sector view tools (#35 P2): the sectors in a box are asked with its corners in order", async () => {
+    const tools = new st.SectorTools(async () => "");
+    const v = (tools.register("maker.a", { name: "A" }), page(tools));
+    const t = tools.register("maker.c", { name: "C" });
+    const asked = t.views[0].showSectors({ min: { x: 5, y: 0, z: 9 }, max: { x: 1, y: 2, z: 3 } }, { ghost: true });
+    await new Promise((r) => setTimeout(r));
+    assert.deepEqual(v.posts.at(-1).sectors, { box: { min: [1, 0, 3], max: [5, 2, 9] }, ghost: true });
+    v.page.receive({ type: "sectorAnswer", ask: v.posts.at(-1).ask, value: [{ sector: "b", things: 4 }] });
+    assert.deepEqual(await asked, [{ sector: "b", things: 4 }]);
+    await assert.rejects(t.views[0].showSectors({ min: { x: 0, y: 0, z: 0 } }), /showSectors: max/);
+  });
+
+  await check("sector view tools (#35 P2): a view opened at a place finds its sector and goes there, unless something is to be selected", async () => {
+    const opened = [];
+    let one;
+    const tools = new st.SectorTools(
+      async (p, o) => {
+        opened.push([p, o?.select]);
+        one ??= page(tools, p);
+        return `redcode-game:/${p}`;
+      },
+      () => undefined,
+      async (at) => (at.x > 100 ? undefined : "base\\near.streamingsector"),
+    );
+    const t = tools.register("maker.a", { name: "A" });
+    const place = { x: 1, y: 2, z: 3 };
+    const go = t.open({ position: place });
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(one.posts.at(-1).show, { position: place });
+    one.page.receive({ type: "sectorAnswer", ask: one.posts.at(-1).ask, value: true });
+    assert.equal((await go).sector, "base\\near.streamingsector");
+    const posts = one.posts.length;
+    await t.open({ position: place }, { select: 4 });
+    assert.equal(one.posts.length, posts, "openSector's select goes to the thing itself");
+    assert.deepEqual(opened, [["base\\near.streamingsector", undefined], ["base\\near.streamingsector", 4]]);
+    await assert.rejects(t.open({ position: { x: 500, y: 0, z: 0 } }), /no sector has anything at 500, 0, 0/);
+    await assert.rejects(t.open({}), /open: position/);
   });
 }
 

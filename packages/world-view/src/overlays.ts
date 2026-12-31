@@ -3,13 +3,15 @@
 // their own over the view, at one size from any distance, the nearest first where they would cover each other.
 
 import * as THREE from "three";
-import { overlayItemId, overlayItemOf, shapeOf, type ItemShape, type Overlay, type OverlayChange, type OverlayItem } from "./overlayItems";
+import { overlayItemId, overlayItemOf, shapeOf, type ItemShape, type Overlay, type OverlayChange, type OverlayItem, type OverlayMesh } from "./overlayItems";
 
 interface Entry {
   uid: string;
   item: OverlayItem;
   shape: ItemShape;
   anchor: THREE.Vector3;
+  /** A mesh drawn by the view itself: its box in the world, and no lines here. */
+  box?: THREE.Box3;
 }
 
 interface Drawn {
@@ -33,6 +35,10 @@ export interface Overlays {
   remove(id: string): void;
   item(uid: string): OverlayItem | undefined;
   boxOf(uid: string): THREE.Box3 | undefined;
+  /** What shows and is drawn here, with its box: a pin or a ring by the spot it stands on. */
+  boxes(): [string, THREE.Box3][];
+  /** The meshes that came, or went, are drawn by the view, or stood in for, from now on. */
+  meshChanged(mesh: string): void;
   /** An overlay's whole box, of what it holds. */
   boxOfAll(id: string): THREE.Box3 | undefined;
   highlight(ids: Set<string>, colourOf: (id: string) => THREE.Color): void;
@@ -57,7 +63,15 @@ export function overlayColour(id: string): string {
   return `#${new THREE.Color().setHSL(((h >>> 0) % 360) / 360, 0.75, 0.62).getHexString()}`;
 }
 
-export function createOverlays(o: { canvas: HTMLCanvasElement; scene: THREE.Scene; camera: THREE.PerspectiveCamera }): Overlays {
+export interface OverlaysHost {
+  canvas: HTMLCanvasElement;
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  /** Where a mesh item stands once the view draws it; undefined while its mesh is not there. */
+  meshBox?(item: OverlayMesh): THREE.Box3 | undefined;
+}
+
+export function createOverlays(o: OverlaysHost): Overlays {
   const drawn = new Map<string, Drawn>();
   let highlighted = new Set<string>();
   let highlightColour: (id: string) => THREE.Color = () => new THREE.Color(1, 1, 1);
@@ -133,6 +147,11 @@ export function createOverlays(o: { canvas: HTMLCanvasElement; scene: THREE.Scen
   };
 
   const entryFor = (overlay: string, item: OverlayItem): Entry => {
+    const box = item.kind === "mesh" ? o.meshBox?.(item) : undefined;
+    if (box) {
+      const top = box.getCenter(new THREE.Vector3()).setY(box.max.y);
+      return { uid: overlayItemId(overlay, item.id), item, shape: { lines: [], faces: [], anchor: [top.x, top.y, top.z] }, anchor: top, box };
+    }
     const shape = shapeOf(item);
     return { uid: overlayItemId(overlay, item.id), item, shape, anchor: new THREE.Vector3(...shape.anchor) };
   };
@@ -143,6 +162,7 @@ export function createOverlays(o: { canvas: HTMLCanvasElement; scene: THREE.Scen
   };
 
   const boxFor = (e: Entry) => {
+    if (e.box) return e.box.clone();
     // A spot is framed with its surroundings, and stands in the middle whichever way its arrow points.
     if (e.item.kind === "point") return new THREE.Box3(e.anchor.clone(), e.anchor.clone()).expandByScalar(2);
     return new THREE.Box3().setFromArray(e.shape.lines);
@@ -198,6 +218,23 @@ export function createOverlays(o: { canvas: HTMLCanvasElement; scene: THREE.Scen
     boxOf(uid) {
       const e = find(uid);
       return e && boxFor(e);
+    },
+    boxes() {
+      const out: [string, THREE.Box3][] = [];
+      for (const d of shown()) for (const e of d.entries.values()) if (!e.box) out.push([e.uid, e.item.kind === "point" ? new THREE.Box3(e.anchor.clone(), e.anchor.clone()) : boxFor(e)]);
+      return out;
+    },
+    meshChanged(mesh) {
+      const key = mesh.toLowerCase();
+      for (const d of drawn.values()) {
+        let any = false;
+        for (const [id, e] of d.entries) {
+          if (e.item.kind !== "mesh" || e.item.mesh.toLowerCase() !== key) continue;
+          d.entries.set(id, entryFor(d.id, e.item));
+          any = true;
+        }
+        if (any) rebuild(d);
+      }
     },
     boxOfAll(id) {
       const d = drawn.get(id);

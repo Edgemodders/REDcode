@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { isMeshFile } from "./overlayItems";
 import type { IndexedThing, WorldIndex } from "./worldIndex";
 
 /** What the host half needs of REDbridge: REDcode's BridgeClient and REDnode's kernel.bridge() both fit. */
@@ -505,6 +506,45 @@ export async function sectorsNear(bridge: Bridge, point: number[], distance: num
     ...(options.kinds ? { kinds: options.kinds } : {}),
   });
   return (r.sectors ?? []).map((s) => s.path);
+}
+
+/**
+ * The sector to open for a place in the game's axes: an interior or an exterior, of the finest level there is, with the
+ * most drawn things within a few metres of it (then 12, then 40). From the world index when it is complete; without
+ * it, the dozen sectors whose middle is nearest are read. Undefined when nothing stands near the place.
+ */
+export async function sectorAt(bridge: Bridge, point: number[], o: { index?: WorldIndex } = {}): Promise<{ sector: string; things: number } | undefined> {
+  const info = new Map((await allSectors(bridge)).filter((s) => s.kind === "interior" || s.kind === "exterior").map((s) => [s.path.toLowerCase(), s]));
+  const around = (r: number): Box => ({ min: point.map((v) => v - r), max: point.map((v) => v + r) });
+  const index = o.index?.status.state === "complete" ? o.index : undefined;
+  let read: { path: string; things: Thing[] }[] | undefined;
+  for (const r of [4, 12, 40]) {
+    const box = around(r);
+    const counts = new Map<string, number>();
+    const count = (sector: string, t: Pick<Thing, "role">) => {
+      if (t.role === "detail") counts.set(sector.toLowerCase(), (counts.get(sector.toLowerCase()) ?? 0) + 1);
+    };
+    if (index) for (const t of index.findThings({ box, limit: IndexLimit })) count(t.sector, t);
+    else {
+      if (!read) {
+        const off = (s: SectorInfo) => Math.hypot(...point.map((v, i) => v - (s.box.min[i] + s.box.max[i]) / 2));
+        const near = [...info.values()].filter((s) => meetsBox(s.box, around(40)));
+        const finest = Math.min(...near.map((s) => s.level));
+        read = [];
+        for (const s of near.filter((x) => x.level === finest).sort((a, b) => off(a) - off(b)).slice(0, 12)) {
+          try {
+            read.push({ path: s.path, things: thingsOf(await thingTable(bridge, { path: s.path }, null)).filter((t) => !t.leftOut) });
+          } catch {
+            // One REDbridge cannot read is passed over.
+          }
+        }
+      }
+      for (const s of read) for (const t of s.things) if (meetsBox(t.box, box)) count(s.path, t);
+    }
+    const best = [...counts].filter(([key]) => info.has(key)).sort(([a, n], [b, m]) => info.get(a)!.level - info.get(b)!.level || m - n)[0];
+    if (best) return { sector: info.get(best[0])!.path, things: best[1] };
+  }
+  return undefined;
 }
 
 // ---- overlaps: the sectors whose things reach into one (REDcode's docs/design/sector-layers.md and
@@ -1023,6 +1063,13 @@ function overlapsFromIndex(
 
 /** The cache folder for a mod's loose files under root, kept apart from the game's files of the same paths. */
 const looseCacheOf = (cacheDir: string, root: string) => path.join(cacheDir, "loose", Buffer.from(path.resolve(root).toLowerCase()).toString("base64url").slice(0, 40));
+
+/** A mesh's plain .glb for the page half, exported once: a game path, a .mesh file, or a .glb file as it is. */
+export async function plainGlb(bridge: Bridge, mesh: string, cacheDir: string, from?: SectorRef): Promise<string> {
+  if (!isMeshFile(mesh)) return exportMesh(bridge, cacheDir, mesh, from);
+  if (!fs.existsSync(mesh)) throw new Error(`There is no file ${mesh}`);
+  return /\.glb$/i.test(mesh) ? mesh : exportMesh(bridge, cacheDir, path.basename(mesh), { path: mesh, root: path.dirname(mesh) });
+}
 
 /**
  * The plain .glb the loader exported for a mesh, when it is in the cache: the same parts and UVs a renderer's

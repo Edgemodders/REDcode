@@ -240,7 +240,7 @@ if (typeof api.setModelMotions === "function") {
 
 ## Your things in the sector view
 
-A tool can draw its own things over a sector in REDcode's 3D sector view, hear what the modder picks there, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stage P1). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
+A tool can draw its own things over a sector in REDcode's 3D sector view, its own meshes too, ghost, hide or highlight the sector's things, hear what the modder picks and selects there, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stages P1 and P2). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
 
 ```js
 // An older REDcode has none of this: check first.
@@ -273,18 +273,23 @@ if (api.sectorView) {
 | `views` | The sector views open now |
 | `onDidOpenView`, `onDidCloseView` | A sector's 3D view came up, or its tab closed. Draw in `onDidOpenView` to have your things in every sector the modder opens. A view that was open before you registered is only in `views`, with no event: draw in those too |
 | `onDidPick` | `{ view, thing }`: what the modder picked, a thing of the sector's or any tool's item, or `null` when nothing is picked now. A click on the thing already picked counts again. Your own `show` with `select` is not told back |
+| `onDidChangeSelection` | `{ view, count }`: the modder selected something, or let go of it; told once, a moment after it settles. `view.selection()` says what is selected. Your own `select` is not told back |
 | `onDidToggleOverlay` | `{ view, overlay, visible }`: the modder's checkbox on one of your overlays |
 | `open(path, { select })` | Opens a sector, or brings its tab forward, and answers its view. `select` is as in `openSector`. A game path always opens the game's own copy, also when the project's copy is open in another tab: for that one, give its file, or take its view from `views` |
+| `open({ position }, { select })` | Opens the game's sector that has the most things round a place, and goes there: for a tool that knows a position and not the sector. It rejects when nothing stands within 40 m. There is no such call for a NodeRef: REDcode has no list of every sector's NodeRefs |
 | `dispose()` | Takes your overlays out of every view. One registration for each extension at a time |
 
 | On a view | What it does |
 |---|---|
 | `sector`, `uri`, `open` | The sector's game path, the tab's document, and whether the tab is still open. `sector` is the same for the game's copy and the project's; `uri` tells them apart (`file:` is the project's). After it closes, every call throws |
 | `setOverlay(id, overlay)` | Draws an overlay, or draws it anew. An overlay the modder hid stays hidden unless you give `visible: true` |
-| `changeOverlay(id, change)` | `{ set, remove, title, colour, visible, unsaved }`: items added or replaced by their ids, and ids taken out, without sending the rest |
+| `changeOverlay(id, change)` | `{ set, remove, nodes, title, colour, visible, unsaved }`: items added or replaced by their ids, and ids taken out, without sending the rest. `nodes` is the whole list anew |
 | `clearOverlay(id?)` | Takes one away, or all of yours |
 | `camera()` | `{ position, yaw, pitch, fov }`, such as to make a shot from what the modder sees |
 | `show(target)` | Moves the camera; answers `false` when the target is not there |
+| `selection()` | What is selected now, in the form of a picked thing (below) |
+| `select(things, { add })` | Selects your items (`{ overlay, item }`) and sectors' things (`{ entry, copy?, sector? }`), or adds them to what is selected. Answers how many it found; an instanced mesh with no `copy` counts, and is selected, as all its copies |
+| `showSectors({ min, max }, { ghost })` | Draws the other sectors' things that are in a box, as the **Overlaps** tab does with Area: for a scene that crosses a sector's border. Answers `[{ sector, things }]`, and the modder can turn each one off. Seconds with the world index; without it each sector near by is read, which can take a minute the first time |
 
 `show` takes one of:
 
@@ -295,7 +300,7 @@ if (api.sectorView) {
 | `{ nodeRef, select? }` | The opened sector's node with that NodeRef: the whole of it (`$/03_night_city/#c_city_center/...`), or from a `#` on, as quests name nodes (`#my_door`) |
 | `{ camera: { position, yaw, pitch? } }` | Looks from there. The view keeps its own field of view |
 
-An overlay is `{ title, items, colour?, visible?, unsaved? }`. `unsaved` puts a dot on its row, for changes you hold that are not saved; the tab's own mark stays the sector's. An item has an `id`, unique in its overlay, a `label` and a `colour` (`"#rrggbb"`), and one of these kinds:
+An overlay is `{ title, items, nodes?, colour?, visible?, unsaved? }`. `unsaved` puts a dot on its row, for changes you hold that are not saved; the tab's own mark stays the sector's. An item has an `id`, unique in its overlay, a `label` and a `colour` (`"#rrggbb"`), and one of these kinds:
 
 | `kind` | Fields | Drawn as |
 |---|---|---|
@@ -303,6 +308,23 @@ An overlay is `{ title, items, colour?, visible?, unsaved? }`. `unsaved` puts a 
 | `box` | `position` (its middle), `size`, `yaw` or `rotation` (`{ i, j, k, r }`) | A see-through box |
 | `volume` | `outline` (3 to 256 floor corners), `height` | An area with walls |
 | `frustum` | `position`, `yaw`, `pitch`, `roll`, `fov` (top to bottom), `aspect` (16 by 9), `length` (3 m) | What a camera sees, with a small roof on its top side |
+| `mesh` | `mesh` (a game path to a `.mesh`, or the whole path of a `.mesh` or `.glb` file), `appearance`, `position`, `yaw` or `rotation`, `scale` (a number, or `{ x, y, z }`) | The mesh, as the sector's own are drawn. In its `colour`, or the overlay's; with neither, as the view colours the sector's things, **Materials** included for a game path |
+
+`nodes` gives the sectors' own things a look while the overlay shows. Nothing is written, and they look as before when it goes:
+
+```js
+view.setOverlay("removed", {
+  title: "Removed",
+  items: [],
+  nodes: [
+    { entry: 68, look: "ghost" },
+    { entry: 1048, copy: 0, look: "hide", mesh: "base\\...\\street_a_sidewalk_blank_a_w600_l900.mesh" },
+    { entry: 67, look: "highlight", colour: "#33ff66" },
+  ],
+});
+```
+
+`entry` is the node data entry; `sector` is the view's own when left out. An entry's number can name another thing after a game patch, so give its `mesh`, or `class` for a thing with no mesh: a look goes only on an entry that still is that. The overlay's row says how many were not found. Where overlays differ, hide wins over ghost, and ghost over highlight. A ghosted thing is still picked by a click.
 
 A picked thing is one of these:
 
@@ -310,9 +332,10 @@ A picked thing is one of these:
 - `{ kind: "item", tool, overlay, item }`: `tool` is the extension id of the tool that drew it, so check it is yours.
 
 - **The modder's side:** a **Tools** tab beside Selections lists each tool's overlays with a checkbox, a count and a button that flies to it. The tab is there only while a tool draws something. A picked item is in the Selections list like the rest.
-- **Clicks:** a pin, a label or a line comes before the sector's things; the see-through faces come after them, so an area never blocks what stands in it. Box selection, Select All and scripts leave tools' items out.
+- **Clicks:** a pin, a label or a line comes before the sector's things; the see-through faces come after them, so an area never blocks what stands in it. A `mesh` item is clicked as the sector's things are. Box selection, **Volume** and Select All take tools' items too; scripts and Frame leave them out.
+- **A mesh is read once** for each window: a small box stands in for it until it is there, and stays when the file is missing or cannot be read, with "not drawn" on the overlay's row and why in its tooltip. `setOverlay` tries again. A file changed under the same path is not read again: give the new one another name.
 - **Kept:** your overlays stay when the view is made again, after a save, a revert or a page reload. They go when the tab closes; a window reload starts your extension anew, and `onDidOpenView` fires for each sector shown again.
-- **Limits:** 20,000 items in an overlay, 64 overlays for a tool in a view. A bad item rejects the whole call with which field is wrong, and what was drawn stays.
+- **Limits:** 20,000 items and 20,000 `nodes` in an overlay, 64 overlays for a tool in a view. A bad item rejects the whole call with which field is wrong, and what was drawn stays.
 - **Undo:** the view's undo is the sector's. Yours is your own.
 
 ## After a window reload

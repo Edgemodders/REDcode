@@ -33,6 +33,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - For tool makers: `pack` takes options, to pack any project, with other projects' files added into the same mod, into a folder of your own (https://github.com/Edgemodders/REDcode/issues/67).
 - **Find Every Copy**: where a mesh stands in the whole city. Pick a thing in the sector view, or a mesh in Game Assets, in your project or in a file's tree, and REDcode lists every sector that places it, nearest first, with the number of copies in each; a pick opens the sector with them selected. Your project's own sectors count as you have them now. It uses the world index, which REDcode offers to build once.
 - **Other tools in the sector view**: a tool that supports it draws its own things over a sector you open in 3D, such as a quest's places and areas or a scene's marks and camera shots. A **Tools** tab lists them to show, hide and fly to, and a click on one tells the tool. Nothing of it is written to the sector. For tool makers: `sectorView` in the API ([#35](https://github.com/Edgemodders/REDcode/issues/35)).
+- A tool in the sector view can draw its own meshes too, such as a scene's props standing in the street, see-through, hide or light up the sector's own things while it works, and select things there. What it draws is selected, framed and boxed with the rest. For tool makers: `sectorView`'s `mesh` items, `nodes`, `selection`, `select`, `showSectors` and `open({ position })` in the API ([#35](https://github.com/Edgemodders/REDcode/issues/35)).
 - **All Copies** on a row of the sector view's list selects everything drawn there with the same mesh.
 - **Perk Trees** (the TweakDB view's menu, or **Open Perk Trees** in the Command Palette): the game's six perk screens, Body to Relic, drawn as the game draws them from your own copy of it. Click a perk to read what it does at each level, what it needs and what it opens, and go to its TweakDB record. **Locked**, **Ready** and **Bought** show how a tree looks at each point. Changing the trees and making new screens come later.
 
@@ -62,6 +63,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- In the sector view, a mesh that two sectors use could miss some of its copies when both came at the same moment, until the view was opened again.
 - **Undock puts the game back where it was**: a borderless game that already ran when you docked it stayed where the tab had been, partly off its screen.
 - **A size picked in the game's tab always fits**: the game could end up a little smaller than the size you picked, or cut and stretched, until you clicked it. The tab now lets the game go for the change and takes it back once it has the new size, about two seconds. It also says so when you make the tab smaller than the game.
 - **Try in Game** notices when REDnode's speaking slots are no longer whole in the game folder, for example after the game was installed again or cleaned: it names the missing file and offers **Install Slots** again. It used to say that no scene took the line ([#51](https://github.com/Edgemodders/REDcode/issues/51)).

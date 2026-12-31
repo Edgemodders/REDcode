@@ -1,5 +1,6 @@
-// The sector view's test tool (REDcode issue #35, docs/design/sector-plugins.md, P1): it draws places, an area, a box
-// and a camera shot over a rest area of Corpo Plaza, says what the modder picks, and moves and reads the camera.
+// The sector view's test tool (REDcode issue #35, docs/design/sector-plugins.md, P1 and P2): it draws places, an area,
+// a box, a camera shot and chairs over a rest area of Corpo Plaza, gives the sector's own benches a look, says what the
+// modder picks, and moves and reads the camera and the selection.
 const vscode = require("vscode");
 
 const Sector = "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-22_7_0_0.streamingsector";
@@ -23,6 +24,14 @@ const shots = () => ({ title: "Shots", unsaved: true, items: [{ kind: "frustum",
 /** 5,000 small boxes over the street, for how the view holds up. */
 const many = () => ({ title: "5,000 Boxes", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "box", id: `b${i}`, position: at(-1380 + (i % 100), 420 + Math.floor(i / 100), 30), size: at(0.5, 0.5, 0.5) })) });
 
+const Chair = "base\\environment\\decoration\\furniture\\office\\corpo_office_chair\\corpo_office_chair_a.mesh";
+const chair = (id, x, y, more = {}) => ({ kind: "mesh", id, label: id, mesh: Chair, position: at(x, y), ...more });
+/** Three chairs, and one whose file is not there. */
+const scene = () => ({ title: "Scene", items: [chair("Plain chair", -1346, 454), chair("Orange chair", -1346, 452.5, { yaw: 90, colour: "#ff8800" }), chair("Big chair", -1343, 455.5, { yaw: 200, scale: 2 }), chair("Missing chair", -1344, 451, { mesh: "C:\\no\\such\\chair.glb" })] });
+/** The rest area's own things: a bench see-through, the other green, the bin gone, and one that is not what it was. */
+const looks = () => ({ title: "Looks", items: [], nodes: [{ entry: 68, look: "ghost" }, { entry: 67, look: "highlight", colour: "#33ff66" }, { entry: 66, look: "hide" }, { entry: 70, look: "hide", mesh: "base\\another\\thing.mesh" }] });
+const chairs = () => ({ title: "5,000 Chairs", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "mesh", id: `c${i}`, mesh: Chair, position: at(-1400 + (i % 100) * 1.2, 420 + Math.floor(i / 100) * 1.2, 30), yaw: (i * 37) % 360 })) });
+
 let tool;
 let shotCount = 1;
 /** What the tool heard, newest last, for a script to read. */
@@ -45,6 +54,10 @@ function sectorTool(redcode) {
     tool.onDidOpenView((v) => heard.push({ open: v.sector }));
     tool.onDidCloseView((v) => heard.push({ close: v.sector }));
     tool.onDidToggleOverlay((e) => heard.push({ overlay: e.overlay, visible: e.visible }));
+    tool.onDidChangeSelection((e) => {
+      heard.push({ selected: e.count });
+      vscode.window.setStatusBarMessage(`Opens Test: ${e.count} selected`, 8000);
+    });
     tool.onDidPick((e) => {
       heard.push({ pick: e.thing });
       const t = e.thing;
@@ -81,6 +94,30 @@ function sectorTool(redcode) {
         view.setOverlay("many", many());
         await view.show({ overlay: "many" });
       },
+      "Draw a Scene of Chairs": async () => {
+        view.setOverlay("scene", scene());
+        await view.show({ position: at(-1345, 453, Floor + 1), radius: 5 });
+      },
+      "Move the Orange Chair": async () => view.changeOverlay("scene", { set: [chair("Orange chair", -1347.5, 450.5, { yaw: 0, colour: "#ff8800" })] }),
+      "Give the Benches a Look": async () => {
+        view.setOverlay("looks", looks());
+        await view.show({ position: at(-1349, 454, Floor + 1), radius: 5 });
+      },
+      "Select the Chairs and a Bench": async () => say(`${await view.select([{ overlay: "scene", item: "Plain chair" }, { overlay: "scene", item: "Orange chair" }, { entry: 67 }])} of the 3 are selected`),
+      "Say What Is Selected": async () => {
+        const list = await view.selection();
+        heard.push({ selection: list });
+        say(`selected: ${list.map((t) => (t.kind === "item" ? t.item : `entry ${t.entry}`)).join(", ") || "nothing"}`);
+      },
+      "Ghost the Other Sectors Round Here": async () => {
+        const list = await view.showSectors({ min: at(-1352, 446, 7), max: at(-1340, 460, 13) }, { ghost: true });
+        heard.push({ sectors: list });
+        say(`${list.length} other sector(s) here${list.length ? `: ${list.slice(0, 3).map((s) => `${s.sector.split("\\").pop().replace(".streamingsector", "")} (${s.things})`).join(", ")}` : ""}`);
+      },
+      "Draw 5,000 Chairs": async () => {
+        view.setOverlay("chairs", chairs());
+        await view.show({ overlay: "chairs" });
+      },
       "Take the Crate Away": async () => view.changeOverlay("places", { remove: ["crate"] }),
       "Take Everything Away": async () => {
         tool.dispose();
@@ -90,8 +127,14 @@ function sectorTool(redcode) {
     const picked = await vscode.window.showQuickPick(Object.keys(list), { title: "Opens Test in the Sector View", placeHolder: "What the tool should do in the view" });
     if (picked) await list[picked]();
   });
+  const place = guard(async () => {
+    const view = await (await register()).open({ position: at(-1346, 452) });
+    heard.push({ place: view.sector });
+    say(`the place is in ${view.sector.split("\\").pop()}`);
+  });
   return [
     vscode.commands.registerCommand("openstest.sectorTool", draw),
+    vscode.commands.registerCommand("openstest.sectorPlace", place),
     vscode.commands.registerCommand("openstest.sectorToolActions", actions),
     { dispose: () => tool?.dispose() },
   ];

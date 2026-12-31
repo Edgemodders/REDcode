@@ -1,6 +1,7 @@
-// What a tool draws over the world (REDcode issue #35, docs/design/sector-plugins.md, P1): points, boxes, volumes and
-// frustums in the game's own axes and metres, checked here, and turned into the lines and faces the page half draws
-// (src/overlays.ts). No imports: the host half and the page half both use it, and so do the unit checks.
+// What a tool draws over the world (REDcode issue #35, docs/design/sector-plugins.md, P1 and P2): points, boxes,
+// volumes, frustums and meshes in the game's own axes and metres, and looks for the sectors' own things, checked here.
+// All but the meshes are turned into the lines and faces the page half draws (src/overlays.ts); the meshes are drawn
+// as the sectors' are (src/page.ts). No imports: the host half and the page half both use it, and so do the unit checks.
 
 /** A place in the game's world axes, in metres: Z is up. */
 export interface GamePoint {
@@ -66,13 +67,49 @@ export interface OverlayFrustum extends OverlayItemBase {
   length?: number;
 }
 
-export type OverlayItem = OverlayPoint | OverlayBox | OverlayVolume | OverlayFrustum;
+/** A mesh standing in the world: an object of a scene, a prop. */
+export interface OverlayMesh extends OverlayItemBase {
+  kind: "mesh";
+  /** A game path to a .mesh, or a file on disk: a .mesh or a .glb. */
+  mesh: string;
+  /** The first of the mesh's appearances when not given. */
+  appearance?: string;
+  /** Where the mesh's own middle point stands. */
+  position: GamePoint;
+  yaw?: number;
+  /** A full turn as a quaternion, in place of yaw. */
+  rotation?: { i: number; j: number; k: number; r: number };
+  /** 1 when not given; one number, or one along each of its own X, Y and Z. */
+  scale?: number | GamePoint;
+}
+
+export type OverlayItem = OverlayPoint | OverlayBox | OverlayVolume | OverlayFrustum | OverlayMesh;
+
+/** How one of a sector's own things is drawn while an overlay shows. A look only: nothing is written. */
+export interface OverlayNode {
+  /** The sector's game path. */
+  sector: string;
+  /** Its node data entry. */
+  entry: number;
+  /** One copy of an instanced mesh; all of them when not given. */
+  copy?: number;
+  /** "ghost": see-through, and still picked by a click. "hide": not drawn. "highlight": in a colour. */
+  look: "ghost" | "hide" | "highlight";
+  /** For ghost (a pale red when not given) and highlight (the overlay's colour when not given). */
+  colour?: string;
+  /** Only while the entry still draws this mesh: an entry's number can name another thing after a game patch. */
+  mesh?: string;
+  /** Only while the entry is still of this class, for a thing with no mesh. */
+  class?: string;
+}
 
 /** An overlay: a tool's list of items, drawn and hidden as one. */
 export interface Overlay {
   /** Its line in the view's list. */
   title: string;
   items: OverlayItem[];
+  /** The sectors' own things it ghosts, hides or highlights. Where overlays differ, hide wins over ghost, ghost over highlight. */
+  nodes?: OverlayNode[];
   /** The colour of items that name none; one made from the overlay's id when not given. */
   colour?: string;
   /** true when not given. */
@@ -87,10 +124,14 @@ export interface OverlayChange {
   set?: OverlayItem[];
   /** Ids to take out. */
   remove?: string[];
+  /** The whole list anew; [] for none. */
+  nodes?: OverlayNode[];
 }
 
 /** At most this many items in one overlay. */
 export const MaxOverlayItems = 20000;
+/** And this many of the sectors' things. */
+export const MaxOverlayNodes = 20000;
 const MaxOutline = 256;
 /** The world is a few tens of kilometres across; anything past this is a mistake. */
 const MaxCoordinate = 1e6;
@@ -124,6 +165,22 @@ export function checkText(v: unknown, where: string, max: number): string {
   return v;
 }
 
+function checkRotation(v: unknown, where: string): { i: number; j: number; k: number; r: number } {
+  const q = (v ?? {}) as Record<string, unknown>;
+  const n = [q.i, q.j, q.k, q.r];
+  if (!n.every(finite) || Math.hypot(...(n as number[])) < 1e-6) throw new Error(`${where} is a quaternion { i, j, k, r }`);
+  return { i: q.i as number, j: q.j as number, k: q.k as number, r: q.r as number };
+}
+
+/** Whether a mesh is named by a file on disk, not by its game path. */
+export const isMeshFile = (mesh: string): boolean => /^([a-z]:[\\/]|[\\/])/i.test(mesh);
+
+function checkMesh(v: unknown, where: string): string {
+  const mesh = checkText(v, where, 1000).trim();
+  if (isMeshFile(mesh) ? !/\.(mesh|glb)$/i.test(mesh) : !/\.mesh$/i.test(mesh)) throw new Error(`${where} is a game path to a .mesh, or the whole path of a .mesh or .glb file`);
+  return isMeshFile(mesh) ? mesh : mesh.replace(/\//g, "\\");
+}
+
 /** An item, checked and copied; throws with what is wrong. */
 export function checkItem(v: unknown, where = "item"): OverlayItem {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error(`${where} is an object { kind, id, ... }`);
@@ -141,12 +198,8 @@ export function checkItem(v: unknown, where = "item"): OverlayItem {
       const size = checkPoint(o.size, `${where}.size`);
       if (size.x < 0 || size.y < 0 || size.z < 0) throw new Error(`${where}.size is not below 0`);
       const out: OverlayBox = { kind: "box", ...base, position: checkPoint(o.position, `${where}.position`), size };
-      if (o.rotation !== undefined) {
-        const q = (o.rotation ?? {}) as Record<string, unknown>;
-        const n = [q.i, q.j, q.k, q.r];
-        if (!n.every(finite) || Math.hypot(...(n as number[])) < 1e-6) throw new Error(`${where}.rotation is a quaternion { i, j, k, r }`);
-        out.rotation = { i: q.i as number, j: q.j as number, k: q.k as number, r: q.r as number };
-      } else if (o.yaw !== undefined) out.yaw = angle(o.yaw, `${where}.yaw`);
+      if (o.rotation !== undefined) out.rotation = checkRotation(o.rotation, `${where}.rotation`);
+      else if (o.yaw !== undefined) out.yaw = angle(o.yaw, `${where}.yaw`);
       return out;
     }
     case "volume": {
@@ -165,8 +218,20 @@ export function checkItem(v: unknown, where = "item"): OverlayItem {
         ...(o.aspect !== undefined ? { aspect: numberIn(o.aspect, `${where}.aspect`, 0.1, 10) } : {}),
         ...(o.length !== undefined ? { length: numberIn(o.length, `${where}.length`, 0.01, 1000) } : {}),
       };
+    case "mesh": {
+      const out: OverlayMesh = { kind: "mesh", ...base, mesh: checkMesh(o.mesh, `${where}.mesh`), position: checkPoint(o.position, `${where}.position`) };
+      if (o.appearance !== undefined && o.appearance !== null && o.appearance !== "") out.appearance = checkText(o.appearance, `${where}.appearance`, 200);
+      if (o.rotation !== undefined) out.rotation = checkRotation(o.rotation, `${where}.rotation`);
+      else if (o.yaw !== undefined) out.yaw = angle(o.yaw, `${where}.yaw`);
+      if (o.scale !== undefined) {
+        const s = typeof o.scale === "number" ? { x: o.scale, y: o.scale, z: o.scale } : ((o.scale ?? {}) as Record<string, unknown>);
+        for (const k of ["x", "y", "z"]) if (!finite(s[k]) || !s[k] || Math.abs(s[k] as number) > 10000) throw new Error(`${where}.scale is a number other than 0, or { x, y, z }`);
+        out.scale = typeof o.scale === "number" ? o.scale : { x: s.x as number, y: s.y as number, z: s.z as number };
+      }
+      return out;
+    }
     default:
-      throw new Error(`${where}.kind is "point", "box", "volume" or "frustum"`);
+      throw new Error(`${where}.kind is "point", "box", "volume", "frustum" or "mesh"`);
   }
 }
 
@@ -180,6 +245,33 @@ export function checkItems(v: unknown, where = "items"): OverlayItem[] {
     if (seen.has(item.id)) throw new Error(`${where}: two items have the id ${item.id}`);
     seen.add(item.id);
     return item;
+  });
+}
+
+/** The sectors' things an overlay gives a look, checked. sector: the one meant where a thing names none. */
+export function checkNodes(v: unknown, where = "nodes", sector?: string): OverlayNode[] {
+  if (!Array.isArray(v)) throw new Error(`${where} is a list of { entry, look }`);
+  if (v.length > MaxOverlayNodes) throw new Error(`${where}: at most ${MaxOverlayNodes} in one overlay`);
+  return v.map((x, i) => {
+    const at = `${where}[${i}]`;
+    if (!x || typeof x !== "object" || Array.isArray(x)) throw new Error(`${at} is an object { entry, look }`);
+    const o = x as Record<string, unknown>;
+    const path = checkText(o.sector ?? sector, `${at}.sector`, 1000).replace(/\//g, "\\");
+    if (!/\.streamingsector$/i.test(path)) throw new Error(`${at}.sector is a sector's game path`);
+    const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
+    if (!whole(o.entry)) throw new Error(`${at}.entry is a node data entry, 0 or more`);
+    if (o.copy !== undefined && !whole(o.copy)) throw new Error(`${at}.copy is a copy's number, 0 or more`);
+    if (o.look !== "ghost" && o.look !== "hide" && o.look !== "highlight") throw new Error(`${at}.look is "ghost", "hide" or "highlight"`);
+    const colour = checkColour(o.colour, `${at}.colour`);
+    return {
+      sector: path,
+      entry: o.entry,
+      ...(o.copy !== undefined ? { copy: o.copy } : {}),
+      look: o.look,
+      ...(colour ? { colour } : {}),
+      ...(o.mesh ? { mesh: checkText(o.mesh, `${at}.mesh`, 1000).replace(/\//g, "\\") } : {}),
+      ...(o.class ? { class: checkText(o.class, `${at}.class`, 200) } : {}),
+    };
   });
 }
 
@@ -230,7 +322,24 @@ function turned(p: GamePoint, q: { i: number; j: number; k: number; r: number })
   return { x: p.x + 2 * ((q.r / n) * t.x + c.x), y: p.y + 2 * ((q.r / n) * t.y + c.y), z: p.z + 2 * ((q.r / n) * t.z + c.z) };
 }
 
+type Quat = { i: number; j: number; k: number; r: number };
+const quatOf = (o: { yaw?: number; rotation?: Quat }): Quat => o.rotation ?? { i: 0, j: 0, k: Math.sin(((o.yaw ?? 0) * Rad) / 2), r: Math.cos(((o.yaw ?? 0) * Rad) / 2) };
+
+/** Where a mesh stands, as a column-major 4x4 in the view's axes, as the host half's transformToGltf makes them. */
+export function meshMatrix(item: OverlayMesh): number[] {
+  const s = typeof item.scale === "number" ? { x: item.scale, y: item.scale, z: item.scale } : (item.scale ?? { x: 1, y: 1, z: 1 });
+  const q = quatOf(item);
+  // The view's X, Y and Z are the game's X, Z and -Y.
+  const columns = [{ x: s.x, y: 0, z: 0 }, { x: 0, y: 0, z: s.z }, { x: 0, y: -s.y, z: 0 }].map((c) => [...toView(turned(c, q)), 0]);
+  return [...columns.flat(), ...toView(item.position), 1];
+}
+
+/** How far a mesh's stand-in reaches while the mesh itself is not there, in metres. */
+const StandIn = 0.25;
+
+/** An item's lines and faces. A mesh's are a small box, drawn until its mesh is there. */
 export function shapeOf(item: OverlayItem): ItemShape {
+  if (item.kind === "mesh") return shapeOf({ kind: "box", id: item.id, position: { ...item.position, z: item.position.z + StandIn }, size: { x: StandIn * 2, y: StandIn * 2, z: StandIn * 2 }, rotation: quatOf(item) });
   const lines: number[] = [];
   const faces: number[] = [];
   const line = (a: GamePoint, b: GamePoint) => lines.push(...toView(a), ...toView(b));
@@ -255,7 +364,7 @@ export function shapeOf(item: OverlayItem): ItemShape {
     }
     case "box": {
       const h = { x: item.size.x / 2, y: item.size.y / 2, z: item.size.z / 2 };
-      const q = item.rotation ?? { i: 0, j: 0, k: Math.sin(((item.yaw ?? 0) * Rad) / 2), r: Math.cos(((item.yaw ?? 0) * Rad) / 2) };
+      const q = quatOf(item);
       const c = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => add(item.position, turned({ x: n & 1 ? h.x : -h.x, y: n & 2 ? h.y : -h.y, z: n & 4 ? h.z : -h.z }, q)));
       for (const [a, b] of [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) line(c[a], c[b]);
       for (const [a, b, d, e] of [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]) {

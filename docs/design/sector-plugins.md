@@ -4,7 +4,7 @@ title: Other tools in the sector view
 
 # Other tools in the sector view
 
-Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below); P2 to P5 are not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
+Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so is **P2** (2026-12-31); P3 to P5 are not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
 
 ## What the tools asked for
 
@@ -108,6 +108,26 @@ Settled while building:
 - **A pick names the whole mesh, not the part**: the clicked part and its material are P4's, for EDGEmat.
 - **`show` brings the 3D view back** when the tab shows the tree. It does not bring the tab forward: `open` does.
 - **A NodeRef** is looked for in the opened sector only.
+
+## P2 as built (2026-12-31)
+
+A tool's meshes, looks for the sector's own things, the selection, other sectors round a box, and a view opened at a place. In [the API page](../api.html#your-things-in-the-sector-view) with P1.
+
+| Part | Where |
+|---|---|
+| The `mesh` kind, the looks (`Overlay.nodes`), their checks, a mesh's place | `packages/world-view/src/overlayItems.ts` |
+| Drawing them: a tool's meshes go into the same instanced sets as the sector's, so they cost the same | `packages/world-view/src/page.ts` (`meshesWanted`, `overlayNodesMissing`) |
+| A mesh's plain export, and the sector for a place (`plainGlb`, `sectorAt`) | `packages/world-view/src/host.ts` |
+| `selection`, `select`, `showSectors`, `onDidChangeSelection`, `open({ position })` | `extensions/redcode/src/sectorTools.ts` |
+
+Settled while building:
+- **A look goes only where the thing is still what the tool meant**, when the tool gives its mesh or class: an entry's number can name another thing after a game patch (Remove, below). The row says what was not found.
+- **Hide wins over ghost, and ghost over highlight**, where two tools differ. A selected thing keeps the selection's colour.
+- **A place to a sector:** the finest level first, then the sector with the most things within 4 m, then 12, then 40. Corpo Plaza's rest area gives `exterior_-22_7_0_0`, with the world index and without it.
+- **A NodeRef opens no sector.** The world index holds none, so EDGEquest's wish is met by the position it knows beside the NodeRef.
+- **`showSectors` is the Overlaps tab's Area** on the tool's box: its sectors are listed there, and the modder turns them off as any.
+- **Left for P4:** another look on every copy of a mesh by its game path, with the clicked part and its material. **P5:** the MCP tools.
+- **Mended with it:** two sectors that handed over the same mesh at the same moment could lose one's copies until the view was opened again.
 
 ## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
 

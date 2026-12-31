@@ -628,10 +628,12 @@
         openSector: (path) => request("sectorOpen", { path }),
         // Show in Game, and each pick sent along to EDGEbuilder in the game (docs/design/sector-tools.md, L1).
         showInGame: payload.showInGame ? (sector, entry, how) => request("sectorGame", { sector, entry, how }) : undefined,
-        // Other tools' overlays, and what the modder picks, for them (docs/design/sector-plugins.md, P1).
+        // Other tools' overlays, and what the modder picks and selects, for them (docs/design/sector-plugins.md).
         tools: {
           overlays: payload.overlays ?? [],
           picked: (thing) => vscode.postMessage({ type: "sectorPicked", thing }),
+          selected: (count) => vscode.postMessage({ type: "sectorSelected", count }),
+          meshes: (meshes) => vscode.postMessage({ type: "sectorToolMeshes", meshes }),
           shown: (overlay, on) => vscode.postMessage({ type: "sectorOverlayShown", overlay, on }),
           answer: (ask, value, error) => vscode.postMessage({ type: "sectorAnswer", ask, value, error }),
         },

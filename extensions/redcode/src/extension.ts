@@ -59,6 +59,7 @@ import { createApi, projectRef, type AnimationOptions, type ImportResult, type M
 import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
 import { checkRow, checkSection, ModelSessions } from "./modelSection";
 import { SectorTools } from "./sectorTools";
+import { openWorldIndex, sectorAt, type WorldIndex } from "../../../packages/world-view/src/host";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
 import { registerKeys, type KeysApi } from "./keysView";
 import { registerWiki } from "./wiki";
@@ -203,7 +204,24 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   );
   cr2wEditor = cr2w;
   cr2w.partActions = partActions;
-  cr2w.sectorTools = sectorTools = new SectorTools(openSectorInEditor, (line) => log.appendLine(line));
+  cr2w.sectorTools = sectorTools = new SectorTools(openSectorInEditor, (line) => log.appendLine(line), async ({ x, y, z }) => {
+    const b = bridge;
+    if (!b?.running) throw new Error("The REDbridge process is not running");
+    const gameDir = (await b.info()).gameDir;
+    let index: WorldIndex | undefined;
+    try {
+      index = gameDir ? openWorldIndex(gameDir) : undefined;
+    } catch (e) {
+      log.appendLine(`sector view: world index not used: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    try {
+      const found = await sectorAt(b, [x, y, z], { index });
+      log.appendLine(`sector view: a tool asks for ${x}, ${y}, ${z}: ${found ? `${found.sector}, ${found.things} thing(s) there` : "no sector has anything there"}${index ? "" : " (no world index: the nearest sectors were read)"}`);
+      return found?.sector;
+    } finally {
+      index?.close();
+    }
+  });
   const gameFs = new GameFileSystem(() => bridge, path.join(storage.fsPath, "cache"));
   libraryTree = registerLibraryView(
     context,

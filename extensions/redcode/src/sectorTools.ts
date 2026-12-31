@@ -1,11 +1,11 @@
-// Other tools in the sector view (REDcode issue #35, docs/design/sector-plugins.md, P1): a tool registers, gets a
-// handle for each open sector view, and hands it overlays to draw as data; what the modder picks comes back as an
-// event. None of a tool's code runs in the page, and nothing here writes a sector.
+// Other tools in the sector view (REDcode issue #35, docs/design/sector-plugins.md, P1 and P2): a tool registers, gets
+// a handle for each open sector view, and hands it overlays to draw as data, with looks for the sector's own things;
+// what the modder picks and selects comes back as an event. None of a tool's code runs in the page, and nothing here writes a sector.
 //
 // No VS Code imports, so scripts/unit.mjs checks it through dist/sectorTools.js. The events have the shape of
 // vscode.Event, so the API hands them out as they are.
 
-import { checkColour, checkItems, checkPoint, checkText, MaxOverlayItems, type GamePoint, type Overlay, type OverlayChange, type OverlayItem } from "../../../packages/world-view/src/overlayItems";
+import { checkColour, checkItems, checkNodes, checkPoint, checkText, MaxOverlayItems, type GamePoint, type Overlay, type OverlayChange, type OverlayItem, type OverlayNode } from "../../../packages/world-view/src/overlayItems";
 
 export type { GamePoint, OverlayItem };
 
@@ -33,13 +33,20 @@ class Emitter<T> {
   }
 }
 
+/** A look for one of the sector's own things; the view's own sector where none is named. */
+export type SectorNodeLook = Omit<OverlayNode, "sector"> & { sector?: string };
+
 /** An overlay as a tool gives it: its items, and whether the tool holds changes to them that are not saved. */
-export interface SectorOverlay extends Overlay {
+export interface SectorOverlay extends Omit<Overlay, "nodes"> {
+  /** The sector's own things it ghosts, hides or highlights while it shows. */
+  nodes?: SectorNodeLook[];
   /** Shows an "unsaved" mark on its row: the tab's own mark stays the sector's. */
   unsaved?: boolean;
 }
 
-export interface SectorOverlayChange extends OverlayChange {
+export interface SectorOverlayChange extends Omit<OverlayChange, "nodes"> {
+  /** The whole list anew; [] for none. */
+  nodes?: SectorNodeLook[];
   unsaved?: boolean;
 }
 
@@ -70,6 +77,27 @@ export interface SectorPickEvent {
   view: SectorToolView;
   /** The thing now picked, or null when nothing is. */
   thing: SectorThing | null;
+}
+
+export interface SectorSelectionEvent {
+  view: SectorToolView;
+  /** How many things are selected now; selection() names them. */
+  count: number;
+}
+
+/** A thing to select: one of the tool's own items, or a sector's thing as a pick names it (the view's own sector where none is named). */
+export type SectorSelect = { overlay: string; item: string } | { entry: number; copy?: number; sector?: string };
+
+/** A box in the game's world axes, Z up. */
+export interface GameBox {
+  min: GamePoint;
+  max: GamePoint;
+}
+
+/** A sector drawn beside the opened one, and how many of its things are in the box asked for. */
+export interface SectorLayer {
+  sector: string;
+  things: number;
 }
 
 export interface SectorOverlayEvent {
@@ -116,6 +144,16 @@ export interface SectorToolView {
   camera(): Promise<SectorCamera>;
   /** Moves the camera; false when the target is not there. */
   show(target: SectorTarget): Promise<boolean>;
+  /** What the modder has selected: things of the sectors', and any tool's items. */
+  selection(): Promise<SectorThing[]>;
+  /** Selects these, or adds them to what is selected; answers how many of them are there. An instanced mesh with no copy named is all its copies. */
+  select(things: SectorSelect[], options?: { add?: boolean }): Promise<number>;
+  /**
+   * Draws the other sectors' things that are in a box, as the Overlaps tab does with Area: for a scene that crosses a
+   * sector's border. ghost draws them see-through. Answers the sectors; the tab lists them, and the modder can turn
+   * them off. Without the world index this reads each sector near by, which can take a minute the first time.
+   */
+  showSectors(box: GameBox, options?: { ghost?: boolean }): Promise<SectorLayer[]>;
 }
 
 /** A registered tool. */
@@ -126,10 +164,15 @@ export interface SectorTool {
   readonly onDidCloseView: ToolEvent<SectorToolView>;
   /** The modder picked something, a thing of the sector's or any tool's item, or nothing. Not fired for the tool's own show. */
   readonly onDidPick: ToolEvent<SectorPickEvent>;
+  /** What is selected changed; told a moment after it settles. Not fired for the tool's own select. */
+  readonly onDidChangeSelection: ToolEvent<SectorSelectionEvent>;
   /** The modder showed or hid one of the tool's overlays. */
   readonly onDidToggleOverlay: ToolEvent<SectorOverlayEvent>;
-  /** Opens a sector in the view (path as openSector takes it), or brings its tab forward, and answers its handle. */
-  open(path: string, options?: { select?: number | number[] }): Promise<SectorToolView>;
+  /**
+   * Opens a sector in the view (path as openSector takes it), or brings its tab forward, and answers its handle. With
+   * a position, the sector with the most things round that place, and the camera goes there.
+   */
+  open(target: string | { position: GamePoint }, options?: { select?: number | number[] }): Promise<SectorToolView>;
   /** Takes the tool's overlays out of every view and ends its events. */
   dispose(): void;
 }
@@ -144,13 +187,28 @@ export interface SectorViewApi {
 export const MaxOverlays = 64;
 const AnswerMs = 10000;
 const OpenMs = 60000;
+/** Finding the sectors in a box, each read when there is no world index. */
+const SectorsMs = 600000;
 
 /** What the page is told, and draws. id is the overlay's in the page: "<tool>/<overlay>". */
 export type SectorToolMessage =
-  | { type: "sectorOverlay"; id: string; tool: string; name: string; overlay: SectorOverlay }
-  | { type: "sectorOverlayChange"; id: string; change: SectorOverlayChange }
+  | { type: "sectorOverlay"; id: string; tool: string; name: string; overlay: Overlay & { unsaved?: boolean } }
+  | { type: "sectorOverlayChange"; id: string; change: OverlayChange & { unsaved?: boolean } }
   | { type: "sectorOverlayGone"; id: string }
-  | { type: "sectorAsk"; ask: number; camera?: true; show?: PageTarget };
+  | ({ type: "sectorAsk"; ask: number } & PageAsk);
+
+/** One question for the page. */
+export interface PageAsk {
+  camera?: true;
+  show?: PageTarget;
+  selection?: true;
+  select?: { things: PageSelect[]; add: boolean };
+  /** The other sectors in a box, in the game's axes. */
+  sectors?: { box: { min: number[]; max: number[] }; ghost: boolean };
+}
+
+/** A thing to select as the page takes it: overlay is the page's id. */
+export type PageSelect = { overlay: string; item: string } | { sector: string; entry: number; copy?: number };
 
 /** show's target as the page takes it. */
 export type PageTarget =
@@ -171,7 +229,7 @@ export interface SectorPageHost {
 interface Kept {
   tool: string;
   id: string;
-  overlay: Omit<SectorOverlay, "items">;
+  overlay: Omit<Overlay, "items"> & { unsaved?: boolean };
   items: Map<string, OverlayItem>;
 }
 
@@ -183,22 +241,25 @@ interface Registered {
   closed: Emitter<SectorToolView>;
   picked: Emitter<SectorPickEvent>;
   toggled: Emitter<SectorOverlayEvent>;
+  selected: Emitter<SectorSelectionEvent>;
 }
 
 /** The editor's side of one open view. */
 export interface SectorPage {
   /** The overlays to draw, for a page built anew (the first time, after a save, after a revert). */
   overlays(): Extract<SectorToolMessage, { type: "sectorOverlay" }>[];
-  /** A message of the page's: sectorPicked, sectorOverlayShown or sectorAnswer. */
-  receive(m: { type: string; thing?: unknown; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string }): void;
+  /** A message of the page's: sectorPicked, sectorSelected, sectorOverlayShown or sectorAnswer. */
+  receive(m: { type: string; thing?: unknown; count?: number; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string }): void;
   close(): void;
 }
 
 const pageId = (tool: string, overlay: string) => `${tool}/${overlay}`;
 
-/** The head of an overlay, checked: everything but its items. */
-function checkHead(o: Record<string, unknown>, where: string): Omit<SectorOverlayChange, "set" | "remove"> {
-  const out: Omit<SectorOverlayChange, "set" | "remove"> = {};
+type Head = Omit<OverlayChange, "set" | "remove"> & { unsaved?: boolean };
+
+/** The head of an overlay, checked: everything but its items. sector: the view's own, for nodes that name none. */
+function checkHead(o: Record<string, unknown>, where: string, sector: string): Head {
+  const out: Head = {};
   if (o.title !== undefined) out.title = checkText(o.title, `${where}.title`, 100);
   const colour = checkColour(o.colour, `${where}.colour`);
   if (colour) out.colour = colour;
@@ -207,6 +268,7 @@ function checkHead(o: Record<string, unknown>, where: string): Omit<SectorOverla
     if (typeof o[k] !== "boolean") throw new Error(`${where}.${k} is true or false`);
     out[k] = o[k];
   }
+  if (o.nodes !== undefined) out.nodes = checkNodes(o.nodes, `${where}.nodes`, sector);
   return out;
 }
 
@@ -244,13 +306,15 @@ export class SectorTools {
   constructor(
     private readonly openSector: (path: string, options?: { select?: number | number[] }) => Promise<string>,
     private readonly log: (line: string) => void = () => undefined,
+    /** The sector with the most things round a place. */
+    private readonly sectorAt: (position: GamePoint) => Promise<string | undefined> = async () => undefined,
   ) {}
 
   register(owner: string | undefined, tool: { name: string }): SectorTool {
     const name = checkText(tool?.name, "register: name", 60).trim();
     const key = (owner ?? name).replace(/\//g, "-").toLowerCase();
     if (this.tools.has(key)) throw new Error(`register: ${key} is registered in the sector view already; dispose that registration first`);
-    const r: Registered = { key, name, handles: new Map(), opened: new Emitter(this.log), closed: new Emitter(this.log), picked: new Emitter(this.log), toggled: new Emitter(this.log) };
+    const r: Registered = { key, name, handles: new Map(), opened: new Emitter(this.log), closed: new Emitter(this.log), picked: new Emitter(this.log), toggled: new Emitter(this.log), selected: new Emitter(this.log) };
     this.tools.set(key, r);
     for (const page of this.pages.keys()) r.handles.set(page, this.handle(r, page));
     const live = () => {
@@ -263,14 +327,22 @@ export class SectorTools {
       onDidOpenView: r.opened.event,
       onDidCloseView: r.closed.event,
       onDidPick: r.picked.event,
+      onDidChangeSelection: r.selected.event,
       onDidToggleOverlay: r.toggled.event,
-      open: async (path, options) => {
+      open: async (target, options) => {
         live();
+        const position = typeof target === "string" ? undefined : checkPoint((target as { position?: unknown } | null)?.position, "open: position");
+        const path = position ? await this.sectorAt(position) : (target as string);
+        if (!path) throw new Error(`open: no sector has anything at ${position!.x}, ${position!.y}, ${position!.z}`);
         const uri = await this.openSector(path, options);
+        const there = async (v: SectorToolView) => {
+          if (position && options?.select === undefined) await v.show({ position });
+          return v;
+        };
         const found = () => [...r.handles.values()].find((v) => v.uri.toLowerCase() === uri.toLowerCase());
         const now = found();
-        if (now) return now;
-        return new Promise((resolve, reject) => {
+        if (now) return there(now);
+        return new Promise<SectorToolView>((resolve, reject) => {
           const timer = setTimeout(() => {
             wait.dispose();
             reject(new Error(`${path} opened, but its 3D view did not come up within ${OpenMs / 1000} s`));
@@ -281,7 +353,7 @@ export class SectorTools {
             wait.dispose();
             resolve(v);
           });
-        });
+        }).then(there);
       },
       dispose: () => {
         if (this.tools.get(key) !== r) return;
@@ -297,7 +369,7 @@ export class SectorTools {
     const kept = new Map<string, Kept>();
     const asks = new Map<number, (v: { value?: unknown; error?: string }) => void>();
     const page: SectorPage = {
-      overlays: () => [...kept].map(([id, k]) => ({ type: "sectorOverlay", id, tool: k.tool, name: this.tools.get(k.tool)?.name ?? k.tool, overlay: { ...k.overlay, items: [...k.items.values()] } as SectorOverlay })),
+      overlays: () => [...kept].map(([id, k]) => ({ type: "sectorOverlay", id, tool: k.tool, name: this.tools.get(k.tool)?.name ?? k.tool, overlay: { ...k.overlay, items: [...k.items.values()] } })),
       receive: (m) => {
         if (m.type === "sectorAnswer") {
           const done = asks.get(m.ask ?? -1);
@@ -310,6 +382,11 @@ export class SectorTools {
           const r = this.tools.get(k.tool);
           const view = r?.handles.get(page);
           if (r && view) r.toggled.fire({ view, overlay: k.id, visible: !!m.on });
+        } else if (m.type === "sectorSelected") {
+          for (const r of [...this.tools.values()]) {
+            const view = r.handles.get(page);
+            if (view) r.selected.fire({ view, count: Number(m.count) || 0 });
+          }
         } else if (m.type === "sectorPicked") {
           const thing = pickedThing(m.thing);
           if (thing === undefined) return;
@@ -351,14 +428,14 @@ export class SectorTools {
       if (!k) throw new Error(`${what}: there is no overlay ${id} here`);
       return k;
     };
-    const ask = (m: { camera?: true; show?: PageTarget }): Promise<unknown> =>
+    const ask = (m: PageAsk): Promise<unknown> =>
       new Promise((resolve, reject) => {
         const p = state();
         const n = ++this.asked;
         const timer = setTimeout(() => {
           p.asks.delete(n);
           reject(new Error("The sector view did not answer"));
-        }, m.show && "entry" in m.show ? OpenMs : AnswerMs);
+        }, m.sectors ? SectorsMs : m.show && "entry" in m.show ? OpenMs : AnswerMs);
         p.asks.set(n, (a) => {
           clearTimeout(timer);
           if (a.error) reject(new Error(a.error));
@@ -377,7 +454,7 @@ export class SectorTools {
         const { kept } = state();
         checkText(id, "setOverlay: id", 200);
         if (!overlay || typeof overlay !== "object") throw new Error("setOverlay: the overlay is an object { title, items }");
-        const head = checkHead({ ...overlay }, "setOverlay");
+        const head = checkHead({ ...overlay }, "setOverlay", host.sector);
         if (!head.title) throw new Error("setOverlay: the overlay needs a title");
         const items = checkItems(overlay.items, "setOverlay: items");
         const full = pageId(r.key, id);
@@ -389,7 +466,7 @@ export class SectorTools {
       },
       changeOverlay: (id, change) => {
         const k = own(state().kept, id, "changeOverlay");
-        const head = checkHead({ ...change }, "changeOverlay");
+        const head = checkHead({ ...change }, "changeOverlay", host.sector);
         const set = change.set === undefined ? undefined : checkItems(change.set, "changeOverlay: set");
         if (change.remove !== undefined && (!Array.isArray(change.remove) || change.remove.some((x) => typeof x !== "string"))) throw new Error("changeOverlay: remove is a list of item ids");
         const remove = change.remove;
@@ -434,6 +511,28 @@ export class SectorTools {
           to = { position: checkPoint(t.position, "show: position"), ...(t.radius !== undefined ? { radius: t.radius as number } : {}) };
         } else throw new Error("show takes { position }, { overlay, item }, { nodeRef } or { camera }");
         return (await ask({ show: to })) === true;
+      },
+      selection: async () => {
+        const list = await ask({ selection: true });
+        return (Array.isArray(list) ? list : []).map(pickedThing).filter((x): x is SectorThing => !!x);
+      },
+      select: async (things, options) => {
+        if (!Array.isArray(things)) throw new Error("select takes a list of { overlay, item } or { entry }");
+        if (things.length > MaxOverlayItems) throw new Error(`select: at most ${MaxOverlayItems} things`);
+        const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+        const list = things.map((x, i): PageSelect => {
+          const t = (x ?? {}) as unknown as Record<string, unknown>;
+          if (typeof t.overlay === "string" && typeof t.item === "string") return { overlay: pageId(r.key, t.overlay), item: t.item };
+          if (!whole(t.entry) || (t.copy !== undefined && !whole(t.copy))) throw new Error(`select[${i}] is { overlay, item } or { entry, copy, sector }`);
+          return { sector: t.sector === undefined ? host.sector : checkText(t.sector, `select[${i}].sector`, 1000).replace(/\//g, "\\"), entry: t.entry as number, ...(t.copy !== undefined ? { copy: t.copy as number } : {}) };
+        });
+        return Number(await ask({ select: { things: list, add: options?.add === true } })) || 0;
+      },
+      showSectors: async (box, options) => {
+        const b = (box ?? {}) as unknown as Record<string, unknown>;
+        const [a, z] = [checkPoint(b.min, "showSectors: min"), checkPoint(b.max, "showSectors: max")];
+        const list = await ask({ sectors: { box: { min: [Math.min(a.x, z.x), Math.min(a.y, z.y), Math.min(a.z, z.z)], max: [Math.max(a.x, z.x), Math.max(a.y, z.y), Math.max(a.z, z.z)] }, ghost: options?.ghost === true } });
+        return Array.isArray(list) ? (list as SectorLayer[]) : [];
       },
     };
   }

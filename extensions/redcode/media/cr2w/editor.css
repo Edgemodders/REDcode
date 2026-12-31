@@ -240,6 +240,7 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .toolrow input[type="checkbox"] { margin: 0; flex: none; }
 .sectorside .toolswatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
 .sectorside .toolunsaved { flex: none; font-size: 9px; }
+.sectorside .toolwarn { flex: none; font-size: 11px; color: var(--vscode-editorWarning-foreground, #ffcc33); }
 .sectorside .ovcontrols, .sectorside .ovarea { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 6px; font-size: 12px; border-bottom: 1px solid var(--line); }
 .sectorside .ovarea[hidden] { display: none; }
 .sectorside .ovcheck { display: inline-flex; gap: 3px; align-items: center; white-space: nowrap; }
