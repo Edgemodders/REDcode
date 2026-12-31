@@ -9,7 +9,7 @@ import { fontKey, type AdFile } from "../src/adTypes";
 import { FontLine, InkHandles, inkDrawables, type InkDrawable, type InkEffectOn, type Matrix } from "../src/inkLayout";
 import { childrenOf, inkDown, InkPlay, wipeTurned } from "../src/inkPlay";
 import { partKey, type InkPart, type Rgba } from "../src/inkTypes";
-import { Fullscreen, InkPainter, linear, type InkView, type Target } from "./inkDraw";
+import { Fullscreen, InkPainter, linear, type InkView, type Target, type Tex } from "./inkDraw";
 
 type Json = Record<string, unknown>;
 
@@ -137,6 +137,24 @@ export class AdPainter extends InkPainter {
   /** Pictures for groups, used again from frame to frame. */
   private readonly spare: Target[] = [];
   private moment = 0;
+  /** The video layers' pictures of this moment, by the name their widget has for its file. */
+  private readonly films = new Map<string, Tex>();
+
+  /** Takes a video's picture as it is now, or a drawn one that stands for it. */
+  film(name: string, from: HTMLVideoElement | HTMLCanvasElement | ImageBitmap): void {
+    const gl = this.gl, [w, h] = from instanceof HTMLVideoElement ? [from.videoWidth, from.videoHeight] : [from.width, from.height], was = this.films.get(name);
+    if (!w || !h) return;
+    const put = () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    if (!was || was.w !== w || was.h !== h) {
+      if (was) gl.deleteTexture(was.tex);
+      this.films.set(name, this.texture(w, h, put));
+      return;
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, was.tex);
+    put();
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
 
   private set(program: WebGLProgram, name: string, ...v: number[]): void {
     const gl = this.gl, key = `${program === this.change ? "c" : program === this.flat ? "f" : "g"}.${name}`;
@@ -219,6 +237,11 @@ export class AdPainter extends InkPainter {
       case "image": {
         const key = partKey(d.atlas ?? "", d.part ?? ""), tex = this.parts.get(key);
         if (tex) this.picture(d.m, d, tex, d.nineSlice ? (scene.file.parts[key] as InkPart).slice : undefined, d.tint, alpha);
+        break;
+      }
+      case "video": {
+        const film = this.films.get(d.video ?? "");
+        if (film) this.picture(d.m, d, film, undefined, d.tint, alpha);
         break;
       }
       case "text": {

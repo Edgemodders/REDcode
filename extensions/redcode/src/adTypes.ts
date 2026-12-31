@@ -73,8 +73,8 @@ export interface MyAd {
 }
 
 export type ToAdPage =
-  /** The project's ads; no name when no project is open. `unread`: why one cannot be shown. */
-  | { type: "mine"; project?: string; ads: MyAd[]; unread: string[] }
+  /** The project's ads; no name when no project is open. `unread`: why one cannot be shown. `rad`: RAD Video Tools are on this PC. */
+  | { type: "mine"; project?: string; ads: MyAd[]; unread: string[]; rad: boolean }
   /** A new one was made: show it. */
   | { type: "made"; id: string }
   | { type: "state"; id: string; applied: boolean; made: boolean }
@@ -82,6 +82,10 @@ export type ToAdPage =
   | { type: "ownPicture"; file: string; url: string; w: number; h: number }
   | { type: "noPicture"; file: string; text: string }
   | { type: "chosen"; file: string; name: string; w: number; h: number }
+  /** A video that was chosen, with its own size and its seconds. */
+  | { type: "chosenVideo"; file: string; name: string; w: number; h: number; long: number }
+  /** One of the project's videos, to be played by the page; none when it is not there any more. */
+  | { type: "ownVideo"; file: string; url?: string }
   | { type: "fonts"; family: string; fonts: { key: string; url: string }[] }
   | { type: "instead"; id: string; list: AdWhere["instead"] }
   /** The copy that was asked for is made, or was not wanted. */
@@ -101,6 +105,12 @@ export type FromAdPage =
   | { type: "copy"; of: string; ad: Ad; cuts: AdCut[]; left: string[] }
   | { type: "choosePicture" }
   | { type: "wantPicture"; file: string }
+  | { type: "chooseVideo" }
+  | { type: "wantVideo"; file: string }
+  /** A picture or a video let go over the page. */
+  | { type: "dropped"; name: string; bytes: ArrayBuffer }
+  /** Opens the page RAD Video Tools come from. */
+  | { type: "getRad" }
   | { type: "wantFonts"; family: string }
   | { type: "pickInstead"; id: string }
   | { type: "apply"; id: string }

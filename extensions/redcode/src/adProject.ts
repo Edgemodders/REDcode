@@ -8,8 +8,9 @@ import { cleanAd, cleanWhere, everywhere, isAdId, newAd, showsNowhere, type AdWh
 import { picturesOf, seenIn, sheetFiles, writeSheet, type AdTools } from "./adPictures";
 import { AdShapes, adShape, adTweak, type Ad, type AdShapeId } from "./ads";
 import { animLibrary, widgetLibrary } from "./inkWrite";
-import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
+import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { ownFolder } from "./startupProject";
+import { copyBink, planVideos, videosOf, type VideoPlan } from "./videos";
 
 export interface AdSetup {
   version: 1;
@@ -19,6 +20,8 @@ export interface AdSetup {
   made: MadeFile[];
   /** The ad Apply wrote last, as `adKey` has it. */
   applied?: string;
+  /** What the game's copy of each video was made from, by its game path: one that is still right is not made again. */
+  videos?: Record<string, string>;
 }
 
 const Ending = ".redcode-ad.json";
@@ -38,7 +41,11 @@ export function readAd(projectDir: string, id: string): AdSetup {
     throw new Error(e instanceof SyntaxError ? `source/ads/${id}${Ending} cannot be read: ${e.message}` : `source/ads/${id}${Ending} is not there any more.`);
   }
   if (j?.version !== 1) throw new Error(`source/ads/${id}${Ending} is from another version of REDcode. Update REDcode to open it.`);
-  return { version: 1, ad: cleanAd(j.ad), where: cleanWhere(j.where), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  return { version: 1, ad: cleanAd(j.ad), where: cleanWhere(j.where), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...videosMade(j.videos) };
+}
+function videosMade(v: unknown): Pick<AdSetup, "videos"> {
+  const of = Object.entries(v && typeof v === "object" ? v : {}).filter((e): e is [string, string] => typeof e[1] === "string");
+  return of.length ? { videos: Object.fromEntries(of) } : {};
 }
 export const writeAd = (projectDir: string, id: string, setup: AdSetup): void => writeJson(adFile(projectDir, id), setup);
 
@@ -83,6 +90,7 @@ export function adFiles(modName: string, id: string) {
     library: `${at}.inkwidget`,
     animations: `${at}.inkanim`,
     ...sheetFiles(at),
+    video: (file: string) => `${at}\\${file.replace(/\.\w+$/, "")}.bk2`,
     tweak: { path: `r6\\tweaks\\${mod}\\ad_${id}.yaml`, in: "resources" } satisfies MadePlace,
   };
 }
@@ -91,15 +99,25 @@ export function adFiles(modName: string, id: string) {
 export const shapesToWrite = (s: Pick<AdSetup, "ad" | "where">): AdShapeId[] => AdShapes.map((x) => x.id).filter((x) => s.ad.shapes.includes(x) || s.where.instead.some((r) => r.shapes.includes(x)));
 
 export function foreignAd(projectDir: string, modName: string, id: string, setup: AdSetup): string[] {
-  const f = adFiles(modName, id), pictures = picturesOf(setup.ad, shapesToWrite(setup)).length > 0;
-  return foreignFiles(projectDir, [f.library, f.animations, f.tweak, ...(pictures ? [f.atlas, ...f.sheets] : [])], setup.made);
+  const f = adFiles(modName, id), shapes = shapesToWrite(setup), pictures = picturesOf(setup.ad, shapes).length > 0;
+  return foreignFiles(projectDir, [f.library, f.animations, f.tweak, ...videosOf(setup.ad, shapes).map((v) => f.video(v.file)), ...(pictures ? [f.atlas, ...f.sheets] : [])], setup.made);
 }
 
-/** Writes the ad's files for the game. The caller has asked about `foreignAd` first. */
-export async function applyAd(t: AdTools, projectDir: string, modName: string, id: string, setup: AdSetup): Promise<AdSetup> {
+/** The ad's videos, and for each whether the project has the game's copy as it has to be. */
+export async function adVideos(projectDir: string, modName: string, id: string, setup: AdSetup): Promise<(VideoPlan & { path: string; made?: MadeFile })[]> {
+  const f = adFiles(modName, id);
+  return (await planVideos(projectDir, videosOf(setup.ad, shapesToWrite(setup)))).map((v) => {
+    const at = f.video(v.file), made = setup.made.find((m) => m.path === at);
+    const same = made && setup.videos?.[at] === v.key && fs.existsSync(archiveFile(projectDir, at)) && !foreignFiles(projectDir, [], [made]).length;
+    return { ...v, path: at, ...(same ? { made } : {}) };
+  });
+}
+
+/** Writes the ad's files for the game. The caller has asked about `foreignAd` first; `bink`: the Bink videos made from its MP4s, by the MP4's name. */
+export async function applyAd(t: AdTools, projectDir: string, modName: string, id: string, setup: AdSetup, bink: ReadonlyMap<string, string> = new Map()): Promise<AdSetup> {
   const { ad, where } = setup, shapes = shapesToWrite(setup), f = adFiles(modName, id), layers = seenIn(ad, shapes);
   if (showsNowhere(where)) throw new Error(`"${ad.name}" shows nowhere. Pick a district under In the City, or one of the game's ads under Instead of.`);
-  if (!layers.length) throw new Error(`"${ad.name}" has nothing in it. Add a picture, a text or a box.`);
+  if (!layers.length) throw new Error(`"${ad.name}" has nothing in it. Add a picture, a video, a text or a box.`);
   const pictures = picturesOf(ad, shapes), made: MadeFile[] = [];
   let part = (_file: string) => "";
   if (pictures.length) {
@@ -107,13 +125,19 @@ export async function applyAd(t: AdTools, projectDir: string, modName: string, i
     made.push(...sheet.made);
     part = sheet.part;
   }
-  const drawn = shapes.map((s) => adShape(ad, f.name, s, { atlas: f.atlas, part }));
+  const videos = await adVideos(projectDir, modName, id, setup);
+  for (const v of videos) {
+    const from = v.bink ? v.from : bink.get(v.file);
+    if (!v.made && !from) throw new Error(`There is no Bink video of ${v.file} yet.`);
+    made.push(v.made ?? (await makeFile(projectDir, v.path, (file) => copyBink(from!, file))));
+  }
+  const drawn = shapes.map((s) => adShape(ad, f.name, s, { atlas: f.atlas, part, video: (l) => (l.kind === "video" ? f.video(l.file) : "") }));
   made.push(await makeFile(projectDir, f.animations, (file) => t.bridge.fromJson(file, { json: animLibrary(drawn.map((d) => d.sequence)) })));
-  made.push(await makeFile(projectDir, f.library, (file) => t.bridge.fromJson(file, { json: widgetLibrary({ items: drawn.map((d) => d.item), animations: f.animations, atlases: pictures.length ? [f.atlas] : [] }) })));
+  made.push(await makeFile(projectDir, f.library, (file) => t.bridge.fromJson(file, { json: widgetLibrary({ items: drawn.map((d) => d.item), animations: f.animations, atlases: [...(pictures.length ? [f.atlas] : []), ...videos.map((v) => v.path)] }) })));
   const tweak = adTweak({ id: f.name, library: f.library, shapes, groups: where.groups, instead: where.instead });
   made.push(await makeFile(projectDir, f.tweak, (file) => fs.promises.writeFile(file, `# Made by REDcode's Ad Editor. Apply writes it again.\n${tweak}`)));
   removeMade(projectDir, leftOver(setup.made, made));
-  return { version: 1, ad, where, made, applied: adKey(setup) };
+  return { version: 1, ad, where, made, applied: adKey(setup), ...(videos.length ? { videos: Object.fromEntries(videos.map((v) => [v.path, v.key])) } : {}) };
 }
 
 /** Takes Apply's files out again. The ad and its pictures stay. */

@@ -64,6 +64,8 @@ export type AdClip = AdMove & { id: string; start: number; end: number; ease: Ad
 
 export type AdLook =
   | { kind: "picture"; file: string }
+  /** `long`: its seconds. It plays from the start of its bar, over and over when the bar is longer. */
+  | { kind: "video"; file: string; long: number }
   | { kind: "text"; text: string; font: string; style: string; size: number; align: "Left" | "Center" | "Right"; tracking?: number }
   | { kind: "box" }
   /** `angle`: where it runs to, 0 down, 90 to the right. */
@@ -139,8 +141,8 @@ export function placeIn(ad: Ad, layer: AdLayer, shape: AdShapeId): AdPlace {
   const p = layer.place, [w1, h1] = shapeSize(ad.shape), [w2, h2] = shapeSize(shape);
   if (covers(p, [w1, h1])) {
     const mx = w2 / w1, my = h2 / h1;
-    // A box or a gradient is stretched to the screen; a picture keeps its form and loses its edges.
-    if (layer.kind !== "picture") return { ...p, x: p.x * mx, y: p.y * my, w: p.w * mx, h: p.h * my };
+    // A box or a gradient is stretched to the screen; a picture or a video keeps its form and loses its edges.
+    if (layer.kind !== "picture" && layer.kind !== "video") return { ...p, x: p.x * mx, y: p.y * my, w: p.w * mx, h: p.h * my };
     const s = Math.max(w2 / p.w, h2 / p.h);
     return { ...p, x: w2 / 2, y: h2 / 2, w: p.w * s, h: p.h * s };
   }
@@ -389,7 +391,11 @@ export interface AdPictures {
   atlas: string;
   /** The part of the sheet that holds a picture. */
   part(file: string): string;
+  /** A video layer's file in the game. */
+  video?(layer: AdLayer): string;
 }
+/** Whether a video starts again before its bar ends. One that ends a moment early stands on its last picture. */
+export const repeats = (l: { long: number; start: number; end: number }): boolean => l.end - l.start > l.long + 0.1;
 
 /** The names of an ad's things in the game's files. */
 export const adItem = (id: string, shape: AdShapeId) => `${id}_${shape}`;
@@ -426,11 +432,14 @@ export function adShape(whole: Ad, id: string, shape: AdShapeId, pictures: AdPic
     effect("glitch", "Glitch", "intensity", { type: "Glitch", name: effectName("Glitch"), intensity: first.glitch, size: [p.w, p.h] });
     effect("light", "LightSweep", "positionX", { type: "LightSweep", name: effectName("LightSweep"), angle: first.light?.angle ?? 0, width: 0.3, intensity: 1, position: [first.light?.amount ?? 0, 0.5] });
     effect("blur", "BoxBlur", "intensity", { type: "BoxBlur", name: effectName("BoxBlur"), intensity: first.blur, dimension: "Horizontal" });
+    if (l.kind === "video") list.push({ what: "Video", silent: true, start: l.start, duration: repeats(l) ? l.end - l.start : Math.min(l.long, l.end - l.start), ...Eases.linear });
     if (list.length) targets.push({ path: [index], steps: list });
     const base = { name: l.name || l.id, x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h, rotation: p.turn, opacity: first.opacity, tint: first.color, effects };
     switch (l.kind) {
       case "picture":
         return { ...base, kind: "image", atlas: pictures.atlas, part: pictures.part(l.file) };
+      case "video":
+        return { ...base, kind: "video", video: pictures.video?.(l) ?? "", loop: repeats(l) };
       case "text":
         // The letters grow with the layer's place, which follows the shape.
         return { ...base, kind: "text", text: l.text, font: l.font, style: l.style, size: (l.size * p.h) / l.place.h, align: l.align, ...(l.tracking ? { tracking: l.tracking } : {}) };

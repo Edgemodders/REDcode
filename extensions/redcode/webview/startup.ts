@@ -60,7 +60,7 @@ class Page {
   private readonly total = el("p", "dim starttotal");
   private readonly stage = el("div", "startstage");
   private readonly screen = el("div", "startscreen");
-  private readonly things = new OwnThings((m) => vscode.postMessage(m), () => this.fresh());
+  private readonly things = new OwnThings((m) => m.type !== "wantVideo" && vscode.postMessage(m), () => this.fresh());
   private readonly picture = new OwnCanvas(this.things);
   private readonly view = el("div", "meshbody startview");
   private readonly editor: AdEditor;

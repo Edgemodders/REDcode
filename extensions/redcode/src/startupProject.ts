@@ -7,11 +7,10 @@ import * as path from "node:path";
 import { cleanAd } from "./adClean";
 import { picturesOf, sheetFiles, writeSheet, type AdTools } from "./adPictures";
 import { shapeSize, type Ad, type AdPictures } from "./ads";
-import { binkInfo, forGame } from "./bink";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
-import { mp4Info } from "./mp4";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
 import type { StartupRow } from "./startupTypes";
+import { copyBink, videoInfo } from "./videos";
 
 const Splash = "base\\gameplay\\gui\\fullscreen\\splash_screen_loading\\";
 export const StartWidget = `${Splash}splash_screen_loading.inkwidget`;
@@ -68,6 +67,8 @@ const isCard = (card: unknown): card is Ad => !!card && typeof card === "object"
 /** A card is an ad of the screen's shape that plays once. */
 function cleanCard(card: Ad): Ad {
   const c = cleanAd({ ...card, shape: Card, shapes: [Card], times: undefined, loop: 0 });
+  // A video has a row of its own there.
+  c.layers = c.layers.filter((l) => l.kind !== "video");
   for (const l of c.layers) {
     delete l.not;
     delete l.places;
@@ -100,7 +101,6 @@ export function newId(rows: readonly StartupRow[], from: string, used: (id: stri
 }
 
 type Video = Extract<StartupRow, { kind: "video" }>;
-const Longest = 600;
 
 /** The MP4s that play and have no Bink video yet, or an older one. */
 export function toConvert(projectDir: string, rows: readonly StartupRow[]): Video[] {
@@ -122,26 +122,11 @@ export function toConvert(projectDir: string, rows: readonly StartupRow[]): Vide
 /** Copies a video into the project and gives its row: a Bink video, or an MP4. The file of a row that was removed is never written over, since Undo may bring the row back. */
 export async function addVideo(projectDir: string, rows: readonly StartupRow[], source: string): Promise<Video> {
   const name = path.basename(source, path.extname(source)), id = newId(rows, name, (x) => [videoFile(projectDir, x), mp4File(projectDir, x)].some((f) => fs.existsSync(f)));
-  const head = Buffer.alloc(44), from = await fs.promises.open(source, "r");
-  try {
-    await from.read(head, 0, 44, 0);
-  } finally {
-    await from.close();
-  }
-  const info = binkInfo(head), mp4 = info ? undefined : await mp4Info(source), length = (info ?? mp4)?.length;
-  if (!length) throw new Error(`${path.basename(source)} is neither a Bink video (.bk2) nor an MP4 that REDcode can read.`);
-  if (length > Longest) throw new Error(`${path.basename(source)} is longer than ten minutes.`);
-  const to = (info ? videoFile : mp4File)(projectDir, id), row = { kind: "video" as const, id, name, length: Math.round(length * 1000) / 1000 };
+  const { bink, length } = await videoInfo(source), to = (bink ? videoFile : mp4File)(projectDir, id), row = { kind: "video" as const, id, name, length: Math.round(length * 1000) / 1000 };
   await fs.promises.mkdir(path.dirname(to), { recursive: true });
-  await fs.promises.copyFile(source, to);
-  if (!info) return { ...row, mp4: true };
-  const at = await fs.promises.open(to, "r+");
-  try {
-    await at.write(forGame(head), 0, 4, 0);
-  } finally {
-    await at.close();
-  }
-  return row;
+  if (bink) await copyBink(source, to);
+  else await fs.promises.copyFile(source, to);
+  return bink ? row : { ...row, mp4: true };
 }
 
 /** The folder of the mod's own files in the game, from the project's name. */

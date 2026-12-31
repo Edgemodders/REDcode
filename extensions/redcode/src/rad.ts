@@ -52,6 +52,10 @@ export interface RadJob {
   to: string;
   /** radwatch.ps1, which reads the tool's window: how far it is, what an error box says. The work gets done without it too. */
   watch?: string;
+  /** Another size than the video's own. */
+  size?: readonly [number, number];
+  /** Without its sound. */
+  silent?: boolean;
   progress?: (percent: number) => void;
   stop?: AbortSignal;
   /** Seconds without any news before it is given up. */
@@ -83,10 +87,10 @@ export async function toBink(job: RadJob): Promise<void> {
   }
 }
 
-function run({ exe, from, watch, progress, stop, patience = 600 }: RadJob, part: string, name: string): Promise<void> {
+function run({ exe, from, size, silent, watch, progress, stop, patience = 600 }: RadJob, part: string, name: string): Promise<void> {
   return new Promise((done, fail) => {
     // Backslashes: what follows a slash is a switch to the tool.
-    const tool = spawn(exe, ["bink2c", path.resolve(from), path.resolve(part), "/O"], { windowsHide: true, stdio: "ignore" });
+    const tool = spawn(exe, ["bink2c", path.resolve(from), path.resolve(part), ...(silent ? ["/L-1"] : []), ...(size ? [`/(${size[0]}`, `/)${size[1]}`] : []), "/O"], { windowsHide: true, stdio: "ignore" });
     let watcher: ChildProcess | undefined, said = "", news = Date.now(), closing = 0, over = false;
     const end = (error?: Error) => {
       if (over) return;

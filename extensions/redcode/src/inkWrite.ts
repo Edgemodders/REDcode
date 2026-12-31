@@ -293,8 +293,8 @@ export type InkStep = InkStepBase &
     | { what: "Transparency" | "Rotation"; from: number; to: number }
     | { what: "Translation" | "Scale" | "Shear" | "Size"; from: Vec2; to: Vec2 }
     | { what: "Color"; from: Rgb; to: Rgb }
-    /** Plays a video widget's video from its start. */
-    | { what: "Video" }
+    /** Plays a video widget's video from its start. `silent`: it does not keep time with its sound, as in the game's own ads. */
+    | { what: "Video"; silent?: true }
     | { what: "Effect"; effect: InkEffect["type"]; name: string; param: string; from: number; to: number }
   );
 export interface InkSequence {
@@ -324,7 +324,7 @@ export function sequenceList(sequences: readonly InkSequence[], next: number): J
     isAdditive: 0,
     useRelativeDuration: 0,
     ...(i.what === "Video"
-      ? { startValue: 0, endValue: 0, allowSkipBackward: 1, audioEvent: cname("None"), retriggerAudioOnLoop: 0, synchronizeToAudio: 1 }
+      ? { startValue: 0, endValue: 0, allowSkipBackward: 1, audioEvent: cname("None"), retriggerAudioOnLoop: 0, synchronizeToAudio: i.silent ? 0 : 1 }
       : { startValue: value(i, i.from), endValue: value(i, i.to) }),
     ...(i.what === "Rotation" ? { goShortPath: 0 } : {}),
     ...(i.what === "Effect" ? { effectType: i.effect, effectName: cname(i.name), paramName: cname(i.param) } : {}),

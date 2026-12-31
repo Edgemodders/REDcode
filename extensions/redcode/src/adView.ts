@@ -4,9 +4,9 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { cleanAd, cleanWhere, everywhere, isPicture } from "./adClean";
+import { cleanAd, cleanWhere, everywhere, isPicture, isVideo } from "./adClean";
 import { cleanCuts } from "./adCuts";
-import { addAd, adFile, adKey, applyAd, foreignAd, listAds, readAd, takeOutAd, writeAd, type AdSetup } from "./adProject";
+import { addAd, adFile, adKey, adVideos, applyAd, foreignAd, listAds, readAd, takeOutAd, writeAd, type AdSetup } from "./adProject";
 import { gameAds, readAdFile } from "./adRead";
 import { AdShapes, type AdShapeId } from "./ads";
 import type { FromAdPage, MyAd, ToAdPage } from "./adTypes";
@@ -14,7 +14,8 @@ import type { EditorTabHost } from "./editorTab";
 import { pictureFile } from "./inkArt";
 import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
-import { addPicture } from "./themeProject";
+import { addPicture, pictureFile as sourceFile } from "./themeProject";
+import { addAdVideo, VideoTypes } from "./videos";
 
 /** Raise it when the page draws an ad differently, so the small pictures of the list are drawn again. */
 const PictureVersion = 1;
@@ -27,16 +28,16 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
     host: EditorTabHost,
     private readonly openFile: (gamePath: string) => void,
   ) {
-    super(host, { viewType: "redcode.ads", name: "Ad Editor", folder: "ads", what: "the ad's files", of: "the ad", stays: "The ad and its pictures stay, so Apply puts them back." }, "ads");
+    super(host, { viewType: "redcode.ads", name: "Ad Editor", folder: "ads", what: "the ad's files", of: "the ad", stays: "The ad, its pictures and its videos stay, so Apply puts them back." }, "ads");
   }
 
   /** The project's ads; the game's are the same for every project. */
   protected send(): void {
     const project = this.host.project();
-    if (!project) return this.post({ type: "mine", ads: [], unread: [] });
+    if (!project) return this.post({ type: "mine", ads: [], unread: [], rad: true });
     const all = listAds(project.dir), unread = all.flatMap((a) => (a.error ? [a.error] : []));
     for (const text of unread) this.log(text);
-    this.post({ type: "mine", project: project.name, ads: all.flatMap((a) => (a.setup ? [this.mine(a.id, a.setup)] : [])), unread });
+    this.post({ type: "mine", project: project.name, ads: all.flatMap((a) => (a.setup ? [this.mine(a.id, a.setup)] : [])), unread, rad: this.rad() !== undefined });
   }
   private mine(id: string, s: AdSetup): MyAd {
     return { id, ad: s.ad, where: s.where, applied: s.applied === adKey(s), made: s.made.length > 0 };
@@ -73,6 +74,17 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
         return this.next((project) => this.choose(project, "Pictures for the ad"));
       case "wantPicture":
         return this.next(async (project) => void (await this.picture(project, m.file)));
+      case "chooseVideo":
+        return this.next((project) => this.chooseVideo(project));
+      case "wantVideo":
+        return this.next(async (project) => {
+          const file = isVideo(m.file) ? sourceFile(project.dir, m.file, "ads") : undefined;
+          this.post({ type: "ownVideo", file: m.file, ...(file && fs.existsSync(file) ? { url: this.url(file) } : {}) });
+        });
+      case "dropped":
+        return this.next((project) => this.dropped(m.name, m.bytes, (file) => (VideoTypes.includes(path.extname(file).slice(1).toLowerCase()) ? this.addVideo(project, file) : this.addOne(project, file))));
+      case "getRad":
+        return this.getRad();
       case "wantFonts":
         return void this.fonts(m.family);
       case "pickInstead":
@@ -122,6 +134,14 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
     const id = addAd(project.dir, name.trim().slice(0, 80));
     this.send();
     this.post({ type: "made", id });
+  }
+
+  private async chooseVideo(project: ProjectInfo): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({ title: "A video for the ad", openLabel: "Add", filters: { Videos: VideoTypes } });
+    if (picked?.[0]) await this.addVideo(project, picked[0].fsPath);
+  }
+  private async addVideo(project: ProjectInfo, from: string): Promise<void> {
+    this.post({ type: "chosenVideo", ...(await this.progress("copying the video into the project", () => addAdVideo(project.dir, from))) });
   }
 
   /** One of the game's ads, taken apart by the page: its pictures go into the project, and it takes the game's ad's place. */
@@ -180,12 +200,23 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
     if (!(await this.mayWrite(foreignAd(project.dir, project.modName, id, s)))) return;
     this.busy = true;
     this.post({ type: "busy", on: true });
+    let videos: string | undefined;
     try {
-      const done = await this.progress(`making "${s.ad.name}" for the game`, () => applyAd({ ...tools, bridge: this.running() }, project.dir, project.modName, id, s));
+      const need = (await adVideos(project.dir, project.modName, id, s)).filter((v) => !v.made && !v.bink), bink = new Map<string, string>();
+      if (need.length) {
+        await fs.promises.mkdir(tools.cache, { recursive: true });
+        videos = await fs.promises.mkdtemp(path.join(tools.cache, "videos-"));
+        for (const v of need) bink.set(v.file, path.join(videos, v.file.replace(/\.\w+$/, ".bk2")));
+        // The game's own ads have no sound either: it would be heard from every screen at once.
+        if (!(await this.makeVideos(need.map((v) => ({ name: v.file, from: v.from, to: bink.get(v.file)!, silent: true, ...(v.size ? { size: v.size } : {}) }))))) return;
+      }
+      const done = await this.progress(`making "${s.ad.name}" for the game`, () => applyAd({ ...tools, bridge: this.running() }, project.dir, project.modName, id, s, bink));
       writeAd(project.dir, id, done);
       this.log(`wrote ${done.made.map((m) => m.path).join(", ")}`);
       this.state(id, done);
     } finally {
+      // Our own folder, made above.
+      if (videos) await fs.promises.rm(videos, { recursive: true, force: true });
       this.busy = false;
       this.post({ type: "busy", on: false });
     }
@@ -205,7 +236,7 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
 
   private async remove(project: ProjectInfo, id: string): Promise<void> {
     const s = readAd(project.dir, id);
-    const pick = await vscode.window.showWarningMessage(`Delete the ad "${s.ad.name}"?`, { modal: true, detail: `It goes to the recycle bin${s.made.length ? ", and its files for the game leave the project" : ""}. Its pictures stay in source/raw/ads.` }, "Delete");
+    const pick = await vscode.window.showWarningMessage(`Delete the ad "${s.ad.name}"?`, { modal: true, detail: `It goes to the recycle bin${s.made.length ? ", and its files for the game leave the project" : ""}. Its pictures and videos stay in source/raw/ads.` }, "Delete");
     if (pick !== "Delete") return;
     const changed = foreignAd(project.dir, project.modName, id, s).filter((p) => s.made.some((m) => m.path === p));
     await vscode.workspace.fs.delete(vscode.Uri.file(adFile(project.dir, id)), { useTrash: true });

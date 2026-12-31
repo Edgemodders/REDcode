@@ -46,7 +46,7 @@ export const ownPart = (file: string): string => partKey(OwnPictures, file);
 
 /** One shape of an ad, to be drawn. */
 export function previewShape(ad: Ad, shape: AdShapeId): { file: Pick<AdFile, "items" | "sequences" | "parts">; item: string } {
-  const { item, sequence } = adShape(ad, "ad", shape, { atlas: OwnPictures, part: (file) => file });
+  const { item, sequence } = adShape(ad, "ad", shape, { atlas: OwnPictures, part: (file) => file, video: (l) => l.id });
   return { item: item.name, file: { items: { [item.name]: { root: previewItem(item), plays: sequence.name } }, sequences: [sequence], parts: {} } };
 }
 const previewItem = (item: InkItem): Json => previewWidget({ kind: "canvas", name: item.name, x: 0, y: 0, w: item.size[0], h: item.size[1], children: item.children });

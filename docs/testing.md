@@ -5091,6 +5091,26 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | 2026-12-31, by script | Unit checks: where the clips start and end, the shared angle, the way back, and that each effect's steps in the game's files run without a gap. The page in Chrome over the real REDbridge 0.25.0: every effect on a picture and a text, and Apply; its files, read back, have the same effect values as the preview in nine shapes at 91 moments, but for the light's strength, which was lowered after that Apply. Not run in VS Code, nothing run in the game |
 | 2026-12-31, EDGEweb's run in EDGEkit (9738c7a, REDbridge 0.25.0) | **AF-1 to AF-8 pass** (AF-7's Look: yes). It asked for a color on the text before the light: AF-1 says so now, and so do a Light clip's settings on a white layer |
 
+## Ad Editor: a video in an ad (AD4)
+
+`docs/design/ad-editor.md`, AD4 as built: video. No game needed. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), an MP4 of three to ten seconds (H.264, the common kind) in which something moves, and RAD Video Tools on the PC (`C:\Program Files (x86)\RADVideo`).
+
+| Step | Do | Should see |
+|---|---|---|
+| AV-1 | Press F1, run **REDcode: Open Ad Editor**, click **New Ad** beside **Yours**, type `Video` and press Enter. Under the picture click **Video** and pick the MP4 | The video's first picture fills the screen as far as its form allows. The ad is as long as the video. At the right: its length, that billboards have no sound, and "Apply makes the game's Bink video from it, with your RAD Video Tools." |
+| AV-2 | Click in the middle of the ruler, then near its end | The picture shows the video at that moment each time |
+| AV-3 | Click beside the ad so nothing is picked and type twice the length into **Length** at the right, then press Enter. Press Space | **Look:** does the video play smoothly, twice over, before the ad starts again? |
+| AV-4 | Press Space to stop. Click **9:16**, then **All Shapes** and press Space | In the tall shape the video fills the screen and loses its sides, not squeezed. With all shapes in sight it plays in every one |
+| AV-5 | Press Space, click **16:9**, click the video, drag a corner to make it smaller, then click **Add Move** and **Wipe In** | It keeps its form while it is dragged, and is uncovered from the left |
+| AV-6 | Click **Apply** | A notification counts up in percent (too short to see for a small file), no window of RAD's appears, then **In the project**. `source/archive/<mod>/ads/video` has a `.bk2` with the video's name |
+| AV-7 | Drag the layer a little, then **Apply** again | **In the project** at once: the video is not made again |
+| AV-8 | Drag another MP4 from Windows Explorer onto the page and hold Shift while letting go | A second video layer, in sight |
+| AV-9 | Click **Delete Layer**, then **Take Out** at the top right | The `.bk2` is gone from `source/archive`; the MP4s are still in `source/raw/ads` |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: a video's files, its size, made once, made again when it changed, and gone with its layer. The page in Chrome over the real REDbridge 0.25.0: AV-1, AV-2 and AV-8; the video playing over and over in one shape, at most 0.17 s off; standing in all nine shapes; a wipe and a glitch on it. Not tried: playing in all shapes at once (AV-4), dragging a corner (AV-5), Take Out (AV-9). AV-6 with the real RAD Video Tools not run: the game was running. Not run in VS Code, nothing run in the game |
+
 ## Theme Editor, the background (TH1)
 
 `docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.

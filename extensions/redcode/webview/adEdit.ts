@@ -3,7 +3,7 @@
 // drawn by the same code as the game's own ads, from the same description the game's files are written from.
 
 import { freeId, showsNowhere, type AdWhere } from "../src/adClean";
-import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, setOwnTime, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdShapeId, type LayerState } from "../src/ads";
+import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, repeats, setOwnTime, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdShapeId, type LayerState } from "../src/ads";
 import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
 import type { Rgb } from "../src/inkWrite";
 import { OwnCanvas, type OwnThings } from "./adOwn";
@@ -46,7 +46,7 @@ const hex = (c: Rgb): string => `#${[c[0], c[1], c[2]].map((n) => Math.round(Mat
 const rgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as unknown as Rgb;
 const near = (n: number, a: number, z: number) => Math.max(a, Math.min(z, n));
 const Holds: Hold[] = [{ x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }];
-const KindNames: Record<AdLook["kind"], string> = { picture: "Picture", text: "Text", box: "Box", gradient: "Gradient" };
+const KindNames: Record<AdLook["kind"], string> = { picture: "Picture", video: "Video", text: "Text", box: "Box", gradient: "Gradient" };
 /** How near a line pulls, in the window's pixels. */
 const Pull = 6;
 const LineHeight = 1.276;
@@ -78,7 +78,7 @@ export class AdEditor {
   }, "bbothers");
   /** The tracks of layers that are not in this shape show too. */
   private withOthers = false;
-  private readonly nothing = el("p", "dim", "Nothing in it yet. Add a picture, a text, a box or a gradient.");
+  private readonly nothing = el("p", "dim", "");
   private readonly timeline: AdTimeline;
   private readonly side = el("div", "meshside bbside");
   private readonly main: OwnCanvas;
@@ -104,17 +104,22 @@ export class AdEditor {
   private copied: { layer: AdLayer } | { clip: AdClip } | undefined;
   /** The numbers of the picked layer's place, filled again while it is dragged. */
   private placeFields: (() => void) | undefined;
-  /** Where a chosen picture goes: into this layer, else it becomes a new one. */
+  /** RAD Video Tools are on this PC. */
+  private rad = true;
+  /** Where a chosen picture or video goes: into this layer, else it becomes a new one. */
   private swap: string | undefined;
 
   constructor(private readonly host: EditorHost) {
     this.main = new OwnCanvas(host.things);
     this.other = new OwnCanvas(host.things);
+    host.things.onFrame = () => this.my && this.paint();
+    this.nothing.textContent = `Nothing in it yet. Add a picture, ${host.card ? "" : "a video, "}a text, a box or a gradient.`;
     this.bar = [this.name, el("span", "spacer"), this.status, button("Delete", "Delete this ad", () => this.host.post({ type: "delete", id: this.flush() })), this.outButton, this.applyButton];
     const main = el("div", "bbmain"), add = el("div", "bbadd");
     add.append(
       el("span", "dim", "Add"),
       button("Picture", "One or more pictures from the PC", () => this.choose()),
+      ...(host.card ? [] : [button("Video", "An MP4 from the PC, or a Bink video (.bk2). It has no sound on a billboard", () => this.chooseVideo())]),
       button("Text", "Words in one of the game's fonts", () => this.add({ kind: "text", text: "TEXT", font: AdFonts[0].path, style: "Bold", size: 100, align: "Center" })),
       button("Box", "A rectangle in one color", () => this.add({ kind: "box" })),
       button("Gradient", "One color running into another", () => this.add({ kind: "gradient", to: [0.1, 0.05, 0.3], angle: 0 })),
@@ -245,6 +250,32 @@ export class AdEditor {
     const [sw, sh] = shapeSize(this.shape), k = Math.min(1, (sw * 0.8) / w, (sh * 0.8) / h);
     this.add({ kind: "picture", file }, { w: w * k, h: h * k }, title);
   }
+  chosenVideo(v: { file: string; name: string; w: number; h: number; long: number }): void {
+    const swap = this.swap, name = v.name.replace(/\.\w+$/, ""), { file, long } = v;
+    this.swap = undefined;
+    if (swap && this.my?.ad.layers.some((l) => l.id === swap && l.kind === "video"))
+      return this.edit("swap", (l) => {
+        if (l.kind !== "video") return;
+        const form = (p: AdPlace): AdPlace => ({ ...p, h: (p.w * v.h) / v.w });
+        Object.assign(l, { file, long, name, place: form(l.place), ...(l.places ? { places: Object.fromEntries(Object.entries(l.places).map(([s, p]) => [s, form(p)])) } : {}) });
+      }, true, swap);
+    if (!this.my) return;
+    const [sw, sh] = shapeSize(this.my.ad.shape), k = Math.min(sw / v.w, sh / v.h), first = !this.my.ad.layers.length;
+    this.add({ kind: "video", file, long }, { w: v.w * k, h: v.h * k }, name, first ? long : undefined);
+  }
+  /** Something let go over the page is a new layer, whatever was asked for before. */
+  dropping(): void {
+    this.swap = undefined;
+  }
+  /** A word in the bar, until the next change. */
+  say(text: string): void {
+    this.status.textContent = text;
+  }
+  setRad(on: boolean): void {
+    if (this.rad === on) return;
+    this.rad = on;
+    if (this.my && this.layer?.kind === "video") this.drawSide();
+  }
   instead(id: string, list: AdWhere["instead"]): void {
     if (id === this.my?.id) this.change("instead", (x) => (x.where.instead = list), true);
   }
@@ -331,8 +362,7 @@ export class AdEditor {
     return this.my!.id;
   }
   /** Changes the picked layer. */
-  private edit(kind: string, make: (l: AdLayer, ad: Ad) => void, all = false): void {
-    const id = this.picked;
+  private edit(kind: string, make: (l: AdLayer, ad: Ad) => void, all = false, id = this.picked): void {
     this.change(kind, ({ ad }) => {
       const l = ad.layers.find((x) => x.id === id);
       if (l) make(l, ad);
@@ -343,21 +373,33 @@ export class AdEditor {
     this.swap = swap;
     this.host.post({ type: "choosePicture" });
   }
-  private add(look: AdLook, size?: { w: number; h: number }, name = ""): void {
+  private chooseVideo(swap?: string): void {
+    this.swap = swap;
+    this.host.post({ type: "chooseVideo" });
+  }
+  /** `long`: the ad becomes as long as this. */
+  private add(look: AdLook, size?: { w: number; h: number }, name = "", long?: number): void {
     if (!this.my) return;
     this.all = false;
     const { ad } = this.my, id = freeId(ad.layers, "l"), [w, h] = shapeSize(ad.shape);
-    const full = look.kind === "gradient", s = size ?? (full ? { w, h } : { w: w * 0.4, h: h * 0.3 });
+    let full = look.kind === "gradient";
+    const s = size ?? (full ? { w, h } : { w: w * 0.4, h: h * 0.3 });
     // A new thing is made in the ad's own shape, whichever is in sight: the others follow it.
     const k = Math.min(1, w / s.w, h / s.h);
     const l = { ...look, id, name, color: look.kind === "box" ? [1, 0.85, 0.1] : look.kind === "gradient" ? [0.02, 0.03, 0.1] : [1, 1, 1], opacity: 1, start: 0, end: ad.length, fadeIn: 0, fadeOut: 0, clips: [], place: { x: w / 2, y: h / 2, w: s.w * k, h: s.h * k, turn: 0 } } as AdLayer;
     if (l.kind === "text") this.measure(l, true);
+    if (l.kind === "video") full = covers(l.place, w, h);
     this.picked = id;
     this.clip = undefined;
     this.change("add", (x) => {
       // What fills the screen goes behind the rest.
-      if (full) x.ad.layers.push(l);
+      if (full) {
+        // Not behind one that hides it whole, or a video that was just added would not be seen.
+        const over = l.kind === "video" ? x.ad.layers.findIndex((o) => !o.hidden && o.kind !== "text" && covers(o.place, w, h)) : -1;
+        x.ad.layers.splice(over < 0 ? x.ad.layers.length : over, 0, l);
+      }
       else x.ad.layers.unshift(l);
+      if (long) setLength(x.ad, long);
     }, true);
   }
   private remove(): void {
@@ -535,7 +577,7 @@ export class AdEditor {
       l = top;
     }
     const id = l.id, [w, h] = shapeSize(this.shape), what = handle === "turn" ? "turn" : handle ? "grow" : "slide", layer = l;
-    const hold = handle && handle !== "turn" ? Holds[Number(handle)] : undefined, kind = l.kind;
+    const hold = handle && handle !== "turn" ? Holds[Number(handle)] : undefined, kind = l.kind, formed = kind === "picture" || kind === "video";
     let grip: Grip | undefined, lines: Lines = { x: [], y: [] };
     this.lastKind = "";
     this.stage.setPointerCapture(e.pointerId);
@@ -557,11 +599,11 @@ export class AdEditor {
         if (grip.clip) place.turn = from.turn + ((((place.turn - from.turn) % 360) + 540) % 360) - 180;
       } else if (hold && grip.clip) {
         // It grows from its middle, so the side across moves as far the other way.
-        const s = sized(from, hold, start, [2 * now[0] - start[0], 2 * now[1] - start[1]], hold.x !== 0 && hold.y !== 0 && (kind === "text" || kind === "picture" ? !m.shiftKey : m.shiftKey), undefined, 0);
+        const s = sized(from, hold, start, [2 * now[0] - start[0], 2 * now[1] - start[1]], hold.x !== 0 && hold.y !== 0 && (kind === "text" || formed ? !m.shiftKey : m.shiftKey), undefined, 0);
         place = { ...s.place, x: from.x, y: from.y };
       } else {
-        // A picture and a text keep their form at the corners; a box does with Shift.
-        const keep = kind === "text" || (kind === "picture" ? !m.shiftKey : m.shiftKey);
+        // A picture, a video and a text keep their form at the corners; a box does with Shift.
+        const keep = kind === "text" || (formed ? !m.shiftKey : m.shiftKey);
         const s = hold ? sized(from, hold, start, now, keep && (kind === "text" || (hold.x !== 0 && hold.y !== 0)), snap, pull) : moved(from, m.shiftKey && Math.abs(now[0] - start[0]) < Math.abs(now[1] - start[1]) ? 0 : now[0] - start[0], m.shiftKey && Math.abs(now[0] - start[0]) >= Math.abs(now[1] - start[1]) ? 0 : now[1] - start[1], snap, pull);
         place = s.place;
         this.lines = s.on;
@@ -697,8 +739,11 @@ export class AdEditor {
   /** The picture at the time marker. */
   private drawNow(): void {
     if (this.all) return this.drawGrid();
-    this.main.draw(this.my!.ad, this.shape, shapeSize(this.shape)[0] * this.k * Math.min(devicePixelRatio, 2), this.time);
+    this.main.draw(this.my!.ad, this.shape, shapeSize(this.shape)[0] * this.k * Math.min(devicePixelRatio, 2), this.time, this.films);
     this.drawMarks();
+  }
+  private get films(): "play" | "still" {
+    return this.played === undefined ? "still" : "play";
   }
   private drawGrid(): void {
     const { ad } = this.my!;
@@ -713,7 +758,7 @@ export class AdEditor {
       }
       const c = b.firstElementChild as HTMLCanvasElement, dots = Math.min(devicePixelRatio, 2);
       const long = lengthIn(ad, s);
-      this.other.draw(ad, s, w * k * dots, this.time > long ? this.time % long : this.time);
+      this.other.draw(ad, s, w * k * dots, this.time > long ? this.time % long : this.time, this.films);
       [c.width, c.height] = [this.other.canvas.width, this.other.canvas.height];
       Object.assign(c.style, { width: `${w * k}px`, height: `${h * k}px` });
       c.getContext("2d")!.drawImage(this.other.canvas, 0, 0);
@@ -964,7 +1009,7 @@ export class AdEditor {
     if (c.from !== undefined) form.append(this.valueFields("From", c, () => now().from ?? c.to, (v) => set("from", (x) => (x.from = v)), fills));
     if (heldUntil(ad, l, c) < c.end) form.append(el("p", "dim", "Its end is cut off: the next clip of its kind, or the way back to the start, begins before it."));
     if (c.kind === "wipe" || c.kind === "light") form.append(field(c.kind === "wipe" ? "Angle" : "Lean", () => angleOf(this.layer ?? l, c.kind), (n) => set("angle", (_x, y) => setAngle(y, c.kind, n)), { min: -360, max: 360, title: c.kind === "wipe" ? "The side it comes in from: -90 is the left, 90 the right, 0 the bottom, 180 the top. For all wipes of this layer" : "How the band of light leans: 0 is upright. For all lights of this layer" }));
-    if (c.kind === "light" && l.kind !== "picture" && Math.min(l.color[0], l.color[1], l.color[2]) > 0.9) form.append(el("p", "dim", "A light cannot be seen on white: give the layer a color."));
+    if (c.kind === "light" && l.kind !== "picture" && l.kind !== "video" && Math.min(l.color[0], l.color[1], l.color[2]) > 0.9) form.append(el("p", "dim", "A light cannot be seen on white: give the layer a color."));
     form.append(this.row(button("Delete Clip", "Delete", () => this.removeClip())), ...this.whose());
     this.placeFields = () => {
       for (const f of fills) f();
@@ -1039,6 +1084,19 @@ export class AdEditor {
         this.text("Name", l.name, (v) => (this.edit(key("name"), (x) => (x.name = v)), this.drawRows())),
         this.color("Tint", l.color, (c) => this.edit(key("color"), (x) => (x.color = c)), "White leaves the picture's own colors"),
       );
+    } else if (l.kind === "video") {
+      const why = this.host.things.video(l.file)?.why, size = shapeSize(this.shape);
+      if (why) form.append(el("p", "dim", `${why}.`));
+      form.append(
+        this.row(button("Replace", "Another video in its place", () => this.chooseVideo(id)), button("Fill Screen", "As large as the screen, its edges cut off where they do not fit", () => this.edit("fill", (x, a) => {
+          const p = this.placeOf(x), k = Math.max(size[0] / p.w, size[1] / p.h);
+          this.put(x, a, { x: size[0] / 2, y: size[1] / 2, w: p.w * k, h: p.h * k, turn: 0 });
+        }, true))),
+        this.text("Name", l.name, (v) => (this.edit(key("name"), (x) => (x.name = v)), this.drawRows())),
+        this.color("Tint", l.color, (c) => this.edit(key("color"), (x) => (x.color = c)), "White leaves the video's own colors"),
+        el("p", "dim", `${tidyTime(l.long)} s long. It starts with its bar${repeats(l) ? " and plays over and over until the bar ends" : l.end - l.start < l.long - 0.1 ? ", which ends before the video does" : ""}. Billboards have no sound.`),
+        ...this.radPart(l.file),
+      );
     } else {
       form.append(this.text("Name", l.name, (v) => (this.edit(key("name"), (x) => (x.name = v)), this.drawRows())));
       if (l.kind === "box") form.append(this.color("Color", l.color, (c) => this.edit(key("color"), (x) => (x.color = c))));
@@ -1094,6 +1152,16 @@ export class AdEditor {
       }, true))]),
       this.row(button("Duplicate", "Ctrl+D", () => this.paste(this.whole)), button("Delete Layer", "Delete", () => this.remove())),
     );
+  }
+
+  /** What an MP4 needs to get into the game. */
+  private radPart(file: string): HTMLElement[] {
+    if (file.endsWith(".bk2")) return [];
+    if (this.rad) return [el("p", "dim", "Apply makes the game's Bink video from it, with your RAD Video Tools.")];
+    return [
+      el("p", "", "The game plays Bink videos. RAD Video Tools make one from your MP4, but they are not on this PC."),
+      button("Get RAD Video Tools", "Open their download page. They are free for a mod. Once they are installed, Apply uses them by itself", () => this.host.post({ type: "getRad" })),
+    ];
   }
 
   /** In whose time a change of times and clips counts, where that is not every shape's. */

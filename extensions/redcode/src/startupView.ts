@@ -2,12 +2,10 @@
 // open project. src/startupProject.ts reads and writes the project's files; this is the tab and its questions.
 
 import * as fs from "node:fs";
-import * as path from "node:path";
 import * as vscode from "vscode";
 import type { EditorTabHost } from "./editorTab";
 import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
-import { findRad, RadPage, toBink } from "./rad";
 import { addVideo, applyStartup, backToGame, cleanRows, foreign, listKey, mp4File, readSetup, startupFile, toConvert, videoFile, writeSetup, type StartupSetup } from "./startupProject";
 import type { FromPage, ToPage } from "./startupTypes";
 
@@ -35,7 +33,7 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
       case "addVideo":
         return this.next((project) => this.addVideo(project));
       case "dropped":
-        return this.next((project) => this.dropped(project, m.name, m.bytes));
+        return this.next((project) => this.dropped(m.name, m.bytes, (file) => this.add(project, file)));
       case "wantVideo":
         return this.next(async (project) => {
           const mine = readSetup(project.dir).rows.some((r) => r.kind === "video" && r.mp4 && r.id === m.id), file = mp4File(project.dir, m.id);
@@ -62,12 +60,6 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
     }
   }
 
-  /** The page plays an MP4 of the project from where it lies. */
-  protected override folders(): string[] {
-    const project = this.host.project();
-    return project ? [path.join(project.dir, "source", "raw", "startup")] : [];
-  }
-
   private async addVideo(project: ProjectInfo): Promise<void> {
     const picked = await vscode.window.showOpenDialog({ title: "Add a video to the start", openLabel: "Add", filters: { Videos: ["mp4", "m4v", "bk2"] } });
     if (picked?.[0]) await this.add(project, picked[0].fsPath);
@@ -75,64 +67,9 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
   private async add(project: ProjectInfo, file: string): Promise<void> {
     this.post({ type: "added", row: await this.progress("copying the video into the project", () => addVideo(project.dir, readSetup(project.dir).rows, file)) });
   }
-  /** A file let go over the page comes as its bytes. */
-  private async dropped(project: ProjectInfo, name: string, bytes: ArrayBuffer): Promise<void> {
-    await fs.promises.mkdir(this.host.cache, { recursive: true });
-    const dir = await fs.promises.mkdtemp(path.join(this.host.cache, "dropped-")), file = path.join(dir, path.basename(name).replace(/[<>:"/\\|?*]/g, "_") || "video");
-    try {
-      await fs.promises.writeFile(file, Buffer.from(bytes));
-      await this.add(project, file);
-    } finally {
-      await fs.promises.rm(file, { force: true });
-      await fs.promises.rmdir(dir);
-    }
-  }
-
-  /** radvideo64.exe. One that is found is written into the setting, so the setting shows what is used. */
-  private rad(): string | undefined {
-    const config = vscode.workspace.getConfiguration("redcode"), set = config.get<string>("radVideoToolsPath", "") || undefined, found = findRad(set);
-    if (found && !set) void config.update("radVideoToolsPath", found, vscode.ConfigurationTarget.Global);
-    return found;
-  }
-  private getRad(): void {
-    void vscode.env.openExternal(vscode.Uri.parse(RadPage));
-    // They may be there when the modder comes back.
-    const back = vscode.window.onDidChangeWindowState((s) => {
-      if (!s.focused) return;
-      if (this.rad() || !this.panel) back.dispose();
-      this.send();
-    });
-  }
-
   /** Makes the Bink videos that Apply needs from the modder's MP4s. False: it cannot, or was cancelled. */
-  private async convert(project: ProjectInfo, setup: StartupSetup): Promise<boolean> {
-    const list = toConvert(project.dir, setup.rows);
-    if (!list.length) return true;
-    const exe = this.rad();
-    if (!exe) {
-      const pick = await vscode.window.showWarningMessage(`${this.name}: the game plays Bink videos, and RAD Video Tools, which make one from your MP4, are not on this PC. They are free for a mod.`, "Get RAD Video Tools", "Open Setting");
-      if (pick === "Get RAD Video Tools") this.getRad();
-      else if (pick) await vscode.commands.executeCommand("workbench.action.openSettings", "redcode.radVideoToolsPath");
-      return false;
-    }
-    return this.progress(
-      "making the game's video",
-      async (say, stop) => {
-        try {
-          for (const [i, v] of list.entries()) {
-            const what = `${v.name}${list.length > 1 ? ` (${i + 1} of ${list.length})` : ""}`;
-            say(what);
-            await toBink({ exe, from: mp4File(project.dir, v.id), to: videoFile(project.dir, v.id), watch: path.join(this.host.extensionUri.fsPath, "media", "startup", "radwatch.ps1"), progress: (n) => say(`${what}, ${n}%`), stop });
-            this.log(`made ${videoFile(project.dir, v.id)}`);
-          }
-          return true;
-        } catch (e) {
-          if (stop.aborted) return false;
-          throw e;
-        }
-      },
-      true,
-    );
+  private convert(project: ProjectInfo, setup: StartupSetup): Promise<boolean> {
+    return this.makeVideos(toConvert(project.dir, setup.rows).map((v) => ({ name: v.name, from: mp4File(project.dir, v.id), to: videoFile(project.dir, v.id) })));
   }
 
   private async apply(project: ProjectInfo): Promise<void> {

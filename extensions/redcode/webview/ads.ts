@@ -288,6 +288,7 @@ class Page {
       this.editor.show(undefined);
     }
     this.project = m.project;
+    this.editor.setRad(m.rad);
     // What is open here is newer than what the project had a moment ago.
     const open = this.editor.id, now = this.mine.find((x) => x.id === open);
     this.mine = m.ads.map((a) => (a.id === open && now ? now : a));
@@ -356,12 +357,28 @@ class Page {
         return this.editor.setBusy(m.on);
       case "chosen":
         return this.editor.chosen(m.file, m.name, m.w, m.h);
+      case "chosenVideo":
+        return this.editor.chosenVideo(m);
       case "instead":
         return this.editor.instead(m.id, m.list);
       case "ownPicture":
       case "noPicture":
+      case "ownVideo":
       case "fonts":
         return void this.things.take(m).catch((e: unknown) => vscode.postMessage({ type: "log", text: reason(e) }));
+    }
+  }
+
+  /** Pictures and videos let go over the page, for the ad in sight. It learns their names and bytes, not where they lie. */
+  async drop(files: readonly File[]): Promise<void> {
+    if (!this.editor.id) return;
+    for (const f of files) {
+      if (!/\.(mp4|m4v|bk2|png|jpe?g|bmp|tga|dds|tiff?)$/i.test(f.name)) this.editor.say(`${f.name} is not a picture or a video that can be added`);
+      else if (f.size > 1024 ** 3) this.editor.say(`${f.name} is large. Add it with Video instead`);
+      else {
+        this.editor.dropping();
+        vscode.postMessage({ type: "dropped", name: f.name, bytes: await f.arrayBuffer() });
+      }
     }
   }
 
@@ -573,5 +590,14 @@ addEventListener("message", (e: MessageEvent<ToAdPage>) => {
     default:
       return page?.take(m);
   }
+});
+document.addEventListener("dragover", (e) => {
+  if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
+});
+document.addEventListener("drop", (e) => {
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (!files.length) return;
+  e.preventDefault();
+  void page?.drop(files);
 });
 vscode.postMessage({ type: "ready" });

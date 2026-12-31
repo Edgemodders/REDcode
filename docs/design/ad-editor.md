@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, AD3b, one of the game's ads as a copy, and the effects of AD4 are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, AD3b, one of the game's ads as a copy, and AD4, the effects and video, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -31,7 +31,7 @@ A tab with the ad in the middle, the timeline under it, the layers' settings on 
 
 **The picture**
 
-1. **Add**: **Picture**, **Text**, **Shape** (a box, a line, a gradient), later **Video**.
+1. **Add**: **Picture**, **Text**, **Shape** (a box, a line, a gradient), **Video**.
 2. Click a thing to select it, drag to move it, corners to size it, a handle to turn it. It snaps to edges and middles. The arrow keys move it by a pixel.
 3. The shapes are buttons above the picture. Work in one, and REDcode lays the others out from it: backgrounds fill, the rest keeps its size and its place from the nearest edge. Something moved by hand in one shape stays put there. **All Shapes** shows them side by side, playing.
 
@@ -78,7 +78,7 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | AD2 | A still ad: layers, pictures, text, shapes, **In the City** and **Instead of** | An ad made in REDcode hangs in Watson |
 | AD3 | The timeline, with every clip but the effects | A moving ad plays the same in REDcode and in the game |
 | AD3b | One of the game's ads as a copy to change | The copy plays like the game's ad |
-| AD4 | The effects (built), then video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | |
+| AD4 | The effects, and video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | A video of the modder's plays on a billboard |
 | AD5 | **On This Screen** from the sector view, and vending machines | |
 
 ## AD1 as built
@@ -182,7 +182,7 @@ In the ad's file: `times` for each such shape, and `own` on a layer beside its `
 
 ## AD4 as built: the effects
 
-Built on 2026-12-31. Video is still to come. In **Add Move**:
+Built on 2026-12-31. In **Add Move**:
 
 | Move | What it makes |
 |---|---|
@@ -193,13 +193,28 @@ Built on 2026-12-31. Video is still to come. In **Add Move**:
 
 How the game draws the glitch, the light and the blur is not known yet, so the preview's are our own drawing. The wipe is checked against the game's ads.
 
+## AD4 as built: video
+
+Built on 2026-12-31. A video is a layer like a picture: it is moved, sized, turned and cut off the same way, and takes every clip.
+
+| Part | How it is |
+|---|---|
+| Adding one | **Video** under the picture, or an MP4 let go over the page (pictures too). An MP4, or a finished Bink video (`.bk2`). It is as large as fits the screen and goes behind the rest when it fills it. The first thing in an empty ad gives the ad its length |
+| Its time | It starts with its bar and plays over and over until the bar ends. A bar that is shorter cuts it off |
+| In the editor | The page plays the MP4 itself, at the time marker and while the ad plays, in every shape. A `.bk2` cannot be played there: a dark card says so. The small pictures show the middle of the video |
+| No sound | As in the game's own video ads. It would be heard from every screen at once |
+| **Apply** | Makes the game's Bink video from the MP4 with the modder's RAD Video Tools, without its sound, at twice the size it is drawn at, in five steps up to 1920 pixels. It goes to `<mod>\ads\<ad>`. One that is still right is not made again |
+| In the files | An `inkVideoWidget`, and a video step in the animation, as in the game's own 11 files. Whether **over and over** works as it does here waits for the game |
+
+**Edit a Copy** of a game ad with a video still leaves the video out and says so.
+
 ## Agreed
 
 | # | Question | Agreed |
 |---|---|---|
 | 1 | Draw in one shape and let REDcode lay out the others, to be put right by hand? | Yes. Nine separate drawings would keep most people from making an ad for more than one kind of screen |
 | 2 | Should a new ad join the game's own, so TweakXL is needed in the player's game, with **Instead of** as the other way? | Yes. Then nothing of the game's is lost, and many ad mods work together |
-| 3 | Leave video for a later stage? | Yes. The game hardly uses it in ads, and pictures with moves cover what the owner described |
+| 3 | Leave video for a later stage? | Yes (built last, AD4). The game hardly uses it in ads, and pictures with moves cover what the owner described |
 
 ## Not checked
 

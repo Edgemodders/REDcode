@@ -16,6 +16,8 @@ export const showsNowhere = (w: AdWhere): boolean => !w.groups.length && !w.inst
 
 /** A picture's name in the project's source/raw/ads. */
 export const isPicture = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_]{1,40}\.(png|jpg|jpeg|bmp|tga|dds|tif|tiff)$/.test(v);
+/** A video's, there too. */
+export const isVideo = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_]{1,40}\.(mp4|m4v|bk2)$/.test(v);
 export const isAdId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_]{1,40}$/.test(v);
 /** The game's own records: "Adverts.Abydos". */
 const isRecord = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z]\w{0,60}\.\w{1,120}$/.test(v);
@@ -57,6 +59,8 @@ function look(l: Loose): AdLook | undefined {
   switch (l.kind) {
     case "picture":
       return isPicture(l.file) ? { kind: "picture", file: l.file } : undefined;
+    case "video":
+      return isVideo(l.file) ? { kind: "video", file: l.file, long: num(l.long, 0.05, 600, 1) } : undefined;
     case "text": {
       const font = AdFonts.find((f) => f.path === l.font) ?? AdFonts[0], style = (font.styles as readonly string[]).includes(String(l.style)) ? String(l.style) : font.styles[0];
       return { kind: "text", text: words(l.text, 2000), font: font.path, style, size: num(l.size, 4, 1000, 60), align: l.align === "Left" || l.align === "Right" ? l.align : "Center" };

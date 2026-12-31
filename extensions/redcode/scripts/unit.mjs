@@ -5169,6 +5169,58 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual([s.made, fs.readdirSync(at("archive")), fs.readdirSync(at("resources", "r6", "tweaks", "my_mod"))], [[], [], [`ad_${id}.yaml`]]);
   });
 
+  await check("ad editor: a video plays from its bar's start, and Apply takes only the Bink videos that are needed", async () => {
+    const { placeIn, repeats } = require("../dist/ads.js"), ap = require("../dist/adProject.js"), vd = require("../dist/videos.js"), sp = require("../dist/startupProject.js");
+    const dir = fs.mkdtempSync(path.join(tmp, "advideo-")), at = (...p) => path.join(dir, "source", ...p), bink = (fill, frames = 90) => {
+      const h = Buffer.alloc(200, fill);
+      h.write("KB2n");
+      for (const [o, n] of [[4, 192], [8, frames], [20, 1280], [24, 720], [28, 30], [32, 1], [40, 0]]) h.writeUInt32LE(n, o);
+      return h;
+    };
+    fs.mkdirSync(at("archive"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "Neon Sign!.bk2"), bink(7));
+    const v = await vd.addAdVideo(dir, path.join(dir, "Neon Sign!.bk2"));
+    assert.deepEqual(v, { file: "neon_sign.bk2", name: "Neon Sign!.bk2", w: 1280, h: 720, long: 3 });
+    assert.equal((await vd.addAdVideo(dir, path.join(dir, "Neon Sign!.bk2"))).file, "neon_sign.bk2", "the same one is not copied twice");
+    fs.writeFileSync(path.join(dir, "Neon Sign!.bk2"), bink(8));
+    assert.equal((await vd.addAdVideo(dir, path.join(dir, "Neon Sign!.bk2"))).file, "neon_sign_2.bk2");
+
+    const layer = (o) => ({ id: "v", name: "Sign", kind: "video", file: v.file, long: 3, color: [1, 1, 1], opacity: 1, start: 1, end: 8, fadeIn: 0, fadeOut: 0, clips: [], place: { x: 512, y: 288, w: 1024, h: 576, turn: 0 }, ...o });
+    let s = ap.readAd(dir, ap.addAd(dir, "Sign"));
+    ap.writeAd(dir, "sign", { ...s, ad: { ...s.ad, length: 8, loop: 0, shapes: ["16x9", "9x16"], layers: [layer(), layer({ id: "x", file: "..\\x.mp4" }), layer({ id: "y", file: "x.exe" })] } });
+    s = ap.readAd(dir, "sign");
+    assert.deepEqual(s.ad.layers.map((l) => [l.kind, l.file, l.long]), [["video", "neon_sign.bk2", 3]], "only names a video of the project can have");
+    assert.deepEqual([repeats(s.ad.layers[0]), repeats(layer({ end: 4.05 })), repeats(layer({ end: 3 }))], [true, false, false]);
+    const tall = placeIn(s.ad, s.ad.layers[0], "9x16");
+    assert.ok(Math.abs(tall.w / tall.h - 16 / 9) < 0.001, "it keeps its form where it covers the screen");
+    // The size: twice what is drawn, in steps, never larger than its own.
+    const own = { width: 1920, height: 1080 };
+    assert.deepEqual([vd.videoSize(own, { w: 1024, h: 576 }), vd.videoSize(own, { w: 200, h: 100 }), vd.videoSize(own, { w: 700, h: 100 }), vd.videoSize({ width: 3840, height: 2160 }, { w: 4000, h: 100 })], [undefined, [480, 272], [1440, 808], [1920, 1080]]);
+
+    const bridge = { fromJson: async (out, { json }) => fs.writeFileSync(out, json) }, t = { bridge, cache: path.join(dir, "cache"), paint: async () => undefined }, id = "sign", f = ap.adFiles("My Mod", id), game = f.video(v.file);
+    s = await ap.applyAd(t, dir, "My Mod", id, s);
+    assert.deepEqual([game, s.made.map((m) => m.path), Object.keys(s.videos)], ["my_mod\\ads\\sign\\neon_sign.bk2", [game, f.animations, f.library, f.tweak.path], [game]]);
+    assert.equal(fs.readFileSync(at("archive", ...game.split("\\"))).toString("latin1", 0, 4), "KB2j", "with the letter the game's own have");
+    const written = () => [f.library, f.animations].map((p) => fs.readFileSync(at("archive", ...p.split("\\")), "utf8")), [widgets, moves] = written();
+    assert.ok(widgets.includes("inkVideoWidget") && widgets.includes(JSON.stringify(game).slice(1, -1)) && moves.includes("inkanimVideoInterpolator"));
+    assert.deepEqual([/"loop":\s*(1|true)/.test(widgets), /"synchronizeToAudio":\s*(1|true)/.test(moves)], [true, false], "longer than the video: over and over, and no sound to follow");
+    ap.writeAd(dir, id, s);
+    assert.deepEqual(ap.readAd(dir, id), s);
+    assert.ok((await ap.adVideos(dir, "My Mod", id, s))[0].made, "one that is right is not made again");
+    fs.appendFileSync(at("archive", ...game.split("\\")), "x");
+    assert.deepEqual([ap.foreignAd(dir, "My Mod", id, s), (await ap.adVideos(dir, "My Mod", id, s))[0].made], [[game], undefined], "one changed by hand is named, and made again");
+    s = await ap.applyAd(t, dir, "My Mod", id, s);
+    fs.writeFileSync(at("raw", "ads", v.file), bink(9));
+    assert.equal((await ap.adVideos(dir, "My Mod", id, s))[0].made, undefined, "another video under the same name too");
+    s = await ap.applyAd(t, dir, "My Mod", id, { ...s, ad: { ...s.ad, layers: [layer({ kind: "box" })] } });
+    assert.deepEqual([s.videos, fs.existsSync(at("archive", ...game.split("\\"))), fs.existsSync(at("raw", "ads", v.file))], [undefined, false, true], "without its layer the game's copy goes, and the modder's stays");
+    fs.rmSync(at("raw", "ads", v.file));
+    await assert.rejects(ap.applyAd(t, dir, "My Mod", id, { ...s, ad: { ...s.ad, layers: [layer()] } }), /not in the project's source\/raw\/ads any more/);
+
+    // A card of the start has no video of its own: a video is a row there.
+    assert.deepEqual(sp.cleanRows([{ kind: "card", id: "c", card: { ...s.ad, layers: [layer(), layer({ id: "b", kind: "box" })] } }]).find((r) => r.kind === "card").card.layers.map((l) => l.kind), ["box"]);
+  });
+
   await check("ad editor: the preview draws an ad from the same steps the game's files have", () => {
     const { previewShape } = require("../dist/adPreview.js"), { InkPlay } = require("../dist/inkPlay.js"), { InkHandles, inkDrawables } = require("../dist/inkLayout.js");
     const at = { start: 0, end: 10, fadeIn: 0, fadeOut: 0, opacity: 0.5, color: [1, 0.5, 0] };

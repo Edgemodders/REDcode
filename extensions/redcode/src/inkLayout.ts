@@ -58,6 +58,8 @@ export interface InkDrawable {
   /** A shape's corners, in the widget's own box. */
   points?: [number, number][];
   thickness?: number;
+  /** A video's file. */
+  video?: string;
   /** A group's: the effects that are on, in order, and the mask that cuts it. A mask of the group's own box when `part` is not there. */
   effects?: InkEffectOn[];
   mask?: InkDrawable;
@@ -285,6 +287,7 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       const d: InkDrawable = { kind: Leaves.get(k) ?? More.get(k)!, id, name: str(w.name), m, w: box.w, h: box.h, tint: colorOf(w.tintColor), opacity, around };
       if (k === "Gradient") d.gradient = { from: colorOf(w.startColor), to: colorOf(w.endColor), angle: Number(w.angle) || 0, ...(str(w.gradientMode) === "Rectangular" ? { round: true } : {}) };
       if (k === "QuadShape") d.points = ((w.vertexList as InkPoint[] | undefined) ?? []).map((p) => [p.X, p.Y]);
+      if (k === "Video") d.video = depot(w.videoResource);
       if (k === "Border") d.thickness = Number(w.thickness) || 1;
       if (k === "Mask" && (w.invertMask === 1 || w.invertMask === true)) d.invert = true;
       if (Object.keys(bind).length) d.bind = bind;
