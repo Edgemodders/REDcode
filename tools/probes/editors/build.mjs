@@ -1,0 +1,168 @@
+// SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
+//   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
+// Writes five mods, each a folder and a zip to add in EDGEdeck:
+//   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
+//   EDGE Startup Test Swap    the menu's video replaced at the game's own path, in case the script way fails
+//   EDGE Startup Test Key     a script that tries to pass "press any key"
+//   EDGE Theme Test           the game's red and blue changed by script, F9 for another set, a new menu background
+//   EDGE Ad Test              a new ad in every district and the only one in Kabuki; one of the game's ads replaced
+// The ads are written by REDcode's own code (src/ads.ts, src/inkWrite.ts). The game's folder is only read
+// (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
+// game files (a video, a song) for this PC's test only.
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, "../../..");
+const need = createRequire(path.join(repo, "extensions/redcode/package.json"));
+const game = process.env.REDCODE_GAME_PATH;
+const out = path.resolve(process.argv[2] ?? "");
+if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder for the output");
+if (!game || !process.env.REDBRIDGE_EXE) throw new Error("Set REDCODE_GAME_PATH and REDBRIDGE_EXE");
+fs.mkdirSync(out, { recursive: true });
+
+need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
+const load = createRequire(path.join(out, "code", "x.js"));
+const ads = load("./ads.js"), ink = load("./inkWrite.js");
+const { PNG } = need("pngjs");
+const { BridgeClient } = load(path.join(repo, "extensions/redcode/dist/bridgeClient.js"));
+const bridge = new BridgeClient({ exe: process.env.REDBRIDGE_EXE, gamePath: game });
+bridge.start();
+// Only the mods whose names hold this word, to build one again without the videos.
+const only = process.argv[3] ?? "";
+
+const tar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+const file = (...p) => {
+  const f = path.join(...p);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  return f;
+};
+const win = (p) => p.replace(/\\/g, "/");
+/** A mod: its files under r6 as they are, its archive from `fill`, and a zip. */
+async function mod(name, from, fill) {
+  const dir = path.join(out, name), work = path.join(out, "work", name);
+  if (!name.includes(only)) return dir;
+  fs.mkdirSync(dir, { recursive: true });
+  if (from) fs.cpSync(path.join(here, from), dir, { recursive: true });
+  if (fill) {
+    const archive = path.join(work, "archive"), raw = path.join(work, "raw");
+    for (const d of [archive, raw]) fs.mkdirSync(d, { recursive: true });
+    await fill({
+      dir,
+      write: (p, json) => bridge.fromJson(file(archive, win(p)), { json }),
+      copy: (from, to) => bridge.extract(from, file(archive, win(to))),
+      picture: async (p, w, h, draw) => {
+        const png = new PNG({ width: w, height: h });
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) png.data.set(draw(x / w, y / h).map((n) => Math.round(Math.max(0, Math.min(1, n)) * 255)), (y * w + x) * 4);
+        const f = file(raw, win(p).replace(/\.xbm$/, ".png"));
+        fs.writeFileSync(f, PNG.sync.write(png));
+        await bridge.importFile(f, raw, archive, false, undefined, { group: "TEXG_Generic_UI", compression: "TCM_QualityColor", rawFormat: "TRF_TrueColor", isGamma: true, hasMipchain: false, isStreamable: false });
+      },
+    });
+    const packed = path.join(dir, "archive/pc/mod");
+    fs.mkdirSync(packed, { recursive: true });
+    await bridge.pack(archive, packed, name.replace(/ /g, "_").toLowerCase());
+    const info = await bridge.openMod(path.join(packed, `${name.replace(/ /g, "_").toLowerCase()}.archive`));
+    console.log(`${name}: ${info.files?.length ?? info.items?.length ?? "?"} files in its archive`);
+  }
+  const zip = spawnSync(tar, ["-a", "-c", "-f", path.join(out, `${name}.zip`), ...fs.readdirSync(dir)], { cwd: dir, encoding: "utf8" });
+  if (zip.status) throw new Error(zip.stderr);
+  return dir;
+}
+
+const Gui = "base\\gameplay\\gui\\fullscreen\\", Movies = "base\\movies\\fullscreen\\";
+const mods = [];
+
+mods.push(
+  await mod("EDGE Startup Test", "startup", async (m) => {
+    const p = `${Gui}splash_screen_loading\\splash_screen_loading_animations.inkanim`;
+    const doc = JSON.parse((await bridge.toJson(p)).json);
+    for (const s of doc.Data.RootChunk.sequences) {
+      if (!["logo_train", "logo_train_long", "loc_message", "game_intro"].includes(s.Data.name.$value)) continue;
+      s.Data.definitions = [];
+      s.Data.targets = [];
+    }
+    await m.write(p, JSON.stringify(doc));
+    // Any other video of the game's own stands in for the modder's, under a path of ours.
+    await m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, "edge\\startup_test\\menu.bk2");
+    // The five pieces the main menu plays, all as one other song from the same bank.
+    for (const n of [1040680541, 749435057, 460511222, 117878362, 51955112]) await m.copy("base\\sound\\soundbanks\\media\\706265378.wem", `base\\sound\\soundbanks\\media\\${n}.wem`);
+  }),
+);
+mods.push(await mod("EDGE Startup Test Swap", undefined, (m) => m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, `${Movies}logo_splashscreen\\cp_bg_alpha_faded.bk2`)));
+mods.push(await mod("EDGE Startup Test Key", "startup-key"));
+
+/** Blue at the top left to orange at the bottom right, with a white line every tenth, so stretching and cropping show. */
+const background = (x, y) => {
+  const t = (x + y) / 2, line = (x * 10) % 1 < 0.01 || (y * 10) % 1 < 0.018 ? 0.35 : 0;
+  return [0.05 + 0.75 * t + line, 0.1 + 0.25 * t + line, 0.55 - 0.5 * t + line, 1];
+};
+mods.push(
+  await mod("EDGE Theme Test", "theme", async (m) => {
+    await m.picture(`${Gui}pause_menu\\tex\\menu_bg_texture.xbm`, 3840, 2160, background);
+    await m.picture(`${Gui}pause_menu\\tex\\menu_bg_texture_1080p.xbm`, 1920, 1080, background);
+  }),
+);
+
+// The ad: a picture, two texts, a box and a gradient, with every kind of move, each at its own time.
+const layer = (o) => ({ opacity: 1, start: 0, end: 12, fadeIn: 0, fadeOut: 0, clips: [], color: [1, 1, 1], ...o });
+const clip = (kind, start, end, to, more = {}) => ({ id: `${kind}${start}`, kind, start, end, to, ease: "smooth", ...more });
+const orbitron = { font: "base\\gameplay\\gui\\fonts\\orbitron\\orbitron.inkfontfamily", style: "Medium", align: "Center" };
+const testAd = (title) => ({
+  version: 1, name: title, length: 12, loop: 1, shape: "16x9", shapes: ads.AdShapes.map((s) => s.id), background: [0.02, 0.05, 0.12], light: [0.3, 0.9, 1],
+  layers: [
+    layer({ id: "t", name: "title", kind: "text", text: title, size: 90, ...orbitron, color: [1, 0.95, 0.3], place: { x: 512, y: 110, w: 900, h: 120, turn: 0 }, fadeIn: 1, clips: [clip("slide", 1, 3, [0, 0.55]), clip("slide", 3, 4, [0, 0], { ease: "overshoot" }), clip("grow", 5, 6, [1.2, 1.2]), clip("grow", 6, 7, [1, 1]), clip("light", 7, 10, 1.5, { from: -0.5, angle: 20 })] }),
+    layer({ id: "s", name: "second", kind: "text", text: "2077", size: 120, ...orbitron, color: [0.4, 1, 1], place: { x: 820, y: 460, w: 380, h: 150, turn: 0 }, start: 2, end: 11, fadeIn: 1, fadeOut: 1, clips: [clip("glitch", 7, 8, 1), clip("glitch", 8, 9, 0)] }),
+    layer({ id: "p", name: "picture", kind: "picture", file: "sun", place: { x: 260, y: 330, w: 340, h: 340, turn: 0 }, clips: [clip("turn", 0, 6, 180, { ease: "linear" }), clip("turn", 6, 9, 90), clip("fade", 9, 9.5, 0.3), clip("fade", 9.5, 10, 1), clip("blur", 3, 4, 1), clip("blur", 4, 5, 0)] }),
+    layer({ id: "b", name: "box", kind: "box", color: [1, 0.2, 0.3], place: { x: 640, y: 300, w: 120, h: 120, turn: 0 }, clips: [clip("color", 2, 4, [0.2, 1, 0.4]), clip("slant", 4, 6, [0.4, 0]), clip("slide", 6, 8, [0.2, 0], { ease: "hold" })] }),
+    layer({ id: "g", name: "gradient", kind: "gradient", color: [0.05, 0.15, 0.45], to: [0.5, 0.1, 0.4], angle: 90, place: { x: 512, y: 288, w: 1024, h: 576, turn: 0 }, clips: [clip("wipe", 0, 2, 1, { angle: 45, from: 0 })] }),
+  ],
+});
+/** An orange disc with a white dot at its top, so a turn shows which way it goes. */
+const sun = (x, y) => {
+  const r = Math.hypot(x - 0.5, y - 0.5), dot = Math.hypot(x - 0.5, y - 0.15) < 0.07;
+  return r > 0.49 ? [0, 0, 0, 0] : dot ? [1, 1, 1, 1] : [1, 0.55 - 0.4 * r, 0.1, 1];
+};
+async function writeAd(m, ad, id, library, animations, atlas, names) {
+  const pictures = { atlas, part: (f) => f };
+  const made = ad.shapes.map((s) => ads.adShape(ad, id, s, pictures));
+  if (names) made.forEach((x, i) => (x.item.name = names(ad.shapes[i])));
+  await m.write(library, ink.widgetLibrary({ items: made.map((x) => x.item), animations, atlases: [atlas] }));
+  await m.write(animations, ink.animLibrary(made.map((x) => x.sequence)));
+}
+mods.push(
+  await mod("EDGE Ad Test", undefined, async (m) => {
+    const at = "edge\\ad_test\\", atlas = `${at}ad_test.inkatlas`, sizes = [512, 256, 176], sheets = [`${at}ad_test.xbm`, `${at}ad_test_1080p.xbm`, `${at}ad_test_720p.xbm`];
+    for (let i = 0; i < 3; i++) await m.picture(sheets[i], sizes[i], sizes[i], sun);
+    await m.write(atlas, ink.atlasFile(sheets, [{ name: "sun", left: 0, top: 0, right: 1, bottom: 1 }]));
+    await writeAd(m, testAd("EDGE AD TEST"), "edge_ad_test", `${at}ad_test.inkwidget`, `${at}ad_test.inkanim`, atlas);
+    // The game's still Abydos ad, at its own paths and with its own names.
+    const abydos = "base\\gameplay\\gui\\world\\adverts\\abydos\\abydos.inkwidget";
+    await writeAd(m, testAd("IN PLACE OF ABYDOS"), "abydos", abydos, `${at}abydos.inkanim`, atlas, (s) => `abydos_${s.replace("3_3", "3.3")}`);
+    const groups = ads.AdGroups.map((g) => g.id).filter((g) => g !== "Adverts.Kabuki");
+    const tweak = ads.adTweak({ id: "edge_ad_test", library: `${at}ad_test.inkwidget`, shapes: ads.AdShapes.map((s) => s.id), groups });
+    fs.writeFileSync(file(m.dir, "r6/tweaks/EdgeAdTest/ad.yaml"), `${tweak}\n# Kabuki shows nothing else, so the test needs no luck.\nAdverts.Kabuki.advertisements:\n  - Adverts.edge_ad_test\n`);
+  }),
+);
+await bridge.stopAndWait();
+
+/** The game's own compiler in a box of its own, beside Codeware's scripts, as the mods would be in the game. */
+function compile(label, dirs) {
+  const box = path.join(out, "check", label);
+  for (const d of ["engine/tools", "r6/cache", "r6/logs", "r6/scripts"]) fs.mkdirSync(path.join(box, d), { recursive: true });
+  for (const f of ["scc.exe", "scc_lib.dll"]) fs.copyFileSync(path.join(game, "engine", "tools", f), path.join(box, "engine", "tools", f));
+  const cache = path.join(game, "r6", "cache"), kept = path.join(cache, "final.redscripts.bk");
+  fs.copyFileSync(fs.existsSync(kept) ? kept : path.join(cache, "final.redscripts"), path.join(box, "r6", "cache", "final.redscripts"));
+  fs.cpSync(path.join(game, "red4ext", "plugins", "Codeware", "Scripts"), path.join(box, "r6", "scripts", "Codeware"), { recursive: true });
+  for (const d of dirs) if (fs.existsSync(path.join(d, "r6", "scripts"))) fs.cpSync(path.join(d, "r6", "scripts"), path.join(box, "r6", "scripts"), { recursive: true });
+  spawnSync(path.join(box, "engine", "tools", "scc.exe"), ["-compile", path.join(box, "r6", "scripts")], { encoding: "utf8" });
+  const log = fs.readFileSync(path.join(box, "r6", "logs", "redscript_rCURRENT.log"), "utf8");
+  const good = /Compilation complete/.test(log) && !/\[ERROR/.test(log);
+  console.log(`scripts: ${good ? "compile" : "DO NOT COMPILE"}`);
+  for (const l of log.split(/\r?\n(?=\[)/).filter((l) => /\[(ERROR|WARN)/.test(l))) console.log(`  ${l.trim()}`);
+  return good;
+}
+process.exit(compile("all", mods) ? 0 : 1);
