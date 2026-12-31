@@ -5015,6 +5015,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 |---|---|
 | 2026-12-31, by script | Unit checks: the easings, the steps, wipes, gradients, masks, effects, reading and keeping. The page in Chrome over the real REDbridge 0.25.0: 303 ads listed and every file read, no error. 118 moving ads compared with their still twins by numbers: most the same to the last pixel at some moment, those that differ and were looked at differ by design. Perk Trees' six screens the same to the last pixel as before. Not run in VS Code |
 | 2026-12-31, EDGEweb's run on ff13df7 (EDGEkit, REDbridge 0.25.0) | AE-1 to AE-8 pass; the first list came after 13 seconds. In 1:1, 4:3 and 3:4 **Combatcab Animated** shows a brighter orange block at the lower left while the taxi drives in or out. That is in the game's own file: a plain rectangle lies there under a picture that ends above it. AE-9 waits for the game |
+| 2026-12-31, EDGEweb's run in the game, third start | **AE-9 run.** **Combatcab** is the same drawing with the same 9.4 s round; the game shows it brighter and paler, and its teal band darker (mostly the game's exposure and glow: with less of it, All Foods 2 was nearly the editor's yellow-orange). **Tiancha** and **All Foods 2** stood still in the game while they were watched (near -1482, 1501 to 1531, 31, V about 36 m away), Combatcab in the same place moved. The box around Tiancha's face has hard edges in the game too, fainter than in the editor. Looked at again the same day: about 10 m away along the ground All Foods 2 moves, with the editor's round; from about 35 m it holds at the picture of the veggie man for all of 24 s, while two Combatcabs move, one of them farther away |
 
 ## Ad Editor: a still ad of your own (AD2)
 
@@ -5035,6 +5036,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | AO-11 | Change the text's color, then run **Developer: Reload Window** from F1 | "Changed since Apply" before and after, with the same ad open and everything in it |
 | AO-12 | Click **Take Out** and answer the question | The seven files are gone, the ad and its pictures stay, and **Apply** can be clicked |
 | AO-13 | Click **Delete** and answer **Delete** | It is gone from **Yours**. Its file is in the recycle bin; the pictures are still in `source/raw/ads` |
+| AO-14 | Click **New Ad**, type `Too Wide` and press Enter. Click **Text** and type `THIS TEXT IS FAR TOO LONG FOR THE SCREEN OF ONE AD` in **Words**, then set **Size** to `120`. Then set **Size** to `20` | A line under **Words**: "Larger than the screen in 16:9: its ends are cut off there." With the small size it goes away |
 
 | Run | Result |
 |---|---|
@@ -5198,7 +5200,7 @@ Since TH2 the editor opens on **Colors**: click **Background** at the top left b
 | TE-23 | Click **Apply** | "In the project" within a few seconds. `source/archive/base/gameplay/gui/common` has `main_colors.inkstyle` |
 | TE-24 | Close the tab, run **REDcode: Open Theme Editor** again | The same colors, "In the project" |
 | TE-25 | Click **Back to the Game's**, then **Take Out** | The file and its empty folders are gone. The colors stay in the editor, "Not applied yet" |
-| TH-5 | In the game, with a theme made in the editor installed: open the Esc menu, the inventory and the map, and look at the HUD | The new colors in all of them. **Look:** do the Esc menu and the HUD look like the editor's preview? Take a picture of each beside it, and write down each place that kept the game's color |
+| TH-5 | In the game, with a theme made in the editor installed (the test mod **EDGE Theme Colors Test** is one, with **EDGE Theme Test** switched off): open the Esc menu, the inventory and the map, and look at the HUD | The new colors in all of them. **Look:** do the Esc menu and the HUD look like the editor's preview? Take a picture of each beside it, and write down each place that kept the game's color |
 
 | Run | Result |
 |---|---|

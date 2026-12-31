@@ -3,7 +3,7 @@
 // drawn by the same code as the game's own ads, from the same description the game's files are written from.
 
 import { freeId, showsNowhere, type AdWhere } from "../src/adClean";
-import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, repeats, setOwnTime, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdScreen, type AdShapeId, type LayerState } from "../src/ads";
+import { adIn, AdFonts, AdGroups, AdShapes, changeIn, layerAt, lengthIn, placeIn, repeats, setOwnTime, shapeSize, tooLargeIn, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdScreen, type AdShapeId, type LayerState } from "../src/ads";
 import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
 import type { Rgb } from "../src/inkWrite";
 import { OwnCanvas, type OwnThings } from "./adOwn";
@@ -1069,8 +1069,9 @@ export class AdEditor {
       t.addEventListener("blur", () => (this.lastKind = ""));
       const letters = (kind: string, make: (x: TextLayer) => void, all = false) => this.edit(kind, (x) => x.kind === "text" && (make(x), this.measure(x)), all);
       const size = this.number("Size", () => (l.kind === "text" ? ((this.layer as TextLayer | undefined)?.size ?? l.size) : 0), (n) => letters(key("size"), (x) => (x.size = n)), { min: 4, max: 1000, title: this.host.card ? "The letters' size: the screen is 1024 across" : "The letters' size in the ad's own shape" });
+      const words = this.field("Words", t, "A letter the font does not have shows here in another font, and may be missing in the game");
       form.append(
-        this.field("Words", t, "A letter the font does not have shows here in another font, and may be missing in the game"),
+        words,
         this.select("Font", AdFonts.map((f) => ({ value: f.path, label: f.label })), l.font, (v) => letters("font", (x) => {
           const f = AdFonts.find((o) => o.path === v)!;
           Object.assign(x, { font: v, style: (f.styles as readonly string[]).includes(x.style) ? x.style : (f.styles.find((s) => /Bold/.test(s)) ?? f.styles[0]) });
@@ -1079,7 +1080,16 @@ export class AdEditor {
         this.row(...(["Left", "Center", "Right"] as const).map((a) => button(a, `Several lines are held ${a === "Center" ? "in the middle" : `at the ${a.toLowerCase()}`}`, () => this.edit("align", (x) => x.kind === "text" && (x.align = a), true), l.align === a ? "on" : ""))),
         this.color("Color", l.color, (c) => this.edit(key("color"), (x) => (x.color = c))),
       );
-      this.placeFields = size.fill;
+      // Beside the words, since typing is what makes a text too long.
+      const large = el("p", "warn");
+      words.after(large);
+      const say = () => {
+        const x = this.layer, where = x?.kind === "text" ? tooLargeIn(this.my!.ad, x) : [];
+        large.hidden = !where.length;
+        large.textContent = this.host.card ? "Larger than the screen: its ends are cut off." : `Larger than the screen in ${where.map((s) => AdShapes.find((o) => o.id === s)!.label).join(", ")}: its ends are cut off there.`;
+      };
+      say();
+      this.placeFields = () => (size.fill(), say());
     } else if (l.kind === "picture") {
       const p = this.host.things.picture(l.file), [w, h] = shapeSize(this.shape);
       if (p?.failed) form.append(el("p", "warn", p.failed));

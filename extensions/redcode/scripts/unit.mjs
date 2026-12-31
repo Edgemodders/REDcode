@@ -4656,6 +4656,16 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     }
   });
 
+  await check("ads: a text larger than a shape is named with that shape, turned ones by the room they take", () => {
+    const text = (w, more) => box({ kind: "text", place: { x: 512, y: 288, w, h: 60, turn: 0 }, ...more }), of = (l) => ads.tooLargeIn(adOf([l], { shapes: ["16x9", "9x16", "1x1"] }), l);
+    assert.deepEqual(of(text(1000)), [], "it is made to fit the others");
+    assert.deepEqual(of(text(1100)), ["16x9"], "only in its own shape");
+    const [w] = ads.shapeSize("9x16"), hand = { "9x16": { x: w / 2, y: 100, w: w + 40, h: 40, turn: 0 } };
+    assert.deepEqual(of(text(500, { places: hand })), ["9x16"], "placed by hand");
+    assert.deepEqual(of(text(500, { places: hand, not: ["9x16"] })), [], "not shown there");
+    assert.deepEqual(of(text(700, { place: { x: 512, y: 288, w: 700, h: 60, turn: 90 } })), ["16x9"], "upright it is taller than the screen");
+  });
+
   await check("ads: the game's files name each layer by its place in the list, twice alike, and leave out what is not shown", () => {
     const ad = adOf([box({ id: "gone", hidden: true }), box({ name: "one", start: 1, clips: [{ id: "c", kind: "color", start: 1, end: 2, to: [1, 0, 0], ease: "smooth" }] }), { ...box({ name: "g", clips: [{ id: "c", kind: "color", start: 1, end: 2, to: [1, 0, 0], ease: "smooth" }] }), kind: "gradient", to: [0, 0, 0], angle: 90 }, box({ name: "not here", not: ["16x9"] })]);
     const { item, sequence } = ads.adShape(ad, "x", "16x9", pictures);

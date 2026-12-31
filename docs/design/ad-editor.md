@@ -243,7 +243,8 @@ A second mod that takes out the same screen, or replaces that sector, gets in th
 - The game draws our blur as several copies side by side, cut at the layer's own box. To be looked at: the editor shows a soft blur.
 - How the game draws the glitch, the light and the blur; ours are our own.
 - The color fill (North Oak and a few more): its values are read, what it does to a picture is not known, and it is not drawn.
-- The moving Tiancha ad shows its face in a box with hard edges in REDcode, since its file makes that background about half as large. To be compared with the game.
+- Colors: the game shows an ad brighter and paler than the editor, mostly by the game's exposure and glow (AE-9). The box with hard edges around the moving Tiancha's face is in the game too, fainter.
+- Some moving ads stand still when V is far away: All Foods 2 moves from about 10 m and holds at one picture from about 35 m (AE-9). The game's files mark moments in an ad to pause at, and it held at a full picture, so it probably holds there. Not known: from which distance, and why Combatcab, which has such marks too, moves from farther away. An ad of ours has no such marks. Whether it then always moves, or stops anywhere, is to be looked at.
 - How the game picks an ad from a group. A new one in a full list was on 6 of about 11 screens in one place, on none of 5 in another, and on 1 of about 9 in the city center.
 - How far away a screen gives way to its still picture: not yet at 87 m.
 - Whether anything can be done about the baked pictures seen from afar.

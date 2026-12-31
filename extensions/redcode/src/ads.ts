@@ -142,6 +142,15 @@ export function eased(ease: AdEase, t: number): number {
 /** The game's value for a wipe that shows this much of its layer, 0 to 1 (see `wipeTurned`). */
 export const wipeValue = (shown: number, angle: number): number => (wipeTurned(angle) ? shown : 1 - shown);
 
+/** The ad's shapes in which a layer reaches past two opposite edges: a text's ends are cut off there. */
+export function tooLargeIn(ad: Ad, layer: AdLayer): AdShapeId[] {
+  return ad.shapes.filter((s) => {
+    if (layer.not?.includes(s)) return false;
+    const p = placeIn(ad, layer, s), [w, h] = shapeSize(s), turn = (p.turn * Math.PI) / 180, c = Math.abs(Math.cos(turn)), d = Math.abs(Math.sin(turn));
+    return p.w * c + p.h * d > w + 1 || p.w * d + p.h * c > h + 1;
+  });
+}
+
 /**
  * Where a layer sits in a shape. One placed there by hand stays; the others follow the ad's own shape: a layer that
  * covers the whole screen covers this one too, and the rest keep their size as far as it fits, and their place from

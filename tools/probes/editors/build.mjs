@@ -1,6 +1,6 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes nine mods, each a folder and a zip to add in EDGEdeck:
+// Writes ten mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
@@ -9,6 +9,7 @@
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
+//   EDGE Theme Colors Test    a whole theme as the Theme Editor writes it (TH-5): Violet's colors and background; not with EDGE Theme Test
 //   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
@@ -246,6 +247,18 @@ mods.push(
     const files = { sector: `${at}.streamingsector`, block: `${at}.streamingblock`, xl: { path: "archive\\pc\\mod\\edge_ad_screen_test.archive.xl", in: "resources" }, template: (n) => `${at}\\screen_${n}.ent` };
     await screens.makeScreens(call, fs.mkdtempSync(path.join(out, "work", "screens-")), picked, "Adverts.edge_ad_test", files, (place, write) => write(typeof place === "string" ? file(m.archive, win(place)) : file(m.dir, win(place.path))));
     for (const s of picked) console.log(`  ${s.name}, ${s.shape}, at ${s.at.join(", ")}`);
+  }),
+);
+// Written by the editor's own Apply, with its build in dist.
+mods.push(
+  await mod("EDGE Theme Colors Test", undefined, async (m) => {
+    const dist = (f) => load(path.join(repo, "extensions/redcode/dist", f)), themes = dist("themeProject.js"), { Backdrops } = dist("backdrop.js"), { ColorSets } = dist("themeColors.js"), { paintAside } = dist("themePaint.js");
+    const project = fs.mkdtempSync(path.join(out, "work", "theme-")), violet = (list) => list.find((x) => x.name === "Violet");
+    fs.mkdirSync(path.join(project, "source", "archive"), { recursive: true });
+    const tools = { bridge, cache: path.join(project, "cache"), paint: (job) => paintAside(path.join(repo, "extensions/redcode/dist/themePaint.js"), job) };
+    const done = await themes.applyTheme(tools, project, themes.withTheme(themes.readTheme(project), violet(Backdrops).backdrop, violet(ColorSets).colors));
+    if (done.made.length !== 6) throw new Error("The theme should be six files");
+    fs.cpSync(path.join(project, "source", "archive"), m.archive, { recursive: true });
   }),
 );
 await bridge.stopAndWait();
