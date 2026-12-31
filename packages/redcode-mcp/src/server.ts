@@ -16,6 +16,7 @@ import type { CallToolResult, ToolAnnotations } from "@modelcontextprotocol/sdk/
 import { z, type ZodRawShape } from "zod";
 import { audioFormat, GameSoundIndex, opusSound, parseOpusInfo, wwiseHash, type OpusIndex } from "../../../extensions/redcode/src/audio";
 import { BridgeClient, KeyAccess } from "../../../extensions/redcode/src/bridgeClient";
+import { answerFree } from "../../../extensions/redcode/src/bridgeRest";
 import * as anim from "../../anim-core/src/index";
 import * as lipsync from "../../lipsync-core/src/index";
 import * as world from "../../world-view/src/host";
@@ -78,10 +79,13 @@ const log = (line: string) => process.stderr.write(`[redcode-mcp] ${line}\n`);
 
 let bridge: BridgeClient | undefined;
 let starting: Promise<BridgeClient> | undefined;
+let freeing: { dispose(): void } | undefined;
 
 async function getBridge(): Promise<BridgeClient> {
   if (bridge?.running) return bridge;
   if (starting) return starting;
+  // Stop REDbridge in a REDcode window ends this one too while no tool uses it.
+  freeing ??= answerFree(() => bridge, () => "assistant");
   starting = (async () => {
     // --keys: the anim_* tools read the Uthana key from the shared store when the environment has none (REDcode's
     // docs/design/keys.md: MCP servers read the store through REDbridge). request() still refuses keys.*.

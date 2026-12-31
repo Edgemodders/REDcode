@@ -986,6 +986,11 @@
         "category": "REDcode"
       },
       {
+        "command": "redcode.stopBridges",
+        "title": "Stop REDbridge",
+        "category": "REDcode"
+      },
+      {
         "command": "redcode.updateBridge",
         "title": "Update REDbridge",
         "category": "REDcode"

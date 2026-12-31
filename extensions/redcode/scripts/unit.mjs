@@ -1730,7 +1730,22 @@ await check("REDbridge client: an idle process is ended and the next call starts
   const [d, kept] = make(undefined);
   await after(60);
   assert.equal(kept.kills, 0, "without idleMs it stays");
+  // Stop REDbridge: at once, but not under a call, just after one when others ask, or with a document open.
+  await d.request("a");
+  assert.equal(d.free(5000), "busy", "used a moment ago");
+  kept.hold = new Promise((r) => (go = r));
+  const slow = d.request("slow");
+  assert.equal(d.free(), "busy");
+  go();
+  await slow;
+  await d.openDocument({ file: "f" });
+  assert.equal(d.free(), "documents");
+  await d.closeDocument("d1");
+  assert.deepEqual([d.free(), d.free(), d.running, kept.kills], ["freed", "off", true, 1]);
+  await d.request("a");
+  assert.equal(kept.starts, 2, "the next call starts it again");
   d.stop();
+  assert.equal(d.free(), "off");
 });
 
 // ---- Animations A3: synced sets (docs/design/animation.md) ----
@@ -4442,6 +4457,156 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual(got.map((d) => [d.name, d.around]), [["b", 0.5], ["a", 0.5]]);
     const gone = handles.children(handles.get(root))[2];
     assert.equal(inkDrawables(handles, handles.get(root), { ...options, keep: new Set([handles.id(gone)]) }).length, 3);
+  });
+}
+
+{
+  const ads = require("../dist/ads.js"), ink = require("../dist/inkWrite.js");
+  // The game's easings, written apart from the editor's.
+  const curve = {
+    "EasyIn Linear": (t) => t,
+    "EasyInOut Sinusoidal": (t) => 0.5 - 0.5 * Math.cos(Math.PI * t),
+    "EasyIn Quadratic": (t) => t ** 2,
+    "EasyOut Quadratic": (t) => 1 - (1 - t) ** 2,
+    "EasyOut Back": (t) => 1 + 2.70158 * (t - 1) ** 3 + 1.70158 * (t - 1) ** 2,
+  };
+  /** What the game shows of one value at a moment: the step that runs then, or the last one that ran. */
+  const played = (steps, t) => {
+    const s = steps.filter((x) => x.start <= t + 1e-9).pop();
+    const f = curve[`${s.mode} ${s.curve}`];
+    assert.ok(f, `an easing with no check: ${s.mode} ${s.curve}`);
+    const e = f(Math.min(1, (t - s.start) / s.duration)), a = [s.from].flat(), b = [s.to].flat();
+    return a.map((n, i) => n + (b[i] - n) * e);
+  };
+  const near = (a, b, why, by = 5e-3) => a.forEach((n, i) => assert.ok(Math.abs(n - b[i]) < by, `${why}: ${a} for ${b}`));
+  let seed = 7;
+  const random = (a = 0, b = 1) => a + (b - a) * ((seed = (seed * 48271) % 2147483647) / 2147483647);
+  const base = { color: [0.2, 0.6, 1], opacity: 1, start: 0, end: 10, fadeIn: 0, fadeOut: 0, clips: [] };
+  const adOf = (layers, more = {}) => ({ version: 1, name: "a", length: 10, loop: 1, shape: "16x9", shapes: ["16x9"], background: [0, 0, 0], light: [1, 1, 1], layers, ...more });
+  const box = (more) => ({ id: "b", name: "b", kind: "box", place: { x: 300, y: 200, w: 200, h: 100, turn: 0 }, ...base, ...more });
+  const pictures = { atlas: "a.inkatlas", part: (f) => f };
+
+  await check("ads: the steps written for the game show at every moment what the editor's picture shows", () => {
+    const kinds = { slide: 2, fade: 1, grow: 2, turn: 1, slant: 2, color: 3, wipe: 1, glitch: 1, light: 1, blur: 1 };
+    const eases = ["smooth", "linear", "in", "out", "overshoot", "hold"];
+    for (let round = 0; round < 60; round++) {
+      const clips = [];
+      for (const [kind, n] of Object.entries(kinds)) {
+        for (let i = 0; i < 3; i++) {
+          if (random() < 0.4) continue;
+          const start = random(0, 9), value = () => (n === 1 ? random() : Array.from({ length: n }, () => random()));
+          clips.push({ id: `${kind}${i}`, kind, start, end: start + random(0.2, 4), to: value(), ease: eases[Math.floor(random(0, 6))], angle: 30, ...(random() < 0.3 ? { from: value() } : {}) });
+        }
+      }
+      const start = random(0, 3), layer = box({ clips, start, end: random(start + 1, 10), fadeIn: random(0, 1), fadeOut: random(0, 1), opacity: random(0.3, 1) });
+      const ad = adOf([layer], { loop: round % 3 ? 1 : 0 }), shape = ads.AdShapes[round % ads.AdShapes.length].id, [w, h] = ads.shapeSize(shape);
+      const { item, sequence } = ads.adShape(ad, "x", shape, pictures), steps = sequence.targets[0]?.steps ?? [];
+      const by = {};
+      for (const s of steps) (by[s.what === "Effect" ? s.effect : s.what] ??= []).push(s);
+      for (const [what, list] of Object.entries(by)) {
+        near([list[0].start, list.at(-1).start + list.at(-1).duration], [0, 10], `${what} runs from the start to the end`);
+        for (let i = 1; i < list.length; i++) near([list[i].start], [list[i - 1].start + list[i - 1].duration], `${what} has no gap`);
+      }
+      const turn = ads.placeIn(ad, layer, shape).turn, node = item.children[0];
+      // A hold turns over in the last hundredth of a second, and a cut lies on a step's edge: look beside both.
+      const edges = steps.flatMap((s) => [s.start, s.start + s.duration]);
+      for (let t = 0.003; t < 10; t += 0.057) {
+        if (edges.some((e) => Math.abs(e - t) < 0.011)) continue;
+        const at = ads.layerAt(ad, layer, shape, t), why = `round ${round}, ${t.toFixed(3)} s`;
+        const see = (what, still) => (by[what] ? played(by[what], t) : still);
+        // A clip cut short is written as short straight pieces, so it may be a hair off.
+        near(see("Translation", [0, 0]), [at.dx, at.dy], `${why} slide`, 5);
+        near(see("Scale", [1, 1]), at.scale, `${why} grow`);
+        near(see("Rotation", [turn]), [turn + at.turn], `${why} turn`);
+        near(see("Shear", [0, 0]), at.slant, `${why} slant`);
+        near(see("Color", node.tint), at.color, `${why} color`);
+        near(see("Transparency", [node.opacity]), [at.opacity], `${why} fade`, 0.01);
+        near(see("Glitch", [0]), [at.glitch], `${why} glitch`);
+        near(see("BoxBlur", [0]), [at.blur], `${why} blur`);
+        if (at.wipe) near(see("LinearWipe"), [at.wipe.amount], `${why} wipe`);
+        if (at.light) near(see("LightSweep"), [at.light.amount], `${why} light`);
+      }
+    }
+  });
+
+  await check("ads: a clip starts from the value at that moment, one with a start of its own waits there, and the end leads back", () => {
+    const x = (clips, t, more) => ads.layerAt(adOf([box({ clips })], more), box({ clips }), "16x9", t).turn;
+    const two = [{ id: "1", kind: "turn", start: 0, end: 4, to: 100, ease: "linear" }, { id: "2", kind: "turn", start: 2, end: 4, to: 0, ease: "linear" }];
+    near([x(two, 1), x(two, 2), x(two, 3), x(two, 8)], [25, 50, 25, 0], "the second starts from 50");
+    const waits = [{ id: "1", kind: "turn", start: 3, end: 5, to: 90, from: -90, ease: "linear" }];
+    near([x(waits, 0), x(waits, 4), x(waits, 8), x(waits, 9.5), x(waits, 9.9999)], [-90, 0, 90, 0, -90], "waits, turns, stays, leads back");
+    near([x(waits, 9.9, { loop: 0 })], [90], "with a cut it stays to the end");
+  });
+
+  await check("ads: in another shape a background covers the screen, a picture keeps its form, and nothing leaves it", () => {
+    for (const { id } of ads.AdShapes) {
+      const [w, h] = ads.shapeSize(id);
+      const full = box({ place: { x: 512, y: 288, w: 1024, h: 576, turn: 0 } }), ad = adOf([full]);
+      near(Object.values(ads.placeIn(ad, full, id)), [w / 2, h / 2, w, h, 0], `${id}: the box covers it`, 0.6);
+      const pic = ads.placeIn(ad, { ...full, kind: "picture", file: "f" }, id);
+      assert.ok(pic.w >= w - 1 && pic.h >= h - 1 && Math.abs(pic.w / pic.h - 1024 / 576) < 1e-3, `${id}: the picture`);
+      for (const [px, py] of [[110, 60], [900, 500], [512, 288]]) {
+        const p = ads.placeIn(ad, box({ place: { x: px, y: py, w: 200, h: 100, turn: 0 } }), id);
+        assert.ok(p.x - p.w / 2 >= -0.01 && p.x + p.w / 2 <= w + 0.01 && p.y - p.h / 2 >= -0.01 && p.y + p.h / 2 <= h + 0.01, `${id}: ${JSON.stringify(p)}`);
+      }
+      const own = { x: 1, y: 2, w: 3, h: 4, turn: 5 };
+      assert.equal(ads.placeIn(ad, box({ places: { [id]: own } }), id), own, "placed by hand");
+    }
+  });
+
+  await check("ads: the game's files name each layer by its place in the list, twice alike, and leave out what is not shown", () => {
+    const ad = adOf([box({ id: "gone", hidden: true }), box({ name: "one", start: 1, clips: [{ id: "c", kind: "color", start: 1, end: 2, to: [1, 0, 0], ease: "smooth" }] }), { ...box({ name: "g", clips: [{ id: "c", kind: "color", start: 1, end: 2, to: [1, 0, 0], ease: "smooth" }] }), kind: "gradient", to: [0, 0, 0], angle: 90 }, box({ name: "not here", not: ["16x9"] })]);
+    const { item, sequence } = ads.adShape(ad, "x", "16x9", pictures);
+    assert.deepEqual(item.children.map((c) => c.name), ["one", "g", "background"]);
+    assert.deepEqual(sequence.targets.map((t) => t.path), [[0], [2]], "a gradient's two colors stay as they are");
+    const file = JSON.parse(ink.widgetLibrary({ items: [item], animations: "a.inkanim", atlases: ["a.inkatlas"] })).Data.RootChunk;
+    const [, made] = file.libraryItems, plain = made.package.Data.File.RootChunk.rootWidget, full = made.packageData.Data.Chunks[0].rootWidget;
+    const names = (r) => r.Data.children.Data.children.map((c) => [c.Data.name.$value, c.Data.parentWidget.HandleRefId === r.HandleId]);
+    assert.deepEqual(names(plain), [["one", true], ["g", true], ["background", true]]);
+    assert.deepEqual(names(full), names(plain));
+    const ids = JSON.stringify(file).match(/"HandleId":"(\d+)"/g);
+    assert.equal(new Set(ids).size, ids.length, "every handle has a number of its own");
+    const tweak = ads.adTweak({ id: "mine", library: "m\\a.inkwidget", shapes: ["16x9", "3_3x1"], groups: ["Adverts.Kabuki"] });
+    assert.match(tweak, /Adverts\.mine_3_3x1:\n  \$type: gamedataAdvertisementFormatDef_Record\n  format: Format_3_3x1\n  libraryName: mine_3_3x1/);
+    assert.match(tweak, /Adverts\.Kabuki\.advertisements:\n  - !append Adverts\.mine\n/);
+  });
+
+  await check("theme: a font file goes into the game's wrapper byte for byte", () => {
+    const font = Buffer.from([0, 1, 0, 0, 200, 255]);
+    assert.deepEqual(Buffer.from(JSON.parse(ink.fontFile(font.toString("base64"))).Data.RootChunk.fontBuffer.Bytes, "base64"), font);
+  });
+}
+
+{
+  const rest = require("../dist/bridgeRest.js");
+  const p = (pid, mb, exe, parent) => ({ pid, mb, exe, parent });
+  const code = "Code", store = "C:\\g\\edgemodders.redcode-cyberpunk\\bridge\\0.25.0\\REDbridge.exe";
+  const before = [p(1, 1126, store, code), p(2, 1100, store, code), p(3, 900, "C:\\g\\edgemodders.edgedeck\\bridge\\REDbridge.exe", code), p(4, 1200, store, "node"), p(5, 1269, store, "REDnode-overlay"), p(6, 1900, store, "node")];
+
+  await check("stop REDbridge: the message counts what was freed, says who uses theirs and who did not answer", () => {
+    assert.deepEqual(before.map(rest.ownerOf), ["editor windows", "editor windows", "EDGEdeck", "assistants", "REDnode", "assistants"]);
+    const text = rest.freeText({ before, answers: [{ pid: 1, tool: "REDcode", where: "MyMod", result: "freed" }, { pid: 2, tool: "REDcode", where: "Other", result: "documents" }, { pid: 6, tool: "REDcode", where: "assistant", result: "freed" }] });
+    assert.equal(text, '2 REDbridges stopped, 3.0 GB freed. Each starts again by itself when it is needed. In use in "Other": game files open. 3 more did not answer (3.3 GB): 1 of EDGEdeck, 1 of assistants, 1 of REDnode. They belong to other tools or older versions.');
+    assert.equal(rest.freeText({ before: [], answers: [] }), "No REDbridge is running.");
+    assert.equal(rest.freeText({ before: before.slice(0, 1), answers: [{ pid: 1, tool: "REDcode", result: "busy" }] }), "No REDbridge was stopped. In use in a window with no folder: working.");
+    assert.deepEqual(rest.readProcesses("12\t1100\tC:\\a\\REDbridge.exe\r\n13\t\t\r\nlisted\r\nparent\t12\tCode\r\nparent\t99\tnode\r\nrubbish\r\n"), [p(12, 1100, "C:\\a\\REDbridge.exe", "Code"), p(13, 0, "", "")]);
+  });
+
+  await check("stop REDbridge: a request reaches a window that has one, which keeps it while it works", async () => {
+    const was = process.env.LOCALAPPDATA;
+    process.env.LOCALAPPDATA = path.join(tmp, "rest");
+    const asked = [];
+    const fake = (pid, result) => ({ pid, free: (quiet) => (asked.push([pid, quiet]), result) });
+    const windows = [rest.answerFree(() => fake(70001, "freed"), () => "One"), rest.answerFree(() => fake(70002, "busy"), () => undefined), rest.answerFree(() => fake(undefined, "freed"), () => "asleep"), rest.answerFree(() => undefined, () => "none")];
+    try {
+      const { answers } = await rest.askFree(900);
+      assert.deepEqual(answers.sort((a, b) => a.pid - b.pid), [{ pid: 70001, tool: "REDcode", where: "One", result: "freed" }, { pid: 70002, tool: "REDcode", result: "busy" }]);
+      assert.deepEqual(asked.sort(), [[70001, 0], [70002, 0]], "the asking process's own may go straight after a call");
+      assert.deepEqual(fs.readdirSync(path.join(tmp, "rest", "REDcode", "free")), [], "the answers are cleared away");
+    } finally {
+      for (const w of windows) w.dispose();
+      process.env.LOCALAPPDATA = was;
+    }
   });
 }
 

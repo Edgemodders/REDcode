@@ -65,7 +65,7 @@ REDcode is a Cyberpunk 2077 modding IDE built on VS Code, wrapping WolvenKit's C
 
   - `sectors.md` and `other-tools.md` (#35, P1, 2026-12-30): the **Tools** tab in the sector view, with what other tools draw over a sector (places, areas, boxes, camera shots, and since P2 whole meshes, and looks for the sector's own things). Only once a tool ships its side (EDGEquest or EDGEdirector first), or say it as coming.
 
-  - The troubleshooting page and `assistants.md` (2026-12-30): REDbridge ends by itself when idle (30 minutes in a window, 15 for an assistant) and starts again when needed, about 7 seconds.
+  - The troubleshooting page and `assistants.md` (2026-12-30): REDbridge ends by itself when idle (30 minutes in a window, 15 for an assistant) and starts again when needed, about 7 seconds. **Stop REDbridge** (2026-12-31) ends every one that is not in use at once.
   - A page of its own, `perk-trees.md`, and `index.md` (PT1, 2026-12-30): **Open Perk Trees**, the six trees, Locked, Ready and Bought, the panel, the first read of half a minute. A picture of it; say that changing trees is coming.
 
   - `viewers.md`, The game in a tab (2026-12-30): a pick from **Size** lets the game out of the tab for about two seconds and takes it back at that size; the line says so when the tab is smaller than the game.

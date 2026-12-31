@@ -428,6 +428,16 @@ What REDcode does with it:
 
 A malformed entry is skipped, with a line in Output > REDcode. `"files"` entries, for files in the Project and Game Assets views, are planned and are not read yet.
 
+## Stop REDbridge
+
+**REDcode: Stop REDbridge** asks every program on the PC that has a REDbridge of its own to end it while it is not using it, since each holds about 1 GB. A tool that starts its own REDbridge can answer too. It takes two files under `%LOCALAPPDATA%\REDcode`:
+
+1. Watch the folder for `free-request.json`: `{ "id": "12-1798700000000", "at": "2026-12-31T15:00:00.000Z", "pid": 12 }`. Leave out one you have answered, one older than 10 seconds, and one whose `id` is not only letters, digits, `-` and `_`.
+2. If your REDbridge runs: end it, unless a call runs or ended in the last 5 seconds, or it holds an open document. Start it again at your next call.
+3. Write `free\<id>\<pid>.json`, with the process id of your REDbridge: `{ "pid": 4711, "tool": "EDGEmat", "where": "MyMod", "result": "freed" }`. `where` is the window's workspace name, or `assistant` for an MCP server. `result` is `freed`, `busy` or `documents`. Write it under another name first and rename it. The folder is there already; when it is gone, the one that asked has stopped waiting.
+
+It waits 2.5 seconds for answers. REDcode's own code for both sides is `extensions/redcode/src/bridgeRest.ts` (MIT).
+
 ## REDnode packages: the redcode service
 
 REDnode packages, such as EDGEbuilder, cannot reach a VS Code extension's API. For them REDcode installs a small REDnode package with the id `redcode` into the game's `red4ext/plugins/REDnode/apps` folder, when the game has REDnode (REDcode issue #18, since 0.10.5; the setting `redcode.rednode.installPackage` turns it off). It has no window, only a service:

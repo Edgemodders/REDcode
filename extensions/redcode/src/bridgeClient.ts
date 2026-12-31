@@ -62,6 +62,8 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
   private asleep = false;
   private idle: NodeJS.Timeout | undefined;
   private calls = 0;
+  /** When the last call ended. */
+  private lastCall = 0;
   private readonly documentsOpen = new Set<string>();
   /** The game folder a call loaded, which a new process does not know. */
   private loaded: string | undefined;
@@ -129,6 +131,25 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
     this.connection = connection;
   }
 
+  /** The process, while one runs. */
+  get pid(): number | undefined {
+    return this.process?.exitCode === null ? this.process.pid : undefined;
+  }
+
+  /**
+   * Ends the process now to free its memory, as the idle time does: the next call starts it again. It is kept while a
+   * call runs or ended less than `quietMs` ago ("busy"), and while a document is open ("documents").
+   */
+  free(quietMs = 0): "freed" | "off" | "busy" | "documents" {
+    if (!this.running || this.asleep) return "off";
+    if (this.calls > 0 || Date.now() - this.lastCall < quietMs) return "busy";
+    if (this.documentsOpen.size > 0) return "documents";
+    this.stop();
+    this.asleep = true;
+    this.emit("log", "REDbridge was stopped to free its memory. The next call starts it again.");
+    return "freed";
+  }
+
   /** Counts the idle time from now. */
   private rest(): void {
     clearTimeout(this.idle);
@@ -175,7 +196,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
 
   private async call<T>(method: string, params?: Record<string, unknown>): Promise<T> {
     if (this.asleep) {
-      this.emit("log", "Starting REDbridge again after its idle time.");
+      this.emit("log", "Starting REDbridge again.");
       this.start();
       if (this.loaded && method !== "archive.load") void this.connection?.sendRequest("archive.load", { gameDir: this.loaded }).catch(() => undefined);
     }
@@ -194,6 +215,7 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
       return result;
     } finally {
       this.calls--;
+      this.lastCall = Date.now();
       if (connection === this.connection) this.rest();
     }
   }

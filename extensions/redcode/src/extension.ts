@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { answerFree, askFree, freeText } from "./bridgeRest";
 import { AssetBrowser, type AssetNode, type AssetRow } from "./assetBrowser";
 import { searchGameFiles as showGameSearch } from "./gameSearch";
 import { showViewInput } from "./viewInputBox";
@@ -353,6 +354,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.filterProjectFromPalette", () => filterProject()),
     vscode.commands.registerCommand("redcode.clearProjectFilter", () => explorer.setFilter("")),
     vscode.commands.registerCommand("redcode.restartBridge", () => restartBridge(context)),
+    vscode.commands.registerCommand("redcode.stopBridges", () => stopBridges()),
+    answerFree(() => bridge, () => vscode.workspace.name),
     vscode.commands.registerCommand("redcode.updateBridge", () => updateBridge(context, false)),
     vscode.commands.registerCommand("redcode.installBridge", () => updateBridge(context, true)),
     vscode.commands.registerCommand("redcode.showLog", () => log.show(true)),
@@ -2228,6 +2231,17 @@ function restartBridge(context: vscode.ExtensionContext, onReady?: (info: Bridge
   bridge = undefined;
   lastInfo = undefined;
   startBridge(context, onReady);
+}
+
+/**
+ * Stop REDbridge: every REDcode window and assistant that is not using its REDbridge ends it, to free its memory. Each
+ * starts it again by itself when it needs it.
+ */
+async function stopBridges(): Promise<void> {
+  const answers = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "REDcode: stopping REDbridge where it is not used" }, () => askFree());
+  const text = freeText(answers);
+  log.appendLine(text);
+  void vscode.window.showInformationMessage(`REDcode: ${text}`);
 }
 
 /** Stops the bridge and waits for the process to go, so its exe can be replaced. */

@@ -4926,3 +4926,19 @@ After: turn off and remove all four EDGE Perk Test mods in EDGEdeck and deploy. 
 | Run | Result |
 |---|---|
 | 2026-12-30, built, by script | The scripts compile with the installed game's own compiler (in a folder of its own): the screen alone, with the new perk under 900 and under 901, and beside every script mod installed on the dev PC. A copy with a mistake put in on purpose fails, so the check works. Nothing has run in the game |
+
+## Stop REDbridge
+
+The owner's ask of 2026-12-31: free the memory of every REDbridge nobody is using (that day 54 of them held 59 GB on the owner's PC: 20 of REDcode windows on 0.10.20, 20 of EDGEdeck, 13 of assistants' servers, 1 of REDnode).
+
+Before: a REDcode built from main in two VS Code windows, each with a REDcode project open. Windows on an older REDcode do not answer; the message counts them.
+
+| Step | Do | Should see |
+|---|---|---|
+| SB-1 | In both windows open the **Game Assets** view and wait for its folders. In the first, press F1 and run **REDcode: Stop REDbridge** | A line that it is stopping, then "2 REDbridges stopped, ... GB freed. Each starts again by itself when it is needed.", and any others by whose they are |
+| SB-2 | In the second window, open another folder in **Game Assets** | It opens after about 5 to 7 seconds |
+| SB-3 | In the second window, double-click any `.mesh` in **Game Assets**, and leave its tab open. In the first window run **REDcode: Stop REDbridge** again | The second window is named as in use, "game files open", and its tab still works |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: the client's rules, the request and its answers, the message. Against a real REDbridge 0.25.0: kept while a file was open in it, then ended (1.2 GB) and its process gone, and the next search woke it in 4.6 s. SB-1 to SB-3 in VS Code not run |
