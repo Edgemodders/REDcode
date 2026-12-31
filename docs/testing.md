@@ -4846,6 +4846,10 @@ EDGEweb counted 54 REDbridge processes on the owner's PC on 2026-12-30, about 59
 | 2026-12-30, unit check in `scripts/unit.mjs` | Pass: ended when idle, started by the next call, kept by a call that runs or an open document, a loaded game folder loaded again, `stop()` stays an end |
 | 2026-12-30, by script against REDbridge 0.24.0 and the game's files, with 3 seconds for the idle time | Pass: the process is gone, a search starts it again in 6.9 s, an open document keeps it for 5 s, and a call in the very moment it ends gets its answer with no exit reported. Not tried: a VS Code window left alone for the full 30 minutes |
 
+| Step | Do | Should see |
+|---|---|---|
+| IB-1 | In VS Code with REDcode (2b87bbd or later) and no game file open in an editor tab, search once in Game Assets, note the process id of its REDbridge.exe, and leave the window alone for 31 minutes. Then search again | The process is gone after the wait, with no message. The second search answers after about 7 seconds, from a new REDbridge.exe |
+
 ## Perk Trees (PT1)
 
 The Perk Trees tab, which shows the game's six perk screens (`docs/design/perk-trees.md`, PT1 as built).
