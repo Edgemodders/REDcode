@@ -262,8 +262,8 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
       return screensNear(call, gameDir!, place.position);
     });
     if (!found) {
-      const pick = await vscode.window.showInformationMessage("The game did not say where V is. Pick a Screen needs the game running with REDnode and a save loaded. Without the game: open a sector in 3D, click a screen and press Show My Ad.", "Run Game", "Search Game Files");
-      if (pick) await vscode.commands.executeCommand(pick === "Run Game" ? "redcode.runGame" : "redcode.searchGameFiles");
+      // Not waited for: until somebody answered it, every later press would stand behind it.
+      void vscode.window.showInformationMessage("The game did not say where V is. Pick a Screen needs the game running with REDnode and a save loaded. Without the game: open a sector in 3D, click a screen and press Show My Ad.", "Run Game", "Search Game Files").then((pick) => pick && vscode.commands.executeCommand(pick === "Run Game" ? "redcode.runGame" : "redcode.searchGameFiles"));
       return;
     }
     if (!found.screens.length) return void vscode.window.showInformationMessage(`There is no ad screen near V${found.whole ? "" : " in the sector V stands in. With the world index (REDcode: Build World Index) this looks at all sectors around V"}.`);

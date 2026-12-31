@@ -119,9 +119,11 @@ export abstract class PictureTab<From, To> extends EditorTab<From, To | PictureA
     if (!list.length) return true;
     const exe = this.rad();
     if (!exe) {
-      const pick = await vscode.window.showWarningMessage(`${this.name}: the game plays Bink videos, and RAD Video Tools, which make one from your MP4, are not on this PC. They are free for a mod.`, "Get RAD Video Tools", "Open Setting");
-      if (pick === "Get RAD Video Tools") this.getRad();
-      else if (pick) await vscode.commands.executeCommand("workbench.action.openSettings", "redcode.radVideoToolsPath");
+      // Not waited for, so that Apply ends here and the next press is heard.
+      void vscode.window.showWarningMessage(`${this.name}: the game plays Bink videos, and RAD Video Tools, which make one from your MP4, are not on this PC. They are free for a mod.`, "Get RAD Video Tools", "Open Setting").then((pick) => {
+        if (pick === "Get RAD Video Tools") this.getRad();
+        else if (pick) void vscode.commands.executeCommand("workbench.action.openSettings", "redcode.radVideoToolsPath");
+      });
       return false;
     }
     return this.progress(
