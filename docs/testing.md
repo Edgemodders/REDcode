@@ -123,6 +123,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Simple motions on a model a tool opened (#68)](#simple-motions-on-a-model-a-tool-opened-68) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-30 | MO-1 to MO-6 **passed** (EDGEweb's run on 3fc4c0a) |
 | [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9 to GA-14 **passed** (EDGEweb's script; GA-11 after a fix); GA-7 and GA-8 closed without a run (2026-12-29, covered by the rest) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
+| [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4926,6 +4927,48 @@ After: turn off and remove all four EDGE Perk Test mods in EDGEdeck and deploy. 
 | Run | Result |
 |---|---|
 | 2026-12-30, built, by script | The scripts compile with the installed game's own compiler (in a folder of its own): the screen alone, with the new perk under 900 and under 901, and beside every script mod installed on the dev PC. A copy with a mistake put in on purpose fails, so the check works. Nothing has run in the game |
+
+## The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)
+
+Tests of `docs/design/startup-editor.md`, `theme-editor.md` and `ad-editor.md` with files made by a script (`tools/probes/editors`), before the editors are built. They answer which way each part works in the game. Two starts of the game, and a third for one start option.
+
+Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PATH` and `REDBRIDGE_EXE` set makes six zips. With the game closed, add **EDGE Startup Test**, **EDGE Theme Test** and **EDGE Ad Test** in EDGEdeck and deploy. No other mod may change the start videos or the menu's background. Any save will do: these tests put nothing into a save.
+
+**First start** (EDGE Startup Test, EDGE Theme Test and EDGE Ad Test on)
+
+| Step | Do | Should see |
+|---|---|---|
+| SU-1 | Start the game and touch nothing until **Press any key** | No logos, no warning about flashing lights, no trailer, and none of their sounds. Write down how long it is black |
+| SU-2 | Press a key and wait for the main menu | Another video moves behind the menu in place of the game's: the game's own trailer, from the start again when it ends. The line at the top reads `EDGE STARTUP TEST   video file found: true   the game's video found: true` |
+| SU-3 | Listen in the main menu for a minute | A song that is not the menu's own. Write down if it stops, starts again or is silent |
+| TH-1 | Look at the main menu's lines and buttons | Violet where the game is red and lime where it is pale blue. The text is a blocky pixel font. Write down which texts are not |
+| TH-2 | Load a save and press Esc, then open **Inventory**, **Cyberware** and **Character**, each from the game's menu | Behind each, blue at the top left to orange at the bottom right with a grid of white lines, in place of the dark red. Write down any screen that keeps the game's |
+| TH-3 | On those screens and in the HUD (health, minimap, quest text), look at headings and at normal text. **Look:** are headings in wide, square letters and normal text in pixel letters? | Headings wide (the font file replaced), normal text pixels (the font by script), colors violet and lime |
+| TH-4 | With **Inventory** open press **F9**. Then close and open it again | Lime and orange in place of violet and lime, and some text larger. Write down whether it changes at once, after opening again, or not at all |
+| AD-1 | Go to Kabuki (fast travel **Kabuki: Central**) and look at the screens and billboards near and far | The ad `EDGE AD TEST` on every ad screen that is near: yellow title, `2077`, an orange disc, a box, a violet and blue ground |
+| AD-2 | Watch one such ad for 24 seconds, two rounds | The ground wipes in; the title moves down and back past its place, grows and gets a light over it; the disc turns, blurs and flickers; the box goes red to green, leans and jumps; `2077` comes at 2 s and breaks up near 8 s. Write down each that does not happen |
+| AD-3 | Walk away from one large billboard until it is far, then back | Write down when our ad gives way to a still picture of a game ad, and when it comes back |
+| AD-4 | In another district, such as Little China, look at ten ad screens | `EDGE AD TEST` on some of them, the game's own on the rest. Write down how many. `IN PLACE OF ABYDOS` where the game had its still Abydos ad |
+
+**Second start** (quit; turn EDGE Startup Test off; add **EDGE Startup Test Team**, **EDGE Startup Test Swap** and **EDGE Startup Test Key**; deploy). EDGE Startup Test and EDGE Startup Test Team are never on together.
+
+| Step | Do | Should see |
+|---|---|---|
+| SU-4 | Start the game and touch nothing | `TEAM CARD ONE` in yellow on blue, sliding in from the left (5 s); a video of about 5 s; `OUR OWN NOTICE` on dark red (5 s). None of the game's logos, warning or trailer |
+| SU-5 | Then touch nothing at **Press any key** for ten seconds | The game goes on to the main menu by itself. If it hangs or shows an error, write down where and press a key |
+| SU-6 | Look at the main menu's video | The trailer's pictures again, now from the game's own path, as faint as the game's own (70 percent) |
+
+**Third start** (quit; turn EDGE Startup Test Key and EDGE Startup Test Swap off; deploy)
+
+| Step | Do | Should see |
+|---|---|---|
+| SU-7 | Start the game with the start option `-skipStartScreen`, and press a key during `TEAM CARD ONE` | Write down what the key skips: the card alone, or everything. Then whether **Press any key** is passed over |
+
+After: turn off and remove all six in EDGEdeck and deploy.
+
+| Run | Result |
+|---|---|
+| 2026-12-31, built, by script | All six mods build. The scripts compile with the installed game's own compiler beside Codeware's. Read back through REDbridge: the game's own part of the start screen is unchanged in both of its copies, with our card, video and notice in front; the font's bytes are those of its file; both copies of the ad are alike. Nothing has run in the game |
 
 ## Stop REDbridge
 

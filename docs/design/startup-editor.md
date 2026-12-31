@@ -4,12 +4,13 @@ title: Startup Editor
 
 # Startup Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. Nothing is built yet. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. The code that writes the start is built and checked against the game's files; the editor is not. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
 
-**The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for two jobs.
+**The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for three jobs.
 
 1. Switch off what plays before the main menu, each part by itself or all at once.
-2. Give the main menu a video and music of the modder's own.
+2. Play a modding team's own clips, credits, warnings and notices there, beside the game's or in their place.
+3. Give the main menu a video and music of the modder's own.
 
 ## What the game does
 
@@ -33,7 +34,7 @@ In this order, from the start of the game:
 
 ## What a modder sees
 
-A tab with three parts and a preview on the right.
+A tab with four parts and a preview on the right.
 
 **Start**
 
@@ -45,6 +46,21 @@ A tab with three parts and a preview on the right.
 | Press any key | Skip, if the test shows a way |
 
 A line on top adds up the time saved.
+
+**Your own start**
+
+The same list, in the order it plays. The game's three parts keep their order, and a team's own parts go anywhere between them.
+
+| Add | What it is |
+|---|---|
+| **Video...** | A clip of the team's own: a `.bk2`, or an MP4 converted on **Apply** as below |
+| **Card...** | A picture, a text or both, with moves, drawn with the [Ad Editor](ad-editor.html)'s layers and timeline: the team's name, credits, a thank you |
+| **Notice...** | A card with a plain layout to start from: a heading and a few lines, for a warning or a message of the team's own |
+
+1. Each row has its length and an on and off switch. Drag a row to move it.
+2. To replace one of the game's parts, set it to **Skip** and put your own in its place. **Replace...** on a row does both at once.
+3. The preview plays one row, or the whole start from the top.
+4. The player can skip it with a key, as with the game's own. How that works with a row of ours is part of the test.
 
 **Menu video**
 
@@ -65,7 +81,8 @@ A line on top adds up the time saved.
 | Part | Way |
 |---|---|
 | Skipping | A copy of the game's animation file, read from the modder's own game, with the switched-off animations empty |
-| The video | A Bink video in the project. REDcode sets the one byte at its start that the game wants. For an MP4 it starts the modder's own RAD Video Tools by their command line, in the background, as a convenience. There is no MCP server for them, and none is needed. REDcode does not include them |
+| Your own start | The same animation file, and the screen it belongs to. A team's videos and cards are laid in front of the game's own, in a box of their own, and shown one after the other by the game's animations. The game's own part of the file stays as it is, which REDcode checks. This replaces two of the game's files, so two mods that change the start cannot both win |
+| The menu video | A Bink video in the project. REDcode sets the one byte at its start that the game wants. For an MP4 it starts the modder's own RAD Video Tools by their command line, in the background, as a convenience. There is no MCP server for them, and none is needed. REDcode does not include them |
 | The preview | The chosen file itself. The game's own video is turned into an MP4 by the same tool, in REDcode's cache |
 | Showing it | By our own small script, which gives the menu our video from a path of its own. No game file is replaced, so it works beside other mods. If the script way fails in the test: by taking the place of the game's video |
 | The music | A `.wem` made by EDGEwave with the modder's own Wwise, as made lines are today. How the menu plays it is what the test decides |
@@ -76,13 +93,14 @@ The settings are kept in one file in the project, so the editor opens again as i
 
 | Stage | What | Done when |
 |---|---|---|
-| SU0 | Tests: RAD's tool from the command line on a made-up clip, then in the game: empty animations, our video by script and by replacing, three ways to the music, a way past Press any key | We know which way each part takes |
+| SU0 | Tests: RAD's tool from the command line on a made-up clip, then in the game: empty animations, a team's card, video and notice, our video by script and by replacing, three ways to the music, a way past Press any key | We know which way each part takes |
 | SU1 | The tab and the skip switches | The game goes to the menu with nothing before it but what it has to wait for |
+| SU1b | Your own start: videos, cards and notices in the list, with their preview | A team's card, its clip and its own notice play before the menu, in the order of the list |
 | SU2 | The menu video with its preview | A chosen MP4 plays behind the menu |
 | SU3 | The menu music | A chosen song plays in the menu and stops when a game loads |
 | SU4 | The panel and the logo | A picture of the modder's own |
 
-Later, if wanted: the loading screens (18 records in TweakDB, each with its own screen file), and the video behind Press any key and Breaching.
+Later, if wanted: the team's names in the menu's **Credits** (the game's credits are a list of sections with names, `creditslong_ep1_pc.credits`, so a section can be added), the loading screens (18 records in TweakDB, each with its own screen file), and the video behind Press any key and Breaching.
 
 ## Agreed
 
@@ -95,6 +113,8 @@ Later, if wanted: the loading screens (18 records in TweakDB, each with its own 
 ## Not checked
 
 - Anything in the game.
+- Whether a clip of ours holds the next part back until it ends, and what a key press does during it.
+- Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. SU3 finds out how a sound of ours can play.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
 - Whether a video with sound of its own is heard in the menu. If so, one file does both jobs.
 - Whether a custom sound of REDmod can take the place of the menu's music.

@@ -4,12 +4,13 @@ title: Theme Editor
 
 # Theme Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. Nothing is built yet. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. Nothing is built yet but the code that writes a font file. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
 
-**The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for two jobs.
+**The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for three jobs.
 
 1. Give the game's menus and HUD a new set of colors.
 2. Change the background behind the pause screens (inventory, cyberware, character and the rest), to a gradient or a picture.
+3. Change the fonts of the menus and the HUD, and how large their text is.
 
 ## What the game does
 
@@ -34,6 +35,21 @@ Asked for by the owner on 2026-12-31 and agreed the same day, with all four reco
 - All these screens share **one picture**, `menu_bg_texture.xbm` (with a smaller copy for lower resolutions): dark red at the top left, nearly black at the bottom right, with faint lines. The game lays it behind the menu and darkens the edges. None of the other screens we looked at has a background picture of its own.
 - The perk screen lays a second, near copy of the picture over it.
 - The Escape menu and the main menu also have the red panel, a picture the [Startup Editor](startup-editor.html) changes.
+
+### The fonts
+
+We counted 9,254 texts in the same 547 menu and HUD files:
+
+| Font | Share of the texts | Where |
+|---|---|---|
+| Raj | 93% (Medium 46%, Regular 28%, Semi-Bold 17%) | Nearly everything a player reads |
+| Arame | 5% | The small code-like lines that decorate the screens |
+| Blender | 2% | Some headings |
+| Orbitron, Digital Readout, Industry, Arial | Under 1% each | Single places |
+
+- A font in the game is a family file with its weights, and each weight is a plain TTF or OTF file inside a file of the game's. So a modder's font needs no conversion.
+- Russian and Ukrainian use a Raj of their own. Chinese, Japanese, Korean, Thai and Arabic have their own fonts. The other 15 languages share Raj.
+- About half of the texts take their weight or size from the same list as the colors: body text, headings, readable text in four sizes, titles, subtitles.
 
 ## What a modder sees
 
@@ -60,6 +76,15 @@ A tab with the colors on the left, a preview in the middle and the picked color 
 3. **Edges**: how dark the edges are.
 4. The perk screen's own copy changes along with it.
 
+**Fonts**
+
+1. A row for each of the game's fonts, by what it is for: **Main** (Raj), **Code** (Arame), **Headings** (Blender) and **Others**. Each shows a sample line in its font.
+2. **Choose Font...** takes a `.ttf` or `.otf` file, or a font installed on the PC. A font with several weights fills them all; each can be picked by hand.
+3. **Size** makes all its text larger or smaller. Under it, the game's own sizes one by one: body, small, readable, titles, subtitles.
+4. The preview shows it at once, with a warning on a text that no longer fits its box.
+5. **Languages**: which letters the font has. A language it cannot write keeps the game's own font, and the editor names it.
+6. A line says that the font goes into the mod, so its license must allow sharing it.
+
 **Apply** writes the theme into the project. Pack and install as always. **Back to the Game's** takes it out again.
 
 ## How it works
@@ -69,6 +94,7 @@ A tab with the colors on the left, a preview in the middle and the picked color 
 | Colors | By our own small script, made for the theme. It writes the changed colors into the game's list as the list loads, and leaves the rest. No game file is replaced, so other mods that change the interface still work, and a game update does not bring back old values. It needs redscript and Codeware. If the test fails: a changed copy of the list in the mod |
 | Screens with colors of their own | The same script, on their own lists |
 | Fixed colors | Not in the first version. Later by changed copies of the few files where it shows |
+| Fonts | A family's weights point to our font, at a path of our own, by the same script, as the family loads. If the test fails: our font at the game's own path. Sizes and weights change with the colors, in the same list |
 | Background | A new picture at the game's path, in both sizes, and the perk screen's copy. This replaces the game's file: we found no other way. Two mods that change the background cannot both win |
 | Preview | The drawing that Perk Trees has, moved into a part that all these editors share. It must learn borders, scrolling lists, circles, grids and text with styles, and colors brighter than white |
 
@@ -78,10 +104,11 @@ The theme is one file in the project, so the editor opens again as it was left, 
 
 | Stage | What | Done when |
 |---|---|---|
-| TH0 | Tests in the game: the script changes Red as the list loads, an open menu changes at once or after it is opened again, a new background picture shows in the inventory, cyberware and character screens | We know the way for each |
+| TH0 | Tests in the game: the script changes Red as the list loads, an open menu changes at once or after it is opened again, a font of ours by script and by replacing a file, larger text, a new background picture shows in the inventory, cyberware and character screens | We know the way for each |
 | TH1 | The background: gradient, picture, edges | A gradient made in REDcode is behind the inventory |
 | TH2 | The colors, with a preview of the Escape menu and the HUD | A whole new set shows in the game's menus and HUD |
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
+| TH3b | The fonts and text sizes, with the preview | A chosen font is in the game's menus and HUD, and Russian and Japanese still read |
 | TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode | A changed color shows without a restart |
 
 ## Agreed
@@ -96,6 +123,8 @@ The theme is one file in the project, so the editor opens again as it was left, 
 ## Not checked
 
 - Anything in the game.
+- Whether a font changes in the running game, or only after a restart.
+- Whether text drawn on screens in the world and in ads follows the same families.
 - Which screen uses which of the game's darkening settings.
 - Whether some colors sit in TweakDB. The four kinds of records we looked at hold none.
 - The world map: its 3D city has colors of its own, outside the interface.
