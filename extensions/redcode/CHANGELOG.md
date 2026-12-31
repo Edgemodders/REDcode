@@ -34,6 +34,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 - **Find Every Copy**: where a mesh stands in the whole city. Pick a thing in the sector view, or a mesh in Game Assets, in your project or in a file's tree, and REDcode lists every sector that places it, nearest first, with the number of copies in each; a pick opens the sector with them selected. Your project's own sectors count as you have them now. It uses the world index, which REDcode offers to build once.
 - **Other tools in the sector view**: a tool that supports it draws its own things over a sector you open in 3D, such as a quest's places and areas or a scene's marks and camera shots. A **Tools** tab lists them to show, hide and fly to, and a click on one tells the tool. Nothing of it is written to the sector. For tool makers: `sectorView` in the API ([#35](https://github.com/Edgemodders/REDcode/issues/35)).
 - **All Copies** on a row of the sector view's list selects everything drawn there with the same mesh.
+- **Perk Trees** (the TweakDB view's menu, or **Open Perk Trees** in the Command Palette): the game's six perk screens, Body to Relic, drawn as the game draws them from your own copy of it. Click a perk to read what it does at each level, what it needs and what it opens, and go to its TweakDB record. **Locked**, **Ready** and **Bought** show how a tree looks at each point. Changing the trees and making new screens come later.
 
 **Changed**
 

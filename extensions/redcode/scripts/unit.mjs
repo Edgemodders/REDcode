@@ -4200,5 +4200,88 @@ await check("packing several projects into one mod: the last wins, nothing is wr
   });
 }
 
+{
+  const { treeLook, shownWires, previewPlayer, lineOffset, tierLook, isOpen } = require("../dist/perkState.js");
+  const perk = (id, more = {}) => ({ id, slot: id, requires: [], levels: 1, points: 4, category: "Simple", ...more });
+  const tree = [perk("root", { levels: 2, category: "Milestone" }), perk("side", { requires: ["root"] }), perk("top", { requires: ["root"], points: 9, category: "Master" })];
+  const links = new Map([
+    ["root", [
+      { target: "side", wires: ["w1"], asks: [], together: false },
+      { target: "top", wires: ["w2"], asks: ["side"], together: true },
+      { target: "top", wires: ["w3"], asks: ["side"], together: false },
+    ]],
+  ]);
+  const states = (look) => Object.fromEntries([...look.cells].map(([k, v]) => [k, v.state]));
+
+  await check("perk trees: a perk opens by its level and by every perk it needs bought in full, as in the game", () => {
+    const at = (level, bought = {}) => treeLook(tree, links, { level, bought: new Map(Object.entries(bought)) });
+    assert.deepEqual(states(at(3)), { root: "RequirementNotMet", side: "RequirementNotMet", top: "RequirementNotMet" });
+    assert.deepEqual(states(at(4)), { root: "Default", side: "Locked", top: "RequirementNotMet" });
+    assert.deepEqual(states(at(9, { root: 1 })), { root: "PartiallyInvested", side: "Locked", top: "Locked" });
+    assert.deepEqual(states(at(9, { root: 2, side: 1 })), { root: "FullyInvested", side: "Bought", top: "Default" });
+    // A perk already bought stays open, whatever V's level has become.
+    assert.equal(isOpen(tree[2], new Map(tree.map((p) => [p.id, p])), { level: 1, bought: new Map([["top", 1]]) }), true);
+    // The Relic's perks ask for no attribute and know no half-bought look.
+    assert.deepEqual(states(treeLook(tree, links, { level: 0, bought: new Map([["root", 1]]) }, true)).root, "Bought");
+  });
+
+  await check("perk trees: only the wires the game draws show, lit by what is bought", () => {
+    assert.deepEqual(shownWires(tree, links).flatMap((w) => w.wires), ["w1", "w2"]);
+    const loose = tree.map((p) => (p.id === "side" ? { ...p, requires: [] } : p));
+    assert.deepEqual(shownWires(loose, links).flatMap((w) => w.wires), ["w3"]);
+    const wires = (level, bought) => Object.fromEntries(treeLook(tree, links, { level, bought: new Map(Object.entries(bought)) }).wires);
+    assert.deepEqual(wires(4, {}), { w1: "Default", w2: "Default" });
+    assert.deepEqual(wires(4, { root: 2 }), { w1: "Available", w2: "Default" });
+    assert.deepEqual(wires(9, { root: 2, side: 1 }), { w1: "Bought", w2: "Available" });
+  });
+
+  await check("perk trees: the previews, the red line and the tiers' texts", () => {
+    assert.deepEqual(new Set(Object.values(states(treeLook(tree, links, previewPlayer("locked", tree))))), new Set(["RequirementNotMet"]));
+    assert.deepEqual(new Set(Object.values(states(treeLook(tree, links, previewPlayer("ready", tree))))), new Set(["Default"]));
+    assert.deepEqual(states(treeLook(tree, links, previewPlayer("bought", tree))), { root: "FullyInvested", side: "Bought", top: "FullyInvested" });
+    const marks = [{ level: 4, height: 0 }, { level: 9, height: 500 }, { level: 15, height: 900 }, { level: 20, height: 1350 }];
+    assert.deepEqual([3, 4, 9, 15].map((l) => -lineOffset(marks, l).line || 0), [0, 0, 500, 900]);
+    // At level 20 the line is above the screen.
+    assert.equal(lineOffset(marks, 20).line, -2160);
+    assert.deepEqual([0, 1, 2, 3].map((t) => tierLook(marks, t, 9).asks), [false, false, true, false]);
+    assert.equal(tierLook(marks, 0, 9).state, "Available");
+    assert.equal(tierLook(marks, 1, 9).state, "Default");
+  });
+
+  const { perkText } = require("../dist/perkTrees.js");
+  await check("perk trees: a perk's text gets its numbers, its keys as words, and no tags", () => {
+    assert.equal(perkText("+{int_0}% speed for {float_1} sec.", { intValues: [20], floatValues: [1, 2.504] }), "+20% speed for 2.5 sec.");
+    assert.equal(perkText('Press <Input actionName="QuickMelee" /> to <Rich color="X">Dash</>.<br>Now', undefined), "Press [Quick Melee] to Dash.\nNow");
+    // A number the record does not give stays visible as missing.
+    assert.equal(perkText("{float_3}", { floatValues: [1] }), "{float_3}");
+  });
+
+  const { inkDrawables, canvasBox, slotBox, InkHandles } = require("../dist/inkLayout.js");
+  const none = { left: 0, top: 0, right: 0, bottom: 0 };
+  await check("ink layout: anchors, margins and slots place a widget as the game does", () => {
+    const l = (anchor, X, Y, margin = {}) => ({ anchor, anchorPoint: { X, Y }, margin: { ...none, ...margin } });
+    assert.deepEqual(canvasBox(l("Centered", 0.5, 0.5, { left: 10 }), 100, 50, 1000, 500), { x: 460, y: 225, w: 100, h: 50 });
+    assert.deepEqual(canvasBox(l("BottomRight", 1, 1, { right: 5, bottom: 7 }), 100, 50, 1000, 500), { x: 895, y: 443, w: 100, h: 50 });
+    assert.deepEqual(canvasBox(l("Fill", 0, 0, { left: 10, right: 20 }), 1, 1, 1000, 500), { x: 10, y: 0, w: 970, h: 500 });
+    assert.deepEqual(slotBox({ HAlign: "Center", VAlign: "Fill", margin: none }, 100, 50, { x: 200, y: 0, w: 300, h: 80 }), { x: 300, y: 0, w: 100, h: 80 });
+  });
+
+  await check("ink layout: hidden widgets stay out unless asked for, opacity goes down, and the last child is the lowest", () => {
+    let n = 0;
+    const layout = { anchor: "TopLeft", anchorPoint: { X: 0, Y: 0 }, margin: none, HAlign: "Fill", VAlign: "Fill" };
+    const widget = (type, name, more = {}, kids) => ({
+      HandleId: String(n++),
+      Data: { $type: `ink${type}Widget`, name: { $value: name }, visible: 1, opacity: 1, size: { X: 10, Y: 10 }, layout, tintColor: { Red: 1, Green: 1, Blue: 1, Alpha: 1 }, renderTransform: { translation: { X: 0, Y: 0 }, scale: { X: 1, Y: 1 }, shear: { X: 0, Y: 0 }, rotation: 0 }, renderTransformPivot: { X: 0.5, Y: 0.5 }, ...more, ...(kids ? { children: { HandleId: String(n++), Data: { children: kids } } } : {}) },
+    });
+    const root = widget("Canvas", "root", { opacity: 0.5, size: { X: 100, Y: 100 }, childOrder: "Backward" }, [widget("Rectangle", "a"), widget("Rectangle", "b"), widget("Rectangle", "gone", { visible: 0 })]);
+    const handles = new InkHandles(root);
+    const options = { partSize: () => undefined };
+    const got = inkDrawables(handles, handles.get(root), options);
+    assert.deepEqual(got.map((d) => [d.name, d.around]), [["b", 0.5], ["a", 0.5]]);
+    const gone = handles.children(handles.get(root))[2];
+    assert.equal(inkDrawables(handles, handles.get(root), { ...options, keep: new Set([handles.id(gone)]) }).length, 3);
+  });
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.send({ passed, failed: failures.length, seen }, () => process.exit(failures.length ? 1 : 0));

@@ -74,6 +74,10 @@ const newFile = { ...client, entryPoints: ["src/newFile.ts"], outfile: "dist/new
 const animsSet = { ...client, entryPoints: ["src/animsSet.ts"], outfile: "dist/animsSet.js" };
 // The state files the redcode REDnode package reads (issues #18 and #32), for scripts/unit.mjs.
 const gameDisplay = { ...client, entryPoints: ["src/gameDisplay.ts"], outfile: "dist/gameDisplay.js" };
+// The game's perk trees (docs/design/perk-trees.md): the layout of a UI file, the reader and the rules, for scripts/unit.mjs.
+const inkLayout = { ...client, entryPoints: ["src/inkLayout.ts"], outfile: "dist/inkLayout.js" };
+const perkTrees = { ...client, entryPoints: ["src/perkTrees.ts"], outfile: "dist/perkTrees.js" };
+const perkState = { ...client, entryPoints: ["src/perkState.ts"], outfile: "dist/perkState.js" };
 // Keeping the game's window on its tab, for tools/probes/game-view/dock-check.mjs.
 const gameDock = { ...client, entryPoints: ["src/gameDock.ts"], outfile: "dist/gameDock.js" };
 // Start, stop and status of the game for the MCP server, for scripts/unit.mjs.
@@ -117,12 +121,15 @@ const meshViewer = {
 // The Lip Sync tab's head (docs/design/lipsync.md): three.js and lipsync-core's face solver for the tab's page.
 const lipsyncHead = { ...meshViewer, entryPoints: ["webview/lipsyncHead.ts"], outfile: "media/lipsync/head.js" };
 
+// The Perk Trees page (docs/design/perk-trees.md); its style is media/perks/perks.css.
+const perkPage = { ...meshViewer, entryPoints: ["webview/perkTrees.ts"], outfile: "media/perks/perks.js" };
+
 // three.js is MIT: its licence text ships beside the bundle that contains it.
 fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead];
+const builds = [extension, client, inkLayout, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

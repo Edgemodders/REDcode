@@ -4829,6 +4829,25 @@ From EDGEmat ([REDcode issue #56](https://github.com/Edgemodders/REDcode/issues/
 | 2026-12-24, by script in a test copy of VS Code, on a game mesh | On: 39 colours in the whole picture where the lit one has 1,585, and the light controls faded. Through Tree and back it stays on and draws the same. Off: the light is back. CO-1 to CO-3 with the Opens Test and EDGEmat not run |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game), with EDGEmat 50c7b03 | **CO-1 to CO-3 as expected**. CO-3: with EDGEmat installed the view starts on EDGEmat, which the step says now |
 
+## Perk Trees (PT1)
+
+The Perk Trees tab, which shows the game's six perk screens (`docs/design/perk-trees.md`, PT1 as built).
+
+| Step | Do | Should see |
+|---|---|---|
+| PV-1 | In VS Code with REDcode, press **Ctrl+Shift+P** and run **REDcode: Open Perk Trees** | A notification with a moving bar for about half a minute the first time, then the Body tree in gold |
+| PV-2 | Click each of the six names at the top, then **Locked**, **Ready** and **Bought** at the top right | Each tree with its own perks and circuits; red, blue and gold looks |
+| PV-3 | In Body, click the large perk in the middle of the bottom row | A thin cyan frame around it. The panel on the right says **Painkiller**, **Rookie, Body 4**, what it does, and the perks it opens |
+| PV-4 | In the panel click a name under **Opens**, then **TweakDB Record** | The other perk is selected; its TweakDB record opens in a tab of its own |
+| PV-5 | Turn the wheel over the tree, drag it, then press **F** | It zooms at the pointer, moves, and is whole again |
+| PV-6 | Close the tab and open Perk Trees again | It is there at once |
+
+| Run | Result |
+|---|---|
+| 2026-12-30, unit checks | 6 new in `scripts/unit.mjs`: the rules for cells and wires, the previews and the red line, the texts, the layout. All pass |
+| 2026-12-30, by script in a test copy of VS Code 1.151.1 (REDbridge 0.24.0, REDnode HUD theme, scratch project) | **PV-1 to PV-6 as expected**: 33 s the first time, 0.7 s after; 18 different pictures for the six trees in their three looks; a real key press for F. The tab is there again after Reload Webviews |
+| 2026-12-30, against the game's own pictures (taken by EDGEweb the same day) | All six trees: the same places, icons, wires and looks. Technical Ability at level 15 and Relic by the pixel: 94% and 96% within 8 of 255 |
+
 ## Perk Trees (PT0)
 
 Three tests of `docs/design/perk-trees.md` in the game, with files made by hand (`tools/probes/perk-trees`), before the editor is built. They answer: does moving a perk by TweakXL alone work, and do the circuits follow; does a brand new perk work, and does a save keep it by its name or by its number; does a screen of our own look like the game's.

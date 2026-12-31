@@ -1,0 +1,23 @@
+/* The Perk Trees page. Loaded after media/cr2w/editor.css, which gives the colours, header, buttons, drawer and stage. */
+body { overflow: hidden; }
+#bar { flex-wrap: wrap; row-gap: 4px; }
+#bar:empty { display: none; }
+#perks { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 12px; }
+.perktabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.perktabs .dim { margin-right: 4px; }
+.perknote { padding: 24px; color: var(--dim); }
+.perkbody { --side: 300px; }
+.perkstage { background: #000; cursor: grab; outline-offset: -1px; touch-action: none; }
+.perkstage.over { cursor: pointer; }
+.perkstage.moving { cursor: grabbing; }
+.perkstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.perkside { overflow: auto; min-width: 0; }
+.perktext { padding: 4px 8px 12px; display: flex; flex-direction: column; align-items: flex-start; }
+.perktext h2 { margin: 8px 0 2px; font-size: 15px; font-weight: 600; color: var(--accent); }
+.perktext h3 { margin: 12px 0 2px; font-size: 12px; font-weight: 600; color: var(--dim); }
+.perktext p { margin: 2px 0; line-height: 1.45; overflow-wrap: anywhere; }
+.perktext .says { white-space: pre-line; }
+.perktext .mono { font-family: var(--mono); font-size: 12px; }
+.perktext button.link { padding: 1px 0; text-align: left; }
+.perktext button.record { margin-top: 12px; }
+.perkicon { width: 120px; height: 120px; align-self: center; border: 1px solid var(--line); }

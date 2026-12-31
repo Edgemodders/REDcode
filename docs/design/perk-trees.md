@@ -97,6 +97,24 @@ Read in the game's scripts while PT0 was written, for PT5:
 - The game opens a perk for buying only when an attribute goes up or the perk before it is bought. In a save that has that perk already, a new perk behind it would never open by itself, so the script that adds it asks the game to look again.
 - Resetting all perks goes through the numbers 0 to 188 and no further. A new perk has a higher number, so it would stay bought and its point would not come back, unless our script sells it.
 
+## PT1 as built
+
+Built 2026-12-30: **Open Perk Trees**, one tab with the six trees. `src/perkTrees.ts` reads the game through REDbridge (`perkData`: the screen file, its styles, pictures and font, the perks from TweakDB, the texts) and keeps the result in REDcode's cache for the game build: about 30 seconds the first time, then at once. `src/inkLayout.ts` places the widgets of an `.inkwidget` file, `src/perkState.ts` holds the game's rules for cells and wires, `webview/perkDraw.ts` draws, `webview/perkTrees.ts` is the page.
+
+What it took to match the game, measured on its own pictures at 3840 by 2160:
+
+| Found | So |
+|---|---|
+| The game mixes its interface pictures in linear light | The page draws with WebGL into an sRGB picture. A plain canvas makes every faint colour too dark |
+| The pictures hold their colours already multiplied by their alpha | Alpha is not multiplied in again. Doing so loses the glow around bought perks and the red haze above the line |
+| Opacity in the styles goes to 1.5, and the game stops at 1 | So does the page |
+| The levels of the tiers are 4, 9, 15 and 20 in TweakDB; the screen file says 16 | TweakDB's are used |
+| Children of a canvas are drawn from the last to the first | The same here |
+| A wire can ask about other places: it shows only when the perk there needs the same perk, or only when it does not | `shownWires` in `perkState.ts`; PT3's circuits need the same |
+| The game's font in the screen is a plain TrueType file inside a `.fnt` | The page uses the player's own copy of it |
+
+Next to the game's pictures all six trees have the same places, icons, wires and looks. On the two pictures with nothing in the way (Technical Ability at level 15, Relic), 94 and 96 of 100 pixels in the tree's area are within 8 of 255 of the game's, the game's mouse pointer counted as a difference. Left out on purpose: the shine the game puts around its brightest lines, which is an effect over the whole screen. "REQUIRES" above the attribute's button is larger in the game's pictures; that may be a text size setting (not checked).
+
 ## Agreed
 
 | # | Question | Agreed |

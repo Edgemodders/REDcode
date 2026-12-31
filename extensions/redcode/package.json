@@ -47,6 +47,7 @@
     "onStartupFinished",
     "workspaceContains:**/*.cpmodproj",
     "onWebviewPanel:redcode.lipsync",
+    "onWebviewPanel:redcode.perkTrees",
     "onWebviewPanel:redcode.cr2wTree",
     "onWebviewPanel:redcode.model"
   ],
@@ -828,6 +829,12 @@
         "icon": "$(comment-discussion)"
       },
       {
+        "command": "redcode.openPerkTrees",
+        "title": "Open Perk Trees",
+        "category": "REDcode",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "redcode.buildWorldIndex",
         "title": "Build World Index",
         "category": "REDcode",
@@ -1279,6 +1286,11 @@
           "command": "redcode.openTweakRecord",
           "when": "view == redcode.tweakdb && redcode.gameLoaded",
           "group": "navigation@1"
+        },
+        {
+          "command": "redcode.openPerkTrees",
+          "when": "view == redcode.tweakdb && redcode.gameLoaded",
+          "group": "2_perks@1"
         },
         {
           "command": "redcode.packAndPlay",
@@ -1848,6 +1860,10 @@
         },
         {
           "command": "redcode.openTweakRecord",
+          "when": "redcode.gameLoaded"
+        },
+        {
+          "command": "redcode.openPerkTrees",
           "when": "redcode.gameLoaded"
         },
         {
