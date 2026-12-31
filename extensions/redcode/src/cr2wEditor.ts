@@ -346,6 +346,24 @@ export class Cr2wDocument implements vscode.CustomDocument {
     });
   }
 
+  /**
+   * Closes the file on REDbridge while the document stays: for one whose tab is gone though VS Code never said so (a tab
+   * closed while its file was still opening). Whoever asks next opens it again, unsaved edits included.
+   */
+  rest(): Promise<void> {
+    return this.enqueue(async () => {
+      const { info, openedOn } = this;
+      if (!info || !openedOn) return;
+      this.info = undefined;
+      this.openedOn = undefined;
+      if (openedOn.running) await openedOn.closeDocument(info.doc).catch(() => undefined);
+      this.logChannel.appendLine(`cr2w editor: ${this.name} has no tab any more, closed on REDbridge`);
+      this.rested.fire();
+    });
+  }
+  private readonly rested = new vscode.EventEmitter<void>();
+  readonly onDidRest = this.rested.event;
+
   dispose(): void {
     this.opening.close();
     if (this.info && this.openedOn?.running) {
@@ -356,6 +374,7 @@ export class Cr2wDocument implements vscode.CustomDocument {
     this.changed.dispose();
     this.reloaded.dispose();
     this.disposed.dispose();
+    this.rested.dispose();
   }
 }
 
@@ -955,13 +974,32 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     return bridge;
   }
 
+  /** Every document VS Code asked for and has not let go of, and the editor pages that have shown themselves. */
+  private readonly held = new Set<Cr2wDocument>();
+  private readonly shown = new WeakSet<vscode.Webview>();
+  private unseen: NodeJS.Timeout | undefined;
+  /**
+   * A tab closed while its file is still opening leaves a document VS Code never lets go of, and with it a file open on
+   * REDbridge, which then never rests (EDGEweb's run of SB-3, 2026-12-31). So a moment after a file opened or a tab went,
+   * each document with no tab and no page of its own closes its file there.
+   */
+  private restUnseen(): void {
+    clearTimeout(this.unseen);
+    this.unseen = setTimeout(() => {
+      const tabs = new Set(vscode.window.tabGroups.all.flatMap((g) => g.tabs).flatMap((t) => (t.input instanceof vscode.TabInputCustom ? [t.input.uri.toString()] : [])));
+      for (const d of this.held) if (d.info && !tabs.has(d.uri.toString()) && ![...(this.pages.get(d) ?? [])].some((w) => this.shown.has(w))) void d.rest();
+    }, 5000);
+  }
+
   async openCustomDocument(uri: vscode.Uri, openContext: vscode.CustomDocumentOpenContext): Promise<Cr2wDocument> {
     const document = new Cr2wDocument(uri, this.log);
+    this.held.add(document);
     document.onDidChange((e) => this.changed.fire(e));
     this.documents.set(uri.toString(), document);
     // The Tree view in the panel shows while a file is open in the editor (its "when").
     void vscode.commands.executeCommand("setContext", "redcode.cr2wOpen", true);
     document.onDidDispose(() => {
+      this.held.delete(document);
       if (this.documents.get(uri.toString()) === document) this.documents.delete(uri.toString());
       // The tab closed: the part actions a tool gave this mesh through openModel go with it (#57).
       if (uri.scheme === "file") this.partActions?.drop(uri.fsPath);
@@ -981,7 +1019,13 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     }
     const bridge = this.getBridge();
     if (bridge?.running) {
-      await document.ensureOpen(bridge);
+      try {
+        await document.ensureOpen(bridge);
+      } catch (e) {
+        this.held.delete(document);
+        throw e;
+      }
+      this.restUnseen();
     }
     return document;
   }
@@ -1040,6 +1084,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
     });
     panel.onDidDispose(() => {
       page.dispose();
+      this.restUnseen();
       state.dispose();
       this.panelOf.delete(webview);
       this.timelinePages.delete(webview);
@@ -1287,7 +1332,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const info = await document.ensureOpen(this.requireBridge());
             post({ type: "document", info, file: document.name, uri: document.uri.toString(), game: document.gamePath !== undefined, dirty: document.log.length > 0, selected: this.selection.get(document) ?? "", columns: this.context.globalState.get(TableColumnsKey, {}) });
             // The Properties view also says ready, often first; what waits is for the editor page.
-            if (m.sidebar) return;
+            if (m.sidebar) return this.restUnseen();
+            this.shown.add(webview);
             const key = document.uri.toString();
             const row = this.pendingRows.get(key);
             if (row !== undefined) {
@@ -2719,7 +2765,7 @@ export class Cr2wPropertiesView implements vscode.WebviewViewProvider {
   /** The Tree view (in the panel, beside Output and Terminal, by default): the same follower, on the tree page. */
   static readonly treeViewType = "redcode.tree";
   private view: vscode.WebviewView | undefined;
-  private attached: { document: Cr2wDocument; page: vscode.Disposable; closed: vscode.Disposable } | undefined;
+  private attached: { document: Cr2wDocument; page: vscode.Disposable; closed: vscode.Disposable; rested: vscode.Disposable } | undefined;
 
   constructor(
     private readonly editor: Cr2wEditorProvider,
@@ -2772,6 +2818,10 @@ export class Cr2wPropertiesView implements vscode.WebviewViewProvider {
         this.detach();
         void webview.postMessage({ type: "none" });
       }),
+      rested: document.onDidRest(() => {
+        this.detach();
+        void webview.postMessage({ type: "none" });
+      }),
     };
     // The page asks for the document when it is ready; after a switch it has to ask again.
     void webview.postMessage({ type: "attach" });
@@ -2780,6 +2830,7 @@ export class Cr2wPropertiesView implements vscode.WebviewViewProvider {
   private detach(): void {
     this.attached?.page.dispose();
     this.attached?.closed.dispose();
+    this.attached?.rested.dispose();
     this.attached = undefined;
   }
 }

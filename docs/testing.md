@@ -4992,6 +4992,7 @@ After: turn off and remove all six in EDGEdeck, turn **Fast Launch** back on, an
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: the painter, a theme from somebody else, Apply and Back. The page in Chrome over a scratch project and the real REDbridge 0.25.0: TE-1 to TE-9 and TE-12 as expected. The five textures read back at the game's sizes and setups, the perk screen's copy 0.80 as bright, the rest of its sheet as it was. Not run in VS Code |
+| 2026-12-31, by EDGEweb's run | **TE-1 to TE-12 passed** on b8862c9, in EDGEkit with REDbridge 0.25.0, on a scratch project. Apply took 45 s on a busy PC, and the editor never took more than 27 ms to answer meanwhile |
 
 ## Startup Editor (SU1)
 
@@ -5015,6 +5016,7 @@ Before: a REDcode built from main in VS Code, a REDcode project open that has no
 |---|---|
 | 2026-12-31, by script | Unit checks: the list, Apply, Back, and a list from somebody else. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-1 to SE-6 as expected, and the files read back right. Not run in VS Code |
 | 2026-12-31, by EDGEweb's run | **SE-1 to SE-9 passed** in EDGEkit with REDbridge 0.25.0 (d6e7c6f), on a scratch project. Three small things, fixed the same day: **Take Out** listed the changed file that stays, the message said "stay" for one file, and an empty `startup` folder was left in `source/archive`. The fixes are covered by the unit checks, not run in an editor |
+| 2026-12-31, by EDGEweb's run | **SE-1, SE-5 and SE-9 passed** again on b8862c9, with the three small things put right |
 
 ## Stop REDbridge
 
@@ -5032,3 +5034,4 @@ Before: a REDcode built from main in two VS Code windows, each with a REDcode pr
 |---|---|
 | 2026-12-31, by script | Unit checks: the client's rules, the request and its answers, the message. Against a real REDbridge 0.25.0: kept while a file was open in it, then ended (1.2 GB) and its process gone, and the next search woke it in 4.6 s. SB-1 to SB-3 in VS Code not run |
 | 2026-12-31, by EDGEweb's run | **SB-1 to SB-3 passed** in EDGEkit with REDbridge 0.25.0 (2abdfe4): "2 REDbridges stopped, 2.6 GB freed", awake again in 5.2 to 5.4 s, kept while a mesh was open and freed once its tab was closed. Seen once: a window that started with a `.streamingsector` tab from last time still said "game files open" after every tab was closed. The file could be opened twice at the start, or open after its tab had gone; fixed the same day, covered by a unit check, not run in an editor |
+| 2026-12-31, by EDGEweb's run on b8862c9 | SB-3 with a sector tab from last time: **failed when the tab is closed within about 4 s of the start** (4 of 4 stay "game files open"), freed when closed after 14 s (2 of 2). VS Code never lets go of a document whose tab closes while it opens. Fixed the same day: REDcode closes such a file itself 5 seconds after its tab is gone. Not run in an editor yet |
