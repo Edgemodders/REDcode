@@ -4882,6 +4882,8 @@ EDGEweb counted 54 REDbridge processes on the owner's PC on 2026-12-30, about 59
 |---|---|---|
 | IB-1 | In VS Code with REDcode (2b87bbd or later) and no game file open in an editor tab, search once in Game Assets, note the process id of its REDbridge.exe, and leave the window alone for 31 minutes. Then search again | The process is gone after the wait, with no message. The second search answers after about 7 seconds, from a new REDbridge.exe |
 
+2026-12-31, IB-1 **passed by EDGEweb's run** on 2b87bbd, in EDGEkit: left alone from 00:06:10, its REDbridge.exe was gone at 00:36:27, with no message. The next search showed its 16 files from a new one in under 8 seconds, typing included.
+
 ## Perk Trees (PT1)
 
 The Perk Trees tab, which shows the game's six perk screens (`docs/design/perk-trees.md`, PT1 as built).
