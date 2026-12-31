@@ -5021,21 +5021,83 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       { styleID: cname("MainColors"), state: cname("Default"), properties: [color("MainColors.Red", 1.17610002, 0.380899996, 0.347600013, 0.5), color("MainColors.Green", 0.114, 0.929, 0.514), { propertyPath: cname("MainColors.HPBarOpacity"), value: { $type: "Float", Value: 0.25 } }] },
       { styleID: cname("MainColors"), state: cname("Techie"), properties: [color("MainColors.SubtitleSpeaker", 1, 0.5, 0)] },
     ] } } };
-    const painted = [];
-    const bridge = { toJson: async () => ({ json: JSON.stringify(game) }), fromJson: async (file, o) => (fs.mkdirSync(path.dirname(file), { recursive: true }), fs.writeFileSync(file, o.json)) };
-    const t = { bridge, cache: path.join(tmp, "themecolorscache"), paint: async (job) => painted.push(job) };
+    // Two style files with colors of their own: a red follows Main, a cyan stays, since Second is the game's.
+    const { OwnStyles, RedSheets, sheetTextures } = require("../dist/themeRecolor.js"), { paintAside } = require("../dist/themePaint.js"), { PNG } = require("pngjs");
+    const own = (r, g, b) => ({ Data: { RootChunk: { styles: [{ styleID: cname("X"), state: cname("Default"), properties: [color("X.Color", r, g, b, 0.7), { propertyPath: cname("X.Size"), value: { $type: "Float", Value: 3 } }] }] } } });
+    // Each sheet's left half is the part that follows, the right half another picture. Red at half opacity, as the game keeps it.
+    const uv = (Left, Right) => ({ Left, Top: 0, Right, Bottom: 1 }), reds = RedSheets.flatMap(sheetTextures), painted = [], imported = [];
+    const atlas = (s) => ({ Data: { RootChunk: { slots: { Elements: sheetTextures(s).map((at) => ({ texture: { DepotPath: { $value: at } }, parts: [{ partName: cname(s.parts === "all" ? "any" : s.parts[0]), clippingRectInUVCoords: uv(0, 0.5) }, ...(s.parts === "all" ? [] : [{ partName: cname("logo"), clippingRectInUVCoords: uv(0.5, 1) }])] })) } } } });
+    const files = new Map([[OwnStyles[0], own(0.8, 0.2, 0.18)], [OwnStyles[1], own(0.3, 0.9, 1)], ...RedSheets.map((s) => [s.atlas, atlas(s)])]);
+    const bridge = {
+      toJson: async (at) => {
+        if (at.endsWith("main_colors.inkstyle")) return { json: JSON.stringify(game) };
+        if (!files.has(at)) throw new Error(`'${at}' is not in the loaded archives`);
+        return { json: JSON.stringify(files.get(at)) };
+      },
+      fromJson: async (file, o) => (fs.mkdirSync(path.dirname(file), { recursive: true }), fs.writeFileSync(file, o.json)),
+      toPng: async (at, file) => {
+        const png = new PNG({ width: 4, height: 2 });
+        for (let i = 0; i < 8; i++) png.data.set([100, 10, 10, 128], i * 4);
+        fs.writeFileSync(file, PNG.sync.write(png));
+      },
+      importFile: async (file, raw, archive, _keep, _template, setup) => {
+        const to = path.join(archive, path.relative(raw, file).replace(/\.png$/, ".xbm"));
+        imported.push(setup.compression);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.copyFileSync(file, to);
+      },
+    };
+    const t = { bridge, cache: path.join(tmp, "themecolorscache"), paint: async (job) => (painted.push(job.do), paintAside(require.resolve("../dist/themePaint.js"), job)) };
     let theme = tp.withTheme(tp.readTheme(dir), tp.readTheme(dir).backdrop, { main: { main: { color: [0, 0, 1], glow: 1.5 } }, own: {} });
     tp.writeTheme(dir, theme);
     assert.deepEqual(tp.readTheme(dir), theme);
     theme = await tp.applyTheme(t, dir, theme);
     const list = "base\\gameplay\\gui\\common\\main_colors.inkstyle";
-    assert.deepEqual([theme.made.map((m) => m.path), painted.length, theme.applied === tp.themeKey(theme), tp.foreignTheme(dir, theme)], [[list], 0, true, []]);
+    assert.deepEqual([theme.made.map((m) => m.path), painted, theme.applied === tp.themeKey(theme), tp.foreignTheme(dir, theme)], [[list, OwnStyles[0], ...reds], ["recolor"], true, []]);
+    assert.deepEqual(imported, RedSheets.flatMap((s) => s.sizes.map(() => s.compression)));
+    const mine = JSON.parse(fs.readFileSync(at(...OwnStyles[0].split("\\")), "utf8")).Data.RootChunk.styles[0].properties;
+    assert.ok(mine[0].value.Value.Blue > 0.5 && mine[0].value.Value.Red < 0.2 && mine[0].value.Value.Alpha === 0.7 && mine[1].value.Value === 3, "a style file's own red follows Main, the rest of it stays");
+    const band = PNG.sync.read(fs.readFileSync(at(...reds[0].split("\\")))).data;
+    assert.ok(band[2] > band[0] && band[8] > band[10] && band[3] === 128, "the band turns blue, the logo beside it stays red");
     const [normal, techie] = JSON.parse(fs.readFileSync(at(...list.split("\\")), "utf8")).Data.RootChunk.styles, v = (p) => p.value.Value;
     assert.deepEqual([v(normal.properties[0]), v(normal.properties[1]), v(normal.properties[2]), v(techie.properties[0])], [{ $type: "HDRColor", Red: 0, Green: 0, Blue: 1.5, Alpha: 0.5 }, v(game.Data.RootChunk.styles[0].properties[1]), 0.25, v(game.Data.RootChunk.styles[1].properties[0])]);
     assert.deepEqual(gameColors(game.Data.RootChunk).map((c) => c.name), ["MainColors.Red", "MainColors.Green"]);
+    // One color by itself moves no picture, and with the same main colors none is painted again.
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, { ...theme.colors, own: { "MainColors.Green": { color: [1, 1, 1], glow: 1 } } }));
+    assert.deepEqual([painted.length, theme.made.length], [1, 2 + reds.length]);
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, { main: {}, own: theme.colors.own }));
+    assert.deepEqual([painted.length, theme.made.map((m) => m.path), fs.existsSync(at(...reds[0].split("\\")))], [1, [list], false]);
+    // One that somebody else made is named before Apply writes over it.
+    fs.mkdirSync(path.dirname(at(...reds[0].split("\\"))), { recursive: true });
+    fs.writeFileSync(at(...reds[0].split("\\")), "theirs");
+    assert.deepEqual(tp.foreignTheme(dir, tp.withTheme(theme, theme.backdrop, { main: { main: { color: [0, 1, 0], glow: 1 } }, own: {} })), [reds[0]]);
     // The colors taken back leave nothing of it in the project.
     theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, tc.noColors()));
     assert.deepEqual([theme.made, fs.existsSync(at(...list.split("\\")))], [[], false]);
+  });
+
+  await check("theme editor: what is outside the game's list follows the nearest main color, picture and all", () => {
+    const rc = require("../dist/themeRecolor.js");
+    assert.deepEqual([[1.18, 0.38, 0.35], [0.37, 0.96, 1], [1.3, 1, 0.3], [0.1, 0.93, 0.5], [1, 1, 1], [0.02, 0.02, 0.02], [0.05, 0.05, 0.12]].map(rc.leadOf), ["main", "second", "highlight", "good", "text", "dark", "dark"]);
+    assert.deepEqual([rc.markedLead(rc.followsMark("second")), rc.markedLead("MainColors.Red"), rc.markedLead(undefined)], ["second", undefined, undefined]);
+    const mains = { main: [1.1761, 0.3809, 0.3476], second: [0.3686, 0.9647, 1], highlight: [1.33, 1, 0.3], good: [0.114, 0.929, 0.514], dark: [0.05, 0.05, 0.08], text: [1, 1, 1] };
+    assert.equal(rc.pixelShift(mains, { main: {}, own: { "MainColors.Red": { color: [0, 1, 0], glow: 1 } } }), undefined, "one color by itself changes no picture");
+    assert.deepEqual(rc.followed([0.3, 0.9, 1], mains, { main: { main: { color: [0, 1, 0], glow: 1 } }, own: {} }), [0.3, 0.9, 1]);
+    const violet = { main: { main: { color: [0.69, 0.44, 1], glow: 1.2 }, dark: { color: [0.06, 0.04, 0.12], glow: 1 } }, own: {} }, shift = rc.pixelShift(mains, violet), table = rc.shiftTable(shift, 33);
+    // The dark reds of the game's pictures: the table gives what the exact way gives.
+    let worst = 0;
+    for (let r = 0; r <= 160; r += 8) for (const k of [0, 0.15, 0.4]) {
+      const c = [r, Math.round(r * k), Math.round(r * k)], p = { width: 1, height: 1, data: Uint8Array.from([...c, 255]) }, want = shift(c.map((v) => v / 255));
+      rc.repaint(p, { x: 0, y: 0, w: 1, h: 1 }, table);
+      worst = Math.max(worst, ...want.map((v, i) => Math.abs(v * 255 - p.data[i])));
+    }
+    assert.ok(worst < 6, `the table is ${worst} of 255 from the exact color`);
+    // Half see-through: the same color, kept multiplied by its opacity. Outside the part, and where there is nothing, all stays.
+    const p = { width: 3, height: 1, data: Uint8Array.from([120, 20, 20, 255, 60, 10, 10, 128, 60, 10, 10, 128]) }, none = { width: 1, height: 1, data: Uint8Array.from([0, 0, 0, 90]) };
+    rc.repaint(p, { x: 0, y: 0, w: 2, h: 9 }, table);
+    rc.repaint(none, { x: 0, y: 0, w: 1, h: 1 }, table);
+    assert.ok([0, 1, 2].every((i) => Math.abs(p.data[i] / 2 - p.data[4 + i]) <= 2) && p.data[2] > p.data[0]);
+    assert.deepEqual([[...p.data.subarray(7)], [...none.data]], [[128, 60, 10, 10, 128], [0, 0, 0, 90]]);
   });
 
   await check("an ad's picture: moving, sizing, turning and what it snaps to", () => {

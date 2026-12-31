@@ -9,7 +9,7 @@
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
-//   EDGE Theme Colors Test    a whole theme as the Theme Editor writes it (TH-5): Violet's colors and background; not with EDGE Theme Test
+//   EDGE Theme Colors Test    a whole theme as the Theme Editor writes it (TH-5): Violet's colors, red pictures and background; not with EDGE Theme Test
 //   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
@@ -257,7 +257,7 @@ mods.push(
     fs.mkdirSync(path.join(project, "source", "archive"), { recursive: true });
     const tools = { bridge, cache: path.join(project, "cache"), paint: (job) => paintAside(path.join(repo, "extensions/redcode/dist/themePaint.js"), job) };
     const done = await themes.applyTheme(tools, project, themes.withTheme(themes.readTheme(project), violet(Backdrops).backdrop, violet(ColorSets).colors));
-    if (done.made.length !== 6) throw new Error("The theme should be six files");
+    if (done.made.length < 25) throw new Error(`The theme is only ${done.made.length} files`);
     fs.cpSync(path.join(project, "source", "archive"), m.archive, { recursive: true });
   }),
 );

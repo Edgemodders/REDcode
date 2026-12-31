@@ -8,6 +8,7 @@ import { cleanBackdrop, gameBackdrop, type Backdrop, type BackdropPicture } from
 import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { imageSize } from "./newFile";
 import { cleanColors, hasColors, noColors, paintList, type ThemeColors } from "./themeColors";
+import { followed, gameMains, OwnStyles, RedSheets, sheetTextures, type Rect } from "./themeRecolor";
 import type { PaintJob, PaintOut } from "./themePaint";
 import { gameColors } from "./themeRead";
 import { ColorList } from "./themeTypes";
@@ -35,6 +36,8 @@ export interface ThemeSetup {
   made: MadeFile[];
   /** The background those files were painted from: it is not painted again while it stays. */
   painted?: string;
+  /** The main colors the game's red pictures were painted in, the same way. */
+  tinted?: string;
   /** The theme Apply wrote last, as `themeKey` has it. */
   applied?: string;
 }
@@ -59,7 +62,7 @@ export function readTheme(projectDir: string): ThemeSetup {
   const j = JSON.parse(text) as Partial<ThemeSetup>;
   if (j?.version !== 1) throw new Error("source/theme.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
   const colors = cleanColors(j.colors);
-  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 /** The setup with other settings of the modder's, and all that Apply knows. */
 export function withTheme(setup: ThemeSetup, backdrop: Backdrop, colors: ThemeColors): ThemeSetup {
@@ -144,12 +147,17 @@ export async function smallPng(t: ThemeTools, png: string, width: number, height
   return fs.promises.readFile(to);
 }
 
+type Slot = { texture?: { DepotPath?: { $value?: string } }; parts?: { partName?: { $value?: string }; clippingRectInUVCoords?: { Left: number; Top: number; Right: number; Bottom: number } }[] };
+/** An atlas's textures, one for each size, with their parts. */
+async function slotsOf(bridge: Pick<ThemeBridge, "toJson">, atlas: string): Promise<Slot[]> {
+  const { json } = await bridge.toJson(atlas), root = json ? (JSON.parse(json) as { Data: { RootChunk: { slots?: { Elements?: Slot[] } } } }).Data.RootChunk : undefined;
+  return root?.slots?.Elements ?? [];
+}
+
 /** Where the perk screen's copy stands in each size of its sheet, from the game's own atlas. */
 export async function perkSheets(bridge: Pick<ThemeBridge, "toJson">): Promise<{ path: string; uv: [number, number, number, number] }[]> {
-  const { json } = await bridge.toJson(PerkAtlas);
-  type Slot = { texture?: { DepotPath?: { $value?: string } }; parts?: { partName?: { $value?: string }; clippingRectInUVCoords?: { Left: number; Top: number; Right: number; Bottom: number } }[] };
-  const root = json ? (JSON.parse(json) as { Data: { RootChunk: { slots?: { Elements?: Slot[] } } } }).Data.RootChunk : undefined, out: { path: string; uv: [number, number, number, number] }[] = [];
-  for (const s of root?.slots?.Elements ?? []) {
+  const out: { path: string; uv: [number, number, number, number] }[] = [];
+  for (const s of await slotsOf(bridge, PerkAtlas)) {
     const file = s.texture?.DepotPath?.$value, r = s.parts?.find((p) => p.partName?.$value === PerkPart)?.clippingRectInUVCoords;
     if (file && /^base\\.*\.xbm$/.test(file) && r && r.Right > r.Left && r.Bottom > r.Top) out.push({ path: file, uv: [r.Left, r.Top, r.Right, r.Bottom] });
   }
@@ -166,11 +174,13 @@ export const pngSize = (file: string): { width: number; height: number } => {
   return imageSize(head, "png")!;
 };
 
-const isColors = (m: Pick<MadeFile, "path">): boolean => m.path === ColorList;
+const PerkSheets = ["", "_1080p", "_720p"].map((s) => PerkAtlas.replace(".inkatlas", `${s}.xbm`));
+const Background = new Set<string>([...MenuPictures.map((m) => m.path), ...PerkSheets]), Red = new Set(RedSheets.flatMap(sheetTextures));
+const hasMains = (colors: ThemeColors): boolean => Object.keys(colors.main).length > 0;
 export const foreignTheme = (projectDir: string, setup: ThemeSetup): string[] =>
   foreignFiles(
     projectDir,
-    [...(setup.backdrop.kind === "game" ? [] : [...MenuPictures.map((m) => m.path), ...["", "_1080p", "_720p"].map((s) => PerkAtlas.replace(".inkatlas", `${s}.xbm`))]), ...(hasColors(colorsOf(setup)) ? [ColorList] : [])],
+    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : [])],
     setup.made,
   );
 
@@ -192,44 +202,61 @@ export function paintedList(json: string, colors: ThemeColors): string {
   return JSON.stringify(file);
 }
 
+/** A style file with colors of its own, in the theme's. Nothing when none of them changes. */
+export function paintedStyle(json: string, mains: ReturnType<typeof gameMains>, colors: ThemeColors): string | undefined {
+  type Value = { Red: number; Green: number; Blue: number };
+  const file = JSON.parse(json) as { Data: { RootChunk: { styles?: { properties?: { value?: { $type?: string; Value?: Value } }[] }[] } } };
+  let changed = false;
+  for (const p of (file.Data.RootChunk.styles ?? []).flatMap((s) => s.properties ?? [])) {
+    const v = p.value?.Value;
+    if (p.value?.$type !== "HDRColor" || !v || !("Red" in v)) continue;
+    const to = followed([v.Red, v.Green, v.Blue], mains, colors);
+    if (to[0] === v.Red && to[1] === v.Green && to[2] === v.Blue) continue;
+    [v.Red, v.Green, v.Blue] = to;
+    changed = true;
+  }
+  return changed ? JSON.stringify(file) : undefined;
+}
+
 /** Writes the game's files for the theme. The caller has asked about `foreignTheme` first. */
 export async function applyTheme(t: ThemeTools, projectDir: string, setup: ThemeSetup): Promise<ThemeSetup> {
-  const colors = colorsOf(setup), painted = keyOf(setup.backdrop), pictures = setup.made.filter((m) => !isColors(m)), made: MadeFile[] = [];
-  if (setup.backdrop.kind !== "game") {
-    const whole = setup.painted === painted && pictures.length > MenuPictures.length && !foreignFiles(projectDir, [], pictures).length && pictures.every((m) => fs.existsSync(archiveFile(projectDir, m.path)));
-    made.push(...(whole ? pictures : await paintBackground(t, projectDir, setup.backdrop)));
-  }
+  const colors = colorsOf(setup), painted = keyOf(setup.backdrop), tinted = keyOf(cleanColors(colors).main), made: MadeFile[] = [];
+  /** The pictures of one kind that are still as Apply made them, or none. */
+  const whole = (of: ReadonlySet<string>, least: number): MadeFile[] | undefined => {
+    const own = setup.made.filter((m) => of.has(m.path));
+    return own.length >= least && !foreignFiles(projectDir, [], own).length && own.every((m) => fs.existsSync(archiveFile(projectDir, m.path))) ? own : undefined;
+  };
+  if (setup.backdrop.kind !== "game") made.push(...((setup.painted === painted && whole(Background, MenuPictures.length + 1)) || (await paintBackground(t, projectDir, setup.backdrop))));
   if (hasColors(colors)) {
     const { json } = await t.bridge.toJson(ColorList);
     if (!json) throw new Error(`REDbridge gave nothing for ${ColorList}.`);
-    const list = paintedList(json, colors);
-    made.push(
-      await makeFile(projectDir, ColorList, async (file) => {
-        await t.bridge.fromJson(file, { json: list });
-        if (!fs.existsSync(file)) throw new Error(`REDbridge wrote nothing at ${ColorList}.`);
-      }),
-    );
+    const mains = gameMains(gameColors((JSON.parse(json) as { Data: { RootChunk: Record<string, unknown> } }).Data.RootChunk));
+    const write = (at: string, text: string) =>
+      makeFile(projectDir, at, async (file) => {
+        await t.bridge.fromJson(file, { json: text });
+        if (!fs.existsSync(file)) throw new Error(`REDbridge wrote nothing at ${at}.`);
+      });
+    made.push(await write(ColorList, paintedList(json, colors)));
+    if (hasMains(colors)) {
+      for (const at of OwnStyles) {
+        // A game without one of them has its other screens in the theme's colors all the same.
+        const own = await t.bridge.toJson(at).catch(() => ({ json: null })), text = own.json && paintedStyle(own.json, mains, colors);
+        if (text) made.push(await write(at, text));
+      }
+      made.push(...((setup.tinted === tinted && whole(Red, Red.size)) || (await paintRed(t, projectDir, mains, colors))));
+    }
   }
   removeMade(projectDir, leftOver(setup.made, made));
-  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }) }, setup.backdrop, colors), applied: themeKey(setup) };
+  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}) }, setup.backdrop, colors), applied: themeKey(setup) };
 }
 
-/** Paints the background at the game's sizes and imports it. */
-async function paintBackground(t: ThemeTools, projectDir: string, backdrop: Backdrop): Promise<MadeFile[]> {
-  const picture = backdrop.kind === "picture" && backdrop.picture ? await picturePng(t, projectDir, backdrop.picture.file) : undefined;
+/** Paints textures into a folder of its own and imports them from there. */
+async function importPainted(t: ThemeTools, projectDir: string, paint: (rawOf: (gamePath: string) => string) => Promise<{ path: string; setup: TextureSetup; file: string }[]>): Promise<MadeFile[]> {
   await fs.promises.mkdir(t.cache, { recursive: true });
   const raw = await fs.promises.mkdtemp(path.join(t.cache, "making-"));
   try {
-    const rawOf = (gamePath: string) => path.join(raw, ...gamePath.replace(/\.xbm$/, ".png").split("\\"));
-    const outs: (PaintOut & { path: string; setup: TextureSetup })[] = MenuPictures.map((m) => ({ path: m.path, setup: MenuSetup, file: rawOf(m.path), width: m.width, height: m.height }));
-    for (const s of await perkSheets(t.bridge)) {
-      const file = await gamePng(t, s.path), { width, height } = pngSize(file), [l, top, r, b] = s.uv;
-      const left = Math.round(l * width), up = Math.round(top * height);
-      outs.push({ path: s.path, setup: PerkSetup, file: rawOf(s.path), width: Math.round(r * width) - left, height: Math.round(b * height) - up, bright: PerkBright, sheet: { file, left, top: up } });
-    }
-    await t.paint({ do: "paint", backdrop, game: await gamePng(t, MenuPictures[0].path), ...(picture ? { picture } : {}), outs: outs.map(({ path: _p, setup: _s, ...o }) => o) });
     const made: MadeFile[] = [], archive = path.join(projectDir, "source", "archive");
-    for (const o of outs)
+    for (const o of await paint((gamePath) => path.join(raw, ...gamePath.replace(/\.xbm$/, ".png").split("\\"))))
       made.push(
         await makeFile(projectDir, o.path, async (file) => {
           await t.bridge.importFile(o.file, raw, archive, false, undefined, o.setup);
@@ -241,6 +268,48 @@ async function paintBackground(t: ThemeTools, projectDir: string, backdrop: Back
     // Our own folder, made above.
     await fs.promises.rm(raw, { recursive: true, force: true });
   }
+}
+
+/** The parts of a red sheet that follow the theme, in the pixels of one of its textures. */
+export async function redParts(bridge: Pick<ThemeBridge, "toJson">, sheet: (typeof RedSheets)[number]): Promise<Map<string, (width: number, height: number) => Rect[]>> {
+  const out = new Map<string, (width: number, height: number) => Rect[]>();
+  for (const s of await slotsOf(bridge, sheet.atlas)) {
+    const file = s.texture?.DepotPath?.$value ?? "", uv = (s.parts ?? []).flatMap((p) => (p.clippingRectInUVCoords && (sheet.parts === "all" || sheet.parts.includes(p.partName?.$value ?? "")) ? [p.clippingRectInUVCoords] : []));
+    if (uv.length) out.set(file, (w, h) => uv.map((r) => ({ x: Math.round(r.Left * w), y: Math.round(r.Top * h), w: Math.round((r.Right - r.Left) * w), h: Math.round((r.Bottom - r.Top) * h) })));
+  }
+  return out;
+}
+
+/** Paints the game's own red pictures in the theme's colors. */
+const paintRed = (t: ThemeTools, projectDir: string, mains: ReturnType<typeof gameMains>, colors: ThemeColors): Promise<MadeFile[]> =>
+  importPainted(t, projectDir, async (rawOf) => {
+    const outs: { path: string; setup: TextureSetup; file: string; from: string; parts: Rect[] }[] = [];
+    for (const sheet of RedSheets) {
+      const parts = await redParts(t.bridge, sheet);
+      for (const at of sheetTextures(sheet)) {
+        const of = parts.get(at);
+        if (!of) throw new Error(`${sheet.atlas} has another make than REDcode knows: ${path.win32.basename(at)} is not in it.`);
+        const from = await gamePng(t, at), { width, height } = pngSize(from);
+        outs.push({ path: at, setup: { ...MenuSetup, compression: sheet.compression }, file: rawOf(at), from, parts: of(width, height) });
+      }
+    }
+    await t.paint({ do: "recolor", mains, colors, outs: outs.map(({ from, file, parts }) => ({ from, file, parts })) });
+    return outs;
+  });
+
+/** Paints the background at the game's sizes and imports it. */
+async function paintBackground(t: ThemeTools, projectDir: string, backdrop: Backdrop): Promise<MadeFile[]> {
+  const picture = backdrop.kind === "picture" && backdrop.picture ? await picturePng(t, projectDir, backdrop.picture.file) : undefined;
+  return importPainted(t, projectDir, async (rawOf) => {
+    const outs: (PaintOut & { path: string; setup: TextureSetup })[] = MenuPictures.map((m) => ({ path: m.path, setup: MenuSetup, file: rawOf(m.path), width: m.width, height: m.height }));
+    for (const s of await perkSheets(t.bridge)) {
+      const file = await gamePng(t, s.path), { width, height } = pngSize(file), [l, top, r, b] = s.uv;
+      const left = Math.round(l * width), up = Math.round(top * height);
+      outs.push({ path: s.path, setup: PerkSetup, file: rawOf(s.path), width: Math.round(r * width) - left, height: Math.round(b * height) - up, bright: PerkBright, sheet: { file, left, top: up } });
+    }
+    await t.paint({ do: "paint", backdrop, game: await gamePng(t, MenuPictures[0].path), ...(picture ? { picture } : {}), outs: outs.map(({ path: _p, setup: _s, ...o }) => o) });
+    return outs;
+  });
 }
 
 /** Takes Apply's files out again. The theme and the modder's picture stay. */

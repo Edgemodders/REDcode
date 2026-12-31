@@ -4,7 +4,7 @@ title: Theme Editor
 
 # Theme Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1) is built, not yet seen in the game; the rest is not. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2) and the first part of TH3 are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-4).
 
 **The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for three jobs.
 
@@ -147,7 +147,21 @@ Built on 2026-12-31. The editor has two parts, **Colors** and **Background**, wi
 | In the game's files | One: a changed copy of `main_colors.inkstyle`. A life path's own version of a color stays, unless it is the same as the usual one |
 | Apply | A moment for the colors. The background is painted again only when it changed |
 
-**What stays as it is**, on the preview too: pictures that are red themselves, such as the band behind the Escape menu, and the few colors that stand in other files, such as the experience bar's. They are TH3's.
+## TH3 as built, first part: what is outside the list
+
+Built on 2026-12-31. The red pictures and the style files with colors of their own follow the six main colors too.
+
+| Part | How it is |
+|---|---|
+| Pictures that are red themselves | Of all the pictures these screens show, four sheets: the band behind the Escape menu and the main menu (with Phantom Liberty and without), the difficulty cards of a new game, and the screen after a death. Only the red parts of a sheet are repainted; the logos and photos beside them stay. Nine textures |
+| How a pixel changes | By the main colors on either side of its hue, each as far as it is near, so there is no seam between a red and an orange. Greys go with **Dark** and **Text** |
+| Style files | Fourteen that hold colors of their own: perks, backpack, journal, breach minigame, ripperdoc, pop-ups, tooltips, health bar, minimap and the like. Each color follows the main one it is nearest to in hue |
+| Stay the game's | Item rarities, damage, enemies' name plates, the corporations' and the world's screens, vehicles, scopes and breach notices: there a color means something, or belongs to somebody |
+| One color by itself | Moves nothing here. Only a main color does |
+| Preview | The graphics card repaints the same parts while a color is dragged, about 30 pictures a second. A click on a piece with a color from another file picks the main color it follows |
+| Apply | About 40 s the first time, since the game's pictures are read; a moment when the main colors are the same |
+
+Checked: the textures that Apply made were read back and lie 2 of 255 from what was meant for the band, and under 1 for the death screen. Very strong reds that no picture of these has can lie up to 50 of 255 off. Not seen in the game yet.
 
 ## Agreed
 

@@ -6,6 +6,9 @@ import * as path from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { drawCut, type CutJob } from "./adCuts";
 import type { SheetPicture } from "./adSheet";
+import type { Rgb } from "./oklab";
+import type { MainKey, ThemeColors } from "./themeColors";
+import { pixelShift, repaint, shiftTable, type Rect } from "./themeRecolor";
 import { fit, linesOf, paintBackdrop, putInto, shrink, straighten, type Backdrop, type Pixels } from "./backdrop";
 
 interface PngModule {
@@ -26,6 +29,8 @@ export interface PaintOut {
 export type PaintJob =
   | { do: "shrink"; from: string; to: string; width: number; height: number }
   | { do: "paint"; backdrop: Backdrop; game: string; picture?: string; outs: PaintOut[] }
+  /** The game's red pictures in a theme's colors. */
+  | { do: "recolor"; mains: Partial<Record<MainKey, Rgb>>; colors: ThemeColors; outs: { from: string; file: string; parts: Rect[] }[] }
   /** The pictures of a copy of one of the game's ads. */
   | { do: "cuts"; cuts: CutJob[] }
   /** Puts pictures on one sheet and writes it in sizes of 1, 1/2 and 1/3. */
@@ -53,6 +58,16 @@ export function runPaint(job: PaintJob): void {
     };
     return job.cuts.forEach((c) => write(c.to, drawCut(c, sheet)));
   }
+  if (job.do === "recolor") {
+    const shift = pixelShift(job.mains, job.colors), table = shift && shiftTable(shift, 33);
+    for (const o of job.outs) {
+      const p = read(o.from);
+      if (table) for (const at of apart(o.parts)) repaint(p, at, table);
+      straighten(p);
+      write(o.file, p);
+    }
+    return;
+  }
   if (job.do === "sheet") {
     const sheet: Pixels = { width: job.width, height: job.height, data: new Uint8Array(job.width * job.height * 4) };
     for (const p of job.pictures) putInto(sheet, shrink(read(p.from), p.width, p.height), p.left, p.top, job.edge);
@@ -70,6 +85,12 @@ export function runPaint(job: PaintJob): void {
     }
   }
 }
+
+/** Parts that lie inside another are painted once, with that one. */
+const apart = (parts: readonly Rect[]): Rect[] => {
+  const holds = (a: Rect, b: Rect) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+  return parts.filter((p, i) => !parts.some((o, k) => k !== i && holds(o, p) && (!holds(p, o) || k < i)));
+};
 
 /** Runs a job in a thread of its own. `script` is this file's bundle. */
 export function paintAside(script: string, job: PaintJob): Promise<void> {

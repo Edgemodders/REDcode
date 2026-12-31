@@ -12,13 +12,14 @@ import { Atlases, chunk, gameJson, Pictures, str, type InkCall } from "./inkArt"
 import { styleName, styleValue, readRawStyle, type RawStyle } from "./inkStyle";
 import { partKey } from "./inkTypes";
 import type { GameColor } from "./themeColors";
+import { followsMark, leadOf, OwnStyles } from "./themeRecolor";
 import { ColorList, type ThemeArt } from "./themeTypes";
 
 type Json = Record<string, unknown>;
 type Tree = Json & { name: string; children?: { children: Tree[] } };
 
 /** Raise it when what is kept changes shape, or a screen is put together in another way. */
-const ArtVersion = 1;
+const ArtVersion = 2;
 const Gui = "base\\gameplay\\gui\\";
 const Files = {
   pause: `${Gui}fullscreen\\pause_menu\\pause_menu.inkwidget`,
@@ -55,6 +56,12 @@ export async function readThemeArt(call: InkCall, dir: string): Promise<ThemeArt
     if (file && !styles.has(file)) styles.set(file, await readRawStyle(call, file).catch(() => ({})));
   };
   await style(ColorList);
+  // The style files that Apply repaints: a color that one of them gives itself follows a main color.
+  const follows = new Set<string>();
+  for (const file of OwnStyles) {
+    await style(file);
+    for (const [name, states] of Object.entries(styles.get(file) ?? {})) if (Object.values(states).some((v) => v && typeof v === "object" && "Red" in v)) follows.add(name);
+  }
   for (const file of Object.values(Files)) {
     const items = (chunk(await gameJson(call, file)).libraryItems as Json[] | undefined) ?? [];
     libraries.set(file, items);
@@ -80,7 +87,10 @@ export async function readThemeArt(call: InkCall, dir: string): Promise<ThemeArt
         if (what === "tintColor" && known) out.propertyManager = { bindings: [{ propertyName: "tintColor", stylePath: known }] };
         const v = known ? undefined : styleValue(raw, raw[at]?.[state] ?? raw[at]?.Default ?? styles.get(ColorList)![at]?.Default);
         if (v === undefined) continue;
-        if (what === "tintColor" && Array.isArray(v)) out.tintColor = { Red: v[0], Green: v[1], Blue: v[2], Alpha: v[3] };
+        if (what === "tintColor" && Array.isArray(v)) {
+          out.tintColor = { Red: v[0], Green: v[1], Blue: v[2], Alpha: v[3] };
+          if (styleName(raw, at, state, (n) => follows.has(n))) out.propertyManager = { bindings: [{ propertyName: "tintColor", stylePath: followsMark(leadOf([v[0], v[1], v[2]])) }] };
+        }
         else if ((what === "opacity" || what === "fontSize") && typeof v === "number") out[what] = v;
         else if (what === "fontStyle" && typeof v === "string") out.fontStyle = v;
       }

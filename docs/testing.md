@@ -5197,14 +5197,19 @@ Since TH2 the editor opens on **Colors**: click **Background** at the top left b
 | TE-20 | Click **From a Picture...** and pick the photo | Six colors of the photo. The photo is not in the project |
 | TE-21 | Press and hold **Before** at the top | The game's own colors while it is held |
 | TE-22 | Click **Background**, pick **Harbor**, click **Colors**, press Ctrl+Z | The editor goes to **Background** by itself, where the gradient is gone again |
-| TE-23 | Click **Apply** | "In the project" within a few seconds. `source/archive/base/gameplay/gui/common` has `main_colors.inkstyle` |
+| TE-23 | Click **Apply** | "In the project", after up to a minute the first time. `source/archive/base/gameplay/gui/common` has `main_colors.inkstyle`, and `source/archive/base/gameplay/gui/fullscreen/main_menu` has `menu_background_pl.xbm` |
 | TE-24 | Close the tab, run **REDcode: Open Theme Editor** again | The same colors, "In the project" |
-| TE-25 | Click **Back to the Game's**, then **Take Out** | The file and its empty folders are gone. The colors stay in the editor, "Not applied yet" |
+| TE-25 | Click **Back to the Game's**, then **Take Out** | The files and their empty folders are gone. The colors stay in the editor, "Not applied yet" |
+| TE-26 | In the Theme Editor (**REDcode: Open Theme Editor**), click **Colors**, **Menu**, then **Violet** under **Start from** | The band behind the menu's lines turns violet. The yellow Cyberpunk logo stays as it is. **Look:** is any red left in the band? |
+| TE-27 | Press and hold **Before** at the top, then let go | Red while it is held, violet after |
+| TE-28 | Click **HUD**, then click the thin bar over the health bar at the top left | **Second** gets the frame in the list on the left, and its color shows on the right |
+| TE-29 | Click **Menu**, then drag **Glow** and the color of **Main** on the right | The band and the menu's lines change while you drag, without a wait |
 | TH-5 | In the game, with a theme made in the editor installed (the test mod **EDGE Theme Colors Test** is one, with **EDGE Theme Test** switched off): open the Esc menu, the inventory and the map, and look at the HUD | The new colors in all of them. **Look:** do the Esc menu and the HUD look like the editor's preview? Take a picture of each beside it, and write down each place that kept the game's color |
 
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: how colors follow, a theme from somebody else, colors from a picture, Apply and Back. The page in Chrome over a scratch project and the real REDbridge 0.25.0: TE-13 to TE-20, TE-22, TE-23 and TE-25 as expected. The written list read back: 72 of 160 colors changed, 88 the same to the last digit, none lost. Not run in VS Code, nor in the game |
+| 2026-12-31, by script | What is outside the list (TH3, first part): two unit checks (243 pass). The page in Chrome: TE-26 to TE-29 as expected with Violet and Steel, 32 ms a picture while Glow is dragged. Apply of Violet into a scratch project over the real REDbridge: 24 files, 37 s the first time, 0.4 s when nothing changed. Not run in VS Code, nor in the game |
 
 ## Startup Editor (SU1)
 

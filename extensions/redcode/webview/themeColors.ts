@@ -3,12 +3,14 @@
 
 import { contrast, type Rgb } from "../src/oklab";
 import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, noColors, paintList, split, type MainKey, type Paint, type ThemeColors } from "../src/themeColors";
+import { followed, gameMains, markedLead, pixelShift, shiftTable } from "../src/themeRecolor";
 import type { ThemeArt, ToPage } from "../src/themeTypes";
 import type { InkDrawable } from "../src/inkLayout";
-import { AdPainter, AdScene } from "./adDraw";
+import { AdScene, type AdPainter } from "./adDraw";
 import { fonts, gamePictures, loadFont } from "./adOwn";
 import { button } from "./bbKit";
 import { hexOf, rgbOf, slider } from "./themeKit";
+import { ThemePainter } from "./themePainter";
 import { el } from "./viewerKit";
 
 const Screens = [
@@ -20,6 +22,8 @@ type ScreenId = (typeof Screens)[number]["id"];
 /** One of the game's screens in the theme's colors. */
 class ThemeScene extends AdScene {
   colors: ReadonlyMap<string, Rgb> = new Map();
+  /** The color of a piece that has it from a file of its own. */
+  own: (value: Rgb) => Rgb = (v) => v;
   /** What was drawn last, the lowest first. */
   pieces: InkDrawable[] = [];
   override at(t: number, painter: AdPainter): InkDrawable[] {
@@ -27,6 +31,7 @@ class ThemeScene extends AdScene {
     for (const d of this.pieces) {
       const c = this.colors.get(d.bind?.tintColor ?? "");
       if (c) d.tint = [...c, d.tint[3]];
+      else if (markedLead(d.bind?.tintColor)) d.tint = [...this.own([d.tint[0], d.tint[1], d.tint[2]]), d.tint[3]];
     }
     return this.pieces;
   }
@@ -35,7 +40,9 @@ class ThemeScene extends AdScene {
 /** What the host read of the game. It outlives the page's project. */
 export class GameArt {
   readonly canvas = el("canvas");
-  private painter: AdPainter | undefined;
+  private painter: ThemePainter | undefined;
+  /** The main colors the red pictures are shown in. */
+  private shifted = "{}";
   private data: ThemeArt | undefined;
   private readonly scenes = new Map<ScreenId, ThemeScene>();
   /** Why there is nothing to show. */
@@ -48,7 +55,9 @@ export class GameArt {
     if (!m.data) return void (this.trouble = "The game's colors could not be read. REDcode's output says why.");
     const { data } = m, lost = (what: string) => (e: unknown) => log(`${what}: ${String(e)}`);
     try {
-      this.painter ??= new AdPainter(this.canvas);
+      this.painter ??= new ThemePainter(this.canvas);
+      this.painter.shift(undefined);
+      this.shifted = "{}";
     } catch (e) {
       return void (this.trouble = e instanceof Error ? e.message : String(e));
     }
@@ -63,13 +72,20 @@ export class GameArt {
     this.scenes.clear();
     this.trouble = undefined;
   }
-  draw(id: ScreenId, colors: ReadonlyMap<string, Rgb>, width: number): ThemeScene | undefined {
+  draw(id: ScreenId, theme: ThemeColors, colors: ReadonlyMap<string, Rgb>, width: number): ThemeScene | undefined {
     if (!this.data || !this.painter) return undefined;
     let scene = this.scenes.get(id);
     if (!scene) this.scenes.set(id, (scene = new ThemeScene(this.data, id)));
     const height = Math.round((width * 9) / 16);
     if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
+    const mains = gameMains(this.data.colors), key = JSON.stringify(theme.main);
+    if (key !== this.shifted) {
+      const shift = pixelShift(mains, theme);
+      this.painter.shift(shift && shiftTable(shift, 17));
+      this.shifted = key;
+    }
     scene.colors = colors;
+    scene.own = (v) => followed(v, mains, theme);
     this.painter.draw(scene, 0);
     return scene;
   }
@@ -175,8 +191,8 @@ export class ColorsPart {
     this.asked = requestAnimationFrame(() => {
       this.asked = 0;
       if (!this.stage.isConnected) return;
-      const { art } = this.host, now = paintList(art.colors, this.before ? noColors() : this.host.colors);
-      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, now, width);
+      const { art } = this.host, theme = this.before ? noColors() : this.host.colors, now = paintList(art.colors, theme);
+      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, theme, now, width);
       this.pieces = scene?.pieces ?? [];
       const hard = this.before ? undefined : hardToRead(now);
       this.note.textContent = !scene ? (art.trouble ?? "Reading the game's colors and screens. The first time takes a moment.") : this.before ? "The game's own colors." : (hard ?? "Click a piece to pick its color. The game's own screens, with a moment of play put into them.");
@@ -188,7 +204,7 @@ export class ColorsPart {
 
   private uses(d: InkDrawable, what: { name?: string; main?: MainKey }): boolean {
     const n = d.bind?.tintColor;
-    return !!n && (what.name ? n === what.name : leaderOf(n) === what.main);
+    return !!n && (what.name ? n === what.name : (markedLead(n) ?? leaderOf(n)) === what.main);
   }
   private pickAt(e: MouseEvent): void {
     const r = this.frame.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 3840, y = ((e.clientY - r.top) / r.height) * 2160;
@@ -201,7 +217,8 @@ export class ColorsPart {
       // The smallest piece there: a menu's shadow lies under all of it.
       if (px >= 0 && py >= 0 && px <= d.w && py <= d.h && (!best || size <= best.size)) best = { d, size };
     }
-    if (best) this.pick({ name: best.d.bind!.tintColor });
+    const name = best?.d.bind?.tintColor, main = markedLead(name);
+    if (name) this.pick(main ? { main } : { name });
   }
   private pick(what: { name?: string; main?: MainKey }): void {
     this.picked = what;
