@@ -46,6 +46,13 @@ function clip(v: unknown, i: number): AdClip[] {
   return [{ id: words(c.id, 40) || `c${i}`, kind, to, start, end, ease: Eases.includes(c.ease as AdEase) ? c.ease : "smooth", ...(from !== undefined ? { from } : {}), ...(kind === "wipe" || kind === "light" ? { angle: num(c.angle, -360, 360, 0) } : {}) } as AdClip];
 }
 
+/** The timeline tells clips apart by their ids. */
+function ownIds(clips: AdClip[]): AdClip[] {
+  const out: AdClip[] = [];
+  for (const c of clips) out.push(out.some((o) => o.id === c.id) ? { ...c, id: freeId([...clips, ...out], "c") } : c);
+  return out;
+}
+
 function look(l: Loose): AdLook | undefined {
   switch (l.kind) {
     case "picture":
@@ -84,7 +91,7 @@ function layer(v: unknown, i: number, ad: { shape: AdShapeId; length: number }):
       end: num(l.end, start, ad.length, ad.length),
       fadeIn: num(l.fadeIn, 0, ad.length, 0),
       fadeOut: num(l.fadeOut, 0, ad.length, 0),
-      clips: list(l.clips).slice(0, Most).flatMap(clip),
+      clips: ownIds(list(l.clips).slice(0, Most).flatMap(clip)),
     } as AdLayer,
   ];
 }

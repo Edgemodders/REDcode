@@ -4932,6 +4932,75 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(a.covers({ ...t, w: 2000, h: 2000 }, 1000, 500), false, "a turned one does not cover");
   });
 
+  await check("ad editor: bars and clips on the timeline, and new moves", () => {
+    const a = require("../dist/adTime.js"), { layerAt } = require("../dist/ads.js"), copy = (x) => JSON.parse(JSON.stringify(x));
+    const layer = (more = {}) => ({ kind: "box", id: "l1", name: "", color: [1, 1, 1], opacity: 1, start: 0, end: 10, fadeIn: 0, fadeOut: 0, clips: [], place: { x: 500, y: 300, w: 200, h: 100, turn: 0 }, ...more });
+    const ad = { version: 1, name: "T", length: 10, loop: 0, shape: "16x9", shapes: ["16x9", "9x16"], background: [0, 0, 0], light: [1, 1, 1], layers: [layer()] };
+    // A bar that leaves an end of the ad fades there, once; the drag goes from how it was.
+    let l = ad.layers[0], was = copy(l);
+    a.sizeBar(l, was, "left", 2, 10);
+    a.sizeBar(l, was, "left", 2.5, 10);
+    assert.deepEqual([l.start, l.end, l.fadeIn, l.fadeOut], [2.5, 10, 0.5, 0]);
+    a.sizeBar(l, was, "left", 0, 10);
+    assert.deepEqual([l.start, l.fadeIn], [0, 0], "back where it was, as it was");
+    a.sizeBar(l, was, "left", 30, 10);
+    assert.ok(l.end - l.start > a.Least - 0.001);
+    Object.assign(l, copy(was), { start: 2, end: 6, clips: [{ kind: "turn", id: "c1", start: 3, end: 4, ease: "smooth", to: 20 }] });
+    was = copy(l);
+    a.moveBar(l, was, 99, 10);
+    assert.deepEqual([l.start, l.end, l.clips[0].start, l.clips[0].end], [6, 10, 7, 8], "its clips go with it, to the end and no further");
+    // Snapping: an edge pulls, else the grid does.
+    assert.equal(a.snapTime(3.96, [4.02], 0.1), 4.02);
+    assert.equal(a.snapTime(3.96, [4.2], 0.1), 3.95);
+    assert.equal(a.snapBoth(1.02, 2.02, [2], 0.1).toFixed(3), "-0.020", "its end lands, and its length stays");
+    // The ad shorter: what was there to the end still is, a clip past it goes.
+    const s = copy(ad);
+    s.loop = 4;
+    s.layers = [layer(), layer({ id: "l2", start: 1, end: 5, clips: [{ kind: "fade", id: "c1", start: 1, end: 5, ease: "smooth", to: 0 }, { kind: "fade", id: "c2", start: 4, end: 5, ease: "smooth", to: 1 }] })];
+    a.setLength(s, 3);
+    assert.deepEqual([s.length, s.loop, s.layers[0].end, s.layers[1].end, s.layers[1].clips.length, s.layers[1].clips[0].end], [3, 1.5, 3, 3, 1, 3]);
+    a.setLength(s, 8);
+    assert.deepEqual([s.layers[0].end, s.layers[1].end], [8, 8]);
+    // Slides in from outside every shape, and stands in its own place after.
+    ad.layers = [l = layer({ start: 1 })];
+    const c = a.newClip(ad, l, { kind: "slide", way: "left" }, 5);
+    l.clips.push(c);
+    assert.deepEqual([c.start, c.end, c.to], [1, 2, [0, 0]]);
+    for (const [shape, w] of [["16x9", 1024], ["9x16", 576]]) {
+      const p = require("../dist/ads.js").placeIn(ad, l, shape);
+      assert.ok(p.x + p.w / 2 + layerAt(ad, l, shape, 1).dx <= 0.01, `out of sight in ${shape}`);
+      assert.equal(layerAt(ad, l, shape, 2).dx, 0);
+      assert.ok(w);
+    }
+    const out = a.newClip(ad, l, { kind: "slide", way: "bottom", out: true }, 5);
+    assert.deepEqual([out.start, out.end, out.ease, out.from], [9, 10, "in", undefined]);
+    assert.ok(a.newClip({ ...ad, loop: 1 }, l, { kind: "slide", way: "bottom", out: true }, 5).end === 9, "gone before the way back begins");
+    // Every kind changes something, at once.
+    for (const kind of a.KindOrder) {
+      const now = a.valueNow(ad, l, kind, 5), n = a.newClip(ad, l, { kind }, 5);
+      assert.ok(n.start === 5 && n.end === 6 && JSON.stringify(n.to) !== JSON.stringify(now), kind);
+    }
+    // Record: a clip up to the marker, the same one again, and one in two where another runs.
+    ad.layers = [l = layer()];
+    const id = a.clipUpTo(ad, l, "turn", 3);
+    assert.deepEqual([l.clips[0].start, l.clips[0].end], [2, 3]);
+    l.clips[0].to = 40;
+    assert.equal(a.clipUpTo(ad, l, "turn", 3), id);
+    assert.equal(a.clipUpTo(ad, l, "turn", 2.5), id);
+    assert.deepEqual(l.clips.map((x) => [x.start, x.end, Math.round(x.to)]), [[2, 2.5, 20], [2.5, 3, 40]], "nothing moves by the cut");
+    const next = a.clipUpTo(ad, l, "turn", 3.4);
+    assert.deepEqual([l.clips.find((x) => x.id === next).start, l.clips.find((x) => x.id === next).end], [3, 3.4]);
+    assert.equal(new Set(l.clips.map((x) => x.id)).size, 3);
+    // What is seen, and the way back from it.
+    const st = { dx: 10, dy: -5, scale: [2, 0.5], turn: 30, slant: [0, 0], opacity: 1, color: [1, 1, 1], glitch: 0, blur: 0 }, place = l.place, seen = a.seenAt(place, st);
+    assert.deepEqual(seen, { x: 510, y: 295, w: 400, h: 50, turn: 30 });
+    assert.deepEqual(a.placeFor(seen, st), place);
+    assert.deepEqual([a.valueFor("slide", place, { ...place, x: 612.4 }, [1024, 576]), a.valueFor("grow", place, seen, [1, 1]), a.valueFor("turn", place, seen, [1, 1])], [[0.11, 0], [2, 0.5], 30]);
+    assert.equal(a.heldUntil({ ...ad, loop: 8 }, l, { ...l.clips[0], id: "x" }), 2);
+    assert.equal(a.moves(ad), true);
+    assert.equal(a.moves({ ...ad, layers: [layer()] }), false);
+  });
+
   await check("ad editor: a sheet holds every picture once, apart, and divides by two and three", () => {
     const { packSheet, sheetSize, SheetEdge } = require("../dist/adSheet.js");
     assert.deepEqual([sheetSize({ width: 4000, height: 2000 }, { w: 500, h: 250 }), sheetSize({ width: 100, height: 100 }, { w: 500, h: 250 }), sheetSize({ width: 4000, height: 2000 }, { w: 500, h: 500 })], [{ width: 1000, height: 500 }, { width: 100, height: 100 }, { width: 2000, height: 1000 }]);

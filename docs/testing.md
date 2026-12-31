@@ -5015,7 +5015,31 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 
 | Run | Result |
 |---|---|
+| 2026-12-31, EDGEweb's run on d1dd349 (EDGEkit, REDbridge 0.25.0) | **12 of 13 passed by EDGEweb's run:** AO-1 to AO-5 and AO-7 to AO-13; the nine shapes were looked at and could be used as they are. Apply took 2.4 seconds. Not checked: two pictures chosen at once in Windows' own box. **AO-6 failed:** the first Ctrl+Z worked, the next did nothing. VS Code heard the key too and undid the last typing in the Filter box, which then had the cursor. Fixed the same day here and in the Startup and Theme Editors, which had the same fault; AO-6 is to be run again. Also changed: a new ad stays in the list when a filter is on |
 | 2026-12-31, by script | Unit checks: the sheet, cleaning a foreign ad, Apply and Take Out, the preview, moving, sizing and turning. Over the real REDbridge 0.25.0 in a scratch project: Apply took 7 seconds; its files read back draw the same as the editor in all nine shapes, number by number, and a see-through picture comes back with the edges the preview shows. The page in Chrome: a new ad, a text, a picture, dragging, sizing, Undo, a second shape, All Shapes, Apply, Delete, and back to the game's ads, with no error of the page's own. Not run in VS Code, nothing run in the game |
+
+## Ad Editor: an ad that moves (AD3)
+
+`docs/design/ad-editor.md`, AD3 as built. No game needed. You need the game folder set, REDbridge running, and a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**).
+
+| Step | Do | Should see |
+|---|---|---|
+| AM-1 | Press F1, run **REDcode: Open Ad Editor**, click **New Ad** beside **Yours**, type `Moving Night` and press Enter. Under the picture click **Gradient**, **Box**, then **Text** | A timeline under the picture with three tracks, **TEXT** on top, each with a bar from 0 to 10 s |
+| AM-2 | With **TEXT** picked, click **Add Move** above the timeline, then **Slide In from Left** | A clip **Slide in from left** in the text's track, hatching over the last second of all tracks, **Loop** 1. The text is gone from the picture, since it waits outside |
+| AM-3 | Click on an empty part of the page's picture area, then press Space | The ad plays: the text slides in, stands, and in the last second goes back out; then it starts again. **Look:** does it play smoothly, with no jump where it starts again? |
+| AM-4 | Press Space. Click **Record** (it turns red), click `3s` on the ruler, drag the text in the picture to the lower right, then drag one of its corners outwards | Two clips end at 3 s in the text's track, a **Slide** and a **Grow**. Click **Record** again and play: the text goes there and grows |
+| AM-5 | In the timeline drag the right end of the **Box** track's bar to about 6 s | The bar ends there with a hatched half second. At 7 s the box is not in the picture, at 5.7 s it is half there |
+| AM-6 | Drag the **Slide** clip of AM-4 about 2 s to the right. Click it, then drag the text in the picture | The clip stops at other clips' ends and at the time marker as it passes them. The time marker jumps to the clip's end and the text follows the mouse; the clip's **To** numbers at the right change |
+| AM-7 | At the right change **Easing** to **Overshoot** and play | The text goes a little too far and comes back |
+| AM-8 | Right-click the **TEXT** track at about 7 s, click **Color**, and at the right pick another **To** color. Press Ctrl+C, click `1s` on the ruler, press Ctrl+V | A **Color** clip at 7 s and a copy of it at 1 s |
+| AM-9 | Press Ctrl+Z six times, then Ctrl+Y six times | Each change goes back one by one and comes again. The **Filter** box at the left stays empty |
+| AM-10 | Drag the small white triangle at the ruler's right end to 8 s. Then click beside the ad so nothing is picked, and at the right type `12` into **Length** and press Enter | The bars that went to the end still do, both times. The clips stay where they were |
+| AM-11 | Click **All Shapes** and press Space | All nine play together. **Look:** does the text come from outside the screen in each of them? |
+| AM-12 | Click **Apply**, then run **Developer: Reload Window** from F1 | "In the project" at the top right. After the reload the same ad opens with all its clips |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: bars, clips, snapping, new moves, Record, the ad's length. The page in Chrome: a slide in, Record with a slide and a grow, a shortened bar, moved clips, Undo and Redo, a picked clip changed in the picture, a pasted Color clip, the loop and the end dragged, All Shapes playing (25 ms a picture for all nine), an empty ad and a small window, with no error of the page's own. Over the real REDbridge 0.25.0: the files Apply wrote, read back, draw the same as the editor in nine shapes at 91 moments. Not run in VS Code, nothing run in the game |
 
 ## Theme Editor, the background (TH1)
 

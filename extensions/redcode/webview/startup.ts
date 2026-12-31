@@ -251,8 +251,9 @@ class Page {
 
   private key(e: KeyboardEvent): void {
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement;
-    if (typing) return;
     const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    // A slider or a tick keeps its own keys, but has nothing to undo.
+    if (typing && !(mod && e.target instanceof HTMLInputElement && /^(range|checkbox|color)$/.test(e.target.type))) return;
     const own = this.picked.kind !== "game";
     if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
@@ -263,6 +264,8 @@ class Page {
       const next = this.rows[this.rows.findIndex((r) => keyOf(r) === keyOf(this.picked)) + (e.key === "ArrowUp" ? -1 : 1)];
       if (next) this.pick(keyOf(next));
     } else return;
+    // Not VS Code's too: it would undo the last typing in another box as well, and put the cursor there.
+    e.stopPropagation();
     e.preventDefault();
   }
 

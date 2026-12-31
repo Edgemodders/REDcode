@@ -40,6 +40,7 @@ button.bbrow.on, .bbshapes button.on { border-color: var(--accent); background: 
 .bbscreen canvas { display: block; width: 100%; height: 100%; }
 .bbmarks { position: absolute; inset: 0; pointer-events: none; }
 .bbframe { position: absolute; outline: 1.5px solid var(--accent); box-shadow: 0 0 0 2.5px rgb(0 0 0 / .55); cursor: move; pointer-events: auto; }
+.bbframe.away { outline-style: dashed; }
 .bbhold, .bbturn { position: absolute; width: 11px; height: 11px; transform: translate(-50%, -50%); background: #fff; border: 1.5px solid #000; }
 .bbhold::after, .bbturn::after { content: ""; position: absolute; inset: -7px; }
 .bbturn { left: 50%; top: -24px; border-radius: 50%; background: var(--accent); cursor: grab; }
@@ -48,13 +49,24 @@ button.bbrow.on, .bbshapes button.on { border-color: var(--accent); background: 
 button.bbone { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 6px; }
 .bbone canvas { display: block; background: #000; }
 .bbadd { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.bblayers { flex: none; max-height: 26%; min-height: 34px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
-.bblayers p { margin: 0; white-space: normal; }
-.bblayer { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 4px; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
-.bblayer.before { border-top-color: var(--cyan); }
-.bblayer.after { border-bottom-color: var(--cyan); }
-button.bbname { display: flex; gap: 10px; justify-content: space-between; text-align: left; white-space: nowrap; overflow: hidden; touch-action: none; }
-.bblayer.on .bbname, .bbrowof button.on { border-color: var(--accent); background: var(--vscode-list-activeSelectionBackground); }
+.bbmain > p { margin: 0; white-space: normal; }
+.bbmain > p[hidden] { display: none; }
+/* The timeline looks like EDGEanim's (.animtimeline in media/cr2w/editor.css); the layers' names stand at its left. */
+.bbmain .animtimeline .tllanes { margin: 0; }
+.bbmain .animtimeline .tlbar { padding: 3px 0; }
+.bbclock { min-width: 16ch; font-variant-numeric: tabular-nums; }
+button.bbrecord.on { color: var(--red); border-color: var(--red); }
+.bbroom.rec .bbscreen { outline: 1.5px solid var(--red); }
+.bbnames { flex: none; width: 170px; border-right: 1px solid var(--line); }
+.bbcorner { position: sticky; top: 0; z-index: 1; height: 18px; box-sizing: border-box; background: var(--vscode-editor-background); border-bottom: 1px solid var(--line); }
+.bblayer { box-sizing: border-box; display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: stretch; border-bottom: 1px solid var(--line); }
+.bblayer input { margin: auto; }
+.bblayer.before { box-shadow: inset 0 2px var(--cyan); }
+.bblayer.after { box-shadow: inset 0 -2px var(--cyan); }
+button.bbname { padding: 0 6px; border: 0; background: none; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: none; }
+.bblayer.on { background: var(--vscode-list-activeSelectionBackground); }
+.bblayer.on .bbname { color: var(--accent); }
+.bbrowof button.on { border-color: var(--accent); background: var(--vscode-list-activeSelectionBackground); }
 .bblayer.off .bbname { opacity: .5; }
 .bbside { overflow: auto; min-width: 0; }
 .bbform { padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 10px; }

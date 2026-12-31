@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, and AD2, a still ad of one's own, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, and AD3, its timeline, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -39,9 +39,9 @@ A tab with the ad in the middle, the timeline under it, the layers' settings on 
 
 It looks and works like EDGEanim's: the same rows, colors, keys and dragging, the same time marker and splitters. It is new code underneath, since EDGEanim's is made for bones.
 
-1. Each layer is a track. The top track is in front. Drag a track up or down to change that. The eye hides it.
+1. Each layer is a track. The top track is in front. Drag a track up or down to change that. Its tick hides it.
 2. A bar on the track shows when the layer is there. Drag its ends.
-3. **Move** on a track adds a clip: **Slide**, **Fade**, **Grow**, **Turn**, **Slant**, **Color**, **Wipe**, **Glitch**, **Light** or **Blur**. Or put the time marker somewhere and drag the thing in the picture: that makes the clip.
+3. **Add Move** adds a clip: **Slide**, **Fade**, **Grow**, **Turn**, **Slant**, **Color**, **Wipe**, **Glitch**, **Light** or **Blur**. Or switch **Record** on, put the time marker somewhere and drag the thing in the picture: that makes the clip.
 4. **Blending goes by itself.** A clip starts from how its layer looks at that moment, so nothing jumps. Where two layers overlap in time, the upper one fades in over what shows through from the layers below. Both can be taken off or made longer.
 5. Each clip has the easings EDGEanim has: smooth, straight, in, out, overshoot, hold.
 6. The end marker sets the length. **Loop** blends the end back into the start.
@@ -82,7 +82,7 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 
 ## AD1 as built
 
-Built on 2026-12-31. **REDcode: Open Ad Editor** opens a tab with the game's own ads, to look at. Making and changing ads comes with AD2 and AD3.
+Built on 2026-12-31. **REDcode: Open Ad Editor** opens a tab with the game's own ads, to look at. Making ads came with AD2 and AD3.
 
 | Part | How it is |
 |---|---|
@@ -122,9 +122,31 @@ Built on 2026-12-31. The tab has two lists: **Yours**, the open project's ads, o
 
 Players need TweakXL. Not in yet:
 
-- Opening one of the game's ads as a copy: with the timeline, AD3, since most of them move.
+- Opening one of the game's ads as a copy: AD3b, after the timeline, since most of them move.
 - Fonts from the PC, made into pictures. A letter the game's font does not have shows nothing in the game.
 - Vending machines, whose ads have shapes of their own. They are left out of **Instead of**.
+
+## AD3 as built
+
+Built on 2026-12-31. The list of layers under the picture is now the left column of a timeline that looks like EDGEanim's. The code is new (`webview/adTimeline.ts`, its sums in `webview/adTime.ts`).
+
+| Part | How it is |
+|---|---|
+| Tracks | One per layer, the top one in front. The bar shows when the layer is there. Under it each kind of move has a row of its own |
+| **Add Move** | **Slide In from** and **Slide Out to** any side, **Slide**, **Grow**, **Turn**, **Slant**, **Fade**, **Color**. Also on a right-click on a track, at that moment. The effects (Wipe, Glitch, Light, Blur) come with AD4 |
+| Sliding in and out | From just outside the screen, far enough for every shape the ad has. In at the bar's start, out at its end or before the way back begins |
+| Dragging | Bars with their clips, their ends, their fades (the small triangles), clips and their ends, the ad's end, the loop. They snap to each other, the time marker and 0.05 s; Alt held stops that |
+| Fades | A bar pulled away from the ad's start or end fades there by itself, half a second. Set it to 0 to take it off |
+| **Loop** | The last seconds, in which every layer goes back to how it starts. The first move switches it on, one second |
+| The picked clip | Its start, length, easing and values are at the right. Dragging, sizing or turning its layer in the picture changes the clip's end |
+| **Record** | While it is on, dragging, sizing or turning a layer makes a clip that ends at the time marker, or changes the one there |
+| No clip, no **Record** | A drag changes the layer's own place, and all its moves with it |
+| Keys | Space plays. On the timeline Left and Right step 0.05 s, with Shift 0.5 s. Home, End. Delete takes off the picked clip, else the layer. Ctrl+C and Ctrl+V copy a clip to the time marker, on any layer |
+| Playing | In one shape or in **All Shapes**, round and round as in the city |
+
+**Record** is a small change from the plan, in which a drag always made a clip. With the marker anywhere but at the start, simply placing a layer would then have made it move.
+
+Each step the game plays is worked out from the same clips as the preview (`src/ads.ts`, `adShape`). Checked over REDbridge 0.25.0: a moving ad's files, read back, draw the same as the editor in all nine shapes at 91 moments.
 
 ## Agreed
 

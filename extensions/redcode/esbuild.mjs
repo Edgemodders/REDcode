@@ -83,6 +83,7 @@ const inkPlay = { ...client, entryPoints: ["src/inkPlay.ts"], outfile: "dist/ink
 const adProject = { ...client, entryPoints: ["src/adProject.ts"], outfile: "dist/adProject.js" };
 const adPreview = { ...client, entryPoints: ["src/adPreview.ts"], outfile: "dist/adPreview.js" };
 const adPlace = { ...client, entryPoints: ["webview/adPlace.ts"], outfile: "dist/adPlace.js" };
+const adTime = { ...client, entryPoints: ["webview/adTime.ts"], outfile: "dist/adTime.js" };
 const adSheet = { ...client, entryPoints: ["src/adSheet.ts"], outfile: "dist/adSheet.js" };
 const adRead = { ...client, entryPoints: ["src/adRead.ts"], outfile: "dist/adRead.js" };
 const startup = { ...client, entryPoints: ["src/startup.ts"], outfile: "dist/startup.js" };
@@ -155,7 +156,7 @@ fs.mkdirSync("media/mesh", { recursive: true });
 // three's exports hide its package.json; its main entry sits in <package>/build/.
 fs.copyFileSync(path.join(path.dirname(require.resolve("three")), "..", "LICENSE"), "media/mesh/three.LICENSE.txt");
 
-const builds = [extension, client, inkLayout, inkWrite, ads, inkPlay, adProject, adPreview, adPlace, adSheet, adRead, adPage, startup, bink, bridgeRest, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage, startupPage, startupProject, oneOpening, themePage, themePaint, themeProject, backdrop];
+const builds = [extension, client, inkLayout, inkWrite, ads, inkPlay, adProject, adPreview, adPlace, adTime, adSheet, adRead, adPage, startup, bink, bridgeRest, perkTrees, perkState, hotSwap, exportCache, library, keysStore, opens, partActions, partSelection, modelSection, sectorTools, modelMotions, assistant, connectAssistants, cr2wValues, sectorProps, clipIndex, treeFilter, assetHits, animsGlb, install, newFile, animsSet, rednodeService, sectorHere, sectorCopies, workspot, gameDisplay, gameDock, gameRun, gameStart, worldViewHost, scriptRunner, sectorScripts, sectorNodesBuild, animPair, bonePick, drawnAt, pack, meshViewer, lipsyncHead, perkPage, startupPage, startupProject, oneOpening, themePage, themePaint, themeProject, backdrop];
 if (watch) {
   const contexts = await Promise.all(builds.map((b) => esbuild.context(b)));
   await Promise.all(contexts.map((c) => c.watch()));

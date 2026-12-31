@@ -98,6 +98,8 @@ export class OwnCanvas {
   readonly painter = new AdPainter(this.canvas);
   private readonly has = new Map<string, ImageBitmap>();
   private fonts = 0;
+  /** What was drawn last, ready to be drawn at another moment. A changed ad is another one. */
+  private made: { ad?: Ad; scenes: Map<AdShapeId, AdScene> } = { scenes: new Map() };
 
   constructor(private readonly things: OwnThings) {}
 
@@ -116,7 +118,13 @@ export class OwnCanvas {
     }
     if (ready !== this.fonts) this.painter.forgetLetters();
     this.fonts = ready;
-    const { file, item } = previewShape(ad, shape);
-    this.painter.draw(new AdScene(file, item), t);
+    if (this.made.ad !== ad) this.made = { ad, scenes: new Map() };
+    let scene = this.made.scenes.get(shape);
+    if (!scene) {
+      const { file, item } = previewShape(ad, shape);
+      this.made.scenes.set(shape, (scene = new AdScene(file, item)));
+    }
+    // At its very end it would be at its start again.
+    this.painter.draw(scene, Math.min(t, ad.length - 0.001));
   }
 }

@@ -1,13 +1,16 @@
-// Making an ad of one's own (docs/design/ad-editor.md, AD2): the picture with its layers to move, size and turn, the shapes,
-// the list of layers under it, and the settings beside it. The host (src/adView.ts) keeps the ad in the project; the picture is
+// Making an ad of one's own (docs/design/ad-editor.md, AD2 and AD3): the picture with its layers to move, size and turn, the
+// shapes, the timeline under it (webview/adTimeline.ts), and the settings beside it. The host (src/adView.ts) keeps the ad in the project; the picture is
 // drawn by the same code as the game's own ads, from the same description the game's files are written from.
 
 import { freeId, showsNowhere, type AdWhere } from "../src/adClean";
-import { AdFonts, AdGroups, AdShapes, placeIn, shapeSize, type Ad, type AdLayer, type AdLook, type AdPlace, type AdShapeId } from "../src/ads";
+import { AdFonts, AdGroups, AdShapes, layerAt, placeIn, shapeSize, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdPlace, type AdShapeId, type LayerState } from "../src/ads";
 import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
 import type { Rgb } from "../src/inkWrite";
 import { OwnCanvas, type OwnThings } from "./adOwn";
 import { covers, inside, linesFor, moved, regrown, sized, tidy, turnedTo, type Hold, type Lines, type Spot } from "./adPlace";
+import { clipIn, clipUpTo, EaseWords, freeClip, Grid, heldUntil, KindWords, Least, moves, newClip, placeFor, seenAt, setFade, setLength, sizeBar, tidyTime, valueFor, valueNow, type NewMove } from "./adTime";
+import { AdTimeline, trackHeight } from "./adTimeline";
+import { button } from "./bbKit";
 import { el, sideSplitter } from "./viewerKit";
 
 export interface EditorHost {
@@ -19,6 +22,8 @@ export interface EditorHost {
   changed(my: MyAd): void;
   side?: number;
   onSide(width: number | undefined): void;
+  timeline?: number;
+  onTimeline(height: number): void;
 }
 type TextLayer = Extract<AdLayer, { kind: "text" }>;
 interface Whole {
@@ -26,13 +31,6 @@ interface Whole {
   where: AdWhere;
 }
 
-export const button = (label: string, title: string, click: () => void, cls = ""): HTMLButtonElement => {
-  const b = el("button", cls, label);
-  b.type = "button";
-  b.title = title;
-  b.addEventListener("click", click);
-  return b;
-};
 const hex = (c: Rgb): string => `#${[c[0], c[1], c[2]].map((n) => Math.round(Math.max(0, Math.min(1, n)) * 255).toString(16).padStart(2, "0")).join("")}`;
 const rgb = (h: string): Rgb => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as unknown as Rgb;
 const near = (n: number, a: number, z: number) => Math.max(a, Math.min(z, n));
@@ -41,6 +39,13 @@ const KindNames: Record<AdLook["kind"], string> = { picture: "Picture", text: "T
 /** How near a line pulls, in the window's pixels. */
 const Pull = 6;
 const LineHeight = 1.276;
+/** What a drag in the picture changes: the layer's own place, or how far one of its clips takes it. */
+interface Grip {
+  from: AdPlace;
+  /** The clip's kind, when it goes into one. */
+  clip?: "slide" | "grow" | "turn";
+  put(seen: AdPlace): void;
+}
 
 export class AdEditor {
   readonly body = el("div", "meshbody bbedit");
@@ -55,6 +60,8 @@ export class AdEditor {
   private readonly marks = el("div", "bbmarks");
   private readonly grid = el("div", "bbgrid");
   private readonly rows = el("div", "bblayers");
+  private readonly nothing = el("p", "dim", "Nothing in it yet. Add a picture, a text, a box or a gradient.");
+  private readonly timeline: AdTimeline;
   private readonly side = el("div", "meshside bbside");
   private readonly main: OwnCanvas;
   private readonly other: OwnCanvas;
@@ -62,6 +69,12 @@ export class AdEditor {
   private shape: AdShapeId = "16x9";
   private all = false;
   private picked: string | undefined;
+  private clip: string | undefined;
+  /** The moment the picture shows, in seconds. */
+  private time = 0;
+  /** While it plays: when the last frame was drawn. */
+  private played: number | undefined;
+  private recording = false;
   private undo: string[] = [];
   private redo: string[] = [];
   private lastKind = "";
@@ -70,7 +83,7 @@ export class AdEditor {
   private frame = 0;
   private k = 1;
   private lines: Lines = { x: [], y: [] };
-  private copied: AdLayer | undefined;
+  private copied: { layer: AdLayer } | { clip: AdClip } | undefined;
   /** The numbers of the picked layer's place, filled again while it is dragged. */
   private placeFields: (() => void) | undefined;
   /** Where a chosen picture goes: into this layer, else it becomes a new one. */
@@ -91,7 +104,35 @@ export class AdEditor {
     this.screen.append(this.main.canvas, this.marks);
     this.stage.append(this.screen, this.grid);
     this.stage.tabIndex = 0;
-    main.append(this.shapes, this.stage, add, this.rows);
+    this.timeline = new AdTimeline(
+      {
+        ad: () => this.my?.ad,
+        now: () => this.time,
+        seek: (t) => this.seek(t),
+        playing: () => this.played !== undefined,
+        play: (on) => this.play(on),
+        picked: () => ({ layer: this.picked, clip: this.clip }),
+        pick: (layer, clip) => this.pick(layer, clip),
+        change: (kind, make) => this.change(kind, (x) => make(x.ad)),
+        settled: () => {
+          this.lastKind = "";
+          this.drawSide();
+        },
+        add: (move, at) => this.addMove(move, at),
+        remove: () => this.removeClip(),
+        recording: () => this.recording,
+        record: (on) => {
+          this.recording = on;
+          this.play(false);
+          this.stage.classList.toggle("rec", on);
+          this.timeline.draw();
+        },
+        height: host.timeline,
+        onHeight: (h) => host.onTimeline(h),
+      },
+      this.rows,
+    );
+    main.append(this.shapes, this.stage, add, this.nothing, this.timeline.box);
     this.body.append(main, this.side);
     sideSplitter(this.body, this.side, { view: "ads", name: "Settings", width: host.side, onWidth: (w) => host.onSide(w) });
     this.stage.addEventListener("pointerdown", (e) => this.press(e));
@@ -113,9 +154,14 @@ export class AdEditor {
     this.undo = [];
     this.redo = [];
     this.picked = undefined;
+    this.clip = undefined;
     this.all = false;
     this.lastKind = "";
+    this.play(false);
     if (!my) return;
+    // One that moves is all there somewhere in its middle, rarely at its start.
+    this.time = moves(my.ad) ? tidyTime(my.ad.length / 2) : 0;
+    this.timeline.fit();
     this.shape = shape && my.ad.shapes.includes(shape) ? shape : my.ad.shape;
     this.drawAll();
     // An ad from elsewhere, or one closed before its font came.
@@ -188,6 +234,8 @@ export class AdEditor {
       this.paint();
       this.placeFields?.();
     }
+    this.time = Math.min(this.time, this.my!.ad.length);
+    this.timeline.draw();
     this.host.changed(this.my!);
   }
   private step(from: string[], to: string[]): void {
@@ -236,6 +284,7 @@ export class AdEditor {
     const l = { ...look, id, name, color: look.kind === "box" ? [1, 0.85, 0.1] : look.kind === "gradient" ? [0.02, 0.03, 0.1] : [1, 1, 1], opacity: 1, start: 0, end: ad.length, fadeIn: 0, fadeOut: 0, clips: [], place: { x: w / 2, y: h / 2, w: s.w * k, h: s.h * k, turn: 0 } } as AdLayer;
     if (l.kind === "text") this.measure(l, true);
     this.picked = id;
+    this.clip = undefined;
     this.change("add", (x) => {
       // What fills the screen goes behind the rest.
       if (full) x.ad.layers.push(l);
@@ -246,6 +295,7 @@ export class AdEditor {
     const id = this.picked;
     if (!id) return;
     this.picked = undefined;
+    this.clip = undefined;
     this.change("remove", (x) => (x.ad.layers = x.ad.layers.filter((l) => l.id !== id)), true);
   }
   private paste(from: AdLayer | undefined): void {
@@ -254,7 +304,66 @@ export class AdEditor {
     l.id = freeId(this.my.ad.layers, "l");
     if (at >= 0) for (const p of [l.place, ...Object.values(l.places ?? {})]) if (!covers(p, ...shapeSize(this.my.ad.shape))) Object.assign(p, { x: p.x + 20, y: p.y + 20 });
     this.picked = l.id;
+    this.clip = undefined;
     this.change("paste", (x) => void x.ad.layers.splice(Math.max(0, at), 0, l), true);
+  }
+
+  // ---- time ----
+
+  private seek(t: number): void {
+    this.time = near(t, 0, this.my!.ad.length);
+    this.paint();
+    this.timeline.draw();
+  }
+  private play(on: boolean): void {
+    if (on === (this.played !== undefined)) return;
+    if (!on) {
+      this.played = undefined;
+      this.time = tidyTime(this.time);
+    } else {
+      if (this.time >= this.my!.ad.length - 0.01) this.time = 0;
+      this.played = performance.now();
+      const next = (at: number) => {
+        // Out of sight or closed: it would play for nobody.
+        if (this.played === undefined) return;
+        if (!this.my || !this.body.offsetWidth) return this.play(false);
+        // It goes round, as in the city.
+        this.time = (this.time + Math.max(0, Math.min(0.25, (at - this.played) / 1000))) % this.my.ad.length;
+        this.played = at;
+        this.drawNow();
+        this.timeline.draw();
+        requestAnimationFrame(next);
+      };
+      requestAnimationFrame(next);
+    }
+    if (!this.my) return;
+    this.paint();
+    this.timeline.draw();
+  }
+  private addMove(m: NewMove, at = this.time): void {
+    let made = "";
+    this.play(false);
+    this.edit("move", (l, ad) => {
+      // The first move brings a way back to the start: without one the picture would jump there.
+      if (!ad.loop && ad.layers.every((o) => !o.clips.length)) ad.loop = Math.min(1, ad.length / 2);
+      const c = newClip(ad, l, m, at);
+      l.clips.push(c);
+      made = this.clip = c.id;
+    }, true);
+    if (made) this.timeline.canvas.focus({ preventScroll: true });
+  }
+  private removeClip(): void {
+    const id = this.clip;
+    if (!id) return;
+    this.clip = undefined;
+    this.edit("remove clip", (l) => (l.clips = l.clips.filter((c) => c.id !== id)), true);
+  }
+  private pasteClip(from: AdClip): void {
+    if (!this.layer || (this.layer.kind === "gradient" && from.kind === "color")) return;
+    this.edit("paste clip", (l, ad) => {
+      const long = Math.min(from.end - from.start, ad.length), start = tidyTime(near(this.time, 0, ad.length - long));
+      l.clips.push({ ...structuredClone(from), id: (this.clip = freeClip(l)), start, end: tidyTime(start + long) });
+    }, true);
   }
 
   /** A text's box is as large as its letters. Without its font it waits: `fresh` measures again. */
@@ -268,13 +377,16 @@ export class AdEditor {
     l.place = { ...tidy(regrown(p, w, h, l.align)), h };
   }
   private refit(): void {
-    const { ad } = this.my!;
+    // A copy: what is drawn is kept for as long as the ad is the same one.
+    const ad = structuredClone(this.my!.ad);
     const changed = ad.layers.filter((l): l is TextLayer => l.kind === "text" && this.host.things.font(l.font, l.style)).filter((l) => {
       const was = JSON.stringify([l.place, l.places]);
       this.measure(l);
       return JSON.stringify([l.place, l.places]) !== was;
     });
-    if (changed.length) this.save();
+    if (!changed.length) return;
+    this.my!.ad = ad;
+    this.save();
   }
 
   // ---- places ----
@@ -289,8 +401,44 @@ export class AdEditor {
     if (l.kind === "text") l.size = Math.round(((l.size * place.h) / l.place.h) * 100) / 100;
     l.place = l.kind === "text" ? { ...p, h: place.h } : p;
   }
+  private isIn = (l: AdLayer): boolean => !l.hidden && !l.not?.includes(this.shape);
+  private state(l: AdLayer): LayerState {
+    return layerAt(this.my!.ad, l, this.shape, this.time);
+  }
+  /** Where a layer is seen at the time marker. */
+  private seen(l: AdLayer): AdPlace {
+    return seenAt(this.placeOf(l), this.state(l));
+  }
+  private isThere(l: AdLayer): boolean {
+    return this.time >= l.start - 0.001 && this.time <= l.end + 0.001 && (this.state(l).opacity > 0.02 || l.opacity <= 0.02);
+  }
+  /** What can be picked in the picture now. */
   private get shown(): AdLayer[] {
-    return this.my!.ad.layers.filter((l) => !l.hidden && !l.not?.includes(this.shape));
+    return this.my!.ad.layers.filter((l) => this.isIn(l) && this.isThere(l));
+  }
+
+  /**
+   * What a drag of this layer goes into: with Record on, a clip that ends at the time marker; else the picked clip, when it is
+   * of that kind, at its end; else the layer's own place, which every moment follows.
+   */
+  private grip(l: AdLayer, kind: "slide" | "grow" | "turn", words: string): Grip {
+    const id = l.id, own = clipIn(l, this.clip), size = shapeSize(this.shape);
+    this.play(false);
+    const record = this.recording && this.time > Grid / 2, into = !record && own?.kind === kind ? own.id : undefined;
+    if (into) this.seek(Math.min(own!.end, heldUntil(this.my!.ad, l, own!) || own!.end));
+    const place = this.placeOf(l), state = this.state(l), from = seenAt(place, state), t = this.time;
+    if (!record && !into) return { from, put: (seen) => this.edit(words, (x, ad) => this.put(x, ad, placeFor(seen, state))) };
+    return {
+      from,
+      clip: kind,
+      put: (seen) =>
+        this.edit(`${words}:${kind}:${into ?? t}`, (x, ad) => {
+          const c = clipIn(x, into ?? clipUpTo(ad, x, kind, t))!;
+          c.to = valueFor(kind, place, seen, size);
+          if (!ad.loop && record) ad.loop = Math.min(1, ad.length / 2);
+          this.clip = c.id;
+        }),
+    };
   }
 
   private at(e: { clientX: number; clientY: number }): Spot {
@@ -303,43 +451,60 @@ export class AdEditor {
     const start = this.at(e), handle = (e.target as HTMLElement).closest<HTMLElement>("[data-hold]")?.dataset.hold;
     e.preventDefault();
     this.stage.focus({ preventScroll: true });
-    const top = this.shown.find((l) => inside(this.placeOf(l), start)), before = this.layer;
-    const held = before && this.shown.includes(before) && (handle || inside(this.placeOf(before), start, 2 / this.k)) ? before : undefined;
+    const top = this.shown.find((l) => inside(this.seen(l), start)), before = this.layer;
+    const held = before && this.isIn(before) && (handle || inside(this.seen(before), start, 2 / this.k)) ? before : undefined;
     let l = held;
     if (!l) {
       this.pick(top?.id);
       // A background is not dragged away by the click that picks it.
-      if (!top || covers(this.placeOf(top), ...shapeSize(this.shape))) return;
+      if (!top || covers(this.seen(top), ...shapeSize(this.shape))) return;
       l = top;
     }
-    const from = this.placeOf(l), id = l.id, [w, h] = shapeSize(this.shape);
-    const lines = linesFor(w, h, this.shown.filter((o) => o.id !== id).map((o) => this.placeOf(o)));
-    const hold = handle && handle !== "turn" ? Holds[Number(handle)] : undefined, kind = l.kind, words = `drag:${id}:${this.shape}`;
+    const id = l.id, [w, h] = shapeSize(this.shape), what = handle === "turn" ? "turn" : handle ? "grow" : "slide", layer = l;
+    const hold = handle && handle !== "turn" ? Holds[Number(handle)] : undefined, kind = l.kind;
+    let grip: Grip | undefined, lines: Lines = { x: [], y: [] };
     this.lastKind = "";
     this.stage.setPointerCapture(e.pointerId);
     let went = false;
     const move = (m: PointerEvent) => {
       if (!went && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 3) return;
       went = true;
+      if (!grip) {
+        grip = this.grip(layer, what, `drag:${id}:${this.shape}`);
+        lines = linesFor(w, h, this.shown.filter((o) => o.id !== id).map((o) => this.seen(o)));
+      }
+      const { from } = grip;
       const now = this.at(m), snap = m.ctrlKey || m.metaKey ? undefined : lines, pull = Pull / this.k;
       let place: AdPlace;
       this.lines = { x: [], y: [] };
-      if (handle === "turn") place = turnedTo(from, start, now, m.shiftKey);
-      else {
+      if (handle === "turn") {
+        place = turnedTo(from, start, now, m.shiftKey);
+        // A clip's turn goes on from where it was: 350 degrees are not 10 the other way.
+        if (grip.clip) place.turn = from.turn + ((((place.turn - from.turn) % 360) + 540) % 360) - 180;
+      } else if (hold && grip.clip) {
+        // It grows from its middle, so the side across moves as far the other way.
+        const s = sized(from, hold, start, [2 * now[0] - start[0], 2 * now[1] - start[1]], hold.x !== 0 && hold.y !== 0 && (kind === "text" || kind === "picture" ? !m.shiftKey : m.shiftKey), undefined, 0);
+        place = { ...s.place, x: from.x, y: from.y };
+      } else {
         // A picture and a text keep their form at the corners; a box does with Shift.
         const keep = kind === "text" || (kind === "picture" ? !m.shiftKey : m.shiftKey);
         const s = hold ? sized(from, hold, start, now, keep && (kind === "text" || (hold.x !== 0 && hold.y !== 0)), snap, pull) : moved(from, m.shiftKey && Math.abs(now[0] - start[0]) < Math.abs(now[1] - start[1]) ? 0 : now[0] - start[0], m.shiftKey && Math.abs(now[0] - start[0]) >= Math.abs(now[1] - start[1]) ? 0 : now[1] - start[1], snap, pull);
         place = s.place;
         this.lines = s.on;
       }
-      this.edit(words, (x, ad) => this.put(x, ad, place));
+      grip.put(place);
     };
     const up = () => {
       for (const n of ["pointerup", "pointercancel"] as const) this.stage.removeEventListener(n, up);
       this.stage.removeEventListener("pointermove", move);
       this.lines = { x: [], y: [] };
       this.lastKind = "";
-      if (went) this.drawSide();
+      if (went) {
+        // Record may have made a clip: the track grows by a row.
+        this.drawRows();
+        this.drawSide();
+        this.timeline.draw();
+      }
       // A click on what lies over the picked one picks that.
       else if (held && !handle && top && top !== held) this.pick(top.id);
       this.drawMarks();
@@ -348,11 +513,19 @@ export class AdEditor {
     for (const n of ["pointerup", "pointercancel"] as const) this.stage.addEventListener(n, up);
   }
 
-  private pick(id: string | undefined): void {
+  private pick(id: string | undefined, clip?: string): void {
     this.lastKind = "";
-    if (this.picked === id) return;
+    if (this.picked === id && this.clip === clip) return;
     this.picked = id;
+    this.clip = clip;
+    if (id && this.all) {
+      // One layer is worked on in one shape.
+      this.all = false;
+      this.drawShapes();
+      this.fit();
+    }
     this.drawRows();
+    this.timeline.draw();
     this.drawMarks();
     this.drawSide();
   }
@@ -361,19 +534,26 @@ export class AdEditor {
     if (!this.my || !this.body.isConnected || !this.body.offsetWidth || e.defaultPrevented) return;
     const t = e.target as HTMLElement, mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
     if (t.closest("textarea, select, input:not([type=range], [type=color], [type=checkbox])")) return;
+    const line = t === this.timeline.canvas, { ad } = this.my;
     const arrow = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
-    if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
+    if (k === " " && !mod && !(t.closest("button, input") && !t.closest(".bbname"))) this.play(this.played === undefined);
+    else if (line && !mod && !e.altKey && (k === "arrowleft" || k === "arrowright")) (this.play(false), this.seek(tidyTime((Math.round(this.time / Grid) + (k === "arrowleft" ? -1 : 1) * (e.shiftKey ? 10 : 1)) * Grid)));
+    else if ((k === "home" || k === "end") && !mod && !t.matches("input")) this.seek(k === "home" ? 0 : ad.length);
+    else if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
     else if (mod && k === "d" && this.layer) this.paste(this.layer);
-    else if (mod && k === "c" && this.layer && !String(getSelection())) this.copied = structuredClone(this.layer);
-    else if (mod && k === "v" && this.copied) this.paste(this.copied);
+    else if (mod && k === "c" && this.layer && !String(getSelection())) this.copied = structuredClone(clipIn(this.layer, this.clip) ? { clip: clipIn(this.layer, this.clip)! } : { layer: this.layer });
+    else if (mod && k === "v" && this.copied) "clip" in this.copied ? this.pasteClip(this.copied.clip) : this.paste(this.copied.layer);
     else if (e.altKey && this.layer && (k === "arrowup" || k === "arrowdown")) this.order(this.picked!, this.my.ad.layers.findIndex((l) => l.id === this.picked) + (k === "arrowup" ? -1 : 1));
-    else if (arrow && !mod && !e.altKey && this.layer && !this.all && !t.matches("input")) {
-      const far = e.shiftKey ? 10 : 1, p = this.placeOf(this.layer);
-      this.edit(`drag:keys:${this.picked}:${this.shape}`, (l, ad) => this.put(l, ad, { ...p, x: p.x + arrow[0]! * far, y: p.y + arrow[1]! * far }));
-    } else if ((k === "delete" || k === "backspace") && this.layer && !t.matches("input")) this.remove();
+    else if (arrow && !mod && !e.altKey && !line && this.layer && !this.all && !t.matches("input")) {
+      const far = e.shiftKey ? 10 : 1, g = this.grip(this.layer, "slide", `drag:keys:${this.picked}:${this.shape}`);
+      g.put({ ...g.from, x: g.from.x + arrow[0]! * far, y: g.from.y + arrow[1]! * far });
+    } else if ((k === "delete" || k === "backspace") && this.layer && !t.matches("input")) clipIn(this.layer, this.clip) ? this.removeClip() : this.remove();
+    else if (k === "escape" && this.clip) this.pick(this.picked);
     else if (k === "escape" && (this.picked || this.all)) this.all ? this.see(this.shape) : this.pick(undefined);
     else return;
+    // Not VS Code's too: it would undo the last typing in another box as well, and put the cursor there.
+    e.stopPropagation();
     e.preventDefault();
   }
 
@@ -381,9 +561,11 @@ export class AdEditor {
 
   private drawAll(): void {
     if (this.picked && !this.layer) this.picked = undefined;
+    if (!clipIn(this.layer, this.clip)) this.clip = undefined;
     this.drawBar();
     this.drawShapes();
     this.drawRows();
+    this.timeline.draw();
     this.drawSide();
     this.fit();
   }
@@ -431,11 +613,14 @@ export class AdEditor {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
-      if (!this.my) return;
-      if (this.all) return this.drawGrid();
-      this.main.draw(this.my.ad, this.shape, shapeSize(this.shape)[0] * this.k * Math.min(devicePixelRatio, 2));
-      this.drawMarks();
+      if (this.my && this.played === undefined) this.drawNow();
     });
+  }
+  /** The picture at the time marker. */
+  private drawNow(): void {
+    if (this.all) return this.drawGrid();
+    this.main.draw(this.my!.ad, this.shape, shapeSize(this.shape)[0] * this.k * Math.min(devicePixelRatio, 2), this.time);
+    this.drawMarks();
   }
   private drawGrid(): void {
     const { ad } = this.my!;
@@ -449,7 +634,7 @@ export class AdEditor {
         b.replaceChildren(el("canvas"), el("span", "dim", AdShapes.find((x) => x.id === s)!.label));
       }
       const c = b.firstElementChild as HTMLCanvasElement, dots = Math.min(devicePixelRatio, 2);
-      this.other.draw(ad, s, w * k * dots);
+      this.other.draw(ad, s, w * k * dots, this.time);
       [c.width, c.height] = [this.other.canvas.width, this.other.canvas.height];
       Object.assign(c.style, { width: `${w * k}px`, height: `${h * k}px` });
       c.getContext("2d")!.drawImage(this.other.canvas, 0, 0);
@@ -467,8 +652,9 @@ export class AdEditor {
   /** The frame around the picked layer with its handles, and the lines it snaps to. */
   private drawMarks(): void {
     const l = this.layer, { k } = this;
-    if (!l || !this.shown.includes(l)) return this.marks.replaceChildren();
-    const p = this.placeOf(l), frame = el("div", "bbframe");
+    // While it plays nothing lies over the picture.
+    if (!l || !this.isIn(l) || this.played !== undefined) return this.marks.replaceChildren();
+    const p = this.seen(l), frame = el("div", `bbframe${this.isThere(l) ? "" : " away"}`);
     Object.assign(frame.style, { left: `${(p.x - p.w / 2) * k}px`, top: `${(p.y - p.h / 2) * k}px`, width: `${p.w * k}px`, height: `${p.h * k}px`, transform: `rotate(${p.turn}deg)` });
     Holds.forEach((o, i) => {
       // A text is sized by its corners only. A side too short for its handle has none.
@@ -498,19 +684,25 @@ export class AdEditor {
   }
   private drawRows(): void {
     const { layers } = this.my!.ad;
-    if (!layers.length) return this.rows.replaceChildren(el("p", "dim", "Nothing in it yet. Add a picture, a text, a box or a gradient."));
+    this.nothing.hidden = layers.length > 0;
     this.rows.replaceChildren(
       ...layers.map((l) => {
         const row = el("div", `bblayer${l.id === this.picked ? " on" : ""}${l.hidden || l.not?.includes(this.shape) ? " off" : ""}`);
         row.dataset.id = l.id;
-        const eye = button(l.hidden ? "Show" : "Hide", l.hidden ? "Hidden: not in the game either" : "Hide it, in the game too", () => this.change("eye", ({ ad }) => {
+        // As high as its track (webview/adTimeline.ts).
+        row.style.height = `${trackHeight(l)}px`;
+        const eye = el("input");
+        eye.type = "checkbox";
+        eye.checked = !l.hidden;
+        eye.title = l.hidden ? "Hidden: not in the game either" : "Untick to hide it, in the game too";
+        eye.setAttribute("aria-label", `Show ${this.title(l)}`);
+        eye.addEventListener("change", () => this.change("eye", ({ ad }) => {
           const x = ad.layers.find((o) => o.id === l.id)!;
-          if (x.hidden) delete x.hidden;
+          if (eye.checked) delete x.hidden;
           else x.hidden = true;
-        }, true), "bbeye");
-        const name = button(this.title(l), "Click to pick it, drag it up to bring it to the front (Alt+Up, Alt+Down)", () => this.pick(l.id), "bbname");
-        name.append(el("span", "dim", KindNames[l.kind]));
-        row.append(name, eye);
+        }, true));
+        const name = button(this.title(l), `${KindNames[l.kind]}. Click to pick it, drag it up to bring it to the front (Alt+Up, Alt+Down)`, () => this.pick(l.id), "bbname");
+        row.append(eye, name);
         return row;
       }),
     );
@@ -542,6 +734,7 @@ export class AdEditor {
       removeEventListener("pointerup", up);
       for (const r of rows) r.classList.remove("before", "after");
       if (!went) return;
+      if (this.picked !== id) this.clip = undefined;
       this.picked = id;
       // Its own place is taken out first.
       if (to !== from && to !== from + 1) this.order(id, to > from ? to - 1 : to);
@@ -559,17 +752,19 @@ export class AdEditor {
     l.append(input);
     return l;
   }
-  private number(label: string, get: () => number, set: (n: number) => void, o: { min?: number; max?: number; step?: number; title?: string } = {}): { box: HTMLElement; fill(): void } {
+  private number(label: string, get: () => number, set: (n: number) => void, o: { min?: number; max?: number; step?: number; title?: string; late?: boolean } = {}): { box: HTMLElement; fill(): void } {
     const i = el("input");
     i.type = "number";
     if (o.min !== undefined) i.min = String(o.min);
     if (o.max !== undefined) i.max = String(o.max);
     i.step = String(o.step ?? 1);
     const fill = () => {
-      if (document.activeElement !== i) i.value = String(Math.round(get() * 10) / 10);
+      const fine = o.step && o.step < 0.1 ? 100 : 10;
+      if (document.activeElement !== i) i.value = String(Math.round(get() * fine) / fine);
     };
     fill();
-    i.addEventListener("input", () => {
+    // `late`: only once it is typed whole. A 15 begins as a 1, and an ad cut to one second loses its clips.
+    i.addEventListener(o.late ? "change" : "input", () => {
       if (i.value !== "" && Number.isFinite(i.valueAsNumber)) set(near(i.valueAsNumber, o.min ?? -8192, o.max ?? 8192));
     });
     i.addEventListener("blur", () => {
@@ -638,10 +833,75 @@ export class AdEditor {
     if (!this.my) return;
     const l = this.layer, form = el("div", "bbform"), top = this.side.scrollTop;
     this.placeFields = undefined;
-    if (l && !this.all) this.layerForm(form, l);
+    const c = clipIn(l, this.clip);
+    if (l && c && !this.all) this.clipForm(form, l, c);
+    else if (l && !this.all) this.layerForm(form, l);
     else this.adForm(form);
     this.side.replaceChildren(form);
     this.side.scrollTop = top;
+  }
+
+  private clipForm(form: HTMLElement, l: AdLayer, c: AdClip): void {
+    const { ad } = this.my!, id = c.id, now = () => clipIn(this.layer, id) ?? c, fills: (() => void)[] = [];
+    const set = (what: string, make: (x: AdClip, l: AdLayer, ad: Ad) => void, all = false) => this.edit(`field:${what}:${l.id}:${id}`, (x, a) => {
+      const o = clipIn(x, id);
+      if (o) make(o, x, a);
+    }, all);
+    const field = (label: string, get: () => number, put: (n: number) => void, o: Parameters<AdEditor["number"]>[3]) => {
+      const f = this.number(label, get, put, o);
+      fills.push(f.fill);
+      return f.box;
+    };
+    const late = { step: 0.05, min: 0, late: true };
+    form.append(
+      this.row(el("h2", "", KindWords[c.kind]), button("Layer", "The settings of the layer itself (Esc)", () => this.pick(l.id))),
+      this.row(
+        field("Start", () => now().start, (n) => set("start", (x, _l, a) => {
+          const long = x.end - x.start;
+          x.start = tidyTime(near(n, 0, a.length - long));
+          x.end = tidyTime(x.start + long);
+        }), { ...late, max: ad.length, title: "When it begins, in seconds" }),
+        field("Length", () => now().end - now().start, (n) => set("long", (x, _l, a) => (x.end = tidyTime(near(x.start + n, x.start + Least, a.length)))), { ...late, max: ad.length, title: "How long it takes, in seconds" }),
+      ),
+      this.select("Easing", EaseWords, c.ease, (v) => set("ease", (x) => (x.ease = v as AdEase), true)),
+      this.valueFields("To", c, () => now().to, (v) => set("to", (x) => (x.to = v)), fills),
+      this.tick("Start Value", c.from !== undefined, (on) => set("own start", (x, y, a) => {
+        if (on) x.from = valueNow(a, y, x.kind, x.start);
+        else delete x.from;
+      }, true), "It starts from this, not from how the layer is at that moment. The layer waits there until then"),
+    );
+    if (c.from !== undefined) form.append(this.valueFields("From", c, () => now().from ?? c.to, (v) => set("from", (x) => (x.from = v)), fills));
+    if (heldUntil(ad, l, c) < c.end) form.append(el("p", "dim", "Its end is cut off: the next clip of its kind, or the way back to the start, begins before it."));
+    form.append(this.row(button("Delete Clip", "Delete", () => this.removeClip())));
+    this.placeFields = () => {
+      for (const f of fills) f();
+    };
+  }
+  /** The numbers of what a clip moves. */
+  private valueFields(word: string, c: AdClip, get: () => AdMove["to"], put: (v: AdMove["to"]) => void, fills: (() => void)[]): HTMLElement {
+    const two = (a: string, b: string, title: string): HTMLElement => {
+      const v = () => get() as readonly [number, number];
+      const f = [this.number(`${word} ${a}, %`, () => v()[0] * 100, (n) => put([n / 100, v()[1]]), { min: -1000, max: 1000, title }), this.number(`${b}, %`, () => v()[1] * 100, (n) => put([v()[0], n / 100]), { min: -1000, max: 1000, title })];
+      fills.push(...f.map((x) => x.fill));
+      return this.row(...f.map((x) => x.box));
+    };
+    switch (c.kind) {
+      case "slide":
+        return two("Across", "Down", "How far from its own place, as a part of the screen. 0 is its own place");
+      case "grow":
+        return two("Width", "Height", "100 is its own size");
+      case "slant":
+        return two("Across", "Down", "0 is straight");
+      case "turn": {
+        const f = this.number(`${word}, degrees`, () => get() as number, put, { min: -3600, max: 3600, title: "360 is once around" });
+        fills.push(f.fill);
+        return f.box;
+      }
+      case "color":
+        return this.color(word, get() as Rgb, put);
+      default:
+        return this.slide(word, get() as number, put);
+    }
   }
 
   private layerForm(form: HTMLElement, l: AdLayer): void {
@@ -716,7 +976,16 @@ export class AdEditor {
         if (x.places && !Object.keys(x.places).length) delete x.places;
       }, true)));
     }
+    const at = (what: string, make: (x: AdLayer, was: AdLayer, a: Ad) => void) => this.edit(`time:${what}`, (x, a) => make(x, structuredClone(x), a), true);
+    const time = (name: string, n: number, make: (n: number) => (x: AdLayer, was: AdLayer, a: Ad) => void, title: string) => this.number(name, () => n, (v) => at(name, make(v)), { min: 0, max: ad.length, step: 0.05, late: true, title }).box;
     form.append(
+      el("h2", "", "Time"),
+      this.row(
+        time("From", l.start, (n) => (x, was, a) => sizeBar(x, was, "left", n, a.length), "When it comes, in seconds"),
+        time("Until", l.end, (n) => (x, was, a) => sizeBar(x, was, "right", n, a.length), "When it is gone, in seconds"),
+        time("Fade In", l.fadeIn, (n) => (x) => setFade(x, "left", n), "How long it takes to come, in seconds"),
+        time("Fade Out", l.fadeOut, (n) => (x) => setFade(x, "right", n), "How long it takes to go, in seconds"),
+      ),
       this.tick(`Show in ${label}`, !l.not?.includes(this.shape), (on) => this.edit("not", (x) => {
         const not = (x.not ?? []).filter((s) => s !== this.shape);
         if (!on) not.push(this.shape);
@@ -734,6 +1003,13 @@ export class AdEditor {
       this.text("Name", ad.name, (v) => this.change("field:name", (x) => (x.ad.name = v.trim() ? v : x.ad.name))),
       this.row(this.color("Background", ad.background, (c) => this.change("field:background", (x) => (x.ad.background = c))), this.color("Lamps", ad.light, (c) => this.change("field:light", (x) => (x.ad.light = c)), "The light the billboard throws on what is around it")),
       button("Lamps from Picture", "The ad's own color, as light as it goes", () => this.change("lamps", (x) => (x.ad.light = this.average()), true)),
+    );
+
+    form.append(
+      this.row(
+        this.number("Length", () => ad.length, (n) => this.change("length", (x) => setLength(x.ad, n), true), { min: 0.5, max: 120, step: 0.5, late: true, title: "How long one round takes, in seconds" }).box,
+        this.number("Loop", () => ad.loop, (n) => this.change("loop", (x) => (x.ad.loop = tidyTime(near(n, 0, x.ad.length / 2))), true), { min: 0, max: ad.length / 2, step: 0.05, late: true, title: "The last seconds, in which every layer goes back to how it starts. 0: it jumps there" }).box,
+      ),
     );
 
     const city = el("div", "bbticks"), on = (id: string) => where.groups.includes(id);

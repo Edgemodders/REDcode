@@ -194,6 +194,8 @@ class Page {
     if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
     else return;
+    // Not VS Code's too: it would undo the last typing in another box as well, and put the cursor there.
+    e.stopPropagation();
     e.preventDefault();
   }
 

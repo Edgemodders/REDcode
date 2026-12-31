@@ -4,8 +4,9 @@
 import type { AdShapeId } from "../src/ads";
 import type { AdFile, FromAdPage, GameAd, MyAd, ToAdPage } from "../src/adTypes";
 import { AdPainter, AdScene } from "./adDraw";
-import { AdEditor, button } from "./adEdit";
+import { AdEditor } from "./adEdit";
 import { fonts, loadFont, OwnThings } from "./adOwn";
+import { button } from "./bbKit";
 import { el } from "./viewerKit";
 
 interface PageState {
@@ -13,6 +14,7 @@ interface PageState {
   mine?: string;
   mineShape?: AdShapeId;
   side?: number;
+  timeline?: number;
   ad?: string;
   shape?: number;
   filter?: string;
@@ -153,6 +155,8 @@ class Page {
       changed: (my) => this.changed(my),
       side: state.side,
       onSide: (side) => remember({ side }),
+      timeline: state.timeline,
+      onTimeline: (timeline) => remember({ timeline }),
     });
     const yours = el("div", "bbtop"), theirs = el("div", "bbtop");
     yours.append(el("h2", "", "Yours"), this.newAd);
@@ -233,6 +237,7 @@ class Page {
     remember({ mine: id });
     this.front();
     this.editor.show(my, shape);
+    this.filter();
   }
   takeMine(m: Extract<ToAdPage, { type: "mine" }>): void {
     if (this.project !== m.project) {
@@ -359,7 +364,8 @@ class Page {
     }
     for (const m of this.mine) {
       const row = this.mineRows.get(m.id)?.row;
-      if (row) row.hidden = !words.every((w) => `${m.ad.name} ${m.id}`.toLowerCase().includes(w));
+      // The open one stays in sight: a new ad's name has none of the words.
+      if (row) row.hidden = m.id !== this.editor.id && !words.every((w) => `${m.ad.name} ${m.id}`.toLowerCase().includes(w));
     }
     if (this.rows.size) this.count.textContent = words.length ? `${shown} of ${this.rows.size}, filtered` : `${this.rows.size}`;
   }
