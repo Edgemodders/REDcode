@@ -74,6 +74,12 @@ nav:
     url: /design/pair-mode.html
   - title: Perk Trees
     url: /design/perk-trees.html
+  - title: Ad Editor
+    url: /design/ad-editor.html
+  - title: Startup Editor
+    url: /design/startup-editor.html
+  - title: Theme Editor
+    url: /design/theme-editor.html
   - title: Import an FBX
     url: /design/import-fbx.html
   - title: Her own body and the floor

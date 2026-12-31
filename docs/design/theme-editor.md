@@ -1,0 +1,101 @@
+---
+title: Theme Editor
+---
+
+# Theme Editor
+
+Draft for the owner, 2026-12-31, asked for the same day. Nothing is built. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+
+**The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for two jobs.
+
+1. Give the game's menus and HUD a new set of colors.
+2. Change the background behind the pause screens (inventory, cyberware, character and the rest), to a gradient or a picture.
+
+## What the game does
+
+### Colors
+
+- Most of the interface takes its colors from one list, `main_colors.inkstyle`: 92 colors with names such as Red, Blue, PanelRed and FaintBlue. Change Red there and everything that uses Red changes.
+- We counted 36,868 visible parts in 547 menu and HUD files:
+
+| Where a part's color comes from | Share |
+|---|---|
+| The list, for certain | 64% |
+| A style of its own, some of which lead back to the list | 20% |
+| Fixed in the file. Most of these are white pictures; about 1,440 parts (4%) are a real color | 16% |
+
+- Some screens keep many colors of their own: the perk screen (80), enemy health bars, item rarities, the breach minigame.
+- A few colors are written in the game's scripts or in animations, such as the quest tracker's flash. They stay the game's until we change them one by one.
+- 22 of the 92 colors are brighter than white on a normal screen. That is the game's neon glow.
+- The three color-blind settings, Johnny's scenes and a few story scenes each have a list of their own, which takes over while it is on.
+
+### The background
+
+- All these screens share **one picture**, `menu_bg_texture.xbm` (with a smaller copy for lower resolutions): dark red at the top left, nearly black at the bottom right, with faint lines. The game lays it behind the menu and darkens the edges. None of the other screens we looked at has a background picture of its own.
+- The perk screen lays a second, near copy of the picture over it.
+- The Escape menu and the main menu also have the red panel, a picture the [Startup Editor](startup-editor.html) changes.
+
+## What a modder sees
+
+A tab with the colors on the left, a preview in the middle and the picked color on the right.
+
+**Colors**
+
+1. At the top, the few that make the look: **Main** (the game's red), **Second** (its blue), **Highlight** (its yellow), **Good** (its green), **Dark** (the panels) and **Text**. Change one and all its lighter, darker and fainter kinds follow, each as far from it as in the game.
+2. Under it, all 92 by name in groups, for changing one by itself. One changed by hand no longer follows, and says so.
+3. Each has a **Glow** beside its color.
+4. Colors that mean something are in a group of their own and stay as they are until changed: damage types, item rarities, enemies.
+5. **Start From**: the game's own, some ready sets of ours, or a picture to take the colors from.
+
+**Preview**
+
+1. The game's real screens, drawn from the modder's own copy of the game: the HUD, the Escape menu, the inventory, cyberware, the character screen. Sample items stand where the game would fill in the player's.
+2. Click anything in it to pick the color it uses. Pick a color in the list and everything that uses it lights up.
+3. **Before** shows the game's own colors while it is held.
+
+**Background**
+
+1. **Gradient**: two to five colors, dragged on the preview, straight or round. The game's faint lines can stay on top.
+2. **Picture**: any image, moved and scaled in the frame, with **Darker** and **Blur**.
+3. **Edges**: how dark the edges are.
+4. The perk screen's own copy changes along with it.
+
+**Apply** writes the theme into the project. Pack and install as always. **Back to the Game's** takes it out again.
+
+## How it works
+
+| Part | Way |
+|---|---|
+| Colors | By our own small script, made for the theme. It writes the changed colors into the game's list as the list loads, and leaves the rest. No game file is replaced, so other mods that change the interface still work, and a game update does not bring back old values. It needs redscript and Codeware. If the test fails: a changed copy of the list in the mod |
+| Screens with colors of their own | The same script, on their own lists |
+| Fixed colors | Not in the first version. Later by changed copies of the few files where it shows |
+| Background | A new picture at the game's path, in both sizes, and the perk screen's copy. This replaces the game's file: we found no other way. Two mods that change the background cannot both win |
+| Preview | The drawing that Perk Trees has, moved into a part that all these editors share. It must learn borders, scrolling lists, circles, grids and text with styles, and colors brighter than white |
+
+The theme is one file in the project, so the editor opens again as it was left, and a modder can send it to another.
+
+## Stages
+
+| Stage | What | Done when |
+|---|---|---|
+| TH0 | Tests in the game: the script changes Red as the list loads, an open menu changes at once or after it is opened again, a new background picture shows in the inventory, cyberware and character screens | We know the way for each |
+| TH1 | The background: gradient, picture, edges | A gradient made in REDcode is behind the inventory |
+| TH2 | The colors, with a preview of the Escape menu and the HUD | A whole new set shows in the game's menus and HUD |
+| TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
+| TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode | A changed color shows without a restart |
+
+## Decisions for the owner
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | Colors by a script, so a theme needs redscript and Codeware in the player's game? | Yes. Most players with mods have both, and themes then work beside other mods |
+| 2 | Start with a few main colors that the rest follow, with all 92 underneath? | Yes. A whole new look takes six picks, and nothing is locked away |
+| 3 | A player with a color-blind setting on: keep the game's colors for them? | Yes. Their setting is there for a reason |
+| 4 | Johnny's scenes and the few story scenes: leave their own colors? | Yes for now. They can be a second set later |
+
+## Not checked
+
+- Anything in the game.
+- Which screen uses which of the game's darkening settings.
+- Whether some colors sit in TweakDB. The four kinds of records we looked at hold none.
+- The world map: its 3D city has colors of its own, outside the interface.

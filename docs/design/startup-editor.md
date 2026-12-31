@@ -1,0 +1,100 @@
+---
+title: Startup Editor
+---
+
+# Startup Editor
+
+Draft for the owner, 2026-12-31, asked for the same day. Nothing is built. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+
+**The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for two jobs.
+
+1. Switch off what plays before the main menu, each part by itself or all at once.
+2. Give the main menu a video and music of the modder's own.
+
+## What the game does
+
+In this order, from the start of the game:
+
+| Step | What it is | File | Can a mod take it out? |
+|---|---|---|---|
+| Logos | One video with all of them, 12 or 15 s, in five versions for different shops and graphics cards | `cyberpunk2077_game_intro*.bk2`, played by the animations `logo_train` and `logo_train_long` | Yes |
+| Warning | A video for each of 19 languages, 9 s | `cyberpunk2077_game_intro_message_<language>.bk2`, animation `loc_message` | Yes |
+| Trailer | 57 s. Whether it plays at every start is not known | `intro_after_splash_screens.bk2`, animation `game_intro` | Yes |
+| Press any key | A screen over a looping video | `engagement_screen.inkwidget`, `splash_logo.bk2` | Not by files. The game's exe knows the start option `-skipStartScreen`. A script may do it too (to test) |
+| Breaching | A real wait while the game reads the player's saves | `initialize_user_screen.inkwidget`, the same video | No. Its look can change |
+| Main menu | A 5 second video, seen at 70 percent, with a red panel and the logo over it | `cp_bg_alpha_faded.bk2` in `singleplayer_menu.inkwidget` | It is what we change |
+
+- The first three are four animations in one small file, `splash_screen_loading_animations.inkanim`. Each holds its video's length and starts its sound. Making one empty should take the video and its sound out together, with no new video needed.
+- The licence, consent and patch note windows are the game's own and stay.
+- The credits are a menu item. They do not play at the start.
+- The red panel and the logo are one picture, `menu_background.inkatlas`, with another for owners of Phantom Liberty. The pause menu uses the same picture, so a change shows in both.
+- None of the game's videos holds sound. The menu's music is a list of five music files in the game's music bank. Two of the five also play in other places.
+- A script can give a video widget another video and let it loop (`SetVideoPath`, `SetLoop`): the game's own arcade machines and computers do.
+
+## What a modder sees
+
+A tab with three parts and a preview on the right.
+
+**Start**
+
+| Switch | At first |
+|---|---|
+| Logos | Skip |
+| Warning | Skip |
+| Trailer | Skip |
+| Press any key | Skip, if the test shows a way |
+
+A line on top adds up the time saved.
+
+**Menu video**
+
+1. **Choose Video...**: an MP4 or anything else Windows plays.
+2. Set where it starts and ends, how it fills a wide or a narrow screen, and how strong it is (the game's own is at 70 percent).
+3. The preview plays it in a loop behind the game's real menu, drawn from the modder's own copy of the game: the panel, the logo and the menu's lines. **Panel** and **Logo** can each be hidden, or given another picture.
+4. REDcode turns the video into the game's format in the background.
+
+**Menu music**
+
+1. **Choose Music...**: a sound file, or **From the Video** to take the sound of the video.
+2. Set where it starts and ends, its strength and a soft join where it loops. The preview plays it with the video.
+
+**Apply** writes the files into the project. Pack and install as always. **Back to the Game's** on each part takes its files out again.
+
+## How it works
+
+| Part | Way |
+|---|---|
+| Skipping | A copy of the game's animation file, read from the modder's own game, with the switched-off animations empty |
+| The video | RAD Video Tools, which the modder installs once, runs in the background: the free program with the Bink 2 encoder. REDcode finds it, or says where to get it, and never includes it. The game wants one byte at the start of the file changed; REDcode does that |
+| The preview | The chosen file itself. The game's own video is turned into an MP4 by the same tool, in REDcode's cache |
+| Showing it | By our own small script, which gives the menu our video from a path of its own. No game file is replaced, so it works beside other mods. If the script way fails in the test: by taking the place of the game's video |
+| The music | A `.wem` made by EDGEwave with the modder's own Wwise, as made lines are today. How the menu plays it is what the test decides |
+
+The settings are kept in one file in the project, so the editor opens again as it was left.
+
+## Stages
+
+| Stage | What | Done when |
+|---|---|---|
+| SU0 | Tests: RAD's tool from the command line on a made-up clip, then in the game: empty animations, our video by script and by replacing, three ways to the music, a way past Press any key | We know which way each part takes |
+| SU1 | The tab and the skip switches | The game goes to the menu with nothing before it but what it has to wait for |
+| SU2 | The menu video with its preview | A chosen MP4 plays behind the menu |
+| SU3 | The menu music | A chosen song plays in the menu and stops when a game loads |
+| SU4 | The panel and the logo | A picture of the modder's own |
+
+Later, if wanted: the loading screens (18 records in TweakDB, each with its own screen file), and the video behind Press any key and Breaching.
+
+## Decisions for the owner
+
+| # | Question | Recommended |
+|---|---|---|
+| 1 | The warning video holds the game's health warning about flashing lights. Skip it with the rest? | Yes, as its own switch, with a line that says what it is |
+| 2 | May the menu video need our own small script, and so redscript, in the player's game? | Yes. Most players with mods have it, and then no game file is replaced |
+| 3 | RAD Video Tools as something the modder installs, never part of REDcode? | Yes. Its site forbids commercial use of the encoder without a licence and says nothing about free mods. An email to RAD would settle that before a release |
+
+## Not checked
+
+- Anything in the game.
+- Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
+- Whether a video with sound of its own is heard in the menu. If so, one file does both jobs.
+- Whether a custom sound of REDmod can take the place of the menu's music.
