@@ -95,6 +95,7 @@ PT0 needs a save the owner can lose: the second test may damage it. The steps ar
 Read in the game's scripts while PT0 was written, for PT5:
 
 - The game opens a perk for buying only when an attribute goes up or the perk before it is bought. In a save that has that perk already, a new perk behind it would never open by itself, so the script that adds it asks the game to look again.
+- A save keeps a list of the perks that are open for buying, and the game only adds to it. A perk a mod gives another parent stays open there if its old parent was bought: it looks ready to buy, and the click is refused, since buying asks what it needs now. Seen in the game on 2026-12-31 (PK-5). For PT2: a small script beside the tweak can close such perks when a save loads (the game's `LockNewPerk`; not tried). A save that never had the old parent does not show it.
 - Resetting all perks goes through the numbers 0 to 188 and no further. A new perk has a higher number, so it would stay bought and its point would not come back, unless our script sells it.
 
 ## PT1 as built
