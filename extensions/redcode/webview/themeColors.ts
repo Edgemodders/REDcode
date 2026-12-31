@@ -4,6 +4,7 @@
 import { contrast, type Rgb } from "../src/oklab";
 import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, noColors, paintList, split, type MainKey, type Paint, type ThemeColors } from "../src/themeColors";
 import { followed, gameMains, markedLead, pixelShift, shiftTable } from "../src/themeRecolor";
+import { BackdropFilm } from "../src/themeScreens";
 import type { ThemeArt, ToPage } from "../src/themeTypes";
 import type { InkDrawable } from "../src/inkLayout";
 import { AdScene, type AdPainter } from "./adDraw";
@@ -16,8 +17,14 @@ import { el } from "./viewerKit";
 const Screens = [
   { id: "menu", label: "Menu", tip: "The menu that Escape opens, with a notice" },
   { id: "hud", label: "HUD", tip: "Health, map, quest and ammo while you play" },
+  { id: "inventory", label: "Inventory", tip: "What V wears and carries, over the menu background" },
+  { id: "cyberware", label: "Cyberware", tip: "V's implants, the capacity and the armor, over the menu background" },
+  { id: "character", label: "Character", tip: "The attributes and the points to give, over the menu background" },
 ] as const;
 type ScreenId = (typeof Screens)[number]["id"];
+export const screenOf = (id: string | undefined): ScreenId => Screens.find((s) => s.id === id)?.id ?? "menu";
+/** The pause screens lie over the menu background. */
+const overBackdrop = (id: ScreenId): boolean => id !== "menu" && id !== "hud";
 
 /** One of the game's screens in the theme's colors. */
 class ThemeScene extends AdScene {
@@ -26,6 +33,7 @@ class ThemeScene extends AdScene {
   own: (value: Rgb) => Rgb = (v) => v;
   /** What was drawn last, the lowest first. */
   pieces: InkDrawable[] = [];
+  protected override readonly layout = { panels: true } as const;
   override at(t: number, painter: AdPainter): InkDrawable[] {
     this.pieces = super.at(t, painter);
     for (const d of this.pieces) {
@@ -72,7 +80,8 @@ export class GameArt {
     this.scenes.clear();
     this.trouble = undefined;
   }
-  draw(id: ScreenId, theme: ThemeColors, colors: ReadonlyMap<string, Rgb>, width: number): ThemeScene | undefined {
+  /** `backdrop` paints the menu background, for the screens that lie over it. */
+  draw(id: ScreenId, theme: ThemeColors, colors: ReadonlyMap<string, Rgb>, width: number, backdrop: () => HTMLCanvasElement): ThemeScene | undefined {
     if (!this.data || !this.painter) return undefined;
     let scene = this.scenes.get(id);
     if (!scene) this.scenes.set(id, (scene = new ThemeScene(this.data, id)));
@@ -86,6 +95,7 @@ export class GameArt {
     }
     scene.colors = colors;
     scene.own = (v) => followed(v, mains, theme);
+    if (overBackdrop(id)) this.painter.film(BackdropFilm, backdrop());
     this.painter.draw(scene, 0);
     return scene;
   }
@@ -94,12 +104,17 @@ export class GameArt {
 export interface ColorsHost {
   readonly art: GameArt;
   readonly colors: ThemeColors;
+  /** The theme's menu background, or the game's own, painted when it has changed. */
+  backdrop(before: boolean): HTMLCanvasElement;
   /** One change; `kind` starting with "slide:" joins the one before it, until `settled`. */
   change(kind: string, make: (c: ThemeColors) => ThemeColors, all?: boolean): void;
   settled(): void;
   fromPicture(): void;
   keep(screen: string): void;
 }
+
+/** No piece is harder to click than one this high and wide, of the screen's 3840 by 2160. */
+const Thin = 24;
 
 export class ColorsPart {
   readonly left = el("div", "themeparts");
@@ -192,7 +207,7 @@ export class ColorsPart {
       this.asked = 0;
       if (!this.stage.isConnected) return;
       const { art } = this.host, theme = this.before ? noColors() : this.host.colors, now = paintList(art.colors, theme);
-      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, theme, now, width);
+      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, theme, now, width, () => this.host.backdrop(this.before));
       this.pieces = scene?.pieces ?? [];
       const hard = this.before ? undefined : hardToRead(now);
       this.note.textContent = !scene ? (art.trouble ?? "Reading the game's colors and screens. The first time takes a moment.") : this.before ? "The game's own colors." : (hard ?? "Click a piece to pick its color. The game's own screens, with a moment of play put into them.");
@@ -214,8 +229,10 @@ export class ColorsPart {
       const [a, b, c, e2, tx, ty] = d.m, det = a * e2 - b * c;
       if (!det) continue;
       const px = (e2 * (x - tx) - c * (y - ty)) / det, py = (a * (y - ty) - b * (x - tx)) / det, size = Math.abs(det) * d.w * d.h;
+      // A thin line or bar can be hit a little beside it.
+      const beside = (long: number, k: number) => Math.max(0, (Thin / k - long) / 2), bx = beside(d.w, Math.hypot(a, b)), by = beside(d.h, Math.hypot(c, e2));
       // The smallest piece there: a menu's shadow lies under all of it.
-      if (px >= 0 && py >= 0 && px <= d.w && py <= d.h && (!best || size <= best.size)) best = { d, size };
+      if (px >= -bx && py >= -by && px <= d.w + bx && py <= d.h + by && (!best || size <= best.size)) best = { d, size };
     }
     const name = best?.d.bind?.tintColor, main = markedLead(name);
     if (name) this.pick(main ? { main } : { name });

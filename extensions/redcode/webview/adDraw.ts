@@ -6,7 +6,7 @@
 // the blur are our own drawing of what the game's effects are named after: not yet compared with the game.
 
 import { fontKey, type AdFile } from "../src/adTypes";
-import { FontLine, InkHandles, inkDrawables, type InkDrawable, type InkEffectOn, type Matrix } from "../src/inkLayout";
+import { FontLine, InkHandles, inkDrawables, type InkDrawable, type InkEffectOn, type InkOptions, type Matrix } from "../src/inkLayout";
 import { childrenOf, inkDown, InkPlay, wipeTurned } from "../src/inkPlay";
 import { partKey, type InkPart, type Rgba } from "../src/inkTypes";
 import { Fullscreen, InkPainter, linear, type InkView, type Target, type Tex } from "./inkDraw";
@@ -20,6 +20,8 @@ export class AdScene {
   readonly h: number;
   private readonly root: Json;
   private readonly handles = new InkHandles(undefined);
+  /** What another kind of screen asks of the layout beside. */
+  protected readonly layout: Partial<InkOptions> = {};
 
   constructor(
     readonly file: Pick<AdFile, "items" | "sequences" | "parts">,
@@ -52,6 +54,7 @@ export class AdScene {
   at(t: number, painter: AdPainter): InkDrawable[] {
     this.play.at(t);
     return inkDrawables(this.handles, this.root, {
+      ...this.layout,
       full: true,
       partSize: (atlas, part) => this.file.parts[partKey(atlas, part)],
       textSize: (x) => painter.textSize(x.value, fontKey(x.family, x.weight), x.size),

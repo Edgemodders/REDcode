@@ -167,18 +167,21 @@ interface Layout {
   margin: InkMargin;
   HAlign: string;
   VAlign: string;
+  /** "Stretch": it shares what is left of its panel with the others of that kind, by `sizeCoefficient`. */
+  sizeRule?: string;
+  sizeCoefficient?: number;
 }
 
-/** Where a canvas of pw by ph puts a child of w by h. */
-export function canvasBox(l: Pick<Layout, "anchor" | "anchorPoint" | "margin">, w: number, h: number, pw: number, ph: number): Box {
+/** Where a canvas of pw by ph puts a child of w by h. `ownSide`: a child held at a side takes only that side's margin. */
+export function canvasBox(l: Pick<Layout, "anchor" | "anchorPoint" | "margin">, w: number, h: number, pw: number, ph: number, ownSide = false): Box {
   const m = l.margin;
   const fillX = l.anchor === "Fill" || /^(Top|Bottom|Center)Fill/.test(l.anchor);
   const fillY = l.anchor === "Fill" || /^(Left|Right|Center)FillVer/.test(l.anchor);
   const side = /^(Right|Bottom)/.test(l.anchor) ? 1 : /^Center/.test(l.anchor) ? 0.5 : 0;
   const [ax, ay] = Anchors[l.anchor] ?? [fillX ? 0 : side, fillY ? 0 : side];
   return {
-    x: fillX ? m.left : ax * pw + m.left - m.right - l.anchorPoint.X * w,
-    y: fillY ? m.top : ay * ph + m.top - m.bottom - l.anchorPoint.Y * h,
+    x: fillX ? m.left : ax * pw + (ownSide && ax === 1 ? 0 : m.left) - (ownSide && ax === 0 ? 0 : m.right) - l.anchorPoint.X * w,
+    y: fillY ? m.top : ay * ph + (ownSide && ay === 1 ? 0 : m.top) - (ownSide && ay === 0 ? 0 : m.bottom) - l.anchorPoint.Y * h,
     w: fillX ? pw - m.left - m.right : w,
     h: fillY ? ph - m.top - m.bottom : h,
   };
@@ -209,6 +212,9 @@ export interface InkOptions {
   /** Everything an ad can hold: gradients, shapes, videos, and groups for masks and effects. Without it only pictures, boxes,
    *  texts and masks are listed, and the caller sees to the masks. */
   full?: true;
+  /** Panels with all the game does in them: a margin for every child, children that share what is left, grids, hidden children
+   *  that keep their room, a "Backward" one filled from its end, and what gives a panel no size of its own. Without it as Perk Trees and the ads were checked against the game. */
+  panels?: true;
   /** How large a text is, for `full`. */
   textSize?(text: { value: string; family: string; weight: string; size: number }): { w: number; h: number };
   /** A name for a widget, which every piece in it gets as its `tag`. */
@@ -221,6 +227,35 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
   const kind = (w: Json) => String(w.$type).replace(/^ink|Widget$/g, "");
   const layoutOf = (w: Json) => w.layout as unknown as Layout;
   const isFit = (w: Json) => w.fitToContent === 1 || w.fitToContent === true;
+  const shown = (w: Json) => w.visible !== 0 && w.visible !== false;
+  /** Whether a child takes room in a panel. */
+  const counts = (c: Json, w: Json) => shown(c) || !!w.affectsLayoutWhenHidden || (!!options.panels && !!c.affectsLayoutWhenHidden);
+  /** A child's margin in a panel or a grid. */
+  const marginIn = (c: Json, w: Json): InkMargin => {
+    const m = layoutOf(c).margin, each = options.panels && (w.childMargin as InkMargin | undefined);
+    return each ? { left: m.left + each.left, top: m.top + each.top, right: m.right + each.right, bottom: m.bottom + each.bottom } : m;
+  };
+  /** What a child adds to its panel's size. A frame that fills a flex takes its size and gives none, and so does a box that
+   *  shares what is left. */
+  const sizeIn = (c: Json, k: string): { w: number; h: number } => {
+    const s = measure(c), l = layoutOf(c);
+    if (!options.panels) return s;
+    if (k === "Flex") return kind(c) === "Image" && c.useNineSliceScale ? { w: l.HAlign === "Fill" ? 0 : s.w, h: l.VAlign === "Fill" ? 0 : s.h } : s;
+    return l.sizeRule === "Stretch" && !isFit(c) && kind(c) !== "Flex" ? { w: 0, h: 0 } : s;
+  };
+  const inOrder = <T>(list: T[], w: Json): T[] => (options.panels && str(w.childOrder) === "Backward" ? list.reverse() : list);
+  /** A grid's cells: all as large as the largest child. */
+  const gridOf = (w: Json) => {
+    const kids = inOrder(handles.children(w).filter((c) => counts(c, w)), w), wrap = Math.max(1, Number(w.wrappingWidgetCount) || 0), rows = str(w.orientation) === "Horizontal";
+    let cw = 0, ch = 0;
+    for (const c of kids) {
+      const s = measure(c), m = marginIn(c, w);
+      cw = Math.max(cw, s.w + m.left + m.right);
+      ch = Math.max(ch, s.h + m.top + m.bottom);
+    }
+    const lines = Math.ceil(kids.length / wrap), inLine = Math.min(kids.length, wrap);
+    return { kids, wrap, rows, cw, ch, w: cw * (rows ? inLine : lines), h: ch * (rows ? lines : inLine) };
+  };
 
   // A widget's own size, before its parent stretches it.
   const measure = (w: Json): { w: number; h: number } => {
@@ -237,9 +272,9 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       let across = 0;
       let down = 0;
       for (const c of handles.children(w)) {
-        if (!shown(c) && !w.affectsLayoutWhenHidden) continue;
-        const cs = measure(c);
-        const m = layoutOf(c).margin;
+        if (!counts(c, w)) continue;
+        const cs = sizeIn(c, k);
+        const m = marginIn(c, w);
         const cw = cs.w + m.left + m.right;
         const ch = cs.h + m.top + m.bottom;
         across = k === "HorizontalPanel" ? across + cw : Math.max(across, cw);
@@ -247,9 +282,9 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       }
       return { w: across, h: down };
     }
+    if (k === "UniformGrid" && options.panels) return gridOf(w);
     return own;
   };
-  const shown = (w: Json) => w.visible !== 0 && w.visible !== false;
 
   const place = (w: Json, box: Box, parent: Matrix, around: number, hidden: boolean, hold: [number, number], outer?: string) => {
     const id = handles.id(w);
@@ -334,18 +369,26 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       const l = layoutOf(c);
       const s = measure(c);
       if (k === "Flex") return [c, slotBox(l, s.w, s.h, { x: 0, y: 0, w: box.w, h: box.h }), holdOf(l)];
-      return [c, canvasBox(l, s.w, s.h, box.w, box.h), [l.anchorPoint.X, l.anchorPoint.Y]];
+      return [c, canvasBox(l, s.w, s.h, box.w, box.h, options.panels), [l.anchorPoint.X, l.anchorPoint.Y]];
     });
     if (k === "VerticalPanel" || k === "HorizontalPanel") {
+      const down = k === "VerticalPanel";
+      const list = inOrder(kids.map((c, i) => ({ c, i, s: measure(c), l: layoutOf(c), margin: marginIn(c, w) })).filter(({ c }) => counts(c, w)), w);
+      const room = ({ s, margin: m }: (typeof list)[number]) => (down ? s.h + m.top + m.bottom : s.w + m.left + m.right);
+      const share = ({ l }: (typeof list)[number]) => (options.panels && l.sizeRule === "Stretch" ? (l.sizeCoefficient ?? 1) : 0);
+      const all = list.reduce((n, x) => n + share(x), 0), left = Math.max(0, (down ? box.h : box.w) - list.reduce((n, x) => n + (share(x) ? 0 : room(x)), 0));
       let along2 = 0;
-      kids.forEach((c, i) => {
-        const l = layoutOf(c);
-        const s = measure(c);
-        if (!shown(c) && !w.affectsLayoutWhenHidden) return;
-        const m2 = l.margin;
-        const slot: Box = k === "VerticalPanel" ? { x: 0, y: along2, w: box.w, h: s.h + m2.top + m2.bottom } : { x: along2, y: 0, w: s.w + m2.left + m2.right, h: box.h };
-        boxes[i] = [c, slotBox(l, s.w, s.h, slot), holdOf(l)];
-        along2 += k === "VerticalPanel" ? slot.h : slot.w;
+      for (const x of list) {
+        const long = share(x) ? (left * share(x)) / all : room(x), l = { ...x.l, margin: x.margin };
+        boxes[x.i] = [x.c, slotBox(l, x.s.w, x.s.h, down ? { x: 0, y: along2, w: box.w, h: long } : { x: along2, y: 0, w: long, h: box.h }), holdOf(l)];
+        along2 += long;
+      }
+    }
+    if (k === "UniformGrid" && options.panels) {
+      const g = gridOf(w);
+      g.kids.forEach((c, i) => {
+        const line = Math.floor(i / g.wrap), at = i % g.wrap, s = measure(c), l = { ...layoutOf(c), margin: marginIn(c, w) };
+        boxes[kids.indexOf(c)] = [c, slotBox(l, s.w, s.h, { x: (g.rows ? at : line) * g.cw, y: (g.rows ? line : at) * g.ch, w: g.cw, h: g.ch }), holdOf(l)];
       });
     }
     if (str(w.childOrder) === "Backward") boxes.reverse();

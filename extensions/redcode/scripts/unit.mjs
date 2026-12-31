@@ -4458,6 +4458,43 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const gone = handles.children(handles.get(root))[2];
     assert.equal(inkDrawables(handles, handles.get(root), { ...options, keep: new Set([handles.id(gone)]) }).length, 3);
   });
+
+  await check("ink layout: the game's panels, with their children's margins, what is shared out, grids and rooms kept", () => {
+    let n = 0;
+    const side = (left, top, right, bottom) => ({ left, top, right, bottom });
+    const widget = (type, name, layout = {}, more = {}, kids) => ({
+      HandleId: String(n++),
+      Data: { $type: `ink${type}Widget`, name: { $value: name }, visible: 1, opacity: 1, size: { X: 10, Y: 10 }, layout: { anchor: "TopLeft", anchorPoint: { X: 0, Y: 0 }, margin: none, HAlign: "Fill", VAlign: "Fill", ...layout }, tintColor: { Red: 1, Green: 1, Blue: 1, Alpha: 1 }, renderTransform: { translation: { X: 0, Y: 0 }, scale: { X: 1, Y: 1 }, shear: { X: 0, Y: 0 }, rotation: 0 }, renderTransformPivot: { X: 0.5, Y: 0.5 }, ...more, ...(kids ? { children: { HandleId: String(n++), Data: { children: kids } } } : {}) },
+    });
+    const at = (root, options = { panels: true }) => {
+      const handles = new InkHandles(root);
+      return Object.fromEntries(inkDrawables(handles, handles.get(root), { full: true, partSize: () => ({ w: 40, h: 40 }), ...options }).map((d) => [d.name, [d.m[4], d.m[5], d.w, d.h].map(Math.round)]));
+    };
+    const canvas = (...kids) => widget("Canvas", "root", {}, { size: { X: 100, Y: 100 } }, kids);
+    const box = (name, layout, more) => widget("Rectangle", name, layout, more);
+    const fit = { fitToContent: 1 };
+
+    const row = (more, ...kids) => canvas(widget("HorizontalPanel", "row", {}, { ...fit, ...more }, kids));
+    assert.deepEqual(at(row({ childMargin: side(3, 0, 2, 0) }, box("a"), box("b"))), { a: [3, 0, 10, 10], b: [18, 0, 10, 10] });
+    assert.deepEqual(at(row({ childMargin: side(3, 0, 2, 0) }, box("a"), box("b")), {}), { a: [0, 0, 10, 10], b: [10, 0, 10, 10] }, "ads and perks as before");
+    assert.deepEqual(at(row({ childOrder: "Backward" }, box("a"), box("b"))), { a: [10, 0, 10, 10], b: [0, 0, 10, 10] });
+    assert.deepEqual(at(row({}, box("gone", {}, { visible: 0, affectsLayoutWhenHidden: 1 }), box("b"))), { b: [10, 0, 10, 10] });
+
+    // 90 left of 100, one part and two.
+    const shares = canvas(widget("HorizontalPanel", "row", { anchor: "Fill" }, {}, [box("a"), box("b", { sizeRule: "Stretch", sizeCoefficient: 1 }), box("c", { sizeRule: "Stretch", sizeCoefficient: 2 })]));
+    assert.deepEqual(at(shares), { a: [0, 0, 10, 100], b: [10, 0, 30, 100], c: [40, 0, 60, 100] });
+
+    const cells = (orientation) => canvas(widget("UniformGrid", "grid", {}, { ...fit, orientation, wrappingWidgetCount: 2 }, [box("a"), box("b", {}, { size: { X: 20, Y: 15 } }), box("c")]));
+    assert.deepEqual(at(cells("Horizontal")), { a: [0, 0, 20, 15], b: [20, 0, 20, 15], c: [0, 15, 20, 15] });
+    assert.deepEqual(at(cells("Vertical")), { a: [0, 0, 20, 15], b: [0, 15, 20, 15], c: [20, 0, 20, 15] });
+
+    // A frame round a text or a box takes its size and gives none.
+    const frame = canvas(widget("Flex", "flex", {}, fit, [box("a"), widget("Image", "frame", {}, { useNineSliceScale: 1, ...fit })]));
+    assert.deepEqual(at(frame).a, [0, 0, 10, 10]);
+
+    // Held at the right, the left margin says nothing.
+    assert.deepEqual(at(canvas(box("a", { anchor: "TopRight", anchorPoint: { X: 1, Y: 0 }, margin: side(50, 4, 6, 9) }))), { a: [84, 4, 10, 10] });
+  });
 }
 
 {

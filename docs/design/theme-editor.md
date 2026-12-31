@@ -4,7 +4,7 @@ title: Theme Editor
 
 # Theme Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2) and the first part of TH3 are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-4).
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2) and TH3 are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-4).
 
 **The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for three jobs.
 
@@ -162,6 +162,21 @@ Built on 2026-12-31. The red pictures and the style files with colors of their o
 | Apply | About 40 s the first time, since the game's pictures are read; a moment when the main colors are the same |
 
 Checked: the textures that Apply made were read back and lie 2 of 255 from what was meant for the band, and under 1 for the death screen. Very strong reds that no picture of these has can lie up to 50 of 255 off. Not seen in the game yet.
+
+## TH3 as built, second part: three more screens
+
+Built on 2026-12-31. **Inventory**, **Cyberware** and **Character** stand beside **Menu** and **HUD** over the preview.
+
+| Part | How it is |
+|---|---|
+| Where they come from | The game's own screen files, as the first two do (`src/themeScreens.ts`). A game's worth of things is put into them: weapons, clothes, implants, points, six attributes. The body in the middle is left out, since it is a 3D figure in the game |
+| Their background | The theme's own menu background, or the game's when there is none, so colors and background are seen together |
+| States | One thing of each kind is shown as the mouse makes it (**Backpack** is under the mouse), and slots are shown full and empty |
+| The layout | These screens use more of the game's panel rules than the ads and perk trees do: margins for every child, room shared out, grids, panels filled from their end. They are in `src/inkLayout.ts` behind the option `panels`, so the ads and perk trees draw as before |
+| Picking | As before. A thin line or bar can be clicked a little beside it |
+| Speed | About 18 s to read all five screens the first time, then about 12 ms to draw one |
+
+Compared by eye with what these screens look like in the game. A comparison with pictures of the owner's own game is still to do.
 
 ## Agreed
 

@@ -5,8 +5,8 @@
 import { Backdrops, gameBackdrop, lightness, linesOf, MaxStops, paintBackdrop, type Backdrop, type Pixels, type Rgb } from "../src/backdrop";
 import type { ThemeColors } from "../src/themeColors";
 import type { FromPage, ToPage } from "../src/themeTypes";
-import { button } from "./bbKit";
-import { ColorsPart, GameArt } from "./themeColors";
+import { button, enterLeaves } from "./bbKit";
+import { ColorsPart, GameArt, screenOf } from "./themeColors";
 import { hexOf as hex, percent, rgbOf as rgb, slider } from "./themeKit";
 import { el, sideSplitter } from "./viewerKit";
 
@@ -63,6 +63,8 @@ class Page {
   private frame = 0;
   private full = 0;
   private waiting = 0;
+  private behindFor = "";
+  private readonly behindCanvas = Object.assign(el("canvas"), { width: Width, height: (Width * 9) / 16 });
   private readonly kinds = el("div", "themekinds");
   private readonly swatches = el("div", "themeswatches");
   private readonly canvas = el("canvas");
@@ -100,6 +102,7 @@ class Page {
         get colors() {
           return now();
         },
+        backdrop: (before) => this.behind(before),
         change: (kind, make, all) => this.changeColors(kind, make, all),
         settled: () => this.settled(),
         fromPicture: () => this.host({ type: "colorsFromPicture" }),
@@ -108,7 +111,7 @@ class Page {
           vscode.setState(state);
         },
       },
-      state.screen === "hud" ? "hud" : "menu",
+      screenOf(state.screen),
     );
     body.append(this.left, this.main, this.side);
     root.replaceChildren(body);
@@ -163,7 +166,18 @@ class Page {
   }
   /** The host sent a picture or the game's own. */
   fresh(): void {
+    this.behindFor = "";
     this.paint();
+    this.colors.paint();
+  }
+  /** The background for the screens that lie over it. */
+  private behind(before: boolean): HTMLCanvasElement {
+    const b = before ? gameBackdrop() : this.b, key = JSON.stringify(b);
+    if (key !== this.behindFor) {
+      this.behindFor = key;
+      draw(this.behindCanvas, b);
+    }
+    return this.behindCanvas;
   }
   /** The game's colors and screens have come. */
   arrived(): void {
@@ -561,4 +575,5 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
     shown = m.project;
   }
 });
+enterLeaves();
 vscode.postMessage({ type: "ready" });

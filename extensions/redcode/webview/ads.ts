@@ -7,7 +7,7 @@ import { fontKey, type AdFile, type FromAdPage, type GameAd, type MyAd, type ToA
 import { AdPainter, AdScene } from "./adDraw";
 import { AdEditor } from "./adEdit";
 import { fonts, gamePictures, loadFont, OwnThings } from "./adOwn";
-import { button } from "./bbKit";
+import { button, enterLeaves } from "./bbKit";
 import { el } from "./viewerKit";
 
 interface PageState {
@@ -597,4 +597,5 @@ document.addEventListener("drop", (e) => {
   e.preventDefault();
   void page?.drop(files);
 });
+enterLeaves();
 vscode.postMessage({ type: "ready" });
