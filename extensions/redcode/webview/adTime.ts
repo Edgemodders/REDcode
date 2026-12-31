@@ -162,14 +162,35 @@ function shownAt(ad: Ad, l: AdLayer, t: number): number {
   return layerAt(ad, { ...l, opacity: 1, start: 0, end: ad.length, fadeIn: 0, fadeOut: 0 }, ad.shape, t).opacity;
 }
 
+/** How a light leans, and that a wipe comes from the left, when one is new. */
+const LightLean = -20, WipeWay = -90;
+/** Where a light waits before it passes over, and where it goes: out of sight at both ends. */
+const LightFrom = -0.5, LightTo = 1.5;
+/** A layer has one wipe and one light, so all clips of the kind share its angle. */
+export const angleOf = (l: AdLayer, kind: AdMoveKind): number => (l.clips.find((c) => c.kind === kind && "angle" in c) as { angle: number } | undefined)?.angle ?? (kind === "light" ? LightLean : WipeWay);
+export function setAngle(l: AdLayer, kind: AdMoveKind, angle: number): void {
+  for (const c of l.clips) if (c.kind === kind && "angle" in c) c.angle = angle;
+}
+
+/** `way`: a slide in from that side. With `out` it goes there. A wipe comes in without one. */
 export type NewMove = { kind: AdMoveKind; way?: Way; out?: boolean };
+/** Puts in what a pick from Add Move makes, and says which clip to pick. A glitch is a burst: it comes and goes. */
+export function addMove(ad: Ad, l: AdLayer, m: NewMove, now: number): string {
+  const c = newClip(ad, l, m, now);
+  l.clips.push(c);
+  if (c.kind !== "glitch" || c.to === 0) return c.id;
+  const back = Math.max(Least, ad.length - ad.loop), start = tidyTime(near(now, 0, Math.max(0, back - 4 * Least)));
+  Object.assign(c, { start, end: tidyTime(start + Least), ease: "linear" });
+  l.clips.push({ ...c, id: freeClip(l), start: tidyTime(start + 3 * Least), end: tidyTime(start + 4 * Least), to: 0 });
+  return c.id;
+}
 /**
- * A clip at the time marker, a second long. `way` without `out` brings the layer in from that side; with `out` it takes it
- * away. One that brings it in starts where the bar does, one that takes it away ends there.
+ * A clip at the time marker, a second long. One that brings the layer in starts where the bar does, one that takes it away
+ * ends there.
  */
 export function newClip(ad: Ad, l: AdLayer, m: NewMove, now: number): AdClip {
   const back = Math.max(Least, ad.length - ad.loop), long = Math.min(1, back);
-  const comes = m.way && !m.out, goes = m.way && m.out;
+  const passes = m.way || m.kind === "wipe", comes = passes && !m.out, goes = passes && m.out;
   let start = comes ? l.start : goes ? Math.min(l.end, back) - long : now;
   start = tidyTime(near(start, 0, back - long));
   const to = (() => {
@@ -189,11 +210,17 @@ export function newClip(ad: Ad, l: AdLayer, m: NewMove, now: number): AdClip {
         return a! > 0.5 ? 0.2 : 1;
       case "color":
         return otherColor(l.color, v as Rgb);
-      default:
-        return a! > 0.5 ? 0 : 1;
+      case "wipe":
+        return m.out ? 0 : 1;
+      case "light":
+        return LightTo;
+      case "glitch":
+        return a! > 0.05 ? 0 : 0.3;
+      case "blur":
+        return a! > 0.005 ? 0 : 0.04;
     }
   })();
-  return { kind: m.kind, id: freeClip(l), start, end: tidyTime(start + long), ease: comes ? "out" : goes ? "in" : "smooth", to, ...(comes ? { from: outside(ad, l, m.way!) } : {}), ...(m.kind === "wipe" || m.kind === "light" ? { angle: 90 } : {}) } as AdClip;
+  return { kind: m.kind, id: freeClip(l), start, end: tidyTime(start + long), ease: comes ? "out" : goes ? "in" : m.kind === "light" ? "linear" : "smooth", to, ...(m.kind === "light" ? { from: LightFrom } : comes ? { from: m.way ? outside(ad, l, m.way) : 0 } : {}), ...(m.kind === "wipe" || m.kind === "light" ? { angle: angleOf(l, m.kind) } : {}) } as AdClip;
 }
 const round = (n: number) => Math.round(n * 1000) / 1000;
 /** A color that is easy to tell from the one the layer has now: its own again, or one across the wheel. */

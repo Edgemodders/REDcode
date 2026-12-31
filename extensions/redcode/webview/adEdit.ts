@@ -8,7 +8,7 @@ import { fontKey, type FromAdPage, type MyAd } from "../src/adTypes";
 import type { Rgb } from "../src/inkWrite";
 import { OwnCanvas, type OwnThings } from "./adOwn";
 import { covers, inside, linesFor, moved, regrown, sized, tidy, turnedTo, type Hold, type Lines, type Spot } from "./adPlace";
-import { clipIn, clipUpTo, EaseWords, freeClip, Grid, heldUntil, KindWords, Least, moves, newClip, placeFor, seenAt, setFade, setLength, sizeBar, tidyTime, valueFor, valueNow, type NewMove } from "./adTime";
+import { addMove, angleOf, clipIn, clipUpTo, EaseWords, freeClip, Grid, heldUntil, KindWords, Least, moves, placeFor, seenAt, setAngle, setFade, setLength, sizeBar, tidyTime, valueFor, valueNow, type NewMove } from "./adTime";
 import { AdTimeline, trackHeight } from "./adTimeline";
 import { button } from "./bbKit";
 import { el, sideSplitter } from "./viewerKit";
@@ -346,9 +346,7 @@ export class AdEditor {
     this.edit("move", (l, ad) => {
       // The first move brings a way back to the start: without one the picture would jump there.
       if (!ad.loop && ad.layers.every((o) => !o.clips.length)) ad.loop = Math.min(1, ad.length / 2);
-      const c = newClip(ad, l, m, at);
-      l.clips.push(c);
-      made = this.clip = c.id;
+      made = this.clip = addMove(ad, l, m, at);
     }, true);
     if (made) this.timeline.canvas.focus({ preventScroll: true });
   }
@@ -363,6 +361,7 @@ export class AdEditor {
     this.edit("paste clip", (l, ad) => {
       const long = Math.min(from.end - from.start, ad.length), start = tidyTime(near(this.time, 0, ad.length - long));
       l.clips.push({ ...structuredClone(from), id: (this.clip = freeClip(l)), start, end: tidyTime(start + long) });
+      setAngle(l, from.kind, angleOf(l, from.kind));
     }, true);
   }
 
@@ -872,6 +871,7 @@ export class AdEditor {
     );
     if (c.from !== undefined) form.append(this.valueFields("From", c, () => now().from ?? c.to, (v) => set("from", (x) => (x.from = v)), fills));
     if (heldUntil(ad, l, c) < c.end) form.append(el("p", "dim", "Its end is cut off: the next clip of its kind, or the way back to the start, begins before it."));
+    if (c.kind === "wipe" || c.kind === "light") form.append(field(c.kind === "wipe" ? "Angle" : "Lean", () => angleOf(this.layer ?? l, c.kind), (n) => set("angle", (_x, y) => setAngle(y, c.kind, n)), { min: -360, max: 360, title: c.kind === "wipe" ? "The side it comes in from: -90 is the left, 90 the right, 0 the bottom, 180 the top. For all wipes of this layer" : "How the band of light leans: 0 is upright. For all lights of this layer" }));
     form.append(this.row(button("Delete Clip", "Delete", () => this.removeClip())));
     this.placeFields = () => {
       for (const f of fills) f();
@@ -899,6 +899,12 @@ export class AdEditor {
       }
       case "color":
         return this.color(word, get() as Rgb, put);
+      case "light":
+      case "blur": {
+        const light = c.kind === "light", f = this.number(light ? `${word}, %` : `${word}, % of its width`, () => (get() as number) * 100, (n) => put(n / 100), light ? { min: -1000, max: 1000, title: "Where the band of light is: 0 is the layer's left edge, 100 its right edge" } : { min: 0, max: 100, title: "How far it is smeared. 0 is sharp, 4 is a strong blur" });
+        fills.push(f.fill);
+        return f.box;
+      }
       default:
         return this.slide(word, get() as number, put);
     }

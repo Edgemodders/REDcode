@@ -411,11 +411,15 @@ export class AdTimeline {
     else this.open(e.clientX, e.clientY, this.moves(h.layer, at));
   }
   private moves(l: AdLayer | undefined, at?: number): MenuItem[] {
-    const ways: [Way, string][] = [["left", "Left"], ["right", "Right"], ["top", "Top"], ["bottom", "Bottom"]], kinds = KindOrder.filter((k) => !Effects.has(k) && !(k === "color" && l?.kind === "gradient"));
+    const ways: [Way, string][] = [["left", "Left"], ["right", "Right"], ["top", "Top"], ["bottom", "Bottom"]], kinds = KindOrder.filter((k) => !["wipe", "glitch", "light", "blur"].includes(k) && !(k === "color" && l?.kind === "gradient"));
     return [
       ...ways.map(([way, w]): MenuItem => [`Slide In from ${w}`, () => this.host.add({ kind: "slide", way }, at)]),
       null,
       ...kinds.map((kind): MenuItem => [KindWords[kind], () => this.host.add({ kind }, at)]),
+      null,
+      ["Wipe In", () => this.host.add({ kind: "wipe" }, at)],
+      ["Wipe Out", () => this.host.add({ kind: "wipe", out: true }, at)],
+      ...(["glitch", "light", "blur"] as const).map((kind): MenuItem => [KindWords[kind], () => this.host.add({ kind }, at)]),
       null,
       ...ways.map(([way, w]): MenuItem => [`Slide Out to ${w}`, () => this.host.add({ kind: "slide", way, out: true }, at)]),
     ];
@@ -459,8 +463,6 @@ export class AdTimeline {
   }
 }
 type MenuItem = [string, () => void] | null;
-/** Drawn by the game in its own way, which is not checked yet: they come with AD4. */
-const Effects = new Set<AdMoveKind>(["wipe", "glitch", "light", "blur"]);
 
 /** What a clip does, in a word or two behind its name. */
 function describe(c: AdClip): string {
@@ -472,8 +474,11 @@ function describe(c: AdClip): string {
       const comes = c.from !== undefined && Math.hypot(...c.to) < 0.001, side = Math.abs(x) >= Math.abs(y) ? (x < 0 ? "left" : "right") : y < 0 ? (comes ? "top" : "up") : comes ? "bottom" : "down";
       return comes ? ` in from ${side}` : ` ${side}`;
     }
-    case "fade":
     case "wipe":
+      return c.to > 0.99 ? " in" : c.to < 0.01 ? " out" : ` to ${pc(c.to)}`;
+    case "fade":
+    case "glitch":
+    case "blur":
       return ` to ${pc(c.to)}`;
     case "grow":
       return ` to ${pc(c.to[0])}`;

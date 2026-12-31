@@ -86,3 +86,6 @@ button.bbname { padding: 0 6px; border: 0; background: none; text-align: left; w
 .bbform label.bbtick { flex-direction: row; align-items: center; gap: 6px; color: inherit; }
 .bbinstead { display: flex; gap: 8px; align-items: center; }
 .bbinstead span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Add Move's list is long: in a low window it scrolls. */
+.tlmenu { box-sizing: border-box; max-height: calc(100vh - 4px); overflow-y: auto; }
+.tlmenu > * { flex-shrink: 0; }

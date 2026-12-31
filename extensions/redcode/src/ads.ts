@@ -200,8 +200,9 @@ function stretches(ad: Ad, layer: AdLayer, kind: AdMoveKind): Stretch[] | undefi
   });
   still(back);
   if (back < ad.length) {
+    // A light that has passed over does not pass back.
     const same = now.every((n, i) => Math.abs(n - rest[i]!) < 1e-6);
-    out.push({ t0: back, t1: ad.length, from: now, to: rest, ease: same ? "linear" : "smooth", u0: 0, u1: 1 });
+    out.push({ t0: back, t1: ad.length, from: now, to: rest, ease: same ? "linear" : kind === "light" ? "hold" : "smooth", u0: 0, u1: 1 });
   }
   return out;
 }
@@ -351,6 +352,7 @@ export function adShape(ad: Ad, id: string, shape: AdShapeId, pictures: AdPictur
     if (color) list.push(...steps(color, (from, to, at): InkStep => ({ what: "Color", from: [from[0]!, from[1]!, from[2]!], to: [to[0]!, to[1]!, to[2]!], ...at })));
     const shown = fade ? times(there, fade) : there;
     if (fade || shown.length > 1) list.push(...steps(shown, (from, to, at): InkStep => ({ what: "Transparency", from: from[0]! * l.opacity, to: to[0]! * l.opacity, ...at })));
+    // One effect of a kind on a layer, so all its clips run at one angle: the first one's.
     const effects: InkEffect[] = [];
     const effect = (kind: "wipe" | "glitch" | "light" | "blur", type: InkEffect["type"], param: string, made: InkEffect, game = (v: number) => v) => {
       const s = of(kind);
@@ -361,7 +363,7 @@ export function adShape(ad: Ad, id: string, shape: AdShapeId, pictures: AdPictur
     const wipe = first.wipe ?? { angle: 0, amount: 1 };
     effect("wipe", "LinearWipe", "transition", { type: "LinearWipe", name: effectName("LinearWipe"), angle: wipe.angle, transition: wipeValue(wipe.amount, wipe.angle) }, (v) => wipeValue(v, wipe.angle));
     effect("glitch", "Glitch", "intensity", { type: "Glitch", name: effectName("Glitch"), intensity: first.glitch, size: [p.w, p.h] });
-    effect("light", "LightSweep", "positionX", { type: "LightSweep", name: effectName("LightSweep"), angle: first.light?.angle ?? 0, width: 0.3, intensity: 2, position: [first.light?.amount ?? 0, 0.5] });
+    effect("light", "LightSweep", "positionX", { type: "LightSweep", name: effectName("LightSweep"), angle: first.light?.angle ?? 0, width: 0.3, intensity: 1, position: [first.light?.amount ?? 0, 0.5] });
     effect("blur", "BoxBlur", "intensity", { type: "BoxBlur", name: effectName("BoxBlur"), intensity: first.blur, dimension: "Horizontal" });
     if (list.length) targets.push({ path: [index], steps: list });
     const base = { name: l.name || l.id, x: p.x - p.w / 2, y: p.y - p.h / 2, w: p.w, h: p.h, rotation: p.turn, opacity: first.opacity, tint: first.color, effects };

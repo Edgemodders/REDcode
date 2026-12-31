@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, and AD3b, one of the game's ads as a copy, are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. AD1, the game's ads playing in the editor, AD2, a still ad of one's own, AD3, its timeline, AD3b, one of the game's ads as a copy, and the effects of AD4 are built; the test ads of AD0 are made and wait for the game. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -78,7 +78,7 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | AD2 | A still ad: layers, pictures, text, shapes, **In the City** and **Instead of** | An ad made in REDcode hangs in Watson |
 | AD3 | The timeline, with every clip but the effects | A moving ad plays the same in REDcode and in the game |
 | AD3b | One of the game's ads as a copy to change | The copy plays like the game's ad |
-| AD4 | The effects, then video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | |
+| AD4 | The effects (built), then video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | |
 | AD5 | **On This Screen** from the sector view, and vending machines | |
 
 ## AD1 as built
@@ -133,7 +133,7 @@ Built on 2026-12-31. The list of layers under the picture is now the left column
 | Part | How it is |
 |---|---|
 | Tracks | One per layer, the top one in front. The bar shows when the layer is there. Under it each kind of move has a row of its own |
-| **Add Move** | **Slide In from** and **Slide Out to** any side, **Slide**, **Grow**, **Turn**, **Slant**, **Fade**, **Color**. Also on a right-click on a track, at that moment. The effects (Wipe, Glitch, Light, Blur) come with AD4 |
+| **Add Move** | **Slide In from** and **Slide Out to** any side, **Slide**, **Grow**, **Turn**, **Slant**, **Fade**, **Color**. Also on a right-click on a track, at that moment. The effects came with AD4 |
 | Sliding in and out | From just outside the screen, far enough for every shape the ad has. In at the bar's start, out at its end or before the way back begins |
 | Dragging | Bars with their clips, their ends, their fades (the small triangles), clips and their ends, the ad's end, the loop. They snap to each other, the time marker and 0.05 s; Alt held stops that |
 | Fades | A bar pulled away from the ad's start or end fades there by itself, half a second. Set it to 0 to take it off |
@@ -165,6 +165,19 @@ Built on 2026-12-31. **Edit a Copy**, at the top while one of the game's ads is 
 A moving ad of the game has many small clips: about 120 in the middle, 2,838 in the largest. A clip too narrow for its name shows a small sign for its kind.
 
 The copy is worked out from what is drawn, not from the game's file: `src/adCopy.ts` plays the ad, finds where each thing stands longest and fits clips to how it moves; `src/adCuts.ts` makes the pictures. Checked for all 215 ads against the game's drawing at many moments: 192 are within 2 %, 208 within 10 %. Most of what is left is a few pixels in the middle of a fast move.
+
+## AD4 as built: the effects
+
+Built on 2026-12-31. Video is still to come. In **Add Move**:
+
+| Move | What it makes |
+|---|---|
+| **Wipe In**, **Wipe Out** | The layer is uncovered from its left side, or covered again. **Angle** sets the side. One angle for all wipes of a layer |
+| **Glitch** | A burst of 0.4 seconds: two small clips, one that brings it and one that ends it, as the game's own ads do |
+| **Light** | A leaning band of light passes over the layer once. **Lean** turns it. It does not pass back at the end of the ad |
+| **Blur** | The layer is smeared sideways; the next **Blur** makes it sharp again |
+
+How the game draws the glitch, the light and the blur is not known yet, so the preview's are our own drawing. The wipe is checked against the game's ads.
 
 ## Agreed
 

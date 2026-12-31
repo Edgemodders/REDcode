@@ -5064,6 +5064,25 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 |---|---|
 | 2026-12-31, by script | All 215 ads that can be copied, against the game's drawing: 192 within 2 %, 208 within 10 %. Unit checks: an ad to a copy and back, the pictures' pixels, masks, cleaning what the page asks for. The page in Chrome over the real REDbridge 0.25.0: All Foods 2 Animated (61 layers, 858 clips, 31 pictures, made in a second) and Combatcab Animated look like the game's; Apply of the first, read back, draws the same in nine shapes at 41 moments. Not run in VS Code, nothing run in the game |
 
+## Ad Editor: the effects (AD4)
+
+`docs/design/ad-editor.md`, AD4 as built. No game needed. You need the game folder set, REDbridge running, and a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**).
+
+| Step | Do | Should see |
+|---|---|---|
+| AF-1 | Press F1, run **REDcode: Open Ad Editor**, click **New Ad** beside **Yours**, type `Effects` and press Enter. Under the picture click **Text**. Click **Add Move** above the timeline, then **Wipe In** | A clip **Wipe in** at the start of the text's track. The text is gone from the picture |
+| AF-2 | Click on the ruler a little before `1s` | The left letters stand there, cut off straight; the rest is not there yet |
+| AF-3 | At the right type `90` into **Angle** and press Enter | The right letters stand there instead |
+| AF-4 | Click `3s` on the ruler, then **Add Move** and **Light** | A clip **Light** from 3 to 4 s. In the middle of it a leaning band of light lies over the letters. After 4 s it is gone |
+| AF-5 | Click `5s` on the ruler, then **Add Move** and **Glitch** | Two very small clips with a wavy sign at 5 s. Between them the text jumps sideways in strips |
+| AF-6 | Click `6s` on the ruler, then **Add Move** and **Blur**. Click `8s`, then **Add Move** and **Blur** again | The text goes soft from 6 to 7 s and sharp again from 8 to 9 s |
+| AF-7 | Click beside the ad so nothing is picked and press Space | **Look:** does the ad play all four effects, and does the light pass only once each round? |
+| AF-8 | Click **Apply** | "In the project" at the top right |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, by script | Unit checks: where the clips start and end, the shared angle, the way back, and that each effect's steps in the game's files run without a gap. The page in Chrome over the real REDbridge 0.25.0: every effect on a picture and a text, and Apply; its files, read back, have the same effect values as the preview in nine shapes at 91 moments, but for the light's strength, which was lowered after that Apply. Not run in VS Code, nothing run in the game |
+
 ## Theme Editor, the background (TH1)
 
 `docs/design/theme-editor.md`, TH1 as built. No game needed: TH0's steps show it in the game. You need the game folder set, REDbridge running, a project of your own that may be changed, open as the folder (`Documents\EdgeTest`, or a new one from **REDcode: New Project...**), and any photo as a `.jpg` or `.png`.

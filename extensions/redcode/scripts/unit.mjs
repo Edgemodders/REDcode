@@ -4976,7 +4976,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual([out.start, out.end, out.ease, out.from], [9, 10, "in", undefined]);
     assert.ok(a.newClip({ ...ad, loop: 1 }, l, { kind: "slide", way: "bottom", out: true }, 5).end === 9, "gone before the way back begins");
     // Every kind changes something, at once.
-    for (const kind of a.KindOrder) {
+    for (const kind of a.KindOrder.filter((k) => k !== "wipe")) {
       const now = a.valueNow(ad, l, kind, 5), n = a.newClip(ad, l, { kind }, 5);
       assert.ok(n.start === 5 && n.end === 6 && JSON.stringify(n.to) !== JSON.stringify(now), kind);
     }
@@ -4999,6 +4999,30 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(a.heldUntil({ ...ad, loop: 8 }, l, { ...l.clips[0], id: "x" }), 2);
     assert.equal(a.moves(ad), true);
     assert.equal(a.moves({ ...ad, layers: [layer()] }), false);
+  });
+
+  await check("ad editor: the effects start and end out of sight, and share an angle", () => {
+    const a = require("../dist/adTime.js"), { layerAt, adShape } = require("../dist/ads.js");
+    const l = { id: "a", name: "a", kind: "box", color: [1, 1, 1], opacity: 1, start: 2, end: 10, fadeIn: 0, fadeOut: 0, place: { x: 512, y: 288, w: 200, h: 100, turn: 0 }, clips: [] };
+    const ad = { version: 1, name: "x", length: 10, loop: 1, shape: "16x9", shapes: ["16x9"], background: [0, 0, 0], light: [1, 1, 1], layers: [l] }, see = (t) => layerAt(ad, l, "16x9", t), clip = (id) => l.clips.find((c) => c.id === id);
+    const comes = clip(a.addMove(ad, l, { kind: "wipe" }, 5)), goes = clip(a.addMove(ad, l, { kind: "wipe", out: true }, 5));
+    assert.deepEqual([comes.start, comes.end, comes.from, comes.to, comes.angle, goes.start, goes.end, goes.to], [2, 3, 0, 1, -90, 8, 9, 0]);
+    assert.deepEqual([1, 3, 5, 9.5].map((t) => see(t).wipe.amount), [0, 1, 1, 0]);
+    a.setAngle(l, "wipe", 45);
+    assert.deepEqual([comes.angle, goes.angle, a.angleOf(l, "wipe")], [45, 45, 45]);
+    const first = a.addMove(ad, l, { kind: "glitch" }, 5);
+    assert.deepEqual(l.clips.filter((c) => c.kind === "glitch").map((c) => [c.start, c.end, c.to]), [[5, 5.1, 0.3], [5.3, 5.4, 0]]);
+    assert.deepEqual([clip(first).to, see(5.2).glitch, see(6).glitch], [0.3, 0.3, 0]);
+    a.addMove(ad, l, { kind: "light" }, 4);
+    assert.deepEqual([3, 4.5, 6, 9.5].map((t) => see(t).light.amount), [-0.5, 0.5, 1.5, 1.5], "it does not pass back at the end");
+    a.addMove(ad, l, { kind: "blur" }, 6);
+    assert.equal(see(8).blur, 0.04);
+    const { item, sequence } = adShape(ad, "x", "16x9", { atlas: "a", part: () => "p" }), node = item.children.find((c) => c.name === "a");
+    assert.deepEqual(node.effects.map((e) => e.type), ["LinearWipe", "Glitch", "LightSweep", "BoxBlur"]);
+    for (const e of node.effects) {
+      const own = sequence.targets.flatMap((t) => t.steps).filter((s) => s.effect === e.type);
+      assert.ok(own.length && own[0].start === 0 && Math.abs(own.at(-1).start + own.at(-1).duration - 10) < 1e-6 && own.every((s, i) => !i || Math.abs(s.start - own[i - 1].start - own[i - 1].duration) < 1e-6), `${e.type} runs from start to end`);
+    }
   });
 
   await check("ad editor: a sheet holds every picture once, apart, and divides by two and three", () => {
