@@ -4,7 +4,7 @@ title: Theme Editor
 
 # Theme Editor
 
-Draft for the owner, 2026-12-31, asked for the same day. Nothing is built. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. Nothing is built yet. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for two jobs.
 
@@ -84,9 +84,9 @@ The theme is one file in the project, so the editor opens again as it was left, 
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
 | TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode | A changed color shows without a restart |
 
-## Decisions for the owner
+## Agreed
 
-| # | Question | Recommended |
+| # | Question | Agreed |
 |---|---|---|
 | 1 | Colors by a script, so a theme needs redscript and Codeware in the player's game? | Yes. Most players with mods have both, and themes then work beside other mods |
 | 2 | Start with a few main colors that the rest follow, with all 92 underneath? | Yes. A whole new look takes six picks, and nothing is locked away |

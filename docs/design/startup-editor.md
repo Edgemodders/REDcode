@@ -4,7 +4,7 @@ title: Startup Editor
 
 # Startup Editor
 
-Draft for the owner, 2026-12-31, asked for the same day. Nothing is built. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. Nothing is built yet. The facts come from the game's files (game 2.5) and its decompiled scripts; nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for two jobs.
 
@@ -84,9 +84,9 @@ The settings are kept in one file in the project, so the editor opens again as i
 
 Later, if wanted: the loading screens (18 records in TweakDB, each with its own screen file), and the video behind Press any key and Breaching.
 
-## Decisions for the owner
+## Agreed
 
-| # | Question | Recommended |
+| # | Question | Agreed |
 |---|---|---|
 | 1 | The warning video holds the game's health warning about flashing lights. Skip it with the rest? | Yes, as its own switch, with a line that says what it is |
 | 2 | May the menu video need our own small script, and so redscript, in the player's game? | Yes. Most players with mods have it, and then no game file is replaced |

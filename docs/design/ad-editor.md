@@ -4,7 +4,7 @@ title: Ad Editor
 
 # Ad Editor
 
-Draft for the owner, 2026-12-31, asked for the same day. Nothing is built. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. Nothing is built yet. The facts come from the game's files (game 2.5); nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode, **REDcode: Open Ad Editor**, that makes new ads for the game's billboards and screens and changes the game's own: layers of pictures and text on a timeline, with slides, fades and blends.
 
@@ -80,9 +80,9 @@ It looks and works like EDGEanim's: the same rows, colors, keys and dragging, th
 | AD4 | The effects, then video over RAD Video Tools as in the [Startup Editor](startup-editor.html) | |
 | AD5 | **On This Screen** from the sector view, and vending machines | |
 
-## Decisions for the owner
+## Agreed
 
-| # | Question | Recommended |
+| # | Question | Agreed |
 |---|---|---|
 | 1 | Draw in one shape and let REDcode lay out the others, to be put right by hand? | Yes. Nine separate drawings would keep most people from making an ad for more than one kind of screen |
 | 2 | Should a new ad join the game's own, so TweakXL is needed in the player's game, with **Instead of** as the other way? | Yes. Then nothing of the game's is lost, and many ad mods work together |
