@@ -4,7 +4,7 @@ title: Perk Trees
 
 # Perk Trees
 
-Draft for the owner, 2026-12-30. Asked for by the owner the same day. Nothing here is built. The facts come from reading the game's files, its decompiled scripts and other people's mods; nothing has been tried in the game yet.
+Agreed by the owner on 2026-12-30 with all four recommendations, and asked for by the owner the same day. PT0's three test mods are written and compile (`tools/probes/perk-trees`); they have not run in the game, and nothing else is built. The facts come from reading the game's files, its decompiled scripts and other people's mods; nothing has been tried in the game yet.
 
 **The goal:** one editor in REDcode for two jobs.
 
@@ -90,11 +90,16 @@ A mod opens it with one line of redscript. REDnode gets the same as a call from 
 | PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it | A new screen plays in the game |
 | PT5 | New perks in the game's own trees | Only if PT0 shows that saves survive it |
 
-PT0 needs a save the owner can lose: the second test may damage it.
+PT0 needs a save the owner can lose: the second test may damage it. The steps are in [Testing](../testing.html), Perk Trees (PT0).
 
-## To agree
+Read in the game's scripts while PT0 was written, for PT5:
 
-| # | Question | Recommended |
+- The game opens a perk for buying only when an attribute goes up or the perk before it is bought. In a save that has that perk already, a new perk behind it would never open by itself, so the script that adds it asks the game to look again.
+- Resetting all perks goes through the numbers 0 to 188 and no further. A new perk has a higher number, so it would stay bought and its point would not come back, unless our script sells it.
+
+## Agreed
+
+| # | Question | Agreed |
 |---|---|---|
 | 1 | What runs a new screen? | Redscript with Codeware, written by the editor, with a REDnode call on top. Every player can use it, and it can be built now |
 | 2 | How does the player open it? | A button on the Character screen by default. A mod can turn that off and open it from its own code |

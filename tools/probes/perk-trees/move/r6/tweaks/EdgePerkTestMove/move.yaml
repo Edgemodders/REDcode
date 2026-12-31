@@ -1,0 +1,14 @@
+# PT0 of docs/design/perk-trees.md: three changes to the game's Body tree, by TweakXL alone.
+# A test, not a mod: it is taken out of the game after the run.
+
+# Army of One moves to the empty place beside Fury Road and needs it. The game's screen has a
+# circuit between those two places.
+NewPerks.Body_Central_Perk_1_3.slot: NewPerks.Right_Perk_1_1
+NewPerks.Body_Central_Perk_1_3.requiresPerks: [ NewPerks.Body_Right_Milestone_1 ]
+
+# Dorph-head stays where it is and now needs Comeback Kid. There is a circuit for that too.
+NewPerks.Body_Central_Perk_1_4.requiresPerks: [ NewPerks.Body_Central_Perk_1_2 ]
+
+# Speed Junkie stays where it is and now needs Fury Road. The screen has no circuit between them:
+# it should work and show none.
+NewPerks.Body_Central_Perk_1_1.requiresPerks: [ NewPerks.Body_Right_Milestone_1 ]

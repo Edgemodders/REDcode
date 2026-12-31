@@ -4826,3 +4826,27 @@ From EDGEmat ([REDcode issue #56](https://github.com/Edgemodders/REDcode/issues/
 | 2026-12-24, built, by script | Typecheck and build pass. In Chrome on the 3D view's own page, read by the pixel: two parts with the colours `#d9822b` and `#2bb5d9` draw exactly those (217, 130, 43 and 43, 181, 217), the first with a full coat and a glow; a live EDGEmat shader's colour comes out as its own number; off again, the picture is the same as before to the pixel; a view built again keeps it. No page errors |
 | 2026-12-24, by script in a test copy of VS Code, on a game mesh | On: 39 colours in the whole picture where the lit one has 1,585, and the light controls faded. Through Tree and back it stays on and draws the same. Off: the light is back. CO-1 to CO-3 with the Opens Test and EDGEmat not run |
 | 2026-12-28, by EDGEweb's script (redcode 9616ed3, theme 7e14725, in EDGEkit 1.143.4, REDbridge 0.25.0, scratch projects, no game), with EDGEmat 50c7b03 | **CO-1 to CO-3 as expected**. CO-3: with EDGEmat installed the view starts on EDGEmat, which the step says now |
+
+## Perk Trees (PT0)
+
+Three tests of `docs/design/perk-trees.md` in the game, with files made by hand (`tools/probes/perk-trees`), before the editor is built. They answer: does moving a perk by TweakXL alone work, and do the circuits follow; does a brand new perk work, and does a save keep it by its name or by its number; does a screen of our own look like the game's.
+
+Before: `node tools/probes/perk-trees/build.mjs <new folder>` with `REDCODE_GAME_PATH` set makes four zips. Add `EDGE Perk Test.zip`, `EDGE Perk Test Move.zip` and `EDGE Perk Test New 900.zip` in EDGEdeck, deploy, and start the game. Use an old save with Body at 4 or more, one that may be lost: the new perk goes into every save made during the test, autosaves too. Never save over a save that matters.
+
+| Step | Do | Should see |
+|---|---|---|
+| PK-1 | Load the old save. Open the game's menu and click **Character**, the screen with the five attributes round V's level | A button **EDGE PERK TEST** at the right, above **SKILLS** |
+| PK-2 | Click **EDGE PERK TEST**. **Look:** do the six perks and the circuits between them look like the game's own perk screen? | A dark screen titled EDGE PERK TEST with six perks: a large one above, two of middle size, three small ones, joined by circuits. **POINTS 5** under the title |
+| PK-3 | Click the middle-sized perk in the centre, then the small one left of it, then the one at the far left. Esc closes the screen; open it again | Each turns gold as it is clicked, and so does the circuit before it. The circuits to what can be bought next turn pale blue. The points go 5, 4, 3, 2, and it is all still there when the screen opens again |
+| PK-4 | Click **+10 PERK POINTS** on that screen, press Esc, and click **BODY** | **Army of One** is at the right beside **Fury Road**, joined to it by a circuit. **Dorph-head** has a circuit from **Comeback Kid**. **Speed Junkie** is where it always was, with no circuit |
+| PK-5 | Buy **Fury Road**, then **Army of One** and **Speed Junkie**. Buy **Painkiller**, then try **Dorph-head** before and after buying **Comeback Kid** | Each can be bought only after the perk it needs. Circuits light up as in the rest of the tree |
+| PK-6 | On the same screen, find **EDGE Test Perk** beside Fury Road, point at it, and buy it. Note V's highest health before and after (menu, **Inventory**, the stats) | Its name and the text "A brand new perk. Health +100." V's highest health goes up by 100 or a little more |
+| PK-7 | Save as a new save, call it save A, and load it. Open **EDGE PERK TEST** and read the two lines at the bottom | The perks bought in PK-3 are still gold. The second line says **900:1**. EDGE Test Perk is still bought on the BODY screen |
+| PK-8 | Quit the game. In EDGEdeck turn off **EDGE Perk Test New 900**, add and turn on **EDGE Perk Test New 901**, deploy, start the game and load save A. Read the second line on EDGE PERK TEST | **901:1** means a save keeps a perk by its name, **900:1** by its number. Anything else is written down as it stands |
+| PK-9 | Quit. Turn off **EDGE Perk Test New 901**, deploy, start and load save A. Read both lines, then look at the BODY screen. Save as a new save, call it save B. Quit, turn **EDGE Perk Test New 900** back on, deploy, start, load save B and read the lines again. Last, on the Character screen, reset all perks and read them once more | The save loads without the mod and the other Body perks are as they were. The lines say what became of the new perk, both times. After the reset, whether 900 is still there |
+
+After: turn off and remove all four EDGE Perk Test mods in EDGEdeck and deploy. Go on from a save made before the test.
+
+| Run | Result |
+|---|---|
+| 2026-12-30, built, by script | The scripts compile with the installed game's own compiler (in a folder of its own): the screen alone, with the new perk under 900 and under 901, and beside every script mod installed on the dev PC. A copy with a mistake put in on purpose fails, so the check works. Nothing has run in the game |

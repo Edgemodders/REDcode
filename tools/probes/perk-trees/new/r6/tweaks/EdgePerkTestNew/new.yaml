@@ -1,0 +1,28 @@
+# PT0 of docs/design/perk-trees.md: a brand new perk in the game's Body tree.
+# A test, not a mod: it is taken out of the game after the run. The script beside it adds the
+# perk's name to the game's list of perk names.
+
+NewPerks.Body_EdgeProbe:
+  $base: NewPerks.Body_Central_Perk_1_1
+  enumName: Body_EdgeProbe
+  enumComment: A test perk of EDGE's
+  loc_name_key: EDGE Test Perk
+  loc_desc_key: A brand new perk. Health +100.
+  slot: NewPerks.Right_Perk_1_2
+  requiresPerks: [ NewPerks.Body_Right_Milestone_1 ]
+  levels:
+    - $type: NewPerkLevelData
+      loc_name_key: ""
+      loc_desc_key: ""
+      pointsCost: 0
+      dataPackage:
+        $type: GameplayLogicPackage
+        stackable: false
+        stats:
+          - $type: ConstantStatModifier
+            statType: BaseStats.Health
+            modifierType: Additive
+            value: 100
+
+NewPerks.BodyAttributeData.perks:
+  - !append-once NewPerks.Body_EdgeProbe
