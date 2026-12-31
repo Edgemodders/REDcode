@@ -1,9 +1,10 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes seven mods, each a folder and a zip to add in EDGEdeck:
+// Writes eight mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
+//   EDGE Menu Video Test      the same as the Startup Editor writes it: its own script, at 70 percent, whole inside the screen
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
@@ -11,7 +12,8 @@
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
 //   EDGE Ad Screen Test       three screens of Little China that show only the ad of EDGE Ad Test, which has to be on too
-// EDGE Startup Test is never on together with Team (they change the same file) or with Menu (the same script).
+// EDGE Startup Test is never on together with Team (they change the same file) or with Menu (the same script), and only
+// one of Menu and EDGE Menu Video Test at a time (both put a video behind the menu).
 // The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
 // (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
 // game files (a video, a song) for this PC's test only.
@@ -30,9 +32,9 @@ if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder f
 if (!game || !process.env.REDBRIDGE_EXE) throw new Error("Set REDCODE_GAME_PATH and REDBRIDGE_EXE");
 fs.mkdirSync(out, { recursive: true });
 
-need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/adScreens.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
+need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/adScreens.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/startupMenu.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
 const load = createRequire(path.join(out, "code", "x.js"));
-const ads = load("./ads.js"), screens = load("./adScreens.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), bink = load("./bink.js");
+const ads = load("./ads.js"), screens = load("./adScreens.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), menus = load("./startupMenu.js"), bink = load("./bink.js");
 const { PNG } = need("pngjs");
 const { BridgeClient } = load(path.join(repo, "extensions/redcode/dist/bridgeClient.js"));
 const bridge = new BridgeClient({ exe: process.env.REDBRIDGE_EXE, gamePath: game });
@@ -121,6 +123,14 @@ mods.push(
   }),
 );
 mods.push(await mod("EDGE Startup Test Menu", "startup", (m) => m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, "edge\\startup_test\\menu.bk2")));
+mods.push(
+  await mod("EDGE Menu Video Test", undefined, async (m) => {
+    const own = "edge_menu_video", video = `${own}\\startup\\trailer.bk2`;
+    const info = bink.binkInfo(fs.readFileSync(await m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, video)).subarray(0, 44));
+    // Said to be 4:3, so that Fit leaves black at both sides.
+    fs.writeFileSync(file(m.dir, "r6/scripts", own, "startup_menu.reds"), menus.menuScript(own, video, { id: "trailer", name: "Trailer", length: info.length, w: 1440, h: 1080, strength: 0.7, fit: true }));
+  }),
+);
 mods.push(await mod("EDGE Startup Test Key", "startup-key"));
 
 /** Blue at the top left to orange at the bottom right, with a white line every tenth, so stretching and cropping show. */

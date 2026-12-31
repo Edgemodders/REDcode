@@ -23,6 +23,17 @@ export function loadFont(key: string, url: string, failed: (e: unknown) => void)
   return f;
 }
 
+/** The game's pictures for a painter. The page works out the colours itself, so the pictures' bytes must come as they are. */
+export const gamePictures = (urls: readonly string[], lost: (i: number, e: unknown) => void): Promise<(ImageBitmap | undefined)[]> =>
+  Promise.all(
+    urls.map((url, i) =>
+      fetch(url)
+        .then((r) => r.blob())
+        .then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))
+        .catch((e: unknown) => void lost(i, e)),
+    ),
+  ) as Promise<(ImageBitmap | undefined)[]>;
+
 const display = (v: number): number => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
 /** A picture as the game will hold it: the import multiplies the opacity into the colors, in linear light. */

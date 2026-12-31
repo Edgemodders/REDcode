@@ -4967,6 +4967,12 @@ Before: `node tools/probes/editors/build.mjs <new folder>` with `REDCODE_GAME_PA
 |---|---|---|
 | SU-7 | Start the game with the start option `-skipStartScreen`, and press a key during `TEAM CARD ONE` | Write down what the key skips: the card alone, or everything. Then whether **Press any key** is passed over |
 
+**The Startup Editor's own menu video** (in the same start as SU-7, or one of its own: turn EDGE Startup Test Menu off and **EDGE Menu Video Test** on; deploy). Only one of the two is on at a time. This one is written by the editor's own code, which puts the video where the game has its own instead of in front of everything.
+
+| Step | Do | Should see |
+|---|---|---|
+| SU-8 | Start the game, go to the main menu and wait a minute. Open **Settings** and come back, then **Load Game** and come back | The game's trailer behind the menu, a little darker than in SU-2 (70 percent), squeezed to a narrow picture with black at its left and right, and from the start again when it ends. No loading screen over it. **Look:** are the panel, the logo, the lines and the flicker over them as in the game without the mod, and do the two windows open and close as always? |
+
 After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, and deploy.
 
 | Run | Result |
@@ -5222,6 +5228,25 @@ It needs an MP4 of a few seconds (H.264, the common kind), and RAD Video Tools o
 | When | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks with a stand-in for RAD's tool: made, made once, made again for a newer MP4, a refusal, nothing for too long, Cancel, no tool. The real RAD Video Tools: two MP4s made, one cancelled, one broken file refused with the reason. The page in Chrome: SE-21 to SE-23, what it says without RAD Video Tools, and a dropped file's bytes sent (SE-25's first half). Not run in VS Code |
+
+### The main menu's video (SU2)
+
+It needs an MP4 of some seconds in 16:9, one of another shape (4:3, or a phone's), and a `.bk2` (one that SE-23 made will do). No game needed: the menu in the game is SU-8, above.
+
+| Step | Do | Should see |
+|---|---|---|
+| SE-28 | Open the Startup Editor and click **Menu Video**, under **Main menu** | The game's main menu in the picture: the red panel, the logo and its lines (CONTINUE, NEW GAME, LOAD GAME, SETTINGS, CREDITS, QUIT GAME). At the right **Choose Video...** |
+| SE-29 | Click **Choose Video...** and pick the 16:9 MP4 | It plays behind the menu and starts again when it ends, without sound. **Strength 70%**, no **Fill** or **Fit**, and a line that players need redscript |
+| SE-30 | Drag **Strength** down and up, then press Ctrl+Z twice and Ctrl+Y twice | The video gets fainter and stronger. Undo takes the strength back, then the video; Redo brings them again |
+| SE-31 | Click **Choose Another...** and pick the MP4 of another shape, then click **Fit**, then **Fill** | Fit shows it whole with black at two sides, Fill cuts its edges |
+| SE-32 | Click **Apply** | The percent, then **In the project**. `source/archive` has the video in the mod's `startup` folder, and `source/resources/r6/scripts/<mod>` has `startup_menu.reds` |
+| SE-33 | Click **Choose Another...** and pick the `.bk2` | The menu without a moving picture, and a line that a Bink video cannot play here. **Not applied yet** |
+| SE-34 | Click a row of the start, press the Down arrow until **Menu Video** is picked, then press Delete | The video goes. Ctrl+Z brings it back |
+| SE-35 | Click **Back to the Game's** and then **Take Out** in its question | The files of SE-32 are gone from `source/archive` and `source/resources`. The list and the menu's video are still in the editor. Close the tab and open it again: they still are |
+
+| When | Result |
+|---|---|
+| 2026-12-31, by script | A unit check of what Apply writes and takes out again. The script compiles with the installed game's own compiler, alone and beside Codeware. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-28 to SE-34, with a stand-in for RAD's tool as the game was running; the menu compared by eye with pictures of the game's. Not run in VS Code, nor in the game |
 
 ## Stop REDbridge
 

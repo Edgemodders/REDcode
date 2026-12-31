@@ -4763,19 +4763,19 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     fs.writeFileSync(path.join(tmp, "Our Team!.bk2"), head);
     let setup = sp.readSetup(dir);
     assert.deepEqual(setup.rows.map((r) => [r.part, r.skip]), [["logos", true], ["warning", true], ["trailer", true]], "a new list skips all");
-    const row = await sp.addVideo(dir, setup.rows, path.join(tmp, "Our Team!.bk2"));
+    const row = await sp.addVideo(dir, setup, path.join(tmp, "Our Team!.bk2"));
     assert.deepEqual(row, { kind: "video", id: "our_team", name: "Our Team!", length: 3 });
     assert.equal(fs.readFileSync(at("raw", "startup", "our_team.bk2")).subarray(0, 8).toString("latin1"), "KB2j\x07\x07\x07\x07", "only the letter changes");
     assert.equal(fs.readFileSync(path.join(tmp, "Our Team!.bk2")).subarray(0, 4).toString(), "KB2n", "the modder's own file stays as it is");
     assert.equal(sp.newId([row], "Our team"), "our_team_2");
-    await assert.rejects(sp.addVideo(dir, [], path.join(import.meta.dirname, "unit.mjs")), /neither a Bink video/);
+    await assert.rejects(sp.addVideo(dir, { rows: [] }, path.join(import.meta.dirname, "unit.mjs")), /neither a Bink video/);
     setup = { ...setup, rows: [row, ...setup.rows] };
     sp.writeSetup(dir, setup);
     assert.deepEqual(sp.readSetup(dir), setup, "the list comes back as it was kept");
     setup = await sp.applyStartup({ bridge }, dir, "My Mod", setup);
     assert.deepEqual(setup.made.map((m) => m.path), ["my_mod\\startup\\our_team.bk2", sp.StartWidget, sp.StartAnim]);
     assert.ok(fs.readFileSync(at("archive", ...sp.StartWidget.split("\\")), "utf8").includes("my_mod\\\\startup\\\\our_team.bk2"));
-    assert.deepEqual(sp.foreign(dir, setup), []);
+    assert.deepEqual(sp.foreign(dir, "My Mod", setup), []);
     assert.equal(setup.applied, sp.listKey(setup.rows));
     // Without the video the screen's file is not needed any more, and neither is the video in the archive.
     setup = await sp.applyStartup({ bridge }, dir, "My Mod", { ...setup, rows: setup.rows.map((r) => (r.kind === "video" ? { ...r, off: true } : r)) });
@@ -4785,7 +4785,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.ok(fs.existsSync(at("raw", "startup", "our_team.bk2")), "the modder's video stays in raw");
     // A file somebody changed since is named, and Back leaves it.
     fs.appendFileSync(at("archive", ...sp.StartAnim.split("\\")), " ");
-    assert.deepEqual(sp.foreign(dir, setup), [sp.StartAnim]);
+    assert.deepEqual(sp.foreign(dir, "My Mod", setup), [sp.StartAnim]);
     const back = await sp.backToGame(dir, setup);
     assert.deepEqual([back.made, back.applied, back.rows.length, fs.existsSync(at("archive", ...sp.StartAnim.split("\\")))], [[], undefined, 4, true]);
     // All played and nothing added is the game's own start: no files.
@@ -4811,10 +4811,10 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       fs.writeFileSync(at(name), bytes);
       assert.equal(await mp4Info(at(name)), undefined, name);
     }
-    const row = await sp.addVideo(dir, sp.firstRows(), at("Our Clip.mp4"));
+    const row = await sp.addVideo(dir, sp.emptySetup(), at("Our Clip.mp4"));
     assert.deepEqual(row, { kind: "video", id: "our_clip", name: "Our Clip", length: 4.5, mp4: true });
     assert.deepEqual(sp.cleanRows([row]).find((r) => r.kind === "video"), row);
-    assert.equal((await sp.addVideo(dir, sp.firstRows(), at("Our Clip.mp4"))).id, "our_clip_2", "a removed row's file is not written over: Undo may bring it back");
+    assert.equal((await sp.addVideo(dir, sp.emptySetup(), at("Our Clip.mp4"))).id, "our_clip_2", "a removed row's file is not written over: Undo may bring it back");
     assert.deepEqual(sp.toConvert(dir, [row]), [row]);
     assert.deepEqual(sp.toConvert(dir, [{ ...row, off: true }]), []);
     const game = gameFiles(), bridge = { toJson: async (p) => ({ json: p === sp.StartWidget ? game.widget : game.anim }), fromJson: async (f, { json }) => fs.writeFileSync(f, json) };
@@ -5414,6 +5414,47 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     // Switched off, its pictures leave the archive and stay in raw.
     const off = await sp.applyStartup(tools, dir, "My Mod", { ...done, rows: done.rows.map((r) => (r.kind === "card" ? { ...r, off: true } : r)) });
     assert.deepEqual([off.made.map((m) => m.path), fs.existsSync(at("archive", "my_mod")), fs.existsSync(at("raw", "startup", "logo.png"))], [[sp.StartAnim], false, true]);
+  });
+
+  await check("startup editor: the menu's video goes into the project with a script of the mod's own, and no game file", async () => {
+    const sp = require("../dist/startupProject.js"), sm = require("../dist/startupMenu.js"), dir = path.join(tmp, "startmenu"), at = (...p) => path.join(dir, "source", ...p);
+    fs.mkdirSync(at("archive"), { recursive: true });
+    const head = Buffer.alloc(200, 7);
+    head.write("KB2n");
+    for (const [o, n] of [[8, 90], [20, 1440], [24, 1080], [28, 30], [32, 1], [40, 0]]) head.writeUInt32LE(n, o);
+    fs.writeFileSync(path.join(tmp, "Night Drive.bk2"), head);
+    const played = sp.firstRows().map((r) => ({ ...r, skip: false }));
+    const menu = await sp.addMenuVideo(dir, { rows: played }, path.join(tmp, "Night Drive.bk2"));
+    assert.deepEqual(menu, { id: "night_drive", name: "Night Drive", length: 3, w: 1440, h: 1080, strength: 0.7 });
+    assert.deepEqual([sm.menuSize(menu), sm.menuSize({ ...menu, fit: true })], [[3840, 2880], [2880, 2160]], "over the whole screen, or whole inside it");
+    assert.deepEqual([sm.menuVideoSize({ w: 7680, h: 4320 }), sm.menuVideoSize({ w: 1920, h: 1080 })], [{ size: [3840, 2160] }, {}]);
+    // Nothing is read of the game when only the menu changes.
+    const bridge = { toJson: async () => assert.fail("reads the game"), fromJson: async () => assert.fail("writes the game's file") };
+    let setup = { ...sp.emptySetup(), rows: played, menu };
+    sp.writeSetup(dir, setup);
+    assert.deepEqual(sp.readSetup(dir), setup);
+    setup = await sp.applyStartup({ bridge }, dir, "My Mod", setup);
+    const script = "r6\\scripts\\my_mod\\startup_menu.reds";
+    assert.deepEqual(setup.made.map((m) => [m.path, m.in]), [["my_mod\\startup\\night_drive.bk2", undefined], [script, "resources"]]);
+    const text = fs.readFileSync(at("resources", ...script.split("\\")), "utf8");
+    for (const has of ["module EdgeStartup.my_mod\n", 'SetVideoPath(r"my_mod\\\\startup\\\\night_drive.bk2")', "Vector2(3840.0, 2880.0)", "SetOpacity(0.7)", 'n"my_mod_menu_video"']) assert.ok(text.includes(has), has);
+    assert.match(sm.menuScript("2077_mod", "a.bk2", menu), /module EdgeStartup\.m_2077_mod\n/, "a module's name cannot begin with a number");
+    assert.deepEqual([setup.applied === sp.listKey(played, menu), sp.listKey(played, menu) === sp.listKey(played)], [true, false]);
+    assert.deepEqual(sp.foreign(dir, "My Mod", setup), []);
+    fs.appendFileSync(at("resources", ...script.split("\\")), "// mine");
+    assert.deepEqual(sp.foreign(dir, "My Mod", setup), [script]);
+    // Another one keeps the strength, and has a name of its own.
+    const other = await sp.addMenuVideo(dir, { rows: played, menu: { ...menu, strength: 1, fit: true } }, path.join(tmp, "Night Drive.bk2"));
+    assert.deepEqual([other.id, other.strength, other.fit], ["night_drive_2", 1, true]);
+    // Taken out: its files go, and the video stays in raw.
+    setup = await sp.applyStartup({ bridge }, dir, "My Mod", { ...setup, menu });
+    const back = await sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, rows: played, made: setup.made });
+    assert.deepEqual([back.made, fs.existsSync(at("resources", "r6")), fs.existsSync(at("archive", "my_mod")), fs.existsSync(at("raw", "startup", "night_drive.bk2"))], [[], false, false, true]);
+    // From somebody else: no row's file, no strange numbers.
+    assert.equal(sp.cleanMenu({ ...menu, id: "..\\x" }, []), undefined);
+    assert.equal(sp.cleanMenu({ ...menu, w: 0 }, []), undefined);
+    assert.equal(sp.cleanMenu(menu, [{ kind: "video", id: "night_drive", name: "", length: 1 }]), undefined);
+    assert.equal(sp.cleanMenu({ ...menu, strength: 9 }, []).strength, 0.7);
   });
 
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {

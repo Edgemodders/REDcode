@@ -6,7 +6,7 @@ import { AdShapes, type AdShapeId } from "../src/ads";
 import { fontKey, type AdFile, type FromAdPage, type GameAd, type MyAd, type ToAdPage } from "../src/adTypes";
 import { AdPainter, AdScene } from "./adDraw";
 import { AdEditor } from "./adEdit";
-import { fonts, loadFont, OwnThings } from "./adOwn";
+import { fonts, gamePictures, loadFont, OwnThings } from "./adOwn";
 import { button } from "./bbKit";
 import { el } from "./viewerKit";
 
@@ -64,16 +64,10 @@ async function load(path: string): Promise<Loaded> {
     vscode.postMessage({ type: "read", file: path });
   });
   const lost = (what: string) => (e: unknown): undefined => void vscode.postMessage({ type: "log", text: `${path}: ${what}: ${reason(e)}` });
-  const images = m.textures.map((url, i) =>
-    fetch(url)
-      .then((r) => r.blob())
-      // The page works out the colours itself, so the picture's bytes must come as they are.
-      .then((b) => createImageBitmap(b, { premultiplyAlpha: "none", colorSpaceConversion: "none" }))
-      .catch(lost(m.data.textures[i]!)),
-  );
+  const images = gamePictures(m.textures, (i, e) => lost(m.data.textures[i]!)(e));
   for (const { key, url } of m.fonts) void loadFont(key, url, lost(`font ${key}`));
   await Promise.all(m.fonts.map((f) => fonts.get(f.key)));
-  return { data: m.data, images: await Promise.all(images) };
+  return { data: m.data, images: await images };
 }
 
 /** Gives a painter a file's pictures, once. */

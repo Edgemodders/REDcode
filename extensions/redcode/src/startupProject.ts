@@ -7,10 +7,11 @@ import * as path from "node:path";
 import { cleanAd } from "./adClean";
 import { picturesOf, sheetFiles, writeSheet, type AdTools } from "./adPictures";
 import { shapeSize, type Ad, type AdPictures } from "./ads";
-import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
+import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
-import type { StartupRow } from "./startupTypes";
-import { copyBink, videoInfo } from "./videos";
+import { menuScript, MenuStrength } from "./startupMenu";
+import type { StartupMenu, StartupRow } from "./startupTypes";
+import { copyBink, videoInfo, type VideoInfo } from "./videos";
 
 const Splash = "base\\gameplay\\gui\\fullscreen\\splash_screen_loading\\";
 export const StartWidget = `${Splash}splash_screen_loading.inkwidget`;
@@ -19,6 +20,7 @@ export const StartAnim = `${Splash}splash_screen_loading_animations.inkanim`;
 export interface StartupSetup {
   version: 1;
   rows: StartupRow[];
+  menu?: StartupMenu;
   /** What Apply wrote last: game paths and their hashes. */
   made: MadeFile[];
   /** The list Apply wrote last, as `listKey` has it. */
@@ -30,7 +32,7 @@ export const startupFile = (projectDir: string): string => path.join(projectDir,
 export const videoFile = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.bk2`);
 /** An MP4 of the modder's own. Its Bink video lies beside it once Apply has made it. */
 export const mp4File = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.mp4`);
-export const listKey = (rows: readonly StartupRow[]): string => hashOf(Buffer.from(JSON.stringify(rows)));
+export const listKey = (rows: readonly StartupRow[], menu?: StartupMenu): string => hashOf(Buffer.from(JSON.stringify(menu ? [rows, menu] : rows)));
 
 export const firstRows = (): StartupRow[] => StartParts.map((p) => ({ kind: "game", part: p.id, skip: true }));
 export const emptySetup = (): StartupSetup => ({ version: 1, rows: firstRows(), made: [] });
@@ -59,6 +61,14 @@ export function cleanRows(rows: unknown): StartupRow[] {
   return startRows(out as StartRow[]) as StartupRow[];
 }
 
+/** The menu's video as it can be trusted. No row may have its file. */
+export function cleanMenu(menu: unknown, rows: readonly StartupRow[]): StartupMenu | undefined {
+  const m = menu as Partial<StartupMenu> | undefined;
+  if (!m || typeof m !== "object" || !isId(m.id) || !isNumber(m.length, 0.05, 600) || !isNumber(m.w, 16, 16384) || !isNumber(m.h, 16, 16384)) return undefined;
+  if (rows.some((r) => r.kind !== "game" && r.id === m.id)) return undefined;
+  return { id: m.id, name: String(m.name ?? m.id).slice(0, 80), length: m.length, w: m.w, h: m.h, ...(m.mp4 === true ? { mp4: true } : {}), strength: isNumber(m.strength, 0.1, 1) ? m.strength : MenuStrength, ...(m.fit === true ? { fit: true } : {}) };
+}
+
 const Card = "16x9";
 /** The start is drawn at 3840 by 2160. */
 const Dots = 3840 / shapeSize(Card)[0];
@@ -85,7 +95,8 @@ export function readSetup(projectDir: string): StartupSetup {
   }
   const j = JSON.parse(text) as Partial<StartupSetup>;
   if (j?.version !== 1) throw new Error("source/startup.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  return { version: 1, rows: cleanRows(j.rows), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  const rows = cleanRows(j.rows), menu = cleanMenu(j.menu, rows);
+  return { version: 1, rows, ...(menu ? { menu } : {}), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 
 export const writeSetup = (projectDir: string, setup: StartupSetup): void => writeJson(startupFile(projectDir), setup);
@@ -101,6 +112,9 @@ export function newId(rows: readonly StartupRow[], from: string, used: (id: stri
 }
 
 type Video = Extract<StartupRow, { kind: "video" }>;
+
+/** The rows, with the menu's video as one more. */
+export const allVideos = (setup: Pick<StartupSetup, "rows" | "menu">): StartupRow[] => [...setup.rows, ...(setup.menu ? [{ kind: "video" as const, ...setup.menu }] : [])];
 
 /** The MP4s that play and have no Bink video yet, or an older one. */
 export function toConvert(projectDir: string, rows: readonly StartupRow[]): Video[] {
@@ -119,14 +133,23 @@ export function toConvert(projectDir: string, rows: readonly StartupRow[]): Vide
   });
 }
 
-/** Copies a video into the project and gives its row: a Bink video, or an MP4. The file of a row that was removed is never written over, since Undo may bring the row back. */
-export async function addVideo(projectDir: string, rows: readonly StartupRow[], source: string): Promise<Video> {
+/** Copies a video into the project: a Bink video, or an MP4. The file of a row that was removed is never written over, since Undo may bring the row back. */
+async function bringIn(projectDir: string, rows: readonly StartupRow[], source: string): Promise<{ id: string; name: string; info: VideoInfo; length: number }> {
   const name = path.basename(source, path.extname(source)), id = newId(rows, name, (x) => [videoFile(projectDir, x), mp4File(projectDir, x)].some((f) => fs.existsSync(f)));
-  const { bink, length } = await videoInfo(source), to = (bink ? videoFile : mp4File)(projectDir, id), row = { kind: "video" as const, id, name, length: Math.round(length * 1000) / 1000 };
+  const info = await videoInfo(source), to = (info.bink ? videoFile : mp4File)(projectDir, id);
   await fs.promises.mkdir(path.dirname(to), { recursive: true });
-  if (bink) await copyBink(source, to);
+  if (info.bink) await copyBink(source, to);
   else await fs.promises.copyFile(source, to);
-  return bink ? row : { ...row, mp4: true };
+  return { id, name, info, length: Math.round(info.length * 1000) / 1000 };
+}
+export async function addVideo(projectDir: string, setup: Pick<StartupSetup, "rows" | "menu">, source: string): Promise<Video> {
+  const { id, name, info, length } = await bringIn(projectDir, allVideos(setup), source);
+  return { kind: "video", id, name, length, ...(info.bink ? {} : { mp4: true }) };
+}
+/** Another video for the menu keeps the strength and the size that were set. */
+export async function addMenuVideo(projectDir: string, setup: Pick<StartupSetup, "rows" | "menu">, source: string): Promise<StartupMenu> {
+  const { id, name, info, length } = await bringIn(projectDir, allVideos(setup), source), was = setup.menu;
+  return { id, name, length, w: info.width, h: info.height, ...(info.bink ? {} : { mp4: true }), strength: was?.strength ?? MenuStrength, ...(was?.fit ? { fit: true } : {}) };
 }
 
 /** The folder of the mod's own files in the game, from the project's name. */
@@ -135,15 +158,20 @@ export const ownFolder = (modName: string): string => modName.toLowerCase().repl
 /** Whether the list asks for anything the game does not do by itself. */
 export const changesStart = (rows: readonly StartupRow[]): boolean => rows.some((r) => (r.kind === "game" ? r.skip : !r.off));
 
-/** The game's two files in the project that are not as Apply left them: another tool's work, or the modder's own. */
-export const foreign = (projectDir: string, setup: StartupSetup): string[] => foreignFiles(projectDir, [StartWidget, StartAnim], setup.made);
+/** The menu's script, from the game's folder. */
+export const menuScriptFile = (modName: string): MadePlace => ({ path: `r6\\scripts\\${ownFolder(modName)}\\startup_menu.reds`, in: "resources" });
 
-/** Writes the game's files for the list. The caller has asked about `foreign` first, and has made the videos of `toConvert`. */
+/** The files Apply would write that are in the project and not as it left them: another tool's work, or the modder's own. */
+export const foreign = (projectDir: string, modName: string, setup: StartupSetup): string[] =>
+  foreignFiles(projectDir, [...(changesStart(setup.rows) ? [StartWidget, StartAnim] : []), ...(setup.menu ? [menuScriptFile(modName)] : [])], setup.made);
+
+/** Writes the game's files for the list and the menu. The caller has asked about `foreign` first, and has made the videos of `toConvert`. */
 export async function applyStartup(t: AdTools, projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
-  if (!changesStart(setup.rows)) return { ...(await backToGame(projectDir, setup)), applied: listKey(setup.rows) };
+  const { menu } = setup, start = changesStart(setup.rows);
+  if (!start && !menu) return { ...(await backToGame(projectDir, setup)), applied: listKey(setup.rows) };
   const own = `${ownFolder(modName)}\\startup\\`;
-  const videos = setup.rows.filter((r) => r.kind === "video" && !r.off) as Video[];
-  for (const v of videos) if (!fs.existsSync(videoFile(projectDir, v.id))) throw new Error(`The video "${v.name}" is not in the project any more. Add it again, or take its row out.`);
+  const videos = allVideos(setup).filter((r) => r.kind === "video" && !r.off) as Video[];
+  for (const v of videos) if (!fs.existsSync(videoFile(projectDir, v.id))) throw new Error(`The video "${v.name}" is not in the project any more. Add it again, or remove it.`);
   const read = async (p: string) => {
     const { json } = await t.bridge.toJson(p);
     if (!json) throw new Error(`REDbridge gave nothing for ${p}.`);
@@ -157,18 +185,21 @@ export async function applyStartup(t: AdTools, projectDir: string, modName: stri
     list.push(...sheet.made);
     sheets.set(r.id, { atlas: f.atlas, part: sheet.part });
   }
-  const rows = setup.rows.map((r): StartRow => (r.kind === "game" ? r : r.kind === "video" ? { ...r, video: `${own}${r.id}.bk2` } : { ...r, pictures: sheets.get(r.id) ?? { atlas: "", part: () => "" } }));
-  const made = startFiles(rows, { widget: await read(StartWidget), anim: await read(StartAnim) });
-  const write = async (gamePath: string, make: (file: string) => Promise<unknown>) => void list.push(await makeFile(projectDir, gamePath, make));
+  const write = async (place: string | MadePlace, make: (file: string) => Promise<unknown>) => void list.push(await makeFile(projectDir, place, make));
   for (const v of videos) await write(`${own}${v.id}.bk2`, (file) => fs.promises.copyFile(videoFile(projectDir, v.id), file));
-  if (made.widget) await write(StartWidget, (file) => t.bridge.fromJson(file, { json: made.widget! }));
-  await write(StartAnim, (file) => t.bridge.fromJson(file, { json: made.anim }));
+  if (menu) await write(menuScriptFile(modName), (file) => fs.promises.writeFile(file, menuScript(ownFolder(modName), `${own}${menu.id}.bk2`, menu)));
+  if (start) {
+    const rows = setup.rows.map((r): StartRow => (r.kind === "game" ? r : r.kind === "video" ? { ...r, video: `${own}${r.id}.bk2` } : { ...r, pictures: sheets.get(r.id) ?? { atlas: "", part: () => "" } }));
+    const made = startFiles(rows, { widget: await read(StartWidget), anim: await read(StartAnim) });
+    if (made.widget) await write(StartWidget, (file) => t.bridge.fromJson(file, { json: made.widget! }));
+    await write(StartAnim, (file) => t.bridge.fromJson(file, { json: made.anim }));
+  }
   removeMade(projectDir, leftOver(setup.made, list));
-  return { version: 1, rows: setup.rows, made: list, applied: listKey(setup.rows) };
+  return { version: 1, rows: setup.rows, ...(menu ? { menu } : {}), made: list, applied: listKey(setup.rows, menu) };
 }
 
 /** Takes Apply's files out again. The list and the modder's videos stay. */
 export async function backToGame(projectDir: string, setup: StartupSetup): Promise<StartupSetup> {
   removeMade(projectDir, setup.made);
-  return { version: 1, rows: setup.rows, made: [] };
+  return { version: 1, rows: setup.rows, ...(setup.menu ? { menu: setup.menu } : {}), made: [] };
 }

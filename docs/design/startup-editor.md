@@ -4,7 +4,7 @@ title: Startup Editor
 
 # Startup Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1 is built, with the first of SU1b (see SU1 as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1, SU1b and SU2 are built (see each stage as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
 
 **The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for three jobs.
 
@@ -125,6 +125,19 @@ Built 2026-12-31.
 - Undo and Redo are one history over the list and every card, and show the row that they change.
 - **Apply** puts a card's pictures into one sheet of its own (`<mod>\startup\<card>.inkatlas`), as sharp as a 4K screen shows them, and its moves into the start's animation file.
 - Code: `webview/adEdit.ts` is the editor for both (`EditorHost.card` is its card mode), `src/adPictures.ts` and `src/pictureTab.ts` hold what ads and cards share.
+
+## SU2 as built: the main menu's video
+
+Built 2026-12-31.
+
+- **Menu Video** is a row under the heading **Main menu**. Picked, it shows the game's real menu, drawn from the modder's own copy of the game, with the video looping behind it. A Bink video cannot play in the page: its place is dark and a line says so.
+- **Choose Video...** (or an MP4 dropped on the page while the row is picked) takes an MP4 or a `.bk2`, as the start does. **Strength** is the game's 70 percent at first. A video of another shape than the screen's gets **Fill** (its edges are cut) or **Fit** (black at two sides).
+- One history of Undo and Redo is over the start and the menu. **Apply** writes both, and **Back to the Game's** takes both out. A project that changes only the menu gets none of the game's files.
+- The menu draws at 3840 x 2160, so a larger MP4 is made smaller. The video has no sound: that is SU3.
+- **The script** (`r6\scripts\<mod>\startup_menu.reds`) needs redscript in the player's game and nothing else. The game's animations find the menu's parts by their number, so a video put in front would shift them all. The script puts a box in the place of the game's video, and that video, hidden, and ours into the box. Then it hides the box with the loading screen of the newest save. The test mod of SU-2 did put its video in front, so this script has a test of its own, SU-8.
+- Code: `src/startupMenu.ts` (the script, and the menu's drawing), with SU1's files.
+
+Not in it: where the video starts and ends (cut it before), and the panel and the logo, which are SU4. Wider screens than 16:9 were not tried.
 
 ## SU1b as built: MP4 videos
 
