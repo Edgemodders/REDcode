@@ -2,7 +2,7 @@
 // game's menu and HUD in the middle, drawn from its own files (webview/adDraw.ts), and the picked color on the right.
 
 import { contrast, type Rgb } from "../src/oklab";
-import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, noColors, paintList, split, type MainKey, type Paint, type ThemeColors } from "../src/themeColors";
+import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, GamesOwn, MaxVersions, noColors, paintList, sameColors, split, type MainKey, type Paint, type ThemeColors, type ThemeTrying, type ThemeVersion } from "../src/themeColors";
 import { followed, gameMains, markedLead, pixelShift, shiftTable } from "../src/themeRecolor";
 import { isMapColor } from "../src/themeMap";
 import { fontKey } from "../src/adTypes";
@@ -118,6 +118,14 @@ export interface ColorsHost {
   change(kind: string, make: (c: ThemeColors) => ThemeColors, all?: boolean): void;
   settled(): void;
   fromPicture(): void;
+  readonly versions: readonly ThemeVersion[];
+  /** What the game has of them, while Try in Game is on. */
+  readonly trying: ThemeTrying | undefined;
+  readonly busy: boolean;
+  changeVersions(make: (v: ThemeVersion[]) => ThemeVersion[]): void;
+  tryInGame(on: boolean): void;
+  /** Switches the running game, while Try in Game is on. */
+  show(id: string): void;
   keep(screen: string): void;
 }
 
@@ -136,6 +144,13 @@ export class ColorsPart {
   private readonly frame = el("div", "themescreen");
   private readonly filter = el("input", "animfilter");
   /** A color of the list, or one of the six. */
+  private readonly rows = el("div", "themeversions");
+  private readonly keepButton = button("Keep", "", () => this.keepVersion());
+  private readonly updateButton = button("Update", "", () => this.updateVersion());
+  private readonly tryButton = button("", "", () => this.host.tryInGame(!this.host.trying));
+  private readonly toldLine = el("p", "dim themetold");
+  /** The version the colors were taken from last, which Update changes. */
+  private from: string | undefined;
   private picked: { name?: string; main?: MainKey } = { main: "main" };
   private pieces: InkDrawable[] = [];
   private asked = 0;
@@ -151,7 +166,11 @@ export class ColorsPart {
     const starts = el("div", "themeswatches"), box = el("div", "bonefilterbox"), clear = button("×", "Clear the filter", () => this.refilter(""), "bonefilterclear");
     starts.append(
       ...[{ id: "game", name: "Game's Own", colors: noColors() }, ...ColorSets].map((s) => {
-        const b = button("", s.id === "game" ? "The game's own colors, all of them" : `${s.name}: six main colors, and the rest follow`, () => this.host.change("ready", () => structuredClone(s.colors), true), "themeswatch"), six = el("span", "themesix");
+        const b = button("", s.id === "game" ? "The game's own colors, all of them" : `${s.name}: six main colors, and the rest follow`, () => {
+          this.from = undefined;
+          this.host.change("ready", () => structuredClone(s.colors), true);
+          if (s.id === "game") this.host.show(GamesOwn);
+        }, "themeswatch"), six = el("span", "themesix");
         six.dataset.set = s.id;
         six.append(...Mains.map(() => el("i")));
         b.append(six, el("span", "", s.name));
@@ -163,8 +182,11 @@ export class ColorsPart {
     this.filter.setAttribute("aria-label", "Filter the colors by name");
     this.filter.addEventListener("input", () => this.refilter(this.filter.value));
     clear.hidden = true;
+    const tools = el("div", "themetools");
+    tools.append(this.keepButton, this.updateButton, this.tryButton);
+    this.toldLine.setAttribute("aria-live", "polite");
     box.append(this.filter, clear);
-    this.left.append(el("h2", "", "Main colors"), this.mains, el("h2", "", "Start from"), starts, button("From a Picture...", "Takes six colors out of a picture of yours. The picture does not go into the project", () => this.host.fromPicture()), el("h2", "", "All colors"), box, this.list);
+    this.left.append(el("h2", "", "Main colors"), this.mains, el("h2", "", "Start from"), starts, button("From a Picture...", "Takes six colors out of a picture of yours. The picture does not go into the project", () => this.host.fromPicture()), el("h2", "", "Versions"), this.rows, tools, this.toldLine, el("h2", "", "All colors"), box, this.list);
     this.marks.classList.add("thememarks");
     this.frame.append(this.host.art.canvas, this.marks);
     const room = el("div", "themestage");
@@ -193,21 +215,89 @@ export class ColorsPart {
 
   /** The game's art has come, or the theme has changed as a whole. */
   drawAll(): void {
-    for (const six of this.left.querySelectorAll<HTMLElement>(".themesix")) {
-      const c = ColorSets.find((s) => s.id === six.dataset.set)?.colors ?? noColors();
-      [...six.children].forEach((i, k) => {
-        const p = mainNow(this.host.art.colors, c, Mains[k]!.key);
-        (i as HTMLElement).style.background = p ? hexOf(p.color) : "none";
-      });
+    for (const six of this.left.querySelectorAll<HTMLElement>(".themesix[data-set]")) {
+      this.fillSix(six, ColorSets.find((s) => s.id === six.dataset.set)?.colors ?? noColors());
     }
+    this.drawVersions();
     this.drawLists();
     this.drawSide();
     this.paint();
   }
   /** After a step of a drag: the side keeps its boxes. */
   drawQuick(): void {
+    this.markVersions();
     this.recolor();
     this.paint();
+  }
+
+  private fillSix(six: HTMLElement, c: ThemeColors): void {
+    [...six.children].forEach((i, k) => {
+      const p = mainNow(this.host.art.colors, c, Mains[k]!.key);
+      (i as HTMLElement).style.background = p ? hexOf(p.color) : "none";
+    });
+  }
+
+  // ---- versions ----
+
+  private keepVersion(): void {
+    const all = this.host.versions;
+    let n = 1;
+    while (all.some((v) => v.id === `v${n}`)) n++;
+    this.from = `v${n}`;
+    this.host.changeVersions((v) => [...v, { id: `v${n}`, name: `Version ${n}`, colors: structuredClone(this.host.colors) }]);
+  }
+  private updateVersion(): void {
+    this.host.changeVersions((all) => all.map((v) => (v.id === this.from ? { ...v, colors: structuredClone(this.host.colors) } : v)));
+  }
+  /** What became of the last click, from the host. */
+  told(text: string, warn: boolean): void {
+    this.toldLine.textContent = text;
+    this.toldLine.classList.toggle("warn", warn);
+  }
+  drawVersions(): void {
+    const { versions, trying } = this.host;
+    if (!trying) this.told("", false);
+    this.rows.replaceChildren(
+      ...versions.map((v) => {
+        const row = el("div", "themeversion"), six = el("span", "themesix"), name = el("input"), use = button("", "", () => {
+          this.from = v.id;
+          this.host.change("ready", () => structuredClone(v.colors), true);
+          this.host.show(v.id);
+          this.markVersions();
+        });
+        row.dataset.version = v.id;
+        six.append(...Mains.map(() => el("i")));
+        this.fillSix(six, v.colors);
+        use.append(six);
+        name.type = "text";
+        name.value = v.name;
+        name.maxLength = 40;
+        name.title = "The version's name";
+        name.setAttribute("aria-label", "The version's name");
+        name.addEventListener("change", () => this.host.changeVersions((all) => all.map((o) => (o.id === v.id ? { ...o, name: name.value } : o))));
+        // Another try, and a start of the game, bring it there.
+        const has = trying?.versions.find((t) => t.id === v.id), late = !!trying && !(has && sameColors(has.colors, v.colors));
+        use.title = late ? `Use ${v.name} here. The game does not have it like this yet: click Apply, then Pack and Install, and start the game again` : trying ? `Use ${v.name}, here and in the running game` : `Use ${v.name}`;
+        use.setAttribute("aria-label", use.title);
+        const mark = el("span", "themelate", late ? "!" : "");
+        mark.title = late ? use.title : "";
+        row.append(use, name, mark, button("×", `Delete ${v.name}`, () => this.host.changeVersions((all) => all.filter((o) => o.id !== v.id)), "themeless"));
+        return row;
+      }),
+    );
+    this.tryButton.textContent = trying ? "Stop Trying" : "Try in Game";
+    this.markVersions();
+  }
+  /** Which version the colors are, if any, and what the buttons can do. */
+  private markVersions(): void {
+    const { versions, colors, trying, busy } = this.host, now = versions.find((v) => sameColors(v.colors, colors)), last = versions.find((v) => v.id === this.from);
+    for (const row of this.rows.children) row.classList.toggle("on", (row as HTMLElement).dataset.version === now?.id);
+    this.keepButton.disabled = !!now || versions.length >= MaxVersions;
+    this.keepButton.title = now ? `These colors are ${now.name} already` : versions.length >= MaxVersions ? `${MaxVersions} versions are the most. Delete one first` : "Keep the colors as they are now, to come back to them and to compare";
+    this.updateButton.disabled = !last || !!now;
+    this.updateButton.title = last ? `Give ${last.name} the colors as they are now` : "Click a version and change its colors first";
+    this.tryButton.disabled = busy || (!trying && !versions.length);
+    this.tryButton.title = trying ? "Take the versions out of the project again" : versions.length ? "Put the versions into the game and switch between them while it runs. Needs REDnode" : "Keep a version first";
   }
 
   paint(): void {
@@ -348,8 +438,9 @@ export class ColorsPart {
     if (at >= 0) boxes()[at]?.focus();
   }
   private paintBoxes(id: string, value: Paint, put: (p: Paint) => (c: ThemeColors) => ThemeColors): HTMLElement[] {
-    const line = el("div", "themepaint"), pick = el("input"), text = hexField(() => now.color, (color) => set({ ...now, color }, true));
+    // First: the text box reads it as it is made.
     let now = value;
+    const line = el("div", "themepaint"), pick = el("input"), text = hexField(() => now.color, (color) => set({ ...now, color }, true));
     const set = (p: Paint, all = false) => {
       now = p;
       pick.value = hexOf(p.color);

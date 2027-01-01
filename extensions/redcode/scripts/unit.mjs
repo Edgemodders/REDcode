@@ -1259,7 +1259,7 @@ await check("redcode service: every window's project, the last focused first; a 
         "const list = (values, index) => ({ values, index, GetValue: async function () { return this.values[this.index]; }, GetValues: async function () { return this.values; }, GetIndex: async function () { return this.index; }, SetIndex: async function (i) { this.index = i; } });",
         "const vars = (globalThis.__display ??= { WindowMode: list(['Windowed', 'BorderlessWindowed', 'Fullscreen'], 1), Resolution: list(['1280x720', '1920x1080', '3840x2160'], 2), confirmed: 0 });",
         "const settings = { GetVar: async (_group, name) => vars[name] ?? null, ConfirmChanges: async () => { vars.confirmed++; } };",
-        "export const api = { GameInstance: { GetSettingsSystem: async () => settings }, GetPlayer: async () => globalThis.__noPlayer ? null : { GetWorldPosition: async () => ({ X: -1350.5, Y: 470.25, Z: 12 }), GetWorldForward: async () => ({ X: 0, Y: 1, Z: 0 }) } };",
+        "export const api = { GameInstance: { GetSettingsSystem: async () => settings, GetUISystem: async () => ({ SetGlobalThemeOverride: async (t) => void (globalThis.__theme = t), ClearGlobalThemeOverride: async () => void (globalThis.__theme = null) }) }, GetPlayer: async () => globalThis.__noPlayer ? null : { GetWorldPosition: async () => ({ X: -1350.5, Y: 470.25, Z: 12 }), GetWorldForward: async () => ({ X: 0, Y: 1, Z: 0 }) } };",
       ].join("\n"),
     );
     fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ type: "module" }));
@@ -1288,13 +1288,21 @@ await check("redcode service: every window's project, the last focused first; a 
     assert.equal(globalThis.__display.confirmed, 1, "both values, one confirm");
     await assert.rejects(rs.requestDisplay({ resolution: "1000x700" }, 6000), /does not list the resolution 1000x700/);
     assert.equal((await svc.display()).resolution, "1920x1080", "a size the game does not list changes nothing");
-    assert.equal(manifest.version, "0.5.1");
+    assert.equal(manifest.version, "0.6.0");
     // Try in Game (made lines W3): the stand-in REDnode has no world, as one older than world.speak, so the package
     // still loads and only the speak request says what it needs. (The setup, restart and speak answers are checked
     // against a stand-in world by a scratch script; docs/testing.md, Made lines W3.)
     const madeSet = path.join(tmp, "set.anims");
     fs.writeFileSync(madeSet, "x");
     await assert.rejects(rs.requestSpeak({ set: madeSet, clip: "f_ABC", wem: madeSet, seconds: 1 }), /needs REDnode 0\.93\.0 or later/);
+
+    // The Theme Editor's Try in Game: a theme of its own goes over the game's colors and off again, and nothing else does.
+    const started = await rs.requestTheme("EdgeTry_v1", 6000);
+    assert.ok(Math.abs(Date.now() - process.uptime() * 1000 - started) < 2000, "it says when this game was started");
+    assert.equal(globalThis.__theme, "EdgeTry_v1");
+    await assert.rejects(rs.requestTheme("Johnny", 6000), /not a theme of REDcode's/);
+    await rs.requestTheme(undefined, 6000);
+    assert.equal(globalThis.__theme, null);
 
     // V's place for REDcode: Open Sector Here, through place-request.json (docs/design/sector-layers.md, L4).
     assert.deepEqual(await rs.requestPlace(6000).then((p) => [p.position, p.forward]), [[-1350.5, 470.25, 12], [0, 1, 0]]);
@@ -5910,6 +5918,42 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     // The colors taken back leave nothing of it in the project.
     theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: tc.noColors() }));
     assert.deepEqual([theme.made, fs.existsSync(at(...list.split("\\")))], [[], false]);
+  });
+
+  await check("theme editor: Try in Game adds the versions as themes to switch to, and stopping leaves none of them", async () => {
+    const tp = require("../dist/themeProject.js"), tc = require("../dist/themeColors.js"), dir = path.join(tmp, "themetry"), at = (p) => path.join(dir, "source", "archive", ...p.split("\\"));
+    fs.mkdirSync(at(""), { recursive: true });
+    const cname = (v) => ({ $type: "CName", $storage: "string", $value: v }), red = { propertyPath: cname("MainColors.Red"), value: { $type: "HDRColor", Value: { Red: 1, Green: 0.25, Blue: 0.25, Alpha: 0.5 } } }, size = { propertyPath: cname("MainColors.ReadableSmall"), value: { $type: "Int32", Value: 30 } };
+    const johnny = { $type: "inkStyleTheme", styleResource: { DepotPath: { $type: "ResourcePath", $storage: "string", $value: "base\\themes\\johnny.inkstyle" }, Flags: "Default" }, themeID: cname("Johnny") };
+    const game = { Data: { RootChunk: { $type: "inkStyleResource", styles: [{ state: cname("Default"), properties: [red, size] }, { state: cname("Techie"), properties: [size] }], themes: [johnny] } } };
+    const t = { cache: path.join(tmp, "themetry-cache"), paint: async () => {}, bridge: { toJson: async (p) => (p.endsWith("main_colors.inkstyle") ? { json: JSON.stringify(game) } : { json: null }), fromJson: async (file, o) => fs.writeFileSync(file, o.json) } };
+    const own = (color) => ({ main: {}, own: { "MainColors.Red": { color, glow: 1 } } }), list = "base\\gameplay\\gui\\common\\main_colors.inkstyle", tries = (...ids) => ids.map((i) => `edge\\theme_try\\${i}.inkstyle`), root = (p) => JSON.parse(fs.readFileSync(at(p), "utf8")).Data.RootChunk;
+    const versions = [{ id: "v1", name: "Blue", colors: own([0, 0, 1]) }, { id: "v3", name: "Lime", colors: own([0, 1, 0]) }];
+    let theme = tp.withTheme({ ...tp.readTheme(dir), trying: { at: new Date(0).toISOString(), versions: [] } }, { backdrop: tp.readTheme(dir).backdrop, versions });
+    tp.writeTheme(dir, theme);
+    assert.deepEqual(tp.readTheme(dir), theme, "versions and the try come back as they were kept");
+    theme = await tp.applyTheme(t, dir, theme);
+    // The theme itself is the game's own here: the list is written all the same, with no other color in it.
+    assert.deepEqual(theme.made.map((m) => m.path), [list, ...tries("game", "v1", "v3")]);
+    assert.deepEqual([root(list).styles, root(list).themes.map((x) => [x.themeID.$value, x.styleResource.DepotPath.$value])], [game.Data.RootChunk.styles, [["Johnny", johnny.styleResource.DepotPath.$value], ["EdgeTry_game", tries("game")[0]], ["EdgeTry_v1", tries("v1")[0]], ["EdgeTry_v3", tries("v3")[0]]]]);
+    const color = (id) => root(tries(id)[0]).styles[0].properties[0].value.Value;
+    assert.deepEqual([color("game"), color("v1"), color("v3")], [red.value.Value, { Red: 0, Green: 0, Blue: 1, Alpha: 0.5 }, { Red: 0, Green: 1, Blue: 0, Alpha: 0.5 }]);
+    assert.deepEqual([root(tries("v1")[0]).styles.length, root(tries("v1")[0]).styles[0].properties.length, root(tries("v1")[0]).themes], [1, 1, []], "colors only, and no themes in a theme");
+    assert.deepEqual([theme.trying.versions, Date.now() - Date.parse(theme.trying.at) < 60000, tp.foreignTheme(dir, theme)], [versions, true, []]);
+    // Applied for something else, the running game still knows the versions; one that changed it does not.
+    const first = (theme = { ...theme, trying: { ...theme.trying, at: "2026-12-31T10:00:00.000Z" } }).trying.at;
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: own([1, 1, 1]) }));
+    assert.deepEqual([theme.trying.at, root(list).styles[0].properties[0].value.Value.Blue, root(list).themes.length], [first, 1, 4]);
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, versions: [versions[1], { ...versions[0], colors: own([0, 0.5, 1]) }] }));
+    assert.notEqual(theme.trying.at, first);
+    // Stopped: the theme for players is as if there had been no versions, which stay with the theme.
+    const { trying: _t, ...rest } = theme;
+    theme = await tp.applyTheme(t, dir, rest);
+    assert.deepEqual([theme.made.map((m) => m.path), root(list).themes, fs.existsSync(path.join(dir, "source", "archive", "edge")), theme.versions.length, theme.trying], [[list], [johnny], false, 2, undefined]);
+    assert.deepEqual(tp.takeOutTheme(dir, theme).versions, theme.versions);
+    // From somebody else, and too many.
+    assert.deepEqual(tc.cleanVersions([{ id: "../x", name: "a" }, null, { id: "v2", name: "  " }, { id: "v2", name: "twice" }]), [{ id: "v2", name: "Version 2", colors: tc.noColors() }]);
+    assert.equal(tc.cleanVersions(Array.from({ length: 20 }, (_, i) => ({ id: `v${i + 1}` }))).length, tc.MaxVersions);
   });
 
   await check("theme editor: the city on the map follows the main colors, and nothing else of its files changes", async () => {

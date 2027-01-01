@@ -783,13 +783,14 @@ async function packCommand(installing = false): Promise<boolean> {
 // ---- install, uninstall, run ------------------------------------------------------------------
 
 /** Runs a ship command, turning a thrown error into a message with Show log. */
-async function shipCommand(fn: () => Promise<unknown>): Promise<void> {
+async function shipCommand<T>(fn: () => Promise<T>): Promise<T | undefined> {
   try {
-    await fn();
+    return await fn();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log.appendLine(`Error: ${message}`);
     void vscode.window.showErrorMessage(`REDcode: ${message}`, "Show log").then((pick) => pick && log.show(true));
+    return undefined;
   }
 }
 

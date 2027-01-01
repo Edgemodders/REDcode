@@ -109,7 +109,7 @@ The theme is one file in the project, so the editor opens again as it was left, 
 | TH2 | The colors, with a preview of the Escape menu and the HUD | A whole new set shows in the game's menus and HUD |
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
 | TH3b | The fonts and text sizes, with the preview | A chosen font is in the game's menus and HUD, and Russian and Japanese still read |
-| TH4 | **Try in Game**, in another form than planned: switch between versions of a theme in the running game. A color that changes while it is edited is not possible (TH-9, below). Proposed, the owner decides | Two versions of a theme, switched in an open inventory without a restart |
+| TH4 | **Try in Game**, in another form than planned: switch between versions of a theme in the running game. A color that changes while it is edited is not possible (TH-9, below). Agreed by the owner and built on 2027-01-01; its test in the game is TH-10 | Two versions of a theme, switched in an open inventory without a restart |
 
 ## TH1 as built
 
@@ -226,11 +226,11 @@ The plan was a color that changes in the running game while it is edited. The ga
 
 So the last row is what Try in Game can be built on.
 
-**Proposed: versions.** In the Theme Editor, **Keep** saves the colors as they are now as a version with a name, up to eight of them. **Try in Game** puts them all in one test archive, which the game takes at its next start. From then on a click on a version in REDcode changes the game's menus and HUD at once, and **Game's** brings the game's own colors back. A version that was changed after the start says that it needs a restart.
+**Agreed (the owner, 2027-01-01): versions.** In the Theme Editor, **Keep** saves the colors as they are now as a version with a name, up to eight of them. **Try in Game** puts them all into the game, which takes them at its next start. From then on a click on a version in REDcode changes the game's menus and HUD at once, and **Game's Own** brings the game's own colors back. A version that was changed after that is marked with **!** and needs another Apply, Pack and Install and start.
 
-- It needs REDnode on the modder's PC. A player needs nothing, as before: Apply writes one version, the chosen one.
+- It needs REDnode on the modder's PC. A player needs nothing, as before: after **Stop Trying**, Apply writes the one theme.
 - It switches the colors of the list. The red pictures, the background, the fonts and the city on the map stay as they were at the start. Not checked: how much that shows when two versions differ a lot.
-- The test archive is taken out again with **Stop Trying**.
+- **Stop Trying** takes the versions out of the project again. The game has them until the next Pack and Install.
 
 Other ways, not recommended: leave Try in Game out, so that each look costs a start of the game; or look for the colors in the game's memory from a plugin, which breaks with game patches and can crash the game.
 
@@ -254,3 +254,18 @@ Other ways, not recommended: leave Try in Game out, so that each look costs a st
 - Which screen uses which of the game's darkening settings.
 - Whether some colors sit in TweakDB. The four kinds of records we looked at hold none.
 - The roads behind houses on the map, in the game.
+
+### TH4 as built (2027-01-01)
+
+One change from the proposal: the versions go into the project's own files, not into an archive of their own. Both would hold the game's list of colors, and the game takes only one of them.
+
+| Part | Where |
+|---|---|
+| The versions (`versions`) and what was put into the game (`trying`: when, and with which colors) | `source/theme.json` |
+| While trying, Apply adds one theme for each version and one for the game's own colors to the list, called `EdgeTry_<id>`. Each is a file with every color of the list, and none of its sizes and fonts | `listWithTries` and `triedTheme` in `src/themeProject.ts`; `edge\theme_try\<id>.inkstyle` in the project |
+| The switch: `SetGlobalThemeOverride` and `ClearGlobalThemeOverride` of the game's UI system | The `redcode` REDnode package 0.6.0, asked through `theme-request.json` (`requestTheme` in `src/rednodeService.ts`) |
+| The questions, Pack and Install, and what the line under the versions says | `tryInGame`, `stopTrying` and `switchTo` in `src/themeView.ts` |
+
+The game says when it was started, so REDcode can tell that it was before the versions were put in. What it cannot tell: whether the project was installed since then. A click then changes nothing in the game, though the line says it did.
+
+Checked by script: the list and the themes read back over REDbridge, with the list's own colors, sizes and ten themes as the game has them, and nothing left after **Stop Trying**.

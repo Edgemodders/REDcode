@@ -10,7 +10,7 @@ import { readFont, sizedFont, type FontFile } from "./fontFile";
 import { fontFile } from "./inkWrite";
 import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { imageSize } from "./newFile";
-import { cleanColors, follow, hasColors, noColors, paintList, split, type GameColor, type ThemeColors } from "./themeColors";
+import { cleanColors, cleanVersions, follow, GamesOwn, hasColors, noColors, paintList, sameColors, split, tryTheme, type GameColor, type ThemeColors, type ThemeTrying, type ThemeVersion } from "./themeColors";
 import { cleanFonts, fontFiles, fontPaths, FontTypes, hasFonts, writesCyrillic, type ThemeFonts } from "./themeFonts";
 import type { Rgb } from "./oklab";
 import { MapColors, MapFiles, paintedMapFile } from "./themeMap";
@@ -40,6 +40,10 @@ export interface ThemeSetup {
   colors?: ThemeColors;
   /** None: the game's own. */
   fonts?: ThemeFonts;
+  /** Colors kept beside the theme's. Players get none of them. */
+  versions?: ThemeVersion[];
+  /** Try in Game is on: Apply also writes the versions. */
+  trying?: ThemeTrying;
   /** What Apply wrote last. */
   made: MadeFile[];
   /** The background those files were painted from: it is not painted again while it stays. */
@@ -55,7 +59,7 @@ export interface ThemeSetup {
 }
 
 /** What the modder sets. */
-export type Theme = Pick<ThemeSetup, "backdrop" | "colors" | "fonts">;
+export type Theme = Pick<ThemeSetup, "backdrop" | "colors" | "fonts" | "versions">;
 
 /** Where an editor keeps the modder's own pictures, in source/raw. */
 export type PictureFolder = "theme" | "ads" | "startup";
@@ -77,13 +81,13 @@ export function readTheme(projectDir: string): ThemeSetup {
   }
   const j = JSON.parse(text) as Partial<ThemeSetup>;
   if (j?.version !== 1) throw new Error("source/theme.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  const colors = cleanColors(j.colors), fonts = cleanFonts(j.fonts);
-  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.mapped === "string" ? { mapped: j.mapped } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...(typeof j.game === "string" ? { game: j.game } : {}) };
+  const colors = cleanColors(j.colors), fonts = cleanFonts(j.fonts), versions = cleanVersions(j.versions), { trying } = j;
+  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), ...(versions.length ? { versions } : {}), ...(trying && typeof trying === "object" && Number.isFinite(Date.parse(trying.at)) ? { trying: { at: trying.at, versions: cleanVersions(trying.versions) } } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.mapped === "string" ? { mapped: j.mapped } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...(typeof j.game === "string" ? { game: j.game } : {}) };
 }
 /** The setup with other settings of the modder's, and all that Apply knows. */
-export function withTheme(setup: ThemeSetup, { backdrop, colors, fonts }: Theme): ThemeSetup {
-  const { colors: _c, fonts: _f, ...rest } = setup;
-  return { ...rest, backdrop, ...(colors && hasColors(colors) ? { colors } : {}), ...(fonts && hasFonts(fonts) ? { fonts } : {}) };
+export function withTheme(setup: ThemeSetup, { backdrop, colors, fonts, versions }: Theme): ThemeSetup {
+  const { colors: _c, fonts: _f, versions: _v, ...rest } = setup;
+  return { ...rest, backdrop, ...(colors && hasColors(colors) ? { colors } : {}), ...(fonts && hasFonts(fonts) ? { fonts } : {}), ...(versions?.length ? { versions } : {}) };
 }
 export const writeTheme = (projectDir: string, setup: ThemeSetup): void => writeJson(themeFile(projectDir), setup);
 
@@ -234,7 +238,7 @@ const mayPaintMap = ({ main, own }: ThemeColors): boolean => MapColors.some((c) 
 export const foreignTheme = (projectDir: string, setup: ThemeSetup): string[] =>
   foreignFiles(
     projectDir,
-    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : []), ...(mayPaintMap(colorsOf(setup)) ? MapFiles.map((m) => m.path) : []), ...fontPaths(setup.fonts ?? {})],
+    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) || setup.trying ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : []), ...(mayPaintMap(colorsOf(setup)) ? MapFiles.map((m) => m.path) : []), ...fontPaths(setup.fonts ?? {})],
     setup.made,
   );
 
@@ -253,6 +257,31 @@ export function paintedList(json: string, colors: ThemeColors): string {
       [v.Red, v.Green, v.Blue] = to;
     }
   }
+  return JSON.stringify(file);
+}
+
+/** Where the themes of Try in Game stand, which only the modder's own build has. */
+const tryFile = (id: string): string => `edge\\theme_try\\${id}.inkstyle`;
+/** The list with one more theme for each version and for the game's own colors, which a script can switch to. */
+export function listWithTries(json: string, versions: readonly ThemeVersion[]): string {
+  const file = JSON.parse(json) as { Data: { RootChunk: { themes?: { $type?: string; styleResource?: { DepotPath?: { $value?: string } }; themeID?: { $value?: string } }[] } } }, { themes } = file.Data.RootChunk, like = themes?.[0];
+  if (!like?.styleResource?.DepotPath || !like.themeID) throw new Error("The game's list of colors has no themes to go by, so Try in Game cannot add any.");
+  for (const id of [GamesOwn, ...versions.map((v) => v.id)]) {
+    const own = structuredClone(like);
+    own.styleResource!.DepotPath!.$value = tryFile(id);
+    own.themeID!.$value = tryTheme(id);
+    themes!.push(own);
+  }
+  return JSON.stringify(file);
+}
+/** One of those themes: every color of the list, and none of its sizes and fonts. `json` is the game's list. */
+export function triedTheme(json: string, colors: ThemeColors): string {
+  const file = JSON.parse(paintedList(json, colors)) as { Data: { RootChunk: { themes?: unknown[]; styles: { properties?: { value?: { $type?: string } }[] }[] } } }, root = file.Data.RootChunk;
+  root.themes = [];
+  root.styles = root.styles.flatMap((s) => {
+    const properties = (s.properties ?? []).filter((p) => p.value?.$type === "HDRColor");
+    return properties.length ? [{ ...s, properties }] : [];
+  });
   return JSON.stringify(file);
 }
 
@@ -282,7 +311,7 @@ function moved(value: Rgb, name: string, city: ReadonlyMap<string, Rgb>): Rgb {
 /** Writes the game's files for the theme. The caller has asked about `foreignTheme` first. */
 export async function applyTheme(t: ThemeTools, projectDir: string, setup: ThemeSetup, build?: string): Promise<ThemeSetup> {
   const colors = colorsOf(setup), painted = keyOf(setup.backdrop), tinted = keyOf(cleanColors(colors).main), made: MadeFile[] = [];
-  let mapped: string | undefined;
+  let mapped: string | undefined, trying: ThemeTrying | undefined;
   // Pictures painted from an older build of the game are painted again.
   if (build && setup.game && setup.game !== build) setup = { ...setup, painted: undefined, tinted: undefined, mapped: undefined };
   /** The pictures of one kind that are still as Apply made them, or none. */
@@ -291,7 +320,7 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
     return own.length >= least && !foreignFiles(projectDir, [], own).length && own.every((m) => fs.existsSync(archiveFile(projectDir, m.path))) ? own : undefined;
   };
   if (setup.backdrop.kind !== "game") made.push(...((setup.painted === painted && whole(Background, MenuPictures.length + 1)) || (await paintBackground(t, projectDir, setup.backdrop))));
-  if (hasColors(colors)) {
+  if (hasColors(colors) || setup.trying) {
     const { json } = await t.bridge.toJson(ColorList);
     if (!json) throw new Error(`REDbridge gave nothing for ${ColorList}.`);
     const game = gameColors((JSON.parse(json) as { Data: { RootChunk: Record<string, unknown> } }).Data.RootChunk), mains = gameMains(game);
@@ -300,7 +329,15 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
         await t.bridge.fromJson(file, { json: text });
         if (!fs.existsSync(file)) throw new Error(`REDbridge wrote nothing at ${at}.`);
       });
-    made.push(await write(ColorList, paintedList(json, colors)));
+    const list = paintedList(json, colors);
+    if (setup.trying) {
+      const versions = setup.versions ?? [], was = setup.trying.versions;
+      made.push(await write(ColorList, listWithTries(list, versions)));
+      for (const v of [{ id: GamesOwn, colors: noColors() }, ...versions]) made.push(await write(tryFile(v.id), triedTheme(json, v.colors)));
+      // A game that runs knows them still, when Apply was for something else.
+      const known = versions.every((v) => was.some((w) => w.id === v.id && sameColors(w.colors, v.colors)));
+      trying = { at: known && versions.length ? setup.trying.at : new Date().toISOString(), versions };
+    } else made.push(await write(ColorList, list));
     if (hasMains(colors)) {
       for (const at of OwnStyles) {
         // A game without one of them has its other screens in the theme's colors all the same.
@@ -323,7 +360,7 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
   }
   if (setup.fonts) made.push(...(await writeFonts(t, projectDir, setup.fonts)));
   removeMade(projectDir, leftOver(setup.made, made));
-  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}), ...(mapped ? { mapped } : {}) }, setup), applied: themeKey(setup), ...(build ? { game: build } : {}) };
+  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}), ...(mapped ? { mapped } : {}), ...(trying ? { trying } : {}) }, setup), applied: themeKey(setup), ...(build ? { game: build } : {}) };
 }
 
 /** Writes the theme's fonts in the place of the game's. A font in the game is the font's own file in a small wrapper. */

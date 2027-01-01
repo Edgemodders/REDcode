@@ -1,7 +1,7 @@
 // What the Theme Editor's tab and its page tell each other. No imports of Node: the page's bundle takes this too.
 import type { AdFile } from "./adTypes";
 import type { Backdrop, BackdropPicture } from "./backdrop";
-import type { GameColor, ThemeColors } from "./themeColors";
+import type { GameColor, ThemeColors, ThemeTrying, ThemeVersion } from "./themeColors";
 import type { FontId, FontPick, ThemeFonts } from "./themeFonts";
 
 /** The game's own list of colors, which nearly all of its interface takes them from. */
@@ -14,7 +14,7 @@ export type FontBytes = FontPick & { bytes: string };
 export type ThemeArt = AdFile & { colors: GameColor[] };
 
 export type ToPage =
-  | { type: "setup"; project: string; backdrop: Backdrop; colors: ThemeColors; fonts: ThemeFonts; applied: boolean; /** The game was updated since Apply. */ updated?: true; made: boolean }
+  | { type: "setup"; project: string; backdrop: Backdrop; colors: ThemeColors; fonts: ThemeFonts; applied: boolean; /** The game was updated since Apply. */ updated?: true; made: boolean; versions: ThemeVersion[]; trying?: ThemeTrying }
   /** The game's colors and screens; no `data` when they could not be read. */
   | { type: "art"; data?: ThemeArt; textures: string[]; fonts: { key: string; url: string }[] }
   /** A picture to take colors from, small, as a PNG in the URL. */
@@ -28,13 +28,19 @@ export type ToPage =
   /** Fonts chosen for one of the game's; for one weight of it, or for all. */
   | { type: "chosenFonts"; id: FontId; style?: string; fonts: FontBytes[] }
   | { type: "chosen"; picture: Pick<BackdropPicture, "file" | "name"> }
+  /** What became of a `show`, in words. */
+  | { type: "shown"; text: string; warn?: true }
   | { type: "none" }
   | { type: "busy"; on: boolean }
   | { type: "error"; text: string };
 
 export type FromPage =
   | { type: "ready" }
-  | { type: "theme"; backdrop: Backdrop; colors: ThemeColors; fonts: ThemeFonts }
+  | { type: "theme"; backdrop: Backdrop; colors: ThemeColors; fonts: ThemeFonts; versions: ThemeVersion[] }
+  /** Puts the versions into the game, or takes them out of the project again. */
+  | { type: "try"; on: boolean }
+  /** Switches the running game to a version, or to the game's own colors. */
+  | { type: "show"; id: string }
   | { type: "colorsFromPicture" }
   | { type: "choosePicture" }
   | { type: "wantPicture"; file: string }

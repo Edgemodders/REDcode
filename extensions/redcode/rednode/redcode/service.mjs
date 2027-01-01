@@ -194,6 +194,10 @@ async function setDisplay(want) {
   return { ...(await readDisplay(vars)), changed };
 }
 
+// When this process started, which is when the game did (unverified for other PCs; it is so on this one): what was put into
+// the game's folder after it needs a restart.
+const startedAt = Date.now() - process.uptime() * 1000;
+
 // A request file answered in an answer file: only a fresh request from a REDcode that still runs, so an
 // old file never acts on a later game.
 function answerRequests(requestName, answerName, handle) {
@@ -264,6 +268,19 @@ export async function place() {
 
 answerRequests('place-request.json', 'place.json', () => place());
 
+// ---- Try in Game of REDcode's Theme Editor (docs/design/theme-editor.md, TH4) ----
+// Lays one of the test's own themes over the game's colors, or takes it off. The game reads its list of themes only when
+// it starts, so the answer says when that was, and REDcode knows whether this game can have the theme.
+
+answerRequests('theme-request.json', 'theme.json', async ({ theme }) => {
+  if (theme !== undefined && !/^EdgeTry_\w{1,20}$/.test(theme)) throw new Error(`${theme} is not a theme of REDcode's.`);
+  const ui = await api.GameInstance.GetUISystem(game.instance);
+  if (!ui) throw new Error('The game has no interface yet. Wait until its main menu shows.');
+  if (theme) await ui.SetGlobalThemeOverride(theme);
+  else await ui.ClearGlobalThemeOverride();
+  return { started: startedAt };
+});
+
 // ---- Open in REDcode, from the game (docs/design/sector-layers.md, L4; docs/design/sector-tools.md) ----
 // openSector writes open-request.json beside project.json. Every REDcode window watches it; the one last
 // focused with a project open takes it first (the others a moment later, in case it does not answer),
@@ -329,9 +346,6 @@ export async function openSector(sector, entry) {
 // The stand-in: the person REDnode's slots are made on (world.speakSetup's default, Angie in her meeting scene),
 // who said and mouthed a made line in the game on 2026-12-13. Lips made on any head play on her (TR1).
 const STAND_IN = 'Character.mq306_angie';
-// When this process started: a setup written after it needs a restart. Unverified: that REDnode's process
-// starts with the game (it does on this PC).
-const startedAt = Date.now() - process.uptime() * 1000;
 const speakSetupFile = path.join(dir, 'speak-setup.json');
 // The two files world.speakSetup puts in the game: the archive with the slots, and the .xl that has the game read their
 // line ids at its start. Without the .xl nobody speaks, and the setup's own note still says it was done (RC61,

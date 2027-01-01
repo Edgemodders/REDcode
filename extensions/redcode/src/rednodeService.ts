@@ -202,6 +202,15 @@ export function requestSpeak(line: SpeakLine, setup = false): Promise<SpeakAnswe
   return askPackage<SpeakAnswer>("speak-request.json", "speak.json", { action: setup ? "setup" : "speak", line }, 60000 + line.seconds * 1000, "The game could not say the line.");
 }
 
+/**
+ * Asks the package in the running game to lay one of the themes in the game's list over its colors, or none (the Theme
+ * Editor's Try in Game, docs/design/theme-editor.md, TH4). Answers when that game was started, in ms. Undefined when nothing
+ * answers in time: the game or REDnode is not running, or the game has a package older than 0.6.0.
+ */
+export async function requestTheme(theme: string | undefined, timeoutMs = 5000): Promise<number | undefined> {
+  return (await askPackage<{ started: number }>("theme-request.json", "theme.json", theme ? { theme } : {}, timeoutMs, "The game refused the theme."))?.started;
+}
+
 /** Writes a request file beside project.json and waits for the package's answer file with the same id. */
 async function askPackage<T>(requestName: string, answerName: string, want: object, timeoutMs: number, refused: string): Promise<T | undefined> {
   const dir = path.dirname(projectStateFile());

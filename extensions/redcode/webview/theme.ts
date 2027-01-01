@@ -3,7 +3,7 @@
 // game. The host (src/themeView.ts) keeps the theme in the project.
 
 import { Backdrops, gameBackdrop, lightness, linesOf, MaxStops, paintBackdrop, type Backdrop, type Pixels, type Rgb } from "../src/backdrop";
-import type { ThemeColors } from "../src/themeColors";
+import { cleanVersions, GamesOwn, type ThemeColors, type ThemeTrying, type ThemeVersion } from "../src/themeColors";
 import type { ThemeFonts } from "../src/themeFonts";
 import type { FromPage, ToPage } from "../src/themeTypes";
 import { button, enterLeaves } from "./bbKit";
@@ -98,6 +98,8 @@ class Page {
     private applied: boolean,
     private made: boolean,
     private updated: boolean,
+    private v: ThemeVersion[],
+    private trying: ThemeTrying | undefined,
   ) {
     const body = el("div", "meshbody themebody"), stage = el("div", "themestage"), screen = el("div", "themescreen");
     screen.append(this.canvas, this.handles);
@@ -105,13 +107,25 @@ class Page {
     this.backdropStage.append(stage, this.note);
     this.backdropLeft.append(el("h2", "", "Menu background"), this.kinds, el("h2", "", "Start from"), this.swatches);
     // Made before the page is shown: its parts ask for the colors only when they are drawn.
-    const now = () => this.c;
+    const now = () => this.c, versions = () => this.v, tried = () => this.trying, busy = () => this.busy;
     this.colors = new ColorsPart(
       {
         art,
         get colors() {
           return now();
         },
+        get versions() {
+          return versions();
+        },
+        get trying() {
+          return tried();
+        },
+        get busy() {
+          return busy();
+        },
+        changeVersions: (make) => this.changeVersions(make),
+        tryInGame: (on) => this.host({ type: "try", on }),
+        show: (id) => this.trying && (id === GamesOwn || this.trying.versions.some((v) => v.id === id)) && this.host({ type: "show", id }),
         backdrop: (before) => this.behind(before),
         fonts: (before) => ownFonts.shown(before ? {} : this.f),
         change: (kind, make, all) => this.changeColors(kind, make, all),
@@ -173,19 +187,25 @@ class Page {
 
   private host(m: FromPage): void {
     // What was dragged a moment ago goes first.
-    if (m.type === "apply" || m.type === "back") this.save(true);
+    if (m.type === "apply" || m.type === "back" || m.type === "try") this.save(true);
     vscode.postMessage(m);
   }
 
-  told(applied: boolean, made: boolean, updated: boolean): void {
+  told(applied: boolean, made: boolean, updated: boolean, trying: ThemeTrying | undefined): void {
+    this.trying = trying;
     this.updated = updated;
     this.applied = applied && !this.waiting;
     this.made = made;
     this.drawBar();
+    this.colors.drawVersions();
   }
   setBusy(on: boolean): void {
     this.busy = on;
     this.drawBar();
+    this.colors.drawVersions();
+  }
+  shown(text: string, warn: boolean): void {
+    this.colors.told(text, warn);
   }
   /** The host sent a picture or the game's own. */
   fresh(): void {
@@ -250,6 +270,14 @@ class Page {
     if (all) this.colors.drawAll();
     else this.colors.drawQuick();
   }
+  /** The versions are no part of what Apply writes for a player. */
+  private changeVersions(make: (v: ThemeVersion[]) => ThemeVersion[]): void {
+    const old = this.kept(), { applied } = this;
+    this.v = cleanVersions(make(this.v));
+    if (this.remember("versions", old)) this.applied = applied;
+    this.drawBar();
+    this.colors.drawVersions();
+  }
   private changeFonts(kind: string, make: (f: ThemeFonts) => ThemeFonts, all = false): void {
     const old = this.kept();
     this.f = make(this.f);
@@ -260,7 +288,7 @@ class Page {
     this.colors.paint();
   }
   private kept(): string {
-    return JSON.stringify([this.b, this.c, this.f]);
+    return JSON.stringify([this.b, this.c, this.f, this.v]);
   }
   /** Puts a change into the one history that the parts share. */
   private remember(kind: string, old: string): boolean {
@@ -281,7 +309,7 @@ class Page {
     clearTimeout(this.waiting);
     const send = () => {
       this.waiting = 0;
-      vscode.postMessage({ type: "theme", backdrop: this.b, colors: this.c, fonts: this.f });
+      vscode.postMessage({ type: "theme", backdrop: this.b, colors: this.c, fonts: this.f, versions: this.v });
     };
     if (now) send();
     else this.waiting = window.setTimeout(send, 200);
@@ -289,13 +317,15 @@ class Page {
   private step(from: string[], to: string[]): void {
     const was = from.pop();
     if (!was) return;
-    const [b, c, f] = JSON.parse(was) as [Backdrop, ThemeColors, ThemeFonts], other = JSON.stringify(b) !== JSON.stringify(this.b) ? "background" : JSON.stringify(f) !== JSON.stringify(this.f) ? "fonts" : "colors";
+    const [b, c, f, v] = JSON.parse(was) as [Backdrop, ThemeColors, ThemeFonts, ThemeVersion[]], other = JSON.stringify(b) !== JSON.stringify(this.b) ? "background" : JSON.stringify(f) !== JSON.stringify(this.f) ? "fonts" : "colors";
+    const onlyVersions = other === "colors" && JSON.stringify(c) === JSON.stringify(this.c);
     to.push(this.kept());
     this.b = b;
     this.c = c;
     this.f = f;
+    this.v = v;
     this.lastKind = "";
-    this.applied = false;
+    if (!onlyVersions) this.applied = false;
     this.save();
     this.drawAll();
     this.wantFiles();
@@ -351,7 +381,7 @@ class Page {
     this.paint();
   }
   private drawBar(): void {
-    this.status.textContent = this.busy ? "Painting" : this.applied ? (this.made ? "In the project" : "The game's own") : this.updated ? "Game updated" : "Not applied yet";
+    this.status.textContent = this.busy ? "Painting" : this.applied ? (this.trying ? "In the project, with the versions" : this.made ? "In the project" : "The game's own") : this.updated ? "Game updated" : "Not applied yet";
     this.status.title = this.updated && !this.applied ? "The game was updated since the last Apply. Apply makes the theme's files again from the new ones" : "";
     this.applyButton.disabled = this.busy || this.applied;
     this.backButton.disabled = this.busy || !this.made;
@@ -610,6 +640,7 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "font") void ownFonts.take(m.file, m.bytes, m.text).then(() => page?.fontCame());
   else if (m.type === "chosenFonts") void Promise.all(m.fonts.map((f) => ownFonts.take(f.file, f.bytes))).then(() => page?.chosenFonts(m));
   else if (m.type === "busy") page?.setBusy(m.on);
+  else if (m.type === "shown") page?.shown(m.text, !!m.warn);
   else if (m.type === "game")
     void pixelsOf(m.url)
       .then((pixels) => {
@@ -627,9 +658,9 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "palette") void pixelsOf(m.url).then((p) => page?.palette(p)).catch(failed(m.name));
   else if (m.type === "art") void art.take(m, (text) => vscode.postMessage({ type: "log", text })).then(() => page?.arrived());
   else if (m.type === "setup") {
-    if (page && shown === m.project) return page.told(m.applied, m.made, !!m.updated);
+    if (page && shown === m.project) return page.told(m.applied, m.made, !!m.updated, m.trying);
     if (shown !== m.project) ownFonts.clear();
-    page = new Page(m.project, m.backdrop, m.colors, m.fonts, m.applied, m.made, !!m.updated);
+    page = new Page(m.project, m.backdrop, m.colors, m.fonts, m.applied, m.made, !!m.updated, m.versions, m.trying);
     shown = m.project;
   }
 });

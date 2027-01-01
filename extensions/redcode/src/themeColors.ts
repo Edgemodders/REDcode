@@ -163,6 +163,31 @@ export function cleanColors(v: unknown): ThemeColors {
   return { main: Object.fromEntries(list(c.main, (k) => Mains.some((m) => m.key === k))), own: Object.fromEntries(list(c.own, (k) => /^\w{1,40}\.\w{1,60}$/.test(k)).slice(0, 300)) };
 }
 
+/** Colors the modder keeps beside the theme's, to go back to and to compare in the running game (TH4). */
+export interface ThemeVersion {
+  id: string;
+  name: string;
+  colors: ThemeColors;
+}
+export const MaxVersions = 8;
+export function cleanVersions(v: unknown): ThemeVersion[] {
+  const out: ThemeVersion[] = [];
+  for (const { id, name, colors } of (Array.isArray(v) ? v : []).filter((x) => x && typeof x === "object") as Partial<ThemeVersion>[])
+    if (typeof id === "string" && /^v\d{1,3}$/.test(id) && !out.some((o) => o.id === id) && out.length < MaxVersions) out.push({ id, name: (typeof name === "string" ? name.trim().slice(0, 40) : "") || `Version ${id.slice(1)}`, colors: cleanColors(colors) });
+  return out;
+}
+export const sameColors = (a: ThemeColors, b: ThemeColors): boolean => JSON.stringify(cleanColors(a)) === JSON.stringify(cleanColors(b));
+
+/** What Apply put into the project for Try in Game: the versions as they were then, each as a theme the game can switch to. */
+export interface ThemeTrying {
+  /** When it was written with these colors. A game started before that does not know them. */
+  at: string;
+  versions: ThemeVersion[];
+}
+/** The theme of the test that is the game's own colors. */
+export const GamesOwn = "game";
+export const tryTheme = (id: string): string => `EdgeTry_${id}`;
+
 // --- ready sets, and one from a picture ---------------------------------------------------------------------------
 
 const hex = (h: string): Rgb => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as Rgb;

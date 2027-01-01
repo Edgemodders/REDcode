@@ -10,10 +10,11 @@ import { pictureFile } from "./inkArt";
 import { standsNow } from "./madeFiles";
 import type { ProjectInfo } from "./project";
 import { installedFonts } from "./installedFonts";
-import { cleanColors } from "./themeColors";
+import { rednodeAppsDir, requestTheme } from "./rednodeService";
+import { cleanColors, cleanVersions, GamesOwn, sameColors, tryTheme } from "./themeColors";
 import { cleanFonts, Families, FontTypes, type FontId } from "./themeFonts";
 import { paintAside } from "./themePaint";
-import { addFont, addPicture, applyTheme, colorsOf, foreignTheme, gamePng, MenuPictures, asPng, picturePng, PictureTypes, readTheme, smallPng, takeOutTheme, themeFile, themeFont, themeKey, withTheme, writeTheme, type ThemeTools } from "./themeProject";
+import { addFont, addPicture, applyTheme, colorsOf, foreignTheme, gamePng, MenuPictures, asPng, picturePng, PictureTypes, readTheme, smallPng, takeOutTheme, themeFile, themeFont, themeKey, withTheme, writeTheme, type ThemeSetup, type ThemeTools } from "./themeProject";
 import { readThemeArt } from "./themeRead";
 import type { FontBytes, FromPage, ToPage } from "./themeTypes";
 
@@ -33,7 +34,11 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
       case "newProject":
         return void vscode.commands.executeCommand("redcode.newProject");
       case "theme":
-        return this.next(async (project) => writeTheme(project.dir, withTheme(readTheme(project.dir), { backdrop: cleanBackdrop(m.backdrop), colors: cleanColors(m.colors), fonts: cleanFonts(m.fonts) })));
+        return this.next(async (project) => writeTheme(project.dir, withTheme(readTheme(project.dir), { backdrop: cleanBackdrop(m.backdrop), colors: cleanColors(m.colors), fonts: cleanFonts(m.fonts), versions: cleanVersions(m.versions) })));
+      case "try":
+        return this.next((project) => (m.on ? this.tryInGame(project) : this.stopTrying(project)));
+      case "show":
+        return void this.switchTo(m.id).catch((e) => this.log(String(e)));
       case "colorsFromPicture":
         return this.next(() => this.palette());
       case "choosePicture":
@@ -45,7 +50,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
       case "wantFont":
         return this.next((project) => this.font(project, m.file));
       case "apply":
-        return this.next((project) => this.apply(project));
+        return this.next(async (project) => void (await this.apply(project)));
       case "back":
         return this.next((project) => this.back(project));
     }
@@ -57,7 +62,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     if (!project) return this.post({ type: "none" });
     try {
       const setup = readTheme(project.dir);
-      this.post({ type: "setup", project: project.name, backdrop: setup.backdrop, colors: colorsOf(setup), fonts: setup.fonts ?? {}, ...standsNow(project.dir, setup.applied ? setup.applied === themeKey(setup) : setup.backdrop.kind === "game" && !setup.colors && !setup.fonts && !setup.made.length, setup, this.build()), made: setup.made.length > 0 });
+      this.post({ type: "setup", project: project.name, backdrop: setup.backdrop, colors: colorsOf(setup), fonts: setup.fonts ?? {}, ...standsNow(project.dir, setup.applied ? setup.applied === themeKey(setup) : setup.backdrop.kind === "game" && !setup.colors && !setup.fonts && !setup.made.length, setup, this.build()), made: setup.made.length > 0, versions: setup.versions ?? [], ...(setup.trying ? { trying: setup.trying } : {}) });
     } catch (e) {
       this.post({ type: "error", text: e instanceof SyntaxError ? `${themeFile(project.dir)} cannot be read: ${e.message}` : e instanceof Error ? e.message : String(e) });
     }
@@ -151,10 +156,12 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     }
   }
 
-  private async apply(project: ProjectInfo): Promise<void> {
-    if (this.busy) return;
-    const setup = readTheme(project.dir), tools = await this.tools();
-    if (!(await this.mayWrite(foreignTheme(project.dir, setup)))) return;
+  /** `trying`: with the versions for Try in Game, or without; else as it was. Says whether it was written. */
+  private async apply(project: ProjectInfo, trying?: boolean): Promise<boolean> {
+    if (this.busy) return false;
+    const { trying: was, ...rest } = readTheme(project.dir), tools = await this.tools();
+    const setup = (trying ?? !!was) ? { ...rest, trying: was ?? { at: new Date(0).toISOString(), versions: [] } } : rest;
+    if (!(await this.mayWrite(foreignTheme(project.dir, setup)))) return false;
     this.busy = true;
     this.post({ type: "busy", on: true });
     try {
@@ -163,10 +170,56 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
       const now = readTheme(project.dir);
       writeTheme(project.dir, withTheme(done, now));
       this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the colors, the fonts and the background are the game's own");
+      return true;
     } finally {
       this.busy = false;
       this.post({ type: "busy", on: false });
       this.send();
+    }
+  }
+
+  // ---- Try in Game (TH4) ----
+
+  private async tryInGame(project: ProjectInfo): Promise<void> {
+    const { versions = [] } = readTheme(project.dir), game = vscode.workspace.getConfiguration("redcode").get<string>("gamePath", "");
+    if (!versions.length || this.busy) return;
+    if (!game || !rednodeAppsDir(game)) return void vscode.window.showWarningMessage("Theme Editor: Try in Game needs REDnode in the game, which switches its colors. Players of your theme do not need it.");
+    const ok = await vscode.window.showInformationMessage(
+      `Put the theme and its ${versions.length === 1 ? "version" : `${versions.length} versions`} into the game?`,
+      { modal: true, detail: "Apply writes them into the project, and the project is packed and installed. After the game's next start, a click on a version here changes the game's colors at once.\n\nStop Trying takes the versions out again. Do that before you share the mod." },
+      "Try in Game",
+    );
+    if (ok !== "Try in Game" || !(await this.apply(project, true))) return;
+    if (!(await vscode.commands.executeCommand<boolean | undefined>("redcode.packAndInstall"))) return this.tell("The versions are in the project, but not in the game. Pack and Install puts them there.", true);
+    this.tell("In the game after its next start. Then click a version.");
+    void vscode.window.showInformationMessage("Theme Editor: the versions are in the game after its next start.", "Run Game").then((pick) => pick && vscode.commands.executeCommand("redcode.runGame"));
+  }
+
+  private async stopTrying(project: ProjectInfo): Promise<void> {
+    if (!readTheme(project.dir).trying || !(await this.apply(project, false))) return;
+    void requestTheme(undefined).catch((e) => this.log(`the game keeps the version it shows: ${String(e)}`));
+    this.tell("");
+    void vscode.window.showInformationMessage("Theme Editor: the versions are out of the project. The game has them until you pack and install again.", "Pack and Install").then((pick) => pick && vscode.commands.executeCommand("redcode.packAndInstall"));
+  }
+
+  private tell(text: string, warn = false): void {
+    this.post({ type: "shown", text, ...(warn ? { warn: true } : {}) });
+  }
+  /** Of several clicks only the last one is told about. */
+  private asked = 0;
+  private async switchTo(id: string): Promise<void> {
+    const project = this.host.project(), { trying, versions = [] } = project ? readTheme(project.dir) : ({} as Partial<ThemeSetup>), version = trying?.versions.find((v) => v.id === id);
+    // One that was kept after the try: its row says that it needs another.
+    if (!trying || (id !== GamesOwn && !version)) return;
+    const mine = ++this.asked, now = versions.find((v) => v.id === id), older = version && now && !sameColors(version.colors, now.colors), name = version ? `${now?.name ?? version.name}${older ? " as it was when you put it there" : ""}` : "its own colors";
+    try {
+      const started = await requestTheme(tryTheme(id));
+      if (mine !== this.asked) return;
+      if (started === undefined) this.tell("The game does not answer. It must be running, with REDnode.", true);
+      else if (started < Date.parse(trying.at)) this.tell("The game was started before the versions were put in. Start it again.", true);
+      else this.tell(`The game shows ${name}.`);
+    } catch (e) {
+      if (mine === this.asked) this.tell(e instanceof Error ? e.message : String(e), true);
     }
   }
 
@@ -176,6 +229,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     const changed = foreignTheme(project.dir, withTheme(setup, { backdrop: { ...setup.backdrop, kind: "game" } }));
     if (!(await this.mayTakeOut(setup.made, changed))) return;
     writeTheme(project.dir, takeOutTheme(project.dir, setup));
+    if (setup.trying) void requestTheme(undefined).catch((e) => this.log(`the game keeps the version it shows: ${String(e)}`));
     this.toldStaying(changed);
     this.send();
   }
