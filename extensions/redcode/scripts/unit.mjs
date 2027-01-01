@@ -4051,6 +4051,13 @@ await check("EDGEkit's side bar header: its proposed menu is put in when packagi
   assert.match(flow, /ovsx publish "\$\{OPENVSX:-\$\{VSIX\}\}"/, "Open VSX gets EDGEkit's");
 });
 
+await check("each editor opened by a command has a manual of its own on the wiki: its book does not open REDcode's front page", () => {
+  const src = (f) => fs.readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"), pages = src("wikiPages.ts");
+  const tabs = fs.readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith(".ts")).flatMap((f) => [...src(f).matchAll(/super\(host, \{ viewType: "(redcode\.\w+)"/g)].map((m) => m[1]));
+  assert.ok(tabs.length >= 4);
+  for (const t of tabs) assert.match(pages, new RegExp(`"${t.replace(".", "\\.")}": "[\\w-]+/index\\.html"`), `${t}: give it a page in ByViewType`);
+});
+
 await check("a click goes through a part that draws nothing at that spot, by the picture's own alpha test (#65)", () => {
   const THREE = require("three");
   const { drawnAt } = require("../dist/drawnAt.js");

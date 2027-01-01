@@ -46,6 +46,10 @@ const ByViewType: Record<string, string> = {
   "redcode.lipsync": "redcode/lipsync.html",
   "redcode.tweakRecord": "redcode/tweakdb.html#the-record-page",
   "redcode.cr2wTree": "redcode/editing.html#reading-the-tree",
+  "redcode.perkTrees": "perk-trees/index.html",
+  "redcode.ads": "ad-editor/index.html",
+  "redcode.startup": "startup-editor/index.html",
+  "redcode.theme": "theme-editor/index.html",
 };
 
 /**
