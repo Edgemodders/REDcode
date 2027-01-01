@@ -46,6 +46,8 @@ export interface BridgeEvents {
   exit: [code: number | null, signal: NodeJS.Signals | null, lastWords?: string];
   /** The process could not be started, for example because the path is wrong. */
   error: [error: Error];
+  /** A call started the process again, or for the first time after startWhenNeeded(). */
+  woken: [];
 }
 
 /**
@@ -84,6 +86,11 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
     this.documentsOpen.clear();
     this.spawnBridge();
     this.rest();
+  }
+
+  /** Starts nothing yet: the first call does, as after the idle time. */
+  startWhenNeeded(): void {
+    if (!this.running) this.asleep = true;
   }
 
   private spawnBridge(): void {
@@ -196,8 +203,9 @@ export class BridgeClient extends EventEmitter<BridgeEvents> {
 
   private async call<T>(method: string, params?: Record<string, unknown>): Promise<T> {
     if (this.asleep) {
-      this.emit("log", "Starting REDbridge again.");
+      this.emit("log", "Starting REDbridge: something needs it.");
       this.start();
+      this.emit("woken");
       if (this.loaded && method !== "archive.load") void this.connection?.sendRequest("archive.load", { gameDir: this.loaded }).catch(() => undefined);
     }
     const connection = this.connection;

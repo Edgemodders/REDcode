@@ -129,7 +129,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
-| [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 passed by EDGEweb's run; PG-1 to PG-9 not run |
+| [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-8 passed by EDGEweb's runs (2027-01-01); PG-9 to do |
 | [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 passed by EDGEweb's run, but for three circuits in PS-6, fixed since |
 | [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 and PO-1 to PO-14 not run |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -5051,6 +5051,7 @@ After: take EDGE Perk Edit Test out of EDGEdeck and deploy. Go on from a save ma
 | Run | Result |
 |---|---|
 | 2026-12-31, built, by script | The mod's script compiles with the installed game's own compiler. Nothing has run in the game |
+| 2027-01-01, EDGEweb's run (game 2.51, REDnode 0.107.5) | **PG-1 to PG-8 passed**, with new saves only. PG-1 without the mod: both gold, 6 points and a Relic point left, health 447.9. PG-2: the bottom row as written. PG-3: 7 points. PG-4: Dorph-head red with a lock and no **Acquire**. PG-5: the three texts as written, health 482.9, 582.9, 641.19. PG-6: open at 3 of 3, and bought. PG-7: bought, at Body 6. PG-8: after the load everything bought is still gold, 2 points, health 641.19. PG-9 waits for the next start, with the mod off |
 
 ## A perk screen of one's own (PT3)
 
@@ -5270,6 +5271,7 @@ After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, a
 | 2026-12-31, EDGEweb's run, fourth start (20:38) | **AD-5 passes, now whole:** both sides of the street stand show `EDGE AD TEST`, with its own 12 second round and nothing else flickering, and again after V went 104 m away and back (by teleport). **SU-13 as expected by numbers:** a round starts each 10.0 s and the meter never falls under 0.23 (about 0.3 on the whole), so there is no gap. Where two rounds meet it is about 25% higher for a second or two: our even test tone falls in step with itself there, which music does not. Whether a click or a bump is heard is left for the owner |
 | 2026-12-31, EDGEweb's run (game 2.51, REDnode 0.107.4) | **SU-14 passes:** our panel, our logo and the trailer in the main menu, also after **Settings**, and the Escape menu with the game's own red band and logo |
 | 2027-01-01, EDGEweb's run (game 2.51, AutoSave-13, Kabuki at night) | **AD-3 answered.** A billboard about 14.7 m wide (node `0xa5a9f3267374a9e2:606`, at -1113.8, 2084.3, 22.3) shows our ad up to 126.2 m and the game's still picture from 127.8 m. Walking back it changes within a metre of 127 m, blending over a few frames, and runs on at the same moment as the screens beside it. No flicker, and none stayed wrong. A neighbour about 12.9 m wide (603) was still ours at 109 m, the farthest anyone stood from it, so its own distance is not known |
+| 2027-01-01, EDGEweb's run (game 2.51, REDnode 0.107.5) | **SU-15, the main menu, passes:** right after the start, after 40 seconds and after **Settings** only the menu's lines stand over the picture, with a soft shadow; no red, no small signs, no logo. The PHANTOM LIBERTY plate (top right) and the CD PROJEKT RED account plate (bottom right) stay, as they should: they are not part of the panel. The Escape menu with this mod is still to look at |
 
 ## Ad Editor: the game's ads (AD1)
 
@@ -5525,6 +5527,7 @@ Since TH2 the editor opens on **Colors**: click **Background** at the top left b
 | 2026-12-31, by EDGEweb's run | A test EDGEkit on 66f9631 and 64d4c1a, a scratch project: **TE-33 to TE-46 passed**. The first Apply of the fonts took 33 s, the next 1.0 s; in TE-45 a map color and its Reset took 0.6 s, a new **Good** 25.8 s, with the map's eight files untouched. Seen with it: one drag of **Size** did not take (not found why), and **Before** stayed pressed once. The second is mended the same day: **Before** ends wherever the button is let go, and when the window is left (checked on the page in Chrome) |
 | 2026-12-31, EDGEweb's run (23:23 to 23:27, REDnode 0.107.4, REDswap 1.1.3) | **TH-9, first run, answered: no.** The mod had no list of its own before the start, and three lists with other reds and two themes of ours were swapped in, one after the other. The game's own reds at every letter, also after closing and opening the inventory, and setting a theme changed nothing; no crash. REDswap's log: nothing was loaded again. So the game reads its list of colors once, when it starts. That does not say whether a theme the list has from the start can be read again: the second run asks that |
 | 2027-01-01, EDGEweb's run (11:10 to 11:16, game 2.51, REDnode 0.107.4, AutoSave-15) | **TH-9, second run, answered: no.** With the inventory open, each call changed the screen in the same frame or the next. (f) Lime, blue, then the game's own reds, as expected. (g) With `1` swapped in: lime at all four looks, never white. (h) **EdgeTryC**, never on before: violet, so it was read at the start too. (i) With `2` swapped in and the save loaded again: still lime, then the reds. No crash, no hang. So the game reads every theme of the list once, when it starts. A script can switch between those at once, and a color changed since then needs a restart |
+| 2027-01-01, EDGEweb's run (game 2.51, REDnode 0.107.5) | **TH-7 passes:** Russian, then Polish (Settings, the Graphics page too), then English again. Every letter is there, all in Comic Sans |
 
 ## Startup Editor (SU1)
 
@@ -5675,3 +5678,18 @@ Before: a REDcode built from main in two VS Code windows, each with a REDcode pr
 | 2026-12-31, by EDGEweb's run | **SB-1 to SB-3 passed** in EDGEkit with REDbridge 0.25.0 (2abdfe4): "2 REDbridges stopped, 2.6 GB freed", awake again in 5.2 to 5.4 s, kept while a mesh was open and freed once its tab was closed. Seen once: a window that started with a `.streamingsector` tab from last time still said "game files open" after every tab was closed. The file could be opened twice at the start, or open after its tab had gone; fixed the same day, covered by a unit check, not run in an editor |
 | 2026-12-31, by EDGEweb's run on b8862c9 | SB-3 with a sector tab from last time: **failed when the tab is closed within about 4 s of the start** (4 of 4 stay "game files open"), freed when closed after 14 s (2 of 2). VS Code never lets go of a document whose tab closes while it opens. Fixed the same day: REDcode closes such a file itself 5 seconds after its tab is gone |
 | 2026-12-31, by EDGEweb's run on 88f1c33 | **SB-3 with a sector tab from last time passed**, its tab closed at once (freed 3 of 3, 1.4 GB). A project's mesh with Properties beside it still stands after 15 s and is named as in use |
+
+**Only the window in front starts one (WB-1 to WB-4).** On 2027-01-01 an update to REDbridge 0.26.0 in one window of 0.10.20 started it in all 22 in the same second, about 11 GB, while the game was loading.
+
+Before: a REDcode built from main in two windows of a test profile, each with a scratch project open, both with another view than REDcode's in the side bar, and a second folder with REDbridge in it (a copy of the whole folder of the one in use, such as `C:\EdgeTest\REDbridge-copy`). Look at which REDbridge runs with `Get-CimInstance Win32_Process -Filter "Name='REDbridge.exe'"`, by parent process.
+
+| Step | Do | Should see |
+|---|---|---|
+| WB-1 | Close the test editor with both windows open and start it again, so that both come back. Click nothing for 20 seconds | One REDbridge at the most, in the window in front. The other window's status line says **REDcode** or its project's name, and points to "REDbridge starts when this window is used." |
+| WB-2 | Click into the second window and wait 10 seconds | Its REDbridge runs, and the status line shows the number of files |
+| WB-3 | In the first window, open Settings (Ctrl+,), find `redcode.bridgePath` and put the copy's `REDbridge.exe` there. Wait 10 seconds | The first window runs the copy. The second runs none now, and its status line is as before |
+| WB-4 | Click into the second window, and open the **Game Assets** view and a folder in it | It opens after about 5 to 7 seconds, and the copy runs in this window too |
+
+| Run | Result |
+|---|---|
+| 2027-01-01, by script | Unit check: nothing runs until a call, the window greets it before that call, one that runs is left alone (286 pass). WB-1 to WB-4 in an editor not run |

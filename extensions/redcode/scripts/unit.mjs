@@ -1776,6 +1776,19 @@ await check("REDbridge client: an idle process is ended and the next call starts
   assert.equal(kept.starts, 2, "the next call starts it again");
   d.stop();
   assert.equal(d.free(), "off");
+  // A window that only took a new REDbridge's path: nothing runs until a call, which says so once and asks after.
+  d.startWhenNeeded();
+  assert.deepEqual([kept.starts, d.running, d.free()], [2, true, "off"]);
+  const order = [];
+  d.once("woken", () => { order.push("woken"); void d.info(); });
+  await d.request("tree");
+  assert.deepEqual([kept.starts, order, kept.asked.slice(-2)], [3, ["woken"], ["3 bridge.info", "3 tree"]], "the window greets it before the call that woke it");
+  d.startWhenNeeded();
+  await d.request("tree");
+  assert.equal(kept.starts, 3, "one that runs is left alone");
+  d.startWhenNeeded();
+  d.stop();
+  assert.equal(d.running, false);
 });
 
 // ---- Animations A3: synced sets (docs/design/animation.md) ----

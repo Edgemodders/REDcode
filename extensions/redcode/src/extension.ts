@@ -386,6 +386,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     // With several windows, REDnode packages see the project of the one last focused (REDcode issue #18).
     vscode.window.onDidChangeWindowState((w) => {
       if (w.focused && project) shareProject();
+      if (w.focused) wakeWaiting?.();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("redcode.gamePath")) {
@@ -393,8 +394,10 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
       }
       // Settings often change one after another; restart once they settle.
       if (["redcode.gamePath", "redcode.bridgePath", "redcode.dotnetRoot"].some((s) => e.affectsConfiguration(s)) && !updating) {
+        const game = e.affectsConfiguration("redcode.gamePath");
+        settingsGame ||= game;
         clearTimeout(restartTimer);
-        restartTimer = setTimeout(() => restartBridge(context), 800);
+        restartTimer = setTimeout(() => settingsChanged(context), 800);
       }
     }),
   );
@@ -438,7 +441,9 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   syncRednodeService();
   void offerGameFolder();
   void resolveBlender().catch(() => undefined);
-  startBridge(context);
+  // VS Code opens all of yesterday's windows at once: only the one in front starts its REDbridge now.
+  if (vscode.window.state.focused) startBridge(context);
+  else startBridge(context, undefined, true);
 
   keys = registerKeys(context, () => bridge, log);
   registerWiki(context);
@@ -2112,8 +2117,45 @@ function packTerminal(): vscode.Pseudoterminal {
 
 // ---- bridge lifecycle ---------------------------------------------------------------------
 
-/** Starts the bridge from the settings. onReady runs once bridge.info has answered and the version is acceptable. */
-function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeInfo) => void): void {
+/** Starts the REDbridge that waits for this window to come to the front; set while one waits and the game is not known yet. */
+let wakeWaiting: (() => void) | undefined;
+/** The game folder is among the settings that changed since the last restart. */
+let settingsGame = false;
+
+/**
+ * The settings name another REDbridge, .NET or game. The window in front starts again at once. The others only take
+ * the new setting, or an update in one window starts a REDbridge of about 1 GB in every one of them in the same second
+ * (22 at once, EDGEweb, 2027-01-01). One in the middle of something finishes it first.
+ */
+function settingsChanged(context: vscode.ExtensionContext): void {
+  if (updating) return;
+  if (!vscode.window.state.focused && bridge?.free(5000) === "busy") {
+    restartTimer = setTimeout(() => settingsChanged(context), 5000);
+    return;
+  }
+  const game = settingsGame;
+  settingsGame = false;
+  if (vscode.window.state.focused) restartBridge(context);
+  else restartLater(context, game);
+}
+
+/** Ends this window's REDbridge; the next thing that needs it starts one from the settings. */
+function restartLater(context: vscode.ExtensionContext, game: boolean): void {
+  bridge?.stop();
+  bridge = undefined;
+  if (game) {
+    lastInfo = undefined;
+    setGameLoaded(false);
+  }
+  startBridge(context, undefined, true);
+}
+
+/**
+ * Starts the bridge from the settings. onReady runs once bridge.info has answered and the version is acceptable. With
+ * `later` the process starts at the first call, or when the window comes to the front if it does not know its game yet.
+ */
+function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeInfo) => void, later = false): void {
+  wakeWaiting = undefined;
   const config = vscode.workspace.getConfiguration("redcode");
   const configured = config.get<string>("bridgePath", "");
   const exe = resolveBridgeExe(context, configured);
@@ -2168,6 +2210,10 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
           updateStatus("$(debug-disconnect) REDcode: bridge stopped", 'The update in another window did not finish. Run "REDcode: Restart REDbridge".');
           return;
         }
+        if (!vscode.window.state.focused) {
+          restartLater(context, false);
+          return;
+        }
         restartBridge(context, (info) => {
           const text = `REDcode: REDbridge restarted after the update in another window, now ${info.version}.`;
           log.appendLine(text);
@@ -2200,12 +2246,7 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
     });
     if (code !== 0) void explainStartFailure(dotnetRoot, code);
   });
-  setGameLoaded(false);
-  updateStatus("$(sync~spin) REDcode: starting bridge", exe);
-  log.appendLine(`Starting ${exe}`);
-  client.start();
-
-  client
+  const hello = () => client
     .info()
     .then((info) => {
       answered = true;
@@ -2246,6 +2287,33 @@ function startBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeIn
       if (exited) return;
       updateStatus("$(error) REDcode: bridge error", String(e));
     });
+  const starting = () => {
+    wakeWaiting = undefined;
+    setGameLoaded(false);
+    updateStatus("$(sync~spin) REDcode: starting bridge", exe);
+    log.appendLine(`Starting ${exe}`);
+  };
+  if (later) {
+    log.appendLine(`${exe} starts when something needs it.`);
+    client.startWhenNeeded();
+    client.once("woken", () => {
+      if (client !== bridge) return;
+      if (gameLoaded) log.appendLine(`Starting ${exe}`);
+      else starting();
+      void hello();
+    });
+    if (gameLoaded) return; // what the window shows still holds, and the status line with it
+    updateStatus("$(circuit-board) REDcode", "REDbridge starts when this window is used.");
+    wakeWaiting = () => {
+      if (client === bridge) void client.info().catch(() => undefined);
+    };
+    if (vscode.window.state.focused) wakeWaiting(); // it came to the front meanwhile
+    else assets.reload(); // Game Assets in sight asks for its folders, which starts it
+    return;
+  }
+  starting();
+  client.start();
+  void hello();
 }
 
 function restartBridge(context: vscode.ExtensionContext, onReady?: (info: BridgeInfo) => void): void {
