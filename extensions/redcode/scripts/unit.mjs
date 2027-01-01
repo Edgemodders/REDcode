@@ -4618,6 +4618,67 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     fs.writeFileSync(pp.perksFile(dir), '{"version":2}');
     assert.throws(() => pp.readPerks(dir), /another version/);
   });
+  // A screen of the game with two small places, and the same as the Relic's.
+  const cellOf = (size, more = []) => [{ kind: "image", m: [1, 0, 0, 1, 0, 0], w: size, h: size, atlas: "base\\g\\perks.inkatlas", part: "frame", tint: [1, 1, 1, 1], opacity: 1, around: 1, bind: { tintColor: "PerkCell.fill" } }, ...more];
+  const gameWire = { id: "w1", name: "", kind: "image", m: [1, 0, 0, 1, 600, 480], w: 200, h: 40, atlas: "a", part: "wire_bar", tint: [1, 1, 1, 1], opacity: 1, around: 1 };
+  const gamePlaces = [["M", 480, 433, 133, 142, 0], ["A", 833, 433, 133, 142, 0]].map(([slot, x, y, w, h, cell]) => ({ slot, m: [1, 0, 0, 1, x, y], w, h, cell }));
+  const gameScreen = { w: 3840, h: 2160, pieces: [{ piece: gameWire }, { piece: { ...gameWire, id: "w2", m: [1, 0, 0, 1, 604, 470] } }], places: gamePlaces, cells: [cellOf(133)], links: { M: [{ target: "A", wires: ["w2"], asks: ["N"], together: true }, { target: "A", wires: ["w1"], asks: [], together: true }] }, marks: [] };
+  const screenGame = { ...perkGame, art: { attribute: gameScreen, relic: gameScreen, style: { "PerkWire.wireColor": { Default: [0.3, 0.1, 0.1, 1], Bought: [0.7, 0.5, 0.15, 1] }, "PerkCell.fill": { Bought: [0.5, 0.4, 0.1, 1] } }, circuits: [bar, bend], parts: {}, textures: [], fonts: [] } };
+  const wiresOf = (d) => new ps.Wiring([bar, bend]).all(d);
+  await check("perk screens: a tree copied from the game keeps the game's own circuits while the two perks stand as they did", () => {
+    const d = ps.screenFrom(screenGame, { ...gameTree, perks: gameTree.perks.slice(0, 2) }, "My Body"), [w] = wiresOf(d);
+    assert.deepEqual([w.laid.x, w.laid.y, w.laid.w, w.laid.grid, w.picked], [700, 500, 200, undefined, false], "where the game has it, and the one it shows here, of two");
+    assert.ok(w.laid.path[0][0] < w.laid.path.at(-1)[0], "from the first to the second");
+    assert.deepEqual(ps.cleanScreen(d), d);
+    const away = ps.withPerk(d, "Side", { x: 1000 });
+    assert.ok(wiresOf(away)[0].laid.grid, "moved: the editor's own, longer");
+    assert.ok(wiresOf(ps.withPerk(d, "Side", { cell: "medium" }))[0].laid.grid, "another frame: no longer the game's");
+    assert.deepEqual(wiresOf(ps.moveBy(away, new Set(["Side"]), -100, 0))[0].laid, w.laid, "and back");
+    // Another one picked, and given back to the editor.
+    const down = ps.withPerk(d, "Side", { y: 900 }), other = ps.setWire(down, "Root", "Side", ps.nextCircuit(wiresOf(down)[0], 1));
+    assert.ok(wiresOf(other)[0].picked && ps.cleanScreen(other).perks[1].needs[0].as);
+    assert.equal(JSON.stringify(ps.setWire(other, "Root", "Side", undefined)), JSON.stringify(down));
+  });
+  const psg = require("../dist/perkScreenScript.js");
+  await check("perk screens: the script for the game has every perk, link, circuit and text, and no text can break out of it", () => {
+    const design = ps.cleanScreen({
+      title: 'Net "9"\n\\', colors: { bought: "#00ff00" }, points: { from: "own", start: 3, each: 2 },
+      perks: [{ id: "a", x: 500, y: 500, name: "One", icon: "UIIcon.X", levels: [{ of: P("Root_L0") }, {}] }, { id: "b", x: 1100, y: 500, name: "Two", levels: [{ stats: [{ stat: "BaseStats.Health", kind: "Additive", value: 5 }] }], needs: [{ id: "a" }] }],
+      loose: [{ id: "c", x: 2000, y: 900, part: "a|wire_bend", turn: 1, flip: true, lit: "Bought" }], texts: [{ id: "t", x: 900, y: 200, text: "LocKey#5", size: 40 }],
+    });
+    const { script, tweak } = psg.screenFiles(screenGame, [{ id: "net", design }], "my_mod");
+    for (const line of [
+      "module EdgePerkScreens.my_mod\n", 's.title = "Net \\"9\\"\\n\\\\";', "s.start = 3;", 's.Paint(n"PerkWire.wireColor", n"Bought", HDRColor(', 's.Perk(n"a", n"net.a", n"my_mod_net_a", 0, 500.0, 500.0, 1, "One")', '.Icon(r"a", n"x")',
+      '.Level("Root 1", t"my_mod.net_a_Level1_Effect", "LocKey#0", t"")', '.Level("", t"")', '.Level("Health +5", t"my_mod.net_b_Level1_Effect")', '.Needs(n"a");', 's.Wire(n"a", n"b", false, r"a", n"wire_bar", ', ".Longer(", 's.Decor(n"Bought", r"a", n"wire_bend", ', ".Turned(1, true)", 's.Text("LocKey#5", 900.0, 200.0, 40, ',
+      "protected cb func OnEdgePerks_my_mod_net(", "@wrapMethod(NewPerksCategoriesGameController)",
+    ]) assert.ok(script.includes(line), `${line}\n---\n${script.slice(0, 6000)}`);
+    assert.ok(!/\/\/[A-Z]+\/\/|undefined|NaN/.test(script), "nothing left to fill in");
+    assert.ok(tweak.includes("my_mod.net_a_Level1_Effect:\n  $base: NewPerks.Root_L0_E\n") && !tweak.includes("net_a_Level2"), tweak);
+    // No button, and nothing a perk does by itself: neither stands in the files.
+    const bare = psg.screenFiles(screenGame, [{ id: "net", design: ps.cleanScreen({ button: false, perks: [{ id: "a", levels: [{}] }] }) }], "9lives");
+    assert.ok(bare.tweak === undefined && !bare.script.includes("NewPerksCategoriesGameController") && bare.script.includes("module EdgePerkScreens.m_9lives\n") && !bare.script.includes("TweakXL"));
+    assert.equal(psg.screenFiles(screenGame, [], "my_mod"), undefined);
+  });
+  await check("perk screens: Apply writes them beside the trees, Back takes them out, and a broken one stops it", async () => {
+    const dir = fs.mkdtempSync(path.join(tmp, "perkgame-")), here = (m) => fs.existsSync(path.join(dir, "source", "resources", ...m.path.split("\\")));
+    const d = ps.cleanScreen({ title: "Net", perks: [{ id: "a", levels: [{}] }] }), id = pp.addScreen(dir, "Net", d), apply = (setup) => pp.applyPerks(screenGame, dir, "My Mod", setup, pp.screensToMake(dir));
+    const one = await apply(pp.readPerks(dir));
+    assert.deepEqual(one.made.map((m) => m.path), ["r6\\scripts\\my_mod\\perk_screens.reds"]);
+    const key = pp.changesKey({}, pp.screensToMake(dir));
+    assert.equal(one.applied, key);
+    pp.keepScreen(dir, id, { ...d, title: "Other" });
+    assert.notEqual(pp.changesKey({}, pp.screensToMake(dir)), key, "a changed screen is not applied yet");
+    const both = await apply({ ...one, changes: { [P("Side")]: { name: "x" } } });
+    assert.deepEqual(both.made.map((m) => path.basename(m.path)), ["perk_trees.yaml", "perk_screens.reds"]);
+    fs.writeFileSync(pp.screenFile(dir, "broken"), "{");
+    assert.throws(() => pp.screensToMake(dir), /broken.*cannot be read/);
+    fs.rmSync(pp.screenFile(dir, "broken"));
+    fs.rmSync(pp.screenFile(dir, id));
+    const less = await apply(both);
+    assert.deepEqual([less.made.length, here(both.made[1]), here(both.made[0])], [1, false, true], "a deleted screen leaves the game's files too");
+    pp.takeOutPerks(dir, less);
+    assert.ok(!here(both.made[0]));
+  });
 
   const { inkDrawables, canvasBox, slotBox, InkHandles } = require("../dist/inkLayout.js");
   const none = { left: 0, top: 0, right: 0, bottom: 0 };

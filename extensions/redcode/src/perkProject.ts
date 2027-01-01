@@ -1,11 +1,12 @@
-// The perk trees' changes in a project (docs/design/perk-trees.md, PT2): the modder's own list in source/perks, and Apply,
-// which writes a TweakXL file and, when a save has to be put right, a script. No VS Code imports.
+// The perk trees' changes and the modder's own perk screens in a project (docs/design/perk-trees.md, PT2 to PT4): the files
+// in source/perks, and Apply, which writes a script and a TweakXL file for each of the two. No VS Code imports.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { cleanChanges, perkScript, perkTweak, tidyChanges, type PerkChanges } from "./perkEdit";
 import { cleanScreen, type PerkScreenDesign } from "./perkScreens";
+import { screenFiles, type NamedScreen } from "./perkScreenScript";
 import type { PerkData, ScreenFile } from "./perkTypes";
 import { ownFolder } from "./startupProject";
 
@@ -13,12 +14,12 @@ export interface PerkSetup {
   version: 1;
   changes: PerkChanges;
   made: MadeFile[];
-  /** The changes Apply wrote last, as `changesKey` has them. */
+  /** What Apply wrote last, as `changesKey` has it. */
   applied?: string;
 }
 
 export const perksFile = (projectDir: string): string => path.join(projectDir, "source", "perks", "game.redcode-perks.json");
-export const changesKey = (changes: PerkChanges): string => hashOf(Buffer.from(JSON.stringify(Object.entries(changes).sort(([a], [b]) => (a < b ? -1 : 1)))));
+export const changesKey = (changes: PerkChanges, screens: readonly NamedScreen[] = []): string => hashOf(Buffer.from(JSON.stringify([Object.entries(changes).sort(([a], [b]) => (a < b ? -1 : 1)), screens.map(({ id, design }) => [id, design])])));
 
 export function readPerks(projectDir: string): PerkSetup {
   let j: Partial<PerkSetup>;
@@ -69,6 +70,13 @@ export function listScreens(projectDir: string): ScreenFile[] {
       }
     });
 }
+/** Every screen, for the game: one that cannot be read stops it, as it would be missing there. */
+export function screensToMake(projectDir: string): NamedScreen[] {
+  return listScreens(projectDir).map(({ id, design, error }) => {
+    if (!design) throw new Error(error);
+    return { id, design };
+  });
+}
 /** Keeps a screen that is there; one deleted in the meantime stays deleted. */
 export function keepScreen(projectDir: string, id: string, design: PerkScreenDesign): boolean {
   if (!isScreenId(id) || !fs.existsSync(screenFile(projectDir, id))) return false;
@@ -86,26 +94,29 @@ export function addScreen(projectDir: string, name: string, design: PerkScreenDe
   return id;
 }
 
-const files = (modName: string): { tweak: MadePlace; script: MadePlace } => ({
-  tweak: { path: `r6\\tweaks\\${ownFolder(modName)}\\perk_trees.yaml`, in: "resources" },
-  script: { path: `r6\\scripts\\${ownFolder(modName)}\\perk_trees.reds`, in: "resources" },
+const files = (modName: string, of: "perk_trees" | "perk_screens"): { tweak: MadePlace; script: MadePlace } => ({
+  tweak: { path: `r6\\tweaks\\${ownFolder(modName)}\\${of}.yaml`, in: "resources" },
+  script: { path: `r6\\scripts\\${ownFolder(modName)}\\${of}.reds`, in: "resources" },
 });
 
-export function foreignPerks(projectDir: string, modName: string, setup: PerkSetup): string[] {
-  const f = files(modName);
-  return foreignFiles(projectDir, Object.keys(setup.changes).length ? [f.tweak, f.script] : [], setup.made);
+export function foreignPerks(projectDir: string, modName: string, setup: PerkSetup, screens: readonly NamedScreen[] = []): string[] {
+  const all = [...(Object.keys(setup.changes).length ? [files(modName, "perk_trees")] : []), ...(screens.length ? [files(modName, "perk_screens")] : [])];
+  return foreignFiles(projectDir, all.flatMap((f) => [f.tweak, f.script]), setup.made);
 }
 
-/** Writes what makes the game so. The caller has asked about `foreignPerks` first. With no changes left, its files go. */
-export async function applyPerks(data: PerkData, projectDir: string, modName: string, setup: PerkSetup): Promise<PerkSetup> {
-  const changes = tidyChanges(data, setup.changes), f = files(modName), own = ownFolder(modName), made: MadeFile[] = [];
-  if (Object.keys(changes).length) {
-    const tweak = `# Made by REDcode's Perk Trees. Apply writes it again.\n\n${perkTweak(data, changes, own)}`, script = perkScript(data, changes, own);
-    made.push(await makeFile(projectDir, f.tweak, (file) => fs.promises.writeFile(file, tweak)));
-    if (script) made.push(await makeFile(projectDir, f.script, (file) => fs.promises.writeFile(file, script)));
-  }
+/** Writes what makes the game so. The caller has asked about `foreignPerks` first. With nothing left to write, its files go. */
+export async function applyPerks(data: PerkData, projectDir: string, modName: string, setup: PerkSetup, screens: readonly NamedScreen[] = []): Promise<PerkSetup> {
+  const changes = tidyChanges(data, setup.changes), own = ownFolder(modName), made: MadeFile[] = [];
+  const write = async (of: Parameters<typeof files>[1], tweak: string | undefined, script: string | undefined) => {
+    const f = files(modName, of), put = async (at: MadePlace, text: string) => void made.push(await makeFile(projectDir, at, (file) => fs.promises.writeFile(file, text)));
+    if (tweak) await put(f.tweak, `# Made by REDcode's Perk Trees. Apply writes it again.\n\n${tweak}`);
+    if (script) await put(f.script, script);
+  };
+  const game = screenFiles(data, screens, own);
+  if (Object.keys(changes).length) await write("perk_trees", perkTweak(data, changes, own), perkScript(data, changes, own));
+  if (game) await write("perk_screens", game.tweak, game.script);
   removeMade(projectDir, leftOver(setup.made, made));
-  return { version: 1, changes, made, applied: changesKey(changes) };
+  return { version: 1, changes, made, applied: changesKey(changes, screens) };
 }
 
 /** Takes Apply's files out again. The changes stay. */

@@ -63,7 +63,7 @@ Two mods that change different perks work together. If both change the same thin
 2. Put perks anywhere: small, milestone and master cells, as the game has them. They snap in line with each other, and the circuits get as long as they must be.
 3. Link two perks and the editor picks the circuit that fits. **Next Circuit** and **Turn** change it. Loose circuits can be put anywhere as decoration.
 4. Set the title, colours, background, points and what each level does.
-5. **Make for Game** writes the screen into the project.
+5. **Apply** writes the screen into the project, together with the changed trees.
 
 What a level can do:
 
@@ -87,7 +87,7 @@ A mod opens it with one line of redscript. REDnode gets the same as a call from 
 | PT1 | The editor shows the game's six trees as the game draws them | They match pictures from the game |
 | PT2 | Change the game's trees | A changed tree plays in the game |
 | PT3 | Draw a new screen, with circuits that pick themselves (built) | A screen can be drawn and saved |
-| PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it | A new screen plays in the game |
+| PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it (built, its game test to come) | A new screen plays in the game |
 | PT5 | New perks in the game's own trees | Only if PT0 shows that saves survive it |
 
 PT0 needs a save the owner can lose: the second test may damage it. The steps are in [Testing](../testing.html), Perk Trees (PT0).
@@ -137,7 +137,7 @@ Players need TweakXL, and redscript when there is a script.
 
 ## PT3 as built
 
-Built 2026-12-31: **New Screen...** beside the trees makes a screen of the modder's own, empty or from one of the game's trees. Each screen is a tab and a file, `source/perks/<name>.redcode-perkscreen.json`, kept as it changes. Nothing of it reaches the game before PT4.
+Built 2026-12-31: **New Screen...** beside the trees makes a screen of the modder's own, empty or from one of the game's trees. Each screen is a tab and a file, `source/perks/<name>.redcode-perkscreen.json`, kept as it changes. PT4 brings it into the game.
 
 | Part | File |
 |---|---|
@@ -151,12 +151,51 @@ Built 2026-12-31: **New Screen...** beside the trees makes a screen of the modde
 |---|---|
 | The circuits | The game has 105 pictures of them in two files. 97 can be read as one ribbon with two ends: where each end is, which way it points, and where its lines run straight. The others are decoration only and are not offered |
 | A circuit that fits | A picture may be turned by quarters, mirrored, and made longer or shorter in the middle of its straight lines, so its plugs and corners keep their size. One with small print is never turned or mirrored. So there is a circuit between any two perks that are not too close, and perks need not stand at certain distances |
-| Which one comes first | The shortest way with the least changed about the picture. On the game's own 102 links it is the game's own circuit in 93; where a tree is taken over, the game's own are set |
+| Which one comes first | The shortest way with the least changed about the picture. A screen that starts from one of the game's trees has the game's own circuits at the game's own spots, all 172 of the five attribute trees, and each stays while its two perks stand as they did. On the Relic's tree four of the six links have pictures the editor cannot read, so it picks those |
 | Circuits keep clear | Of other perks and of each other, as far as they can. They are picked again while a perk is dragged. One the modder picked stays as long as it fits |
 | By hand | **Next Circuit**, **Previous**, **Turn**, **Automatic**. A loose circuit is a decoration: turned, mirrored, longer, and lit as locked, ready or bought |
 | Perks | Five sizes: small, medium and large as on the attributes' screens, and the Relic's two. Up to ten levels. A level does what one of the game's perks does, changes stats, or is left to the mod's own code |
 | Moving | A dragged perk snaps in line with others, those it is linked to first; Alt turns that off. Shift and a drag picks several |
 | Colours | One each for bought, ready and locked. The rest of a cell and its circuits follow them: as bright as in the game, and greys stay grey |
+
+## PT4 as built
+
+Built 2026-12-31: **Apply** writes the screens beside the changed trees: `r6/scripts/<mod>/perk_screens.reds` with all screens of the project, and `r6/tweaks/<mod>/perk_screens.yaml` when a level does something by itself. **Back to the Game's** takes both out again. Players need redscript and Codeware, and TweakXL for the second file. No game file is replaced, and nothing of the game is in the two files: pictures, colours and sounds are asked for by name.
+
+| What | How |
+|---|---|
+| The code | `src/perkScreenScript.ts` writes it. Each mod's script is a module of its own, `EdgePerkScreens.<mod>`, so mods made here stay out of each other's way |
+| Opening | A button on the Character screen above the game's own, or none (**In the game** in the screen's panel). The mod's code opens it with one line, from a menu or while playing |
+| Buying | The confirm key buys a level, the secondary one gives the last back, and **Reset** gives all back after a second press. A perk that another bought one needs cannot be given back |
+| Points | The screen's own: so many at first and for each of V's levels, and more from the mod's code. Or the game's perk points or Relic points |
+| In the save | Each bought perk by its name, its level and the points it cost. A perk or level that a newer version of the mod no longer has gives its points back at the next load |
+| What levels do | Switched on when bought and again each time V comes into the game, since the game does not keep that |
+| Texts | A level taken from the game shows the game's own text, in the player's language. A title, name or text that is a LocKey (`LocKey#123`) is looked up too |
+| Taking the mod out | The screen's own points and perks are gone with it. The game's points that were spent stay spent, so the panel says to reset first |
+
+### For a mod's own code
+
+In the mod's own redscript file, with `import EdgePerkScreens.<mod>.*`:
+
+| Call | What it does |
+|---|---|
+| `Perks.Open(n"netrunning")` | Opens the screen |
+| `Perks.Level(n"netrunning", n"perk_1")` | How often V has bought the perk |
+| `Perks.Points(n"netrunning")` | The points left |
+| `Perks.GivePoints(n"netrunning", 1)` | Gives points |
+| `Perks.Reset(n"netrunning")` | Gives every perk of the screen back |
+| The event `EdgePerkScreens.<mod>.PerkChanged` | Codeware's callback system sends it for every level bought or given back: `screen`, `perk`, `level` |
+
+A small script that hears the event is in the repo, `tools/probes/perk-trees/own`.
+
+From REDnode, with no script of one's own (not tried in the game yet):
+
+```js
+api.$static("EdgePerkScreens.my_mod.Perks", "Open;CName", "netrunning");
+quests.watch(["my_mod_netrunning_perk_1"], ({ name, value }) => console.log(name, value));
+```
+
+Every perk's level is also a quest fact, `<mod>_<screen>_<perk>` in small letters, for quests and for other tools.
 
 ## Agreed
 
@@ -169,7 +208,7 @@ Built 2026-12-31: **New Screen...** beside the trees makes a screen of the modde
 
 ## Not checked
 
-- Whether the game draws a circuit made longer, turned or mirrored as the editor does. The script calls for it compile (`SetNineSliceScale` and `SetNineSliceGrid`, Codeware); a small test mod shows it at the next start of the game.
+- Everything PT4 does in the game: the script compiles with the game's own compiler and has not run yet. Above all, whether the game draws a circuit made longer, turned or mirrored as the editor does. The steps are PO-1 to PO-14 in [Testing](../testing.html).
 - A script that puts right what a save made without the mod loses (see what the test in the game showed).
 - What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back, and EDGEweb's next start of the game shows whether it does (PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

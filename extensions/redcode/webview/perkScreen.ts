@@ -14,6 +14,12 @@ interface Step {
 }
 type Point = { x: number; y: number };
 
+/** Whether a point is in the frame of a circuit, as it lies. */
+function inBox(c: LaidCircuit, p: Point): boolean {
+  const [w, h] = c.turn === 1 || c.turn === 3 ? [c.h, c.w] : [c.w, c.h];
+  return Math.abs(p.x - c.x) <= w / 2 && Math.abs(p.y - c.y) <= h / 2;
+}
+
 export class ScreenEditor implements StageUser {
   scene!: PerkScene;
   readonly steps = new Steps<Step>();
@@ -102,7 +108,8 @@ export class ScreenEditor implements StageUser {
     };
     for (const w of this.wires) near(wireId(w.from, w.to), w.laid);
     for (const [id, c] of this.drawn.loose) near(id, c);
-    return found;
+    // A picked circuit is taken anywhere in its frame: its lines are thin.
+    return found ?? [...this.drawn.loose].find(([id, c]) => this.picked.has(id) && inBox(c, p))?.[0];
   }
 
   private handle(): { id: string; x: number; y: number } | undefined {
@@ -304,6 +311,7 @@ export class ScreenEditor implements StageUser {
     const { data, stage } = this.desk, { side } = stage, page = this, shows = `${this.id} ${[...this.picked].join()}`;
     const top = side.dataset.shows === shows ? side.scrollTop : 0;
     const host: ScreenHost = {
+      id: this.id,
       data,
       get design() {
         return page.design;

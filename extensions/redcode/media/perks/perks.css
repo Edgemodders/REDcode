@@ -78,5 +78,7 @@ button.perkiconpick { padding: 5px; background: #000; }
 .perkfield > span { flex: 1; }
 .perkfield input[type="number"] { width: 80px; }
 .perkfield input[type="text"] { width: 150px; }
+.perkcheck { display: flex; align-items: center; gap: 8px; }
+.perkcall { user-select: text; overflow-wrap: anywhere; }
 input.perkcolor { width: 44px; height: 24px; padding: 1px; flex: none; }
 .perkcircuit { align-self: center; background: #000; border: 1px solid var(--line); margin: 6px 0; }

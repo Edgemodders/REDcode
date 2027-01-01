@@ -3,13 +3,15 @@
 
 import type { CellKind } from "../src/circuits";
 import type { WireLook } from "../src/perkState";
-import { CellNames, mayLink, MostScreenLevels, nextCircuit, renamePerk, setWire, takeAway, wireId, withLoose, withPerk, withText, type LooseCircuit, type PerkScreenDesign, type PointsFrom, type ScreenPerk, type ScreenText, type Wire } from "../src/perkScreens";
+import { CellNames, mayLink, MostScreenLevels, nextCircuit, perksButton, renamePerk, setWire, takeAway, wireId, withLoose, withPerk, withText, type LooseCircuit, type PerkScreenDesign, type PointsFrom, type ScreenPerk, type ScreenText, type Wire } from "../src/perkScreens";
 import type { PerkData } from "../src/perkTypes";
 import { button } from "./bbKit";
 import { cross, levelBoxes, note, press, type PickItem } from "./perkPanel";
 import { el } from "./viewerKit";
 
 export interface ScreenHost {
+  /** What the mod's code calls the screen. */
+  readonly id: string;
   readonly data: PerkData;
   /** As they stand at this moment: a box may be older than the last change. */
   readonly design: PerkScreenDesign;
@@ -63,14 +65,22 @@ function words(value: string, label: string, take: (v: string) => void, cls = "p
   i.addEventListener("input", () => take(i.value));
   return i;
 }
-function number(value: number, label: string, least: number, most: number, take: (v: number) => void): HTMLInputElement {
+/** `whole`: only once the number is written in full, where a half written one would pull the picture about. */
+function number(value: number, label: string, least: number, most: number, take: (v: number) => void, whole = false): HTMLInputElement {
   const i = el("input");
   i.type = "number";
   i.min = String(least);
   i.max = String(most);
   i.value = String(value);
   i.setAttribute("aria-label", label);
-  i.addEventListener("input", () => i.value.trim() !== "" && Number.isFinite(i.valueAsNumber) && take(Math.min(most, Math.max(least, Math.round(i.valueAsNumber)))));
+  const read = () => (i.value.trim() !== "" && Number.isFinite(i.valueAsNumber) ? Math.min(most, Math.max(least, Math.round(i.valueAsNumber))) : undefined);
+  i.addEventListener(whole ? "change" : "input", () => {
+    const v = read();
+    if (v !== undefined) take(v);
+    if (!whole) return;
+    if (v !== undefined) value = v;
+    i.value = String(value);
+  });
   return i;
 }
 function color(value: string, label: string, take: (v: string) => void): HTMLInputElement {
@@ -131,7 +141,25 @@ function whole(box: HTMLElement, host: ScreenHost): void {
   if (design.points.from === "own") {
     line(box, "At first", number(design.points.start, "Points at first", 0, 1000, (start) => host.change("type:start", { ...host.design, points: { ...host.design.points, start } })));
     line(box, "For each level of V", number(design.points.each, "Points for each level of V", 0, 100, (each) => host.change("type:each", { ...host.design, points: { ...host.design.points, each } })));
-  }
+  } else box.append(note("Points spent here stay spent when a player takes the mod out. Reset first gives them back."));
+
+  const shows = el("input");
+  shows.type = "checkbox";
+  shows.checked = perksButton(design);
+  shows.addEventListener("change", () => {
+    const next = { ...host.design };
+    delete next.button;
+    host.change("button", shows.checked ? next : { ...next, button: false });
+  });
+  const check = el("label", "perkcheck");
+  check.title = "A button on the game's Character screen opens this screen";
+  check.append(shows, "Button on the Character screen");
+  box.append(el("h3", "", "In the game"), check);
+  const call = el("code", "perkcall", `Perks.Open(n"${host.id}")`);
+  call.title = "For your mod's own script. The file Apply writes says what to import, and what else there is";
+  box.append(el("p", "dim", "Your mod's script opens it with"), call);
+  const does = design.perks.some((p) => p.levels.some((l) => l.of || l.stats?.length));
+  box.append(el("p", "dim", `Players need redscript and Codeware${does ? ", and TweakXL for what the perks do" : ""}.`));
 
   box.append(el("h3", "", "Colors"));
   for (const l of Looks) {
@@ -266,8 +294,8 @@ function oneLoose(box: HTMLElement, host: ScreenHost, c: LooseCircuit): void {
   const flip = button("Mirror", "Left to right", () => set("flip", { flip: mine().flip ? undefined : true }));
   if (of?.print) for (const b of [turn, flip]) Object.assign(b, { disabled: true, title: "This one has small print on it, which would read wrong" });
   box.append(tools(button("Another...", "Another of the game's circuits", () => pickCircuit(host, (part) => set("part", { part, w: undefined, h: undefined, ...(host.data.art.circuits.find((x) => x.part === part)?.print ? { turn: undefined, flip: undefined } : {}) }), c.part)), turn, flip));
-  if (of?.across) line(box, "Length", number(c.w ?? of.w, "Length", of.w - (of.across[1] - of.across[0]) + 2, 3000, (w) => set("type:w", { w })));
-  if (of?.down) line(box, "Height", number(c.h ?? of.h, "Height", of.h - (of.down[1] - of.down[0]) + 2, 3000, (h) => set("type:h", { h })));
+  if (of?.across) line(box, "Length", number(c.w ?? of.w, "Length", of.w - (of.across[1] - of.across[0]) + 2, 3000, (w) => set("type:w", { w }), true));
+  if (of?.down) line(box, "Height", number(c.h ?? of.h, "Height", of.h - (of.down[1] - of.down[0]) + 2, 3000, (h) => set("type:h", { h }), true));
   box.append(el("h3", "", "Look"), tabs(Lits, c.lit, (lit) => set("lit", { lit })), tools(remove(host, [id], "Take it off the screen")));
 }
 function oneText(box: HTMLElement, host: ScreenHost, t: ScreenText): void {

@@ -126,7 +126,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 passed by EDGEweb's run; PG-1 to PG-9 not run |
-| [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 not run in VS Code; the page checked in Chrome |
+| [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 passed by EDGEweb's run, but for three circuits in PS-6, fixed since |
+| [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 and PO-1 to PO-14 not run |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4960,7 +4961,7 @@ After: take EDGE Perk Edit Test out of EDGEdeck and deploy. Go on from a save ma
 
 ## A perk screen of one's own (PT3)
 
-The Perk Trees tab draws new perk screens (`docs/design/perk-trees.md`, PT3 as built). They do not reach the game yet.
+The Perk Trees tab draws new perk screens (`docs/design/perk-trees.md`, PT3 as built).
 
 Before: a scratch WolvenKit project that may be thrown away, open in VS Code with REDcode. Press **Ctrl+Shift+P** and run **REDcode: Open Perk Trees** once, and wait for its first read (about half a minute). "The panel" is the part at the right; "the bar" is the row of buttons on top.
 
@@ -4983,6 +4984,49 @@ Before: a scratch WolvenKit project that may be thrown away, open in VS Code wit
 |---|---|
 | 2026-12-31, unit checks | 7 new in `scripts/unit.mjs`: reading a circuit's picture, fitting, keeping clear and picking, cleaning a design, moving and renaming, colors, the files. All pass |
 | 2026-12-31, by script and in Chrome over the game's real pictures (REDbridge 0.25.0) | 97 of 105 circuits read. 93 of the game's 102 links get the game's own circuit first. Between the kinds of cells, every distance tried up to 700 has at least one. The six trees as screens of one's own: no link without a circuit, and 42 perks redraw in about 20 ms during a drag. PS-1 to PS-5 and PS-7 to PS-10 tried on the page as expected, no error; the game's own trees can still be changed, linked, applied and undone. Not run in VS Code |
+| 2026-12-31, EDGEweb's run by script in EDGEkit on 39c8825 | **PS-1 to PS-5 and PS-7 to PS-12 pass.** **PS-6 passes but for three of Body's 31 circuits**, which were not quite the game's. PE-2 to PE-5 and PE-13 to PE-15 again: pass. Also found: a screen from Body was called Body too; a picked loose circuit could be dragged only by its thin lines; **Length** took every half written number. All four fixed with PT4 (PS-13 to PS-15) |
+
+## A perk screen of one's own in the game (PT4)
+
+**Apply** brings the screens into the game (`docs/design/perk-trees.md`, PT4 as built).
+
+**In VS Code.** Before: a scratch WolvenKit project that may be thrown away, open in VS Code with REDcode, and **REDcode: Open Perk Trees** (Ctrl+Shift+P). "The panel" is the part at the right; "the bar" is the row of buttons on top.
+
+| Step | Do | Should see |
+|---|---|---|
+| PS-13 | Press **New Screen...** in the bar and pick **Body** | The name it offers is **My Body**. Press Enter. Compare it with the game's **Body** tab: every circuit is the same, at the same spot |
+| PS-14 | On My Body drag one perk away, then back to where it was with Ctrl+Z | Its circuits change while it is away and are the game's again |
+| PS-15 | Press Esc, **Circuit...** in the panel, and pick one. Drag it from an empty part of its frame. Click in **Length**, type `900` slowly, then press Enter | It moves. Nothing changes while you type; at Enter the circuit has the new length |
+| PS-16 | Press Esc and look at **In the game** in the panel | **Button on the Character screen** is on. Below it `Perks.Open(n"my_body")`, and that players need redscript, Codeware and TweakXL |
+| PS-17 | Press **Apply** | The bar says **In the project**. The project has `source/resources/r6/scripts/<mod>/perk_screens.reds` and `source/resources/r6/tweaks/<mod>/perk_screens.yaml` |
+| PS-18 | Change the title, then press **Apply** again. Press **Back to the Game's** and say yes | **Not applied yet** after the change, **In the project** after Apply. After Back both files are gone and the screen is still in the bar |
+| PS-19 | Under **Points** press **Perk Points** | A line says that points spent stay spent when a player takes the mod out, and that Reset gives them back |
+
+**In the game.** Before: `node tools/probes/perk-trees/build.mjs <new folder>` with `REDCODE_GAME_PATH` and `REDBRIDGE_EXE` set, after REDcode is built, makes `EDGE Perk Screen Test.zip`: three screens written by the editor's own code, and a small script that uses them. Add it in EDGEdeck and deploy. Use an old save that may be lost, with at least 3 perk points left, and never save over a save that matters.
+
+| Step | Do | Should see |
+|---|---|---|
+| PO-1 | Load the save, open the menu and click **Character** | Two buttons at the right, above **SKILLS**: **EDGE SCREEN** and **EDGE REFLEXES**. No button for EDGE Hidden |
+| PO-2 | Click **EDGE REFLEXES**, and compare it with the game's own **REFLEXES** screen. **Look:** are the perks and circuits the same but for what is bought? | The same perks in the same places with the same circuits, on a plain background. The points at the top right are the game's perk points |
+| PO-3 | Close it with Esc, click **EDGE SCREEN**. **Look:** do all circuits reach their perks, with even lines and sharp plugs and corners, the long one on top and the turned one at the right too? | Five perks, a long loose circuit in green on top, a turned one in pale blue at the right, **MADE IN REDCODE**. Steel Skin and its frame look ready, the rest locked |
+| PO-4 | Write down the points at the top right and V's level | 3 points and one more for each of V's levels after the first |
+| PO-5 | Point at **Steel Skin**, at the left | A box beside it with its name, **Level 0/3**, three texts (Health +50, Health +50, and the game's own words for the third) and the cost |
+| PO-6 | Buy Steel Skin three times. Write down V's highest health before, and after each | The count under it goes 1/3, 2/3, 3/3. Highest health goes up by 50, 50 and about 35. The points go down by one each time. After the third it is green, and the circuits to **Pay Day** and **Side Step** look ready |
+| PO-7 | Write down V's money, and buy **Pay Day**, the upper small one | A line on the screen names it, and V has 100 more |
+| PO-8 | Buy **Side Step**, then **Giant** and **Core** | Giant costs 2 and opens only after both small ones, Core only after Giant. Their circuits turn green |
+| PO-9 | Try to give **Giant** back (the key named **Refund** at the bottom), then **Core**, then **Giant** | Giant cannot be given back while Core is bought. Then both go, and their points come back |
+| PO-10 | Press Esc until you are playing. Press **F8**, then Esc, then **F7** | **EDGE HIDDEN** with one large perk, then **EDGE SCREEN**. The game slows or stops behind them, the mouse pointer shows, and after Esc V can walk and shoot as before |
+| PO-11 | Close it. Press **Ctrl+F7** and open EDGE SCREEN with F7 | 5 points more |
+| PO-12 | Save as a new save, quit to the main menu, load that save, and open EDGE SCREEN | The same perks are bought, the points are the same, and V's highest health is what it was |
+| PO-13 | Press **RESET** at the bottom left twice | It asks at the first press. Then no perk is bought, all points are back, and V's highest health is what it was before PO-6 |
+| PO-14 | With REDnode: call the static function `Open;CName` of the class `EdgePerkScreens.edge_perk_screen_test.Perks` with `edge_screen` (its MCP tool `api_call`), then read the quest fact `edge_perk_screen_test_edge_screen_pay_day` | The screen opens; the fact is how often Pay Day is bought |
+
+After: take EDGE Perk Screen Test out of EDGEdeck and deploy. Load the save from before the test.
+
+| Run | Result |
+|---|---|
+| 2026-12-31, unit checks | 3 new in `scripts/unit.mjs`: the game's own circuits in a copied tree, the script and the tweak, Apply and Back with screens. All 268 pass |
+| 2026-12-31, by script and in Chrome (REDbridge 0.25.0) | All 172 circuits the game shows on the five attribute trees are in a copied tree, at the same spots. The test mod and a project applied on the page compile with the installed game's own compiler. Tried on the page as expected: the names, dragging a circuit by its frame, Length, the button's switch, Apply, a change after it, Undo, no error. Not run in VS Code, nothing run in the game |
 
 ## Perk Trees (PT0)
 

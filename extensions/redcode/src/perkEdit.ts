@@ -261,9 +261,8 @@ function levelRecord(data: PerkData, l: LevelChange, name: string): string[] {
     else if (from.key) out.push(`  loc_desc_key: ${quoted(from.key)}`);
     if (from.ui) out.push(`  uiData: ${from.ui}`);
     if (!from.effect) return [...out, ""];
-    return [...out, `  dataPackage: ${name}_Effect`, "", `${name}_Effect:`, `  $base: ${from.effect}`, ""];
+    return [...out, `  dataPackage: ${name}_Effect`, "", ...effectRecord(data, l, `${name}_Effect`)];
   }
-  const stats = l.stats ?? [];
   return [
     `${name}:`,
     "  $type: NewPerkLevelData",
@@ -272,7 +271,15 @@ function levelRecord(data: PerkData, l: LevelChange, name: string): string[] {
     "  pointsCost: 0",
     `  dataPackage: ${name}_Effect`,
     "",
-    `${name}_Effect:`,
+    ...effectRecord(data, l, `${name}_Effect`),
+  ];
+}
+/** The record of what a level does, under a name of its own. */
+export function effectRecord(data: PerkData, l: LevelChange, name: string): string[] {
+  const from = l.of ? data.levels[l.of]?.effect : undefined, stats = l.stats ?? [];
+  if (from) return [`${name}:`, `  $base: ${from}`, ""];
+  return [
+    `${name}:`,
     "  $type: GameplayLogicPackage",
     "  stackable: false",
     ...(stats.length ? ["  stats:", ...stats.flatMap((s) => ["    - $type: ConstantStatModifier", `      statType: ${s.stat}`, `      modifierType: ${s.kind}`, `      value: ${num(s.value)}`])] : []),

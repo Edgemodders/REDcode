@@ -78,8 +78,8 @@ class Page implements PerkDesk {
   private readonly status = el("span", "dim");
   private readonly undoButton = button("↶", "Undo (Ctrl+Z)", () => this.editor.step("undo"));
   private readonly redoButton = button("↷", "Redo (Ctrl+Y)", () => this.editor.step("redo"));
-  private readonly applyButton = button("Apply", "Write the changed trees into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
-  private readonly backButton = button("Back to the Game's", "Take the changed trees out of the project. Your changes stay here", () => this.host({ type: "back" }));
+  private readonly applyButton = button("Apply", "Write the changed trees and your screens into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
+  private readonly backButton = button("Back to the Game's", "Take the changed trees and your screens out of the mod. They stay here", () => this.host({ type: "back" }));
 
   private setup: Setup = { type: "setup", changes: {}, applied: false, made: false, screens: [] };
   private busy = false;
@@ -221,6 +221,7 @@ class Page implements PerkDesk {
     this.wait("").set(() => vscode.postMessage({ type: "changes", changes: this.trees.changes }));
   }
   private screenChanged(id: string): void {
+    this.setup = { ...this.setup, applied: false };
     this.wait(id).set(() => {
       const s = this.screens.get(id);
       if (s) vscode.postMessage({ type: "screen", id, design: s.design });
@@ -231,9 +232,9 @@ class Page implements PerkDesk {
   }
 
   bar(): void {
-    const { changes } = this.trees, any = Object.keys(changes).length > 0, { made } = this.setup, screen = this.screen !== undefined;
+    const { changes } = this.trees, any = Object.keys(changes).length + this.setup.screens.length > 0, { made } = this.setup, screen = this.screen !== undefined;
     // A change on its way is newer than the host's answer.
-    const applied = this.setup.applied && !this.later.get("")?.waits;
+    const applied = this.setup.applied && ![...this.later.values()].some((l) => l.waits);
     for (const [id, b] of this.tabs) {
       const t = this.data.trees.find((x) => x.id === id)!;
       const n = t.perks.filter((p) => changes[p.id]).length;
@@ -254,11 +255,9 @@ class Page implements PerkDesk {
     const { undo, redo } = this.editor.steps.any;
     this.undoButton.disabled = !undo;
     this.redoButton.disabled = !redo;
-    // What the two do is for the game's trees.
-    this.applyButton.hidden = this.backButton.hidden = screen;
     this.applyButton.disabled = !this.open || this.busy || applied || (!any && !made);
     this.backButton.disabled = !this.open || this.busy || !made;
-    this.status.textContent = !this.open ? "" : screen ? "Kept in the project" : applied ? "In the project" : any || made ? "Not applied yet" : "The game's own";
+    this.status.textContent = !this.open ? "" : applied ? "In the project" : any || made ? "Not applied yet" : "The game's own";
   }
 }
 

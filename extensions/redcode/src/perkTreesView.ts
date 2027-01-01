@@ -1,5 +1,5 @@
-// Perk Trees (docs/design/perk-trees.md, PT1 and PT2): one editor tab with the game's six perk screens, drawn from the
-// modder's own copy of the game, and the modder's changes to them, kept in the open project. What it reads of the game is
+// Perk Trees (docs/design/perk-trees.md): one editor tab with the game's six perk screens, drawn from the modder's own copy
+// of the game, with the modder's changes to them and screens of their own, kept in the open project. What it reads of the game is
 // kept in REDcode's cache for the game build, so only the first time takes long.
 
 import * as path from "node:path";
@@ -8,7 +8,7 @@ import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { locLanguage } from "./locView";
 import { cleanChanges } from "./perkEdit";
-import { addScreen, applyPerks, changesKey, foreignPerks, isScreenId, keepScreen, listScreens, readPerks, screenFile, takeOutPerks, writePerks } from "./perkProject";
+import { addScreen, applyPerks, changesKey, foreignPerks, isScreenId, keepScreen, listScreens, readPerks, screenFile, screensToMake, takeOutPerks, writePerks } from "./perkProject";
 import { cleanScreen, emptyScreen, screenFrom } from "./perkScreens";
 import { perkData, pictureFile, type PerkCall } from "./perkTrees";
 import { fontFile, type FromPerkPage, type PerkData, type ToPerkPage } from "./perkTypes";
@@ -19,7 +19,7 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
   private readonly born = Date.now();
 
   constructor(host: EditorTabHost) {
-    super(host, { viewType: "redcode.perkTrees", name: "Perk Trees", folder: "perks", what: "the changed perk trees", of: "the game's perks", stays: "Your changes stay in the editor, so Apply puts them back." });
+    super(host, { viewType: "redcode.perkTrees", name: "Perk Trees", folder: "perks", what: "the perk trees and screens", of: "the game's perks", stays: "Your changes and your screens stay in the editor, so Apply puts them back." });
   }
 
   protected take(m: FromPerkPage): void {
@@ -55,10 +55,10 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
     if (!this.panel) return;
     const project = this.host.project();
     if (!project) return this.post({ type: "setup", changes: {}, applied: false, made: false, screens: [] });
-    const at = { project: project.name, dir: project.dir, screens: listScreens(project.dir), ...(open ? { open } : {}) };
+    const screens = listScreens(project.dir), at = { project: project.name, dir: project.dir, screens, ...(open ? { open } : {}) };
     try {
       const { changes, made, applied } = readPerks(project.dir);
-      this.post({ type: "setup", ...at, changes, applied: applied === changesKey(changes) && made.length > 0, made: made.length > 0 });
+      this.post({ type: "setup", ...at, changes, applied: applied === changesKey(changes, screens.flatMap(({ id, design }) => (design ? [{ id, design }] : []))) && made.length > 0, made: made.length > 0 });
     } catch (e) {
       this.post({ type: "setup", ...at, changes: {}, applied: false, made: false, error: e instanceof Error ? e.message : String(e) });
     }
@@ -66,7 +66,7 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
 
   private async newScreen(project: ProjectInfo, from: string | undefined): Promise<void> {
     const { data } = await this.game(), tree = data.trees.find((t) => t.id === from);
-    const name = await vscode.window.showInputBox({ title: "New Perk Screen", prompt: "Its title, as the player reads it. You can change it later.", value: tree?.name ?? "", placeHolder: "Netrunning", validateInput: (v) => (v.trim() ? undefined : "Give it a title.") });
+    const name = await vscode.window.showInputBox({ title: "New Perk Screen", prompt: "Its title, as the player reads it. You can change it later.", value: tree ? `My ${tree.name}` : "", placeHolder: "Netrunning", validateInput: (v) => (v.trim() ? undefined : "Give it a title.") });
     if (!name?.trim()) return;
     const title = name.trim().slice(0, 120);
     this.send(addScreen(project.dir, title, tree ? screenFrom(data, tree, title) : emptyScreen(title)));
@@ -131,12 +131,12 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
 
   private async apply(project: ProjectInfo): Promise<void> {
     if (this.busy) return;
-    const setup = readPerks(project.dir), { data } = await this.game();
-    if (!(await this.mayWrite(foreignPerks(project.dir, project.modName, setup)))) return;
+    const setup = readPerks(project.dir), screens = screensToMake(project.dir), { data } = await this.game();
+    if (!(await this.mayWrite(foreignPerks(project.dir, project.modName, setup, screens)))) return;
     this.busy = true;
     this.post({ type: "busy", on: true });
     try {
-      const done = await applyPerks(data, project.dir, project.modName, setup);
+      const done = await applyPerks(data, project.dir, project.modName, setup, screens);
       writePerks(project.dir, done);
       this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the perk trees are the game's own");
     } finally {
