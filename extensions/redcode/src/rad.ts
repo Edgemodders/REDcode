@@ -62,10 +62,24 @@ export interface RadJob {
   patience?: number;
 }
 
+/** Takes a half made video away, and the file the tool itself works in beside it. Windows may hold them for a moment after
+ *  the tool has ended. What stays all the same goes at the next run. */
+async function clear(part: string): Promise<void> {
+  for (const file of [part, `${part}.tmp`])
+    for (let i = 0; i < 20; i++) {
+      try {
+        fs.rmSync(file, { force: true });
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    }
+}
+
 export async function toBink(job: RadJob): Promise<void> {
   const { from, to, stop } = job, name = path.basename(from), part = to.replace(/\.bk2$/i, "") + ".making.bk2";
   if (stop?.aborted) throw new Error("Stopped.");
-  fs.rmSync(part, { force: true });
+  await clear(part);
   try {
     await run(job, part, name);
     const at = await fs.promises.open(part, "r+");
@@ -79,11 +93,7 @@ export async function toBink(job: RadJob): Promise<void> {
     }
     fs.renameSync(part, to);
   } finally {
-    try {
-      fs.rmSync(part, { force: true });
-    } catch {
-      // Still held for a moment by the tool that was ended: the next run takes it away.
-    }
+    await clear(part);
   }
 }
 

@@ -5279,6 +5279,7 @@ Before: a REDcode built from main in VS Code, a REDcode project open that has no
 | 2026-12-31, by script | Unit checks: the list, Apply, Back, and a list from somebody else. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-1 to SE-6 as expected, and the files read back right. Not run in VS Code |
 | 2026-12-31, by EDGEweb's run | **SE-1 to SE-9 passed** in EDGEkit with REDbridge 0.25.0 (d6e7c6f), on a scratch project. Three small things, fixed the same day: **Take Out** listed the changed file that stays, the message said "stay" for one file, and an empty `startup` folder was left in `source/archive`. The fixes are covered by the unit checks, not run in an editor |
 | 2026-12-31, by EDGEweb's run | **SE-1, SE-5 and SE-9 passed** again on b8862c9, with the three small things put right |
+| 2026-12-31, by EDGEweb's run | **SE-2 passed** again, now with the card's own picture and timeline (64d4c1a) |
 
 ### Cards with pictures and moves (SU1b)
 
@@ -5301,6 +5302,7 @@ SE-2's words changed with it: a notice is a card now. It needs a WolvenKit proje
 | When | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: a card's pictures get their own sheet, and its moves reach the game's file. The pages in Chrome over scratch projects and the real REDbridge 0.25.0: what SE-10 to SE-18 ask for, mostly on a notice with a picture. Not tried: a card playing to its very end (SE-12), the **Remove** button (the Delete key was, SE-19) and a new ad (SE-20; one made before was changed and applied). The two game files read back with the notice, the card, the sheet and the moves. Not run in VS Code |
+| 2026-12-31, by EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: **SE-10 to SE-20 passed** |
 
 ### MP4 videos (SU1b)
 
@@ -5310,15 +5312,16 @@ It needs an MP4 of a few seconds (H.264, the common kind), and RAD Video Tools o
 |---|---|---|
 | SE-21 | In the Startup Editor click **Add Video...** and pick the MP4 | A row with its name and length, and a still of it in the picture. At the right: "Apply makes the game's Bink video from it, with your RAD Video Tools." |
 | SE-22 | Click **Play** at the top right of the page | The MP4 plays when its turn comes, without sound |
-| SE-23 | Click **Apply** | A notification counts up in percent (too short to see for a small file), no window of RAD's appears, then **In the project**. The mod's `startup` folder in `source/archive` has a `.bk2` with the row's name |
+| SE-23 | Click **Apply** | A notification counts up in percent (too short to see for a small file), no window of RAD's appears, then **In the project**. The mod's `startup` folder in `source/archive` has a `.bk2` with the row's name (and a number when the project had a video of that name already) |
 | SE-24 | Click **Skipped** on **Trailer**, then **Apply** again | No percent this time: the video is not made again |
 | SE-25 | Drag an MP4 from Windows Explorer onto the page and hold Shift while letting go | A second row for it |
-| SE-26 | Add an MP4 of a minute or more, click **Apply**, and click **Cancel** in the notification | It stops at once. The page says **Not applied yet**, and no `radvideo64.exe` is left running (Task Manager) |
+| SE-26 | Add an MP4 of a minute or more, click **Apply**, and click **Cancel** in the notification | It stops at once. The page says **Not applied yet**, no `radvideo64.exe` is left running (Task Manager), and `source/raw/startup` has no file with `making` in its name |
 | SE-27 | Rename a text file to `bad.mp4` and add it with **Add Video...** | A message that it is neither a Bink video nor an MP4 that REDcode can read. No row |
 
 | When | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks with a stand-in for RAD's tool: made, made once, made again for a newer MP4, a refusal, nothing for too long, Cancel, no tool. The real RAD Video Tools: two MP4s made, one cancelled, one broken file refused with the reason. The page in Chrome: SE-21 to SE-23, what it says without RAD Video Tools, and a dropped file's bytes sent (SE-25's first half). Not run in VS Code |
+| 2026-12-31, by EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project and the real RAD Video Tools: **SE-21 to SE-27 passed**, but SE-26 left a half made file behind (`long.making.bk2.tmp`, which the tool keeps beside its video). Fixed the same day; **SE-26 is to be run again**. Its video was 12 s long, cancelled at 64%. SE-25's drop was a script's, not from Explorer |
 
 ### The main menu's video (SU2)
 
@@ -5338,6 +5341,7 @@ It needs an MP4 of some seconds in 16:9, one of another shape (4:3, or a phone's
 | When | Result |
 |---|---|
 | 2026-12-31, by script | A unit check of what Apply writes and takes out again. The script compiles with the installed game's own compiler, alone and beside Codeware. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-28 to SE-34, with a stand-in for RAD's tool as the game was running; the menu compared by eye with pictures of the game's. Not run in VS Code, nor in the game |
+| 2026-12-31, by EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: **SE-28 to SE-35 passed** |
 
 ## Startup Editor: the main menu's music (SU3)
 
@@ -5359,7 +5363,7 @@ Built 2026-12-31. Needs a project and no game: an MP3 or M4A of a song of half a
 | Date | Result |
 |---|---|
 | 2026-12-31, by script | A unit check of the cut, the fades (the join is as loud as the rest) and what Apply writes and takes out, beside another sound in the list (250 pass). Windows' reader on MP3, M4A, FLAC, WAV of 24 bits, MP4 with and without sound, OGG and Opus (not read, and said so). The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-36 to SE-43 but for the message, with the sound off. The script compiles with the installed game's own compiler. Nobody listened. Not run in VS Code, nor in the game |
-| 2026-12-31, EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: SE-36 to SE-45 pass, **Pack as REDmod** and its pack included; a song of 40 s was read in 2.3 s. SE-42 expected another line for an OGG: the step was wrong and is put right above; its third file was not tried. Files were dropped by a script, not from Explorer. SE-39's **Look** is left for the owner's ear |
+| 2026-12-31, EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: SE-36 to SE-45 pass, **Pack as REDmod** and its pack included; a song of 40 s was read in 2.3 s. SE-42 expected another line for an OGG: the step was wrong and is put right above; its third file passed in the next run. Files were dropped by a script, not from Explorer. SE-39's **Look** is left for the owner's ear |
 
 ## Startup Editor: the main menu's panel and logo (SU4)
 

@@ -4934,7 +4934,8 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       assert.deepEqual(sp.toConvert(dir, [row]), [row], "and again when the MP4 is newer");
       tool("process.exit(8002)");
       await assert.rejects(toBink({ exe, from, to }), /our_clip\.mp4: they cannot read this video/);
-      tool("setInterval(()=>{},1000)");
+      // The real one works in a file of its own beside it.
+      tool("fs.openSync(to+'.tmp','w');setInterval(()=>{},1000)");
       await assert.rejects(toBink({ exe, from, to, patience: 0.5 }), /nothing for 0\.5 seconds/);
       const stop = new AbortController();
       setTimeout(() => stop.abort(), 300);
