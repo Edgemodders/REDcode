@@ -1,5 +1,5 @@
-// The Theme Editor's tab (docs/design/theme-editor.md): the colors of the game's menus and HUD (TH2) and the background of
-// its pause screens (TH1), kept in the open project. src/themeProject.ts reads and writes the project's files; this is the tab and its questions.
+// The Theme Editor's tab (docs/design/theme-editor.md): the colors (TH2) and fonts (TH3b) of the game's menus and HUD and the
+// background of its pause screens (TH1), kept in the open project. src/themeProject.ts reads and writes the project's files; this is the tab and its questions.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -8,15 +8,17 @@ import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { pictureFile } from "./inkArt";
 import type { ProjectInfo } from "./project";
-import { cleanColors, noColors } from "./themeColors";
+import { installedFonts } from "./installedFonts";
+import { cleanColors } from "./themeColors";
+import { cleanFonts, Families, FontTypes, type FontId } from "./themeFonts";
 import { paintAside } from "./themePaint";
-import { addPicture, applyTheme, colorsOf, foreignTheme, gamePng, MenuPictures, asPng, picturePng, PictureTypes, readTheme, smallPng, takeOutTheme, themeFile, themeKey, withTheme, writeTheme, type ThemeTools } from "./themeProject";
+import { addFont, addPicture, applyTheme, colorsOf, foreignTheme, gamePng, MenuPictures, asPng, picturePng, PictureTypes, readTheme, smallPng, takeOutTheme, themeFile, themeFont, themeKey, withTheme, writeTheme, type ThemeTools } from "./themeProject";
 import { readThemeArt } from "./themeRead";
-import type { FromPage, ToPage } from "./themeTypes";
+import type { FontBytes, FromPage, ToPage } from "./themeTypes";
 
 export class ThemeView extends EditorTab<FromPage, ToPage> {
   constructor(host: EditorTabHost) {
-    super(host, { viewType: "redcode.theme", name: "Theme Editor", folder: "theme", what: "the theme's files", of: "the game's colors and menu background", stays: "The theme and your picture stay, so Apply puts it back." });
+    super(host, { viewType: "redcode.theme", name: "Theme Editor", folder: "theme", what: "the theme's files", of: "the game's colors, fonts and menu background", stays: "The theme, your picture and your fonts stay, so Apply puts it back." });
   }
 
   protected take(m: FromPage): void {
@@ -30,13 +32,17 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
       case "newProject":
         return void vscode.commands.executeCommand("redcode.newProject");
       case "theme":
-        return this.next(async (project) => writeTheme(project.dir, withTheme(readTheme(project.dir), cleanBackdrop(m.backdrop), cleanColors(m.colors))));
+        return this.next(async (project) => writeTheme(project.dir, withTheme(readTheme(project.dir), { backdrop: cleanBackdrop(m.backdrop), colors: cleanColors(m.colors), fonts: cleanFonts(m.fonts) })));
       case "colorsFromPicture":
         return this.next(() => this.palette());
       case "choosePicture":
         return this.next((project) => this.choose(project));
       case "wantPicture":
         return this.next((project) => this.picture(project, m.file));
+      case "chooseFonts":
+        return this.next((project) => this.chooseFonts(project, m.id, m.style, m.installed));
+      case "wantFont":
+        return this.next((project) => this.font(project, m.file));
       case "apply":
         return this.next((project) => this.apply(project));
       case "back":
@@ -50,7 +56,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     if (!project) return this.post({ type: "none" });
     try {
       const setup = readTheme(project.dir);
-      this.post({ type: "setup", project: project.name, backdrop: setup.backdrop, colors: colorsOf(setup), applied: setup.applied ? setup.applied === themeKey(setup) : setup.backdrop.kind === "game" && !setup.colors && !setup.made.length, made: setup.made.length > 0 });
+      this.post({ type: "setup", project: project.name, backdrop: setup.backdrop, colors: colorsOf(setup), fonts: setup.fonts ?? {}, applied: setup.applied ? setup.applied === themeKey(setup) : setup.backdrop.kind === "game" && !setup.colors && !setup.fonts && !setup.made.length, made: setup.made.length > 0 });
     } catch (e) {
       this.post({ type: "error", text: e instanceof SyntaxError ? `${themeFile(project.dir)} cannot be read: ${e.message}` : e instanceof Error ? e.message : String(e) });
     }
@@ -112,6 +118,38 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     this.post({ type: "chosen", picture });
   }
 
+  /** Fonts of the modder's for one of the game's: from files, or from the ones this PC has. */
+  private async chooseFonts(project: ProjectInfo, id: FontId, style: string | undefined, installed: boolean): Promise<void> {
+    const family = Families.find((f) => f.id === id);
+    if (!family) return;
+    const what = style ? `${family.label}, ${style}` : family.label;
+    let files: string[] | undefined;
+    if (installed) {
+      const all = await installedFonts();
+      if (!all.length) return void vscode.window.showInformationMessage("REDcode found no .ttf or .otf font on this PC. Choose a font from a file.");
+      const items = all.map((f) => ({ label: f.name, file: f.file })), options = { title: style ? `A font for ${what}` : `Fonts for ${what}: one, or several weights of the same font`, matchOnDescription: true };
+      files = style ? [(await vscode.window.showQuickPick(items, options))?.file ?? ""] : (await vscode.window.showQuickPick(items, { ...options, canPickMany: true }))?.map((f) => f.file);
+    } else {
+      files = (await vscode.window.showOpenDialog({ title: style ? `A font for ${what}` : `Fonts for ${what}: one, or several weights of the same font`, openLabel: "Choose", canSelectMany: !style, filters: { Fonts: FontTypes } }))?.map((u) => u.fsPath);
+    }
+    const fonts: FontBytes[] = [];
+    for (const f of files ?? []) {
+      if (!f) continue;
+      const pick = await addFont(project.dir, f);
+      fonts.push({ ...pick, bytes: (await themeFont(project.dir, pick.file)).toString("base64") });
+    }
+    if (fonts.length) this.post({ type: "chosenFonts", id, ...(style ? { style } : {}), fonts });
+  }
+  private async font(project: ProjectInfo, file: string): Promise<void> {
+    // The name comes from the page: only one a theme may hold.
+    if (cleanFonts({ main: { files: { Medium: { file } } } }).main?.files.Medium?.file !== file) return;
+    try {
+      this.post({ type: "font", file, bytes: (await themeFont(project.dir, file)).toString("base64") });
+    } catch (e) {
+      this.post({ type: "font", file, text: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
   private async apply(project: ProjectInfo): Promise<void> {
     if (this.busy) return;
     const setup = readTheme(project.dir), tools = await this.tools();
@@ -122,8 +160,8 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
       const done = await this.progress("writing the theme into the project", () => applyTheme(tools, project.dir, setup));
       // A change made while it was painting stays the theme.
       const now = readTheme(project.dir);
-      writeTheme(project.dir, withTheme(done, now.backdrop, colorsOf(now)));
-      this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the colors and the background are the game's own");
+      writeTheme(project.dir, withTheme(done, now));
+      this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the colors, the fonts and the background are the game's own");
     } finally {
       this.busy = false;
       this.post({ type: "busy", on: false });
@@ -134,7 +172,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
   private async back(project: ProjectInfo): Promise<void> {
     const setup = readTheme(project.dir);
     if (!setup.made.length) return this.send();
-    const changed = foreignTheme(project.dir, withTheme(setup, { ...setup.backdrop, kind: "game" }, noColors()));
+    const changed = foreignTheme(project.dir, withTheme(setup, { backdrop: { ...setup.backdrop, kind: "game" } }));
     if (!(await this.mayTakeOut(setup.made, changed))) return;
     writeTheme(project.dir, takeOutTheme(project.dir, setup));
     this.toldStaying(changed);

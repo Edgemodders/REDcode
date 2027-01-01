@@ -4,7 +4,7 @@ title: Theme Editor
 
 # Theme Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2) and TH3 are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-4).
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2), TH3 and the fonts (TH3b) are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-4).
 
 **The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for three jobs.
 
@@ -79,10 +79,10 @@ A tab with the colors on the left, a preview in the middle and the picked color 
 **Fonts**
 
 1. A row for each of the game's fonts, by what it is for: **Main** (Raj), **Code** (Arame), **Headings** (Blender) and **Others**. Each shows a sample line in its font.
-2. **Choose Font...** takes a `.ttf` or `.otf` file, or a font installed on the PC. A font with several weights fills them all; each can be picked by hand.
-3. **Size** makes all its text larger or smaller. Under it, the game's own sizes one by one: body, small, readable, titles, subtitles.
+2. **Choose Font...** takes a `.ttf` or `.otf` file, or **From This PC...** a font installed on the PC. A font with several weights fills them all; each can be picked by hand.
+3. **Size** makes all its text larger or smaller. (The game's own sizes one by one were planned too, and left out: see TH3b as built.)
 4. The preview shows it at once, with a warning on a text that no longer fits its box.
-5. **Languages**: which letters the font has. A language it cannot write keeps the game's own font, and the editor names it.
+5. **Languages**: which letters the font has. The editor names the languages it cannot write.
 6. A line says that the font goes into the mod, so its license must allow sharing it.
 
 **Apply** writes the theme into the project. Pack and install as always. **Back to the Game's** takes it out again.
@@ -178,6 +178,24 @@ Built on 2026-12-31. **Inventory**, **Cyberware** and **Character** stand beside
 
 Compared by eye with what these screens look like in the game. A comparison with pictures of the owner's own game is still to do.
 
+## TH3b as built: the fonts
+
+Built on 2026-12-31. **Fonts** stands between **Colors** and **Background**.
+
+| Part | How it is |
+|---|---|
+| The rows | Six: **Main** (Rajdhani), **Code** (Arame), **Headings** (Blender Pro), **Orbitron**, **Industry** and **Digital Readout**, each with a sample line. The plan had the last three as one row, but they look nothing alike |
+| Choosing | **Choose Font...** takes one or more `.ttf` or `.otf` files, **From This PC...** the fonts that Windows has installed. Each of the game's weights gets the nearest of them. A click on a weight chooses for it alone. The files are copied into `source/raw/theme` |
+| **Size** | One for each font, 50 to 200%. A new font starts at the size where its text is as wide as the game's, so that it fits where the game's fits. A line says how much wider the text is after a change, and warns from 8% on |
+| How a size works | The font itself is made larger: it counts its lengths in units, and with fewer units to a line everything in it is larger. So a size reaches every text of that font, also those whose size a script or a screen sets |
+| Not built from the plan | The game's own sizes one by one (body, small, readable, titles, subtitles). They reach only half of the texts, and would work against the size of the font |
+| Languages | The game's file is the same for English and the other languages in Latin letters, so a font without their letters leaves gaps there. The editor names those languages. Russian and Ukrainian have files of their own: they get the font when it has their letters, and keep the game's when it does not. Chinese, Japanese, Korean, Thai and Arabic always keep the game's |
+| In the game's files | A replaced font file for each weight, at the game's own path. So a theme with fonts needs neither redscript nor Codeware in the player's game |
+| What is not taken | Collections (`.ttc`), web fonts (`.woff`), damaged files, and files over 12 MB. A font whose maker marked it as not to be passed on is taken, with a warning |
+| The preview | All five screens, in the font as it will be. A click on a text picks its font |
+
+Checked: files written by Apply were read back from the project over REDbridge. Both kinds of font have the width that was meant, and the rest of each file is the same as the game's. Not seen in the game yet (TH-6).
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -193,6 +211,8 @@ Compared by eye with what these screens look like in the game. A comparison with
 - How a theme goes with another mod that changes the same list.
 - Fonts in the HUD. In the menus both ways work: a family pointed to our font by a script, and a replaced font file. A wide font makes long headings run onto their icons.
 - Whether a font changes in the running game, or only after a restart.
+- What the game shows for a letter that a font does not have.
+- What the game shows of a font that holds all its weights in one file. We expect the one it starts with.
 - Whether text drawn on screens in the world and in ads follows the same families.
 - Which screen uses which of the game's darkening settings.
 - Whether some colors sit in TweakDB. The four kinds of records we looked at hold none.

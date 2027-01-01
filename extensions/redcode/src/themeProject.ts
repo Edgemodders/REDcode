@@ -1,13 +1,17 @@
 // The Theme Editor's part in a project (docs/design/theme-editor.md): the theme in source/theme.json, the modder's own
-// picture in source/raw/theme, and Apply, which writes the game's background and its list of colors under source/archive.
+// picture and fonts in source/raw/theme, and Apply, which writes the game's background, its list of colors and its fonts
+// under source/archive.
 // No VS Code imports.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanBackdrop, gameBackdrop, type Backdrop, type BackdropPicture } from "./backdrop";
+import { readFont, sizedFont, type FontFile } from "./fontFile";
+import { fontFile } from "./inkWrite";
 import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { imageSize } from "./newFile";
 import { cleanColors, hasColors, noColors, paintList, type ThemeColors } from "./themeColors";
+import { cleanFonts, fontFiles, fontPaths, FontTypes, hasFonts, writesCyrillic, type ThemeFonts } from "./themeFonts";
 import { followed, gameMains, OwnStyles, RedSheets, sheetTextures, type Rect } from "./themeRecolor";
 import type { PaintJob, PaintOut } from "./themePaint";
 import { gameColors } from "./themeRead";
@@ -32,6 +36,8 @@ export interface ThemeSetup {
   backdrop: Backdrop;
   /** None: the game's own. */
   colors?: ThemeColors;
+  /** None: the game's own. */
+  fonts?: ThemeFonts;
   /** What Apply wrote last. */
   made: MadeFile[];
   /** The background those files were painted from: it is not painted again while it stays. */
@@ -42,13 +48,17 @@ export interface ThemeSetup {
   applied?: string;
 }
 
+/** What the modder sets. */
+export type Theme = Pick<ThemeSetup, "backdrop" | "colors" | "fonts">;
+
 /** Where an editor keeps the modder's own pictures, in source/raw. */
 export type PictureFolder = "theme" | "ads" | "startup";
 export const themeFile = (projectDir: string): string => path.join(projectDir, "source", "theme.json");
 export const pictureFile = (projectDir: string, file: string, folder: PictureFolder = "theme"): string => path.join(projectDir, "source", "raw", folder, file);
 const keyOf = (v: unknown): string => hashOf(Buffer.from(JSON.stringify(v)));
-/** The same for a theme without colors as before there were any. */
-export const themeKey = ({ backdrop, colors }: Pick<ThemeSetup, "backdrop" | "colors">): string => keyOf(colors && hasColors(colors) ? { backdrop, colors: cleanColors(colors) } : backdrop);
+/** The same for a theme without colors and fonts as before there were any. */
+export const themeKey = ({ backdrop, colors, fonts }: Theme): string =>
+  keyOf(fonts && hasFonts(fonts) ? { backdrop, colors: cleanColors(colors), fonts: cleanFonts(fonts) } : colors && hasColors(colors) ? { backdrop, colors: cleanColors(colors) } : backdrop);
 export const colorsOf = (setup: Pick<ThemeSetup, "colors">): ThemeColors => setup.colors ?? noColors();
 export const emptyTheme = (): ThemeSetup => ({ version: 1, backdrop: gameBackdrop(), made: [] });
 
@@ -61,13 +71,13 @@ export function readTheme(projectDir: string): ThemeSetup {
   }
   const j = JSON.parse(text) as Partial<ThemeSetup>;
   if (j?.version !== 1) throw new Error("source/theme.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  const colors = cleanColors(j.colors);
-  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  const colors = cleanColors(j.colors), fonts = cleanFonts(j.fonts);
+  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 /** The setup with other settings of the modder's, and all that Apply knows. */
-export function withTheme(setup: ThemeSetup, backdrop: Backdrop, colors: ThemeColors): ThemeSetup {
-  const { colors: _, ...rest } = setup;
-  return { ...rest, backdrop, ...(hasColors(colors) ? { colors } : {}) };
+export function withTheme(setup: ThemeSetup, { backdrop, colors, fonts }: Theme): ThemeSetup {
+  const { colors: _c, fonts: _f, ...rest } = setup;
+  return { ...rest, backdrop, ...(colors && hasColors(colors) ? { colors } : {}), ...(fonts && hasFonts(fonts) ? { fonts } : {}) };
 }
 export const writeTheme = (projectDir: string, setup: ThemeSetup): void => writeJson(themeFile(projectDir), setup);
 
@@ -80,17 +90,46 @@ export async function addPicture(projectDir: string, source: string, folder: Pic
   if (!PictureTypes.includes(ext)) throw new Error(`${name} is not a picture the editor can read (${PictureTypes.join(", ")}).`);
   const bytes = await fs.promises.readFile(source), size = imageSize(bytes, ext);
   if (size && Math.max(size.width, size.height) > LargestSide) throw new Error(`${name} is ${size.width} by ${size.height}. Make it ${LargestSide} pixels or smaller each way${folder === "theme" ? "; the game's own is 3840 by 2160" : ""}.`);
-  const base = path.basename(source, path.extname(source)).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "picture";
+  return { file: await keepFile(projectDir, source, bytes, folder, "picture"), name };
+}
+/** Puts a file of the modder's into the project and says what it is called there. */
+async function keepFile(projectDir: string, source: string, bytes: Buffer, folder: PictureFolder, nameless: string): Promise<string> {
+  const ext = path.extname(source).slice(1).toLowerCase(), base = path.basename(source, path.extname(source)).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || nameless;
   for (let i = 1; ; i++) {
     const file = `${i === 1 ? base : `${base}_${i}`}.${ext}`, to = pictureFile(projectDir, file, folder);
     if (fs.existsSync(to)) {
-      if (hashOf(await fs.promises.readFile(to)) === hashOf(bytes)) return { file, name };
+      if (hashOf(await fs.promises.readFile(to)) === hashOf(bytes)) return file;
       continue;
     }
     await fs.promises.mkdir(path.dirname(to), { recursive: true });
     await fs.promises.writeFile(to, bytes);
-    return { file, name };
+    return file;
   }
+}
+
+/** Larger ones hold the letters of a whole continent, and would make every start of the game longer. */
+const LargestFont = 12 * 1024 * 1024;
+/** Copies a font into the project, once it is sure that the game can take it. */
+export async function addFont(projectDir: string, source: string): Promise<{ file: string; name: string }> {
+  const name = path.basename(source);
+  if (!FontTypes.includes(path.extname(source).slice(1).toLowerCase())) throw new Error(`${name} is not a font the game takes. Choose a .ttf or an .otf.`);
+  const bytes = await fs.promises.readFile(source);
+  if (bytes.length > LargestFont) throw new Error(`${name} is ${Math.round(bytes.length / 1048576)} MB. Choose one of 12 MB or less.`);
+  const font = fontIn(bytes, name);
+  return { file: await keepFile(projectDir, source, bytes, "theme", "font"), name: `${font.family} ${font.style}`.slice(0, 80) };
+}
+function fontIn(bytes: Buffer, name: string): FontFile {
+  try {
+    return readFont(bytes);
+  } catch (e) {
+    throw new Error(`${name} ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+/** A font of the theme's, from the project. */
+export async function themeFont(projectDir: string, file: string): Promise<Buffer> {
+  const from = pictureFile(projectDir, file);
+  if (!fs.existsSync(from)) throw new Error(`The font ${file} is not in the project's source/raw/theme any more. Choose it again.`);
+  return fs.promises.readFile(from);
 }
 
 export interface ThemeBridge {
@@ -180,7 +219,7 @@ const hasMains = (colors: ThemeColors): boolean => Object.keys(colors.main).leng
 export const foreignTheme = (projectDir: string, setup: ThemeSetup): string[] =>
   foreignFiles(
     projectDir,
-    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : [])],
+    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : []), ...fontPaths(setup.fonts ?? {})],
     setup.made,
   );
 
@@ -246,8 +285,30 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
       made.push(...((setup.tinted === tinted && whole(Red, Red.size)) || (await paintRed(t, projectDir, mains, colors))));
     }
   }
+  if (setup.fonts) made.push(...(await writeFonts(t, projectDir, setup.fonts)));
   removeMade(projectDir, leftOver(setup.made, made));
-  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}) }, setup.backdrop, colors), applied: themeKey(setup) };
+  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}) }, setup), applied: themeKey(setup) };
+}
+
+/** Writes the theme's fonts in the place of the game's. A font in the game is the font's own file in a small wrapper. */
+async function writeFonts(t: ThemeTools, projectDir: string, fonts: ThemeFonts): Promise<MadeFile[]> {
+  const own = new Map<string, Buffer>(), made: MadeFile[] = [];
+  for (const { file } of Object.values(fonts).flatMap((f) => Object.values(f.files))) if (!own.has(file)) own.set(file, await themeFont(projectDir, file));
+  for (const f of fontFiles(fonts, (file) => writesCyrillic(fontIn(own.get(file)!, file)))) {
+    const bytes = f.from ? own.get(f.from)! : await gameFont(t.bridge, f.path);
+    made.push(
+      await makeFile(projectDir, f.path, async (file) => {
+        await t.bridge.fromJson(file, { json: fontFile(Buffer.from(f.size === 1 ? bytes : sizedFont(bytes, f.size)).toString("base64")) });
+        if (!fs.existsSync(file)) throw new Error(`REDbridge wrote nothing at ${f.path}.`);
+      }),
+    );
+  }
+  return made;
+}
+async function gameFont(bridge: Pick<ThemeBridge, "toJson">, gamePath: string): Promise<Buffer> {
+  const { json } = await bridge.toJson(gamePath), bytes = json ? (JSON.parse(json) as { Data: { RootChunk: { fontBuffer?: { Bytes?: string } } } }).Data.RootChunk.fontBuffer?.Bytes : undefined;
+  if (!bytes) throw new Error(`REDbridge gave no font for ${gamePath}.`);
+  return Buffer.from(bytes, "base64");
 }
 
 /** Paints textures into a folder of its own and imports them from there. */
@@ -312,8 +373,8 @@ async function paintBackground(t: ThemeTools, projectDir: string, backdrop: Back
   });
 }
 
-/** Takes Apply's files out again. The theme and the modder's picture stay. */
+/** Takes Apply's files out again. The theme, the modder's picture and the fonts stay. */
 export function takeOutTheme(projectDir: string, setup: ThemeSetup): ThemeSetup {
   removeMade(projectDir, setup.made);
-  return withTheme({ version: 1, backdrop: setup.backdrop, made: [] }, setup.backdrop, colorsOf(setup));
+  return withTheme({ version: 1, backdrop: setup.backdrop, made: [] }, setup);
 }

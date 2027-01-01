@@ -65,3 +65,14 @@ button.themecolor.on, .themelist button.themecolor.on { border-color: var(--acce
 .themestop { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; }
 .themestop input[type="range"] { min-width: 0; width: 100%; accent-color: var(--accent); }
 .themestop input[type="color"] { width: 48px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
+/* Fonts: the game's on the left, the picked one's weights on the right. */
+.themefonts, .themeweights { display: flex; flex-direction: column; gap: 4px; }
+button.themefont { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; text-align: left; min-width: 0; }
+button.themefont.on { border-color: var(--accent); background: var(--vscode-list-activeSelectionBackground); }
+.themefontname { display: flex; gap: 8px; font-size: 12px; min-width: 0; }
+.themefontname span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.themesample { display: block; line-height: 1.25; overflow: hidden; white-space: nowrap; }
+.themesamples { border: 1px solid var(--line); padding: 6px 8px; background: #000; color: #fff; display: flex; flex-direction: column; gap: 2px; }
+button.themeweight { display: flex; justify-content: space-between; gap: 8px; text-align: left; font-size: 12px; min-width: 0; }
+.themeweight span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.themeform .warn { color: var(--vscode-editorWarning-foreground); }

@@ -20,12 +20,33 @@ void main() {
 
 const isRed = (key: string): boolean => RedSheets.some((s) => (s.parts === "all" ? key.startsWith(partKey(s.atlas, "")) : s.parts.some((p) => key === partKey(s.atlas, p))));
 
+/** The fonts of a theme, by `fontKey`: the page's name for one of the modder's, and how large its text is. */
+export type ShownFonts = ReadonlyMap<string, { face?: string; size: number }>;
+
 export class ThemePainter extends AdPainter {
+  private fonts: ShownFonts = new Map();
+  private faces = "";
   private readonly recolor = this.program(Recolor, Fullscreen);
   private readonly frame = this.gl.createFramebuffer()!;
   private readonly table = this.gl.createTexture()!;
   /** The red pictures as the game has them. */
   private readonly plain = new Map<string, Tex>();
+
+  use(fonts: ShownFonts): void {
+    const faces = [...fonts].map(([key, f]) => `${key} ${f.face ?? ""}`).join();
+    if (faces !== this.faces) this.forgetLetters();
+    this.faces = faces;
+    this.fonts = fonts;
+  }
+  sizeOf(key: string): number {
+    return this.fonts.get(key)?.size ?? 1;
+  }
+  protected override family(key: string): string {
+    return this.fonts.get(key)?.face ?? super.family(key);
+  }
+  override textSize(text: string, key: string, size: number): { w: number; h: number } {
+    return super.textSize(text, key, size * this.sizeOf(key));
+  }
 
   /** Shows the red pictures as a theme has them, or without a table as the game does. */
   shift(table: ShiftTable | undefined): void {

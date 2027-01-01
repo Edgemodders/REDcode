@@ -1,17 +1,20 @@
-// The Theme Editor's page (docs/design/theme-editor.md): the colors of the game's menus and HUD (TH2, webview/themeColors.ts)
-// and the background of its pause screens (TH1), a gradient or a picture, painted by the same code that writes it for the
+// The Theme Editor's page (docs/design/theme-editor.md): the colors of the game's menus and HUD (TH2, webview/themeColors.ts),
+// their fonts (TH3b, webview/themeFonts.ts) and the background of its pause screens (TH1), a gradient or a picture, painted by the same code that writes it for the
 // game. The host (src/themeView.ts) keeps the theme in the project.
 
 import { Backdrops, gameBackdrop, lightness, linesOf, MaxStops, paintBackdrop, type Backdrop, type Pixels, type Rgb } from "../src/backdrop";
 import type { ThemeColors } from "../src/themeColors";
+import type { ThemeFonts } from "../src/themeFonts";
 import type { FromPage, ToPage } from "../src/themeTypes";
 import { button, enterLeaves } from "./bbKit";
 import { ColorsPart, GameArt, screenOf } from "./themeColors";
+import { FontsPart, OwnFonts } from "./themeFonts";
 import { hexOf as hex, percent, rgbOf as rgb, slider } from "./themeKit";
 import { el, sideSplitter } from "./viewerKit";
 
 const Parts = [
   { id: "colors", label: "Colors", tip: "The colors of the menus and the HUD" },
+  { id: "fonts", label: "Fonts", tip: "The fonts of the menus and the HUD, and how large their text is" },
   { id: "background", label: "Background", tip: "What lies behind the pause screens: inventory, cyberware, character and the others" },
 ] as const;
 interface PageState {
@@ -35,6 +38,7 @@ const near = (n: number, a: number, z: number): number => Math.max(a, Math.min(z
 let game: { pixels: Pixels; lines: Float32Array } | undefined;
 const pictures = new Map<string, Pixels>();
 const art = new GameArt();
+const ownFonts = new OwnFonts();
 
 async function pixelsOf(url: string): Promise<Pixels> {
   const img = new Image();
@@ -77,6 +81,7 @@ class Page {
   private readonly backdropLeft = el("div", "themeparts");
   private readonly backdropStage = el("div", "themepreview");
   private readonly colors: ColorsPart;
+  private readonly fonts: FontsPart;
   private readonly status = el("span", "dim");
   private readonly beforeButton = button("Before", "Hold it to see the game's own", () => undefined);
   private readonly applyButton = button("Apply", "Write the theme for the game into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
@@ -86,6 +91,7 @@ class Page {
     private readonly project: string,
     private b: Backdrop,
     private c: ThemeColors,
+    private f: ThemeFonts,
     private applied: boolean,
     private made: boolean,
   ) {
@@ -103,6 +109,7 @@ class Page {
           return now();
         },
         backdrop: (before) => this.behind(before),
+        fonts: (before) => ownFonts.shown(before ? {} : this.f),
         change: (kind, make, all) => this.changeColors(kind, make, all),
         settled: () => this.settled(),
         fromPicture: () => this.host({ type: "colorsFromPicture" }),
@@ -113,6 +120,16 @@ class Page {
       },
       screenOf(state.screen),
     );
+    const fontsNow = () => this.f;
+    this.fonts = new FontsPart({
+      own: ownFonts,
+      get fonts() {
+        return fontsNow();
+      },
+      change: (kind, make, all) => this.changeFonts(kind, make, all),
+      settled: () => this.settled(),
+      choose: (id, style, installed) => this.host({ type: "chooseFonts", id, installed, ...(style ? { style } : {}) }),
+    });
     body.append(this.left, this.main, this.side);
     root.replaceChildren(body);
     sideSplitter(body, this.side, {
@@ -146,7 +163,7 @@ class Page {
     }
     document.onkeydown = (e) => this.key(e);
     this.drawAll();
-    this.wantPicture();
+    this.wantFiles();
   }
 
   private host(m: FromPage): void {
@@ -182,6 +199,16 @@ class Page {
   /** The game's colors and screens have come. */
   arrived(): void {
     this.colors.drawAll();
+    this.fonts.drawAll();
+  }
+  /** One of the theme's own fonts has come. */
+  fontCame(): void {
+    this.fonts.drawAll();
+    this.colors.paint();
+  }
+  chosenFonts(m: Extract<ToPage, { type: "chosenFonts" }>): void {
+    this.fonts.chosen(m.id, m.style, m.fonts);
+    this.fontCame();
   }
   palette(p: Pixels): void {
     this.colors.palette(p);
@@ -189,7 +216,8 @@ class Page {
   chosen(picture: { file: string; name: string }): void {
     this.change("picture", (b) => ({ ...b, kind: "picture", picture: { x: 0.5, y: 0.5, scale: 1, darker: 0.5, blur: 0, ...picture } }), true);
   }
-  private wantPicture(): void {
+  private wantFiles(): void {
+    for (const file of ownFonts.missing(this.f)) vscode.postMessage({ type: "wantFont", file });
     const p = this.b.picture;
     if (p && !pictures.has(p.file)) vscode.postMessage({ type: "wantPicture", file: p.file });
   }
@@ -214,10 +242,19 @@ class Page {
     if (all) this.colors.drawAll();
     else this.colors.drawQuick();
   }
-  private kept(): string {
-    return JSON.stringify([this.b, this.c]);
+  private changeFonts(kind: string, make: (f: ThemeFonts) => ThemeFonts, all = false): void {
+    const old = this.kept();
+    this.f = make(this.f);
+    if (!this.remember(kind, old)) return;
+    this.drawBar();
+    if (all) this.fonts.drawAll();
+    else this.fonts.drawQuick();
+    this.colors.paint();
   }
-  /** Puts a change into the one history that both parts share. */
+  private kept(): string {
+    return JSON.stringify([this.b, this.c, this.f]);
+  }
+  /** Puts a change into the one history that the parts share. */
   private remember(kind: string, old: string): boolean {
     if (this.kept() === old) return false;
     if (!kind.startsWith("slide:") || kind !== this.lastKind) this.undo.push(old);
@@ -236,7 +273,7 @@ class Page {
     clearTimeout(this.waiting);
     const send = () => {
       this.waiting = 0;
-      vscode.postMessage({ type: "theme", backdrop: this.b, colors: this.c });
+      vscode.postMessage({ type: "theme", backdrop: this.b, colors: this.c, fonts: this.f });
     };
     if (now) send();
     else this.waiting = window.setTimeout(send, 200);
@@ -244,15 +281,16 @@ class Page {
   private step(from: string[], to: string[]): void {
     const was = from.pop();
     if (!was) return;
-    const [b, c] = JSON.parse(was) as [Backdrop, ThemeColors], other = JSON.stringify(b) !== JSON.stringify(this.b) ? "background" : "colors";
+    const [b, c, f] = JSON.parse(was) as [Backdrop, ThemeColors, ThemeFonts], other = JSON.stringify(b) !== JSON.stringify(this.b) ? "background" : JSON.stringify(f) !== JSON.stringify(this.f) ? "fonts" : "colors";
     to.push(this.kept());
     this.b = b;
     this.c = c;
+    this.f = f;
     this.lastKind = "";
     this.applied = false;
     this.save();
     this.drawAll();
-    this.wantPicture();
+    this.wantFiles();
     // What Undo changed must be in sight.
     if (other !== (state.part ?? "colors")) this.open(other);
   }
@@ -278,7 +316,7 @@ class Page {
     this.left.scrollTop = this.side.scrollTop = 0;
   }
   private drawAll(): void {
-    const part = state.part ?? "colors", colors = part === "colors";
+    const part = state.part ?? "colors", screens = part === "colors" ? this.colors : part === "fonts" ? this.fonts : undefined;
     this.tabs.replaceChildren(
       ...Parts.map((p) => {
         const b = button(p.label, p.tip, () => this.open(p.id), p.id === part ? "on" : "");
@@ -289,12 +327,14 @@ class Page {
     const show = (box: HTMLElement, ...now: HTMLElement[]) => {
       if (now.some((n) => n.parentElement !== box)) box.replaceChildren(...now);
     };
-    show(this.left, this.tabs, colors ? this.colors.left : this.backdropLeft);
-    show(this.main, colors ? this.colors.stage : this.backdropStage);
-    if (colors) {
-      show(this.side, this.colors.side);
+    show(this.left, this.tabs, screens?.left ?? this.backdropLeft);
+    show(this.main, screens ? this.colors.stage : this.backdropStage);
+    this.colors.onText = part === "fonts" ? (family) => this.fonts.pickText(family) : undefined;
+    if (screens) {
+      show(this.side, screens.side);
       this.drawBar();
-      return this.colors.drawAll();
+      screens.drawAll();
+      return this.colors.paint();
     }
     this.drawBar();
     this.drawKinds();
@@ -552,6 +592,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   if (m.type === "none") say("The Theme Editor keeps its theme in a project. Open the folder of one, or make a new one.", button("New Project...", "Make a WolvenKit project in a folder", () => vscode.postMessage({ type: "newProject" }), "main"));
   else if (m.type === "error") say(m.text);
   else if (m.type === "chosen") page?.chosen(m.picture);
+  else if (m.type === "font") void ownFonts.take(m.file, m.bytes, m.text).then(() => page?.fontCame());
+  else if (m.type === "chosenFonts") void Promise.all(m.fonts.map((f) => ownFonts.take(f.file, f.bytes))).then(() => page?.chosenFonts(m));
   else if (m.type === "busy") page?.setBusy(m.on);
   else if (m.type === "game")
     void pixelsOf(m.url)
@@ -571,7 +613,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "art") void art.take(m, (text) => vscode.postMessage({ type: "log", text })).then(() => page?.arrived());
   else if (m.type === "setup") {
     if (page && shown === m.project) return page.told(m.applied, m.made);
-    page = new Page(m.project, m.backdrop, m.colors, m.applied, m.made);
+    if (shown !== m.project) ownFonts.clear();
+    page = new Page(m.project, m.backdrop, m.colors, m.fonts, m.applied, m.made);
     shown = m.project;
   }
 });

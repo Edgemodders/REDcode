@@ -1,6 +1,6 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes ten mods, each a folder and a zip to add in EDGEdeck:
+// Writes eleven mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
@@ -10,6 +10,8 @@
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
 //   EDGE Theme Colors Test    a whole theme as the Theme Editor writes it (TH-5): Violet's colors, red pictures and background; not with EDGE Theme Test
+//   EDGE Theme Fonts Test     fonts as the Theme Editor writes them (TH-6): Comic Sans for Main, a game font of the .otf kind for Code and at another
+//                             size, Headings larger; goes with EDGE Theme Colors Test, not with EDGE Theme Test
 //   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
@@ -17,8 +19,8 @@
 // EDGE Startup Test is never on together with Team (they change the same file) or with Menu (the same script), and only
 // one of Menu and EDGE Menu Video Test at a time (both put a video behind the menu).
 // The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
-// (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: two mods hold copies of
-// game files (a video, a song) for this PC's test only.
+// (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: three mods hold copies of
+// files that are not ours (a video, a song, fonts) for this PC's test only.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -256,8 +258,27 @@ mods.push(
     const project = fs.mkdtempSync(path.join(out, "work", "theme-")), violet = (list) => list.find((x) => x.name === "Violet");
     fs.mkdirSync(path.join(project, "source", "archive"), { recursive: true });
     const tools = { bridge, cache: path.join(project, "cache"), paint: (job) => paintAside(path.join(repo, "extensions/redcode/dist/themePaint.js"), job) };
-    const done = await themes.applyTheme(tools, project, themes.withTheme(themes.readTheme(project), violet(Backdrops).backdrop, violet(ColorSets).colors));
+    const done = await themes.applyTheme(tools, project, themes.withTheme(themes.readTheme(project), { backdrop: violet(Backdrops).backdrop, colors: violet(ColorSets).colors }));
     if (done.made.length < 25) throw new Error(`The theme is only ${done.made.length} files`);
+    fs.cpSync(path.join(project, "source", "archive"), m.archive, { recursive: true });
+  }),
+);
+mods.push(
+  await mod("EDGE Theme Fonts Test", undefined, async (m) => {
+    const dist = (f) => load(path.join(repo, "extensions/redcode/dist", f)), themes = dist("themeProject.js"), { readFont } = dist("fontFile.js"), fonts = dist("themeFonts.js");
+    const project = fs.mkdtempSync(path.join(out, "work", "fonts-")), windows = path.join(process.env.SystemRoot ?? "C:\\Windows", "Fonts"), [main, code] = fonts.Families;
+    fs.mkdirSync(path.join(project, "source", "archive"), { recursive: true });
+    // A game font of the .otf kind stands for a modder's: changed in size, in another family's place.
+    const { json } = await bridge.toJson("base\\gameplay\\gui\\fonts\\industry\\industry_demi.fnt"), otf = path.join(project, "industry.otf");
+    fs.writeFileSync(otf, Buffer.from(JSON.parse(json).Data.RootChunk.fontBuffer.Bytes, "base64"));
+    const usual = await themes.addFont(project, path.join(windows, "comic.ttf")), bold = await themes.addFont(project, path.join(windows, "comicbd.ttf")), own = await themes.addFont(project, otf), read = (p) => readFont(fs.readFileSync(themes.pictureFile(project, p.file)));
+    const theme = {
+      main: { size: fonts.fittingSize(main, read(usual)), files: fonts.shareOut(main, [usual, bold].map((pick) => ({ pick, font: read(pick) }))) },
+      code: { size: 1.2, files: fonts.shareOut(code, [{ pick: own, font: read(own) }]) },
+      headings: { size: 1.3, files: {} },
+    };
+    const done = await themes.applyTheme({ bridge, cache: path.join(project, "cache"), paint: async () => {} }, project, themes.withTheme(themes.readTheme(project), { backdrop: themes.readTheme(project).backdrop, fonts: theme }));
+    if (done.made.length !== 12) throw new Error(`The fonts are ${done.made.length} files, not 12`);
     fs.cpSync(path.join(project, "source", "archive"), m.archive, { recursive: true });
   }),
 );

@@ -4,6 +4,7 @@
 import { contrast, type Rgb } from "../src/oklab";
 import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, noColors, paintList, split, type MainKey, type Paint, type ThemeColors } from "../src/themeColors";
 import { followed, gameMains, markedLead, pixelShift, shiftTable } from "../src/themeRecolor";
+import { fontKey } from "../src/adTypes";
 import { BackdropFilm } from "../src/themeScreens";
 import type { ThemeArt, ToPage } from "../src/themeTypes";
 import type { InkDrawable } from "../src/inkLayout";
@@ -11,7 +12,7 @@ import { AdScene, type AdPainter } from "./adDraw";
 import { fonts, gamePictures, loadFont } from "./adOwn";
 import { button } from "./bbKit";
 import { hexOf, rgbOf, slider } from "./themeKit";
-import { ThemePainter } from "./themePainter";
+import { ThemePainter, type ShownFonts } from "./themePainter";
 import { el } from "./viewerKit";
 
 const Screens = [
@@ -37,6 +38,7 @@ class ThemeScene extends AdScene {
   override at(t: number, painter: AdPainter): InkDrawable[] {
     this.pieces = super.at(t, painter);
     for (const d of this.pieces) {
+      if (d.text && painter instanceof ThemePainter) d.text.size *= painter.sizeOf(fontKey(d.text.family ?? "", d.text.weight ?? ""));
       const c = this.colors.get(d.bind?.tintColor ?? "");
       if (c) d.tint = [...c, d.tint[3]];
       else if (markedLead(d.bind?.tintColor)) d.tint = [...this.own([d.tint[0], d.tint[1], d.tint[2]]), d.tint[3]];
@@ -81,7 +83,7 @@ export class GameArt {
     this.trouble = undefined;
   }
   /** `backdrop` paints the menu background, for the screens that lie over it. */
-  draw(id: ScreenId, theme: ThemeColors, colors: ReadonlyMap<string, Rgb>, width: number, backdrop: () => HTMLCanvasElement): ThemeScene | undefined {
+  draw(id: ScreenId, theme: ThemeColors, colors: ReadonlyMap<string, Rgb>, fonts: ShownFonts, width: number, backdrop: () => HTMLCanvasElement): ThemeScene | undefined {
     if (!this.data || !this.painter) return undefined;
     let scene = this.scenes.get(id);
     if (!scene) this.scenes.set(id, (scene = new ThemeScene(this.data, id)));
@@ -93,6 +95,7 @@ export class GameArt {
       this.painter.shift(shift && shiftTable(shift, 17));
       this.shifted = key;
     }
+    this.painter.use(fonts);
     scene.colors = colors;
     scene.own = (v) => followed(v, mains, theme);
     if (overBackdrop(id)) this.painter.film(BackdropFilm, backdrop());
@@ -104,6 +107,8 @@ export class GameArt {
 export interface ColorsHost {
   readonly art: GameArt;
   readonly colors: ThemeColors;
+  /** The theme's fonts, or none for the game's own. */
+  fonts(before: boolean): ShownFonts;
   /** The theme's menu background, or the game's own, painted when it has changed. */
   backdrop(before: boolean): HTMLCanvasElement;
   /** One change; `kind` starting with "slide:" joins the one before it, until `settled`. */
@@ -133,6 +138,8 @@ export class ColorsPart {
   private asked = 0;
   private hiding = 0;
   before = false;
+  /** What a click on a text does while the fonts are open, in place of picking a color. */
+  onText: ((family: string | undefined) => void) | undefined;
 
   constructor(
     private readonly host: ColorsHost,
@@ -161,7 +168,6 @@ export class ColorsPart {
     room.append(this.frame);
     this.stage.append(this.screens, room, this.note);
     this.frame.addEventListener("click", (e) => this.pickAt(e));
-    this.frame.title = "Click a piece to pick its color";
     new ResizeObserver(() => this.paint()).observe(this.frame);
     this.drawScreens();
   }
@@ -207,10 +213,11 @@ export class ColorsPart {
       this.asked = 0;
       if (!this.stage.isConnected) return;
       const { art } = this.host, theme = this.before ? noColors() : this.host.colors, now = paintList(art.colors, theme);
-      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, theme, now, width, () => this.host.backdrop(this.before));
+      const width = Math.round(Math.max(320, this.frame.clientWidth) * Math.min(devicePixelRatio, 2)), scene = art.draw(this.screen, theme, now, this.host.fonts(this.before), width, () => this.host.backdrop(this.before));
       this.pieces = scene?.pieces ?? [];
-      const hard = this.before ? undefined : hardToRead(now);
-      this.note.textContent = !scene ? (art.trouble ?? "Reading the game's colors and screens. The first time takes a moment.") : this.before ? "The game's own colors." : (hard ?? "Click a piece to pick its color. The game's own screens, with a moment of play put into them.");
+      const hard = this.before || this.onText ? undefined : hardToRead(now), piece = this.onText ? "text to pick its font" : "piece to pick its color";
+      this.frame.title = `Click a ${piece}`;
+      this.note.textContent = !scene ? (art.trouble ?? "Reading the game's colors and screens. The first time takes a moment.") : this.before ? "The game's own." : (hard ?? `Click a ${piece}. The game's own screens, with a moment of play put into them.`);
       this.note.classList.toggle("warn", !!scene && !!hard);
     });
   }
@@ -225,7 +232,7 @@ export class ColorsPart {
     const r = this.frame.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 3840, y = ((e.clientY - r.top) / r.height) * 2160;
     let best: { d: InkDrawable; size: number } | undefined;
     for (const d of this.pieces) {
-      if (!d.bind?.tintColor || d.opacity * d.around < 0.03) continue;
+      if ((this.onText ? !d.text : !d.bind?.tintColor) || d.opacity * d.around < 0.03) continue;
       const [a, b, c, e2, tx, ty] = d.m, det = a * e2 - b * c;
       if (!det) continue;
       const px = (e2 * (x - tx) - c * (y - ty)) / det, py = (a * (y - ty) - b * (x - tx)) / det, size = Math.abs(det) * d.w * d.h;
@@ -234,6 +241,7 @@ export class ColorsPart {
       // The smallest piece there: a menu's shadow lies under all of it.
       if (px >= -bx && py >= -by && px <= d.w + bx && py <= d.h + by && (!best || size <= best.size)) best = { d, size };
     }
+    if (this.onText) return void (best && this.onText(best.d.text!.family));
     const name = best?.d.bind?.tintColor, main = markedLead(name);
     if (name) this.pick(main ? { main } : { name });
   }

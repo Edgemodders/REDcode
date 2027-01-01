@@ -16,6 +16,8 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+/** A font to test with, from the three.js package. */
+const kenpixel = fileURLToPath(new URL("../../../node_modules/three/examples/fonts/ttf/kenpixel.ttf", import.meta.url));
 const hs = require("../dist/hotSwap.js");
 const ec = require("../dist/exportCache.js");
 const lib = require("../dist/library.js");
@@ -5085,7 +5087,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       },
     };
     const t = { bridge, cache: path.join(tmp, "themecolorscache"), paint: async (job) => (painted.push(job.do), paintAside(require.resolve("../dist/themePaint.js"), job)) };
-    let theme = tp.withTheme(tp.readTheme(dir), tp.readTheme(dir).backdrop, { main: { main: { color: [0, 0, 1], glow: 1.5 } }, own: {} });
+    let theme = tp.withTheme(tp.readTheme(dir), { backdrop: tp.readTheme(dir).backdrop, colors: { main: { main: { color: [0, 0, 1], glow: 1.5 } }, own: {} } });
     tp.writeTheme(dir, theme);
     assert.deepEqual(tp.readTheme(dir), theme);
     theme = await tp.applyTheme(t, dir, theme);
@@ -5100,17 +5102,86 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual([v(normal.properties[0]), v(normal.properties[1]), v(normal.properties[2]), v(techie.properties[0])], [{ $type: "HDRColor", Red: 0, Green: 0, Blue: 1.5, Alpha: 0.5 }, v(game.Data.RootChunk.styles[0].properties[1]), 0.25, v(game.Data.RootChunk.styles[1].properties[0])]);
     assert.deepEqual(gameColors(game.Data.RootChunk).map((c) => c.name), ["MainColors.Red", "MainColors.Green"]);
     // One color by itself moves no picture, and with the same main colors none is painted again.
-    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, { ...theme.colors, own: { "MainColors.Green": { color: [1, 1, 1], glow: 1 } } }));
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: { ...theme.colors, own: { "MainColors.Green": { color: [1, 1, 1], glow: 1 } } } }));
     assert.deepEqual([painted.length, theme.made.length], [1, 2 + reds.length]);
-    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, { main: {}, own: theme.colors.own }));
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: { main: {}, own: theme.colors.own } }));
     assert.deepEqual([painted.length, theme.made.map((m) => m.path), fs.existsSync(at(...reds[0].split("\\")))], [1, [list], false]);
     // One that somebody else made is named before Apply writes over it.
     fs.mkdirSync(path.dirname(at(...reds[0].split("\\"))), { recursive: true });
     fs.writeFileSync(at(...reds[0].split("\\")), "theirs");
-    assert.deepEqual(tp.foreignTheme(dir, tp.withTheme(theme, theme.backdrop, { main: { main: { color: [0, 1, 0], glow: 1 } }, own: {} })), [reds[0]]);
+    assert.deepEqual(tp.foreignTheme(dir, tp.withTheme(theme, { ...theme, colors: { main: { main: { color: [0, 1, 0], glow: 1 } }, own: {} } })), [reds[0]]);
     // The colors taken back leave nothing of it in the project.
-    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, theme.backdrop, tc.noColors()));
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: tc.noColors() }));
     assert.deepEqual([theme.made, fs.existsSync(at(...list.split("\\")))], [[], false]);
+  });
+
+  await check("theme editor: a font is read, shared out over the game's weights, and made larger without touching the one it came from", () => {
+    const { readFont, sizedFont } = require("../dist/fontFile.js"), tf = require("../dist/themeFonts.js"), bytes = fs.readFileSync(kenpixel), font = readFont(bytes), main = tf.Families[0];
+    assert.deepEqual([font.family, font.kind, font.variable, font.italic, font.sizes, font.locked, font.has("A"), font.has("\u4e00")], ["KenPixel", "ttf", false, false, true, false, true, false]);
+    const before = Buffer.from(bytes), large = sizedFont(bytes, 1.25);
+    assert.ok(Math.abs(readFont(large).width(tf.Sample) / font.width(tf.Sample) - 1.25) < 0.002);
+    assert.ok(before.equals(bytes), "the font it was made from stays as it was");
+    // The whole file's sum is the one the format asks for.
+    let all = 0;
+    for (let p = 0; p < large.length; p += 4) all = (all + ((large[p] ?? 0) * 2 ** 24 + ((large[p + 1] ?? 0) << 16) + ((large[p + 2] ?? 0) << 8) + (large[p + 3] ?? 0))) >>> 0;
+    assert.equal(all, 0xb1b0afba);
+    for (const [make, says] of [[() => Buffer.from("ttcf00000000"), /\.ttc/], [() => Buffer.from("wOF200000000"), /web font/], [() => Buffer.from("hello, no font here"), /not a font/], [() => Buffer.alloc(0), /not a font/], [() => bytes.subarray(0, 3000), /damaged/]]) assert.throws(() => readFont(make()), says);
+    const own = (weight, italic = false) => ({ pick: { file: `f${weight}${italic ? "i" : ""}.ttf`, name: `F ${weight}` }, font: { weight, italic } });
+    const shared = (family, ...c) => Object.values(tf.shareOut(family, c)).map((p) => p.file);
+    assert.deepEqual(shared(main, own(700), own(400)), ["f400.ttf", "f400.ttf", "f700.ttf", "f700.ttf"]);
+    assert.deepEqual(shared(tf.Families[2], own(400), own(400, true), own(700)), ["f400.ttf", "f400i.ttf", "f700.ttf", "f400i.ttf"]);
+    assert.deepEqual(shared(main, own(300, true)), Array(4).fill("f300i.ttf"), "a slanted one alone is taken all the same");
+    assert.equal(tf.fittingSize(main, { width: () => main.wide * 1.25 }), 0.8);
+    assert.equal(tf.fittingSize(main, { width: () => 1 }), 1.4);
+  });
+
+  await check("theme editor: the fonts of a theme that came from anywhere hold only files of the project, and say who is left out", () => {
+    const tf = require("../dist/themeFonts.js"), pick = (file, name = "N") => ({ file, name });
+    assert.deepEqual(tf.cleanFonts({ main: { size: 9, files: { Medium: pick("a_1.ttf"), Bold: pick("..\\x.ttf"), Regular: pick("a.exe"), Nothing: pick("a.ttf") } }, code: { size: 1, files: {} }, headings: { size: "x", files: null }, other: { size: 2, files: {} }, digital: 3 }), { main: { size: 2, files: { Medium: pick("a_1.ttf") } } });
+    for (const x of [null, 1, "a", []]) assert.deepEqual(tf.cleanFonts(x), {});
+    const all = (c) => ({ has: (l) => c(l.codePointAt(0)) });
+    assert.deepEqual(tf.languagesMissing(all((n) => n < 128)), ["French", "German", "Italian", "Spanish", "Portuguese", "Polish", "Czech", "Hungarian", "Turkish"]);
+    assert.deepEqual(tf.languagesMissing(all((n) => n < 256)), ["French", "Polish", "Czech", "Hungarian", "Turkish"]);
+    assert.deepEqual([tf.languagesMissing(all(() => true)), tf.writesCyrillic(all(() => true)), tf.writesCyrillic(all((n) => n < 256))], [[], true, false]);
+    // A chosen font without Russian letters leaves those two languages the game's file; a size alone reaches them too.
+    const at = (fonts, cyrillic) => tf.fontFiles(fonts, () => cyrillic).map((f) => `${f.path.split("\\").pop()} ${f.from ?? "game"} ${f.size}`), medium = { main: { size: 1, files: { Medium: pick("a.ttf") } } };
+    assert.deepEqual(at(medium, false), ["raj-medium.fnt a.ttf 1"]);
+    assert.deepEqual(at(medium, true), ["raj-medium.fnt a.ttf 1", "rajdhani_medium_neu.fnt a.ttf 1"]);
+    assert.equal(at({ main: { size: 1.2, files: { Medium: pick("a.ttf") } } }, false).length, 5);
+    assert.deepEqual(at({}, true), []);
+    const { fontsListed } = require("../dist/installedFonts.js");
+    assert.deepEqual(fontsListed("\r\nHKEY_LOCAL_MACHINE\\X\r\n    Arial (TrueType)    REG_SZ    arial.ttf\r\n    My Font (OpenType)    REG_SZ    D:\\f\\my font.otf\r\n    Cambria (TrueType)    REG_SZ    cambria.ttc\r\n    Roman    REG_SZ    roman.fon\r\n", "C:\\Windows\\Fonts"), [{ name: "Arial", file: "C:\\Windows\\Fonts\\arial.ttf" }, { name: "My Font", file: "D:\\f\\my font.otf" }]);
+  });
+
+  await check("theme editor: Apply writes the fonts at the game's own places, each at its size, and takes them out again", async () => {
+    const tp = require("../dist/themeProject.js"), { readFont } = require("../dist/fontFile.js"), dir = path.join(tmp, "themefonts"), at = (...p) => path.join(dir, "source", "archive", ...p);
+    fs.mkdirSync(at(), { recursive: true });
+    const p = await tp.addFont(dir, kenpixel), again = await tp.addFont(dir, kenpixel), wide = (b) => readFont(b).width("Night City"), game = fs.readFileSync(kenpixel);
+    assert.deepEqual([p, again], [{ file: "kenpixel.ttf", name: "KenPixel Regular" }, p]);
+    fs.writeFileSync(path.join(dir, "no.ttf"), "nothing");
+    await assert.rejects(tp.addFont(dir, path.join(dir, "no.ttf")), /^Error: no\.ttf is not a font the game takes/);
+    const { fontFile } = require("../dist/inkWrite.js");
+    const bridge = { toJson: async () => ({ json: fontFile(game.toString("base64")) }), fromJson: async (file, o) => (fs.mkdirSync(path.dirname(file), { recursive: true }), fs.writeFileSync(file, o.json)) }, t = { bridge, cache: path.join(tmp, "themefonts-cache"), paint: async () => {} };
+    const written = (f) => Buffer.from(JSON.parse(fs.readFileSync(f, "utf8")).Data.RootChunk.fontBuffer.Bytes, "base64"), fonts = (...x) => at("base", "gameplay", "gui", "fonts", ...x);
+    const none = tp.readTheme(dir), keyWithout = tp.themeKey(none);
+    let theme = tp.withTheme(none, { backdrop: none.backdrop, fonts: { main: { size: 1.25, files: { Medium: p } }, digital: { size: 1, files: { Regular: p } }, headings: { size: 0.8, files: {} } } });
+    assert.notEqual(tp.themeKey(theme), keyWithout);
+    theme = await tp.applyTheme(t, dir, theme);
+    // Four weights and Russian's Semi-Bold (this font has no Russian letters), the headings' four, and one.
+    assert.equal(theme.made.length, 10);
+    for (const [f, k] of [[fonts("raj", "raj-medium.fnt"), 1.25], [fonts("raj", "raj-bold.fnt"), 1.25], [fonts("digital_readout", "digitalreadoutupright.fnt"), 1], [fonts("blender", "book", "blenderpro-book.fnt"), 0.8]]) assert.ok(Math.abs(wide(written(f)) / wide(game) - k) < 0.002, `${path.basename(f)} is ${wide(written(f)) / wide(game)}, not ${k}`);
+    tp.writeTheme(dir, theme);
+    assert.deepEqual(tp.readTheme(dir), theme);
+    assert.equal(theme.applied, tp.themeKey(theme));
+    // One that somebody else put there is asked about; what Apply made is not.
+    assert.deepEqual(tp.foreignTheme(dir, theme), []);
+    fs.writeFileSync(fonts("raj", "raj-bold.fnt"), "theirs");
+    assert.deepEqual(tp.foreignTheme(dir, theme), ["base\\gameplay\\gui\\fonts\\raj\\raj-bold.fnt"]);
+    fs.rmSync(path.join(dir, "source", "raw", "theme", p.file));
+    await assert.rejects(tp.applyTheme(t, dir, theme), /Choose it again/);
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { backdrop: theme.backdrop }));
+    assert.deepEqual([theme.made, tp.themeKey(theme)], [[], keyWithout]);
+    assert.ok(!fs.existsSync(fonts("raj", "raj-medium.fnt")));
   });
 
   await check("theme editor: what is outside the game's list follows the nearest main color, picture and all", () => {
