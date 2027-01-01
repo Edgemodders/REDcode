@@ -162,6 +162,8 @@ function page(title: string, releaseKey: string, nonce: string): string {
   /* One line always: its height is kept free of the game, and a change of it docks the game again. */
   #bar { max-width: 100%; box-sizing: border-box; white-space: nowrap; }
   #bar > * { flex: none; }
+  /* The words after the key give way first: what the line says matters more. */
+  #bar #back { flex: 0 1000 auto; min-width: 0; margin-left: -6px; overflow: hidden; text-overflow: ellipsis; }
   #bar #status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--vscode-foreground); }
   button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground); border: 1px solid transparent; padding: 2px 9px; cursor: pointer; font: inherit; }
   select { background: var(--vscode-dropdown-background); color: var(--vscode-dropdown-foreground); border: 1px solid var(--vscode-dropdown-border, transparent); font: inherit; padding: 2px 4px; }
@@ -175,7 +177,7 @@ ${buttonInline(nonce)}
   <span id="status">Starting…</span>
   <select id="size" disabled title="The game's size. Needs REDnode running in the game."><option>Size</option></select>
   <button id="stop" title="Let the game go: it becomes an ordinary window again, at your own size">Undock</button>
-  <span><kbd>${releaseKey}</kbd> returns to VS Code</span>
+  <kbd title="${releaseKey} returns to VS Code">${releaseKey}</kbd><span id="back">returns to VS Code</span>
 </div>
 <script nonce="${nonce}">
   const vscode = acquireVsCodeApi();
@@ -391,15 +393,21 @@ async function runTab(deps: GameViewDeps, mine: Session, o: { gamePath: string; 
   };
   // The size the game had first is the player's own, also when it fitted the tab as it was.
   let sizing: Promise<void> = Promise.resolve();
+  let docked: { width: number; height: number; cut: boolean } | undefined;
   resize = (resolution) => {
     // One after the other: each lets the game go and docks it again.
-    sizing = sizing.then(() => (mine.ended || mine.done ? undefined : setSize(resolution, first)));
+    sizing = sizing.then(() => {
+      if (mine.ended || mine.done) return;
+      // The size it has: no change would come, and the docking would wait for one.
+      if (sizes && docked && sizes.windowMode === WindowModes[0] && sizes.resolution === resolution && `${docked.width}x${docked.height}` === resolution) return showSizes(sizes);
+      return setSize(resolution, first);
+    });
   };
-  let docked: { width: number; height: number; cut: boolean } | undefined;
   let cutLine: string | undefined;
   /** What the line says of a docked game that is not played: that a part of it is cut, or nothing special. */
   const cutNow = () => {
-    cutLine = docked?.cut ? `The game is ${docked.width}x${docked.height}, bigger than this tab: a part of it shows.${sizes ? " Pick a smaller size." : ""}` : undefined;
+    // What to do comes first: in a narrow tab, where this is said, the line is cut at its end.
+    cutLine = docked?.cut ? `${sizes ? "Pick a smaller size: the game" : "A part of the game shows: it"} is ${docked.width}x${docked.height}, bigger than this tab.` : undefined;
     return cutLine ?? Idle;
   };
   refitted = () => {
