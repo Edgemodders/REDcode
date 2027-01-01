@@ -9,6 +9,7 @@ body { overflow: hidden; }
 .perkbody { --side: 300px; }
 .perkstage { background: #000; cursor: grab; outline-offset: -1px; touch-action: none; }
 .perkstage.over { cursor: pointer; }
+.perkstage.linking { cursor: crosshair; }
 .perkstage.moving { cursor: grabbing; }
 .perkstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .perkside { overflow: auto; min-width: 0; }
@@ -21,3 +22,47 @@ body { overflow: hidden; }
 .perktext button.link { padding: 1px 0; text-align: left; }
 .perktext button.record { margin-top: 12px; }
 .perkicon { width: 120px; height: 120px; align-self: center; border: 1px solid var(--line); }
+
+/* --- changing the trees --- */
+.perktabs button.changed::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 6px; border-radius: 50%; background: var(--cyan); vertical-align: middle; }
+.perkmarks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+.perkmarks .mine { fill: var(--cyan); stroke: #000; }
+.perkmarks .bare { stroke: var(--vscode-editorWarning-foreground); stroke-width: 2; stroke-dasharray: 3 5; }
+.perkmarks .place { fill: none; stroke: #8a93a3; stroke-dasharray: 4 4; }
+.perkmarks .place.good { stroke: var(--cyan); stroke-width: 2; stroke-dasharray: none; }
+.perkmarks .place.over { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2; }
+.perkmarks .place.no { stroke: var(--vscode-editorError-foreground); }
+.perkmarks .pull { stroke: #fff; stroke-width: 2; }
+.perkmarks .handle { fill: #000; stroke: var(--cyan); stroke-width: 3; }
+.perkghost { position: absolute; left: 0; top: 0; pointer-events: none; opacity: .85; }
+.perkghost[hidden] { display: none; }
+.perksaid { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: 80%; padding: 6px 12px; background: var(--vscode-editorWidget-background, #111); border: 1px solid var(--line); pointer-events: none; }
+.perktext .warn, .perkclosed .warn { color: var(--vscode-editorWarning-foreground); }
+.perkclosed { margin-top: 12px; }
+.perkrow { display: flex; align-items: center; gap: 8px; width: 100%; }
+.perkrow > :first-child { min-width: 0; flex: 1; }
+.perkrow .warn { font-size: 12px; white-space: nowrap; }
+.perktext .perkrow.head h3 { margin-bottom: 4px; }
+button.perkcross { padding: 0 6px; flex: none; border-color: transparent; }
+.perktools { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.perktools.middle { align-self: center; }
+.perktext .perktabs { margin: 4px 0; }
+.perkname, .perkwords { width: 100%; box-sizing: border-box; }
+.perktext .perkname { margin-top: 4px; font-size: 14px; }
+.perkwords { resize: vertical; line-height: 1.45; }
+.perkstat { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; width: 100%; margin: 4px 0; align-items: center; }
+.perkstatname { grid-column: 1 / 3; text-align: left; overflow-wrap: anywhere; }
+.perkstat select, .perkstat input { min-width: 0; width: 100%; box-sizing: border-box; }
+.perkstat input { grid-column: 2 / 4; }
+.perkpick { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; padding: 8px 12px; background: var(--vscode-editor-background); cursor: default; }
+.perkpick .head { flex: none; margin-bottom: 8px; }
+.perkpick h2 { margin: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+.perkpick h3 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: var(--dim); }
+.perkpick [hidden] { display: none; }
+.perkpick .animfilter { width: 220px; }
+.perkitems { overflow: auto; }
+button.perkitem { display: grid; grid-template-columns: minmax(140px, 260px) 1fr; gap: 12px; width: 100%; padding: 4px 6px; border-color: transparent; background: none; text-align: left; align-items: baseline; }
+button.perkitem .dim { white-space: pre-line; }
+.perkicons { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, 52px); gap: 4px; align-content: start; }
+button.perkiconpick { width: 52px; height: 52px; padding: 5px; background: #000; }
+.perkglyph { display: grid; place-items: center; }

@@ -125,6 +125,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
+| [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 not run; the rules, the files and the page checked by script |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4904,6 +4905,55 @@ The Perk Trees tab, which shows the game's six perk screens (`docs/design/perk-t
 | 2026-12-30, unit checks | 6 new in `scripts/unit.mjs`: the rules for cells and wires, the previews and the red line, the texts, the layout. All pass |
 | 2026-12-30, by script in a test copy of VS Code 1.151.1 (REDbridge 0.24.0, REDnode HUD theme, scratch project) | **PV-1 to PV-6 as expected**: 33 s the first time, 0.7 s after; 18 different pictures for the six trees in their three looks; a real key press for F. The tab is there again after Reload Webviews |
 | 2026-12-30, against the game's own pictures (taken by EDGEweb the same day) | All six trees: the same places, icons, wires and looks. Technical Ability at level 15 and Relic by the pixel: 94% and 96% within 8 of 255 |
+
+## Changing the perk trees (PT2)
+
+The Perk Trees tab changes the game's trees in the open project (`docs/design/perk-trees.md`, PT2 as built).
+
+**In the editor.** Before: a scratch WolvenKit project that may be thrown away, and REDcode: Open Perk Trees run once, so that its first read of half a minute is done. In the tab, "the panel" is the part at the right.
+
+| Step | Do | Should see |
+|---|---|---|
+| PE-1 | In a window with no project open, press **Ctrl+Shift+P**, run **REDcode: Open Perk Trees** and drag the small perk left of **Painkiller** (the large one in the middle of Body's bottom row) | The picture moves, not the perk. The panel says **Open a project to change the perks.** and has **New Project...** |
+| PE-2 | Open the scratch project's folder and the tab again. In **Body**, drag the small perk at the right of Painkiller over the picture, hold it, then let go on an empty dashed place | While it is held, dashed frames stand at every empty place and its picture is under the pointer. Let go: it stands there, with a small cyan dot, and a dot is beside **Body** at the top. At the top right **Not applied yet** |
+| PE-3 | Press **Ctrl+Z**, then **Ctrl+Y** | It is back in its place, then in the new one |
+| PE-4 | Drag one small perk onto a large one | They change places: the small one's picture is in a large cell now, and the other way round |
+| PE-5 | Point at **Painkiller**: a round handle is at its top edge. Drag from the handle to **Fury Road** (the large perk at the right of the bottom row) | A white line follows the pointer. After it: a dotted yellow line between the two, and in Fury Road's panel **Painkiller** under **Needs**, with **no line** beside it |
+| PE-6 | Point at **Fury Road** and drag from its handle to **Painkiller** | A line of text over the picture says that neither could be bought, and nothing changes |
+| PE-7 | Click **Painkiller**. In the panel press **Icon...** and pick another picture, then type another name in the box under it and press Enter | The picture in the tree and in the panel is the new one. The name is under **Needs** of the perks that need it |
+| PE-8 | In the panel press **Add Level**, then **Stats** under **Level 2**, **Add Stat...**, type `health` in the Filter and press Enter. Put 50 in the number box | The cell says 2/2. Level 2's text says **Health +50** by itself |
+| PE-9 | Under **Level 1** press **From a Perk...**, type `stamina` in the Filter and click a row | Level 1's text is that perk's, and a line says whose it is |
+| PE-10 | Press **Legend** under **Tier** | **Asks for Body 20**, and a note that its row on the screen still says 4 |
+| PE-11 | Click another perk and press **Delete**. Click beside the perks, then **Put Back** in the panel | It is gone from the tree, listed under **Taken out**, and then back with every line it had |
+| PE-12 | Press **Apply** and look in the Explorer under `source/resources/r6` | At the top right **In the project**. `tweaks/<mod>/perk_trees.yaml` holds only the perks you changed, and `scripts/<mod>/perk_trees.reds` is there |
+| PE-13 | Close the tab and open it again | Your changes are there, and **In the project** |
+| PE-14 | Press **Back to the Game's** and answer the question | Both files are gone from `source/resources`. Your changes are still in the tab, as **Not applied yet** |
+| PE-15 | Press **Reset Tree** in the panel with no perk picked (Esc), then click **Relic** and drag one perk onto another | Body is the game's again. On Relic the two perks change places |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, unit checks | 7 new in `scripts/unit.mjs`: moving and swapping, circles and needs without a line, taking out and putting back, cleaning, the tweak, the script, Apply and Back. All pass |
+| 2026-12-31, by script | On the game's real perks (REDbridge 0.25.0): 2,400 random changes over the six trees never put two perks in one place or a need in a circle, and a reset of every perk leaves nothing behind. The script compiles with the installed game's own compiler. The page in Chrome over a scratch project: dragging, swapping, linking, the pickers, stats, typing as one step of Undo, Apply, no error. Not run in VS Code |
+
+**In the game.** Before: `node tools/probes/perk-trees/build.mjs <new folder>` with `REDCODE_GAME_PATH` and `REDBRIDGE_EXE` set, after REDcode is built, makes `EDGE Perk Edit Test.zip`, which the editor's own code wrote. None of the four EDGE Perk Test mods may be on. Use an old save with Body between 4 and 8, one that may be lost, and never save over a save that matters.
+
+| Step | Do | Should see |
+|---|---|---|
+| PG-1 | Without the mod: load the save, open the menu, **Character**, **BODY**. Buy **Painkiller** and **Comeback Kid** if they are not bought. Write down the perk points left and V's highest health. Save as a new save, call it save P, and quit | Both are gold |
+| PG-2 | In EDGEdeck add and turn on **EDGE Perk Edit Test**, deploy, start the game, load save P and open **BODY** | In the bottom row: **Fly Swatter** in a large cell at the left, **Fury Road** in a small cell where **Speed Junkie** was, **Speed Junkie** in the large cell at the right, and **Comeback Kid** gone. **Army of One** has the fist of **Quake** and is called **EDGE Renamed** |
+| PG-3 | Read the perk points left | One more than in PG-1: Comeback Kid's came back |
+| PG-4 | Point at **Dorph-head** | It looks closed, not ready to buy: it needs EDGE Renamed in full now |
+| PG-5 | Point at **EDGE Renamed** and read its three levels. Buy it three times and write down V's highest health after each | The texts: the game's words for more health (+35), **Health +100**, and **The third level, in words of our own. Health +10%.** Highest health goes up by about 35, then 100, then a tenth |
+| PG-6 | Point at **Dorph-head** again, and buy it | It is ready now and can be bought |
+| PG-7 | Buy **Fly Swatter** | It can be bought at Body 4, and needs nothing before it |
+| PG-8 | Save as a new save, call it save Q, and load it | Everything as before the save, points and health too |
+| PG-9 | Quit, turn the mod off, deploy, start and load save Q | It loads and nothing breaks. Write down what is bought, the points left and V's highest health |
+
+After: take EDGE Perk Edit Test out of EDGEdeck and deploy. Go on from a save made before the test.
+
+| Run | Result |
+|---|---|
+| 2026-12-31, built, by script | The mod's script compiles with the installed game's own compiler. Nothing has run in the game |
 
 ## Perk Trees (PT0)
 

@@ -195,8 +195,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   tweakTree = new TweakTree(tweakDb, tweakClaims);
   locTree = new LocTree(() => bridge, () => project?.dir);
   tweakPanel = new TweakRecordPanel(context.extensionUri, tweakDb, tweakClaims, log, (gamePath) => void openGameFileByPath(gamePath));
-  const perkTrees = new PerkTreesView(context.extensionUri, () => bridge, path.join(storage.fsPath, "perks"), log);
   const editorTab = (folder: string) => ({ extensionUri: context.extensionUri, bridge: () => bridge, project: () => project, projectChanged: projectChanged.event, cache: path.join(storage.fsPath, folder), log });
+  const perkTrees = new PerkTreesView(editorTab("perks"));
   const startupEditor = new StartupView(editorTab("startup"));
   const themeEditor = new ThemeView(editorTab("theme"));
   const adEditor = new AdView(editorTab("ads"), (gamePath) => void openGameFileByPath(gamePath), (sector, select) => openSectorInEditor(sector, { select }));

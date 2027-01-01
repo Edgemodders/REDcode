@@ -10,7 +10,7 @@ import * as path from "node:path";
 import { Atlases, chunk, GameFont, gameJson, pictureFile, Pictures, readFonts, str, type InkCall } from "./inkArt";
 import { InkHandles, inkDrawables, plain, type InkDrawable } from "./inkLayout";
 import { readRawStyle, styleValue } from "./inkStyle";
-import { partKey, type CellPiece, type PerkArt, type PerkData, type PerkPart, type PerkScreen, type PerkStyle, type PerkTree, type PerkTreePerk, type PerkTrees, type Rgba } from "./perkTypes";
+import { partKey, type CellPiece, type PerkArt, type PerkData, type PerkLevel, type PerkPart, type PerkPlaceRule, type PerkScreen, type PerkStyle, type PerkTree, type PerkTreePerk, type PerkTrees, type Rgba } from "./perkTypes";
 
 export { pictureFile };
 export type PerkCall = InkCall;
@@ -19,7 +19,7 @@ type Json = Record<string, unknown>;
 const ScreenFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks.inkwidget";
 const StyleFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks_style.inkstyle";
 /** Raise it when the art worked out from the files changes shape. */
-const ArtVersion = 4;
+const ArtVersion = 5;
 
 /** The styles of a file and of the ones it imports, the values looked up. */
 async function readStyle(call: PerkCall, file: string): Promise<PerkStyle> {
@@ -250,9 +250,12 @@ export async function perkTrees(call: PerkCall, art: PerkArt, dir: string, langu
   const perks = await all("NewPerk", ["slot", "requiresPerks", "enumName", "levels", "tier", "category", "perkIcon", "loc_name_key", "loc_desc_key", "uiData"]);
   const slots = await all("NewPerkSlot", ["enumName"]);
   const tiers = await all("NewPerkTier", ["enumName", "requiredAttributePoints"]);
-  const levels = await all("NewPerkLevelData", ["loc_desc_key", "uiData"]);
+  const levels = await all("NewPerkLevelData", ["loc_desc_key", "uiData", "dataPackage"]);
   const values = await all("NewPerkLevelUIData", ["floatValues", "intValues", "nameValues"]);
   const attributes = await all("AttributeData", ["perks"]);
+  const packages = await all("GameplayLogicPackage", ["stats", "effectors", "items", "statPools"]);
+  const changes = await all("ConstantStatModifier", ["statType", "modifierType", "value"]);
+  const stats = await all("Stat", ["enumName", "localizedName"]);
 
   const keys = new Set<string>([...Object.values(Tiers), ...Trees.flatMap((t) => t.short ?? [])]);
   // The game's records write it both ways, "Lockey#88053" too.
@@ -260,6 +263,7 @@ export async function perkTrees(call: PerkCall, art: PerkArt, dir: string, langu
   const keyOf = (k: string) => `LocKey#${k.slice(7)}`;
   for (const s of [art.attribute, art.relic]) for (const p of s.pieces) if ("piece" in p && p.piece.text?.key) keys.add(p.piece.text.key);
   for (const r of [...perks.values(), ...levels.values()]) for (const k of [r.flats.loc_name_key, r.flats.loc_desc_key]) if (isKey(k)) keys.add(keyOf(k));
+  for (const s of stats.values()) if (isKey(s.flats.localizedName)) keys.add(keyOf(s.flats.localizedName));
   const found = await call<Record<string, { female?: string; male?: string } | null>>("loc.get", { keys: [...keys], language, projectDir: null });
   const texts: Record<string, string> = {};
   for (const [k, v] of Object.entries(found)) if (v) texts[k] = v.female || v.male || "";
@@ -277,14 +281,24 @@ export async function perkTrees(call: PerkCall, art: PerkArt, dir: string, langu
   const atlases = new Atlases(call, pictures, read, art.textures);
   const wanted = new Set([...perks.values()].map((p) => p.flats.perkIcon).filter((i): i is string => typeof i === "string"));
   const records = wanted.size ? await all("UIIcon", ["atlasResourcePath", "atlasPartName"]) : new Map<string, Rec>();
-  for (const id of wanted) {
+  const known = new Set<string>();
+  const addIcon = async (id: string, again: boolean) => {
     const r = records.get(id);
     const atlas = String(r?.flats.atlasResourcePath ?? "");
-    if (!r || !atlas) continue;
-    icons[id] = partKey(atlas, String(r.flats.atlasPartName));
-    await atlases.add(atlas);
-    if (read[icons[id]]) art.parts[icons[id]] = read[icons[id]];
-  }
+    if (!r || !atlas) return;
+    const key = partKey(atlas, String(r.flats.atlasPartName));
+    if (!again && (known.has(key) || !read[key])) return;
+    known.add(key);
+    if (again) await atlases.add(atlas);
+    // One of the game's perks names a picture its atlas does not have.
+    if (!read[key]) return;
+    icons[id] = key;
+    art.parts[key] = read[key];
+  };
+  for (const id of wanted) await addIcon(id, true);
+  // The same pictures hold icons no perk uses today, and those are to be had too, each once.
+  const pages = new Set(Object.values(icons).map((k) => k.slice(0, k.lastIndexOf("|"))));
+  for (const [id, r] of records) if (!icons[id] && pages.has(partKey(String(r.flats.atlasResourcePath ?? ""), "").slice(0, -1))) await addIcon(id, false);
 
   // The screen's lines stand for the tiers' own levels, whatever its file says: the file still has 16 where TweakDB asks 15.
   const asked = Object.keys(Tiers).map((name) => [...tiers.values()].find((t) => String(t.flats.enumName) === name)?.flats.requiredAttributePoints);
@@ -307,6 +321,10 @@ export async function perkTrees(call: PerkCall, art: PerkArt, dir: string, langu
         const tier = tiers.get(String(f.tier));
         const levelIds = (f.levels as string[] | undefined) ?? [];
         const tierName = String(tier?.flats.enumName ?? "");
+        const own = textOf(
+          perks.get(id),
+          levelIds.map((l) => levels.get(l)),
+        );
         return [
           {
             id,
@@ -316,20 +334,65 @@ export async function perkTrees(call: PerkCall, art: PerkArt, dir: string, langu
             points: Number(tier?.flats.requiredAttributePoints ?? 0),
             category: String(f.category).includes("Master") ? "Master" : String(f.category).includes("Milestone") ? "Milestone" : "Simple",
             name: isKey(f.loc_name_key) ? (texts[keyOf(f.loc_name_key)] ?? id) : id,
-            text: textOf(
-              perks.get(id),
-              levelIds.map((l) => levels.get(l)),
-            ),
-            levelTexts: levelIds.map((l) => textOf(levels.get(l))),
+            type: String(f.enumName ?? ""),
+            // A level that says nothing of its own says what its perk says.
+            levelTexts: levelIds.map((l) => textOf(levels.get(l), [perks.get(id)]) || own),
+            levelIds,
             tier: texts[Tiers[tierName]] ?? "",
+            tierId: String(f.tier ?? ""),
             icon: typeof f.perkIcon === "string" ? f.perkIcon : undefined,
           },
         ];
       }),
     };
   });
-  return { trees, icons, texts };
+
+  const places: Record<string, PerkPlaceRule> = {};
+  const slotId = new Map([...slots].map(([id, r]) => [String(r.flats.enumName), id]));
+  for (const t of trees) {
+    const screen = t.relic ? art.relic : art.attribute;
+    // A cell's look goes with one kind of perk, and a row with one tier, in all of the game's trees.
+    const kinds = new Map(t.perks.map((p) => [screen.places.find((x) => x.slot === p.slot)?.cell, p.category]));
+    for (const { slot, cell } of screen.places) {
+      const id = slotId.get(slot), category = kinds.get(cell), there = t.perks.find((p) => p.slot === slot);
+      if (!id || !category) continue;
+      const rule = (places[slot] ??= { id, category, relic: t.relic });
+      if (there?.tierId && !t.relic) rule.tier ??= there.tierId;
+    }
+  }
+
+  const perkLevels: Record<string, PerkLevel> = {};
+  const uses = new Map<string, string[]>();
+  for (const t of trees) {
+    for (const p of t.perks) {
+      const f = perks.get(p.id)!.flats;
+      p.levelIds.forEach((id, i) => {
+        const l = levels.get(id)?.flats ?? {}, effect = typeof l.dataPackage === "string" ? l.dataPackage : undefined, q = effect ? packages.get(effect)?.flats : undefined;
+        const key = [l.loc_desc_key, f.loc_desc_key].find(isKey), ui = [l.uiData, f.uiData].find((u): u is string => typeof u === "string");
+        const many = (k: string) => (q?.[k] as unknown[] | undefined) ?? [];
+        const lines = many("stats").map((s) => changes.get(String(s))?.flats);
+        const plainly = lines.flatMap((s) => (s && typeof s.value === "number" ? [{ stat: String(s.statType), kind: String(s.modifierType), value: s.value }] : []));
+        for (const s of plainly) uses.set(s.stat, [...(uses.get(s.stat) ?? []), s.kind === "Multiplier" ? `x${round(s.value)}` : `${s.value < 0 ? "" : "+"}${round(s.kind === "AdditiveMultiplier" ? s.value * 100 : s.value)}${s.kind === "AdditiveMultiplier" ? "%" : ""}`]);
+        const more = plainly.length !== lines.length || !lines.length || ["effectors", "items", "statPools"].some((k) => many(k).length > 0);
+        perkLevels[id] = { text: p.levelTexts[i], ...(key ? { key } : {}), ...(ui ? { ui } : {}), ...(effect ? { effect } : {}), stats: plainly, more };
+      });
+    }
+  }
+  const named = (id: string, s: Rec) => {
+    const k = s.flats.localizedName, said = isKey(k) ? (texts[keyOf(k)] ?? "").trim() : "";
+    return said && !/obsolete/i.test(said) ? said : uses.has(id) ? String(s.flats.enumName).replace(/([a-z])([A-Z])/g, "$1 $2") : "";
+  };
+  const list = [...stats]
+    .map(([id, s]) => ({ id, name: /ModifierHelper$/.test(id) ? "" : named(id, s), uses: [...new Set(uses.get(id) ?? [])].slice(0, 4) }))
+    .filter((s) => s.name)
+    .sort((a, b) => Number(!a.uses.length) - Number(!b.uses.length) || a.name.localeCompare(b.name, "en"));
+  const tierList = [...tiers]
+    .filter(([, t]) => Tiers[String(t.flats.enumName)])
+    .map(([id, t]) => ({ id, name: texts[Tiers[String(t.flats.enumName)]] ?? String(t.flats.enumName), points: Number(t.flats.requiredAttributePoints ?? 0) }))
+    .sort((a, b) => a.points - b.points);
+  return { trees, icons, texts, tiers: tierList, places, levels: perkLevels, stats: list };
 }
+const round = (v: number): string => String(Math.round(v * 1000) / 1000);
 
 /**
  * Everything the editor shows, from the cache when this game build was read before in this language. Reading it takes

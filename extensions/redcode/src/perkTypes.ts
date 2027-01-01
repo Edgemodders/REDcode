@@ -6,6 +6,7 @@ export { FontLine } from "./inkLayout";
 import type { InkPart, Rgba } from "./inkTypes";
 export { fontFile, partKey } from "./inkTypes";
 export type { InkPart as PerkPart, Rgba } from "./inkTypes";
+import type { PerkChanges } from "./perkEdit";
 import type { PerkLevelMark, PerkNode, WireLink } from "./perkState";
 
 /** A style's property, such as `PerkCellBase.iconColor`, in each of its states. */
@@ -52,10 +53,14 @@ export interface PerkArt {
 
 export interface PerkTreePerk extends PerkNode {
   name: string;
-  /** What the perk does, then what each level does. Rich text tags are taken out and the numbers put in. */
-  text: string;
+  /** Its name in the game's list of perks, "Body_Central_Perk_1_1". */
+  type: string;
+  /** What each level does, as the game's tooltip says it. Rich text tags are taken out and the numbers put in. */
   levelTexts: string[];
+  /** Its levels' records. */
+  levelIds: string[];
   tier: string;
+  tierId: string;
   icon?: string;
 }
 
@@ -71,6 +76,28 @@ export interface PerkTree {
 /** The page's name for a weight of the game's font. */
 export const fontFamily = (weight: string): string => `REDcode Raj ${weight}`;
 
+/** A level of a game perk: what another perk takes when it takes this one's effects. */
+export interface PerkLevel {
+  text: string;
+  /** Its text's key, its numbers and its effects, by their records: its own, or its perk's where it has none. */
+  key?: string;
+  ui?: string;
+  effect?: string;
+  /** What of its effects is plain changes to V's stats. */
+  stats: { stat: string; kind: string; value: number }[];
+  /** It does more than those, or nothing that stands in its record. */
+  more: boolean;
+}
+
+/** A place on a perk screen, as all the game's trees use it. */
+export interface PerkPlaceRule {
+  /** Its NewPerkSlot record. */
+  id: string;
+  category: PerkNode["category"];
+  /** The NewPerkTier record of its row. */
+  tier?: string;
+  relic: boolean;
+}
 
 export interface PerkTrees {
   trees: PerkTree[];
@@ -78,6 +105,14 @@ export interface PerkTrees {
   icons: Record<string, string>;
   /** The screen's own texts by LocKey. */
   texts: Record<string, string>;
+  /** The attribute trees' tiers, the lowest first. */
+  tiers: { id: string; name: string; points: number }[];
+  /** By slot. */
+  places: Record<string, PerkPlaceRule>;
+  /** By record. */
+  levels: Record<string, PerkLevel>;
+  /** Stats of V that a perk can change. Those the game's perks change come first. */
+  stats: { id: string; name: string; /** How the game's perks change it: "+35". */ uses: string[] }[];
 }
 
 export interface PerkData extends PerkTrees {
@@ -89,3 +124,13 @@ export function styled(style: PerkStyle, property: string | undefined, state: st
   const states = property ? style[property] : undefined;
   return states ? (states[state] ?? states.Default) : undefined;
 }
+
+// What the page and its host tell each other.
+export type FromPerkPage = { type: "ready" } | { type: "log"; text: string } | { type: "record"; path: string } | { type: "changes"; changes: PerkChanges } | { type: "apply" } | { type: "back" } | { type: "newProject" };
+export type ToPerkPage =
+  | { type: "progress" | "error"; text: string }
+  /** The pictures, in the art's order, and the font's weights. */
+  | { type: "data"; data: PerkData; textures: string[]; fonts: Record<string, string> }
+  | { type: "busy"; on: boolean }
+  /** No project: there is nothing to keep changes in. */
+  | { type: "setup"; project?: string; dir?: string; changes: PerkChanges; applied: boolean; made: boolean; error?: string };

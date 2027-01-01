@@ -53,7 +53,7 @@ Its code and files are studied only, never copied.
 1. Pick a tree: Body, Reflexes, Technical Ability, Intelligence, Cool or Relic.
 2. Drag a perk to an empty place, or onto another perk to swap them. Drag from one perk to another to make the second need the first. The circuit lights up. While you drag, the places that have a circuit to this one are marked.
 3. Click a perk to change its name, text, icon, tier and levels in a panel. **Preview** shows the tree as not reachable, ready to buy or bought.
-4. It is saved in the project as a TweakXL file that holds only what changed, with the texts in the project's own text file. Pack as usual.
+4. It is saved in the project as a TweakXL file that holds only what changed, with the texts in the same file. Pack as usual.
 
 Two mods that change different perks work together. If both change the same thing, one of them wins.
 
@@ -95,7 +95,7 @@ PT0 needs a save the owner can lose: the second test may damage it. The steps ar
 Read in the game's scripts while PT0 was written, for PT5:
 
 - The game opens a perk for buying only when an attribute goes up or the perk before it is bought. In a save that has that perk already, a new perk behind it would never open by itself, so the script that adds it asks the game to look again.
-- A save keeps a list of the perks that are open for buying, and the game only adds to it. A perk a mod gives another parent stays open there if its old parent was bought: it looks ready to buy, and the click is refused, since buying asks what it needs now. Seen in the game on 2026-12-31 (PK-5). For PT2: a small script beside the tweak can close such perks when a save loads (the game's `LockNewPerk`; not tried). A save that never had the old parent does not show it. By the script, such a perk could even be bought while its new parent is not open yet (the check skips a parent that is not in the list; read, not seen), which is one more reason to close it.
+- A save keeps a list of the perks that are open for buying, and the game only adds to it. A perk a mod gives another parent stays open there if its old parent was bought: it looks ready to buy, and the click is refused, since buying asks what it needs now. Seen in the game on 2026-12-31 (PK-5). For PT2: a small script beside the tweak closes such perks when a save loads (the game's `LockNewPerk`; built, not seen in the game yet). A save that never had the old parent does not show it. By the script, such a perk could even be bought while its new parent is not open yet (the check skips a parent that is not in the list; read, not seen), which is one more reason to close it.
 - A save keeps a new perk by its name: bought under number 900, it was still bought when the mod gave it 901 (PK-8, 2026-12-31). So two mods do not mix up each other's perks as long as the names differ, and the editor puts the mod's name in front.
 - Resetting all perks goes through the numbers 0 to 188 and no further. A new perk has a higher number, so it would stay bought and its point would not come back, unless our script sells it.
 
@@ -117,6 +117,24 @@ What it took to match the game, measured on its own pictures at 3840 by 2160:
 
 Next to the game's pictures all six trees have the same places, icons, wires and looks. On the two pictures with nothing in the way (Technical Ability at level 15, Relic), 94 and 96 of 100 pixels in the tree's area are within 8 of 255 of the game's, the game's mouse pointer counted as a difference. Left out on purpose: the shine the game puts around its brightest lines, which is an effect over the whole screen. "REQUIRES" above the attribute's button is larger in the game's pictures; that may be a text size setting (not checked).
 
+## PT2 as built
+
+Built 2026-12-31: the same tab changes the trees of the open project. `src/perkEdit.ts` holds the rules and writes the two files for the game (no imports of Node: the page uses it too), `src/perkProject.ts` the project's side, `webview/perkPanel.ts` the panel. The changes are in `source/perks/game.redcode-perks.json`. **Apply** writes `r6/tweaks/<mod>/perk_trees.yaml` and, when a save has to be put right, `r6/scripts/<mod>/perk_trees.reds`. **Back to the Game's** takes both out, and never a file the modder changed.
+
+| What | How |
+|---|---|
+| Moving | Drag a perk to an empty place, or onto another to swap them. The places where the game has a line for everything that perk is joined to are marked in cyan |
+| A place decides the kind and the tier | In all the game's trees each place has one kind of cell (small, large, diamond) and one tier, that of its row. So a moved perk takes both from its new place. The tier can then be picked by hand |
+| Linking | Drag from the round handle on a perk to the perk that should need it, or **Add Need...** and **Add...** in the panel. A need that would go in a circle is refused, since neither perk could then be bought |
+| A need with no line | It works in the game, and the player does not see it. The editor shows it dotted and says "no line" |
+| What a level does | The game's own, what another of the game's perks does, or V's stats with numbers. Up to three levels: the game's tooltip has room for three |
+| Another perk's effects | Copied into records of the mod's own, so that V can have both perks at once |
+| Perks the game's scripts know by name | About 80. Part of what they do is in those scripts, and does not go along to another perk. The editor says so where it matters |
+| Texts | In the tweak itself: the game's fields take plain text, as PT0's test showed. So no text file, and no need of ArchiveXL |
+| A save made before the mod | The script gives back the points of a perk that was taken out or has fewer levels now, closes a perk V may not have yet, and opens what has become open. A perk V has bought stays |
+
+Players need TweakXL, and redscript when there is a script.
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -129,5 +147,5 @@ Next to the game's pictures all six trees have the same places, icons, wires and
 ## Not checked
 
 - A script that puts right what a save made without the mod loses (see what the test in the game showed).
-- What happens to points already spent on a perk that a mod moves or takes out of its tree.
+- What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back, and EDGEweb's next start of the game shows whether it does (PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

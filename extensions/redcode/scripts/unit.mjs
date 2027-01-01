@@ -4435,6 +4435,99 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(perkText("{float_3}", { floatValues: [1] }), "{float_3}");
   });
 
+  const pe = require("../dist/perkEdit.js"), pp = require("../dist/perkProject.js");
+  // Three rows: two small places and a large one in the first, one of each in the second, one on top.
+  const perkPlaces = { A: ["T1", "Simple"], B: ["T1", "Simple"], M: ["T1", "Milestone"], C: ["T2", "Simple"], N: ["T2", "Milestone"], Top: ["T3", "Master"] };
+  const gamePerk = (type, slot, requires = [], levels = 1) => {
+    const [tierId, category] = perkPlaces[slot];
+    return { id: `NewPerks.${type}`, type, slot, category, requires: requires.map((r) => `NewPerks.${r}`), levels, levelIds: Array.from({ length: levels }, (_, i) => `NewPerks.${type}_L${i}`), levelTexts: Array.from({ length: levels }, (_, i) => `${type} ${i + 1}`), name: type, tierId, tier: tierId, points: { T1: 4, T2: 9, T3: 15 }[tierId], icon: "UIIcon.X" };
+  };
+  const gameTree = { id: "BodyAttributeData", name: "Body", short: "BODY", relic: false, perks: [gamePerk("Root", "M", [], 2), gamePerk("Side", "A", ["Root"]), gamePerk("Next", "N", ["Root"], 3), gamePerk("End", "Top", ["Next"])] };
+  const perkGame = {
+    trees: [gameTree],
+    icons: { "UIIcon.X": "a|x", "UIIcon.Y": "a|y" },
+    tiers: [["T1", 4], ["T2", 9], ["T3", 15]].map(([id, points]) => ({ id, name: id, points })),
+    places: Object.fromEntries(Object.entries(perkPlaces).map(([slot, [tier, category]]) => [slot, { id: `NewPerks.${slot}_Slot`, category, tier, relic: false }])),
+    levels: Object.fromEntries(gameTree.perks.flatMap((g) => g.levelIds.map((l, i) => [l, { text: g.levelTexts[i], key: `LocKey#${i}`, effect: `${l}_E`, stats: [], more: true }]))),
+    stats: [{ id: "BaseStats.Health", name: "Health", uses: ["+35"] }],
+  };
+  const P = (type) => `NewPerks.${type}`, perksNow = (changes) => new Map(pe.changedTree(perkGame, gameTree, changes).perks.map((x) => [x.type, x]));
+  await check("perk trees: a moved perk takes the place's row and kind, and the perk that stood there goes the other way", () => {
+    const moved = pe.movePerk(perkGame, gameTree, {}, P("Side"), "C");
+    assert.deepEqual(moved, { [P("Side")]: { slot: "C", tier: "T2" } });
+    const swapped = pe.movePerk(perkGame, gameTree, moved, P("Side"), "N"), now = perksNow(swapped);
+    assert.deepEqual([now.get("Side").slot, now.get("Side").category, now.get("Next").slot, now.get("Next").category, now.get("Next").tierId], ["N", "Milestone", "C", "Simple", "T2"]);
+    // Back where it was: nothing is left of the change.
+    assert.deepEqual(pe.movePerk(perkGame, gameTree, moved, P("Side"), "A"), {});
+    assert.equal(pe.movePerk(perkGame, gameTree, moved, P("Side"), "Nowhere"), moved);
+  });
+  await check("perk trees: a need that would go in a circle is refused, and one without a line is named", () => {
+    const perks = gameTree.perks;
+    assert.equal(pe.mayNeed(perks, P("Side"), P("Next")), "yes");
+    assert.equal(pe.mayNeed(perks, P("Root"), P("Next")), "already");
+    assert.equal(pe.mayNeed(perks, P("End"), P("Root")), "circle", "End needs Next, which needs Root");
+    const links = new Map([["M", [{ target: "A", wires: ["1"], asks: [], together: true }, { target: "N", wires: ["2"], asks: [], together: true }]], ["N", [{ target: "Top", wires: ["3"], asks: [], together: true }]]]);
+    assert.deepEqual(pe.bareNeeds(perks, links), []);
+    assert.deepEqual(pe.bareNeeds([...perksNow(pe.movePerk(perkGame, gameTree, {}, P("Side"), "B")).values()], links), [{ from: P("Root"), to: P("Side") }]);
+  });
+  await check("perk trees: a perk taken out is needed no more, and put back it is needed again", () => {
+    const out = pe.takeOutPerk({}, P("Next"));
+    assert.deepEqual([perksNow(out).has("Next"), perksNow(out).get("End").requires], [false, []]);
+    assert.deepEqual(pe.resetPerk(perkGame, gameTree, out, P("Next")), {});
+    // Another perk stands in its place by now: that one goes home.
+    const taken = pe.movePerk(perkGame, gameTree, out, P("Side"), "N"), back = perksNow(pe.resetPerk(perkGame, gameTree, taken, P("Next")));
+    assert.deepEqual([back.get("Next").slot, back.get("Side").slot], ["N", "A"]);
+    // Reset when its own need has come to need it: that need is left out.
+    const turned = { [P("Side")]: { requires: [] }, [P("Root")]: { requires: [P("Side")] } };
+    assert.deepEqual(perksNow(pe.resetPerk(perkGame, gameTree, turned, P("Side"))).get("Side").requires, []);
+  });
+  await check("perk trees: changes from a file are cleaned before they reach a tweak or a script", () => {
+    const dirty = { "NewPerks.Root": { name: "x".repeat(300), slot: 'A"', icon: "UIIcon.Y\n  $type: Evil", requires: ["NewPerks.Root", "NewPerks.Side", "a b"], levels: [{ of: "no id" }, { stats: [{ stat: "BaseStats.Health", kind: "Odd", value: 2 }, { stat: "x", kind: "Additive", value: 1 }, { stat: "BaseStats.Health", kind: "Additive", value: null }] }, {}, {}, {}] }, "bad key": { out: true }, "NewPerks.Side": { out: "yes" } };
+    const clean = pe.cleanChanges(dirty);
+    assert.deepEqual(Object.keys(clean), ["NewPerks.Root"]);
+    assert.deepEqual([clean["NewPerks.Root"].name.length, clean["NewPerks.Root"].slot, clean["NewPerks.Root"].icon, clean["NewPerks.Root"].requires], [200, undefined, undefined, ["NewPerks.Side"]]);
+    assert.deepEqual(clean["NewPerks.Root"].levels, [{ stats: [] }, { stats: [{ stat: "BaseStats.Health", kind: "Additive", value: 2 }] }, { stats: [] }]);
+    for (const v of [undefined, null, [], "x", 3]) assert.deepEqual(pe.cleanChanges(v), {});
+  });
+  await check("perk trees: the tweak says only what is changed, copies other perks' effects, and writes stats of its own", () => {
+    const changes = {
+      [P("Side")]: { slot: "C", tier: "T2", name: 'A "b"\n', icon: "UIIcon.Y", levels: [{ of: P("Next_L2") }, { stats: [{ stat: "BaseStats.Health", kind: "AdditiveMultiplier", value: 0.25 }] }] },
+      [P("Root")]: { levels: [{ of: P("Root_L0"), text: "Mine" }, { of: P("Root_L1") }] },
+      [P("Next")]: { out: true },
+    };
+    const t = pe.perkTweak(perkGame, changes, "my_mod");
+    for (const line of ["NewPerks.BodyAttributeData.perks:\n  - !remove NewPerks.Next\n", "NewPerks.Side.slot: NewPerks.C_Slot\n", "NewPerks.Side.tier: T2\n", 'NewPerks.Side.loc_name_key: "A \\"b\\"\\n"\n', "NewPerks.Side.perkIcon: UIIcon.Y\n", "NewPerks.Side.levels: [ my_mod.Side_Level1, my_mod.Side_Level2 ]\n", "NewPerks.End.requiresPerks: []\n", 'NewPerks.Root_L0.loc_desc_key: "Mine"\n', "my_mod.Side_Level1_Effect:\n  $base: NewPerks.Next_L2_E\n", '  loc_desc_key: "Health +25%"\n', "      modifierType: AdditiveMultiplier\n      value: 0.25\n"]) assert.ok(t.includes(line), `${line}\n---\n${t}`);
+    for (const no of ["Side.category", "Side.requiresPerks", "Root.levels", "undefined"]) assert.ok(!t.includes(no), no);
+  });
+  await check("perk trees: the script puts right only what a save could have against the change", () => {
+    const script = (changes) => (pe.perkScript(perkGame, changes, "my_mod")?.match(/(TakeBack|Cap|Close)\(data, [\w.]+|UnlockFreeNewPerks\([\w.]+/g) ?? []).map((l) => l.replace(/\(data, gamedataNewPerkType\.|\(gamedataAttributeDataType\./, " "));
+    assert.equal(pe.perkScript(perkGame, { [P("Side")]: { name: "x", slot: "B" } }, "my_mod"), undefined);
+    const body = "UnlockFreeNewPerks BodyAttributeData";
+    assert.deepEqual(script({ [P("Next")]: { out: true } }), ["TakeBack Next", body]);
+    assert.deepEqual(script({ [P("Next")]: { levels: [{ of: P("Next_L0") }] } }), ["Cap Next", body]);
+    assert.deepEqual(script({ [P("Side")]: { tier: "T2" } }), ["Close Side", body]);
+    // More levels to buy before what is behind it opens; fewer, or a lower tier, open it at once.
+    assert.deepEqual(script({ [P("Root")]: { levels: [{ of: P("Root_L0") }, { of: P("Root_L1") }, { stats: [] }] } }), ["Close Side", "Close Next", body]);
+    assert.deepEqual(script({ [P("End")]: { tier: "T1" } }), [body]);
+  });
+  await check("perk trees: Apply writes the tweak and the script, leaves a file of the modder's own to a question, and Back takes only its own out", async () => {
+    const dir = fs.mkdtempSync(path.join(tmp, "perks-")), file = (m) => path.join(dir, "source", "resources", ...m.path.split("\\"));
+    pp.writePerks(dir, { ...pp.readPerks(dir), changes: { [P("Next")]: { out: true } } });
+    const done = await pp.applyPerks(perkGame, dir, "My Mod", pp.readPerks(dir));
+    pp.writePerks(dir, done);
+    assert.deepEqual(done.made.map((m) => path.extname(m.path)), [".yaml", ".reds"]);
+    assert.equal(pp.readPerks(dir).applied, pp.changesKey(pp.readPerks(dir).changes));
+    // A change that asks for no script takes the last one out.
+    const second = await pp.applyPerks(perkGame, dir, "My Mod", { ...done, changes: { [P("Side")]: { name: "x" } } });
+    assert.deepEqual([second.made.length, fs.existsSync(file(done.made[1]))], [1, false]);
+    fs.appendFileSync(file(second.made[0]), "# mine\n");
+    assert.deepEqual(pp.foreignPerks(dir, "My Mod", second), [second.made[0].path]);
+    assert.deepEqual(pp.takeOutPerks(dir, second).made, []);
+    assert.ok(fs.existsSync(file(second.made[0])), "the modder's own change stays");
+    fs.writeFileSync(pp.perksFile(dir), '{"version":2}');
+    assert.throws(() => pp.readPerks(dir), /another version/);
+  });
+
   const { inkDrawables, canvasBox, slotBox, InkHandles } = require("../dist/inkLayout.js");
   const none = { left: 0, top: 0, right: 0, bottom: 0 };
   await check("ink layout: anchors, margins and slots place a widget as the game does", () => {

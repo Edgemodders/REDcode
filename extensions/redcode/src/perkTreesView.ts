@@ -1,115 +1,134 @@
-// Perk Trees (docs/design/perk-trees.md, PT1): one editor tab with the game's six perk screens, drawn from the modder's
-// own copy of the game. What it reads is kept in REDcode's cache for the game build, so only the first time takes long.
+// Perk Trees (docs/design/perk-trees.md, PT1 and PT2): one editor tab with the game's six perk screens, drawn from the
+// modder's own copy of the game, and the modder's changes to them, kept in the open project. What it reads of the game is
+// kept in REDcode's cache for the game build, so only the first time takes long.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
-import type { BridgeClient } from "./bridgeClient";
-import { buttonLinks } from "./buttons";
+import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { locLanguage } from "./locView";
+import { cleanChanges } from "./perkEdit";
+import { applyPerks, changesKey, foreignPerks, readPerks, takeOutPerks, writePerks } from "./perkProject";
 import { perkData, pictureFile, type PerkCall } from "./perkTrees";
-import { fontFile, type PerkData } from "./perkTypes";
+import { fontFile, type FromPerkPage, type PerkData, type ToPerkPage } from "./perkTypes";
+import type { ProjectInfo } from "./project";
 
-const ViewType = "redcode.perkTrees";
-
-export class PerkTreesView {
-  private panel: vscode.WebviewPanel | undefined;
+export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
   private reading: Promise<{ data: PerkData; dir: string }> | undefined;
+  private readonly born = Date.now();
 
-  constructor(
-    private readonly extensionUri: vscode.Uri,
-    private readonly bridge: () => BridgeClient | undefined,
-    /** REDcode's own cache folder. */
-    private readonly cache: string,
-    private readonly log: vscode.OutputChannel,
-  ) {}
-
-  register(): vscode.Disposable {
-    return vscode.window.registerWebviewPanelSerializer(ViewType, {
-      deserializeWebviewPanel: async (panel) => {
-        // After a reload the tab can come back before REDbridge has started: give it half a minute.
-        for (let i = 0; i < 60 && !this.bridge()?.running; i++) await new Promise((r) => setTimeout(r, 500));
-        this.dress(panel);
-      },
-    });
+  constructor(host: EditorTabHost) {
+    super(host, { viewType: "redcode.perkTrees", name: "Perk Trees", folder: "perks", what: "the changed perk trees", of: "the game's perks", stays: "Your changes stay in the editor, so Apply puts them back." });
   }
 
-  show(): void {
-    if (this.panel) return this.panel.reveal();
-    this.dress(vscode.window.createWebviewPanel(ViewType, "Perk Trees", vscode.ViewColumn.Active, { retainContextWhenHidden: true }));
-  }
-
-  private dress(panel: vscode.WebviewPanel): void {
-    this.panel?.dispose();
-    this.panel = panel;
-    const { webview } = panel;
-    const media = vscode.Uri.joinPath(this.extensionUri, "media");
-    // The extension's storage has a scheme of its own, which a webview's folders do not take: a file one does.
-    webview.options = { enableScripts: true, localResourceRoots: [media, vscode.Uri.file(this.cache)] };
-    panel.onDidDispose(() => {
-      if (this.panel === panel) this.panel = undefined;
-    });
-    webview.onDidReceiveMessage((m: { type?: string; path?: string; text?: string }) => {
-      if (m.type === "ready") void this.send(panel);
-      else if (m.type === "record" && m.path) void vscode.commands.executeCommand("redcode.openTweakRecord", m.path);
-      else if (m.type === "log" && m.text) this.log.appendLine(`Perk Trees: ${m.text}`);
-    });
-    const nonce = Array.from({ length: 24 }, () => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[Math.floor(Math.random() * 62)]).join("");
-    const asset = (...p: string[]) => webview.asWebviewUri(vscode.Uri.joinPath(media, ...p));
-    webview.html = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src ${webview.cspSource}; font-src ${webview.cspSource}; img-src ${webview.cspSource} blob:;">
-<link rel="stylesheet" href="${asset("cr2w", "editor.css")}">
-<link rel="stylesheet" href="${asset("perks", "perks.css")}">
-${buttonLinks(webview, nonce)}
-<title>Perk Trees</title>
-</head>
-<body>
-<header id="bar"></header>
-<div id="perks"></div>
-<script nonce="${nonce}" src="${asset("perks", "perks.js")}"></script>
-</body>
-</html>`;
-  }
-
-  private async send(panel: vscode.WebviewPanel): Promise<void> {
-    const post = (m: unknown) => {
-      if (this.panel === panel) void panel.webview.postMessage(m);
-    };
-    try {
-      const { data, dir } = await (this.reading ??= this.read((text) => post({ type: "progress", text })).finally(() => (this.reading = undefined)));
-      const uri = (file: string) => panel.webview.asWebviewUri(vscode.Uri.file(file)).toString();
-      post({
-        type: "data",
-        data,
-        textures: data.art.textures.map((t) => uri(pictureFile(dir, t))),
-        fonts: Object.fromEntries(data.art.fonts.map((w) => [w, uri(path.join(dir, "fonts", fontFile(w)))])),
-      });
-    } catch (e) {
-      const text = e instanceof Error ? e.message : String(e);
-      this.log.appendLine(`Perk Trees: ${text}`);
-      post({ type: "error", text });
+  protected take(m: FromPerkPage): void {
+    switch (m.type) {
+      case "ready":
+        return void this.begin();
+      case "log":
+        return this.log(m.text);
+      case "record":
+        return void vscode.commands.executeCommand("redcode.openTweakRecord", m.path);
+      case "newProject":
+        return void vscode.commands.executeCommand("redcode.newProject");
+      case "changes":
+        return this.next(async (project) => {
+          const setup = readPerks(project.dir);
+          writePerks(project.dir, { ...setup, changes: cleanChanges(m.changes) });
+        });
+      case "apply":
+        return this.next((project) => this.apply(project));
+      case "back":
+        return this.next((project) => this.back(project));
     }
   }
 
-  private async read(say: (text: string) => void): Promise<{ data: PerkData; dir: string }> {
-    const bridge = this.bridge();
+  protected send(): void {
+    if (!this.panel) return;
+    const project = this.host.project();
+    if (!project) return this.post({ type: "setup", changes: {}, applied: false, made: false });
+    const at = { project: project.name, dir: project.dir };
+    try {
+      const { changes, made, applied } = readPerks(project.dir);
+      this.post({ type: "setup", ...at, changes, applied: applied === changesKey(changes) && made.length > 0, made: made.length > 0 });
+    } catch (e) {
+      this.post({ type: "setup", ...at, changes: {}, applied: false, made: false, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  private async begin(): Promise<void> {
+    const panel = this.panel;
+    try {
+      const { data, dir } = await this.game();
+      if (this.panel !== panel) return;
+      this.post({
+        type: "data",
+        data,
+        textures: data.art.textures.map((t) => this.url(pictureFile(dir, t))),
+        fonts: Object.fromEntries(data.art.fonts.map((w) => [w, this.url(path.join(dir, "fonts", fontFile(w)))])),
+      });
+      this.send();
+    } catch (e) {
+      const text = e instanceof Error ? e.message : String(e);
+      this.log(text);
+      this.post({ type: "error", text });
+    }
+  }
+  private url(file: string): string {
+    return this.panel?.webview.asWebviewUri(vscode.Uri.file(file)).toString() ?? "";
+  }
+
+  private game(): Promise<{ data: PerkData; dir: string }> {
+    return (this.reading ??= this.read().catch((e) => {
+      this.reading = undefined;
+      throw e;
+    }));
+  }
+  private async read(): Promise<{ data: PerkData; dir: string }> {
+    // After a reload the tab can come back before REDbridge has started: give it half a minute.
+    while (!this.host.bridge()?.running && Date.now() - this.born < 30_000) await new Promise((r) => setTimeout(r, 500));
+    const bridge = this.host.bridge();
     if (!bridge?.running) throw new Error("REDbridge is not running. Run REDcode: Restart REDbridge, then open Perk Trees again.");
     const { gameDir } = await bridge.info();
     if (!gameDir) throw new Error("REDcode has no game folder. Run REDcode: Set Game Folder, then open Perk Trees again.");
-    const dir = path.join(this.cache, stampFolder(gameStamp(gameDir)));
+    const dir = path.join(this.host.cache, stampFolder(gameStamp(gameDir)));
     const call: PerkCall = (method, params) => bridge.request(method, params);
     const data = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "Perk Trees" }, (progress) => {
       let slow = false;
       // From the cache it is there at once, and nothing needs saying.
       return perkData(call, dir, locLanguage(), (text) => {
-        if (!slow) say("Reading the game's perk screens. The first time takes about half a minute.");
+        if (!slow) this.post({ type: "progress", text: "Reading the game's perk screens. The first time takes about half a minute." });
         slow = true;
         progress.report({ message: `Reading ${text}` });
       });
     });
     return { data, dir };
+  }
+
+  private async apply(project: ProjectInfo): Promise<void> {
+    if (this.busy) return;
+    const setup = readPerks(project.dir), { data } = await this.game();
+    if (!(await this.mayWrite(foreignPerks(project.dir, project.modName, setup)))) return;
+    this.busy = true;
+    this.post({ type: "busy", on: true });
+    try {
+      const done = await applyPerks(data, project.dir, project.modName, setup);
+      writePerks(project.dir, done);
+      this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the perk trees are the game's own");
+    } finally {
+      this.busy = false;
+      this.post({ type: "busy", on: false });
+      this.send();
+    }
+  }
+
+  private async back(project: ProjectInfo): Promise<void> {
+    const setup = readPerks(project.dir);
+    if (!setup.made.length) return this.send();
+    const changed = foreignPerks(project.dir, project.modName, setup);
+    if (!(await this.mayTakeOut(setup.made, changed))) return;
+    writePerks(project.dir, takeOutPerks(project.dir, setup));
+    this.toldStaying(changed);
+    this.send();
   }
 }

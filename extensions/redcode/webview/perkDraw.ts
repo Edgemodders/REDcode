@@ -179,10 +179,10 @@ function letter(art: PerkArt, d: InkDrawable, state: string): { size: number; we
   return { size: typeof size === "number" ? size : (d.text?.size ?? 35), weight: typeof weight === "string" ? weight : (d.text?.weight ?? "Medium") };
 }
 
-/** The place at a point of the screen. */
-export function placeAt(scene: PerkScene, x: number, y: number): string | undefined {
+/** The place at a point of the screen: one with a perk in it, or any (`empty`). */
+export function placeAt(scene: PerkScene, x: number, y: number, empty = false): string | undefined {
   for (const p of [...scene.screen.places].reverse()) {
-    if (!scene.look.cells.has(p.slot)) continue;
+    if (!empty && !scene.look.cells.has(p.slot)) continue;
     const [a, b, c, d, e, f] = p.m;
     const det = a * d - b * c;
     const px = (d * (x - e) - c * (y - f)) / det;

@@ -474,7 +474,7 @@ input.animfov[hidden] { display: none; }
 .animedit .editform { display: flex; flex-direction: column; gap: 6px; }
 .animedit .makerow[hidden] { display: none; }
 .animedit .makestatus.editpending { color: var(--accent); }
-.animedit button.main { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: transparent; }
+button.main { background: var(--vscode-button-background); color: var(--vscode-button-foreground); border-color: transparent; }
 
 /* the .glb/.gltf viewer page */
 body.meshfile { display: flex; flex-direction: column; height: 100vh; margin: 0; }
