@@ -4825,7 +4825,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual(setup.made.map((m) => m.path), ["my_mod\\startup\\our_team.bk2", sp.StartWidget, sp.StartAnim]);
     assert.ok(fs.readFileSync(at("archive", ...sp.StartWidget.split("\\")), "utf8").includes("my_mod\\\\startup\\\\our_team.bk2"));
     assert.deepEqual(sp.foreign(dir, "My Mod", setup), []);
-    assert.equal(setup.applied, sp.listKey(setup.rows));
+    assert.equal(setup.applied, sp.listKey(setup));
     // Without the video the screen's file is not needed any more, and neither is the video in the archive.
     setup = await sp.applyStartup({ bridge }, dir, "My Mod", { ...setup, rows: setup.rows.map((r) => (r.kind === "video" ? { ...r, off: true } : r)) });
     assert.deepEqual(setup.made.map((m) => m.path), [sp.StartAnim]);
@@ -4835,13 +4835,62 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     // A file somebody changed since is named, and Back leaves it.
     fs.appendFileSync(at("archive", ...sp.StartAnim.split("\\")), " ");
     assert.deepEqual(sp.foreign(dir, "My Mod", setup), [sp.StartAnim]);
-    const back = await sp.backToGame(dir, setup);
+    const back = await sp.backToGame(dir, "My Mod", setup);
     assert.deepEqual([back.made, back.applied, back.rows.length, fs.existsSync(at("archive", ...sp.StartAnim.split("\\")))], [[], undefined, 4, true]);
     // All played and nothing added is the game's own start: no files.
     const plain = await sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
     assert.deepEqual(plain.made, []);
   });
 
+  await check("startup editor: a song is cut to its part, its end goes over into its start as loud as the rest, and Apply lists it beside other sounds", async () => {
+    const sp = require("../dist/startupProject.js"), so = require("../dist/song.js"), dir = path.join(tmp, "songproject"), at = (...p) => path.join(dir, "source", ...p);
+    const rate = 1000, whole = { rate, data: Int16Array.from({ length: 12 * rate * 2 }, (_, i) => (i % 2 ? -10000 : 10000)) };
+    assert.deepEqual(so.readWav(so.writeWav(whole)), whole);
+    assert.throws(() => so.readWav(new Uint8Array(100)), /not a WAV/);
+    const part = so.songPart(whole, { from: 2, to: 10, join: 2, strength: 0.5 }), v = (t, side = 0) => part.data[Math.round(t * rate) * 2 + side];
+    assert.equal(part.data.length, 8 * rate * 2);
+    assert.deepEqual([v(4), v(4, 1)], [5000, -5000]);
+    assert.ok(Math.abs(v(0)) < 10 && Math.abs(v(7.999)) < 10, "it comes up from nothing and goes down to nothing");
+    // The round is six seconds: what sounds at 0.7 of the next one sounds with 6.7 of this one, and together they have the same power.
+    assert.equal(so.roundOf({ from: 2, to: 10, join: 2 }), 6);
+    for (const t of [0.3, 0.7, 1.5]) assert.ok(Math.abs(Math.hypot(v(t), v(6 + t)) - 5000) < 15, `at ${t}`);
+    assert.equal(so.songPart(whole, { from: 0, to: 12, join: 0, strength: 1 }).data[2 * 6000], 10000);
+
+    const wav = path.join(tmp, "My Song!.mp3");
+    fs.writeFileSync(wav, so.writeWav(whole));
+    let setup = { ...sp.emptySetup(), rows: sp.emptySetup().rows.map((r) => ({ ...r, skip: false })) };
+    const song = await sp.addSong(dir, setup, wav, async (from, to) => fs.copyFileSync(from, to));
+    assert.deepEqual(song, { id: "my_song", name: "My Song!", length: 12, from: 0, to: 12, strength: 1, join: 1 });
+    await assert.rejects(() => sp.addSong(dir, setup, wav, async (_, to) => fs.writeFileSync(to, so.writeWav({ rate, data: whole.data.slice(0, 2000) }))), /too short/);
+    assert.deepEqual(fs.readdirSync(at("raw", "startup")), ["my_song.wav"]);
+    assert.deepEqual([sp.cleanSong({ ...song, from: 11.5, to: 40, join: 9, strength: 7 }), sp.cleanSong({ ...song, id: "../x" }), sp.cleanSong({ ...song, length: 1 })], [{ ...song, from: 0, join: 4 }, undefined, undefined]);
+
+    // Somebody else's sound in the list stays as it is, before and after.
+    const other = { name: "my_gun", type: "mod_sfx_2d", file: "gun.wav", gain: 0.5, pitch: 0.1 }, info = at("resources", "info.json"), sounds = () => JSON.parse(fs.readFileSync(info, "utf8"));
+    fs.mkdirSync(path.dirname(info), { recursive: true });
+    fs.writeFileSync(info, JSON.stringify({ name: "kept", customSounds: [other] }));
+    setup = await sp.applyStartup({}, dir, "My Mod", { ...setup, song: { ...song, from: 2, to: 10, join: 2, strength: 0.5 } });
+    assert.deepEqual(setup.made.map((m) => m.path), ["my_mod_menu_music.wav", "r6\\scripts\\my_mod\\startup_music.reds"]);
+    assert.deepEqual(sounds(), { name: "kept", customSounds: [other, { name: "my_mod_menu_music", type: "mod_sfx_2d", file: "my_mod_menu_music.wav", gain: 1, pitch: 0 }] });
+    assert.deepEqual(so.readWav(fs.readFileSync(at("customSounds", "my_mod_menu_music.wav"))), part);
+    const script = fs.readFileSync(at("resources", "r6", "scripts", "my_mod", "startup_music.reds"), "utf8");
+    for (const words of ["module EdgeStartup.my_mod_music", 'n"EdgeStartup.my_mod_music.MenuSong"', 'Play(n"my_mod_menu_music")', 'Stop(n"my_mod_menu_music")', "this.After(6.0, turn)"]) assert.ok(script.includes(words), words);
+    sp.writeSetup(dir, setup);
+    assert.deepEqual([sp.readSetup(dir), setup.applied], [setup, sp.listKey(setup)]);
+    assert.deepEqual(sp.foreign(dir, "My Mod", setup), []);
+    fs.appendFileSync(at("customSounds", "my_mod_menu_music.wav"), "x");
+    assert.deepEqual(sp.foreign(dir, "My Mod", setup), ["my_mod_menu_music.wav"]);
+    setup = await sp.applyStartup({}, dir, "My Mod", setup);
+    const back = await sp.backToGame(dir, "My Mod", setup);
+    assert.deepEqual([sounds(), back.made, back.song?.id, fs.existsSync(at("customSounds", "my_mod_menu_music.wav")), fs.existsSync(at("raw", "startup", "my_song.wav"))], [{ name: "kept", customSounds: [other] }, [], "my_song", false, true]);
+    // Without a song Apply takes an old one's line out too, and a list that cannot be read is not written over.
+    setup = await sp.applyStartup({}, dir, "My Mod", back);
+    await sp.applyStartup({}, dir, "My Mod", { version: 1, rows: setup.rows, made: setup.made });
+    assert.deepEqual(sounds().customSounds, [other]);
+    fs.writeFileSync(info, "{ not json");
+    await assert.rejects(() => sp.applyStartup({}, dir, "My Mod", back), /info\.json, the list of the mod's sounds, cannot be read/);
+    assert.equal(fs.readFileSync(info, "utf8"), "{ not json");
+  });
   await check("startup editor: an MP4 is read, waits for its Bink video, and is made one by the modder's RAD Video Tools", async () => {
     const sp = require("../dist/startupProject.js"), { mp4Info } = require("../dist/mp4.js"), { findRad, toBink } = require("../dist/rad.js");
     const box = (type, ...parts) => {
@@ -5741,7 +5790,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const text = fs.readFileSync(at("resources", ...script.split("\\")), "utf8");
     for (const has of ["module EdgeStartup.my_mod\n", 'SetVideoPath(r"my_mod\\\\startup\\\\night_drive.bk2")', "Vector2(3840.0, 2880.0)", "SetOpacity(0.7)", 'n"my_mod_menu_video"']) assert.ok(text.includes(has), has);
     assert.match(sm.menuScript("2077_mod", "a.bk2", menu), /module EdgeStartup\.m_2077_mod\n/, "a module's name cannot begin with a number");
-    assert.deepEqual([setup.applied === sp.listKey(played, menu), sp.listKey(played, menu) === sp.listKey(played)], [true, false]);
+    assert.deepEqual([setup.applied === sp.listKey({ rows: played, menu }), sp.listKey({ rows: played, menu }) === sp.listKey({ rows: played })], [true, false]);
     assert.deepEqual(sp.foreign(dir, "My Mod", setup), []);
     fs.appendFileSync(at("resources", ...script.split("\\")), "// mine");
     assert.deepEqual(sp.foreign(dir, "My Mod", setup), [script]);

@@ -4,7 +4,7 @@ title: Startup Editor
 
 # Startup Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1, SU1b and SU2 are built (see each stage as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1, SU1b, SU2 and SU3 are built (see each stage as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
 
 **The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for three jobs.
 
@@ -135,11 +135,25 @@ Built 2026-12-31.
 - **Menu Video** is a row under the heading **Main menu**. Picked, it shows the game's real menu, drawn from the modder's own copy of the game, with the video looping behind it. A Bink video cannot play in the page: its place is dark and a line says so.
 - **Choose Video...** (or an MP4 dropped on the page while the row is picked) takes an MP4 or a `.bk2`, as the start does. **Strength** is the game's 70 percent at first. A video of another shape than the screen's gets **Fill** (its edges are cut) or **Fit** (black at two sides).
 - One history of Undo and Redo is over the start and the menu. **Apply** writes both, and **Back to the Game's** takes both out. A project that changes only the menu gets none of the game's files.
-- The menu draws at 3840 x 2160, so a larger MP4 is made smaller. The video has no sound: that is SU3.
+- The menu draws at 3840 x 2160, so a larger MP4 is made smaller. The video itself has no sound: SU3 can take the MP4's.
 - **The script** (`r6\scripts\<mod>\startup_menu.reds`) needs redscript in the player's game and nothing else. The game's animations find the menu's parts by their number, so a video put in front would shift them all. The script puts a box in the place of the game's video, and that video, hidden, and ours into the box. Then it hides the box with the loading screen of the newest save. The test mod of SU-2 did put its video in front, so this script has a test of its own, SU-8.
 - Code: `src/startupMenu.ts` (the script, and the menu's drawing), with SU1's files.
 
 Not in it: where the video starts and ends (cut it before), and the panel and the logo, which are SU4. Wider screens than 16:9 were not tried.
+
+## SU3 as built: the main menu's music
+
+Built 2026-12-31, ahead of the last game test (SU-13).
+
+- **Menu Music** is a row under **Menu Video**. **Choose Music...** takes an MP3, WAV, M4A, AAC, FLAC or WMA, or a video with sound; one can be dropped on the page too. **From the Video** takes the sound of the menu's own MP4. A Bink video's sound cannot be taken, and OGG is not read.
+- Windows itself reads the file (`media/startup/towav.ps1`, about 2 seconds), since VS Code's pages do not play the AAC sound that most MP4s have. The whole song is kept as a WAV in `source/raw/startup`.
+- The song is drawn as a wave. Drag its two ends, or type **Starts** and **Ends**. **Join** is for how many seconds its end fades out while its start comes up again; 0 is for a song made to repeat. **Strength** is 100% at most, as loud as the file.
+- **Play** repeats it with the very samples that Apply writes, while the menu and its video are in sight.
+- **Apply** writes the part as a WAV into `source/customSounds`, its line into `source/resources/info.json`, the list that WolvenKit's Sound Modding tool and EDGEwave keep too, and the script `r6\scripts\<mod>\startup_music.reds`. Other lines in the list stay as they are. The player's game plays such a sound only from a mod packed as a REDmod, so Apply offers to turn on `redcode.pack.redmod`.
+- **The script** ends the game's song and the looping sound beside it, starts ours, and starts it again each time a round is over. With a join, two rounds sound at once for that long. Ours ends when a game loads, and on the page where a new V's life path is picked.
+- Code: `src/song.ts` (the cut, the fades, the script), `src/toWav.ts`, `webview/startupSong.ts`, with SU1's files.
+
+A song of four minutes is about 46 MB in the mod, since a REDmod sound is a WAV. Ten minutes are the most.
 
 ## SU1b as built: MP4 videos
 
@@ -184,4 +198,4 @@ Built 2026-12-31.
 - What a key press does during a clip of ours (SU-7). Each clip holds the next part back until it ends (SU-4).
 - Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. If SU-9 passes, a REDmod sound may do here too.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
-- Whether a custom sound of REDmod can take the place of the menu's music (SU-9).
+- The join of the menu's music in the game, where two rounds of one sound play at once (SU-13), and that nothing of the game's is left under it (SU-9 to SU-11, again).

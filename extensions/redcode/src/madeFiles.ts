@@ -11,8 +11,8 @@ export interface MadeFile {
   /** Its game path. */
   path: string;
   hash: string;
-  /** A loose file beside the archive, such as a TweakXL one, under source/resources: its path is then from the game's folder. */
-  in?: "resources";
+  /** Beside the archive: a loose file, such as a TweakXL one, under source/resources, whose path is then from the game's folder; or a REDmod sound. */
+  in?: "resources" | "customSounds";
 }
 export type MadePlace = Pick<MadeFile, "path" | "in">;
 
@@ -31,7 +31,7 @@ const now = (projectDir: string, m: MadePlace): string | undefined => {
 };
 
 /** The list from an editor's file in the project, as it can be trusted. */
-export const cleanMade = (made: unknown): MadeFile[] => (Array.isArray(made) ? (made as MadeFile[]) : []).filter((m) => m && typeof m.hash === "string" && typeof m.path === "string" && safeGamePath(m.path) === m.path).map((m) => ({ path: m.path, hash: m.hash, ...(m.in === "resources" ? { in: m.in } : {}) }));
+export const cleanMade = (made: unknown): MadeFile[] => (Array.isArray(made) ? (made as MadeFile[]) : []).filter((m) => m && typeof m.hash === "string" && typeof m.path === "string" && safeGamePath(m.path) === m.path).map((m) => ({ path: m.path, hash: m.hash, ...(m.in === "resources" || m.in === "customSounds" ? { in: m.in } : {}) }));
 
 /** Which of these files are in the project and not as the editor left them. */
 export const foreignFiles = (projectDir: string, paths: readonly (string | MadePlace)[], made: readonly MadeFile[]): string[] => {

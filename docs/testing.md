@@ -4983,6 +4983,7 @@ It can be checked without listening: `powershell -NoProfile -File tools/probes/e
 | SU-10 | Open **Settings**, stay for 20 seconds and come back | The song goes on in there and is not doubled when the menu is back. `menu opened` is one more |
 | SU-11 | Click **New Game** and go on to the page where a life path is picked, then go back to the main menu | On that page the game's own music for making a new V, and not the test's song. In the menu the test's song again |
 | SU-12 | Click **Continue** (or load any save), and stand in the game for 30 seconds | The song ends when the game loads, and the four notes are not heard in the game. Its own music and sounds are as always |
+| SU-13 | With **EDGE Menu Song Test** in place of **EDGE Menu Music Test** (both are REDmods, never on together), and the game started with its REDmods (`-modded`): stay in the main menu for 45 seconds | A steady low tone that goes on without a gap, and a short high note each 10 seconds. With REDnode's sound trace: `edge_menu_song_test_menu_music` starts every 10.0 s. The meter stays about level where the rounds meet (each 10 s, for 2 s). **Look:** no click, gap or bump is heard there, for somebody who can listen |
 
 After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, and deploy.
 
@@ -5327,6 +5328,27 @@ It needs an MP4 of some seconds in 16:9, one of another shape (4:3, or a phone's
 | When | Result |
 |---|---|
 | 2026-12-31, by script | A unit check of what Apply writes and takes out again. The script compiles with the installed game's own compiler, alone and beside Codeware. The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-28 to SE-34, with a stand-in for RAD's tool as the game was running; the menu compared by eye with pictures of the game's. Not run in VS Code, nor in the game |
+
+## Startup Editor: the main menu's music (SU3)
+
+Built 2026-12-31. Needs a project and no game: an MP3 or M4A of a song of half a minute or more, an MP4 with sound, and an OGG if there is one. No RAD Video Tools needed but for SE-41.
+
+| ID | Do | Should see |
+|---|---|---|
+| SE-36 | Open the Startup Editor and click **Menu Music**, under **Main menu** | The game's menu in the picture, and at the right **Choose Music...**, with a line about redscript and REDmod |
+| SE-37 | Click **Choose Music...** and pick the song | Two or three seconds, then the song as a wave, its name and length, **Starts**, **Ends**, **Join** 1 and **Strength** 100%. The row says **Yours** and its length |
+| SE-38 | Drag the left end of the wave to the right and the right end to the left. Press Ctrl+Z twice, then Ctrl+Y twice | The part between the ends is bright and the numbers follow. Undo takes back one drag at a time, Redo brings them again |
+| SE-39 | Click the row's name **Menu Music** and press Space. Let it play past its end, then press Space again | The song plays and a line runs along the wave. At the end a second line starts at the left while the first runs out. Space stops it. **Look:** is the join smooth to hear? |
+| SE-40 | Type 99 into **Join** and press Enter, then 0.5 and Enter | 99 becomes a third of the part, at most 10. Then 0.5 |
+| SE-41 | Click **Menu Video**, choose the MP4 with sound, go back to **Menu Music** and click **From the Video** | The video's sound takes the song's place, by the video's name |
+| SE-42 | Drop a text file on the page, and then an OGG or another file that Windows cannot read | The first is refused in a line at the left. For the second a message says to save it as an MP3 or a WAV. The song stays |
+| SE-43 | Click **Apply** | **In the project**, and a message that offers **Pack as REDmod** (not when the setting `redcode.pack.redmod` is on). `source/customSounds` has `<mod>_menu_music.wav`, `source/resources/info.json` names it, and `source/resources/r6/scripts/<mod>` has `startup_music.reds` |
+| SE-44 | Click **Pack as REDmod**, then run **REDcode: Pack** | `packed/mods/<mod>/customSounds` has the WAV and `packed/mods/<mod>/info.json` its line; `packed/r6/scripts/<mod>` has the script |
+| SE-45 | Click **Remove**, then **Apply** | The WAV and the script are gone and the list has no line of it. Ctrl+Z brings the song back in the editor |
+
+| Date | Result |
+|---|---|
+| 2026-12-31, by script | A unit check of the cut, the fades (the join is as loud as the rest) and what Apply writes and takes out, beside another sound in the list (250 pass). Windows' reader on MP3, M4A, FLAC, WAV of 24 bits, MP4 with and without sound, OGG and Opus (not read, and said so). The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-36 to SE-43 but for the message, with the sound off. The script compiles with the installed game's own compiler. Nobody listened. Not run in VS Code, nor in the game |
 
 ## Stop REDbridge
 

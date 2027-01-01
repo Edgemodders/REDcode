@@ -25,15 +25,32 @@ export interface StartupMenu {
   fit?: true;
 }
 
+/** The song of the main menu. Its file, source/raw/startup/<id>.wav, holds all of it. */
+export interface StartupSong {
+  id: string;
+  name: string;
+  length: number;
+  /** The part that plays over and over, in seconds. */
+  from: number;
+  to: number;
+  /** 0.1 to 1. */
+  strength: number;
+  /** Seconds in which its end goes over into its start. */
+  join: number;
+}
+
 export type ToPage =
   /** `rad`: RAD Video Tools are on this PC, or no MP4 waits for them. */
-  | { type: "setup"; project: string; rows: StartupRow[]; menu?: StartupMenu; applied: boolean; made: boolean; rad: boolean }
+  | { type: "setup"; project: string; rows: StartupRow[]; menu?: StartupMenu; song?: StartupSong; applied: boolean; made: boolean; rad: boolean }
   /** An MP4 to play in the page. No url: it cannot be read. */
   | { type: "ownVideo"; id: string; url?: string }
   | Extract<ToAdPage, { type: "ownPicture" | "noPicture" | "chosen" | "fonts" }>
   | { type: "none" }
   | { type: "added"; row: StartupRow }
   | { type: "menuVideo"; menu: StartupMenu }
+  | { type: "menuSong"; song: StartupSong }
+  /** Its WAV. No url: it is not in the project any more. */
+  | { type: "songFile"; id: string; url?: string }
   /** The game's main menu, read for the preview; no data: it cannot be. */
   | { type: "menu"; data?: AdFile; textures: string[]; fonts: { key: string; url: string }[] }
   | { type: "busy"; on: boolean }
@@ -41,12 +58,16 @@ export type ToPage =
 
 export type FromPage =
   | { type: "ready" }
-  | { type: "rows"; rows: StartupRow[]; menu?: StartupMenu }
+  | { type: "rows"; rows: StartupRow[]; menu?: StartupMenu; song?: StartupSong }
   | { type: "addVideo" }
   | { type: "chooseMenu" }
+  | { type: "chooseSong" }
+  /** The sound of the menu's own video. */
+  | { type: "songOfVideo" }
+  | { type: "wantSong"; id: string }
   | { type: "wantMenu" }
   /** Files let go over the page: their bytes, since it does not know where they lie. */
-  | { type: "dropped"; name: string; bytes: ArrayBuffer; menu?: true }
+  | { type: "dropped"; name: string; bytes: ArrayBuffer; to?: "menu" | "song" }
   | { type: "wantVideo"; id: string }
   | { type: "getRad" }
   | { type: "apply" }

@@ -1,5 +1,5 @@
-// The Startup Editor's tab (docs/design/startup-editor.md, SU1 to SU2): what plays before the main menu, as a list, and the
-// menu's own video, kept in the open project. src/startupProject.ts reads and writes the project's files; this is the tab and its questions.
+// The Startup Editor's tab (docs/design/startup-editor.md, SU1 to SU3): what plays before the main menu, as a list, and the
+// menu's own video and music, kept in the open project. src/startupProject.ts reads and writes the project's files; this is the tab and its questions.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -10,12 +10,13 @@ import { pictureFile } from "./inkArt";
 import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
 import { menuVideoSize, MenuWidget } from "./startupMenu";
-import { addMenuVideo, addVideo, allVideos, applyStartup, backToGame, cleanMenu, cleanRows, foreign, listKey, mp4File, readSetup, startupFile, toConvert, videoFile, writeSetup, type StartupSetup } from "./startupProject";
+import { addMenuVideo, addSong, addVideo, allVideos, applyStartup, backToGame, cleanMenu, cleanRows, cleanSong, foreign, listKey, mp4File, readSetup, songFile, startupFile, toConvert, videoFile, writeSetup, type StartupSetup } from "./startupProject";
 import type { FromPage, ToPage } from "./startupTypes";
+import { toWav } from "./toWav";
 
 export class StartupView extends PictureTab<FromPage, ToPage> {
   constructor(host: EditorTabHost) {
-    super(host, { viewType: "redcode.startup", name: "Startup Editor", folder: "startup", what: "the changed start and menu video", of: "the game's start", stays: "The list, your videos and your pictures stay, so Apply puts it back.", styleOf: "ads" }, "startup");
+    super(host, { viewType: "redcode.startup", name: "Startup Editor", folder: "startup", what: "the changed start, menu video and music", of: "the game's start", stays: "The list, your videos, music and pictures stay, so Apply puts it back.", styleOf: "ads" }, "startup");
   }
 
   protected take(m: FromPage): void {
@@ -28,8 +29,8 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
         return void vscode.commands.executeCommand("redcode.newProject");
       case "rows":
         return this.next(async (project) => {
-          const { menu: _, ...setup } = readSetup(project.dir), rows = cleanRows(m.rows), menu = cleanMenu(m.menu, rows);
-          writeSetup(project.dir, { ...setup, rows, ...(menu ? { menu } : {}) });
+          const { menu: _, song: __, ...setup } = readSetup(project.dir), rows = cleanRows(m.rows), menu = cleanMenu(m.menu, rows), song = cleanSong(m.song);
+          writeSetup(project.dir, { ...setup, rows, ...(menu ? { menu } : {}), ...(song ? { song } : {}) });
         });
       case "choosePicture":
         return this.next((project) => this.choose(project, "Pictures for the card"));
@@ -41,10 +42,22 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
         return this.next((project) => this.addVideo(project));
       case "chooseMenu":
         return this.next((project) => this.addVideo(project, true));
+      case "chooseSong":
+        return this.next((project) => this.chooseSong(project));
+      case "songOfVideo":
+        return this.next(async (project) => {
+          const { menu } = readSetup(project.dir), file = menu?.mp4 && mp4File(project.dir, menu.id);
+          if (file) await this.takeSong(project, file, menu.name);
+        });
+      case "wantSong":
+        return this.next(async (project) => {
+          const file = songFile(project.dir, m.id), mine = readSetup(project.dir).song?.id === m.id && fs.existsSync(file);
+          this.post({ type: "songFile", id: m.id, ...(mine ? { url: this.url(file) } : {}) });
+        });
       case "wantMenu":
         return void this.menu();
       case "dropped":
-        return this.next((project) => this.dropped(m.name, m.bytes, (file) => this.add(project, file, m.menu)));
+        return this.next((project) => this.dropped(m.name, m.bytes, (file) => (m.to === "song" ? this.takeSong(project, file) : this.add(project, file, m.to === "menu" || undefined))));
       case "wantVideo":
         return this.next(async (project) => {
           const mine = allVideos(readSetup(project.dir)).some((r) => r.kind === "video" && r.mp4 && r.id === m.id), file = mp4File(project.dir, m.id);
@@ -65,7 +78,7 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
     if (!project) return this.post({ type: "none" });
     try {
       const setup = readSetup(project.dir);
-      this.post({ type: "setup", project: project.name, rows: setup.rows, ...(setup.menu ? { menu: setup.menu } : {}), applied: setup.applied === listKey(setup.rows, setup.menu), made: setup.made.length > 0, rad: this.rad() !== undefined });
+      this.post({ type: "setup", project: project.name, rows: setup.rows, ...(setup.menu ? { menu: setup.menu } : {}), ...(setup.song ? { song: setup.song } : {}), applied: setup.applied === listKey(setup), made: setup.made.length > 0, rad: this.rad() !== undefined });
     } catch (e) {
       this.post({ type: "error", text: e instanceof SyntaxError ? `${startupFile(project.dir)} cannot be read: ${e.message}` : e instanceof Error ? e.message : String(e) });
     }
@@ -79,6 +92,22 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
     const setup = readSetup(project.dir), copy = <T>(job: () => Promise<T>) => this.progress("copying the video into the project", job);
     if (menu) this.post({ type: "menuVideo", menu: await copy(() => addMenuVideo(project.dir, setup, file)) });
     else this.post({ type: "added", row: await copy(() => addVideo(project.dir, setup, file)) });
+  }
+  private async chooseSong(project: ProjectInfo): Promise<void> {
+    const picked = await vscode.window.showOpenDialog({ title: "Music for the main menu", openLabel: "Choose", filters: { "Music and videos": ["mp3", "wav", "m4a", "aac", "flac", "wma", "mp4", "m4v"] } });
+    if (picked?.[0]) await this.takeSong(project, picked[0].fsPath);
+  }
+  private async takeSong(project: ProjectInfo, file: string, name?: string): Promise<void> {
+    const script = path.join(this.host.extensionUri.fsPath, "media", "startup", "towav.ps1");
+    const song = await this.progress("reading the music", () => addSong(project.dir, readSetup(project.dir), file, (from, to) => toWav(script, from, to)));
+    this.post({ type: "menuSong", song: name ? { ...song, name } : song });
+  }
+  /** A sound of one's own is a REDmod's: without the setting, Pack leaves it out. */
+  private async asRedmod(): Promise<void> {
+    const config = vscode.workspace.getConfiguration("redcode");
+    if (config.get<boolean>("pack.redmod", false)) return;
+    const pick = await vscode.window.showInformationMessage(`${this.name}: your menu music plays only when this mod is packed as a REDmod. Pack it as one from now on? Players then need the game's REDmod, which is free, and start the game with its mods on.`, "Pack as REDmod");
+    if (pick) await config.update("pack.redmod", true, vscode.workspace.workspaceFolders?.length ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global);
   }
   /** The game's main menu for the preview. The first time takes some ten seconds. */
   private async menu(): Promise<void> {
@@ -106,6 +135,8 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
       const done = await this.progress("writing the start into the project", () => applyStartup({ ...tools, bridge: this.running() }, project.dir, project.modName, setup));
       writeSetup(project.dir, done);
       this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the start is the game's own");
+      // Not waited for, so that the next press is heard.
+      if (done.song) void this.asRedmod();
     } finally {
       this.busy = false;
       this.post({ type: "busy", on: false });
@@ -118,7 +149,7 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
     if (!setup.made.length) return this.send();
     const changed = foreign(project.dir, project.modName, setup);
     if (!(await this.mayTakeOut(setup.made, changed))) return;
-    writeSetup(project.dir, await backToGame(project.dir, setup));
+    writeSetup(project.dir, await backToGame(project.dir, project.modName, setup));
     this.toldStaying(changed);
     this.send();
   }

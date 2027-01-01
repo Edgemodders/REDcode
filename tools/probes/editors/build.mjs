@@ -1,11 +1,13 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes twelve mods, each a folder and a zip to add in EDGEdeck:
+// Writes thirteen mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
 //   EDGE Menu Video Test      the same as the Startup Editor writes it: its own script, at 70 percent, whole inside the screen
 //   EDGE Menu Music Test      a song of our own in the main menu, by script and a REDmod sound (SU-9); with any of the others
+//   EDGE Menu Song Test       the same as the Startup Editor writes it (SU-13): rounds of 10 s of a 12 s song, each fading into the next; not with
+//                             EDGE Menu Music Test
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
@@ -38,9 +40,9 @@ if (!process.argv[2] || fs.existsSync(out)) throw new Error("Give a new folder f
 if (!game || !process.env.REDBRIDGE_EXE) throw new Error("Set REDCODE_GAME_PATH and REDBRIDGE_EXE");
 fs.mkdirSync(out, { recursive: true });
 
-need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/adScreens.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/startupMenu.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
+need("esbuild").buildSync({ entryPoints: [path.join(repo, "extensions/redcode/src/ads.ts"), path.join(repo, "extensions/redcode/src/adScreens.ts"), path.join(repo, "extensions/redcode/src/inkWrite.ts"), path.join(repo, "extensions/redcode/src/startup.ts"), path.join(repo, "extensions/redcode/src/startupMenu.ts"), path.join(repo, "extensions/redcode/src/song.ts"), path.join(repo, "extensions/redcode/src/bink.ts")], outdir: path.join(out, "code"), bundle: true, format: "cjs", platform: "node" });
 const load = createRequire(path.join(out, "code", "x.js"));
-const ads = load("./ads.js"), screens = load("./adScreens.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), menus = load("./startupMenu.js"), bink = load("./bink.js");
+const ads = load("./ads.js"), screens = load("./adScreens.js"), ink = load("./inkWrite.js"), startup = load("./startup.js"), menus = load("./startupMenu.js"), songs = load("./song.js"), bink = load("./bink.js");
 const { PNG } = need("pngjs");
 const { BridgeClient } = load(path.join(repo, "extensions/redcode/dist/bridgeClient.js"));
 const bridge = new BridgeClient({ exe: process.env.REDBRIDGE_EXE, gamePath: game });
@@ -155,6 +157,20 @@ mods.push(
     const at = (...p) => file(dir, "mods", "EDGE Menu Music Test", ...p);
     fs.writeFileSync(at("info.json"), JSON.stringify({ name: "EDGE Menu Music Test", version: "1.0", description: "A test of REDcode's Startup Editor", customSounds: [{ name: "edge_menu_music", type: "mod_sfx_2d", file: "edge_menu_music.wav", gain: 1, pitch: 0 }] }, null, 2));
     fs.writeFileSync(at("customSounds", "edge_menu_music.wav"), song());
+  }),
+);
+mods.push(
+  await mod("EDGE Menu Song Test", undefined, undefined, (dir) => {
+    // A steady low tone, so that a gap or a bump where the rounds meet would be heard, and a high note at the start of each.
+    const rate = 48000, name = "EDGE Menu Song Test", own = "edge_menu_song_test", data = new Int16Array(12 * rate * 2);
+    for (let i = 0; i < data.length / 2; i++) {
+      const t = i / rate, high = t > 2.5 && t < 3 ? Math.sin((Math.PI * (t - 2.5)) / 0.5) : 0;
+      data[i * 2] = data[i * 2 + 1] = Math.round(32767 * (0.2 * Math.sin(2 * Math.PI * 220 * t) + 0.25 * high * Math.sin(2 * Math.PI * 880 * t)));
+    }
+    const song = { id: "test", name, length: 12, from: 0, to: 12, strength: 1, join: 2 }, sound = `${own}_menu_music`, at = (...p) => file(dir, "mods", name, ...p);
+    fs.writeFileSync(at("info.json"), JSON.stringify({ name, version: "1.0", description: "A test of REDcode's Startup Editor", customSounds: [{ name: sound, type: "mod_sfx_2d", file: `${sound}.wav`, gain: 1, pitch: 0 }] }, null, 2));
+    fs.writeFileSync(at("customSounds", `${sound}.wav`), songs.writeWav(songs.songPart({ rate, data }, song)));
+    fs.writeFileSync(file(dir, "r6/scripts", own, "startup_music.reds"), songs.songScript(own, sound, song));
   }),
 );
 mods.push(await mod("EDGE Startup Test Key", "startup-key"));

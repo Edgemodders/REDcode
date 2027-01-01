@@ -9,8 +9,9 @@ import { picturesOf, sheetFiles, writeSheet, type AdTools } from "./adPictures";
 import { shapeSize, type Ad, type AdPictures } from "./ads";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
+import { LongestSong, readWav, ShortestRound, songPart, songScript, writeWav } from "./song";
 import { menuScript, MenuStrength } from "./startupMenu";
-import type { StartupMenu, StartupRow } from "./startupTypes";
+import type { StartupMenu, StartupRow, StartupSong } from "./startupTypes";
 import { copyBink, videoInfo, type VideoInfo } from "./videos";
 
 const Splash = "base\\gameplay\\gui\\fullscreen\\splash_screen_loading\\";
@@ -21,6 +22,7 @@ export interface StartupSetup {
   version: 1;
   rows: StartupRow[];
   menu?: StartupMenu;
+  song?: StartupSong;
   /** What Apply wrote last: game paths and their hashes. */
   made: MadeFile[];
   /** The list Apply wrote last, as `listKey` has it. */
@@ -32,7 +34,9 @@ export const startupFile = (projectDir: string): string => path.join(projectDir,
 export const videoFile = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.bk2`);
 /** An MP4 of the modder's own. Its Bink video lies beside it once Apply has made it. */
 export const mp4File = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.mp4`);
-export const listKey = (rows: readonly StartupRow[], menu?: StartupMenu): string => hashOf(Buffer.from(JSON.stringify(menu ? [rows, menu] : rows)));
+/** The menu's song, whole, as a WAV. */
+export const songFile = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.wav`);
+export const listKey = ({ rows, menu, song }: Pick<StartupSetup, "rows" | "menu" | "song">): string => hashOf(Buffer.from(JSON.stringify(song ? [rows, menu ?? null, song] : menu ? [rows, menu] : rows)));
 
 export const firstRows = (): StartupRow[] => StartParts.map((p) => ({ kind: "game", part: p.id, skip: true }));
 export const emptySetup = (): StartupSetup => ({ version: 1, rows: firstRows(), made: [] });
@@ -69,6 +73,15 @@ export function cleanMenu(menu: unknown, rows: readonly StartupRow[]): StartupMe
   return { id: m.id, name: String(m.name ?? m.id).slice(0, 80), length: m.length, w: m.w, h: m.h, ...(m.mp4 === true ? { mp4: true } : {}), strength: isNumber(m.strength, 0.1, 1) ? m.strength : MenuStrength, ...(m.fit === true ? { fit: true } : {}) };
 }
 
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+/** The menu's song as it can be trusted: a part of it that is long enough to repeat. */
+export function cleanSong(song: unknown): StartupSong | undefined {
+  const s = song as Partial<StartupSong> | undefined;
+  if (!s || typeof s !== "object" || !isId(s.id) || !isNumber(s.length, ShortestRound, LongestSong)) return undefined;
+  const from = isNumber(s.from, 0, s.length - ShortestRound) ? round3(s.from) : 0, to = isNumber(s.to, from + ShortestRound, s.length) ? round3(s.to) : s.length;
+  return { id: s.id, name: String(s.name ?? s.id).slice(0, 80), length: s.length, from, to, strength: isNumber(s.strength, 0.1, 1) ? s.strength : 1, join: round3(Math.min(isNumber(s.join, 0, 10) ? s.join : 0, (to - from) / 3)) };
+}
+
 const Card = "16x9";
 /** The start is drawn at 3840 by 2160. */
 const Dots = 3840 / shapeSize(Card)[0];
@@ -95,8 +108,8 @@ export function readSetup(projectDir: string): StartupSetup {
   }
   const j = JSON.parse(text) as Partial<StartupSetup>;
   if (j?.version !== 1) throw new Error("source/startup.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  const rows = cleanRows(j.rows), menu = cleanMenu(j.menu, rows);
-  return { version: 1, rows, ...(menu ? { menu } : {}), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  const rows = cleanRows(j.rows), menu = cleanMenu(j.menu, rows), song = cleanSong(j.song);
+  return { version: 1, rows, ...(menu ? { menu } : {}), ...(song ? { song } : {}), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 
 export const writeSetup = (projectDir: string, setup: StartupSetup): void => writeJson(startupFile(projectDir), setup);
@@ -152,6 +165,18 @@ export async function addMenuVideo(projectDir: string, setup: Pick<StartupSetup,
   return { id, name, length, w: info.width, h: info.height, ...(info.bink ? {} : { mp4: true }), strength: was?.strength ?? MenuStrength, ...(was?.fit ? { fit: true } : {}) };
 }
 
+/** Another song for the menu keeps the strength and the join that were set. `toWav` writes a file's sound as a WAV. */
+export async function addSong(projectDir: string, setup: Pick<StartupSetup, "song">, source: string, toWav: (from: string, to: string) => Promise<void>): Promise<StartupSong> {
+  const name = path.basename(source, path.extname(source)), id = newId([], name, (x) => fs.existsSync(songFile(projectDir, x))), to = songFile(projectDir, id);
+  await fs.promises.mkdir(path.dirname(to), { recursive: true });
+  await toWav(source, to);
+  const { rate, data } = readWav(await fs.promises.readFile(to)), length = Math.floor((data.length / 2 / rate) * 1000) / 1000;
+  const song = cleanSong({ id, name, length, from: 0, to: length, strength: setup.song?.strength ?? 1, join: setup.song?.join ?? 1 });
+  if (song) return song;
+  await fs.promises.rm(to, { force: true });
+  throw new Error(length < ShortestRound ? `${name} is too short to play over and over: it needs at least ${ShortestRound} seconds.` : `${name} is ${Math.round(length / 60)} minutes long. The menu's music can be ${LongestSong / 60} minutes at most: cut it first.`);
+}
+
 /** The folder of the mod's own files in the game, from the project's name. */
 export const ownFolder = (modName: string): string => modName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "my_mod";
 
@@ -161,17 +186,45 @@ export const changesStart = (rows: readonly StartupRow[]): boolean => rows.some(
 /** The menu's script, from the game's folder. */
 export const menuScriptFile = (modName: string): MadePlace => ({ path: `r6\\scripts\\${ownFolder(modName)}\\startup_menu.reds`, in: "resources" });
 
+export const songScriptFile = (modName: string): MadePlace => ({ path: `r6\\scripts\\${ownFolder(modName)}\\startup_music.reds`, in: "resources" });
+/** The song's name among the mod's REDmod sounds, and its file there. */
+export const songName = (modName: string): string => `${ownFolder(modName)}_menu_music`;
+const songSound = (modName: string): MadePlace => ({ path: `${songName(modName)}.wav`, in: "customSounds" });
+
+/** The list of the mod's REDmod sounds, which WolvenKit's Sound Modding tool and EDGEwave keep too. */
+const soundsFile = (projectDir: string): string => path.join(projectDir, "source", "resources", "info.json");
+function readSounds(projectDir: string): { customSounds?: unknown } {
+  const file = soundsFile(projectDir);
+  let info: { customSounds?: unknown } = {};
+  try {
+    info = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")) as typeof info;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw new Error(`source\\resources\\info.json, the list of the mod's sounds, cannot be read: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return info;
+}
+/** Only the song's own line in the list is put in or taken out. */
+export function listSong(projectDir: string, modName: string, on: boolean): void {
+  const info = readSounds(projectDir), name = songName(modName);
+  const list = Array.isArray(info.customSounds) ? (info.customSounds as { name?: unknown }[]) : [], entry = { name, type: "mod_sfx_2d", file: songSound(modName).path, gain: 1, pitch: 0 };
+  if (on ? list.some((s) => JSON.stringify(s) === JSON.stringify(entry)) : !list.some((s) => s?.name === name)) return;
+  writeJson(soundsFile(projectDir), { ...info, customSounds: [...list.filter((s) => s?.name !== name), ...(on ? [entry] : [])] });
+}
+
 /** The files Apply would write that are in the project and not as it left them: another tool's work, or the modder's own. */
 export const foreign = (projectDir: string, modName: string, setup: StartupSetup): string[] =>
-  foreignFiles(projectDir, [...(changesStart(setup.rows) ? [StartWidget, StartAnim] : []), ...(setup.menu ? [menuScriptFile(modName)] : [])], setup.made);
+  foreignFiles(projectDir, [...(changesStart(setup.rows) ? [StartWidget, StartAnim] : []), ...(setup.menu ? [menuScriptFile(modName)] : []), ...(setup.song ? [songScriptFile(modName), songSound(modName)] : [])], setup.made);
 
-/** Writes the game's files for the list and the menu. The caller has asked about `foreign` first, and has made the videos of `toConvert`. */
+/** Writes the game's files for the list, the menu and its music. The caller has asked about `foreign` first, and has made the videos of `toConvert`. */
 export async function applyStartup(t: AdTools, projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
-  const { menu } = setup, start = changesStart(setup.rows);
-  if (!start && !menu) return { ...(await backToGame(projectDir, setup)), applied: listKey(setup.rows) };
+  const { menu, song } = setup, start = changesStart(setup.rows);
+  if (!start && !menu && !song) return { ...(await backToGame(projectDir, modName, setup)), applied: listKey(setup) };
   const own = `${ownFolder(modName)}\\startup\\`;
   const videos = allVideos(setup).filter((r) => r.kind === "video" && !r.off) as Video[];
   for (const v of videos) if (!fs.existsSync(videoFile(projectDir, v.id))) throw new Error(`The video "${v.name}" is not in the project any more. Add it again, or remove it.`);
+  if (song && !fs.existsSync(songFile(projectDir, song.id))) throw new Error(`The music "${song.name}" is not in the project any more. Choose it again, or remove it.`);
+  // Before anything is written: a list that cannot be read ends it here.
+  readSounds(projectDir);
   const read = async (p: string) => {
     const { json } = await t.bridge.toJson(p);
     if (!json) throw new Error(`REDbridge gave nothing for ${p}.`);
@@ -188,18 +241,25 @@ export async function applyStartup(t: AdTools, projectDir: string, modName: stri
   const write = async (place: string | MadePlace, make: (file: string) => Promise<unknown>) => void list.push(await makeFile(projectDir, place, make));
   for (const v of videos) await write(`${own}${v.id}.bk2`, (file) => fs.promises.copyFile(videoFile(projectDir, v.id), file));
   if (menu) await write(menuScriptFile(modName), (file) => fs.promises.writeFile(file, menuScript(ownFolder(modName), `${own}${menu.id}.bk2`, menu)));
+  if (song) {
+    const part = songPart(readWav(await fs.promises.readFile(songFile(projectDir, song.id))), song);
+    await write(songSound(modName), (file) => fs.promises.writeFile(file, writeWav(part)));
+    await write(songScriptFile(modName), (file) => fs.promises.writeFile(file, songScript(ownFolder(modName), songName(modName), song)));
+  }
   if (start) {
     const rows = setup.rows.map((r): StartRow => (r.kind === "game" ? r : r.kind === "video" ? { ...r, video: `${own}${r.id}.bk2` } : { ...r, pictures: sheets.get(r.id) ?? { atlas: "", part: () => "" } }));
     const made = startFiles(rows, { widget: await read(StartWidget), anim: await read(StartAnim) });
     if (made.widget) await write(StartWidget, (file) => t.bridge.fromJson(file, { json: made.widget! }));
     await write(StartAnim, (file) => t.bridge.fromJson(file, { json: made.anim }));
   }
+  listSong(projectDir, modName, !!song);
   removeMade(projectDir, leftOver(setup.made, list));
-  return { version: 1, rows: setup.rows, ...(menu ? { menu } : {}), made: list, applied: listKey(setup.rows, menu) };
+  return { version: 1, rows: setup.rows, ...(menu ? { menu } : {}), ...(song ? { song } : {}), made: list, applied: listKey(setup) };
 }
 
 /** Takes Apply's files out again. The list and the modder's videos stay. */
-export async function backToGame(projectDir: string, setup: StartupSetup): Promise<StartupSetup> {
+export async function backToGame(projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
+  listSong(projectDir, modName, false);
   removeMade(projectDir, setup.made);
-  return { version: 1, rows: setup.rows, ...(setup.menu ? { menu: setup.menu } : {}), made: [] };
+  return { version: 1, rows: setup.rows, ...(setup.menu ? { menu: setup.menu } : {}), ...(setup.song ? { song: setup.song } : {}), made: [] };
 }

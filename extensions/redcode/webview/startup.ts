@@ -1,16 +1,17 @@
 // The Startup Editor's page (docs/design/startup-editor.md): the list of what plays before the main menu, the menu's own
-// video under it, and beside them the picked one. A card of the modder's own is made with the Ad Editor's picture, layers and timeline (webview/adEdit.ts). The
+// video and music under it, and beside them the picked one. A card of the modder's own is made with the Ad Editor's picture, layers and timeline (webview/adEdit.ts). The
 // host (src/startupView.ts) keeps the list in the project.
 
 import type { Ad, AdLayer } from "../src/ads";
 import { StartParts, startRows, type StartRow } from "../src/startup";
 import { MenuItem, menuPicture, MenuVideoName } from "../src/startupMenu";
-import type { FromPage, StartupMenu, StartupRow, ToPage } from "../src/startupTypes";
+import type { FromPage, StartupMenu, StartupRow, StartupSong, ToPage } from "../src/startupTypes";
 import { AdPainter, AdScene } from "./adDraw";
 import type { AdFile } from "../src/adTypes";
 import { AdEditor } from "./adEdit";
 import { fonts, gamePictures, loadFont, OwnCanvas, OwnThings } from "./adOwn";
 import { button, enterLeaves } from "./bbKit";
+import { SongPart } from "./startupSong";
 import { el, sideSplitter } from "./viewerKit";
 
 interface PageState {
@@ -33,6 +34,7 @@ const root = document.getElementById("startup")!;
 const bar = document.getElementById("bar")!;
 /** Picked in place of a row: no row can have this name. */
 const MenuKey = "/menu";
+const SongKey = "/song";
 const keyOf = (r: StartupRow): string => (r.kind === "game" ? r.part : r.id);
 const lengthOf = (r: StartupRow): number => (r.kind === "game" ? GameTimes[r.part] : r.kind === "video" ? r.length : r.card.length);
 const plays = (r: StartupRow): boolean => (r.kind === "game" ? !r.skip : !r.off);
@@ -49,7 +51,7 @@ const notice = (): AdLayer[] => [text("heading", "YOUR HEADING", 215, 64, 82), t
 // --- the page -----------------------------------------------------------------------------------------------------
 
 interface Step {
-  /** The rows and the menu's video. */
+  /** The rows, the menu's video and its music. */
   all: string;
   picked?: string;
 }
@@ -66,6 +68,8 @@ class Page {
   private readonly list = el("div", "startlist");
   private readonly total = el("p", "dim starttotal");
   private readonly menuRow = el("div", "startrow game");
+  private readonly songRow = el("div", "startrow game");
+  private readonly songPart: SongPart;
   private readonly menuView: MenuView;
   private readonly stage = el("div", "startstage");
   private readonly screen = el("div", "startscreen");
@@ -83,7 +87,7 @@ class Page {
   private readonly status = el("span", "dim");
   private readonly playButton = button("Play", "Play the whole start from the top. A video of yours shows as its name: this page cannot play Bink", () => this.play());
   private readonly applyButton = button("Apply", "Write the start into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
-  private readonly backButton = button("Back to the Game's", "Take the changed start and the menu's video out of the project. The list and your videos stay", () => this.host({ type: "back" }));
+  private readonly backButton = button("Back to the Game's", "Take the changed start and the menu's video and music out of the project. The list and your files stay", () => this.host({ type: "back" }));
   private playing: { from: number; frame: number } | undefined;
   private still = 0;
 
@@ -91,6 +95,7 @@ class Page {
     private readonly project: string,
     rows: StartupRow[],
     menu: StartupMenu | undefined,
+    private song: StartupSong | undefined,
     private applied: boolean,
     private made: boolean,
     private rad: boolean,
@@ -98,6 +103,12 @@ class Page {
     this.rows = rows;
     this.menu = menu;
     this.menuView = new MenuView(this.stage, () => vscode.postMessage({ type: "wantMenu" }));
+    this.songPart = new SongPart({
+      post: (m) => this.host(m),
+      change: (what, make) => this.change(`type:song:${what}`, () => (this.song = this.song && make(this.song))),
+      remove: () => this.removeSong(),
+      video: () => this.menu?.mp4,
+    });
     // Before the editor's own: the keys of the list are the list's.
     document.addEventListener("keydown", (e) => this.key(e));
     this.editor = new AdEditor({
@@ -125,7 +136,7 @@ class Page {
       button("Add Card", "Add an empty card: pictures, texts and colors that move, made as in the Ad Editor", () => this.addCard("Card", [])),
       button("Add Notice", "Add a card with a heading and a few lines to start from: your team's name, credits, a warning", () => this.addCard("Notice", notice())),
     );
-    left.append(el("h2", "", "Plays before the main menu"), this.list, adds, this.total, el("h2", "", "Main menu"), this.menuRow);
+    left.append(el("h2", "", "Plays before the main menu"), this.list, adds, this.total, el("h2", "", "Main menu"), this.menuRow, this.songRow);
     this.view.append(main, this.side);
     body.append(left, this.view, this.editor.body);
     root.replaceChildren(body);
@@ -201,6 +212,13 @@ class Page {
     this.change("menu", () => (this.menu = menu));
     this.pick(MenuKey);
   }
+  songChosen(song: StartupSong): void {
+    this.change("song", () => (this.song = song));
+    this.pick(SongKey);
+  }
+  takeSong(id: string, url: string | undefined): Promise<void> {
+    return this.songPart.take(id, url);
+  }
   takeMenu(m: Extract<ToPage, { type: "menu" }>): void {
     void this.menuView.take(m).then(() => !this.closed && !this.playing && this.onMenu && this.drawStage());
   }
@@ -220,11 +238,15 @@ class Page {
     if (!this.playing) this.drawStage();
   }
 
+  /** The menu's video or its music is picked: both show the menu. */
   private get onMenu(): boolean {
-    return state.picked === MenuKey;
+    return state.picked === MenuKey || this.onSong;
+  }
+  private get onSong(): boolean {
+    return state.picked === SongKey;
   }
   private get pickedKey(): string {
-    return this.onMenu ? MenuKey : keyOf(this.picked);
+    return this.onSong ? SongKey : this.onMenu ? MenuKey : keyOf(this.picked);
   }
   /** The picked row. With the menu picked it is not in sight: ask `onMenu` first. */
   private get picked(): StartupRow {
@@ -233,6 +255,7 @@ class Page {
 
   private pick(key: string): void {
     this.stop();
+    this.songPart.stop();
     remember({ picked: key });
     this.draw();
   }
@@ -249,7 +272,7 @@ class Page {
   }
 
   private get all(): string {
-    return JSON.stringify({ rows: this.rows, menu: this.menu });
+    return JSON.stringify({ rows: this.rows, menu: this.menu, song: this.song });
   }
   private keepStep(all = this.all, picked = this.pickedKey): void {
     this.undo.push({ all, picked });
@@ -279,21 +302,23 @@ class Page {
     if (!this.waiting) return;
     clearTimeout(this.waiting);
     this.waiting = 0;
-    vscode.postMessage({ type: "rows", rows: this.rows, ...(this.menu ? { menu: this.menu } : {}) });
+    vscode.postMessage({ type: "rows", rows: this.rows, ...(this.menu ? { menu: this.menu } : {}), ...(this.song ? { song: this.song } : {}) });
   }
   /** Undo and Redo show the row that they change. */
   private step(from: Step[], to: Step[]): void {
     const s = from.pop();
     if (!s) return;
     this.stop();
-    const was = new Map(this.rows.map((r) => [keyOf(r), JSON.stringify(r)])), menuWas = JSON.stringify(this.menu);
+    this.songPart.stop();
+    const was = new Map(this.rows.map((r) => [keyOf(r), JSON.stringify(r)])), menuWas = JSON.stringify(this.menu), songWas = JSON.stringify(this.song);
     to.push({ all: this.all, picked: this.pickedKey });
-    const all = JSON.parse(s.all) as { rows: StartupRow[]; menu?: StartupMenu };
+    const all = JSON.parse(s.all) as { rows: StartupRow[]; menu?: StartupMenu; song?: StartupSong };
     this.rows = all.rows;
     this.menu = all.menu;
+    this.song = all.song;
     this.lastKind = "";
     const other = this.rows.filter((r) => was.get(keyOf(r)) !== JSON.stringify(r));
-    remember({ picked: menuWas !== JSON.stringify(this.menu) ? MenuKey : other.length === 1 ? keyOf(other[0]!) : s.picked });
+    remember({ picked: menuWas !== JSON.stringify(this.menu) ? MenuKey : songWas !== JSON.stringify(this.song) ? SongKey : other.length === 1 ? keyOf(other[0]!) : s.picked });
     if (this.card) this.editor.renew(this.card.card);
     this.save();
     this.draw();
@@ -358,6 +383,7 @@ class Page {
     clearTimeout(this.waiting);
     this.waiting = 0;
     this.stop();
+    this.songPart.close();
     this.menuView.hide();
     this.closed = true;
   }
@@ -366,9 +392,9 @@ class Page {
   /** Videos let go over the page. It learns their names and bytes, not where they lie. */
   async drop(files: readonly File[]): Promise<void> {
     for (const f of files) {
-      if (!/\.(mp4|m4v|bk2)$/i.test(f.name)) return this.hint(`${f.name} is not a video that can be added. Drop an MP4 or a .bk2.`);
-      if (f.size > 1024 ** 3) return this.hint(`${f.name} is large. Add it with Add Video... instead.`);
-      this.host({ type: "dropped", name: f.name, bytes: await f.arrayBuffer(), ...(this.onMenu ? { menu: true } : {}) });
+      if (this.onSong ? !/\.(mp3|wav|m4a|aac|flac|wma|mp4|m4v)$/i.test(f.name) : !/\.(mp4|m4v|bk2)$/i.test(f.name)) return this.hint(this.onSong ? `${f.name} is not music that can be read. Drop an MP3, a WAV, an M4A or an MP4.` : `${f.name} is not a video that can be added. Drop an MP4 or a .bk2.`);
+      if (f.size > 1024 ** 3) return this.hint(`${f.name} is large. Choose it with the button instead.`);
+      this.host({ type: "dropped", name: f.name, bytes: await f.arrayBuffer(), ...(this.onMenu ? { to: this.onSong ? ("song" as const) : ("menu" as const) } : {}) });
       // The menu has one.
       if (this.onMenu) return;
     }
@@ -385,15 +411,17 @@ class Page {
     if (typing && !(mod && e.target instanceof HTMLInputElement && /^(range|checkbox|color)$/.test(e.target.type))) return;
     // A card in sight has the keys, but for those of the list.
     if (this.card && !(e.target as HTMLElement).closest(".startleft")) return;
+    // Space on the name of the picked row plays; on another name or a button it presses that.
     const own = !this.onMenu && this.picked.kind !== "game";
     if (mod && k === "z" && !e.shiftKey) this.step(this.undo, this.redo);
     else if (mod && (k === "y" || (k === "z" && e.shiftKey))) this.step(this.redo, this.undo);
-    else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) this.play();
+    else if (e.key === " " && (!(e.target instanceof HTMLButtonElement) || (e.target.classList.contains("startname") && e.target.getAttribute("aria-current") === "true"))) this.onSong ? this.songPart.toggle() : this.play();
+    else if (e.key === "Delete" && this.onSong) this.song && this.removeSong();
     else if (e.key === "Delete" && this.onMenu && this.menu) this.removeMenu();
     else if (e.key === "Delete" && own) this.remove(this.picked);
     else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) own && this.nudge(keyOf(this.picked), e.key === "ArrowUp" ? -1 : 1);
     else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      const keys = [...this.rows.map(keyOf), MenuKey], next = keys[keys.indexOf(this.pickedKey) + (e.key === "ArrowUp" ? -1 : 1)];
+      const keys = [...this.rows.map(keyOf), MenuKey, SongKey], next = keys[keys.indexOf(this.pickedKey) + (e.key === "ArrowUp" ? -1 : 1)];
       if (next) this.pick(next);
     } else return;
     // Not VS Code's too: it would undo the last typing in another box as well, and put the cursor there.
@@ -471,19 +499,27 @@ class Page {
       }),
     );
     if (had) this.list.children[row!]?.querySelector<HTMLElement>(had.classList.contains("startplay") ? ".startplay" : ".startname")?.focus({ preventScroll: true });
+    const song = el("button", "startname", "Menu Music") as HTMLButtonElement;
+    song.title = "The music of the main menu";
+    song.setAttribute("aria-current", String(this.onSong));
+    song.addEventListener("click", () => this.pick(SongKey));
+    const onSongRow = this.songRow.contains(document.activeElement);
+    this.songRow.classList.toggle("on", this.onSong);
+    this.songRow.replaceChildren(el("span", "startgrip"), song, el("span", "dim", this.song ? `Yours, ${secs(this.song.to - this.song.from)}` : "The game's own"));
     const menu = el("button", "startname", "Menu Video") as HTMLButtonElement;
     menu.title = "The moving picture behind the main menu";
-    menu.setAttribute("aria-current", String(this.onMenu));
+    menu.setAttribute("aria-current", String(this.onMenu && !this.onSong));
     menu.addEventListener("click", () => this.pick(MenuKey));
-    this.menuRow.classList.toggle("on", this.onMenu);
+    this.menuRow.classList.toggle("on", this.onMenu && !this.onSong);
     this.menuRow.replaceChildren(el("span", "startgrip"), menu, el("span", "dim", this.menu ? `Yours, ${secs(this.menu.length)}` : "The game's own"));
-    if ((onMenuRow || had) && this.onMenu) menu.focus({ preventScroll: true });
-    else if (onMenuRow) this.list.children[this.rows.indexOf(this.picked)]?.querySelector<HTMLElement>(".startname")?.focus({ preventScroll: true });
+    if ((onMenuRow || onSongRow || had) && this.onMenu) (this.onSong ? song : menu).focus({ preventScroll: true });
+    else if (onMenuRow || onSongRow) this.list.children[this.rows.indexOf(this.picked)]?.querySelector<HTMLElement>(".startname")?.focus({ preventScroll: true });
     const time = this.rows.filter(plays).reduce((n, r) => n + lengthOf(r), 0), saved = this.rows.reduce((n, r) => n + (r.kind === "game" && r.skip ? lengthOf(r) : 0), 0);
     this.total.textContent = `${time ? `Plays for about ${Math.round(time)} s` : "Nothing plays"} before the menu.${saved ? ` Skips about ${saved} s of the game's own.` : ""}`;
   }
 
   private drawSide(): void {
+    if (this.onSong) return this.side.replaceChildren(this.songPart.form(this.song));
     if (this.onMenu) return this.side.replaceChildren(this.menuForm());
     const r = this.picked, box = el("div", "startform");
     const row = (label: string, control: HTMLElement, title = "") => {
@@ -522,6 +558,11 @@ class Page {
   }
   private removeMenu(): void {
     this.change("menu", () => (this.menu = undefined));
+    this.draw();
+  }
+  private removeSong(): void {
+    this.songPart.stop();
+    this.change("song", () => (this.song = undefined));
     this.draw();
   }
   private menuForm(): HTMLElement {
@@ -636,6 +677,7 @@ class Page {
     if (this.playing) return this.stop(true);
     const list = this.rows.filter(plays), all = list.reduce((n, r) => n + lengthOf(r), 0);
     if (!all) return;
+    this.songPart.stop();
     this.playButton.textContent = "Stop";
     this.playing = { from: 0, frame: 0 };
     this.draw();
@@ -756,6 +798,8 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "error") say(m.text);
   else if (m.type === "added") page?.added(m.row);
   else if (m.type === "menuVideo") page?.menuChosen(m.menu);
+  else if (m.type === "menuSong") page?.songChosen(m.song);
+  else if (m.type === "songFile") void page?.takeSong(m.id, m.url).catch((e: unknown) => vscode.postMessage({ type: "log", text: String(e) }));
   else if (m.type === "menu") page?.takeMenu(m);
   else if (m.type === "busy") page?.setBusy(m.on);
   else if (m.type === "ownVideo") void page?.takeVideo(m.id, m.url).catch((e: unknown) => vscode.postMessage({ type: "log", text: String(e) }));
@@ -763,7 +807,7 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "setup") {
     if (page && shown === m.project) return page.told(m.applied, m.made, m.rad);
     page?.close();
-    page = new Page(m.project, m.rows, m.menu, m.applied, m.made, m.rad);
+    page = new Page(m.project, m.rows, m.menu, m.song, m.applied, m.made, m.rad);
     shown = m.project;
   }
 });
