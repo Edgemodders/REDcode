@@ -108,6 +108,22 @@ export interface OverlayNode {
   class?: string;
 }
 
+/**
+ * A game mesh's materials on every copy of it, while the overlay shows: as they are in the game, as a changed copy of
+ * the file has them, or those of another of its appearances. Its shape stays the game's. A look only: nothing is
+ * written.
+ */
+export interface OverlayMeshLook {
+  /** The mesh's game path. */
+  mesh: string;
+  /** Only the copies in this appearance; all of them when not given. */
+  appearance?: string;
+  /** A changed copy of the mesh on disk, in its game folders (...\base\...\name.mesh): its materials show. */
+  file?: string;
+  /** The appearance they all wear; each its own when not given. */
+  wears?: string;
+}
+
 /** An overlay: a tool's list of items, drawn and hidden as one. */
 export interface Overlay {
   /** Its line in the view's list. */
@@ -115,6 +131,8 @@ export interface Overlay {
   items: OverlayItem[];
   /** The sectors' own things it ghosts, hides or highlights. Where overlays differ, hide wins over ghost, ghost over highlight. */
   nodes?: OverlayNode[];
+  /** Materials on every copy of a game mesh. The view's owner renders them, and hands them over with dressMesh. */
+  meshes?: OverlayMeshLook[];
   /** The colour of items that name none; one made from the overlay's id when not given. */
   colour?: string;
   /** true when not given. */
@@ -131,12 +149,16 @@ export interface OverlayChange {
   remove?: string[];
   /** The whole list anew; [] for none. */
   nodes?: OverlayNode[];
+  /** The whole list anew, each rendered again; [] for none. */
+  meshes?: OverlayMeshLook[];
 }
 
 /** At most this many items in one overlay. */
 export const MaxOverlayItems = 20000;
 /** And this many of the sectors' things. */
 export const MaxOverlayNodes = 20000;
+/** And this many meshes with other materials: each is rendered. */
+export const MaxMeshLooks = 64;
 const MaxOutline = 256;
 /** The world is a few tens of kilometres across; anything past this is a mistake. */
 const MaxCoordinate = 1e6;
@@ -283,6 +305,31 @@ export function checkNodes(v: unknown, where = "nodes", sector?: string): Overla
       ...(o.mesh ? { mesh: checkText(o.mesh, `${at}.mesh`, 1000).replace(/\//g, "\\") } : {}),
       ...(o.class ? { class: checkText(o.class, `${at}.class`, 200) } : {}),
     };
+  });
+}
+
+/** The meshes an overlay gives other materials, checked. */
+export function checkMeshLooks(v: unknown, where = "meshes"): OverlayMeshLook[] {
+  if (!Array.isArray(v)) throw new Error(`${where} is a list of { mesh }`);
+  if (v.length > MaxMeshLooks) throw new Error(`${where}: at most ${MaxMeshLooks} in one overlay`);
+  const seen = new Set<string>();
+  return v.map((x, i) => {
+    const at = `${where}[${i}]`;
+    if (!x || typeof x !== "object" || Array.isArray(x)) throw new Error(`${at} is an object { mesh }`);
+    const o = x as Record<string, unknown>;
+    const mesh = checkMesh(o.mesh, `${at}.mesh`);
+    if (isMeshFile(mesh)) throw new Error(`${at}.mesh is the mesh's game path; file is its changed copy on disk`);
+    const named = (k: "appearance" | "wears") => (o[k] === undefined || o[k] === "" ? {} : { [k]: checkText(o[k], `${at}.${k}`, 200) });
+    let file: string | undefined;
+    if (o.file !== undefined) {
+      file = checkText(o.file, `${at}.file`, 1000).trim();
+      // What the copy names is looked for beside it, as in a project: so it has to stand at its game path.
+      if (!isMeshFile(file) || !file.replace(/\//g, "\\").toLowerCase().endsWith(`\\${mesh.toLowerCase()}`)) throw new Error(`${at}.file is the whole path of a copy of the mesh, ending in its game path`);
+    }
+    const key = `${mesh}|${typeof o.appearance === "string" ? o.appearance : ""}`.toLowerCase();
+    if (seen.has(key)) throw new Error(`${where}: ${mesh} is there twice for the same copies`);
+    seen.add(key);
+    return { mesh, ...named("appearance"), ...(file ? { file } : {}), ...named("wears") } as OverlayMeshLook;
   });
 }
 

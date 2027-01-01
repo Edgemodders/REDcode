@@ -83,6 +83,15 @@ export interface GroundPoint {
   id: string | null;
 }
 
+/** What the copies of a mesh wear, in one of its appearances or in all the rest. */
+export interface MeshDress {
+  appearance?: string;
+  /** By submesh. */
+  materials: (THREE.Material | undefined)[];
+  /** For a submesh with none. */
+  rest: THREE.Material;
+}
+
 export interface Picked {
   id: string;
   point: THREE.Vector3;
@@ -137,6 +146,17 @@ export interface WorldView {
   replaceMesh(id: string, glb: ArrayBuffer, prepare?: (scene: THREE.Object3D) => void | Promise<void>): Promise<void>;
   /** Draws a placement replaced by replaceMesh with its plain mesh again. */
   restoreMesh(id: string): void;
+  /**
+   * Draws every copy of a mesh with these materials, one for each submesh, in place of its plain colour; null for the
+   * plain colour again. A dress with no appearance is for the copies no other names. A copy that is ghosted,
+   * tinted or a see-through layer's stays so, and a selected one gets a box round it, so its colours can be judged.
+   * The materials stay the caller's to dispose.
+   */
+  dressMesh(mesh: string, dresses: MeshDress[] | null): void;
+  /** Whether a thing is drawn with the materials dressMesh gave its mesh. */
+  isDressed(id: string): boolean;
+  /** Which part (submesh) of a mesh placement is under the cursor, by its faces; null when none of them is. */
+  partAt(id: string, x: number, y: number): number | null;
   /** A mesh's appearances, for colouring by material: each placement's parts by the materials its appearance names. */
   setMaterials(mesh: string, appearances: PageAppearance[]): void;
   setHidden(ids: string[], how: "hidden" | "ghost" | "shown"): void;
@@ -304,6 +324,16 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   const ghostGroup = new THREE.Group();
   scene.add(ghostGroup);
 
+  const dresses = new Map<string, MeshDress[]>();
+  /** What a copy wears (an index in its mesh's dresses), or -1: a look, a tint and a layer's see-through go first. */
+  const dressOf = (record: MeshRecord, p: Placed): number => {
+    const list = dresses.size ? dresses.get(record.key) : undefined;
+    if (!list || p.tint || nodeLooks.has(p.id) || lookOf(p.id)) return -1;
+    const own = (p.appearance ?? "").toLowerCase();
+    const named = list.findIndex((d) => d.appearance !== undefined && d.appearance.toLowerCase() === own);
+    return named >= 0 ? named : list.findIndex((d) => d.appearance === undefined);
+  };
+
   /** Coloured by material once the mesh's names are known: then each copy's colour is its instance colour. */
   const byMaterial = (record: MeshRecord) => opts.colourBy === "material" && !!record.materials;
   const materialFor = (record: MeshRecord) => {
@@ -344,7 +374,9 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   /** The looks asked for, by "<sector>#<entry>" or "<sector>#<entry>.<copy>" in lower case. */
   const wants = new Map<string, Want[]>();
   /** A mesh drawn see-through (a ghosted thing), or in one plain colour (a tint, a highlight), beside the sectors' looks. */
-  const drawKey = (p: Placed) => {
+  const drawKey = (record: MeshRecord, p: Placed) => {
+    const worn = dressOf(record, p);
+    if (worn >= 0) return `dress:${worn}`;
     const node = nodeLooks.get(p.id);
     if (node) return node.node.look === "ghost" ? "ghost" : "flat";
     return p.tint ? "flat" : (lookOf(p.id)?.key ?? "");
@@ -406,6 +438,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   /** Draws a mesh again, or forgets it when nothing draws it any more. */
   const settle = (record: MeshRecord) => {
     redraw(record);
+    if (dresses.has(record.key)) drawWornBoxes();
     if (record.placements.length) return;
     for (const part of record.parts) part.geometry.dispose();
     records.delete(record.key);
@@ -493,23 +526,24 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     // Placements of a sector with a look go into their own see-through draw, and the tinted into a plain one.
     const groups = new Map<string, number[]>();
     for (const pi of record.slots) {
-      const key = drawKey(record.placements[pi]);
+      const key = drawKey(record, record.placements[pi]);
       const g = groups.get(key);
       if (g) g.push(pi);
       else groups.set(key, [pi]);
     }
     for (const part of record.parts) {
       for (const [key, slots] of groups) {
-        const im = new THREE.InstancedMesh(part.geometry, key ? lookMaterials.get(key)! : materialFor(record), slots.length);
+        const dress = key.startsWith("dress:") ? dresses.get(record.key)![Number(key.slice(6))] : undefined;
+        const im = new THREE.InstancedMesh(part.geometry, dress ? (dress.materials[part.submesh] ?? dress.rest) : key ? lookMaterials.get(key)! : materialFor(record), slots.length);
         slots.forEach((pi, slot) => {
           im.setMatrixAt(slot, record.matrices[pi]);
-          im.setColorAt(slot, copyColour(record, part, record.placements[pi]));
+          if (!dress) im.setColorAt(slot, copyColour(record, part, record.placements[pi]));
         });
         im.instanceMatrix.needsUpdate = true;
         if (im.instanceColor) im.instanceColor.needsUpdate = true;
         im.frustumCulled = false;
         im.userData.record = record.key;
-        if (key && key !== "flat") im.renderOrder = 1;
+        if (key && key !== "flat" && !dress) im.renderOrder = 1;
         world.add(im);
         record.drawn.push(im);
       }
@@ -519,7 +553,42 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   const redrawAll = () => {
     for (const r of records.values()) redraw(r);
     drawMarkers();
+    drawWornBoxes();
   };
+
+  /** Selected things that keep their own colours: a box round each instead. */
+  const wornBoxes = new THREE.Group();
+  scene.add(wornBoxes);
+  const unitEdges = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+  function drawWornBoxes() {
+    for (const c of [...wornBoxes.children] as THREE.LineSegments[]) {
+      wornBoxes.remove(c);
+      c.geometry.dispose();
+      (c.material as THREE.Material).dispose();
+    }
+    if (!dresses.size || !highlighted.size) return;
+    const at: Record<"now" | "rest", number[]> = { now: [], rest: [] };
+    const edges = unitEdges.getAttribute("position");
+    const v = new THREE.Vector3();
+    for (const key of dresses.keys()) {
+      const r = records.get(key);
+      for (const i of r?.slots ?? []) {
+        const p = r!.placements[i];
+        if (!highlighted.has(p.id) || dressOf(r!, p) < 0) continue;
+        // Round the mesh as it stands, turned with it.
+        const size = r!.box.getSize(new THREE.Vector3());
+        const mid = r!.box.getCenter(new THREE.Vector3());
+        const into = at[current === null || p.id === current ? "now" : "rest"];
+        for (let e = 0; e < edges.count; e++) into.push(...v.fromBufferAttribute(edges, e).multiply(size).add(mid).applyMatrix4(r!.matrices[i]).toArray());
+      }
+    }
+    for (const k of ["now", "rest"] as const) {
+      if (!at[k].length) continue;
+      const lines = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at[k], 3)), new THREE.LineBasicMaterial({ color: k === "now" ? accent : paleAccent }));
+      lines.frustumCulled = false;
+      wornBoxes.add(lines);
+    }
+  }
 
   const drawMarkers = () => {
     for (const m of markerMeshes) {
@@ -1303,6 +1372,39 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       replaced.delete(id);
       redrawAll();
     },
+    dressMesh(mesh, list) {
+      const key = mesh.toLowerCase();
+      if (list?.length) dresses.set(key, list);
+      else if (!dresses.delete(key)) return;
+      const record = records.get(key);
+      if (record) redraw(record);
+      drawWornBoxes();
+    },
+    isDressed(id) {
+      for (const key of dresses.keys()) {
+        const r = records.get(key);
+        const p = r?.placements.find((x) => x.id === id);
+        if (p) return dressOf(r!, p) >= 0;
+      }
+      return false;
+    },
+    partAt(id, x, y) {
+      rayFrom(x, y);
+      let best: { far: number; part: number } | null = null;
+      for (const r of records.values()) {
+        const i = r.placements.findIndex((p) => p.id === id);
+        if (i < 0) continue;
+        for (const part of r.parts) {
+          probe.geometry = part.geometry;
+          probe.matrixWorld.copy(r.matrices[i]);
+          const hits: THREE.Intersection[] = [];
+          probe.raycast(raycaster, hits);
+          for (const h of hits) if (!best || h.distance < best.far) best = { far: h.distance, part: part.submesh };
+        }
+        break;
+      }
+      return best ? (best as { part: number }).part : null;
+    },
     setMaterials(mesh, appearances) {
       const record = records.get(mesh.toLowerCase());
       if (!record) return;
@@ -1486,6 +1588,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         for (const p of r.parts) p.geometry.dispose();
       }
       for (const m of markerMeshes) m.dispose();
+      for (const c of wornBoxes.children as THREE.LineSegments[]) {
+        c.geometry.dispose();
+        (c.material as THREE.Material).dispose();
+      }
+      unitEdges.dispose();
       for (const m of [...materials.values(), ...lookMaterials.values()]) m.dispose();
       stage.dispose();
       renderer.dispose();

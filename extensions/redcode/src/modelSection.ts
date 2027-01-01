@@ -98,19 +98,19 @@ function text(v: unknown, where: string, max: number): string {
 }
 
 /** An optional string: undefined when absent or empty. */
-function optionalText(v: unknown, where: string, max: number): string | undefined {
+export function optionalText(v: unknown, where: string, max: number): string | undefined {
   if (v === undefined || v === null || v === "") return undefined;
   if (typeof v !== "string" || v.length > max) throw new Error(`${where} is a string of at most ${max} characters`);
   return v.trim() || undefined;
 }
 
-function progressOf(v: unknown, where: string): number | undefined {
+export function progressOf(v: unknown, where: string): number | undefined {
   if (v === undefined || v === null) return undefined;
   if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > 1) throw new Error(`${where} is a number from 0 to 1`);
   return v;
 }
 
-function buttonsOf(v: unknown, where: string): ModelButton[] | undefined {
+export function buttonsOf(v: unknown, where: string): ModelButton[] | undefined {
   if (v === undefined || v === null) return undefined;
   if (!Array.isArray(v)) throw new Error(`${where} is a list of { id, label }`);
   if (v.length > MaxButtons) throw new Error(`${where}: at most ${MaxButtons} buttons`);
@@ -123,6 +123,17 @@ function buttonsOf(v: unknown, where: string): ModelButton[] | undefined {
     return { id, label: text(item.label, `${where}[${i}].label`, 40) };
   });
   return list.length ? list : undefined;
+}
+
+/** Colours as "#rrggbb"; undefined when there are none. */
+export function swatchesOf(v: unknown, where: string): string[] | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!Array.isArray(v)) throw new Error(`${where} is a list of "#rrggbb"`);
+  if (v.length > MaxSwatches) throw new Error(`${where}: at most ${MaxSwatches}`);
+  v.forEach((s, i) => {
+    if (typeof s !== "string" || !/^#[0-9a-fA-F]{6}$/.test(s)) throw new Error(`${where}[${i}] is a colour as "#rrggbb"`);
+  });
+  return v.length ? v.map((s: string) => s.toLowerCase()) : undefined;
 }
 
 /** A row, checked: what a section's rows and updateModelRow take. Throws with what is wrong. */
@@ -140,14 +151,8 @@ export function checkRow(row: unknown, where = "row"): ModelRow {
   if (progress !== undefined) out.progress = progress;
   const detail = optionalText(r.detail, `${where}.detail`, 300);
   if (detail !== undefined) out.detail = detail;
-  if (r.swatches !== undefined && r.swatches !== null) {
-    if (!Array.isArray(r.swatches)) throw new Error(`${where}.swatches is a list of "#rrggbb"`);
-    if (r.swatches.length > MaxSwatches) throw new Error(`${where}.swatches: at most ${MaxSwatches}`);
-    r.swatches.forEach((s, i) => {
-      if (typeof s !== "string" || !/^#[0-9a-fA-F]{6}$/.test(s)) throw new Error(`${where}.swatches[${i}] is a colour as "#rrggbb"`);
-    });
-    if (r.swatches.length) out.swatches = r.swatches.map((s: string) => s.toLowerCase());
-  }
+  const swatches = swatchesOf(r.swatches, `${where}.swatches`);
+  if (swatches) out.swatches = swatches;
   if (r.pictures !== undefined && r.pictures !== null) {
     if (!Array.isArray(r.pictures)) throw new Error(`${where}.pictures is a list of { file, label }`);
     if (r.pictures.length > MaxPictures) throw new Error(`${where}.pictures: at most ${MaxPictures}`);

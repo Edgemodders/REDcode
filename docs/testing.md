@@ -84,6 +84,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Other tools in the sector view (P1)](#other-tools-in-the-sector-view-p1) | Unit checks; by script, in VS Code | Sector view plugins P1 (#35) | 2026-12-30 | **Pass**: SV-1 to SV-9 by EDGEweb's run on d24fe5a |
 | [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | **Passed**: the checks, and SV-10 to SV-16 (EDGEweb's run on 25ab763); its three small finds fixed |
 | [Other tools in the sector view (P3)](#other-tools-in-the-sector-view-p3) | Unit checks and a browser; by script, in VS Code | Sector view plugins P3 (#35) | 2027-01-01 | The checks **pass**; SV-17 to SV-25 not run |
+| [Other tools in the sector view (P4)](#other-tools-in-the-sector-view-p4) | Unit checks and a browser; by script, in VS Code | Sector view plugins P4 (#35) | 2027-01-01 | The checks **pass**; SV-26 to SV-34 not run |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -4017,6 +4018,28 @@ Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDc
 | SV-23 | The menu, **Put Marks by Clicking**. Move the mouse over the pavement and a bench; click the pavement; turn the view by a drag; double click the seat of a bench; press Esc | "Opens Test: Click where mark 1 goes. Esc stops." stands over the view with the place under the mouse, and a ring lies flat on the pavement and stands up on the bench's back. Mark 1 stands on the pavement at z 8.94; the double click makes one mark, on the bench. After Esc: "2 mark(s) stand there" |
 | SV-24 | The menu, **Ask for a Place for 5 Seconds**, and wait | The words and the ring go by themselves: "no place" |
 | SV-25 | Ctrl+Shift+P, **Developer: Reload Webviews**; then click one of the sector's own benches | The chairs and marks stand where they were left. The bench is picked, with no handles on it |
+
+### Other tools in the sector view (P4)
+
+Built 2027-01-01 ([design](design/sector-plugins.html), P4 as built). No game; the test tool is Opens Test again.
+
+**Checks, passed (2027-01-01):**
+- Four unit checks: a mesh's look and what is refused, a tool's buttons in every view and what a press says, a section as a tree where only what it has now can be pressed, and a pick's part and material.
+- The real page in Chrome with Corpo Plaza's rest area from REDbridge 0.25.0, edgemat-core's renderer and Opens Test's tool: every step below but SV-34, and a list of 10,000 rows.
+
+Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. **The menu** below is Ctrl+Shift+P, **Opens Test: Sector View Actions...** What the tool heard: `vscode.extensions.getExtension("edgemodders.opens-test").exports.heard`.
+
+| Step | Do | Expected |
+|---|---|---|
+| SV-26 | In the new window: Ctrl+Shift+P, **Opens Test: Draw in the Sector View**. On the bar over the view, **Opens Test ▾** | A menu with **Draw My Things** and **Show My List**. Arrow Down and Enter run the second one; Esc closes the menu |
+| SV-27 | **Opens Test ▾**, **Show My List** | The **Tools** tab comes forward. Under the overlays: "My List", "0 mesh(es) wear something else", two buttons, **Chairs** folded out with four rows, **The game's** folded |
+| SV-28 | Click the planter between the two benches in the 3D view | Under the view: "Part 0: ml_small_city_planter_masksset", and a row **Opens Test** with **Say Its Name** and **Paint Every Copy**. In the list, **The game's** folds out and **Planters** is marked |
+| SV-29 | On the row **Planters**: **Neomilitarism** | A spinner on the overlay **Painted**, then, after a few seconds, the planter in dark grey stone with a thin box round it. The row's square turns cyan |
+| SV-30 | Click the back of the left bench, then **Paint Every Copy** under the view | The row **Benches** has a spinner. After a few seconds both benches wear the clicked part's material all over, and only the clicked one has a box |
+| SV-31 | The checkbox of **Painted** off and on; **Materials** on the bar over the view | Off: planter and benches as before. On: both looks at once, with no wait. **Materials** on the picked bench says "Materials by Opens Test" and changes nothing |
+| SV-32 | Click the row **Benches**; Arrow Right, Arrow Down, Enter; then the button **Count to Ten** | Both benches are selected ("Selections (2)"). The row folds out to "The bench by the wall", and Enter selects that one alone. Then a bar fills in four seconds, with the folding as it was |
+| SV-33 | **Opens Test ▾**, **Draw My Things**; click the row **Orange chair**; **Take Away** under the view | The chairs stand in the street. The orange one is selected, and **Take Away** is there for it and not for a bench. Then it is gone, and nothing is selected |
+| SV-34 | Ctrl+Shift+P, **Developer: Reload Webviews**; the menu, **Only One Button on the Bar**; the menu, **Take Everything Away** | After the reload the list, the painted benches and the bar's menu are back. Then the bar has **Draw My Things** alone in place of the menu. At the end the tool's button, its list and its looks are gone |
 
 ### Find Every Copy (W3)
 

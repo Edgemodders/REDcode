@@ -1,6 +1,11 @@
-// The sector view's test tool (REDcode issue #35, docs/design/sector-plugins.md, P1 to P3): it draws places, an area,
+// The sector view's test tool (REDcode issue #35, docs/design/sector-plugins.md, P1 to P4): it draws places, an area,
 // a box, a camera shot and chairs over a rest area of Corpo Plaza, gives the sector's own benches a look, says what the
 // modder picks, and moves and reads the camera and the selection. Its things can be dragged by handles, and it asks for places.
+// It has buttons on the bar and on the picked thing, a section of its own in the Tools tab, and puts other materials on
+// every copy of a mesh: another appearance, or a changed copy it makes in a temp folder.
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
 const vscode = require("vscode");
 
 const Sector = "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-22_7_0_0.streamingsector";
@@ -32,11 +37,46 @@ const scene = () => ({ title: "Scene", items: [chair("Plain chair", -1346, 454),
 const looks = () => ({ title: "Looks", items: [], nodes: [{ entry: 68, look: "ghost" }, { entry: 67, look: "highlight", colour: "#33ff66" }, { entry: 66, look: "hide" }, { entry: 70, look: "hide", mesh: "base\\another\\thing.mesh" }] });
 const chairs = () => ({ title: "5,000 Chairs", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "mesh", id: `c${i}`, mesh: Chair, position: at(-1400 + (i % 100) * 1.2, 420 + Math.floor(i / 100) * 1.2, 30), yaw: (i * 37) % 360, handles: ["move", "turn", "scale"] })) });
 
+/** The planter of the rest area has an appearance of its own for each district. */
+const Planter = "base\\environment\\decoration\\containers\\planter\\small_city_planter\\small_city_planter_a.mesh";
+const Benches = "base\\environment\\architecture\\megabuilding\\decorations\\bench\\megabuilding_deco_bench_a_dst.mesh";
+const nameOf = (mesh) => mesh.split("\\").pop();
+const Actions = [
+  { id: "draw", label: "Draw My Things", where: "bar", title: "The places, the shot and the chairs" },
+  { id: "list", label: "Show My List", where: "bar" },
+  { id: "name", label: "Say Its Name", where: "picked", for: "all" },
+  { id: "drop", label: "Take Away", where: "picked", overlay: "scene" },
+  { id: "paint", label: "Paint Every Copy", where: "picked", for: "meshes", title: "Every part of every copy in the material of the part that was clicked" },
+];
+
+/** A copy of a game mesh with one material on all its parts, in a temp folder at its game path: what EDGEmat's Desk has, in small. */
+async function paintedCopy(bridge, mesh, material) {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "opens-test-")), ...mesh.split("\\"));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const { doc } = await bridge.request("cr2w.open", { path: mesh });
+  try {
+    await bridge.request("cr2w.save", { doc, outFile: file });
+    const looks = await bridge.request("cr2w.getNode", { doc, path: "appearances" });
+    for (let a = 0; a < looks.total; a++) {
+      const names = await bridge.request("cr2w.getNode", { doc, path: `appearances.${a}.Data.chunkMaterials` });
+      const ops = names.children.map((_, i) => ({ op: "replace", path: `appearances.${a}.Data.chunkMaterials.${i}`, value: { $type: "CName", $storage: "string", $value: material } }));
+      if (ops.length) await bridge.request("cr2w.patch", { doc, ops });
+    }
+    await bridge.request("cr2w.save", { doc });
+  } finally {
+    await bridge.request("cr2w.close", { doc });
+  }
+  return file;
+}
+
 let tool;
 let shotCount = 1;
 let markCount = 0;
+let painted = true;
 /** The last place of each thing the modder dragged, for Put the Last One Back. */
 let before;
+/** The looks the tool has put on meshes, by mesh. */
+const worn = new Map();
 const numbers = (p) => [p.x, p.y, p.z].map((n) => n.toFixed(2)).join(", ");
 /** What the tool heard, newest last, for a script to read. */
 const heard = [];
@@ -77,7 +117,71 @@ function sectorTool(redcode) {
       if (t.kind === "item") return say(t.tool === "edgemodders.opens-test" ? `you picked ${t.item} of my ${t.overlay}` : `you picked ${t.item} of ${t.tool}'s ${t.overlay}`);
       say(`you picked entry ${t.entry}${t.copy === undefined ? "" : `, copy ${t.copy}`}: ${(t.mesh ?? t.class ?? "").split("\\").pop()}`);
     });
+    tool.setActions(Actions);
+    tool.onDidRunAction((e) => guard(() => act(api, e))());
+    tool.onDidUseSection((e) => guard(() => use(e))());
     return tool;
+  };
+  const short = (t) => (t.kind === "item" ? t.item : `entry ${t.entry}${t.copy === undefined ? "" : `.${t.copy}`}`);
+  const act = async (api, { view, action, thing, things }) => {
+    heard.push({ action, thing, things: things.length });
+    if (action === "draw") {
+      view.setOverlay("places", places());
+      view.setOverlay("scene", scene());
+      await view.show({ overlay: "scene" });
+    } else if (action === "list") list(view, { show: true });
+    else if (action === "name") say(`${things.map(short).join(", ")}${thing.part === undefined ? "" : `; part ${thing.part}${thing.material ? `, ${thing.material}` : ""}`}`);
+    else if (action === "drop") view.changeOverlay("scene", { remove: things.map((t) => t.item) });
+    else if (action === "paint") {
+      if (!thing.material) throw new Error("click a part of the thing in the 3D view first");
+      const bridge = api.bridge();
+      if (!bridge) throw new Error("REDbridge is not running");
+      list(view, { busy: thing.mesh });
+      try {
+        wear(view, { mesh: thing.mesh, file: await paintedCopy(bridge, thing.mesh, thing.material) });
+      } catch (e) {
+        list(view);
+        throw e;
+      }
+    }
+  };
+  const wear = (view, look) => {
+    if (look.file || look.wears) worn.set(look.mesh.toLowerCase(), look);
+    else worn.delete(look.mesh.toLowerCase());
+    view.setOverlay("paint", { title: "Painted", items: [], meshes: [...worn.values()] });
+    list(view);
+  };
+  /** The tool's section: its chairs and two of the game's meshes, as a tree. */
+  const list = (view, { show = false, busy, progress } = {}) => {
+    const mesh = (id, label, path, buttons) => ({ id, label, detail: nameOf(path), thing: { mesh: path }, busy: busy === path, swatches: worn.has(path.toLowerCase()) ? ["#19f3ff"] : ["#8a8f98"], buttons: [...buttons, { id: "plain", label: "As in the Game" }] });
+    view.setSection(
+      {
+        title: "My List",
+        text: progress === undefined ? `${worn.size} mesh(es) wear something else` : `Counting: ${Math.round(progress * 10)} of 10`,
+        ...(progress === undefined ? {} : { progress }),
+        buttons: [{ id: "count", label: "Count to Ten" }, { id: "close", label: "Close the List" }],
+        rows: [
+          { id: "chairs", label: "Chairs", open: true },
+          ...scene().items.map((c) => ({ id: c.id, label: c.label, parent: "chairs", ...(c.colour ? { swatches: [c.colour] } : {}), thing: { overlay: "scene", item: c.id } })),
+          { id: "game", label: "The game's" },
+          { ...mesh("planters", "Planters", Planter, [{ id: "neo", label: "Neomilitarism" }]), parent: "game" },
+          { ...mesh("benches", "Benches", Benches, []), parent: "game" },
+          { id: "bench67", label: "The bench by the wall", parent: "benches", thing: { entry: 67 } },
+        ],
+      },
+      { show },
+    );
+  };
+  const use = async ({ view, row, button }) => {
+    heard.push({ use: row, button });
+    if (button === "count") for (let i = 0; i <= 10; i++) {
+      list(view, i < 10 ? { progress: i / 10 } : {});
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    else if (button === "close") view.setSection(null);
+    else if (button === "neo") wear(view, { mesh: Planter, wears: "neomilitarism" });
+    else if (button === "plain") wear(view, { mesh: row === "planters" ? Planter : Benches });
+    else if (row && !button) vscode.window.setStatusBarMessage(`Opens Test: the row ${row}`, 8000);
   };
   const draw = guard(async () => {
     const view = await (await register()).open(Sector);
@@ -153,11 +257,14 @@ function sectorTool(redcode) {
         view.setOverlay("chairs", chairs());
         await view.show({ overlay: "chairs" });
       },
+      "Only One Button on the Bar": async () => tool.setActions(Actions.filter((a) => a.id !== "list")),
+      "Hide or Show What I Painted": async () => view.changeOverlay("paint", { visible: (painted = !painted) }),
       "Take the Crate Away": async () => view.changeOverlay("places", { remove: ["crate"] }),
       "Take Everything Away": async () => {
         tool.dispose();
         tool = undefined;
         markCount = 0;
+        worn.clear();
       },
     };
     const picked = await vscode.window.showQuickPick(Object.keys(list), { title: "Opens Test in the Sector View", placeHolder: "What the tool should do in the view" });

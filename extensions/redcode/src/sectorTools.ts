@@ -1,13 +1,15 @@
-// Other tools in the sector view (REDcode issue #35, docs/design/sector-plugins.md, P1 to P3): a tool registers, gets
+// Other tools in the sector view (REDcode issue #35, docs/design/sector-plugins.md, P1 to P4): a tool registers, gets
 // a handle for each open sector view, and hands it overlays to draw as data, with looks for the sector's own things;
-// what the modder picks, selects and moves comes back as an event, and a place clicked as an answer. None of a tool's code runs in the page, and nothing here writes a sector.
+// what the modder picks, selects and moves comes back as an event, and a place clicked as an answer. Its buttons and
+// its section of rows (toolPanel.ts) are drawn from data too, and a press comes back. None of a tool's code runs in the page, and nothing here writes a sector.
 //
 // No VS Code imports, so scripts/unit.mjs checks it through dist/sectorTools.js. The events have the shape of
 // vscode.Event, so the API hands them out as they are.
 
-import { checkColour, checkItem, checkItems, checkNodes, checkPoint, checkText, MaxOverlayItems, type GamePoint, type HandleMode, type Overlay, type OverlayChange, type OverlayItem, type OverlayNode } from "../../../packages/world-view/src/overlayItems";
+import { checkColour, checkItem, checkItems, checkMeshLooks, checkNodes, checkPoint, checkText, MaxOverlayItems, type GamePoint, type HandleMode, type Overlay, type OverlayChange, type OverlayItem, type OverlayMeshLook, type OverlayNode } from "../../../packages/world-view/src/overlayItems";
+import { checkActions, checkToolSection, type SectorAction, type SectorRow, type SectorSection } from "./toolPanel";
 
-export type { GamePoint, HandleMode, OverlayItem };
+export type { GamePoint, HandleMode, OverlayItem, OverlayMeshLook, SectorAction, SectorRow, SectorSection };
 
 /** vscode.Event's shape. */
 export type ToolEvent<T> = (listener: (e: T) => unknown, thisArgs?: unknown, disposables?: { dispose(): unknown }[]) => { dispose(): void };
@@ -64,6 +66,10 @@ export type SectorThing =
       appearance?: string;
       /** The node's class, for a thing with no mesh. */
       class?: string;
+      /** In a pick and an action: which part of the mesh was clicked, by its submesh's number. Not there when none was, as for a thing chosen in a list. */
+      part?: number;
+      /** And the name of the material that part wears in the mesh file, in the appearance it has here. Not there when it could not be read in time. */
+      material?: string;
     }
   | {
       kind: "item";
@@ -111,7 +117,34 @@ export interface ToolToken {
 }
 
 /** A thing to select: one of the tool's own items, or a sector's thing as a pick names it (the view's own sector where none is named). */
-export type SectorSelect = { overlay: string; item: string } | { entry: number; copy?: number; sector?: string };
+export type SectorSelect =
+  | { overlay: string; item: string }
+  | { entry: number; copy?: number; sector?: string }
+  /** Every copy of a game mesh that the view draws, or those in one appearance. */
+  | { mesh: string; appearance?: string };
+
+/** A row of a tool's section, and what it stands for: a click selects that, and the row shows when it is picked. */
+export type SectorSectionRow = SectorRow & { thing?: SectorSelect };
+
+/** The modder pressed one of the tool's actions. */
+export interface SectorActionEvent {
+  view: SectorToolView;
+  /** The action's id. */
+  action: string;
+  /** For one on the picked thing: that thing. null for one on the bar. */
+  thing: SectorThing | null;
+  /** All that is selected and that the action is for, the picked one among them; [] for one on the bar. */
+  things: SectorThing[];
+}
+
+/** The modder used the tool's section. */
+export interface SectorSectionEvent {
+  view: SectorToolView;
+  /** The button's id; not there for a click on a row itself. */
+  button?: string;
+  /** The row's id; not there for a button of the section's own. */
+  row?: string;
+}
 
 /** A box in the game's world axes, Z up. */
 export interface GameBox {
@@ -185,6 +218,12 @@ export interface SectorToolView {
    * again, or when another tool asks for a place. Only the 3D view takes the click: open() brings it forward.
    */
   pickPlace(options?: { hint?: string }, token?: ToolToken): Promise<SectorPlace | null>;
+  /**
+   * The tool's own section in the Tools tab, under its overlays: lines, buttons and rows, which can be a tree. Given
+   * whole each time; the modder's folding and place in it stay. null takes it away. show brings the tab forward, for
+   * what the modder just asked for.
+   */
+  setSection(section: (Omit<SectorSection, "rows"> & { rows?: SectorSectionRow[] }) | null, options?: { show?: boolean }): void;
 }
 
 /** A registered tool. */
@@ -204,6 +243,11 @@ export interface SectorTool {
   readonly onDidMoveItems: ToolEvent<SectorMoveEvent>;
   /** The modder showed or hid one of the tool's overlays. */
   readonly onDidToggleOverlay: ToolEvent<SectorOverlayEvent>;
+  /** The tool's buttons, in every view: on the bar, or on the picked thing. The whole list anew each time; [] for none. */
+  setActions(actions: SectorAction[]): void;
+  readonly onDidRunAction: ToolEvent<SectorActionEvent>;
+  /** A button or a row of the tool's section was pressed. A row with a thing selects it too, which onDidPick tells. */
+  readonly onDidUseSection: ToolEvent<SectorSectionEvent>;
   /**
    * Opens a sector in the view (path as openSector takes it), or brings its tab forward, and answers its handle. With
    * a position, the sector with the most things round that place, and the camera goes there.
@@ -231,9 +275,30 @@ export type SectorToolMessage =
   | { type: "sectorOverlay"; id: string; tool: string; name: string; overlay: Overlay & { unsaved?: boolean } }
   | { type: "sectorOverlayChange"; id: string; change: OverlayChange & { unsaved?: boolean } }
   | { type: "sectorOverlayGone"; id: string }
+  | SectorActionsMessage
+  | SectorSectionMessage
   | ({ type: "sectorAsk"; ask: number } & PageAsk)
   /** The tool no longer waits for the answer: a place. */
   | { type: "sectorAskEnd"; ask: number };
+
+/** A tool's buttons, for the page. */
+export interface SectorActionsMessage {
+  type: "sectorToolActions";
+  tool: string;
+  name: string;
+  actions: SectorAction[];
+}
+
+/** A tool's section, for the page; null takes it away. */
+export interface SectorSectionMessage {
+  type: "sectorToolSection";
+  tool: string;
+  name: string;
+  section: PageSectorSection | null;
+  show?: boolean;
+}
+
+export type PageSectorSection = Omit<SectorSection, "rows"> & { rows?: (SectorRow & { thing?: PageSelect })[] };
 
 /** One question for the page. */
 export interface PageAsk {
@@ -248,7 +313,7 @@ export interface PageAsk {
 }
 
 /** A thing to select as the page takes it: overlay is the page's id. */
-export type PageSelect = { overlay: string; item: string } | { sector: string; entry: number; copy?: number };
+export type PageSelect = { overlay: string; item: string } | { sector: string; entry: number; copy?: number } | { mesh: string; appearance?: string };
 
 /** show's target as the page takes it. */
 export type PageTarget =
@@ -283,6 +348,9 @@ interface Registered {
   toggled: Emitter<SectorOverlayEvent>;
   moved: Emitter<SectorMoveEvent>;
   selected: Emitter<SectorSelectionEvent>;
+  ran: Emitter<SectorActionEvent>;
+  used: Emitter<SectorSectionEvent>;
+  actions: SectorAction[];
   /** Ends the places it waits for. */
   waits: Set<() => void>;
 }
@@ -291,8 +359,10 @@ interface Registered {
 export interface SectorPage {
   /** The overlays to draw, for a page built anew (the first time, after a save, after a revert). */
   overlays(): Extract<SectorToolMessage, { type: "sectorOverlay" }>[];
-  /** A message of the page's: sectorPicked, sectorSelected, sectorMoved, sectorOverlayShown or sectorAnswer. */
-  receive(m: { type: string; thing?: unknown; count?: number; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string; phase?: string; mode?: string; items?: unknown }): void;
+  /** The tools' buttons and sections, for the same page. */
+  panels(): (SectorActionsMessage | SectorSectionMessage)[];
+  /** A message of the page's: sectorPicked, sectorSelected, sectorMoved, sectorOverlayShown, sectorToolAct, sectorToolUse or sectorAnswer. */
+  receive(m: { type: string; thing?: unknown; tool?: string; action?: string; things?: unknown; button?: string; row?: string; count?: number; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string; phase?: string; mode?: string; items?: unknown }): void;
   close(): void;
 }
 
@@ -312,6 +382,7 @@ function checkHead(o: Record<string, unknown>, where: string, sector: string): H
     out[k] = o[k];
   }
   if (o.nodes !== undefined) out.nodes = checkNodes(o.nodes, `${where}.nodes`, sector);
+  if (o.meshes !== undefined) out.meshes = checkMeshLooks(o.meshes, `${where}.meshes`);
   return out;
 }
 
@@ -330,7 +401,7 @@ export function pickedThing(v: unknown): SectorThing | null | undefined {
   const count = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0;
   if (t.kind === "node" && text(t.sector) && count(t.entry)) {
     const [mesh, appearance, cls] = [text(t.mesh), text(t.appearance), text(t.class)];
-    return { kind: "node", sector: t.sector as string, entry: t.entry, ...(count(t.copy) ? { copy: t.copy } : {}), ...(mesh ? { mesh } : {}), ...(appearance ? { appearance } : {}), ...(cls ? { class: cls } : {}) };
+    return { kind: "node", sector: t.sector as string, entry: t.entry, ...(count(t.copy) ? { copy: t.copy } : {}), ...(mesh ? { mesh } : {}), ...(appearance ? { appearance } : {}), ...(cls ? { class: cls } : {}), ...(count(t.part) ? { part: t.part, ...(text(t.material) ? { material: t.material as string } : {}) } : {}) };
   }
   if (t.kind === "item" && text(t.overlay) && text(t.item)) {
     // The page's id, "<tool>/<overlay>": an extension id has no slash.
@@ -350,6 +421,17 @@ export function clickedPlace(v: unknown): SectorPlace | null {
   }
 }
 
+/** A thing to select, checked and as the page takes it. */
+function checkSelect(x: unknown, where: string, sector: string, tool: string): PageSelect {
+  const t = (x ?? {}) as Record<string, unknown>;
+  const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+  const path = (v: unknown, at: string) => checkText(v, at, 1000).replace(/\//g, "\\");
+  if (typeof t.overlay === "string" && typeof t.item === "string") return { overlay: pageId(tool, t.overlay), item: t.item };
+  if (typeof t.mesh === "string" && t.entry === undefined) return { mesh: path(t.mesh, `${where}.mesh`), ...(t.appearance !== undefined ? { appearance: checkText(t.appearance, `${where}.appearance`, 200) } : {}) };
+  if (!whole(t.entry) || (t.copy !== undefined && !whole(t.copy))) throw new Error(`${where} is { overlay, item }, { entry, copy, sector } or { mesh, appearance }`);
+  return { sector: t.sector === undefined ? sector : path(t.sector, `${where}.sector`), entry: t.entry as number, ...(t.copy !== undefined ? { copy: t.copy as number } : {}) };
+}
+
 interface Ask {
   done(v: { value?: unknown; error?: string }): void;
   /** Waits for the modder, not for the page: a page built anew has forgotten it. */
@@ -358,7 +440,7 @@ interface Ask {
 
 export class SectorTools {
   private readonly tools = new Map<string, Registered>();
-  private readonly pages = new Map<SectorPage, { host: SectorPageHost; kept: Map<string, Kept>; asks: Map<number, Ask> }>();
+  private readonly pages = new Map<SectorPage, { host: SectorPageHost; kept: Map<string, Kept>; asks: Map<number, Ask>; sections: Map<string, PageSectorSection> }>();
   private asked = 0;
 
   /** openSector opens a sector's tab and answers its document's URI string. */
@@ -373,7 +455,7 @@ export class SectorTools {
     const name = checkText(tool?.name, "register: name", 60).trim();
     const key = (owner ?? name).replace(/\//g, "-").toLowerCase();
     if (this.tools.has(key)) throw new Error(`register: ${key} is registered in the sector view already; dispose that registration first`);
-    const r: Registered = { key, name, handles: new Map(), opened: new Emitter(this.log), closed: new Emitter(this.log), picked: new Emitter(this.log), toggled: new Emitter(this.log), moved: new Emitter(this.log), selected: new Emitter(this.log), waits: new Set() };
+    const r: Registered = { key, name, handles: new Map(), opened: new Emitter(this.log), closed: new Emitter(this.log), picked: new Emitter(this.log), toggled: new Emitter(this.log), moved: new Emitter(this.log), selected: new Emitter(this.log), ran: new Emitter(this.log), used: new Emitter(this.log), actions: [], waits: new Set() };
     this.tools.set(key, r);
     for (const page of this.pages.keys()) r.handles.set(page, this.handle(r, page));
     const live = () => {
@@ -389,6 +471,13 @@ export class SectorTools {
       onDidChangeSelection: r.selected.event,
       onDidMoveItems: r.moved.event,
       onDidToggleOverlay: r.toggled.event,
+      setActions: (actions) => {
+        live();
+        r.actions = checkActions(actions);
+        for (const page of r.handles.keys()) this.pages.get(page)?.host.post({ type: "sectorToolActions", tool: key, name, actions: r.actions });
+      },
+      onDidRunAction: r.ran.event,
+      onDidUseSection: r.used.event,
       open: async (target, options) => {
         live();
         const position = typeof target === "string" ? undefined : checkPoint((target as { position?: unknown } | null)?.position, "open: position");
@@ -417,7 +506,11 @@ export class SectorTools {
       },
       dispose: () => {
         if (this.tools.get(key) !== r) return;
-        for (const v of r.handles.values()) v.clearOverlay();
+        for (const [page, v] of r.handles) {
+          v.clearOverlay();
+          v.setSection(null);
+          if (r.actions.length) this.pages.get(page)?.host.post({ type: "sectorToolActions", tool: key, name, actions: [] });
+        }
         for (const give of [...r.waits]) give();
         this.tools.delete(key);
         r.handles.clear();
@@ -429,7 +522,12 @@ export class SectorTools {
   openView(host: SectorPageHost): SectorPage {
     const kept = new Map<string, Kept>();
     const asks = new Map<number, Ask>();
+    const sections = new Map<string, PageSectorSection>();
     const page: SectorPage = {
+      panels: () => [
+        ...[...this.tools.values()].filter((r) => r.actions.length).map((r): SectorActionsMessage => ({ type: "sectorToolActions", tool: r.key, name: r.name, actions: r.actions })),
+        ...[...sections].map(([tool, section]): SectorSectionMessage => ({ type: "sectorToolSection", tool, name: this.tools.get(tool)?.name ?? tool, section })),
+      ],
       overlays: () => {
         for (const [n, a] of [...asks]) if (a.place && asks.delete(n)) a.done({ value: null });
         return [...kept].map(([id, k]) => ({ type: "sectorOverlay", id, tool: k.tool, name: this.tools.get(k.tool)?.name ?? k.tool, overlay: { ...k.overlay, items: [...k.items.values()] } }));
@@ -448,6 +546,26 @@ export class SectorTools {
           if (r && view) r.toggled.fire({ view, overlay: k.id, visible: !!m.on });
         } else if (m.type === "sectorMoved") {
           this.moved(page, kept, m);
+        } else if (m.type === "sectorToolAct") {
+          const r = this.tools.get(m.tool ?? "");
+          const view = r?.handles.get(page);
+          const action = r?.actions.find((a) => a.id === m.action);
+          if (!r || !view || !action) return;
+          const thing = action.where === "picked" ? pickedThing(m.thing) : null;
+          if (action.where === "picked" && !thing) return;
+          const things = (thing && Array.isArray(m.things) ? m.things : []).map(pickedThing).filter((x): x is SectorThing => !!x);
+          r.ran.fire({ view, action: action.id, thing: thing ?? null, things: thing && !things.length ? [thing] : things });
+        } else if (m.type === "sectorToolUse") {
+          const r = this.tools.get(m.tool ?? "");
+          const view = r?.handles.get(page);
+          const section = sections.get(m.tool ?? "");
+          if (!r || !view || !section) return;
+          // Only what the section has now: it can have changed under the click.
+          const row = m.row === undefined ? undefined : section.rows?.find((x) => x.id === m.row);
+          if (m.row !== undefined && !row) return;
+          if (m.button !== undefined && !(row ?? section).buttons?.some((b) => b.id === m.button)) return;
+          if (!row && m.button === undefined) return;
+          r.used.fire({ view, ...(m.button !== undefined ? { button: m.button } : {}), ...(row ? { row: row.id } : {}) });
         } else if (m.type === "sectorSelected") {
           for (const r of [...this.tools.values()]) {
             const view = r.handles.get(page);
@@ -472,8 +590,9 @@ export class SectorTools {
         }
       },
     };
-    this.pages.set(page, { host, kept, asks });
+    this.pages.set(page, { host, kept, asks, sections });
     for (const r of [...this.tools.values()]) {
+      if (r.actions.length) host.post({ type: "sectorToolActions", tool: r.key, name: r.name, actions: r.actions });
       const view = this.handle(r, page);
       r.handles.set(page, view);
       r.opened.fire(view);
@@ -628,15 +747,9 @@ export class SectorTools {
         return (Array.isArray(list) ? list : []).map(pickedThing).filter((x): x is SectorThing => !!x);
       },
       select: async (things, options) => {
-        if (!Array.isArray(things)) throw new Error("select takes a list of { overlay, item } or { entry }");
+        if (!Array.isArray(things)) throw new Error("select takes a list of { overlay, item }, { entry } or { mesh }");
         if (things.length > MaxOverlayItems) throw new Error(`select: at most ${MaxOverlayItems} things`);
-        const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
-        const list = things.map((x, i): PageSelect => {
-          const t = (x ?? {}) as unknown as Record<string, unknown>;
-          if (typeof t.overlay === "string" && typeof t.item === "string") return { overlay: pageId(r.key, t.overlay), item: t.item };
-          if (!whole(t.entry) || (t.copy !== undefined && !whole(t.copy))) throw new Error(`select[${i}] is { overlay, item } or { entry, copy, sector }`);
-          return { sector: t.sector === undefined ? host.sector : checkText(t.sector, `select[${i}].sector`, 1000).replace(/\//g, "\\"), entry: t.entry as number, ...(t.copy !== undefined ? { copy: t.copy as number } : {}) };
-        });
+        const list = things.map((x, i) => checkSelect(x, `select[${i}]`, host.sector, r.key));
         return Number(await ask({ select: { things: list, add: options?.add === true } })) || 0;
       },
       showSectors: async (box, options) => {
@@ -650,6 +763,13 @@ export class SectorTools {
         const hint = options?.hint === undefined ? undefined : checkText(options.hint, "pickPlace: hint", 200).trim();
         if (token?.isCancellationRequested) return null;
         return clickedPlace(await ask({ place: { ...(hint ? { hint } : {}), name: r.name } }, token));
+      },
+      setSection: (section, options) => {
+        const { sections } = state();
+        const now = checkToolSection(section, (x, where) => checkSelect(x, where, host.sector, r.key));
+        if (now) sections.set(r.key, now);
+        else if (!sections.delete(r.key)) return;
+        host.post({ type: "sectorToolSection", tool: r.key, name: r.name, section: now, ...(now && options?.show === true ? { show: true } : {}) });
       },
     };
   }

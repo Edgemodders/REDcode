@@ -4538,6 +4538,145 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const again = tools.register("maker.a", { name: "A" }).views[0];
     await assert.rejects(again.pickPlace({ hint: "" }), /pickPlace: hint/);
   });
+
+  await check("sector view tools (#35 P4): a mesh's look names a game mesh, a copy on disk at its game path, and the same copies once", () => {
+    const mesh = "base\\a\\chair.mesh";
+    const file = "C:/Mods/desk/base/a/Chair.mesh";
+    assert.deepEqual(wv.checkMeshLooks([{ mesh: "base/a/chair.mesh", appearance: "", other: 1 }, { mesh, appearance: "red", file, wears: "blue" }]), [{ mesh }, { mesh, appearance: "red", file, wears: "blue" }]);
+    for (const [bad, why] of [
+      [{}, /meshes is a list/],
+      [[{ mesh: "C:\\a\\chair.mesh" }], /game path/],
+      [[{ mesh, file: "C:\\other\\chair.mesh" }], /ending in its game path/],
+      [[{ mesh, file: mesh }], /ending in its game path/],
+      [[{ mesh }, { mesh: mesh.toUpperCase() }], /there twice/],
+      [Array.from({ length: 65 }, (_, i) => ({ mesh: `base\\${i}.mesh` })), /at most 64/],
+    ]) assert.throws(() => wv.checkMeshLooks(bad), why, JSON.stringify(bad).slice(0, 80));
+    const tools = new st.SectorTools(async () => "");
+    const v = tools.register("maker.a", { name: "A" });
+    const one = page(tools);
+    v.views[0].setOverlay("p", { title: "P", items: [], meshes: [{ mesh }] });
+    v.views[0].changeOverlay("p", { title: "Q" });
+    assert.deepEqual(one.page.overlays()[0].overlay.meshes, [{ mesh }], "a change that names no meshes leaves them");
+    v.views[0].changeOverlay("p", { meshes: [] });
+    assert.deepEqual(one.posts.at(-1).change, { meshes: [] });
+    assert.deepEqual(one.page.overlays()[0].overlay.meshes, []);
+  });
+
+  await check("sector view tools (#35 P4): a tool's buttons are in every view, and a press says what it was for", () => {
+    const tools = new st.SectorTools(async () => "");
+    const t = tools.register("maker.a", { name: "A" });
+    const one = page(tools);
+    const ran = [];
+    t.onDidRunAction((e) => ran.push([e.view.sector, e.action, e.thing, e.things]));
+    t.setActions([{ id: "save", label: " Save ", where: "bar", title: "Keep it" }, { id: "own", label: "Own", where: "picked", overlay: "p" }, { id: "mesh", label: "Mesh", where: "picked", for: "meshes" }]);
+    const list = [{ id: "save", label: "Save", where: "bar", title: "Keep it" }, { id: "own", label: "Own", where: "picked", for: "items", overlay: "p" }, { id: "mesh", label: "Mesh", where: "picked", for: "meshes" }];
+    const message = { type: "sectorToolActions", tool: "maker.a", name: "A", actions: list };
+    assert.deepEqual(one.take(), [message]);
+    const two = page(tools, "base\\b.streamingsector");
+    assert.deepEqual(two.take(), [message], "a view opened later has them");
+    assert.deepEqual(two.page.panels(), [message], "and a page built anew");
+    const act = (m) => two.page.receive({ type: "sectorToolAct", tool: "maker.a", ...m });
+    const node = (entry) => ({ kind: "node", sector: "base\\b.streamingsector", entry, mesh: "m.mesh" });
+    act({ action: "save", thing: node(1), things: [node(1)] });
+    act({ action: "mesh", thing: { ...node(1), part: 2, material: "wood" }, things: [node(1), node(2), { kind: "node" }] });
+    act({ action: "mesh", thing: node(3) });
+    act({ action: "mesh", thing: null });
+    act({ action: "gone", thing: node(1) });
+    act({ tool: "maker.b", action: "save" });
+    const b = "base\\b.streamingsector";
+    assert.deepEqual(ran, [[b, "save", null, []], [b, "mesh", { ...node(1), part: 2, material: "wood" }, [node(1), node(2)]], [b, "mesh", node(3), [node(3)]]]);
+    const ok = { id: "a", label: "A", where: "picked" };
+    for (const [bad, why] of [
+      [ok, /takes a list/],
+      [[ok, ok], /two actions have the id a/],
+      [[{ ...ok, where: "menu" }], /where is "bar" or "picked"/],
+      [[{ ...ok, for: "walls" }], /for is "items"/],
+      [[{ ...ok, for: "things", overlay: "p" }], /overlay goes with for/],
+      [[{ ...ok, where: "bar", for: "items" }], /for an action on the picked thing/],
+      [Array.from({ length: 25 }, (_, i) => ({ ...ok, id: `a${i}` })), /at most 24/],
+    ]) assert.throws(() => t.setActions(bad), why);
+    assert.deepEqual(two.page.panels(), [message], "a refused list changes nothing");
+    one.take();
+    t.dispose();
+    assert.deepEqual(one.take(), [{ ...message, actions: [] }]);
+    assert.deepEqual(two.page.panels(), []);
+    assert.throws(() => t.setActions([]), /disposed/);
+  });
+
+  await check("sector view tools (#35 P4): a tool's section is a tree of rows, and only what it has now can be pressed", () => {
+    const tools = new st.SectorTools(async () => "");
+    const t = tools.register("maker.a", { name: "A" });
+    const one = page(tools);
+    const v = t.views[0];
+    const used = [];
+    t.onDidUseSection((e) => used.push([e.row, e.button]));
+    const rows = [
+      { id: "chairs", label: "Chairs", open: true, thing: { mesh: "base/chair.mesh", appearance: "red" } },
+      { id: "one", label: "One", parent: "chairs", detail: "2 m", swatches: ["#FF0000"], busy: true, buttons: [{ id: "go", label: "Go" }], thing: { overlay: "p", item: "one" } },
+      { id: "two", label: "Two", parent: "one", thing: { entry: 7, copy: 1 } },
+    ];
+    v.setSection({ title: "Scene", text: "3 things", progress: 0.5, buttons: [{ id: "all", label: "All" }], rows }, { show: true });
+    const section = {
+      title: "Scene",
+      text: "3 things",
+      progress: 0.5,
+      buttons: [{ id: "all", label: "All" }],
+      rows: [
+        { id: "chairs", label: "Chairs", open: true, thing: { mesh: "base\\chair.mesh", appearance: "red" } },
+        { id: "one", label: "One", detail: "2 m", parent: "chairs", swatches: ["#ff0000"], busy: true, buttons: [{ id: "go", label: "Go" }], thing: { overlay: "maker.a/p", item: "one" } },
+        { id: "two", label: "Two", parent: "one", thing: { sector: "base\\a.streamingsector", entry: 7, copy: 1 } },
+      ],
+    };
+    const message = { type: "sectorToolSection", tool: "maker.a", name: "A", section };
+    assert.deepEqual(one.take(), [{ ...message, show: true }]);
+    assert.deepEqual(one.page.panels(), [message], "a page built anew is not brought forward again");
+    const use = (row, button) => one.page.receive({ type: "sectorToolUse", tool: "maker.a", ...(row ? { row } : {}), ...(button ? { button } : {}) });
+    use("one", "go");
+    use("two");
+    use(undefined, "all");
+    for (const stale of [["two", "go"], ["gone"], [undefined, "go"], ["one", "all"], []]) use(...stale);
+    assert.deepEqual(used, [["one", "go"], ["two", undefined], [undefined, "all"]]);
+    const row = { id: "a", label: "A" };
+    for (const [bad, why] of [
+      [[], /setSection takes/],
+      [{ rows: {} }, /rows is a list/],
+      [{ rows: [row, row] }, /two rows have the id a/],
+      [{ rows: [{ ...row, parent: "b" }] }, /no row b for a/],
+      [{ rows: [{ ...row, parent: "a" }] }, /stands under itself/],
+      [{ rows: [{ ...row, parent: "b" }, { ...row, id: "b", parent: "a" }] }, /stands under itself/],
+      [{ rows: [{ ...row, open: 1 }] }, /open is true or false/],
+      [{ rows: [{ ...row, thing: { entry: -1 } }] }, /rows\[0\]\.thing is/],
+      [{ progress: 2 }, /progress/],
+      [{ rows: Array.from({ length: 10001 }, (_, i) => ({ id: `${i}`, label: "x" })) }, /at most 10000/],
+    ]) assert.throws(() => v.setSection(bad), why);
+    assert.deepEqual([one.take(), one.page.panels()], [[], [message]], "a refused section changes nothing");
+    v.setSection(null);
+    v.setSection(null);
+    assert.deepEqual(one.take(), [{ type: "sectorToolSection", tool: "maker.a", name: "A", section: null }]);
+    use("one", "go");
+    assert.equal(used.length, 3);
+    v.setSection({ text: "Again" });
+    one.take();
+    t.dispose();
+    assert.deepEqual(one.take(), [{ type: "sectorToolSection", tool: "maker.a", name: "A", section: null }]);
+  });
+
+  await check("sector view tools (#35 P4): a pick says which part and material, and every copy of a mesh can be selected", async () => {
+    const node = { kind: "node", sector: "s.streamingsector", entry: 1, mesh: "m.mesh" };
+    assert.deepEqual(st.pickedThing({ ...node, part: 0, material: "wood" }), { ...node, part: 0, material: "wood" });
+    assert.deepEqual(st.pickedThing({ ...node, part: 0 }), { ...node, part: 0 });
+    assert.deepEqual(st.pickedThing({ ...node, material: "wood" }), node, "a material is a part's");
+    const tools = new st.SectorTools(async () => "");
+    const t = tools.register("maker.a", { name: "A" });
+    const one = page(tools);
+    const got = t.views[0].select([{ mesh: "base/a.mesh" }, { mesh: "base\\a.mesh", appearance: "red" }]);
+    await new Promise((r) => setTimeout(r));
+    const ask = one.posts.at(-1);
+    assert.deepEqual(ask.select.things, [{ mesh: "base\\a.mesh" }, { mesh: "base\\a.mesh", appearance: "red" }]);
+    one.page.receive({ type: "sectorAnswer", ask: ask.ask, value: 12 });
+    assert.equal(await got, 12);
+    await assert.rejects(t.views[0].select([{ name: "a" }]), /or \{ mesh, appearance \}/);
+  });
 }
 
 {

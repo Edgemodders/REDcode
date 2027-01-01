@@ -31,6 +31,9 @@ import {
 } from "../../../packages/world-view/src/page";
 import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { disposeLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
+import { createMeshLooks, plainPart, texturesInto, type RenderedLook } from "./meshLooks";
+import { createToolPanel } from "./toolPanel";
+import type { PageSelect, SectorActionsMessage, SectorSectionMessage } from "../src/sectorTools";
 
 /** The selected list's icons, drawn on a 16 px grid (see iconButton). */
 const Icons = {
@@ -71,6 +74,8 @@ export type SectorMessage =
   | ToolOverlay
   | { type: "sectorOverlayChange"; id: string; change: OverlayChange & { unsaved?: boolean } }
   | { type: "sectorOverlayGone"; id: string }
+  | SectorActionsMessage
+  | SectorSectionMessage
   | ({ type: "sectorAsk"; ask: number } & ToolAsk)
   | { type: "sectorAskEnd"; ask: number };
 
@@ -79,7 +84,7 @@ export interface ToolAsk {
   camera?: true;
   show?: ToolTarget;
   selection?: true;
-  select?: { things: ({ overlay: string; item: string } | { sector: string; entry: number; copy?: number })[]; add: boolean };
+  select?: { things: PageSelect[]; add: boolean };
   sectors?: { box: GameBox; ghost: boolean };
   place?: { hint?: string; name: string };
 }
@@ -102,7 +107,7 @@ export type ToolTarget =
 
 /** What a pick tells the tools: a thing of a sector's, or an overlay's item (overlay is the page's id). */
 export type ToolThing =
-  | { kind: "node"; sector: string; entry: number; copy?: number; mesh?: string; appearance?: string; class?: string }
+  | { kind: "node"; sector: string; entry: number; copy?: number; mesh?: string; appearance?: string; class?: string; part?: number; material?: string }
   | { kind: "item"; overlay: string; item: string };
 
 type GameBox = { min: number[]; max: number[] };
@@ -230,6 +235,14 @@ export interface SectorSource {
   /** Other tools in the view (docs/design/sector-plugins.md): their overlays as they stand, and what goes back to them. */
   tools?: {
     overlays: ToolOverlay[];
+    /** Their buttons and sections as they stand. */
+    panels: (SectorActionsMessage | SectorSectionMessage)[];
+    /** One of their buttons was pressed: on the picked thing, with what else is selected, or on the bar. */
+    act(tool: string, action: string, thing: ToolThing | null, things: ToolThing[]): void;
+    /** A row or a button of a tool's section. */
+    use(tool: string, row?: string, button?: string): void;
+    /** A mesh's materials in one appearance, from a changed copy when a file is given. */
+    look(mesh: string, appearance: string, file?: string): Promise<RenderedLook>;
     picked(thing: ToolThing | null): void;
     /** How many things are selected, a moment after it changed. */
     selected(count: number): void;
@@ -376,7 +389,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const side = el("div", "meshside sectorside");
   const body = el("div", "meshbody");
   body.append(stage, side);
-  sideSplitter(body, side, { view: "sector", name: "Selections", width: source.sideWidth, onWidth: source.onSideWidth });
+  const drawer = sideSplitter(body, side, { view: "sector", name: "Selections", width: source.sideWidth, onWidth: source.onSideWidth });
   container.append(bar, camBar, camHelp, body, info);
 
   const view: WorldView = createWorldView(canvas, {
@@ -411,11 +424,14 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const touchingButton = button("Touching", "Boxes also take what only touches them, such as roads and walls whose middle is far off; off, a thing's middle must be inside");
   const scriptsButton = button("Scripts", "Run a script on every node or on the selection: find nodes, select them, change values. New Script, Edit, Debug");
   scriptsButton.hidden = !source.scripts;
+  /** Other tools' buttons (docs/design/sector-plugins.md, P4). */
+  const toolBar = el("span", "toolbarbuttons");
   const stats = el("span", "dim mono", "");
-  bar.append(fit, coarser, culling, markerButton, colour, realButton, volumeButton, touchingButton, scriptsButton, ...lightControls(view.lighting, source.onLight), stats);
+  bar.append(fit, coarser, culling, markerButton, colour, realButton, volumeButton, touchingButton, scriptsButton, toolBar, ...lightControls(view.lighting, source.onLight), stats);
   const progress = el("span", "dim", "Reading the sector…");
   const pickedLine = el("span", "mono", "");
   const pickedMeta = el("span", "dim mono", "");
+  const pickedPart = el("span", "dim mono", "");
   const realNote = el("span", "dim", "");
   const hint = el("span", "dim", "");
   const scriptLine = el("span", "dim", "");
@@ -426,6 +442,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   // The Links row (docs/design/sector-layers.md, part 3): what the picked thing is made of and where else it stands.
   const linksRow = el("div", "sectorlinks");
   linksRow.hidden = true;
+  /** Other tools' buttons for the picked thing. */
+  const toolPicked = el("div", "sectorlinks");
+  toolPicked.hidden = true;
   const openMesh = button("View in 3D", "Open this thing's mesh on its own in the 3D view, on the appearance it has here");
   const toEdgemat = button("Open in EDGEmat", "Put the mesh on EDGEmat's Desk at this node's appearance, to choose or make another material");
   const addMesh = button("Add Mesh to Project", "Copy the mesh into the project. A change to it shows everywhere the game uses this mesh, not only here");
@@ -439,7 +458,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     ([["move", "Move", "Handles to move it along the world's axes: blue is up"], ["turn", "Turn", "Handles to turn it"], ["scale", "Scale", "Handles to make it larger or smaller"]] as const).map(([mode, label, title]) => [mode, button(label, `${title}. Ctrl: in steps. Esc: back to where it was. Again to put the handles away`)]),
   );
   handleRow.append(...handleButtons.values());
-  info.append(progress, hint, scriptLine, pickedLine, pickedMeta, handleRow, toTree, toGame, ...meshButtons, realNote, linksRow);
+  info.append(progress, hint, scriptLine, pickedLine, pickedMeta, pickedPart, handleRow, toTree, toGame, ...meshButtons, realNote, toolPicked, linksRow);
 
   // ---- the camera's row: each move while its button is held (Shift faster, Ctrl slower), as the keys do ----
   const group = (label: string, ...items: HTMLElement[]) => {
@@ -515,13 +534,17 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   /** The meshes drawn so far, by game path in lower case, for By material. */
   const drawnMeshes = new Map<string, string>();
   const infos = new Map<string, Promise<PageAppearance[]>>();
+  /** The ones read already. */
+  const infoNow = new Map<string, PageAppearance[]>();
+  /** The part of the picked mesh that was clicked; nothing for a thing chosen in a list. */
+  let clicked: { id: string; part: number } | null = null;
   const meshInfo = (mesh: string) => {
     const key = mesh.toLowerCase();
     let p = infos.get(key);
     if (!p && source.meshInfo) {
       p = source.meshInfo(mesh);
       infos.set(key, p);
-      p.catch(() => infos.delete(key));
+      p.then((list) => infoNow.set(key, list), () => infos.delete(key));
     }
     return p ?? Promise.resolve([] as PageAppearance[]);
   };
@@ -633,6 +656,17 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     sendTimer = setTimeout(() => void source.showInGame?.(at.sector, at.entry, "select").catch(() => undefined), 400);
   };
 
+  /** The material a part wears in the mesh file, once its names are read. */
+  const partMaterial = (what: { mesh: string; appearance?: string }, part: number): string | undefined => {
+    const list = infoNow.get(what.mesh.toLowerCase());
+    return (list && lookOf(list, what.appearance)?.chunkMaterials[part]) || undefined;
+  };
+  const showPart = () => {
+    const what = picked ? drawnAs.get(picked) : undefined;
+    const part = clicked && clicked.id === picked ? clicked.part : undefined;
+    pickedPart.textContent = what && part !== undefined ? `Part ${part}${partMaterial(what, part) ? `: ${partMaterial(what, part)}` : ""}` : "";
+    pickedPart.title = pickedPart.textContent ? "The part that was clicked (its submesh), and the material it wears in the mesh" : "";
+  };
   /** The panel under the view, Show in Tree, the Properties view and Materials: all on the current thing. */
   const showCurrent = () => {
     const id = picked;
@@ -666,7 +700,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           pickedMeta.title = `${what.mesh}\nAppearance: ${look?.name ?? "(none)"}${differs ? ` (the node names ${what.appearance})` : ""}\nPer submesh: ${(look?.chunkMaterials ?? []).map((x, i) => `${i}: ${x}`).join(", ")}${hideTitle}`;
         },
         () => undefined,
-      );
+      ).then(() => picked === id && showPart());
     } else if (id && markerOf.has(id)) {
       const mk = markerOf.get(id)!;
       pickedMeta.textContent = `${mk.class}${mk.resource ? ` · ${mk.resource.slice(mk.resource.lastIndexOf("\\") + 1)}` : ""}`;
@@ -675,6 +709,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       pickedMeta.textContent = `${tools.item.kind} · ${tools.of.overlay.title} · ${tools.of.name} · ${tools.place}`;
       pickedMeta.title = tools.about;
     }
+    showPart();
+    const at = id ? gameEntryOf(id) : null;
+    toolPanel.pick(id ? { id, ...(at ?? {}), copy: copyOf(id), ...(what ?? {}) } : null);
     void showMaterials();
     if (!quietPick) source.picked(path);
     tellTools();
@@ -701,12 +738,32 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const what = drawnAs.get(id);
     const copy = copyOf(id);
     const cls = markerOf.get(id)?.class;
-    return { kind: "node", ...at, ...(copy !== undefined ? { copy } : {}), ...(what ? { mesh: what.mesh, ...(what.appearance ? { appearance: what.appearance } : {}) } : {}), ...(cls ? { class: cls } : {}) };
+    const part = clicked && clicked.id === id && what ? { part: clicked.part, ...(partMaterial(what, clicked.part) ? { material: partMaterial(what, clicked.part) } : {}) } : {};
+    return { kind: "node", ...at, ...(copy !== undefined ? { copy } : {}), ...(what ? { mesh: what.mesh, ...(what.appearance ? { appearance: what.appearance } : {}) } : {}), ...(cls ? { class: cls } : {}), ...part };
   };
+  /** A thing with its clicked part's material, which is read from the mesh the first time: waited for, but not for long. */
+  const wholeThing = async (id: string, ms: number): Promise<ToolThing | null> => {
+    const thing = toolThing(id);
+    if (thing?.kind !== "node" || thing.part === undefined || thing.material || !thing.mesh) return thing;
+    await Promise.race([meshInfo(thing.mesh).catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
+    const material = partMaterial({ mesh: thing.mesh, appearance: thing.appearance }, thing.part);
+    return { ...thing, ...(material ? { material } : {}) };
+  };
+  /** Picks go to the tools in the order they were made, one that waits for a name holding back those after it. */
+  let telling: Promise<void> | null = null;
   const tellTools = () => {
     if (toolPick || !source.tools) return;
-    const thing = picked ? toolThing(picked) : null;
-    if (thing || !picked) source.tools.picked(thing);
+    const id = picked;
+    const thing = id ? toolThing(id) : null;
+    if (!thing && id) return;
+    const waits = thing?.kind === "node" && thing.part !== undefined && !thing.material;
+    if (!telling && !waits) return source.tools.picked(thing);
+    const whole = waits ? wholeThing(id!, 1500) : Promise.resolve(thing);
+    const mine: Promise<void> = (telling ?? Promise.resolve()).then(async () => {
+      source.tools!.picked(await whole);
+      if (telling === mine) telling = null;
+    });
+    telling = mine;
   };
   /** The selection changed: said once it settles, as a volume dragged changes it ten times a second. */
   let selectedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -763,6 +820,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     tellSelection();
     const now = current && selection.includes(current) ? current : (selection[0] ?? null);
     picked = now;
+    if (clicked && clicked.id !== now) clicked = null;
     if (!travelling) remember(selection, now);
     paint();
     if (isolated) {
@@ -818,6 +876,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const setCurrent = (id: string) => {
     picked = id;
+    if (clicked && clicked.id !== id) clicked = null;
     paint();
     shownCurrent = id;
     showCurrent();
@@ -890,6 +949,61 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
 
   // ---- what tools' overlays draw as meshes: asked of the host, once each while it is not here ----
   const askedMeshes = new Set<string>();
+  const toolPanel = createToolPanel({
+    bar: toolBar,
+    picked: toolPicked,
+    act(tool, action, where) {
+      const id = where === "picked" ? picked : null;
+      if (!source.tools || (where === "picked" && !id)) return;
+      if (!id) return source.tools.act(tool, action, null, []);
+      const all = selection.filter((x) => toolPanel.fits(tool, action, { id: x, entry: gameEntryOf(x)?.entry, mesh: drawnAs.get(x)?.mesh }));
+      void wholeThing(id, 10000).then((thing) => source.tools!.act(tool, action, thing, all.map((x) => (x === id ? thing : toolThing(x))).filter((x): x is ToolThing => !!x)));
+    },
+    use: (tool, row, press) => source.tools?.use(tool, row, press),
+    select(thing) {
+      const ids = idsForTool([thing]);
+      showOverlaysOf(ids);
+      if (ids.length) select(ids, ids[0]);
+    },
+    fly(thing) {
+      const ids = idsForTool([thing]);
+      if (ids.length) view.flyTo(ids);
+    },
+  });
+  /** The appearances each mesh's copies have here, by its path in lower case; worked out once until copies come or go. */
+  let appearancesHere: Map<string, Map<string, string>> | null = null;
+  /** Tools' materials on every copy of a mesh (meshLooks.ts). */
+  const meshLooks = createMeshLooks({
+    view,
+    render: (mesh, appearance, file) => (source.tools ? source.tools.look(mesh, appearance, file) : Promise.reject(new Error("Nothing renders materials here"))),
+    appearances: (mesh) => {
+      if (!appearancesHere) {
+        appearancesHere = new Map();
+        for (const d of drawnAs.values()) {
+          const key = d.mesh.toLowerCase();
+          const seen = appearancesHere.get(key) ?? new Map<string, string>();
+          seen.set((d.appearance ?? "").toLowerCase(), d.appearance ?? "");
+          appearancesHere.set(key, seen);
+        }
+      }
+      return [...(appearancesHere.get(mesh)?.values() ?? [])];
+    },
+    changed: () => {
+      renderTools();
+      // The picked one wears a tool's now: Materials does not draw the game's over it.
+      if (picked && realButton.classList.contains("on") && view.isDressed(picked)) void showMaterials();
+    },
+  });
+  let copiesTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Copies came or went: a mesh with a tool's materials may be there in another appearance. */
+  const copiesChanged = () => {
+    appearancesHere = null;
+    clearTimeout(copiesTimer);
+    copiesTimer = setTimeout(() => {
+      meshLooks.copies();
+      renderTools();
+    }, 300);
+  };
   /** Why a mesh is not drawn, by its path in lower case. */
   const failedMeshes = new Map<string, string>();
   const askMeshes = () => {
@@ -923,6 +1037,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   /** Its items with a game mesh, among what is drawn: the picked panel's buttons, Materials and All Copies take them. */
   const noteMeshes = (overlay: string, items: readonly OverlayItem[], gone: readonly string[] = []) => {
+    appearancesHere = null;
     for (const x of gone) drawnAs.delete(overlayItemId(overlay, x));
     for (const x of items) {
       const id = overlayItemId(overlay, x.id);
@@ -934,6 +1049,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const toolNotes = (o: ToolOverlay): { waiting: boolean; short: string; long: string } => {
     const meshes = new Map(o.overlay.items.flatMap((x) => (x.kind === "mesh" ? [[x.mesh.toLowerCase(), x.mesh] as const] : [])));
     const bad = [...meshes].filter(([m]) => failedMeshes.has(m));
+    const worn = meshLooks.notes(o.id, loaded);
     const nodes = o.overlay.nodes ?? [];
     // Only of sectors that are drawn: the opened one, once it is loaded, and what else is on.
     const here = new Set(loaded && nodes.length ? view.sectors().map((s) => s.toLowerCase()) : []);
@@ -944,10 +1060,12 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const gone = new Set(lost.map(said));
     const looks = (["ghost", "hide", "highlight"] as const).map((k) => [nodes.filter((n) => n.look === k && !gone.has(said(n))).length, words[k]] as const).filter(([n]) => n);
     return {
-      waiting: [...meshes.keys()].some((m) => askedMeshes.has(m)),
-      short: [bad.length ? `${bad.length} not drawn` : "", lost.length ? `${lost.length} not found` : ""].filter((x) => x).join(", "),
+      waiting: [...meshes.keys()].some((m) => askedMeshes.has(m)) || worn.waiting,
+      short: [bad.length || worn.lines.length ? `${bad.length + worn.lines.length} not drawn` : "", lost.length ? `${lost.length} not found` : ""].filter((x) => x).join(", "),
       long: [
         ...(looks.length ? [`Of the sector's own things: ${looks.map(([n, w]) => `${n.toLocaleString()} ${w}`).join(", ")}. Only here in the view: the sector's file stays as it is`] : []),
+        ...(o.overlay.meshes?.length ? [`Materials on every copy of ${o.overlay.meshes.length === 1 ? fileName(o.overlay.meshes[0].mesh) : `${o.overlay.meshes.length} meshes`}. Only here in the view`] : []),
+        ...worn.lines.slice(0, 10),
         ...bad.slice(0, 10).map(([m, name]) => `Not drawn: ${name}: ${failedMeshes.get(m)}`),
         ...(lost.length ? [`Not found in the sector as it is now (another game version, or another thing by that number): ${lost.slice(0, 20).map(said).join(", ")}${lost.length > 20 ? ` and ${lost.length - 20} more` : ""}`] : []),
       ].join("\n"),
@@ -956,21 +1074,28 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
 
   // ---- the Tools tab: each tool's overlays, with a checkbox, a count and Fly To ----
   const renderTools = () => {
-    const list = [...toolOverlays.values()].sort((a, b) => a.name.localeCompare(b.name) || a.tool.localeCompare(b.tool));
+    const sections = toolPanel.sections();
+    // The sections are drawn on their own, when they change: here they only keep their place.
+    const held = document.activeElement instanceof HTMLElement && sections.some((s) => s.box.contains(document.activeElement)) ? document.activeElement : null;
+    const list: { tool: string; name: string; o?: ToolOverlay; section?: HTMLElement }[] = [...toolOverlays.values()].map((o) => ({ tool: o.tool, name: o.name, o }));
+    for (const s of sections) list.push({ tool: s.tool, name: s.name, section: s.box });
+    list.sort((a, b) => a.name.localeCompare(b.name) || a.tool.localeCompare(b.tool) || Number(!!a.section) - Number(!!b.section));
     toolTab.hidden = !list.length;
     if (!list.length && toolTab.classList.contains("on")) showTab("selections");
     toolRows.replaceChildren();
     let last = "";
-    for (const o of list) {
-      if (o.tool !== last) {
-        last = o.tool;
+    for (const { tool, name, o, section } of list) {
+      if (tool !== last) {
+        last = tool;
         const h = el("div", "ovgroup toolhead");
-        h.title = `${o.name} (${o.tool}) draws these over the sector. None of it is in the sector's file`;
-        h.append(el("span", "ovgname", o.name));
+        h.title = `${name} (${tool}) draws these over the sector. None of it is in the sector's file`;
+        h.append(el("span", "ovgname", name));
         toolRows.append(h);
       }
+      if (section) toolRows.append(section);
+      if (!o) continue;
       const on = o.overlay.visible !== false;
-      const n = o.overlay.items.length + (o.overlay.nodes?.length ?? 0);
+      const n = o.overlay.items.length + (o.overlay.nodes?.length ?? 0) + (o.overlay.meshes?.length ?? 0);
       const notes = toolNotes(o);
       const row = el("div", `ovrow toolrow${on ? "" : " off"}`);
       row.dataset.overlay = o.id;
@@ -992,7 +1117,10 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           changeTool(o.id, { visible: true });
           source.tools?.shown(o.id, true);
         }
-        view.flyToOverlay(o.id);
+        if (!view.flyToOverlay(o.id) && o.overlay.meshes?.length) {
+          const ids = idsForTool(o.overlay.meshes.map((m) => ({ mesh: m.mesh, ...(m.appearance !== undefined ? { appearance: m.appearance } : {}) })));
+          if (ids.length) view.flyTo(ids);
+        }
       };
       fly.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -1012,6 +1140,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       row.append(acts);
       toolRows.append(row);
     }
+    held?.focus({ preventScroll: true });
   };
   /** Items taken out or hidden leave the selection; one that changed under the panel is told again there. */
   const dropGoneItems = () => {
@@ -1044,6 +1173,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     for (const x of o.overlay.items) if (x.kind === "mesh") failedMeshes.delete(x.mesh.toLowerCase());
     noteMeshes(o.id, o.overlay.items, old?.overlay.items.map((x) => x.id));
     view.setOverlay(o.id, o.overlay);
+    meshLooks.set(o.id, o.overlay.meshes ?? [], o.overlay.visible !== false);
     askMeshes();
     renderTools();
     dropGoneItems();
@@ -1061,14 +1191,20 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       noteMeshes(id, set ?? [], remove);
     }
     view.changeOverlay(id, change);
+    if (change.meshes) meshLooks.set(id, change.meshes, o.overlay.visible !== false);
+    else if (change.visible !== undefined) meshLooks.show(id, change.visible);
+    if (change.meshes || (change.visible !== undefined && o.overlay.meshes?.length)) void showMaterials();
     askMeshes();
     renderTools();
     dropGoneItems();
   };
   const dropTool = (id: string) => {
     noteMeshes(id, [], toolOverlays.get(id)?.overlay.items.map((x) => x.id));
+    const dressed = !!toolOverlays.get(id)?.overlay.meshes?.length;
     toolOverlays.delete(id);
     view.removeOverlay(id);
+    meshLooks.set(id, [], false);
+    if (dressed) void showMaterials();
     renderTools();
     dropGoneItems();
   };
@@ -1169,12 +1305,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if ("camera" in t) go = () => view.setGameCamera(t.camera);
     else if ("overlay" in t) {
       const o = toolOverlays.get(t.overlay);
-      if (!o || !(o.overlay.items.length || o.overlay.nodes?.length)) return false;
+      if (!o || !(o.overlay.items.length || o.overlay.nodes?.length || o.overlay.meshes?.length)) return false;
       if (o.overlay.visible === false) {
         changeTool(o.id, { visible: true });
         source.tools?.shown(o.id, true);
       }
-      if (t.item === undefined) go = () => void view.flyToOverlay(o.id);
+      if (t.item === undefined) {
+        const worn = idsForTool((o.overlay.meshes ?? []).map((m) => ({ mesh: m.mesh, ...(m.appearance !== undefined ? { appearance: m.appearance } : {}) })));
+        go = () => void (view.flyToOverlay(o.id) || (worn.length && view.flyTo(worn)));
+      }
       else {
         const id = overlayItemId(t.overlay, t.item);
         if (!view.overlayItem(id)) return false;
@@ -1212,19 +1351,26 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         const id = overlayItemId(t.overlay, t.item);
         return view.overlayItem(id) ? [id] : [];
       }
+      if ("mesh" in t) {
+        const [mesh, look] = [t.mesh.toLowerCase(), t.appearance?.toLowerCase()];
+        return [...drawnAs].filter(([id, d]) => !overlayItemOf(id) && d.mesh.toLowerCase() === mesh && (look === undefined || (d.appearance ?? "").toLowerCase() === look)).map(([id]) => id);
+      }
       const own = `${sectors.get(t.sector.toLowerCase()) ?? t.sector}#${t.entry}`;
       if (t.copy !== undefined) return drawnAs.has(`${own}.${t.copy}`) ? [`${own}.${t.copy}`] : [];
       return drawnAs.has(own) || markerOf.has(own) ? [own] : copiesOf(own);
     });
   };
-  const selectForTool = (m: NonNullable<ToolAsk["select"]>): number => {
-    const ids = idsForTool(m.things);
-    // Things of an overlay that is off are drawn first, as show does.
+  /** Things of an overlay that is off are drawn first, as show does. */
+  const showOverlaysOf = (ids: string[]) => {
     for (const o of new Set(ids.map((id) => overlayItemOf(id)?.overlay))) {
       if (o === undefined || toolOverlays.get(o)?.overlay.visible !== false) continue;
       changeTool(o, { visible: true });
       source.tools?.shown(o, true);
     }
+  };
+  const selectForTool = (m: NonNullable<ToolAsk["select"]>): number => {
+    const ids = idsForTool(m.things);
+    showOverlaysOf(ids);
     toolPick = true;
     try {
       select(m.add ? [...selection, ...ids] : ids, m.add ? picked : null);
@@ -1993,21 +2139,6 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     realMade = [];
     realByName.clear();
   };
-  const texture = async (b64png: string | undefined, colour: boolean) => {
-    if (!b64png) return null;
-    const bytes = Uint8Array.from(atob(b64png), (ch) => ch.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-    try {
-      const t = await new THREE.TextureLoader().loadAsync(url);
-      t.flipY = false; // the glTF UV convention
-      t.wrapS = t.wrapT = THREE.RepeatWrapping; // the game repeats textures past 0 to 1
-      if (colour) t.colorSpace = THREE.SRGBColorSpace;
-      realMade.push(t);
-      return t;
-    } finally {
-      URL.revokeObjectURL(url);
-    }
-  };
   /**
    * EDGEmat's maps on each part, by the material the appearance names for its submesh. A part with none (a material
    * the renderer cannot draw, such as a glow or glass without EDGEmat) is drawn plain lit grey: the plain export's own
@@ -2028,7 +2159,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       const maps = r.maps?.[name];
       if (!maps) {
         if (!plain) {
-          plain = new THREE.MeshStandardMaterial({ color: 0x9a9a9a, metalness: 0, roughness: 0.8 });
+          plain = plainPart();
           realMade.push(plain);
         }
         mesh.material = plain;
@@ -2036,7 +2167,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       }
       let m = made.get(name);
       if (!m) {
-        const rm = await renderedMaterial(maps, texture);
+        const rm = await renderedMaterial(maps, texturesInto(realMade));
         m = rm;
         made.set(name, rm);
         realByName.set(name, rm);
@@ -2052,6 +2183,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (shownReal !== picked || !on) putBack();
     realNote.textContent = "";
     if (!on || !what || !picked || !source.render) return;
+    // A tool's materials are on it: those are what the modder wants to see.
+    if (view.isDressed(picked)) {
+      putBack();
+      const whose = [...toolOverlays.values()].filter((o) => o.overlay.visible !== false && o.overlay.meshes?.some((m) => m.mesh.toLowerCase() === what.mesh.toLowerCase()));
+      realNote.textContent = `Materials by ${[...new Set(whose.map((o) => o.name))].join(", ")}`;
+      realNote.title = "Another tool's materials, on every copy of this mesh. Its checkbox in the Tools tab takes them off";
+      return;
+    }
+    realNote.title = "";
     const id = picked;
     realNote.textContent = "Exporting its materials…";
     try {
@@ -2128,6 +2268,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     }
   };
   view.onPick((p, e) => {
+    const part = p && drawnAs.has(p.id) ? view.partAt(p.id, e.clientX, e.clientY) : null;
+    clicked = p && part !== null ? { id: p.id, part } : null;
     if (e.ctrlKey || e.metaKey) {
       if (p) toggle(p.id);
       return;
@@ -2135,7 +2277,10 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     // A click on the thing picked already is a pick for a tool too: it may have asked for one since.
     const again = !!p && p.id === picked && selection.length === 1;
     choose(p?.id ?? null);
-    if (again) tellTools();
+    if (again) {
+      showPart();
+      tellTools();
+    }
   });
   toTree.addEventListener("click", () => {
     const path = picked ? pathOf(picked) : null;
@@ -2361,6 +2506,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const placeTimer = setInterval(keepPlace, 1000);
 
   for (const o of source.tools?.overlays ?? []) setTool(o);
+  for (const p of source.tools?.panels ?? []) {
+    if (p.type === "sectorToolActions") toolPanel.actions(p);
+    else toolPanel.section(p);
+  }
+  if (source.tools?.panels.length) renderTools();
   void load(false);
 
   return {
@@ -2369,6 +2519,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       switch (m.type) {
         case "sectorMesh":
           for (const p of m.placements) drawnAs.set(p.id, { mesh: m.mesh, ...(p.appearance ? { appearance: p.appearance } : {}), ...(p.hide ? { hide: p.hide } : {}) });
+          copiesChanged();
           view.addMesh(m.mesh, b64(m.data), m.placements).then(
             () => {
               drawnMeshes.set(m.mesh.toLowerCase(), m.mesh);
@@ -2401,6 +2552,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           const prefix = `${m.sector.toLowerCase()}#`;
           for (const id of [...drawnAs.keys()]) if (id.toLowerCase().startsWith(prefix)) drawnAs.delete(id);
           for (const id of [...markerOf.keys()]) if (id.toLowerCase().startsWith(prefix)) markerOf.delete(id);
+          copiesChanged();
           if (selection.some((id) => id.toLowerCase().startsWith(prefix))) select(selection.filter((id) => !id.toLowerCase().startsWith(prefix)), picked);
           if (shownReal?.toLowerCase().startsWith(prefix)) {
             shownReal = null;
@@ -2432,6 +2584,17 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           return;
         case "sectorOverlayGone":
           dropTool(m.id);
+          return;
+        case "sectorToolActions":
+          toolPanel.actions(m);
+          return;
+        case "sectorToolSection":
+          toolPanel.section(m);
+          renderTools();
+          if (m.show && m.section) {
+            drawer.open();
+            showTab("tools");
+          }
           return;
         case "sectorAsk":
           answerTool(m);
@@ -2510,11 +2673,16 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       if (volumeTimer) clearTimeout(volumeTimer);
       clearTimeout(stepTimer);
       clearTimeout(overTimer);
+      clearTimeout(copiesTimer);
       renderToken++;
+      toolPanel.dispose();
+      meshLooks.dispose();
       for (const x of realMade) x.dispose();
       view.dispose();
     },
     refreshMaterials(change) {
+      meshLooks.refresh(change);
+      if (toolOverlays.size) renderTools();
       const what = picked ? drawnAs.get(picked) : undefined;
       if (!what || !realButton.classList.contains("on")) return;
       const changed = change?.mesh?.toLowerCase();

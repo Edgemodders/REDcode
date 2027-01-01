@@ -120,11 +120,12 @@
     } else if (m.type && m.type.startsWith("sector") && m.type !== "sectorPayload") {
       // Other tools' things and their questions (REDcode issue #35), whatever the tab shows now: the 3D view is kept
       // behind the tree. A tool that moves the camera brings the 3D view back.
-      if (/^sector(Overlay|OverlayChange|OverlayGone|Ask|AskEnd)$/.test(m.type)) {
+      if (/^sector(Overlay|OverlayChange|OverlayGone|ToolActions|ToolSection|Ask|AskEnd)$/.test(m.type)) {
         if (home !== "sector" || sidebar || treeOnly) return;
         if (!meshView?.receive) {
           if (m.type === "sectorAsk") pendingAsks.push(m);
           else if (m.type === "sectorAskEnd") pendingAsks = pendingAsks.filter((a) => a.ask !== m.ask);
+          else missedThings.push(m);
           return;
         }
         if ((m.show || m.place) && mode !== "sector") { mode = "sector"; void render(true).then(() => meshView?.receive?.(m)); }
@@ -555,6 +556,8 @@
   let pendingSectorEntry = null;
   /** What tools asked of the sector view while it was being built (REDcode issue #35), answered once it is up. */
   let pendingAsks = [];
+  /** Tools' overlays, buttons and sections that came after the payload and before the view was up. */
+  let missedThings = [];
   let pendingScriptLine = null;
 
   /** Show in Tree came from one copy of an instanced mesh: { path, copy }, for the entry's copies section to mark. */
@@ -589,6 +592,8 @@
     grid.replaceChildren(waitNote("Reading the sector…"));
     try {
       const payload = await request("sectorPayload");
+      // The payload has the tools' things as they are now; what they send from here to the mount is kept for it.
+      missedThings = [];
       const select = pendingSectorEntry ?? undefined;
       pendingSectorEntry = null;
       meshView = await window.REDcodeMesh.mountSector(grid, {
@@ -636,6 +641,10 @@
         // Other tools' overlays, and what the modder picks and selects, for them (docs/design/sector-plugins.md).
         tools: {
           overlays: payload.overlays ?? [],
+          panels: payload.panels ?? [],
+          act: (tool, action, thing, things) => vscode.postMessage({ type: "sectorToolAct", tool, action, thing, things }),
+          use: (tool, row, button) => vscode.postMessage({ type: "sectorToolUse", tool, row, button }),
+          look: (mesh, appearance, file) => request("sectorRender", { mesh, appearance, file, look: true }, false),
           picked: (thing) => vscode.postMessage({ type: "sectorPicked", thing }),
           selected: (count) => vscode.postMessage({ type: "sectorSelected", count }),
           moved: (phase, handles, items) => vscode.postMessage({ type: "sectorMoved", phase, mode: handles, items }),
@@ -657,7 +666,7 @@
         say: (message) => status(message, "error"),
       });
       meshShown = true;
-      for (const a of pendingAsks.splice(0)) meshView?.receive?.(a);
+      for (const a of [...missedThings.splice(0), ...pendingAsks.splice(0)]) meshView?.receive?.(a);
       if (pendingScriptLine && meshView?.receive) {
         meshView.receive(pendingScriptLine);
         pendingScriptLine = null;

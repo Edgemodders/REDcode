@@ -397,6 +397,15 @@ interface Request {
   items?: unknown;
   /** sectorSelected: how many things are selected. */
   count?: number;
+  /** sectorToolAct, sectorToolUse: a tool's button or row (src/sectorTools.ts). */
+  tool?: string;
+  button?: string;
+  row?: string;
+  things?: unknown;
+  /** sectorRender: a changed copy of the mesh, whose materials to render. */
+  file?: string;
+  /** sectorRender: only the materials, without the .glb. */
+  look?: boolean;
   /** sectorPicked, sectorSelected, sectorMoved, sectorOverlayShown, sectorAnswer: for the tools in the sector view (src/sectorTools.ts, which checks them). */
   thing?: unknown;
   overlay?: string;
@@ -1740,7 +1749,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const sector = meshGamePath();
             if (!sector) throw new Error("A sector is read by its game path: open the game's file, or a copy under the project's Archive folder");
             this.sectorGame?.opened();
-            reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame, overlays: sectorPage?.overlays() ?? [] });
+            reply(m.id, { sector, dirty: document.log.length > 0, light: this.context.workspaceState.get(LightKey), sideWidth: this.context.workspaceState.get(SideWidthKey), ghostTint: this.context.globalState.get<string>(GhostTintKey), showInGame: !!this.sectorGame, overlays: sectorPage?.overlays() ?? [], panels: sectorPage?.panels() ?? [] });
             // After the answer: what a tool draws as it hears of the view reaches a page that is up.
             sectorPage ??= this.sectorTools?.openView({
               sector,
@@ -1775,6 +1784,8 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           case "sectorSelected":
           case "sectorMoved":
           case "sectorOverlayShown":
+          case "sectorToolAct":
+          case "sectorToolUse":
           case "sectorAnswer":
             sectorPage?.receive(m);
             return;
@@ -2000,12 +2011,15 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
             const bridge = this.requireBridge();
             const cache = await worldCacheDir();
             const from = sectorRef(sector);
-            const glb = cachedGlb(cache, m.mesh, from) ?? (await texturedGlb(bridge, m.mesh, cache, from));
+            const glb = m.look ? undefined : (cachedGlb(cache, m.mesh, from) ?? (await texturedGlb(bridge, m.mesh, cache, from)));
             // A project's own copy is rendered from its file.
             const loose = from.root ? path.join(from.root, ...m.mesh.split(/[\\/]/)) : undefined;
             const edgemat = await findEdgemat();
             // On EDGEmat's Desk (M2): its copy there, with the edits being made. A copy taken off the Desk is gone.
-            const copy = edgemat ? deskCopies.get(m.mesh.toLowerCase()) : undefined;
+            // A tool's own copy (docs/design/sector-plugins.md, P4) is the one it names, and a tool that names none
+            // means the mesh as it is in the game or the project.
+            if (m.file && !fs.existsSync(m.file)) throw new Error(`${m.file} is not there`);
+            const copy = m.look ? m.file : edgemat ? deskCopies.get(m.mesh.toLowerCase()) : undefined;
             const desk = copy && fs.existsSync(copy) ? copy : undefined;
             if (copy && !desk) deskCopies.delete(m.mesh.toLowerCase());
             // The materials each part names come from the Desk's copy too: a part can wear another material there.
@@ -2032,7 +2046,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
               mapsError = e instanceof Error ? e.message : String(e);
               this.log.appendLine(`sector view: could not render the materials of ${m.mesh}: ${mapsError}`);
             }
-            return reply(m.id, { data: fs.readFileSync(glb).toString("base64"), appearance: look?.name, chunkMaterials: look?.chunkMaterials ?? [], edgemat: !!edgemat, desk: !!desk, ...(maps ? { maps } : {}), ...(mapsError ? { mapsError } : {}) });
+            return reply(m.id, { ...(glb ? { data: fs.readFileSync(glb).toString("base64") } : {}), appearance: look?.name, chunkMaterials: look?.chunkMaterials ?? [], edgemat: !!edgemat, desk: !!desk, ...(maps ? { maps } : {}), ...(mapsError ? { mapsError } : {}) });
           }
           case "sectorScripts": {
             // The Scripts button: the menu answers at once; a run tells the page how it goes (sectorScript).

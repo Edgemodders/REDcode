@@ -4,7 +4,7 @@ title: Other tools in the sector view
 
 # Other tools in the sector view
 
-Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so are **P2** (2026-12-31) and **P3** (2027-01-01); P4 and P5 are not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
+Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so are **P2** (2026-12-31), **P3** and **P4** (2027-01-01); P5 is not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
 
 ## What the tools asked for
 
@@ -151,6 +151,30 @@ Settled while building:
 - **The sector's own things have no handles.** A sector is changed in the Tree, by a script, or by a tool that writes it.
 - **Dragging a marker along the ground**, EDGEdirector's wish, is two steps for now: `pickPlace`, then `changeOverlay`. Handles that follow the ground can come if that is not enough.
 - **Measured** with 5,000 chairs drawn: 2 ms for each step of one, 60 ms when all 5,000 go along.
+
+## P4 as built (2027-01-01)
+
+A tool's buttons, its own list, materials on every copy of a mesh, and the part that was clicked. In [the API page](../api.html#your-things-in-the-sector-view) with the rest.
+
+| Part | Where |
+|---|---|
+| Actions and sections, checked | `extensions/redcode/src/toolPanel.ts` |
+| `setActions`, `onDidRunAction`, `setSection`, `onDidUseSection`, a pick's `part` and `material`, selecting by mesh | `extensions/redcode/src/sectorTools.ts` |
+| The buttons and the list, drawn | `extensions/redcode/webview/toolPanel.ts` |
+| An overlay's `meshes`, checked | `packages/world-view/src/overlayItems.ts` |
+| Which looks are rendered, for which copies | `extensions/redcode/webview/meshLooks.ts` |
+| Materials on the copies (`dressMesh`), the part under the mouse (`partAt`) | `packages/world-view/src/page.ts` |
+
+Settled while building:
+- **A tool's list is rows, not a page of its own**: text, a bar, buttons, and rows that can be a tree, as `setModelSection` has for a model (#62). It keeps one look in every tool, and none of a tool's code in the view.
+- **One bar button for each tool.** With more than one action it is a menu with the tool's name, so four tools do not fill the bar.
+- **A look is asked for by game path**, and REDcode renders it, through EDGEmat when it is there. A tool sends no textures.
+- **The shape stays the game's.** A changed copy's materials show; a changed mesh is a `mesh` item.
+- **A selected copy that wears a look gets a box, not the selection's colour**, which would hide what the look is for.
+- **Materials** in the view steps back for a mesh a tool gives a look to, and says whose it is.
+- **Messages between the page's first answer and the view being up were lost**, for overlays too since P1. They wait for it now.
+- **Measured:** a bench's look from a changed copy is there after 3 s, and after 1.5 s the second time. A list of 10,000 rows folded into 100 is drawn in 12 ms, all 10,000 in sight in half a second.
+- **Left:** the Remove slice below, which waits on EDGEbuilder's R1. **P5:** the MCP tools.
 
 ## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
 

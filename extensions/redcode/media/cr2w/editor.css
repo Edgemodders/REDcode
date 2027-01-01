@@ -245,6 +245,20 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .sectorside .toolswatch { width: 9px; height: 9px; border-radius: 2px; flex: none; }
 .sectorside .toolunsaved { flex: none; font-size: 9px; }
 .sectorside .toolwarn { flex: none; font-size: 11px; color: var(--vscode-editorWarning-foreground, #ffcc33); }
+/* A tool's own section under its overlays, and its buttons on the bar (P4). */
+.sectorside .toolsection { padding-bottom: 4px; }
+.sectorside .toolsechead { padding: 5px 6px 1px; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
+.sectorside .toolsectext { padding: 3px 6px; font-size: 12px; color: var(--vscode-descriptionForeground); white-space: normal; overflow-wrap: anywhere; }
+.sectorside .toolsecbar { height: 4px; margin: 3px 6px 5px; background: var(--line); }
+.sectorside .toolsecbar > div { height: 100%; background: var(--cyan); }
+.sectorside .toolsecbuttons { display: flex; flex-wrap: wrap; gap: 4px; padding: 3px 6px; }
+.sectorside .toolsecrow .selname { flex: 1 1 5em; min-width: 5em; font-family: inherit; }
+.sectorside .toolsecrow .toolsecdetail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sectorside .toolsecrow.current { background: var(--vscode-list-inactiveSelectionBackground, rgba(128,128,128,.2)); box-shadow: inset 2px 0 0 var(--accent); }
+.sectorside .toolsecrow:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.sectorside .toolfold { flex: none; width: 1em; text-align: center; }
+.sectorside .toolsection .linkbtn { padding: 0 6px; font-size: 11px; }
+.toolbarbuttons { display: contents; }
 .sectorside .ovcontrols, .sectorside .ovarea { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 4px 6px; font-size: 12px; border-bottom: 1px solid var(--line); }
 .sectorside .ovarea[hidden] { display: none; }
 .sectorside .ovcamera { display: inline-flex; gap: 6px; align-items: center; }
