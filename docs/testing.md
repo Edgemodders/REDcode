@@ -85,7 +85,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | **Passed**: the checks, and SV-10 to SV-16 (EDGEweb's run on 25ab763); its three small finds fixed |
 | [Other tools in the sector view (P3)](#other-tools-in-the-sector-view-p3) | Unit checks and a browser; by script, in VS Code | Sector view plugins P3 (#35) | 2027-01-01 | **Passed**: the checks, and SV-17 to SV-25 (EDGEweb's run on c44dfc9); two small fixes from it |
 | [Other tools in the sector view (P4)](#other-tools-in-the-sector-view-p4) | Unit checks and a browser; by script, in VS Code | Sector view plugins P4 (#35) | 2027-01-01 | **Passed**: the checks, and SV-26 to SV-34 (EDGEweb's run on 254d95d) |
-| [Other tools in the sector view (P5)](#other-tools-in-the-sector-view-p5) | Unit checks, an MCP client and a browser; by script, in VS Code | Sector view plugins P5 (#35) | 2027-01-01 | The checks **pass**; SV-35 to SV-41 not run |
+| [Other tools in the sector view (P5)](#other-tools-in-the-sector-view-p5) | Unit checks, an MCP client and a browser; by script, in VS Code | Sector view plugins P5 (#35) | 2027-01-01 | **Passed**: the checks, and SV-35 to SV-41 (EDGEweb's run on 9081db6) |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -4066,6 +4066,8 @@ Start: in a terminal in `E:\Modding\Cyberpunk 2077\REDcode`, `npm run mcp:build`
 | SV-39 | Close the sector's tab. `node tools/probes/sector-overlay/ask.mjs place` | A sector opens by itself (the command names it) with the pin "Here" in the middle |
 | SV-40 | `node tools/probes/sector-overlay/ask.mjs wrong`; then `node tools/probes/sector-overlay/ask.mjs clear`, twice | Both calls are refused with why, and no tab opens. The first clear names "Found by its place", the second an empty list |
 | SV-41 | Ctrl+Shift+P, **Opens Test: Draw in the Sector View**; `node tools/probes/sector-overlay/ask.mjs draw`; Ctrl+Shift+P, **Developer: Reload Webviews**; then `node tools/probes/sector-overlay/ask.mjs clear` | Both tools' rows are in the **Tools** tab, after the reload too. At the end only Opens Test's are left |
+
+**SV-35 to SV-41 passed by EDGEweb's run (2027-01-01, 9081db6, EDGEkit, REDbridge 0.25.0)**, and with them the two fixes from P3's run. The sector opened in 1.9 s, and in 5.3 s when only a place was given. Two small things from it, mended the same day and checked in Chrome: cyan lines were hard to see on the pale floor, so an overlay's lines have a thin dark edge as its pins do; and a box with no size is refused with "size is missing: give { x, y, z } in the game's metres". Left as it is: of two pins at the very same place the older one is hidden.
 
 ### Find Every Copy (W3)
 

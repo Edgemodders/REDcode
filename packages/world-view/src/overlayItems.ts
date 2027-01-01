@@ -177,7 +177,7 @@ function angle(v: unknown, where: string): number {
 
 export function checkPoint(v: unknown, where: string): GamePoint {
   const p = (v ?? {}) as Record<string, unknown>;
-  for (const k of ["x", "y", "z"]) if (!finite(p[k]) || Math.abs(p[k] as number) > MaxCoordinate) throw new Error(`${where} is a place { x, y, z } in the game's metres`);
+  for (const k of ["x", "y", "z"]) if (!finite(p[k]) || Math.abs(p[k] as number) > MaxCoordinate) throw new Error(`${where} is ${v === undefined ? "missing: give " : ""}{ x, y, z } in the game's metres`);
   return { x: p.x as number, y: p.y as number, z: p.z as number };
 }
 

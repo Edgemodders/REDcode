@@ -78,7 +78,21 @@ export function createOverlays(o: OverlaysHost): Overlays {
   let highlighted = new Set<string>();
   let highlightColour: (id: string) => THREE.Color = () => new THREE.Color(1, 1, 1);
 
-  const line = new THREE.LineBasicMaterial({ vertexColors: true });
+  // Transparent only to be drawn in order: after its dark edges.
+  const line = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true });
+  // A bright line on a bright floor needs an edge, as the pins have. A line is one pixel wide whatever is asked, so the
+  // edge is the same lines again, dark, one pixel to each side.
+  const pixel = new THREE.Vector2();
+  const edges = ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).map(([x, y]) => {
+    const m = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false });
+    const shift = new THREE.Vector2(x, y);
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.edgeShift = { value: shift };
+      shader.uniforms.edgePixel = { value: pixel };
+      shader.vertexShader = `uniform vec2 edgeShift;\nuniform vec2 edgePixel;\n${shader.vertexShader}`.replace("#include <project_vertex>", "#include <project_vertex>\n\tgl_Position.xy += edgeShift * edgePixel * gl_Position.w;");
+    };
+    return m;
+  });
   const lineBehind = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false });
   const face = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
 
@@ -137,10 +151,12 @@ export function createOverlays(o: OverlaysHost): Overlays {
       g.setAttribute("position", new THREE.BufferAttribute(all, 3));
       g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n), 3));
       d[which] = g;
-      const parts = which === "lines" ? [new THREE.LineSegments(g, line), new THREE.LineSegments(g, lineBehind)] : [new THREE.Mesh(g, face)];
+      const around = which === "lines" ? edges.map((m) => new THREE.LineSegments(g, m)) : [];
+      for (const p of around) p.onBeforeRender = (renderer) => void renderer.getDrawingBufferSize(pixel).set(2 / pixel.x, 2 / pixel.y);
+      const parts = which === "lines" ? [...around, new THREE.LineSegments(g, line), new THREE.LineSegments(g, lineBehind)] : [new THREE.Mesh(g, face)];
       for (const p of parts) {
         p.frustumCulled = false;
-        p.renderOrder = 2;
+        p.renderOrder = p.material === line || p.material === lineBehind || p.material === face ? 2 : 1;
         d.group.add(p);
       }
     }
@@ -384,6 +400,8 @@ export function createOverlays(o: OverlaysHost): Overlays {
             g.arc(s.x, s.y, 3, 0, Math.PI * 2);
             g.fillStyle = ink;
             g.fill();
+            g.strokeStyle = "rgba(0,0,0,.7)";
+            g.stroke();
           });
           spots.push({ uid, x0: s.x - 5, y0: s.y - 5, x1: s.x + 5, y1: s.y + 5 });
         }
@@ -411,7 +429,7 @@ export function createOverlays(o: OverlaysHost): Overlays {
         o.scene.remove(d.group);
       }
       drawn.clear();
-      for (const m of [line, lineBehind, face]) m.dispose();
+      for (const m of [line, lineBehind, face, ...edges]) m.dispose();
       flat?.remove();
     },
   };

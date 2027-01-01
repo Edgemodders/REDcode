@@ -4172,7 +4172,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const point = { kind: "point", id: "a", position: { x: 1, y: 2, z: 3 } };
     assert.deepEqual(wv.checkItems([{ ...point, colour: "#FFAA00", other: 1 }]), [{ ...point, colour: "#ffaa00" }]);
     assert.throws(() => wv.checkItems([point, point]), /two items have the id a/);
-    assert.throws(() => wv.checkItem({ ...point, position: { x: 1, y: NaN, z: 3 } }), /item\.position is a place/);
+    assert.throws(() => wv.checkItem({ ...point, position: { x: 1, y: NaN, z: 3 } }), /item\.position is \{ x, y, z \} in/);
     assert.throws(() => wv.checkItem({ kind: "light", id: "a" }), /item\.kind is/);
     assert.throws(() => wv.checkItem({ kind: "volume", id: "v", outline: [point.position], height: 1 }), /outline is 3 to/);
     const id = wv.overlayItemId("a.b/x#1", "base\\s.streamingsector#12");
@@ -4698,7 +4698,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     for (const [bad, why] of [
       [{ items: [] }, /title is a string/],
       [{ title: "A" }, /overlay is empty/],
-      [{ title: "A", items: [{ kind: "point" }] }, /items\[0\]\.position is a place/],
+      [{ title: "A", items: [{ kind: "point" }] }, /items\[0\]\.position is missing: give \{ x, y, z \}/],
       [{ title: "A", items: {} }, /items is a list/],
       [{ title: "A", sector: "base\\a.mesh", nodes: [entry] }, /is a \.streamingsector/],
       [{ title: "A", sector: sectorA, position: [0, 0, 0], nodes: [entry] }, /not both/],

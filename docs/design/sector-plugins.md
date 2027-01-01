@@ -195,6 +195,7 @@ Settled while building:
 - **A wrong call is refused before a tab opens**, and places are taken as `[x, y, z]` too, as the other sector tools write them.
 - **No sector named:** the overlay's own first place finds it.
 - **Mended with it:** the camera stopped halfway when a sector's last meshes came while it was on its way to a tool's things. And from EDGEweb's run of P3: Ctrl+click on a handle's end takes what stands behind it, and the label of the thing with the handles no longer covers the blue arrow.
+- **Seen on any floor:** an overlay's lines have a thin dark edge (from EDGEweb's run of P5, where SV-35 to SV-41 passed).
 - **Not in it:** what the modder picks or selects is not told to an assistant. No one has asked for that yet.
 
 ## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
