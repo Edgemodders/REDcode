@@ -125,7 +125,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
-| [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 not run; the rules, the files and the page checked by script |
+| [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 passed by EDGEweb's run; PG-1 to PG-9 not run |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4921,7 +4921,7 @@ The Perk Trees tab changes the game's trees in the open project (`docs/design/pe
 | PE-5 | Point at **Painkiller**: a round handle is at its top edge. Drag from the handle to **Fury Road** (the large perk at the right of the bottom row) | A white line follows the pointer. After it: a dotted yellow line between the two, and in Fury Road's panel **Painkiller** under **Needs**, with **no line** beside it |
 | PE-6 | Point at **Fury Road** and drag from its handle to **Painkiller** | A line of text over the picture says that neither could be bought, and nothing changes |
 | PE-7 | Click **Painkiller**. In the panel press **Icon...** and pick another picture, then type another name in the box under it and press Enter | The picture in the tree and in the panel is the new one. The name is under **Needs** of the perks that need it |
-| PE-8 | In the panel press **Add Level**, then **Stats** under **Level 2**, **Add Stat...**, type `health` in the Filter and press Enter. Put 50 in the number box | The cell says 2/2. Level 2's text says **Health +50** by itself |
+| PE-8 | In the panel press **Add Level**, then **Stats** under **Level 2**, **Add Stat...**, type `health` in the Filter and press Enter. Put 50 in the number box | The cell says 2/2. Level 2 starts as Level 1's own numbers, and **Health +50** is the last line of its text, by itself |
 | PE-9 | Under **Level 1** press **From a Perk...**, type `stamina` in the Filter and click a row | Level 1's text is that perk's, and a line says whose it is |
 | PE-10 | Press **Legend** under **Tier** | **Asks for Body 20**, and a note that its row on the screen still says 4 |
 | PE-11 | Click another perk and press **Delete**. Click beside the perks, then **Put Back** in the panel | It is gone from the tree, listed under **Taken out**, and then back with every line it had |
@@ -4929,6 +4929,8 @@ The Perk Trees tab changes the game's trees in the open project (`docs/design/pe
 | PE-13 | Close the tab and open it again | Your changes are there, and **In the project** |
 | PE-14 | Press **Back to the Game's** and answer the question | Both files are gone from `source/resources`. Your changes are still in the tab, as **Not applied yet** |
 | PE-15 | Press **Reset Tree** in the panel with no perk picked (Esc), then click **Relic** and drag one perk onto another | Body is the game's again. On Relic the two perks change places |
+
+PE-1 to PE-15 passed by EDGEweb's run on 2026-12-31 (28eb1fb, VS Code, REDbridge 0.25.0), pictures looked at for each. Asked there: a level of the modder's own is written with `pointsCost: 0`. So are all 236 of the game's.
 
 | Run | Result |
 |---|---|
@@ -5029,7 +5031,7 @@ It can be checked without listening: `powershell -NoProfile -File tools/probes/e
 
 | Step | Do | Should see or hear |
 |---|---|---|
-| SU-9 | Go to the main menu and stay for 40 seconds | Only the test's song: the four notes, the low one, the silence, and again. No music of the game's under it: the meter is near 0 in the four seconds of nothing. The line says `playing: true`, and `rounds` goes up by one each 12 seconds. If it says `no system here`, write that down |
+| SU-9 | With the game's own video in the menu, so no mod on that puts another one there (**EDGE Menu Look Test** and the video tests off: their video has its own sound, which the meter would read): go to the main menu and stay for 40 seconds | Only the test's song: the four notes, the low one, the silence, and again. No music of the game's under it: the meter is near 0 in the four seconds of nothing. The line says `playing: true`, and `rounds` goes up by one each 12 seconds. If it says `no system here`, write that down |
 | SU-10 | Open **Settings**, stay for 20 seconds and come back | The song goes on in there and is not doubled when the menu is back. `menu opened` is one more |
 | SU-11 | Click **New Game** and go on to the page where a life path is picked, then go back to the main menu | On that page the game's own music for making a new V, and not the test's song. In the menu the test's song again |
 | SU-12 | Click **Continue** (or load any save), and stand in the game for 30 seconds | The song ends when the game loads, and the four notes are not heard in the game. Its own music and sounds are as always |
