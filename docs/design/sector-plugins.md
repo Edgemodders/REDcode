@@ -4,7 +4,7 @@ title: Other tools in the sector view
 
 # Other tools in the sector view
 
-Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so is **P2** (2026-12-31); P3 to P5 are not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
+Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so are **P2** (2026-12-31) and **P3** (2027-01-01); P4 and P5 are not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
 
 ## What the tools asked for
 
@@ -128,6 +128,29 @@ Settled while building:
 - **`showSectors` is the Overlaps tab's Area** on the tool's box: its sectors are listed there, and the modder turns them off as any.
 - **Left for P4:** another look on every copy of a mesh by its game path, with the clicked part and its material. **P5:** the MCP tools.
 - **Mended with it:** two sectors that handed over the same mesh at the same moment could lose one's copies until the view was opened again.
+
+## P3 as built (2027-01-01)
+
+Handles on a tool's own things, and a place the modder clicks. In [the API page](../api.html#your-things-in-the-sector-view) with P1 and P2.
+
+| Part | Where |
+|---|---|
+| What an item becomes when it is dragged (`dragged`, `poseOf`), an item's `handles` and their check | `packages/world-view/src/overlayItems.ts` |
+| The handles themselves, over three.js's own | `packages/world-view/src/handles.ts` |
+| The place under the mouse, by the faces of what is drawn (`pickGround`), and its ring | `packages/world-view/src/page.ts` |
+| **Move**, **Turn**, **Scale** and the words over the view | `extensions/redcode/webview/sectorViewer.ts` |
+| `onDidMoveItems`, `pickPlace` | `extensions/redcode/src/sectorTools.ts` |
+
+Settled while building:
+- **Blue is up**, the game's Z, and green its Y. Moving goes along the world's axes, scaling along the thing's own.
+- **Several go as one**: each turns about the handles, and each scales where it stands.
+- **Only what a drag changes is written**, so a place with a yaw keeps a yaw, and a shot without a roll gets none. A shot turned round keeps its pitch.
+- **Scaling goes by how far the mouse went**, doubled for each 80 pixels away from the middle. Three.js divides by how far from the middle the mouse was pressed, which shrank a thing to nothing when it was gripped near it.
+- **Nothing gets smaller than a thousandth**, so it can always be made larger again.
+- **No undo in the view**, as decided: it says after each drag that undoing is the tool's. A tool keeps the items of `start`.
+- **The sector's own things have no handles.** A sector is changed in the Tree, by a script, or by a tool that writes it.
+- **Dragging a marker along the ground**, EDGEdirector's wish, is two steps for now: `pickPlace`, then `changeOverlay`. Handles that follow the ground can come if that is not enough.
+- **Measured** with 5,000 chairs drawn: 2 ms for each step of one, 60 ms when all 5,000 go along.
 
 ## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
 

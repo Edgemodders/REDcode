@@ -240,7 +240,7 @@ if (typeof api.setModelMotions === "function") {
 
 ## Your things in the sector view
 
-A tool can draw its own things over a sector in REDcode's 3D sector view, its own meshes too, ghost, hide or highlight the sector's things, hear what the modder picks and selects there, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stages P1 and P2). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
+A tool can draw its own things over a sector in REDcode's 3D sector view, its own meshes too, ghost, hide or highlight the sector's things, hear what the modder picks and selects there, let them move its things by handles, ask them to click a place, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stages P1 to P3). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
 
 ```js
 // An older REDcode has none of this: check first.
@@ -274,6 +274,7 @@ if (api.sectorView) {
 | `onDidOpenView`, `onDidCloseView` | A sector's 3D view came up, or its tab closed. Draw in `onDidOpenView` to have your things in every sector the modder opens. A view that was open before you registered is only in `views`, with no event: draw in those too |
 | `onDidPick` | `{ view, thing }`: what the modder picked, a thing of the sector's or any tool's item, or `null` when nothing is picked now. A click on the thing already picked counts again. Your own `show` with `select` is not told back |
 | `onDidChangeSelection` | `{ view, count }`: the modder selected something, or let go of it; told once, a moment after it settles. `view.selection()` says what is selected. Your own `select` is not told back |
+| `onDidMoveItems` | `{ view, phase, mode, items }`: the modder drags your items by their handles (below) |
 | `onDidToggleOverlay` | `{ view, overlay, visible }`: the modder's checkbox on one of your overlays |
 | `open(path, { select })` | Opens a sector, or brings its tab forward, and answers its view. `select` is as in `openSector`. A game path always opens the game's own copy, also when the project's copy is open in another tab: for that one, give its file, or take its view from `views` |
 | `open({ position }, { select })` | Opens the game's sector that has the most things round a place, and goes there: for a tool that knows a position and not the sector. It rejects when nothing stands within 40 m. There is no such call for a NodeRef: REDcode has no list of every sector's NodeRefs |
@@ -289,6 +290,7 @@ if (api.sectorView) {
 | `show(target)` | Moves the camera; answers `false` when the target is not there |
 | `selection()` | What is selected now, in the form of a picked thing (below) |
 | `select(things, { add })` | Selects your items (`{ overlay, item }`) and sectors' things (`{ entry, copy?, sector? }`), or adds them to what is selected. Answers how many it found; an instanced mesh with no `copy` counts, and is selected, as all its copies |
+| `pickPlace({ hint }, token?)` | Asks the modder to click a place, and answers `{ position, normal, thing }`, or `null` when they press Esc (below) |
 | `showSectors({ min, max }, { ghost })` | Draws the other sectors' things that are in a box, as the **Overlaps** tab does with Area: for a scene that crosses a sector's border. Answers `[{ sector, things }]`, and the modder can turn each one off. Seconds with the world index; without it each sector near by is read, which can take a minute the first time. Unlike your overlays, they are gone when the page is made again (the window reloads, or **Developer: Reload Webviews**), as everything on the **Overlaps** tab is: ask again when you need them |
 
 `show` takes one of:
@@ -309,6 +311,30 @@ An overlay is `{ title, items, nodes?, colour?, visible?, unsaved? }`. `unsaved`
 | `volume` | `outline` (3 to 256 floor corners), `height` | An area with walls |
 | `frustum` | `position`, `yaw`, `pitch`, `roll`, `fov` (top to bottom), `aspect` (16 by 9), `length` (3 m) | What a camera sees, with a small roof on its top side |
 | `mesh` | `mesh` (a game path to a `.mesh`, or the whole path of a `.mesh` or `.glb` file), `appearance`, `position`, `yaw` or `rotation`, `scale` (a number, or `{ x, y, z }`) | The mesh, as the sector's own are drawn. In its `colour`, or the overlay's; with neither, as the view colours the sector's things, **Materials** included for a game path |
+
+**Handles.** An item with `handles: ["move", "turn", "scale"]`, or some of them, can be dragged in the view. A `point` and a `frustum` have `"move"` and `"turn"` only. When the modder picks such an item, its handles show on it and **Move**, **Turn** and **Scale** under the view; the other selected items of yours that have the same handle go along. Ctrl goes in steps of 0.25 m, 15 degrees and a tenth of the size, and Esc puts them back.
+
+```js
+tool.onDidMoveItems(({ view, phase, mode, items }) => {
+  if (phase === "start") before = items;
+  if (phase === "end") for (const { overlay, item } of items) save(overlay, item.id, item);
+});
+```
+
+- `phase` is `"start"` (the items as they were), `"step"` (at most ten a second), then `"end"`, or `"cancel"` with the items as they were. `items` is `[{ overlay, item }]`, each item whole.
+- The view keeps an item where it was let go, and so does REDcode when the page is made again. You need not send it back; `changeOverlay` in the `end` puts it elsewhere, such as on your grid.
+- Only what a drag changes is written: a move leaves `yaw` and `rotation` as they were, an item with a `yaw` gets a new `yaw`, one with a `rotation` a new `rotation`, and a `frustum` with no `roll` gets none. An item with neither turns level, by a `yaw`.
+- What you change on an item while it is dragged shows at once, except its place, which is the drag's until it ends.
+- **Undo is yours.** Ctrl+Z in the view is the sector's, and the view says so after each drag: keep the `start` items, and give your own editor or panel an undo.
+
+**A clicked place.** `pickPlace` is for putting something into the street:
+
+```js
+const place = await view.pickPlace({ hint: "Click where the fixer stands" });
+if (place) addPlace(place.position);
+```
+
+The `hint` shows over the view with your tool's name, and a ring follows the mouse along what is drawn. `position` is where the click hits, on the thing's real faces, `normal` points away from the surface (`{ x: 0, y: 0, z: 1 }` on a level floor), and `thing` is what was hit, as a picked thing below. Where nothing is drawn it is a level place as high as what the camera turns round, with `thing: null`. The modder can turn and move the camera first, and see-through things are clicked through. It answers `null` on Esc, when your `token` is cancelled, when the page is made again, and when another place is asked for in that view; it rejects when the tab closes. To put down several, ask again after each: a double click is one place.
 
 `nodes` gives the sectors' own things a look while the overlay shows. Nothing is written, and they look as before when it goes:
 

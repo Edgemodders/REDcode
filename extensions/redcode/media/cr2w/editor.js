@@ -120,10 +120,14 @@
     } else if (m.type && m.type.startsWith("sector") && m.type !== "sectorPayload") {
       // Other tools' things and their questions (REDcode issue #35), whatever the tab shows now: the 3D view is kept
       // behind the tree. A tool that moves the camera brings the 3D view back.
-      if (/^sector(Overlay|OverlayChange|OverlayGone|Ask)$/.test(m.type)) {
+      if (/^sector(Overlay|OverlayChange|OverlayGone|Ask|AskEnd)$/.test(m.type)) {
         if (home !== "sector" || sidebar || treeOnly) return;
-        if (!meshView?.receive) { if (m.type === "sectorAsk") pendingAsks.push(m); return; }
-        if (m.show && mode !== "sector") { mode = "sector"; void render(true).then(() => meshView?.receive?.(m)); }
+        if (!meshView?.receive) {
+          if (m.type === "sectorAsk") pendingAsks.push(m);
+          else if (m.type === "sectorAskEnd") pendingAsks = pendingAsks.filter((a) => a.ask !== m.ask);
+          return;
+        }
+        if ((m.show || m.place) && mode !== "sector") { mode = "sector"; void render(true).then(() => meshView?.receive?.(m)); }
         else meshView.receive(m);
         return;
       }
@@ -634,6 +638,7 @@
           overlays: payload.overlays ?? [],
           picked: (thing) => vscode.postMessage({ type: "sectorPicked", thing }),
           selected: (count) => vscode.postMessage({ type: "sectorSelected", count }),
+          moved: (phase, handles, items) => vscode.postMessage({ type: "sectorMoved", phase, mode: handles, items }),
           meshes: (meshes) => vscode.postMessage({ type: "sectorToolMeshes", meshes }),
           shown: (overlay, on) => vscode.postMessage({ type: "sectorOverlayShown", overlay, on }),
           answer: (ask, value, error) => vscode.postMessage({ type: "sectorAnswer", ask, value, error }),

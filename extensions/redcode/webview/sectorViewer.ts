@@ -25,6 +25,9 @@ import {
   type PageMarker,
   type PagePlacement,
   type WorldView,
+  type HandledItem,
+  type HandleEvent,
+  type HandleMode,
 } from "../../../packages/world-view/src/page";
 import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { disposeLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
@@ -68,7 +71,8 @@ export type SectorMessage =
   | ToolOverlay
   | { type: "sectorOverlayChange"; id: string; change: OverlayChange & { unsaved?: boolean } }
   | { type: "sectorOverlayGone"; id: string }
-  | ({ type: "sectorAsk"; ask: number } & ToolAsk);
+  | ({ type: "sectorAsk"; ask: number } & ToolAsk)
+  | { type: "sectorAskEnd"; ask: number };
 
 /** One question of a tool's (src/sectorTools.ts, PageAsk). */
 export interface ToolAsk {
@@ -77,6 +81,7 @@ export interface ToolAsk {
   selection?: true;
   select?: { things: ({ overlay: string; item: string } | { sector: string; entry: number; copy?: number })[]; add: boolean };
   sectors?: { box: GameBox; ghost: boolean };
+  place?: { hint?: string; name: string };
 }
 
 /** Another tool's overlay (REDcode issue #35; src/sectorTools.ts sends them): id is "<tool>/<overlay>", name the tool's own. */
@@ -228,6 +233,8 @@ export interface SectorSource {
     picked(thing: ToolThing | null): void;
     /** How many things are selected, a moment after it changed. */
     selected(count: number): void;
+    /** Their items as the modder drags them by their handles. */
+    moved(phase: HandleEvent["phase"], mode: HandleMode, items: HandledItem[]): void;
     /** The meshes their items draw that are not here: each comes back as sectorToolMesh. */
     meshes(meshes: string[]): void;
     shown(overlay: string, on: boolean): void;
@@ -350,6 +357,17 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   loadBar.appendChild(loadFill);
   loadBar.hidden = true;
   stage.appendChild(loadBar);
+  // What a drag does, and what a tool waits for, over the view: in the row under it, its length would move the view.
+  const over = el("div", "stagehint");
+  over.hidden = true;
+  stage.appendChild(over);
+  let overTimer: ReturnType<typeof setTimeout> | undefined;
+  const sayOver = (text: string, ms?: number) => {
+    clearTimeout(overTimer);
+    over.textContent = text;
+    over.hidden = !text;
+    if (text && ms) overTimer = setTimeout(() => sayOver(""), ms);
+  };
   const info = el("div", "toolbar sectorinfo");
   const camBar = el("div", "toolbar camerabar");
   const camHelp = el("div", "toolbar camerahelp dim");
@@ -414,7 +432,14 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const everyCopy = button("Find Every Copy", "List every sector of the game that places this mesh, nearest first, from the world index");
   const meshButtons = [openMesh, toEdgemat, addMesh, ...(source.findCopies ? [everyCopy] : [])];
   for (const b of meshButtons) b.hidden = true;
-  info.append(progress, hint, scriptLine, pickedLine, pickedMeta, toTree, toGame, ...meshButtons, realNote, linksRow);
+  // A tool's item that can be moved here: what its handles do (docs/design/sector-plugins.md, P3).
+  const handleRow = el("span", "camgroup");
+  handleRow.hidden = true;
+  const handleButtons = new Map<HandleMode, HTMLButtonElement>(
+    ([["move", "Move", "Handles to move it along the world's axes: blue is up"], ["turn", "Turn", "Handles to turn it"], ["scale", "Scale", "Handles to make it larger or smaller"]] as const).map(([mode, label, title]) => [mode, button(label, `${title}. Ctrl: in steps. Esc: back to where it was. Again to put the handles away`)]),
+  );
+  handleRow.append(...handleButtons.values());
+  info.append(progress, hint, scriptLine, pickedLine, pickedMeta, handleRow, toTree, toGame, ...meshButtons, realNote, linksRow);
 
   // ---- the camera's row: each move while its button is held (Shift faster, Ctrl slower), as the keys do ----
   const group = (label: string, ...items: HTMLElement[]) => {
@@ -750,6 +775,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       showCurrent();
     }
     renderList();
+    showHandles();
   };
   const choose = (id: string | null) => select(id ? [id] : [], id);
 
@@ -795,6 +821,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     paint();
     shownCurrent = id;
     showCurrent();
+    showHandles();
     for (const r of rows.children) (r as HTMLElement).classList.toggle("current", (r as HTMLElement).dataset.id === id);
   };
   /** Ctrl+click: in, or out. */
@@ -1004,6 +1031,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         }
         renderList();
       }
+      showHandles();
       return;
     }
     const kept = selection.filter(there);
@@ -1044,6 +1072,88 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     renderTools();
     dropGoneItems();
   };
+  // ---- the handles on a tool's items, and a place clicked for a tool (docs/design/sector-plugins.md, P3) ----
+  /** What the handles do; null while the modder has put them away. */
+  let handleMode: HandleMode | null = "move";
+  function showHandles() {
+    const has = (picked && overlayItemOf(picked) && view.overlayItem(picked)?.handles) || [];
+    const mode = handleMode && has.length ? (has.includes(handleMode) ? handleMode : has[0]) : null;
+    handleRow.hidden = !has.length;
+    for (const [m, b] of handleButtons) {
+      b.hidden = !has.includes(m);
+      b.classList.toggle("on", m === mode);
+    }
+    view.handles.show(mode ? picked : null, mode ?? "move", selection.filter((id) => id !== picked && overlayItemOf(id)));
+  }
+  for (const [m, b] of handleButtons) {
+    b.addEventListener("click", () => {
+      handleMode = b.classList.contains("on") ? null : m;
+      showHandles();
+    });
+  }
+  const metres = (n: number) => (Math.round(n * 100) / 100).toString();
+  const placeWords = (p: GamePoint) => [p.x, p.y, p.z].map(metres).join(", ");
+  let stepTimer: ReturnType<typeof setTimeout> | undefined;
+  let stepSend: (() => void) | null = null;
+  view.handles.onChange((e) => {
+    const tell = () => source.tools?.moved(e.phase, e.mode, e.items);
+    const first = e.items.find((x) => overlayItemId(x.overlay, x.item.id) === picked) ?? e.items[0];
+    if (!first) return;
+    const name = first.item.label ?? first.item.id;
+    const what = e.items.length > 1 ? `${name} and ${e.items.length - 1} more` : name;
+    if (e.phase === "step") {
+      const { from, to, scale } = e.drag;
+      const far = Math.hypot(to.position.x - from.position.x, to.position.y - from.position.y, to.position.z - from.position.z);
+      const dot = Math.abs(to.turn.i * from.turn.i + to.turn.j * from.turn.j + to.turn.k * from.turn.k + to.turn.r * from.turn.r);
+      const now =
+        e.mode === "move" ? `${placeWords(to.position)}, ${metres(far)} m from where it was` : e.mode === "turn" ? `turned ${Math.round((2 * Math.acos(Math.min(1, dot)) * 1800) / Math.PI) / 10}°` : `×${[...new Set([scale.x, scale.y, scale.z].map(metres))].join(", ")}`;
+      sayOver(`${what}: ${now}. Ctrl: in steps. Esc: back`);
+      // To the tool ten times a second at most, the last of them always before the end.
+      stepSend = tell;
+      stepTimer ??= setTimeout(() => {
+        stepTimer = undefined;
+        stepSend?.();
+        stepSend = null;
+      }, 100);
+      return;
+    }
+    clearTimeout(stepTimer);
+    stepTimer = undefined;
+    stepSend = null;
+    tell();
+    if (e.phase === "start") return;
+    for (const overlay of new Set(e.items.map((x) => x.overlay))) {
+      const o = toolOverlays.get(overlay);
+      if (!o) continue;
+      const now = new Map(e.items.filter((x) => x.overlay === overlay).map((x) => [x.item.id, x.item]));
+      o.overlay.items = o.overlay.items.map((x) => now.get(x.id) ?? x);
+    }
+    const names = [...new Set(e.items.map((x) => toolOverlays.get(x.overlay)?.name).filter((x) => x))].join(" and ");
+    sayOver(e.phase === "cancel" ? "" : `${e.mode === "move" ? "Moved" : e.mode === "turn" ? "Turned" : "Scaled"} ${what}. To undo it, use ${names}: Ctrl+Z here is the sector's`, 8000);
+    dropGoneItems();
+  });
+
+  /** The place a tool waits for. */
+  let placeAsked: { ask: number; stop: () => void } | null = null;
+  const placeForTool = (ask: number, m: NonNullable<ToolAsk["place"]>) => {
+    placeAsked?.stop();
+    if (view.volume.drawing) view.volume.clear();
+    const words = `${m.name}: ${(m.hint ?? "Click a place").replace(/[.\s]+$/, "")}. Esc stops.`;
+    sayOver(words);
+    const stop = view.pickGround(
+      (at) => {
+        placeAsked = null;
+        sayOver("");
+        source.tools?.answer(ask, at && { position: at.position, normal: at.normal, thing: at.id ? toolThing(at.id) : null });
+      },
+      (at) => {
+        sayOver(`${words} ${at ? `${placeWords(at.position)}${at.id ? "" : ", where nothing is drawn: level with what the camera turns round"}` : "Nothing is under the cursor"}`);
+      },
+    );
+    placeAsked = { ask, stop };
+    canvas.focus({ preventScroll: true });
+  };
+
   /** A tool moved the camera while the sector was still loading: the end of the load leaves it there. */
   let toolShow: { again: () => void; at: number } | null = null;
   const showForTool = (t: ToolTarget): boolean => {
@@ -1135,6 +1245,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const answerTool = (m: { ask: number } & ToolAsk) => {
     try {
       if (m.sectors) return sectorsForTool(m.ask, m.sectors);
+      if (m.place) return placeForTool(m.ask, m.place);
       if (m.selection) return source.tools?.answer(m.ask, selection.map(toolThing).filter((x) => x));
       if (m.select) return source.tools?.answer(m.ask, selectForTool(m.select));
       const camera: GameCamera | undefined = m.camera ? view.gameCamera() : undefined;
@@ -1857,6 +1968,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       view.volume.clear();
       return;
     }
+    placeAsked?.stop();
     view.volume.start();
     volumeButton.classList.add("on");
     hint.textContent = "Drag on the ground for the volume's base, move the mouse for its height, and click. Esc stops.";
@@ -2046,6 +2158,16 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const k = e.key.toLowerCase();
     if (k === "f" && !e.ctrlKey && !e.altKey && !e.metaKey) view.flyTo(picked ? [picked] : undefined);
     if (k === "escape") {
+      // A place a tool waits for, then a drag of the handles, then the rest.
+      if (placeAsked) {
+        e.stopPropagation();
+        placeAsked.stop();
+        return;
+      }
+      if (view.handles.cancel()) {
+        e.stopPropagation();
+        return;
+      }
       view.volume.clear();
       choose(null);
       endIsolate();
@@ -2063,6 +2185,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   });
   // Double-click: pick the thing and fly close to it (the clicks before it picked it already).
   canvas.addEventListener("dblclick", (e) => {
+    if (view.placing) return;
     const p = view.pick(e.clientX, e.clientY);
     if (!p) return;
     if (selection.includes(p.id)) setCurrent(p.id);
@@ -2313,6 +2436,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
         case "sectorAsk":
           answerTool(m);
           return;
+        case "sectorAskEnd":
+          if (placeAsked?.ask === m.ask) placeAsked.stop();
+          return;
         case "sectorScript":
           showScript(m);
           return;
@@ -2382,6 +2508,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       keepPlace();
       clearInterval(placeTimer);
       if (volumeTimer) clearTimeout(volumeTimer);
+      clearTimeout(stepTimer);
+      clearTimeout(overTimer);
       renderToken++;
       for (const x of realMade) x.dispose();
       view.dispose();

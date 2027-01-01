@@ -10,12 +10,14 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createStage, type LightSettings, type Stage } from "./stage";
 import { createVolume, type Volume } from "./volume";
 import { createOverlays } from "./overlays";
-import { anglesOf, lookAlong, gamePoint, meshMatrix, overlayItemId, overlayItemOf, toView, type GamePoint, type Overlay, type OverlayChange, type OverlayItem, type OverlayMesh, type OverlayNode } from "./overlayItems";
+import { createHandles, type Handles } from "./handles";
+import { anglesOf, lookAlong, gamePoint, meshMatrix, neatPoint, overlayItemId, overlayItemOf, toView, type GamePoint, type Overlay, type OverlayChange, type OverlayItem, type OverlayMesh, type OverlayNode } from "./overlayItems";
 
 export type { LightSettings } from "./stage";
 export type { Volume } from "./volume";
 export * from "./overlayItems";
 export { overlayColour } from "./overlays";
+export type { HandledItem, HandleEvent, Handles } from "./handles";
 
 /** As the host half sends them. */
 export interface PagePlacement {
@@ -71,6 +73,16 @@ export interface WorldViewOptions {
   accent?: THREE.ColorRepresentation;
 }
 
+/** What a click on the ground gives (groundAt): a place on what is drawn there, by its faces and not by its box. */
+export interface GroundPoint {
+  /** In the game's axes. */
+  position: GamePoint;
+  /** The way the surface faces there: 0, 0, 1 on a level floor. */
+  normal: GamePoint;
+  /** What was clicked, by its id in the view; null where nothing is drawn: then the place is level with what the camera orbits. */
+  id: string | null;
+}
+
 export interface Picked {
   id: string;
   point: THREE.Vector3;
@@ -97,6 +109,18 @@ export interface WorldView {
   meshesWanted(): string[];
   /** Of an overlay's nodes, the ones that nothing loaded answers to: another number, another mesh, or not loaded. */
   overlayNodesMissing(id: string): OverlayNode[];
+  /** The place on the ground under the cursor, or on a wall or a thing. Ghosted things do not count. Null towards the sky. */
+  groundAt(x: number, y: number): GroundPoint | null;
+  /**
+   * Takes the next click as a place, and shows where it would be under the cursor meanwhile. The camera works as
+   * before, and a click picks nothing. cb gets the place once, or null when it was ended (by what it returns, or by
+   * another pickGround).
+   */
+  pickGround(cb: (at: GroundPoint | null) => void, onHover?: (at: GroundPoint | null) => void): () => void;
+  /** A place is waited for, or was clicked a moment ago: a double click then belongs to it too. */
+  readonly placing: boolean;
+  /** Handles to move, turn and scale overlays' items with. */
+  readonly handles: Handles;
   /** An overlay's item, by the id a pick gives. */
   overlayItem(id: string): OverlayItem | undefined;
   /** Flies to all of an overlay; false when it holds nothing. */
@@ -564,6 +588,21 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   };
 
   // ---- picking ----
+  const handles = createHandles({
+    canvas,
+    scene,
+    camera,
+    item: (id) => overlays.item(id),
+    draw(items) {
+      const by = new Map<string, OverlayItem[]>();
+      for (const x of items) by.set(x.overlay, [...(by.get(x.overlay) ?? []), x.item]);
+      for (const [id, set] of by) changeOverlay(id, { set });
+    },
+    orbit: (on) => void (controls.enabled = on),
+  });
+  /** The pointer whose press a handle took: its clicks and moves are not the view's. */
+  let handled: number | null = null;
+
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const rayFrom = (x: number, y: number) => {
@@ -601,6 +640,113 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     return best;
   };
 
+  // ---- a place on the ground: the faces under the cursor, as a box is far too rough to stand a thing on ----
+  const probe = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const groundAt = (x: number, y: number): GroundPoint | null => {
+    rayFrom(x, y);
+    const ray = raycaster.ray;
+    const near: { far: number; id: string; record: MeshRecord; i: number }[] = [];
+    for (const r of records.values()) {
+      for (const i of r.slots) {
+        const id = r.placements[i].id;
+        if (nodeLooks.get(id)?.node.look === "ghost" || !ray.intersectBox(r.boxes[i], hit)) continue;
+        near.push({ far: r.boxes[i].containsPoint(ray.origin) ? 0 : hit.distanceTo(ray.origin), id, record: r, i });
+      }
+    }
+    near.sort((a, b) => a.far - b.far);
+    let best: { far: number; id: string; point: THREE.Vector3; normal: THREE.Vector3 } | null = null;
+    const take = (id: string, hits: THREE.Intersection[]) => {
+      for (const h of hits) {
+        if (!h.face || (best && h.distance >= best.far)) continue;
+        const normal = h.face.normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(h.object.matrixWorld)).normalize();
+        // Towards the one who looks: a mirrored copy, or a face seen from behind, points the other way.
+        if (normal.dot(ray.direction) > 0) normal.negate();
+        best = { far: h.distance, id, point: h.point.clone(), normal };
+      }
+    };
+    for (const n of near) {
+      if (best && n.far > (best as { far: number }).far) break;
+      for (const part of n.record.parts) {
+        probe.geometry = part.geometry;
+        probe.matrixWorld.copy(n.record.matrices[n.i]);
+        const hits: THREE.Intersection[] = [];
+        probe.raycast(raycaster, hits);
+        take(n.id, hits);
+      }
+    }
+    for (const [id, o] of [...objects, ...replaced]) if (o.visible && nodeLooks.get(id)?.node.look !== "ghost") take(id, raycaster.intersectObject(o, true));
+    const found = best as { id: string; point: THREE.Vector3; normal: THREE.Vector3 } | null;
+    if (found) return { position: neatPoint(gamePoint(found.point.toArray())), normal: neatPoint(gamePoint(found.normal.toArray())), id: found.id };
+    // Nothing is drawn there: a level floor as high as what the camera orbits, when the cursor points down to it.
+    const down = (controls.target.y - ray.origin.y) / ray.direction.y;
+    if (!Number.isFinite(down) || down <= 0 || down > 2000) return null;
+    return { position: neatPoint(gamePoint(ray.at(down, new THREE.Vector3()).toArray())), normal: { x: 0, y: 0, z: 1 }, id: null };
+  };
+
+  let placing: { done: (at: GroundPoint | null) => void; hover?: (at: GroundPoint | null) => void; at: { x: number; y: number } | null; stale: boolean } | null = null;
+  let placedAt = -Infinity;
+  let placedFrom = { x: 0, y: 0 };
+  /** Where it would stand: a ring on the surface and a line the way it faces, over everything. */
+  const spot = new THREE.Group();
+  {
+    // Bright on a dark edge, so it shows on a light pavement as on a dark street.
+    const part = (shape: THREE.BufferGeometry, color: THREE.ColorRepresentation, order: number) => {
+      const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide }));
+      m.renderOrder = order;
+      spot.add(m);
+    };
+    const ring = (inner: number, outer: number) => new THREE.RingGeometry(inner, outer, 40).rotateX(-Math.PI / 2);
+    const stem = (wide: number, high: number) => new THREE.CylinderGeometry(wide, wide, high, 8).translate(0, high / 2, 0);
+    part(ring(0.76, 1.1), 0x05080c, 12);
+    part(stem(0.11, 1.65), 0x05080c, 12);
+    part(ring(0.84, 1.02), accent, 13);
+    part(stem(0.045, 1.58), accent, 13);
+    spot.visible = false;
+    scene.add(spot);
+  }
+  const endPlacing = (at: GroundPoint | null) => {
+    const p = placing;
+    if (!p) return;
+    placing = null;
+    spot.visible = false;
+    canvas.style.cursor = "";
+    handles.hide(false);
+    if (at) placedAt = performance.now();
+    p.done(at);
+  };
+  /** Once a frame: reading the faces under the cursor at every move of the mouse would do it twice over. */
+  const spotSeen = new THREE.Matrix4();
+  const showSpot = () => {
+    if (!placing?.at) return;
+    // The camera turned under a still mouse: another place is there now.
+    if (!spotSeen.equals(camera.matrixWorld)) placing.stale = true;
+    if (!placing.stale) return;
+    spotSeen.copy(camera.matrixWorld);
+    placing.stale = false;
+    const at = looking ? null : groundAt(placing.at.x, placing.at.y);
+    spot.visible = !!at;
+    if (at) {
+      spot.position.set(...toView(at.position));
+      spot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...toView(at.normal)).normalize());
+      spot.scale.setScalar(Math.max(0.05, spot.position.distanceTo(camera.position) * 0.02));
+    }
+    placing.hover?.(at);
+  };
+  const recentlyPlaced = () => !!placing || performance.now() - placedAt < 500;
+  /** A click of the left button: a place when one is waited for, else a pick. */
+  const clicked = (e: PointerEvent, p: Picked | null) => {
+    if (placing) {
+      // A tool that asks for the next place at once: a double click is one place, not two.
+      if (performance.now() - placedAt < 500 && Math.hypot(e.clientX - placedFrom.x, e.clientY - placedFrom.y) < 6) return;
+      const at = groundAt(e.clientX, e.clientY);
+      placedFrom = { x: e.clientX, y: e.clientY };
+      if (at) endPlacing(at);
+      return;
+    }
+    if (recentlyPlaced()) return;
+    for (const l of pickListeners) l(p, e);
+  };
+
   const pickListeners = new Set<(p: Picked | null, e: PointerEvent) => void>();
   const pointerListeners = new Set<(t: "down" | "move" | "up", e: PointerEvent, id: string | null) => void>();
   let downAt: { x: number; y: number } | null = null;
@@ -608,6 +754,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   let looking: { pointer: number; x: number; y: number } | null = null;
   /** The pointer lock asked for this look (and not refused). */
   let lockAsked = false;
+  /** Before the camera's own mouse sees it: a press on a handle is not a drag of the view. */
+  const onPress = (e: PointerEvent) => {
+    handled = e.button === 0 && handles.over && !volume.drawing ? e.pointerId : null;
+    if (handled !== null) controls.enabled = false;
+  };
   const onDown = (e: PointerEvent) => {
     glide = null;
     if (e.button === 2) {
@@ -631,6 +782,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     }
     // Any button gives the view the keyboard (W A S D, and the caller's Ctrl+A, F and Esc).
     canvas.focus({ preventScroll: true });
+    if (handled === e.pointerId) return;
     if (e.button === 0) downAt = { x: e.clientX, y: e.clientY };
     if (pointerListeners.size) {
       const p = pick(e.clientX, e.clientY);
@@ -645,7 +797,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       looking.x = e.clientX;
       looking.y = e.clientY;
     }
-    if (!pointerListeners.size) return;
+    if (placing) Object.assign(placing, { at: { x: e.clientX, y: e.clientY }, stale: true });
+    if (!pointerListeners.size || handles.dragging) return;
     const p = pick(e.clientX, e.clientY);
     for (const l of pointerListeners) l("move", e, p?.id ?? null);
   };
@@ -656,10 +809,16 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       lockAsked = false;
       if (document.pointerLockElement === canvas) document.exitPointerLock();
     }
+    if (handled === e.pointerId || handles.dragging) {
+      handled = null;
+      downAt = null;
+      if (!handles.dragging) controls.enabled = true;
+      return;
+    }
     const p = pick(e.clientX, e.clientY);
     for (const l of pointerListeners) l("up", e, p?.id ?? null);
     // A click of the left button, not a drag of the camera.
-    if (e.button === 0 && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 4) for (const l of pickListeners) l(p, e);
+    if (e.button === 0 && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 4) clicked(e, p);
     if (e.button === 0) downAt = null;
   };
   const onLost = () => {
@@ -668,6 +827,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     looking = null;
     controls.enableZoom = true;
   };
+  canvas.addEventListener("pointerdown", onPress, { capture: true });
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
@@ -705,7 +865,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     st.height = `${Math.abs(boxing.y - boxing.y0)}px`;
   };
   const onBoxDown = (e: PointerEvent) => {
-    if (e.button !== 0 || !e.shiftKey || !boxListeners.size || volume.drawing) return;
+    if (e.button !== 0 || !e.shiftKey || !boxListeners.size || volume.drawing || handles.over) return;
     e.stopImmediatePropagation();
     e.preventDefault();
     const div = document.createElement("div");
@@ -735,8 +895,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     const rect = { x0: b.x0, y0: b.y0, x1: e.clientX, y1: e.clientY };
     if (Math.hypot(rect.x1 - rect.x0, rect.y1 - rect.y0) < 4) {
       // A Shift+click: a pick, as a click is.
-      const p = pick(e.clientX, e.clientY);
-      for (const l of pickListeners) l(p, e);
+      clicked(e, pick(e.clientX, e.clientY));
       return;
     }
     for (const l of boxListeners) l(rect, e);
@@ -873,6 +1032,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       cull();
     }
     stage.update(camera);
+    showSpot();
     renderer.render(scene, camera);
     overlays.draw();
     requestAnimationFrame(tick);
@@ -933,7 +1093,38 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     },
   }) as WorldCamera;
 
-  return {
+  const changeOverlay = (id: string, change: OverlayChange) => {
+    const s = toolSets.get(id);
+    if (!s) return;
+    const shown = change.visible !== undefined && change.visible !== s.visible;
+    const coloured = change.colour !== undefined && change.colour !== s.colour;
+    if (change.visible !== undefined) s.visible = change.visible;
+    if (change.colour !== undefined) s.colour = change.colour;
+    overlays.change(id, change);
+    const had = s.wants.length;
+    if (change.nodes) s.wants = wantsOf(change.nodes, s.colour);
+    else if (coloured && had) s.wants = wantsOf(s.wants.map((w) => w.node), s.colour);
+    const gone = new Set([...(change.remove ?? []), ...(change.set ?? []).map((x) => x.id)].filter((x) => s.items.has(x)));
+    for (const x of change.remove ?? []) s.items.delete(x);
+    const come = new Map<string, OverlayMesh>();
+    for (const x of change.set ?? []) {
+      s.items.delete(x.id);
+      if (x.kind !== "mesh") continue;
+      s.items.set(x.id, x);
+      come.set(x.id, x);
+    }
+    // The overlay's colour is the tint of the meshes that name none: they are drawn again.
+    if (coloured) for (const [x, item] of s.items) if (!item.colour) come.set(x, item), gone.add(x);
+    if (gone.size || come.size) placeMeshes(id, gone, come.values());
+    if ((had || s.wants.length) && (change.nodes || shown || coloured)) lookAgain();
+    else if (shown && s.items.size) {
+      showReplaced();
+      for (const r of new Set([...s.items.keys()].map((x) => toolAt.get(overlayItemId(id, x))))) if (r) redraw(r);
+    }
+    handles.changed();
+  };
+
+  const view: WorldView = {
     async addMesh(mesh, glb, placements) {
       const key = mesh.toLowerCase();
       let record = records.get(key);
@@ -1008,42 +1199,20 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       if (o) world.remove(o);
       objects.delete(id);
     },
-    setOverlay(id, overlay) {
+    setOverlay(id, given) {
+      const overlay = handles.dragging ? { ...given, items: given.items.map((x) => handles.held(overlayItemId(id, x.id), x)) } : given;
       const old = toolSets.get(id);
       const items = new Map(overlay.items.filter((x): x is OverlayMesh => x.kind === "mesh").map((x) => [x.id, x]));
       toolSets.set(id, { visible: overlay.visible !== false, colour: overlay.colour, items, wants: wantsOf(overlay.nodes ?? [], overlay.colour) });
       overlays.set(id, overlay);
       placeMeshes(id, old?.items.keys() ?? [], items.values());
       if (old?.wants.length || overlay.nodes?.length) lookAgain();
+      handles.changed();
     },
     changeOverlay(id, change) {
-      const s = toolSets.get(id);
-      if (!s) return;
-      const shown = change.visible !== undefined && change.visible !== s.visible;
-      const coloured = change.colour !== undefined && change.colour !== s.colour;
-      if (change.visible !== undefined) s.visible = change.visible;
-      if (change.colour !== undefined) s.colour = change.colour;
-      overlays.change(id, change);
-      const had = s.wants.length;
-      if (change.nodes) s.wants = wantsOf(change.nodes, s.colour);
-      else if (coloured && had) s.wants = wantsOf(s.wants.map((w) => w.node), s.colour);
-      const gone = new Set([...(change.remove ?? []), ...(change.set ?? []).map((x) => x.id)].filter((x) => s.items.has(x)));
-      for (const x of change.remove ?? []) s.items.delete(x);
-      const come = new Map<string, OverlayMesh>();
-      for (const x of change.set ?? []) {
-        s.items.delete(x.id);
-        if (x.kind !== "mesh") continue;
-        s.items.set(x.id, x);
-        come.set(x.id, x);
-      }
-      // The overlay's colour is the tint of the meshes that name none: they are drawn again.
-      if (coloured) for (const [x, item] of s.items) if (!item.colour) come.set(x, item), gone.add(x);
-      if (gone.size || come.size) placeMeshes(id, gone, come.values());
-      if ((had || s.wants.length) && (change.nodes || shown || coloured)) lookAgain();
-      else if (shown && s.items.size) {
-        showReplaced();
-        for (const r of new Set([...s.items.keys()].map((x) => toolAt.get(overlayItemId(id, x))))) if (r) redraw(r);
-      }
+      // What a drag has stays where the drag has it: a tool that answers each step is a moment behind.
+      const set = handles.dragging ? change.set?.map((x) => handles.held(overlayItemId(id, x.id), x)) : undefined;
+      changeOverlay(id, set ? { ...change, set } : change);
     },
     removeOverlay(id) {
       const s = toolSets.get(id);
@@ -1052,9 +1221,25 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       toolSets.delete(id);
       overlays.remove(id);
       if (s.wants.length) lookAgain();
+      handles.changed();
     },
     meshesWanted: () => [...waiting.values()].map((list) => [...list.values()][0].item.mesh),
     overlayNodesMissing: (id) => (toolSets.get(id)?.wants ?? []).filter((w) => !w.found).map((w) => w.node),
+    groundAt,
+    pickGround(cb, onHover) {
+      endPlacing(null);
+      const own = { done: cb, hover: onHover, at: null, stale: false };
+      placing = own;
+      canvas.style.cursor = "crosshair";
+      handles.hide(true);
+      return () => {
+        if (placing === own) endPlacing(null);
+      };
+    },
+    get placing() {
+      return recentlyPlaced();
+    },
+    handles,
     overlayItem: (id) => overlays.item(id),
     flyToOverlay(id) {
       let box = overlays.boxOfAll(id);
@@ -1277,8 +1462,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     renderer,
     dispose() {
       running = false;
+      endPlacing(null);
+      handles.dispose();
       observer.disconnect();
       controls.dispose();
+      canvas.removeEventListener("pointerdown", onPress, { capture: true });
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
@@ -1303,4 +1491,5 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       renderer.dispose();
     },
   };
+  return view;
 }

@@ -4405,6 +4405,139 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     await assert.rejects(t.open({ position: { x: 500, y: 0, z: 0 } }), /no sector has anything at 500, 0, 0/);
     await assert.rejects(t.open({}), /open: position/);
   });
+
+  // P3: the handles, and a place clicked.
+  const quat = (deg, axis = "k") => ({ i: 0, j: 0, k: 0, [axis]: Math.sin((deg * Math.PI) / 360), r: Math.cos((deg * Math.PI) / 360) });
+  const level = (deg) => quat(deg);
+  const drag = (mode, item, more) => {
+    const from = wv.poseOf(item);
+    return { mode, from, to: { ...from, ...more }, scale: { x: 1, y: 1, z: 1 }, ...(more.scale ? { scale: more.scale } : {}) };
+  };
+
+  await check("sector view tools (#35 P3): a drag writes only what it changes, and a yaw stays a yaw", () => {
+    const box = { kind: "box", id: "b", label: "B", position: { x: 1, y: 2, z: 3 }, size: { x: 1, y: 2, z: 4 }, yaw: 30, handles: ["move"] };
+    assert.deepEqual(wv.dragged(box, drag("move", box, { position: { x: 1.5, y: 2, z: 3.00001 } })), { ...box, position: { x: 1.5, y: 2, z: 3 } });
+    const turned = wv.dragged(box, drag("turn", box, { turn: level(200) }));
+    assert.deepEqual(turned, { ...box, yaw: -160 });
+    assert.deepEqual(wv.dragged(box, drag("scale", box, { scale: { x: 2, y: 1, z: 0.5 } })), { ...box, size: { x: 2, y: 2, z: 2 } });
+    const pin = { kind: "point", id: "p", position: { x: 0, y: 0, z: 0 } };
+    assert.equal(wv.dragged(pin, drag("turn", pin, { turn: level(90) })).yaw, 90);
+    const mesh = { kind: "mesh", id: "m", mesh: "a.mesh", position: { x: 0, y: 0, z: 0 } };
+    assert.equal(wv.dragged(mesh, drag("scale", mesh, { scale: { x: 1.5, y: 1.5, z: 1.5 } })).scale, 1.5);
+    assert.deepEqual(wv.dragged({ ...mesh, scale: 2 }, drag("scale", mesh, { scale: { x: 1, y: 1, z: 3 } })).scale, { x: 2, y: 2, z: 6 });
+    // Made smaller again and again, it stays there to be made larger.
+    const tiny = drag("scale", mesh, { scale: { x: 0.01, y: 0.01, z: 0.01 } });
+    assert.equal(wv.dragged({ ...mesh, scale: 0.05 }, tiny).scale, 0.001);
+    assert.deepEqual(wv.dragged({ ...mesh, scale: { x: -0.05, y: 1, z: 1 } }, tiny).scale, { x: -0.001, y: 0.01, z: 0.01 });
+    // One with a rotation keeps one, tilted as the handles were; one without stays level whatever they did.
+    const tilted = wv.dragged({ ...mesh, rotation: quat(0) }, drag("turn", mesh, { turn: quat(90, "i") }));
+    assert.ok(closeTo(tilted.rotation.i, Math.SQRT1_2) && closeTo(tilted.rotation.r, Math.SQRT1_2) && !("yaw" in tilted));
+    assert.equal(wv.dragged(mesh, drag("turn", mesh, { turn: quat(40, "i") })).yaw, 0);
+  });
+
+  await check("sector view tools (#35 P3): a shot turns by yaw, pitch and its own roll, as it is drawn", () => {
+    const shot = { kind: "frustum", id: "s", position: { x: 1, y: 1, z: 1 }, yaw: 50, pitch: -6, roll: 20, fov: 40 };
+    const back = wv.dragged(shot, drag("turn", shot, {}));
+    assert.deepEqual([back.yaw, back.pitch, back.roll], [50, -6, 20]);
+    // Turned 90 degrees about the way up: its yaw alone. What is drawn of it turns with it.
+    const q = wv.poseOf({ ...shot, yaw: 140 }).turn;
+    const next = wv.dragged(shot, drag("turn", shot, { turn: q }));
+    assert.deepEqual([next.yaw, next.pitch, next.roll], [140, -6, 20]);
+    const drawn = wv.shapeOf(shot).lines;
+    const far = wv.gamePoint(drawn.slice(0, 3));
+    const again = wv.gamePoint(wv.shapeOf(next).lines.slice(0, 3));
+    near(again, { x: 1 - (far.y - 1), y: 1 + (far.x - 1), z: far.z }, 1e-4);
+    const { roll, ...plain } = shot;
+    assert.ok(roll && !("roll" in wv.dragged(plain, drag("turn", plain, { turn: q }))), "one without a roll is given none");
+  });
+
+  await check("sector view tools (#35 P3): several go as one: each turns about the handles, an area with its floor level, and each scales where it stands", () => {
+    const grip = { kind: "point", id: "g", position: { x: 0, y: 0, z: 0 } };
+    const other = { kind: "box", id: "o", position: { x: 2, y: 0, z: 1 }, size: { x: 1, y: 1, z: 1 } };
+    const area = { kind: "volume", id: "v", outline: [[1, 0], [3, 0], [3, 2], [1, 2]].map(([x, y]) => ({ x, y, z: 5 })), height: 2 };
+    const quarter = drag("turn", grip, { turn: level(90) });
+    assert.deepEqual(wv.dragged(other, quarter), { ...other, position: { x: 0, y: 2, z: 1 }, yaw: 90 });
+    assert.deepEqual(wv.dragged(area, quarter).outline, [[0, 1], [0, 3], [-2, 3], [-2, 1]].map(([x, y]) => ({ x, y, z: 5 })));
+    const twice = drag("scale", grip, { scale: { x: 2, y: 2, z: 2 } });
+    assert.deepEqual(wv.dragged(area, twice), { ...area, outline: [[0, -1], [4, -1], [4, 3], [0, 3]].map(([x, y]) => ({ x, y, z: 5 })), height: 4 });
+    assert.deepEqual(wv.dragged(other, twice).position, other.position);
+    // The view's axes and back.
+    const t = { i: 0.1, j: -0.2, k: 0.3, r: 0.9 };
+    assert.deepEqual(wv.gameTurn(wv.turnToView(t)), t);
+  });
+
+  await check("sector view tools (#35 P3): an item's handles are checked: a pin and a shot have none to scale with", () => {
+    const at = { position: { x: 0, y: 0, z: 0 } };
+    assert.deepEqual(wv.checkItem({ kind: "mesh", id: "m", mesh: "a.mesh", ...at, handles: ["scale", "move"] }).handles, ["move", "scale"]);
+    assert.ok(!("handles" in wv.checkItem({ kind: "point", id: "p", ...at, handles: [] })));
+    for (const bad of ["move", ["lift"], ["scale"]]) assert.throws(() => wv.checkItem({ kind: "point", id: "p", ...at, handles: bad }), /item\.handles is a list of "move", "turn"$/);
+  });
+
+  await check("sector view tools (#35 P3): a drag reaches the tool whose item it is, and its end is kept", () => {
+    const lines = [];
+    const tools = new st.SectorTools(async () => "", (l) => lines.push(l));
+    const [a, b] = [tools.register("maker.a", { name: "A" }), tools.register("maker.b", { name: "B" })];
+    const one = page(tools);
+    const [ha, hb] = [[], []];
+    a.onDidMoveItems((e) => ha.push([e.phase, e.mode, e.items]));
+    b.onDidMoveItems((e) => hb.push(e.items.map((x) => x.item.id)));
+    a.views[0].setOverlay("p", { title: "P", items: [pin("one", { handles: ["move"] }), pin("two")] });
+    b.views[0].setOverlay("q", { title: "Q", items: [pin("three", { handles: ["move"] })] });
+    const to = (x) => pin("one", { handles: ["move"], position: { x, y: 0, z: 0 } });
+    const say = (phase, items) => one.page.receive({ type: "sectorMoved", phase, mode: "move", items });
+    say("start", [{ overlay: "maker.a/p", item: to(0) }]);
+    say("step", [{ overlay: "maker.a/p", item: to(1) }]);
+    assert.equal(one.page.overlays()[0].overlay.items[0].position.x, 0, "a step is not kept");
+    say("end", [{ overlay: "maker.a/p", item: to(2) }, { overlay: "maker.b/q", item: pin("three") }, { overlay: "maker.a/p", item: pin("gone") }, { overlay: "maker.a/p", item: { kind: "point" } }]);
+    assert.deepEqual(ha, [["start", "move", [{ overlay: "p", item: to(0) }]], ["step", "move", [{ overlay: "p", item: to(1) }]], ["end", "move", [{ overlay: "p", item: to(2) }]]]);
+    assert.deepEqual(hb, [["three"]]);
+    assert.equal(one.page.overlays()[0].overlay.items[0].position.x, 2);
+    assert.equal(lines.length, 1);
+    one.page.receive({ type: "sectorMoved", phase: "jump", mode: "move", items: [] });
+    assert.equal(ha.length, 3);
+  });
+
+  await check("sector view tools (#35 P3): a place clicked comes back, and one waited for ends with Esc, the token, a page built anew and the registration", async () => {
+    const tools = new st.SectorTools(async () => "");
+    const t = tools.register("maker.a", { name: "A" });
+    const one = page(tools);
+    const v = t.views[0];
+    const soon = () => new Promise((r) => setTimeout(r));
+    const answer = (value) => one.page.receive({ type: "sectorAnswer", ask: one.posts.at(-1).ask, value });
+    const up = { x: 0, y: 0, z: 1 };
+    const spot = { position: { x: 1, y: 2, z: 3 }, normal: up };
+    let got = v.pickPlace({ hint: " Click a chair " });
+    await soon();
+    assert.deepEqual(one.posts.at(-1).place, { hint: "Click a chair", name: "A" });
+    answer({ ...spot, thing: { kind: "node", sector: "s.streamingsector", entry: 4 } });
+    assert.deepEqual(await got, { ...spot, thing: { kind: "node", sector: "s.streamingsector", entry: 4 } });
+    got = v.pickPlace();
+    await soon();
+    answer(null);
+    assert.equal(await got, null);
+    let cancel;
+    const token = { isCancellationRequested: false, onCancellationRequested: (l) => ((cancel = l), { dispose() {} }) };
+    got = v.pickPlace({}, token);
+    await soon();
+    cancel();
+    assert.equal(await got, null);
+    assert.equal(one.posts.at(-1).type, "sectorAskEnd");
+    assert.equal(await v.pickPlace({}, { ...token, isCancellationRequested: true }), null);
+    got = v.pickPlace();
+    const camera = v.camera();
+    await soon();
+    one.page.overlays();
+    assert.equal(await got, null);
+    answer({ yaw: 1 });
+    assert.deepEqual(await camera, { yaw: 1 }, "only the place is given up");
+    got = v.pickPlace();
+    await soon();
+    t.dispose();
+    assert.equal(await got, null);
+    await assert.rejects(v.pickPlace(), /disposed/);
+    const again = tools.register("maker.a", { name: "A" }).views[0];
+    await assert.rejects(again.pickPlace({ hint: "" }), /pickPlace: hint/);
+  });
 }
 
 {

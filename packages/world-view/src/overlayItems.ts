@@ -1,4 +1,4 @@
-// What a tool draws over the world (REDcode issue #35, docs/design/sector-plugins.md, P1 and P2): points, boxes,
+// What a tool draws over the world (REDcode issue #35, docs/design/sector-plugins.md, P1 to P3): points, boxes,
 // volumes, frustums and meshes in the game's own axes and metres, and looks for the sectors' own things, checked here.
 // All but the meshes are turned into the lines and faces the page half draws (src/overlays.ts); the meshes are drawn
 // as the sectors' are (src/page.ts). No imports: the host half and the page half both use it, and so do the unit checks.
@@ -17,7 +17,12 @@ interface OverlayItemBase {
   label?: string;
   /** "#rrggbb"; the overlay's colour when not given. */
   colour?: string;
+  /** What the modder may do to it with the view's handles once it is picked; none when not given. */
+  handles?: HandleMode[];
 }
+
+/** What the handles do: a point and a frustum have no size to scale. */
+export type HandleMode = "move" | "turn" | "scale";
 
 /** A spot: a pin at any distance, or a ring on the ground. */
 export interface OverlayPoint extends OverlayItemBase {
@@ -189,6 +194,12 @@ export function checkItem(v: unknown, where = "item"): OverlayItem {
   if (o.label !== undefined && o.label !== null && o.label !== "") base.label = checkText(o.label, `${where}.label`, 200);
   const colour = checkColour(o.colour, `${where}.colour`);
   if (colour) base.colour = colour;
+  if (o.handles !== undefined) {
+    const modes: HandleMode[] = o.kind === "point" || o.kind === "frustum" ? ["move", "turn"] : ["move", "turn", "scale"];
+    const asked = o.handles;
+    if (!Array.isArray(asked) || asked.some((m) => !modes.includes(m as HandleMode))) throw new Error(`${where}.handles is a list of ${modes.map((m) => `"${m}"`).join(", ")}`);
+    if (asked.length) base.handles = modes.filter((m) => asked.includes(m));
+  }
   switch (o.kind) {
     case "point": {
       if (o.shape !== undefined && o.shape !== "pin" && o.shape !== "ring") throw new Error(`${where}.shape is "pin" or "ring"`);
@@ -333,6 +344,132 @@ export function meshMatrix(item: OverlayMesh): number[] {
   const columns = [{ x: s.x, y: 0, z: 0 }, { x: 0, y: 0, z: s.z }, { x: 0, y: -s.y, z: 0 }].map((c) => [...toView(turned(c, q)), 0]);
   return [...columns.flat(), ...toView(item.position), 1];
 }
+
+// ---- moving: where an item stands, and the item somewhere else (the handles, src/handles.ts) ----
+
+/** Where the handles stand: a place, and a turn as a quaternion, in the game's axes. */
+export interface ItemPose {
+  position: GamePoint;
+  turn: Quat;
+}
+
+const conj = (q: Quat): Quat => ({ i: -q.i, j: -q.j, k: -q.k, r: q.r });
+const mul = (a: Quat, b: Quat): Quat => ({
+  i: a.r * b.i + a.i * b.r + a.j * b.k - a.k * b.j,
+  j: a.r * b.j - a.i * b.k + a.j * b.r + a.k * b.i,
+  k: a.r * b.k + a.i * b.j - a.j * b.i + a.k * b.r,
+  r: a.r * b.r - a.i * b.i - a.j * b.j - a.k * b.k,
+});
+const aboutAxis = (x: number, y: number, z: number, degrees: number): Quat => {
+  const s = Math.sin((degrees * Rad) / 2);
+  return { i: x * s, j: y * s, k: z * s, r: Math.cos((degrees * Rad) / 2) };
+};
+/** Without the last digits that a turn there and back leaves: a tenth of a millimetre, a thousandth of a degree. */
+const neat = (v: number, step: number): number => {
+  const n = Math.round(v / step) * step;
+  const short = Number(n.toFixed(6));
+  return short === 0 ? 0 : short;
+};
+/** A place without the noise of its sums: to a tenth of a millimetre. */
+export const neatPoint = (p: GamePoint): GamePoint => ({ x: neat(p.x, 1e-4), y: neat(p.y, 1e-4), z: neat(p.z, 1e-4) });
+const neatAngle = (d: number): number => {
+  const n = neat(d, 1e-3);
+  return n <= -180 ? n + 360 : n > 180 ? n - 360 : n;
+};
+
+/** Where an item stands and how it is turned. An area stands in the middle of its corners, and has no turn of its own. */
+export function poseOf(item: OverlayItem): ItemPose {
+  const none = { i: 0, j: 0, k: 0, r: 1 };
+  switch (item.kind) {
+    case "volume":
+      return { position: item.outline.reduce((a, p) => add(a, p, 1 / item.outline.length), { x: 0, y: 0, z: 0 }), turn: none };
+    case "frustum":
+      // Its roll leans it about the way it looks, clockwise as its camera sees it.
+      return { position: { ...item.position }, turn: mul(mul(aboutAxis(0, 0, 1, item.yaw), aboutAxis(1, 0, 0, item.pitch ?? 0)), aboutAxis(0, 1, 0, item.roll ?? 0)) };
+    case "point":
+      return { position: { ...item.position }, turn: quatOf(item) };
+    default:
+      return { position: { ...item.position }, turn: quatOf(item) };
+  }
+}
+
+/** Whether the handles may tilt it: a box or a mesh whose turn is given as a rotation, and a camera. Else it turns level. */
+export const tilts = (item: OverlayItem): boolean => item.kind === "frustum" || ((item.kind === "box" || item.kind === "mesh") && !!item.rotation);
+
+/** A turn's yaw: where it makes +Y look, or for one that looks straight up or down, where it puts +X. */
+function yawOf(q: Quat): number {
+  const f = turned({ x: 0, y: 1, z: 0 }, q);
+  if (Math.hypot(f.x, f.y) > 1e-4) return anglesOf(f).yaw;
+  const r = turned({ x: 1, y: 0, z: 0 }, q);
+  return Math.atan2(r.y, r.x) / Rad;
+}
+
+/** What the handles did since a drag began: how far they went, how they turned, and how much longer along each own axis. */
+export interface HandleDrag {
+  mode: HandleMode;
+  /** Where the handles stood when it began. */
+  from: ItemPose;
+  to: ItemPose;
+  scale: GamePoint;
+}
+
+/**
+ * An item as a drag leaves it, from how it was when the drag began. Several items go as one: each turns about the
+ * handles, and each scales where it stands. Only what the drag changes is written: a move leaves yaw and rotation as
+ * they were given, and a yaw stays a yaw.
+ */
+export function dragged(item: OverlayItem, d: HandleDrag): OverlayItem {
+  if (d.mode === "scale") {
+    const s = d.scale;
+    // However often it is made smaller, it stays there to be made larger again.
+    const least = (v: number) => (v && Math.abs(v) < 0.001 ? Math.sign(v) * 0.001 : neat(v, 1e-4));
+    const times = (p: GamePoint): GamePoint => ({ x: least(p.x * s.x), y: least(p.y * s.y), z: least(p.z * s.z) });
+    if (item.kind === "box") return { ...item, size: times(item.size) };
+    if (item.kind === "mesh") {
+      const now = item.scale ?? 1;
+      const even = Math.abs(s.x - s.y) < 1e-9 && Math.abs(s.x - s.z) < 1e-9;
+      return { ...item, scale: typeof now === "number" ? (even ? least(now * s.x) : times({ x: now, y: now, z: now })) : times(now) };
+    }
+    if (item.kind === "volume") {
+      const at = poseOf(item).position;
+      return { ...item, outline: item.outline.map((p) => neatPoint({ x: at.x + (p.x - at.x) * s.x, y: at.y + (p.y - at.y) * s.y, z: p.z })), height: least(item.height * s.z) };
+    }
+    return item;
+  }
+  const by = d.mode === "turn" ? mul(d.to.turn, conj(d.from.turn)) : { i: 0, j: 0, k: 0, r: 1 };
+  const level = aboutAxis(0, 0, 1, yawOf(by));
+  const old = poseOf(item);
+  const off = { x: old.position.x - d.from.position.x, y: old.position.y - d.from.position.y, z: old.position.z - d.from.position.z };
+  // What turns level goes round level too, so an area keeps its floor level.
+  const turn = tilts(item) ? by : level;
+  const moved = (p: GamePoint): GamePoint => neatPoint(add(d.to.position, turned({ x: p.x - d.from.position.x, y: p.y - d.from.position.y, z: p.z - d.from.position.z }, turn)));
+  if (item.kind === "volume") return { ...item, outline: item.outline.map(moved) };
+  // One that stands on the handles turns where it is: its place stays as it was given.
+  const stays = d.mode === "turn" && Math.hypot(off.x, off.y, off.z) < 1e-6;
+  const next: OverlayItem = { ...item, position: stays ? { ...item.position } : moved(item.position) };
+  if (d.mode === "move") return next;
+  const q = mul(turn, old.turn);
+  if (next.kind === "frustum") {
+    const look = anglesOf(turned({ x: 0, y: 1, z: 0 }, q));
+    next.yaw = neatAngle(look.yaw);
+    next.pitch = neatAngle(look.pitch);
+    if (next.roll !== undefined) {
+      const right = turned({ x: 1, y: 0, z: 0 }, q);
+      const flat = { x: Math.cos(look.yaw * Rad), y: Math.sin(look.yaw * Rad), z: 0 };
+      const up = cross(flat, turned({ x: 0, y: 1, z: 0 }, q));
+      const dot = (a: GamePoint, b: GamePoint) => a.x * b.x + a.y * b.y + a.z * b.z;
+      next.roll = neatAngle(Math.atan2(-dot(right, up), dot(right, flat)) / Rad);
+    }
+  } else if ((next.kind === "box" || next.kind === "mesh") && next.rotation) {
+    const n = Math.hypot(q.i, q.j, q.k, q.r);
+    next.rotation = { i: neat(q.i / n, 1e-6), j: neat(q.j / n, 1e-6), k: neat(q.k / n, 1e-6), r: neat(q.r / n, 1e-6) };
+  } else next.yaw = neatAngle(yawOf(q));
+  return next;
+}
+
+/** A turn in the view's axes, for three.js (x, y, z, w), and back. */
+export const turnToView = (q: Quat): [number, number, number, number] => [q.i, q.k, -q.j, q.r];
+export const gameTurn = (v: readonly number[]): Quat => ({ i: v[0], j: -v[2], k: v[1], r: v[3] });
 
 /** How far a mesh's stand-in reaches while the mesh itself is not there, in metres. */
 const StandIn = 0.25;

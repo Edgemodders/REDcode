@@ -392,9 +392,12 @@ interface Request {
   set?: string;
   /** sectorScripts: the sector view's selected node data entries. */
   entries?: number[];
+  /** sectorMoved: a tool's items as a drag of their handles has them. */
+  phase?: string;
+  items?: unknown;
   /** sectorSelected: how many things are selected. */
   count?: number;
-  /** sectorPicked, sectorSelected, sectorOverlayShown, sectorAnswer: for the tools in the sector view (src/sectorTools.ts, which checks them). */
+  /** sectorPicked, sectorSelected, sectorMoved, sectorOverlayShown, sectorAnswer: for the tools in the sector view (src/sectorTools.ts, which checks them). */
   thing?: unknown;
   overlay?: string;
   on?: boolean;
@@ -1770,6 +1773,7 @@ export class Cr2wEditorProvider implements vscode.CustomEditorProvider<Cr2wDocum
           }
           case "sectorPicked":
           case "sectorSelected":
+          case "sectorMoved":
           case "sectorOverlayShown":
           case "sectorAnswer":
             sectorPage?.receive(m);

@@ -31,7 +31,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [V3 TweakDB view](#v3-tweakdb-view) | By hand | C5 | 2026-10-15 | Pass, one fix |
 | [Add to Library (#19)](#add-to-library-19) | By hand | Requests | 2026-11-06 | Pass, one fix |
 | [Open contract (#22)](#open-contract-22) | By hand | Requests | 2026-11-06 | Pass |
-| [Open contract: game files (#70)](#game-files-70) | Unit checks; by script, in VS Code | Requests | 2027-01-01 | The checks **pass**; OF-1 to OF-7 not run |
+| [Open contract: game files (#70)](#game-files-70) | Unit checks; by script, in VS Code | Requests | 2027-01-01 | **Passed**: the checks, and OF-1 to OF-7 (EDGEweb's run on 6efd63b) |
 | [Animations A1 (#21)](#animations-a1) | By hand | Requests | 2026-11-06 | Pass |
 | [Animations A2 (#21)](#animations-a2) | By hand | Requests | 2026-11-15 | Pass, three fixes |
 | [Animations A3 (#21)](#animations-a3) | By hand | Requests | 2026-11-20 | Pass (owner, REDbridge 0.17.0), with three fixes |
@@ -83,6 +83,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6's look **passed** (the owner, 2026-12-30); VL-7, in the game, **failed** on 4cd3250 (EDGEweb's run: the mouth hung open in a pause), fixed the same day, not run again |
 | [Other tools in the sector view (P1)](#other-tools-in-the-sector-view-p1) | Unit checks; by script, in VS Code | Sector view plugins P1 (#35) | 2026-12-30 | **Pass**: SV-1 to SV-9 by EDGEweb's run on d24fe5a |
 | [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | **Passed**: the checks, and SV-10 to SV-16 (EDGEweb's run on 25ab763); its three small finds fixed |
+| [Other tools in the sector view (P3)](#other-tools-in-the-sector-view-p3) | Unit checks and a browser; by script, in VS Code | Sector view plugins P3 (#35) | 2027-01-01 | The checks **pass**; SV-17 to SV-25 not run |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -3994,6 +3995,28 @@ Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDc
 - In a narrow panel the **Overlaps** tab's heading ran under its buttons, the area's six boxes stood one per line and the rows showed no sector name; on **Tools** the names were cut. A row now puts its controls on a second line, and Min and Max keep one line each.
 - The **Looks** row's tooltip counted a thing it had not found as hidden.
 - Reload Webviews drops the ghosted sectors and the area, as it always has on the Overlaps tab: `docs/api.md` says so now.
+
+### Other tools in the sector view (P3)
+
+Built 2027-01-01 ([design](design/sector-plugins.html), P3 as built). No game; the test tool is Opens Test again.
+
+**Checks, passed (2027-01-01):**
+- Six unit checks: what a move, a turn and a scale write for each kind of item, several going as one, the handles checked, the moves told only to the tool they belong to, and a place asked for, given and given up.
+- The real page in Chrome with Corpo Plaza's rest area from REDbridge 0.25.0 and Opens Test's tool: every step below, and 5,000 chairs moved at once.
+
+Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. **The menu** below is Ctrl+Shift+P, **Opens Test: Sector View Actions...** What the tool heard: `vscode.extensions.getExtension("edgemodders.opens-test").exports.heard`.
+
+| Step | Do | Expected |
+|---|---|---|
+| SV-17 | In the new window: Ctrl+Shift+P, **Opens Test: Draw in the Sector View**. The menu, **Go to the Meeting Place** | The sector opens on the rest area with two benches, the yellow pin "Meet the fixer" picked. On the pin stand a red, a green and a blue arrow, blue pointing up. Under the view: **Move** (on) and **Turn** |
+| SV-18 | Drag the pin's red arrow about 100 pixels outwards; then press it again, drag and press Esc before letting go | The pin follows, with its place over the view. When it is let go: "Moved Meet the fixer. To undo it, use Opens Test: Ctrl+Z here is the sector's", and a message with its new place, only `x` changed. The second time it jumps back: "meet is back where it was" |
+| SV-19 | Hold Ctrl and drag the blue arrow up; then **Turn**, hold Ctrl and drag the blue ring | The pin rises in steps of a quarter of a metre (z 9.25, 9.5...); its arrow on the floor turns in steps of 15 degrees |
+| SV-20 | The menu, **Put the Last One Back**; the menu, **Draw a Scene of Chairs**. Click the orange chair, Ctrl+click the chair without a colour, **Move**, drag the green arrow | Both chairs move the same way. The words name one "and 1 more", and the message names both |
+| SV-21 | **Scale**; drag the white cube in the middle to the right, then to the left; then drag only the blue cube up | Both chairs grow, then shrink, smoothly and never to nothing; then they grow taller only |
+| SV-22 | Click the label "Shot 1" (**Back** in the camera row if it is not in view), **Turn**, drag the blue ring | The camera's cone turns round on the spot, and the message gives the same `pitch`, -6, as before |
+| SV-23 | The menu, **Put Marks by Clicking**. Move the mouse over the pavement and a bench; click the pavement; turn the view by a drag; double click the seat of a bench; press Esc | "Opens Test: Click where mark 1 goes. Esc stops." stands over the view with the place under the mouse, and a ring lies flat on the pavement and stands up on the bench's back. Mark 1 stands on the pavement at z 8.94; the double click makes one mark, on the bench. After Esc: "2 mark(s) stand there" |
+| SV-24 | The menu, **Ask for a Place for 5 Seconds**, and wait | The words and the ring go by themselves: "no place" |
+| SV-25 | Ctrl+Shift+P, **Developer: Reload Webviews**; then click one of the sector's own benches | The chairs and marks stand where they were left. The bench is picked, with no handles on it |
 
 ### Find Every Copy (W3)
 

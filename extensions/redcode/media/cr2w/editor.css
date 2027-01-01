@@ -189,6 +189,9 @@ body.mesh-mode #props { display: flex; flex-direction: column; overflow: hidden;
 .meshstage .loadbar[hidden] { display: none; }
 .meshstage .loadbar .fill { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
 .meshstage .loadbar.busy .fill { width: 30%; animation: loadbar-move 1.2s ease-in-out infinite; }
+/* What a drag of the handles does, and what a tool waits for */
+.meshstage .stagehint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); max-width: 90%; padding: 4px 10px; font-size: 12px; background: color-mix(in srgb, var(--vscode-editor-background) 85%, transparent); border: 1px solid var(--accent); pointer-events: none; }
+.meshstage .stagehint[hidden] { display: none; }
 @keyframes loadbar-move { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .meshview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .meshview > .toolbar { flex-wrap: wrap; }

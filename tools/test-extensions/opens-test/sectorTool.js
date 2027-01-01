@@ -1,6 +1,6 @@
-// The sector view's test tool (REDcode issue #35, docs/design/sector-plugins.md, P1 and P2): it draws places, an area,
+// The sector view's test tool (REDcode issue #35, docs/design/sector-plugins.md, P1 to P3): it draws places, an area,
 // a box, a camera shot and chairs over a rest area of Corpo Plaza, gives the sector's own benches a look, says what the
-// modder picks, and moves and reads the camera and the selection.
+// modder picks, and moves and reads the camera and the selection. Its things can be dragged by handles, and it asks for places.
 const vscode = require("vscode");
 
 const Sector = "base\\worlds\\03_night_city\\_compiled\\default\\exterior_-22_7_0_0.streamingsector";
@@ -13,27 +13,31 @@ const places = () => ({
   title: "Rest Area",
   colour: "#ffcc33",
   items: [
-    { kind: "point", id: "meet", label: "Meet the fixer", position: at(-1346, 452), yaw: 90 },
+    { kind: "point", id: "meet", label: "Meet the fixer", position: at(-1346, 452), yaw: 90, handles: ["move", "turn"] },
     { kind: "point", id: "wait", label: "V waits here", position: at(-1348, 455), yaw: 180, shape: "ring", colour: "#19f3ff" },
-    { kind: "volume", id: "area", label: "Talk area", outline: [at(-1343, 450), at(-1343, 456), at(-1349, 458), at(-1349, 450)], height: 2.5 },
-    { kind: "box", id: "crate", label: "Crate", position: at(-1345, 455, Floor + 0.5), size: at(1, 1.6, 1), yaw: 30, colour: "#ff6688" },
+    { kind: "volume", id: "area", label: "Talk area", outline: [at(-1343, 450), at(-1343, 456), at(-1349, 458), at(-1349, 450)], height: 2.5, handles: ["move", "turn", "scale"] },
+    { kind: "box", id: "crate", label: "Crate", position: at(-1345, 455, Floor + 0.5), size: at(1, 1.6, 1), yaw: 30, colour: "#ff6688", handles: ["move", "turn", "scale"] },
   ],
 });
 const Shot = { position: at(-1340.5, 447.5, Floor + 1.7), yaw: 50, pitch: -6 };
-const shots = () => ({ title: "Shots", unsaved: true, items: [{ kind: "frustum", id: "shot1", label: "Shot 1", ...Shot, fov: 40, length: 4 }] });
+const shots = () => ({ title: "Shots", unsaved: true, items: [{ kind: "frustum", id: "shot1", label: "Shot 1", ...Shot, fov: 40, length: 4, handles: ["move", "turn"] }] });
 /** 5,000 small boxes over the street, for how the view holds up. */
-const many = () => ({ title: "5,000 Boxes", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "box", id: `b${i}`, position: at(-1380 + (i % 100), 420 + Math.floor(i / 100), 30), size: at(0.5, 0.5, 0.5) })) });
+const many = () => ({ title: "5,000 Boxes", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "box", id: `b${i}`, position: at(-1380 + (i % 100), 420 + Math.floor(i / 100), 30), size: at(0.5, 0.5, 0.5), handles: ["move", "turn", "scale"] })) });
 
 const Chair = "base\\environment\\decoration\\furniture\\office\\corpo_office_chair\\corpo_office_chair_a.mesh";
-const chair = (id, x, y, more = {}) => ({ kind: "mesh", id, label: id, mesh: Chair, position: at(x, y), ...more });
+const chair = (id, x, y, more = {}) => ({ kind: "mesh", id, label: id, mesh: Chair, position: at(x, y), handles: ["move", "turn", "scale"], ...more });
 /** Three chairs, and one whose file is not there. */
 const scene = () => ({ title: "Scene", items: [chair("Plain chair", -1346, 454), chair("Orange chair", -1346, 452.5, { yaw: 90, colour: "#ff8800" }), chair("Big chair", -1343, 455.5, { yaw: 200, scale: 2 }), chair("Missing chair", -1344, 451, { mesh: "C:\\no\\such\\chair.glb" })] });
 /** The rest area's own things: a bench see-through, the other green, the bin gone, and one that is not what it was. */
 const looks = () => ({ title: "Looks", items: [], nodes: [{ entry: 68, look: "ghost" }, { entry: 67, look: "highlight", colour: "#33ff66" }, { entry: 66, look: "hide" }, { entry: 70, look: "hide", mesh: "base\\another\\thing.mesh" }] });
-const chairs = () => ({ title: "5,000 Chairs", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "mesh", id: `c${i}`, mesh: Chair, position: at(-1400 + (i % 100) * 1.2, 420 + Math.floor(i / 100) * 1.2, 30), yaw: (i * 37) % 360 })) });
+const chairs = () => ({ title: "5,000 Chairs", items: Array.from({ length: 5000 }, (_, i) => ({ kind: "mesh", id: `c${i}`, mesh: Chair, position: at(-1400 + (i % 100) * 1.2, 420 + Math.floor(i / 100) * 1.2, 30), yaw: (i * 37) % 360, handles: ["move", "turn", "scale"] })) });
 
 let tool;
 let shotCount = 1;
+let markCount = 0;
+/** The last place of each thing the modder dragged, for Put the Last One Back. */
+let before;
+const numbers = (p) => [p.x, p.y, p.z].map((n) => n.toFixed(2)).join(", ");
 /** What the tool heard, newest last, for a script to read. */
 const heard = [];
 
@@ -57,6 +61,14 @@ function sectorTool(redcode) {
     tool.onDidChangeSelection((e) => {
       heard.push({ selected: e.count });
       vscode.window.setStatusBarMessage(`Opens Test: ${e.count} selected`, 8000);
+    });
+    tool.onDidMoveItems((e) => {
+      heard.push({ move: e.phase, mode: e.mode, items: e.items });
+      if (e.phase === "start") before = e.items;
+      const first = e.items[0];
+      if (e.phase === "step") return void vscode.window.setStatusBarMessage(`Opens Test: ${first.item.id} on its way`, 2000);
+      if (e.phase === "cancel") return say(`${first.item.id} is back where it was`);
+      if (e.phase === "end") say(`${e.items.map((x) => x.item.id).join(", ")}: ${e.mode} done. ${JSON.stringify({ ...first.item, kind: undefined, id: undefined, label: undefined, handles: undefined, colour: undefined, mesh: undefined })}`);
     });
     tool.onDidPick((e) => {
       heard.push({ pick: e.thing });
@@ -85,10 +97,33 @@ function sectorTool(redcode) {
       "Make a Shot from This View": async () => {
         const c = await view.camera();
         shotCount++;
-        view.changeOverlay("shots", { unsaved: true, set: [{ kind: "frustum", id: `shot${shotCount}`, label: `Shot ${shotCount}`, position: c.position, yaw: c.yaw, pitch: c.pitch, fov: c.fov, length: 4 }] });
+        view.changeOverlay("shots", { unsaved: true, set: [{ kind: "frustum", id: `shot${shotCount}`, label: `Shot ${shotCount}`, position: c.position, yaw: c.yaw, pitch: c.pitch, fov: c.fov, length: 4, handles: ["move", "turn"] }] });
         say(`Shot ${shotCount} stands at ${[c.position.x, c.position.y, c.position.z].map((n) => n.toFixed(2)).join(", ")}, yaw ${c.yaw.toFixed(0)}, pitch ${c.pitch.toFixed(0)}. Move back to see it.`);
       },
       "Move the Meeting Place 2 Metres": async () => view.changeOverlay("places", { set: [{ ...places().items[0], position: at(-1344, 452) }] }),
+      "Put Marks by Clicking": async () => {
+        for (;;) {
+          const place = await view.pickPlace({ hint: `Click where mark ${markCount + 1} goes` });
+          heard.push({ place });
+          if (!place) return say(`${markCount} mark(s) stand there`);
+          markCount++;
+          const mark = { kind: "point", id: `mark${markCount}`, label: `Mark ${markCount}`, position: place.position, yaw: 0, shape: "ring", handles: ["move", "turn"] };
+          if (markCount === 1) view.setOverlay("marks", { title: "Marks", colour: "#7cfc9a", items: [mark], unsaved: true });
+          else view.changeOverlay("marks", { set: [mark], unsaved: true });
+          vscode.window.setStatusBarMessage(`Opens Test: mark ${markCount} at ${numbers(place.position)}, on ${place.thing ? `${place.thing.item ?? `entry ${place.thing.entry}`}` : "nothing"}`, 8000);
+        }
+      },
+      "Ask for a Place for 5 Seconds": async () => {
+        const end = new vscode.CancellationTokenSource();
+        setTimeout(() => end.cancel(), 5000);
+        const place = await view.pickPlace({ hint: "Click within 5 seconds" }, end.token);
+        heard.push({ place });
+        say(place ? `you clicked ${numbers(place.position)}` : "no place");
+      },
+      "Put the Last One Back": async () => {
+        if (!before) throw new Error("drag one of my things first");
+        for (const x of before) view.changeOverlay(x.overlay, { set: [x.item] });
+      },
       "Save the Shots": async () => view.changeOverlay("shots", { unsaved: false }),
       "Draw 5,000 Boxes": async () => {
         view.setOverlay("many", many());
@@ -122,6 +157,7 @@ function sectorTool(redcode) {
       "Take Everything Away": async () => {
         tool.dispose();
         tool = undefined;
+        markCount = 0;
       },
     };
     const picked = await vscode.window.showQuickPick(Object.keys(list), { title: "Opens Test in the Sector View", placeHolder: "What the tool should do in the view" });
