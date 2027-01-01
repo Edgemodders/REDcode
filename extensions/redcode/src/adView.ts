@@ -21,7 +21,7 @@ import { addPicture, pictureFile as sourceFile } from "./themeProject";
 import { addAdVideo, VideoTypes } from "./videos";
 
 /** Raise it when the page draws an ad differently, so the small pictures of the list are drawn again. */
-const PictureVersion = 1;
+const PictureVersion = 2;
 
 export class AdView extends PictureTab<FromAdPage, ToAdPage> {
   /** The small pictures by the ad's id, and where they are kept. */

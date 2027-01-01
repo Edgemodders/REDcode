@@ -257,6 +257,11 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
     return { kids, wrap, rows, cw, ch, w: cw * (rows ? inLine : lines), h: ch * (rows ? lines : inLine) };
   };
 
+  /** A text in the letters the game draws it in. */
+  const written = (w: Json): string => {
+    const text = str(w.text), letters = str(w.letterCase);
+    return letters === "UpperCase" ? text.toUpperCase() : letters === "LowerCase" ? text.toLowerCase() : text;
+  };
   // A widget's own size, before its parent stretches it.
   const measure = (w: Json): { w: number; h: number } => {
     const s = w.size as InkPoint;
@@ -266,7 +271,7 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
     if (!isFit(w) && k !== "Flex") return own;
     if (k === "Image") return options.partSize(str((w.textureAtlas as Json | undefined)?.DepotPath), str(w.texturePart)) ?? own;
     // A fitted text's size is its letters', which only the page knows: it is held by its point instead.
-    if (k === "Text" && options.textSize) return options.textSize({ value: str(w.text), family: depot(w.fontFamily), weight: str(w.fontStyle), size: Number(w.fontSize) || 0 });
+    if (k === "Text" && options.textSize) return options.textSize({ value: written(w), family: depot(w.fontFamily), weight: str(w.fontStyle), size: Number(w.fontSize) || 0 });
     if (k === "Text") return { w: 0, h: (Number(w.fontSize) || 0) * FontLine.height };
     if (k === "VerticalPanel" || k === "HorizontalPanel" || k === "Flex") {
       let across = 0;
@@ -351,7 +356,7 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       if (k === "Text") {
         const loc = w.localizationString as { value?: unknown } | undefined;
         const key = str(loc?.value);
-        d.text = { value: str(w.text), size: Number(w.fontSize) || 0, ax: hold[0], ay: hold[1] };
+        d.text = { value: written(w), size: Number(w.fontSize) || 0, ax: hold[0], ay: hold[1] };
         if (key.startsWith("LocKey#")) d.text.key = key;
         const weight = str(w.fontStyle);
         if (weight && weight !== "None") d.text.weight = weight;

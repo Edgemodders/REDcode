@@ -20,13 +20,15 @@ export const Files = {
   slots: `${Gui}common\\components\\slots.inkwidget`,
   cyberware: `${Gui}fullscreen\\ripperdoc\\ripperdoc.inkwidget`,
   character: `${Gui}fullscreen\\perks\\new_perks.inkwidget`,
+  city: `${Gui}fullscreen\\world_map\\world_map.inkwidget`,
+  pin: `${Gui}fullscreen\\world_map\\mappins\\default_mappin.inkwidget`,
 } as const;
 
 /** The name of the picture behind the pause screens, which the page paints itself. */
 export const BackdropFilm = "theme backdrop";
 
 export const themeScreens = (tree: Trees): Record<string, { root: Json }> =>
-  Object.fromEntries(Object.entries({ menu, hud, inventory, cyberware, character }).map(([id, make]) => [id, { root: make(tree) }]));
+  Object.fromEntries(Object.entries({ menu, hud, inventory, cyberware, character, map }).map(([id, make]) => [id, { root: make(tree) }]));
 
 export const inside = (t: Tree): Tree[] => t.children?.children ?? [];
 const named = (t: Tree | undefined, ...names: string[]): Tree | undefined => {
@@ -190,11 +192,21 @@ function hud(tree: Trees): Tree {
 
 // --- the pause screens --------------------------------------------------------------------------------------------
 
-/** What lies behind and above a pause screen: the background, and the hub's line with its name, V's level and money. */
-function pauseScreen(tree: Trees, name: string, ...content: Tree[]): Tree {
-  const top = named(tree(Files.hub, "Root"), "topPanels")!;
+/** The hub's screens, in the order of its line. */
+const Tabs = ["CYBERWARE", "INVENTORY", "MAP", "CHARACTER", "JOURNAL"] as const;
+/** What lies above a pause screen: the hub's line with its screens, V's level and money. */
+function hubLine(tree: Trees, name: (typeof Tabs)[number]): Tree {
+  const tab = "new_menu_element17", top = named(tree(Files.hub, "Root"), "topPanels")!;
   without(top, "previousZeroSize", "nextZeroSize", "zero_size_holder", "centralLine");
-  write(top, "txtValue", name);
+  fill(
+    named(top, "label_container"),
+    Tabs.map((text) => {
+      const t = named(tree(Files.hub, "Root", text === name ? { [tab]: "Selected" } : "Default"), tab)!;
+      write(t, "txtValue", text);
+      if (text === name) Object.assign(named(t, "line") ?? {}, takes("MainColors.ActiveBlue"));
+      return t;
+    }),
+  );
   const bar = (holder: string, value: string, share: number) => {
     const t = named(top, holder);
     write(t, "value", value);
@@ -209,8 +221,10 @@ function pauseScreen(tree: Trees, name: string, ...content: Tree[]): Tree {
   bar("cred_holder", "31", 0.35);
   write(named(top, "weight_holder"), "value", "182/320");
   write(named(top, "credit_holder"), "value", "48,250");
-  return screen([made("Video", "backdrop", [3840, 2160], { videoResource: { DepotPath: BackdropFilm } }), ...content, top]);
+  return top;
 }
+/** A screen of the hub, over the menu background. */
+const pauseScreen = (tree: Trees, name: (typeof Tabs)[number], ...content: Tree[]): Tree => screen([made("Video", "backdrop", [3840, 2160], { videoResource: { DepotPath: BackdropFilm } }), ...content, hubLine(tree, name)]);
 
 type Quality = "Common" | "Uncommon" | "Rare" | "Epic" | "Legendary";
 interface Thing {
@@ -252,7 +266,7 @@ function inventory(tree: Trees): Tree {
   only(root, all);
   all.children!.children = inside(all).filter((c) => ["weaponsContainer", "headContainer", "chestContainer", "legsContainer", "outfitContainer", "cyberware_slots", "quickslots", "menuLinks"].includes(c.name));
   without(all, "HyperlinkButton_Cyberware", "Description");
-  const labels: Record<string, string> = { weaponsContainer: "WEAPONS", headContainer: "HEAD", chestContainer: "TORSO", legsContainer: "LEGS", outfitContainer: "OUTFIT", cyberware_slots: "CYBERWARE", quickslots: "QUICK SLOTS" };
+  const labels: Record<string, string> = { weaponsContainer: "WEAPONS", headContainer: "HEAD", chestContainer: "UPPER BODY", legsContainer: "LOWER BODY", outfitContainer: "OUTFIT", cyberware_slots: "CYBERWARE", quickslots: "QUICK ACCESS" };
   for (const [group, text] of Object.entries(labels)) write(named(all, group), "label", text);
   write(all, "label_stats", "RELATED");
   fill(named(all, "weaponGrid"), [
@@ -274,8 +288,14 @@ function inventory(tree: Trees): Tree {
   );
   one("consumableGrid");
   fill(named(all, "quickslotGrid"), [cell(tree, "itemDisplay", { icon: [6, "grenade_incendiary_homing_2_militech"], quality: "Rare", count: "3" })]);
+  // The game adds the wardrobe's button while it runs, a copy of the others.
+  const stats = named(all, "HyperlinkButton_Stats");
+  if (stats)
+    each(all, (t) => {
+      if (inside(t).includes(stats)) t.children!.children = inside(t).flatMap((c) => (c === stats ? [c, { ...structuredClone(c), name: "HyperlinkButton_Wardrobe" }] : [c]));
+    });
   // The button the mouse is on has a frame of its own.
-  for (const [name, text, part, on] of [["Backpack", "BACKPACK", "ico_backpack", true], ["Crafting", "CRAFTING", "ico_cafting", false], ["Stats", "STATS", "ico_stats_hub", false]] as const) {
+  for (const [name, text, part, on] of [["Backpack", "BACKPACK", "ico_backpack", true], ["Crafting", "CRAFTING", "ico_cafting", false], ["Stats", "STATS", "ico_stats_hub", false], ["Wardrobe", "WARDROBE", "ico_wardrobe_hub", false]] as const) {
     const b = named(all, `HyperlinkButton_${name}`);
     write(b, "txtValue", text);
     picture(named(b, "image"), `${Gui}fullscreen\\hub_menu\\hub_atlas.inkatlas`, part);
@@ -361,15 +381,104 @@ function character(tree: Trees): Tree {
     write(t, "name", text);
     write(t, "value", value);
     picture(named(t, "attributeIcon"), atlas, part);
+    // Only the attribute the mouse is on has bright wires.
+    Object.assign(named(t, "connection") ?? {}, { ...takes("MainColors.Red"), opacity: 0.3 });
+  }
+  // The relic has no level, and its own blue.
+  const relic = named(all, "espionage");
+  if (relic) {
+    without(relic, "value");
+    for (const n of ["name", "attributeIcon"]) Object.assign(named(relic, n) ?? {}, takes("MainColors.RelicColor"));
   }
   write(all, "level_label", "Level");
   write(all, "level_value", "24");
-  for (const [row, value, text] of [["valueWrapper1", "2", "Attribute Points"], ["valueWrapper2", "3", "Perk Points"], ["valueWrapper3", "1", "Relic Points"]] as const) {
+  for (const [row, value, text] of [["valueWrapper1", "2", "Attribute Points Available"], ["valueWrapper2", "3", "Perk Points Available"], ["valueWrapper3", "1", "Relic Points Available"]] as const) {
     const t = named(all, row);
     write(t, "value", value);
     write(t, "desc", text);
   }
-  write(all, "skillsScreenLabel", "SKILLS");
+  write(all, "skillsScreenLabel", "SKILL PROGRESSION");
   write(all, "skillsScreenResetLabel", "RESET ATTRIBUTES");
   return pauseScreen(tree, "CHARACTER", root);
+}
+
+// --- the world map ------------------------------------------------------------------------------------------------
+
+/** A city of our own in the colors of the map's materials, seen from above and a little from the south. */
+function city(): Tree[] {
+  const out: Tree[] = [];
+  // The same houses each time.
+  let seed = 7;
+  const next = (from: number, to: number): number => {
+    seed = (seed * 48271) % 2147483647;
+    return Math.round(from + (seed / 2147483647) * (to - from));
+  };
+  const plate = (name: string, color: string | undefined, x: number, y: number, w: number, h: number, opacity = 1, turn = 0) =>
+    out.push(made("Rectangle", name, [w, h], { ...(color ? takes(color) : { tintColor: rgb(0, 0, 0) }), opacity, renderTransform: { rotation: turn, scale: box, shear: { X: 0, Y: 0 }, translation: { X: 0, Y: 0 } } }, { margin: [x, y, 0, 0] }));
+  plate("ground", "CityMap.Ground", 0, 0, 3840, 2160);
+  for (let x = 120; x < 3840; x += 240) plate("lines", "CityMap.GroundLines", x, 0, 3, 2160, 0.5);
+  for (let y = 60; y < 2160; y += 240) plate("lines", "CityMap.GroundLines", 0, y, 3840, 3, 0.5);
+  const road = (x: number, y: number, w: number, h: number, turn = 0) => {
+    plate("road", "CityMap.Roads", x, y, w, h, 0.9, turn);
+    if (w > h) for (const at of [y - 5, y + h]) turn || plate("edge", "CityMap.RoadEdges", x, at, w, 5);
+    else for (const at of [x - 5, x + w]) plate("edge", "CityMap.RoadEdges", at, y, 5, h);
+  };
+  const across = [560, 980, 1420, 1830], down = [660, 1240, 1900, 2540, 3140];
+  for (const y of across) road(0, y, 3840, 26);
+  for (const x of down) road(x, 0, 26, 2160);
+  road(-300, 1180, 4500, 34, -14);
+  const rows = [180, ...across, 2160], columns = [0, ...down, 3840];
+  for (let r = 1; r < rows.length; r++)
+    for (let c = 1; c < columns.length; c++) {
+      const left = columns[c - 1]! + 60, top = rows[r - 1]! + 60, wide = (columns[c]! - left - 30) / 3, high = (rows[r]! - top - 30) / 2;
+      for (let i = 0; i < 6; i++) {
+        const w = next(wide * 0.45, wide * 0.85), h = next(high * 0.35, high * 0.6), x = Math.round(left + (i % 3) * wide + next(0, wide * 0.12)), y = Math.round(top + Math.floor(i / 3) * high + next(0, high * 0.1)), side = next(16, 46);
+        if (next(0, 9) === 0) continue;
+        plate("shadow", undefined, x, y, w, h + side);
+        plate("roof", "CityMap.Buildings", x, y, w, h, 0.55);
+        plate("front", "CityMap.Buildings", x, y + h, w, side);
+        plate("rim", "CityMap.BuildingEdges", x, y + h - 3, w, 3, 0.8);
+      }
+    }
+  return out;
+}
+
+function map(tree: Trees): Tree {
+  const root = tree(Files.city, "Root"), all = named(root, "Content")!, atlas = `${Gui}common\\icons\\mappin_icons.inkatlas`;
+  all.children!.children = inside(all).filter((c) => ["vignette", "upperBg", "LocationAndGangsBar", "filterSelector", "Filters", "QuestContainer"].includes(c.name));
+  only(root, all);
+  without(all, "gangsContainer", "warning", "ButtonHints", "open_journal_button", "bk");
+  for (const [name, text] of [["gameTime", "9:41 PM"], ["districtName", "WATSON"], ["subdistrictName", "LITTLE CHINA"], ["static", "FILTER"], ["questName", "The Long Way Home"], ["objective", "Talk to the driver."]] as const) write(all, name, text);
+  write(named(all, "filterSelector"), "txtValue", "CUSTOM");
+  // The quest's texts stand in the color of its line on the map.
+  for (const n of ["questName", "objective"]) Object.assign(named(all, n) ?? {}, takes("MainColors.ActiveYellow"));
+  fill(
+    named(named(all, "Filters"), "List"),
+    ([["JOBS", "Selected"], ["GIGS", "Hover"], ["SERVICES", "Selected"], ["FAST TRAVEL", "Default"], ["VEHICLES", "Default"]] as const).map(([text, state]) => {
+      const line = tree(Files.city, "FiltersListItem", state);
+      without(line, "warning_background");
+      write(line, "FilterName", text);
+      return line;
+    }),
+  );
+  const pin = (state: string, part: string, x: number, y: number): Tree => {
+    const t = tree(Files.pin, "Root", state), icon = named(t, "icon");
+    without(t, "Arrow");
+    picture(icon, atlas, part);
+    return made("Canvas", "pin", [80, 80], { childOrder: "Forward", children: { children: [t] } }, { margin: [x - 40, y - 40, 0, 0] });
+  };
+  const way = (x: number, y: number, w: number, h: number) => made("Rectangle", "way", [w, h], takes("MainColors.ActiveYellow"), { margin: [x, y, 0, 0] });
+  return screen([
+    ...city(),
+    way(1910, 1427, 10, 300),
+    way(1910, 1427, 646, 10),
+    way(2547, 987, 10, 450),
+    way(2547, 987, 440, 10),
+    pin("Quest", "quest", 2990, 960),
+    pin("FastTravel", "fast_travel", 1490, 820),
+    pin("ServicePoint", "gun", 1640, 1620),
+    pin("ServicePoint", "clothes", 2250, 690),
+    root,
+    hubLine(tree, "MAP"),
+  ]);
 }

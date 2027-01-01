@@ -14,7 +14,7 @@ import type { InkCurve, InkMode } from "./inkWrite";
 
 type Json = Record<string, unknown>;
 /** Raise it when what is kept of a file changes shape. */
-export const AdFileVersion = 3;
+export const AdFileVersion = 4;
 
 type Rec = { path: string; flats: Record<string, unknown> };
 async function records(call: InkCall, type: string, flats: string[]): Promise<Rec[]> {
@@ -74,7 +74,7 @@ async function readList(call: InkCall): Promise<GameAd[]> {
 }
 
 /** What the drawing of an ad needs of a widget. */
-const Kept = new Set(["$type", "name", "size", "layout", "renderTransform", "renderTransformPivot", "opacity", "visible", "tintColor", "effects", "children", "childOrder", "fitToContent", "affectsLayoutWhenHidden", "textureAtlas", "texturePart", "useNineSliceScale", "mirrorType", "contentHAlign", "contentVAlign", "tileType", "text", "fontFamily", "fontSize", "fontStyle", "textHorizontalAlignment", "textVerticalAlignment", "gradientMode", "angle", "startColor", "endColor", "vertexList", "thickness", "invertMask", "videoResource"]);
+const Kept = new Set(["$type", "name", "size", "layout", "renderTransform", "renderTransformPivot", "opacity", "visible", "tintColor", "effects", "children", "childOrder", "fitToContent", "affectsLayoutWhenHidden", "textureAtlas", "texturePart", "useNineSliceScale", "mirrorType", "contentHAlign", "contentVAlign", "tileType", "text", "fontFamily", "fontSize", "fontStyle", "letterCase", "textHorizontalAlignment", "textVerticalAlignment", "gradientMode", "angle", "startColor", "endColor", "vertexList", "thickness", "invertMask", "videoResource"]);
 
 /** Adds to a widget that is being slimmed what the caller needs of it; what it gives back goes on to the widgets in it. */
 type More = (handles: InkHandles, widget: Json, out: Json, around: string) => string;

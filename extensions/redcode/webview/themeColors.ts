@@ -4,6 +4,7 @@
 import { contrast, type Rgb } from "../src/oklab";
 import { colorName, ColorSets, colorsOfPicture, GroupOrder, groupOf, hardToRead, leaderOf, mainNow, Mains, MaxGlow, noColors, paintList, split, type MainKey, type Paint, type ThemeColors } from "../src/themeColors";
 import { followed, gameMains, markedLead, pixelShift, shiftTable } from "../src/themeRecolor";
+import { isMapColor } from "../src/themeMap";
 import { fontKey } from "../src/adTypes";
 import { BackdropFilm } from "../src/themeScreens";
 import type { ThemeArt, ToPage } from "../src/themeTypes";
@@ -21,11 +22,12 @@ const Screens = [
   { id: "inventory", label: "Inventory", tip: "What V wears and carries, over the menu background" },
   { id: "cyberware", label: "Cyberware", tip: "V's implants, the capacity and the armor, over the menu background" },
   { id: "character", label: "Character", tip: "The attributes and the points to give, over the menu background" },
+  { id: "map", label: "Map", tip: "The world map with its filters and pins, and a city of ours in the colors of the game's" },
 ] as const;
 type ScreenId = (typeof Screens)[number]["id"];
 export const screenOf = (id: string | undefined): ScreenId => Screens.find((s) => s.id === id)?.id ?? "menu";
 /** The pause screens lie over the menu background. */
-const overBackdrop = (id: ScreenId): boolean => id !== "menu" && id !== "hud";
+const overBackdrop = (id: ScreenId): boolean => id !== "menu" && id !== "hud" && id !== "map";
 
 /** One of the game's screens in the theme's colors. */
 class ThemeScene extends AdScene {
@@ -39,8 +41,9 @@ class ThemeScene extends AdScene {
     this.pieces = super.at(t, painter);
     for (const d of this.pieces) {
       if (d.text && painter instanceof ThemePainter) d.text.size *= painter.sizeOf(fontKey(d.text.family ?? "", d.text.weight ?? ""));
-      const c = this.colors.get(d.bind?.tintColor ?? "");
-      if (c) d.tint = [...c, d.tint[3]];
+      const name = d.bind?.tintColor ?? "", c = this.colors.get(name);
+      if (c && isMapColor(name)) d.tint = [...split(c).color, d.tint[3]];
+      else if (c) d.tint = [...c, d.tint[3]];
       else if (markedLead(d.bind?.tintColor)) d.tint = [...this.own([d.tint[0], d.tint[1], d.tint[2]]), d.tint[3]];
     }
     return this.pieces;
@@ -372,8 +375,8 @@ export class ColorsPart {
       else text.value = hexOf(now.color);
     });
     line.append(pick, text);
-    // What lies behind texts must not shine.
-    if (id === "main:dark") return [line];
+    // What lies behind texts must not shine, and the map's materials cannot.
+    if (id === "main:dark" || id.startsWith("own:CityMap.")) return [line];
     const glow = slider("Glow", "How much brighter than the screen's white it gets, as neon does. 100% is no glow", value.glow, [1, MaxGlow], (n) => set({ ...now, glow: n }), () => {
       this.host.settled();
       this.drawLists();

@@ -10,8 +10,10 @@ import { readFont, sizedFont, type FontFile } from "./fontFile";
 import { fontFile } from "./inkWrite";
 import { archiveFile, cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile } from "./madeFiles";
 import { imageSize } from "./newFile";
-import { cleanColors, hasColors, noColors, paintList, type ThemeColors } from "./themeColors";
+import { cleanColors, follow, hasColors, noColors, paintList, split, type GameColor, type ThemeColors } from "./themeColors";
 import { cleanFonts, fontFiles, fontPaths, FontTypes, hasFonts, writesCyrillic, type ThemeFonts } from "./themeFonts";
+import type { Rgb } from "./oklab";
+import { MapColors, MapFiles, paintedMapFile } from "./themeMap";
 import { followed, gameMains, OwnStyles, RedSheets, sheetTextures, type Rect } from "./themeRecolor";
 import type { PaintJob, PaintOut } from "./themePaint";
 import { gameColors } from "./themeRead";
@@ -44,6 +46,8 @@ export interface ThemeSetup {
   painted?: string;
   /** The main colors the game's red pictures were painted in, the same way. */
   tinted?: string;
+  /** What the city on the world map was painted in, the same way: its roads take a while to write. */
+  mapped?: string;
   /** The theme Apply wrote last, as `themeKey` has it. */
   applied?: string;
 }
@@ -72,7 +76,7 @@ export function readTheme(projectDir: string): ThemeSetup {
   const j = JSON.parse(text) as Partial<ThemeSetup>;
   if (j?.version !== 1) throw new Error("source/theme.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
   const colors = cleanColors(j.colors), fonts = cleanFonts(j.fonts);
-  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.mapped === "string" ? { mapped: j.mapped } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 /** The setup with other settings of the modder's, and all that Apply knows. */
 export function withTheme(setup: ThemeSetup, { backdrop, colors, fonts }: Theme): ThemeSetup {
@@ -216,10 +220,19 @@ export const pngSize = (file: string): { width: number; height: number } => {
 const PerkSheets = ["", "_1080p", "_720p"].map((s) => PerkAtlas.replace(".inkatlas", `${s}.xbm`));
 const Background = new Set<string>([...MenuPictures.map((m) => m.path), ...PerkSheets]), Red = new Set(RedSheets.flatMap(sheetTextures));
 const hasMains = (colors: ThemeColors): boolean => Object.keys(colors.main).length > 0;
+/** The city map's colors that a theme changes, each with what it becomes. */
+function mapChanges(game: readonly GameColor[], colors: ThemeColors): Map<string, Rgb> {
+  const now = paintList([...game, ...MapColors], colors);
+  return new Map(MapColors.flatMap(({ name, value }): [string, Rgb][] => {
+    const to = split(now.get(name)!).color;
+    return to.every((n, i) => n === value[i]) ? [] : [[name, to]];
+  }));
+}
+const mayPaintMap = ({ main, own }: ThemeColors): boolean => MapColors.some((c) => c.lead in main || c.name in own);
 export const foreignTheme = (projectDir: string, setup: ThemeSetup): string[] =>
   foreignFiles(
     projectDir,
-    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : []), ...fontPaths(setup.fonts ?? {})],
+    [...(setup.backdrop.kind === "game" ? [] : Background), ...(hasColors(colorsOf(setup)) ? [ColorList] : []), ...(hasMains(colorsOf(setup)) ? [...Red, ...OwnStyles] : []), ...(mayPaintMap(colorsOf(setup)) ? MapFiles.map((m) => m.path) : []), ...fontPaths(setup.fonts ?? {})],
     setup.made,
   );
 
@@ -257,9 +270,17 @@ export function paintedStyle(json: string, mains: ReturnType<typeof gameMains>, 
   return changed ? JSON.stringify(file) : undefined;
 }
 
+/** A color of the map's files as the one it stands for was moved. Most are that one; a landmark's differs a little. */
+function moved(value: Rgb, name: string, city: ReadonlyMap<string, Rgb>): Rgb {
+  const game = MapColors.find((c) => c.name === name)!, to = city.get(name);
+  if (!to) return value;
+  return value.every((n, i) => Math.abs(n - game.value[i]!) < 1e-3) ? to : follow(value, game.value, { color: to, glow: 1 });
+}
+
 /** Writes the game's files for the theme. The caller has asked about `foreignTheme` first. */
 export async function applyTheme(t: ThemeTools, projectDir: string, setup: ThemeSetup): Promise<ThemeSetup> {
   const colors = colorsOf(setup), painted = keyOf(setup.backdrop), tinted = keyOf(cleanColors(colors).main), made: MadeFile[] = [];
+  let mapped: string | undefined;
   /** The pictures of one kind that are still as Apply made them, or none. */
   const whole = (of: ReadonlySet<string>, least: number): MadeFile[] | undefined => {
     const own = setup.made.filter((m) => of.has(m.path));
@@ -269,7 +290,7 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
   if (hasColors(colors)) {
     const { json } = await t.bridge.toJson(ColorList);
     if (!json) throw new Error(`REDbridge gave nothing for ${ColorList}.`);
-    const mains = gameMains(gameColors((JSON.parse(json) as { Data: { RootChunk: Record<string, unknown> } }).Data.RootChunk));
+    const game = gameColors((JSON.parse(json) as { Data: { RootChunk: Record<string, unknown> } }).Data.RootChunk), mains = gameMains(game);
     const write = (at: string, text: string) =>
       makeFile(projectDir, at, async (file) => {
         await t.bridge.fromJson(file, { json: text });
@@ -284,10 +305,21 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
       }
       made.push(...((setup.tinted === tinted && whole(Red, Red.size)) || (await paintRed(t, projectDir, mains, colors))));
     }
+    const city = mapChanges(game, colors), files = MapFiles.filter((m) => m.colors.some((c) => city.has(c)));
+    if (files.length) {
+      mapped = keyOf([...city]);
+      const kept = setup.mapped === mapped && whole(new Set(files.map((m) => m.path)), 1);
+      if (kept) made.push(...kept);
+      else
+        for (const m of files) {
+          const own = await t.bridge.toJson(m.path).catch(() => ({ json: null })), text = own.json && paintedMapFile(own.json, m, (value, name) => moved(value, name, city));
+          if (text) made.push(await write(m.path, text));
+        }
+    }
   }
   if (setup.fonts) made.push(...(await writeFonts(t, projectDir, setup.fonts)));
   removeMade(projectDir, leftOver(setup.made, made));
-  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}) }, setup), applied: themeKey(setup) };
+  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}), ...(mapped ? { mapped } : {}) }, setup), applied: themeKey(setup) };
 }
 
 /** Writes the theme's fonts in the place of the game's. A font in the game is the font's own file in a small wrapper. */

@@ -4,7 +4,7 @@ title: Theme Editor
 
 # Theme Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2), TH3 and the fonts (TH3b) are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-4).
+Asked for by the owner on 2026-12-31 and agreed the same day, with all four recommendations. **Fonts** were added at the owner's ask later that day. The background (TH1), the colors (TH2), TH3 and the fonts (TH3b) are built. The facts come from the game's files (game 2.5), its decompiled scripts and tests in the game (TH-1 to TH-5).
 
 **The goal:** one editor in REDcode, **REDcode: Open Theme Editor**, for three jobs.
 
@@ -137,7 +137,7 @@ Built on 2026-12-31. The editor has two parts, **Colors** and **Background**, wi
 
 | Part | How it is |
 |---|---|
-| Main colors | Six. Most of the game's list follows them: 70 of its 103 colors. One follows by its distance in OKLab: as much darker, paler and turned in hue as the game has it from its own main color. A color with nothing changed keeps the game's exact numbers |
+| Main colors | Six. Most of the game's list follows them: 70 of its 103 colors, and since TH3's third part six more of the city on the map. One follows by its distance in OKLab: as much darker, paler and turned in hue as the game has it from its own main color. A color with nothing changed keeps the game's exact numbers |
 | All colors | By group, with a **Filter**. Damage, enemies, hacking and the map's travel colors are groups of their own and stay the game's. One set by itself has a dot and a **Reset** |
 | Glow | 100 to 200%, beside each color. A color that glows more than its main color keeps doing so |
 | Start from | The game's own, six sets of ours with the names of the ready backgrounds, and **From a Picture...**: its strongest hues, made light enough to read, and its dark. The picture does not go into the project |
@@ -155,7 +155,7 @@ Built on 2026-12-31. The red pictures and the style files with colors of their o
 |---|---|
 | Pictures that are red themselves | Of all the pictures these screens show, four sheets: the band behind the Escape menu and the main menu (with Phantom Liberty and without), the difficulty cards of a new game, and the screen after a death. Only the red parts of a sheet are repainted; the logos and photos beside them stay. Nine textures |
 | How a pixel changes | By the main colors on either side of its hue, each as far as it is near, so there is no seam between a red and an orange. Greys go with **Dark** and **Text** |
-| Style files | Fourteen that hold colors of their own: perks, backpack, journal, breach minigame, ripperdoc, pop-ups, tooltips, health bar, minimap and the like. Each color follows the main one it is nearest to in hue |
+| Style files | Seventeen that hold colors of their own: perks, backpack, journal, breach minigame, ripperdoc, pop-ups, tooltips, health bar, minimap, the license screens, Phantom Liberty's credits and the like. Each color follows the main one it is nearest to in hue |
 | Stay the game's | Item rarities, damage, enemies' name plates, the corporations' and the world's screens, vehicles, scopes and breach notices: there a color means something, or belongs to somebody |
 | One color by itself | Moves nothing here. Only a main color does |
 | Preview | The graphics card repaints the same parts while a color is dragged, about 30 pictures a second. A click on a piece with a color from another file picks the main color it follows |
@@ -176,7 +176,23 @@ Built on 2026-12-31. **Inventory**, **Cyberware** and **Character** stand beside
 | Picking | As before. A thin line or bar can be clicked a little beside it |
 | Speed | About 18 s to read all five screens the first time, then about 12 ms to draw one |
 
-Compared by eye with what these screens look like in the game. A comparison with pictures of the owner's own game is still to do.
+Compared with pictures of the owner's game on 2026-12-31 (TH-5), and put right: texts in capitals where the game has them, the hub's five screens in its line, the names of the inventory's groups and its **Wardrobe** button, the character screen's quiet wires and the relic in its own blue.
+
+## TH3 as built, third part: the city on the map
+
+Built on 2026-12-31, after TH-5 showed that the map's houses stay red and its roads blue whatever the theme. The city there is a small 3D model whose materials have colors of their own (`src/themeMap.ts`).
+
+| Part | How it is |
+|---|---|
+| Colors | Six more in the list, named **City Map**: **Buildings** and **Building Edges** follow **Main**, **Roads** and **Road Edges** follow **Second**, **Ground** and **Ground Lines** take the hue of **Dark** and stay as light as they are. Each can be set by itself, without glow |
+| What is seen | The map's light makes a color much darker than its file says, about its third power (measured on pictures of the map). The editor shows and moves the color that is seen, and Apply works out the one to write |
+| In the game's files | Eight: the houses, three landmarks, the roads and their edges, the ground and the cliffs. Only the colors in them change. The red, half clear roads that are seen through houses stay |
+| Apply | About 20 s for the map when its colors change, since the road edges are a large file. Not again while they stay the same |
+| Preview | A sixth screen, **Map**: the game's own filters, pins and texts over a city of ours made of boxes |
+
+Checked: the eight files read back with REDbridge differ from the game's in their colors only. Not seen in the game yet (TH-8).
+
+Of what else TH-5 found pink with **Violet**, most is right: the perk points, the Level Up badge, cyberware's capacity, the heart of a favourite, the money sign and the tracked quest are **Highlight** colors, and Violet's Highlight is pink. An iconic weapon's card keeps the game's color on purpose. The account label in the Escape menu stays red; why is not found.
 
 ## TH3b as built: the fonts
 
@@ -207,7 +223,6 @@ Checked: files written by Apply were read back from the project over REDbridge. 
 
 ## Not checked
 
-- How the HUD's preview compares with a picture of the game's HUD.
 - How a theme goes with another mod that changes the same list.
 - Fonts in the HUD. In the menus both ways work: a family pointed to our font by a script, and a replaced font file. A wide font makes long headings run onto their icons.
 - Whether a font changes in the running game, or only after a restart.
@@ -216,4 +231,4 @@ Checked: files written by Apply were read back from the project over REDbridge. 
 - Whether text drawn on screens in the world and in ads follows the same families.
 - Which screen uses which of the game's darkening settings.
 - Whether some colors sit in TweakDB. The four kinds of records we looked at hold none.
-- The world map: its 3D city has colors of its own, outside the interface.
+- How the map's city looks in the game in a theme's colors (TH-8).

@@ -5115,6 +5115,66 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual([theme.made, fs.existsSync(at(...list.split("\\")))], [[], false]);
   });
 
+  await check("theme editor: the city on the map follows the main colors, and nothing else of its files changes", async () => {
+    const tp = require("../dist/themeProject.js"), tc = require("../dist/themeColors.js"), tm = require("../dist/themeMap.js"), dir = path.join(tmp, "thememap"), at = (p) => path.join(dir, "source", "archive", ...p.split("\\"));
+    const cname = (v) => ({ $type: "CName", $storage: "string", $value: v }), file = (v) => ({ DepotPath: { $type: "ResourcePath", $storage: "string", $value: v } });
+    const rgb = ([Red, Green, Blue], Alpha = 255) => ({ $type: "Color", Alpha, Blue, Green, Red }), made = (base, ...values) => ({ $type: "CMaterialInstance", baseMaterial: file(base), values });
+    const cubes = () => made("base\\materials\\3d_map_cubes.mt", { $type: "Vector4", TransMin: { $type: "Vector4", W: 1, X: -5, Y: 2, Z: 3 } });
+    const [soup, landmark, , , roads, , terrain] = tm.MapFiles.map((m) => m.path), other = "engine\\materials\\metal_base.remt", solid = "base\\materials\\3d_map_solid.mt";
+    const files = new Map([
+      [soup, { localMaterialBuffer: { materials: [cubes()], rawData: { Data: { Files: [{ RootChunk: cubes() }] } } }, name: "kept" }],
+      [landmark, made(other, { $type: "Vector4", BaseColorScale: { $type: "Vector4", W: 1, X: 0.949, Y: 0.569, Z: 0.612 } }, { $type: "Color", EmissiveColor: rgb([242, 145, 156]) })],
+      [roads, { localMaterialBuffer: { materials: [made(solid, { $type: "Color", Color: rgb([255, 0, 0], 70) }), made(solid, { $type: "Color", Color: rgb([28, 179, 191]) })] } }],
+      [terrain, made("base\\materials\\3d_map_terrain.mt")],
+    ].map(([p, r]) => [p, JSON.stringify({ Data: { RootChunk: r } })]));
+    const color = (name, Red, Green, Blue) => ({ $type: "inkStyleProperty", propertyPath: cname(name), value: { $type: "HDRColor", Value: { $type: "HDRColor", Red, Green, Blue, Alpha: 1 } } });
+    const list = JSON.stringify({ Data: { RootChunk: { styles: [{ state: cname("Default"), properties: [color("MainColors.Red", 1.1761, 0.3809, 0.3476), color("MainColors.Blue", 0.3686, 0.9647, 1), color("MainColors.Fullscreen_PrimaryBackgroundDark", 0.055, 0.055, 0.09)] }] } } });
+    const wrote = [], bridge = {
+      toJson: async (p) => {
+        if (p.endsWith("main_colors.inkstyle")) return { json: list };
+        if (!files.has(p)) throw new Error("not there");
+        return { json: files.get(p) };
+      },
+      fromJson: async (to, o) => (wrote.push(path.basename(to)), fs.mkdirSync(path.dirname(to), { recursive: true }), fs.writeFileSync(to, o.json)),
+      toPng: async () => { throw new Error("no pictures here"); },
+    };
+    fs.mkdirSync(path.join(dir, "source", "archive"), { recursive: true });
+    // The main colors also repaint pictures, which this game has none of: colors set by themselves do not.
+    const t = { bridge, cache: path.join(tmp, "thememap-cache"), paint: async () => {} }, none = tp.readTheme(dir), blue = { color: [0.1, 0.1, 0.5], glow: 1 };
+    const own = (o) => tp.withTheme(none, { backdrop: none.backdrop, colors: { main: {}, own: o } }), read = (p) => JSON.parse(fs.readFileSync(at(p), "utf8")).Data.RootChunk;
+    let theme = await tp.applyTheme(t, dir, own({ "CityMap.Buildings": blue, "CityMap.Roads": { color: [0.125, 1, 0], glow: 1 } }));
+    assert.deepEqual(theme.made.map((m) => path.win32.basename(m.path)), ["main_colors.inkstyle", "3dmap_triangle_soup.mesh", "3dmap_mesh_static.mi", "3dmap_roads.mesh"]);
+    const house = read(soup), [x, y, z] = [0.1, 0.1, 0.5].map((n) => Math.round(Math.cbrt(n) * 255)), houses = [house.localMaterialBuffer.materials[0], house.localMaterialBuffer.rawData.Data.Files[0].RootChunk];
+    for (const m of houses) assert.deepEqual(m.values, [...cubes().values, { $type: "Color", BaseColorScale: rgb([x, y, z]) }], "both copies get the color, as the map's light needs it, and the edges stay the game's");
+    const mark = read(landmark).values;
+    assert.ok(house.name === "kept" && mark[0].BaseColorScale.Z > mark[0].BaseColorScale.X + 0.2 && mark[1].EmissiveColor.Blue > mark[1].EmissiveColor.Red + 50);
+    assert.deepEqual(read(roads).localMaterialBuffer.materials.map((m) => m.values[0].Color), [rgb([255, 0, 0], 70), rgb([128, 255, 0])], "the half clear roads stay");
+    // Another color that is not the map's writes none of it again, and the map's colors taken back take its files out.
+    wrote.length = 0;
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: { main: {}, own: { ...theme.colors.own, "MainColors.Red": blue } } }));
+    assert.deepEqual([wrote, theme.made.length, tp.readTheme(dir).mapped], [["main_colors.inkstyle"], 4, undefined]);
+    tp.writeTheme(dir, theme);
+    assert.equal(tp.readTheme(dir).mapped, theme.mapped);
+    fs.writeFileSync(at(roads), "theirs");
+    assert.deepEqual(tp.foreignTheme(dir, theme), [roads]);
+    theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: { main: {}, own: { "MainColors.Red": blue } } }));
+    assert.deepEqual([theme.made.length, theme.mapped, fs.existsSync(at(soup))], [1, undefined, false]);
+    // The main colors move the city too; the ground takes the hue of Dark and stays as light as it was.
+    const game = [{ name: "MainColors.Red", value: [1.1761, 0.3809, 0.3476] }, { name: "MainColors.Blue", value: [0.3686, 0.9647, 1] }, { name: "MainColors.Fullscreen_PrimaryBackgroundDark", value: [0.055, 0.055, 0.09] }, ...tm.MapColors];
+    const violet = tc.paintList(game, tc.ColorSets.find((s) => s.id === "violet").colors), still = tc.paintList(game, tc.noColors()), sum = (c) => c[0] + c[1] + c[2];
+    const [b, g, was] = [violet.get("CityMap.Buildings"), violet.get("CityMap.Ground"), still.get("CityMap.Ground")];
+    assert.ok(b[2] > b[0] && b[0] > b[1] && g[2] > g[0] && g[0] > g[1] && Math.abs(sum(g) - sum(was)) < 0.06, JSON.stringify([b, g, was]));
+    assert.deepEqual([tc.leaderOf("CityMap.Roads"), tc.groupOf("CityMap.Ground"), tc.colorName("CityMap.BuildingEdges")], ["second", "Dark", "City Map Building Edges"]);
+  });
+
+  await check("ink layout: a text is drawn and measured in the letters the game gives it", () => {
+    const { inkDrawables, InkHandles } = require("../dist/inkLayout.js"), none = { left: 0, top: 0, right: 0, bottom: 0 }, seen = [];
+    const text = (letterCase) => ({ $type: "inkTextWidget", name: "t", text: "Perk Points", letterCase, size: { X: 10, Y: 10 }, visible: 1, opacity: 1, fontSize: 40, fitToContent: 1, tintColor: { Red: 1, Green: 1, Blue: 1, Alpha: 1 }, effects: [], layout: { anchor: "TopLeft", anchorPoint: { X: 0, Y: 0 }, margin: none, padding: none, HAlign: "Fill", VAlign: "Fill" }, renderTransform: { rotation: 0, scale: { X: 1, Y: 1 }, shear: { X: 0, Y: 0 }, translation: { X: 0, Y: 0 } }, renderTransformPivot: { X: 0.5, Y: 0.5 } });
+    const draw = (letters) => inkDrawables(new InkHandles(undefined), text(letters), { full: true, partSize: () => undefined, textSize: (x) => (seen.push(x.value), { w: 1, h: 1 }) }).find((d) => d.text)?.text.value;
+    assert.deepEqual(["UpperCase", "LowerCase", "OriginalCase", undefined].map(draw), ["PERK POINTS", "perk points", "Perk Points", "Perk Points"]);
+    assert.ok(seen.includes("PERK POINTS"));
+  });
+
   await check("theme editor: a font is read, shared out over the game's weights, and made larger without touching the one it came from", () => {
     const { readFont, sizedFont } = require("../dist/fontFile.js"), tf = require("../dist/themeFonts.js"), bytes = fs.readFileSync(kenpixel), font = readFont(bytes), main = tf.Families[0];
     assert.deepEqual([font.family, font.kind, font.variable, font.italic, font.sizes, font.locked, font.has("A"), font.has("\u4e00")], ["KenPixel", "ttf", false, false, true, false, true, false]);

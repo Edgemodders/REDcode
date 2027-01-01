@@ -10,6 +10,7 @@ import { styleName, styleValue, readRawStyle, type RawStyle } from "./inkStyle";
 import { partKey } from "./inkTypes";
 import type { GameColor } from "./themeColors";
 import { Families, familyFile } from "./themeFonts";
+import { MapColors } from "./themeMap";
 import { followsMark, leadOf, OwnStyles } from "./themeRecolor";
 import { Files, inside, themeScreens, type States, type Tree } from "./themeScreens";
 import { ColorList, type ThemeArt } from "./themeTypes";
@@ -17,7 +18,7 @@ import { ColorList, type ThemeArt } from "./themeTypes";
 type Json = Record<string, unknown>;
 
 /** Raise it when what is kept changes shape, or a screen is put together in another way. */
-const ArtVersion = 4;
+const ArtVersion = 5;
 
 /** The colors of the list as the game has them. A color of a story moment, a life path's for one, is not among them. */
 export function gameColors(list: Json): GameColor[] {
@@ -95,7 +96,7 @@ export async function readThemeArt(call: InkCall, dir: string): Promise<ThemeArt
   // Every font that a theme can change, for its sample, and any other of the screens.
   const atlases = new Set<string>(), fonts = new Set<string>(Families.map(familyFile));
   for (const i of Object.values(items)) usedBy(i.root, atlases, fonts);
-  const out: ThemeArt = { version: ArtVersion, colors, items, sequences: [], parts: {}, textures: [], fonts: [] };
+  const out: ThemeArt = { version: ArtVersion, colors: [...colors, ...MapColors.map(({ name, value }) => ({ name, value }))], items, sequences: [], parts: {}, textures: [], fonts: [] };
   const sheets = new Atlases(call, new Pictures(call, dir), out.parts, out.textures);
   for (const a of atlases) await sheets.add(a).catch(() => undefined);
   // Only the parts the screens show: the game's sheets have hundreds more, each a picture on the graphics card.

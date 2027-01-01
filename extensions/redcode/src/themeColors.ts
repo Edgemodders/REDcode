@@ -5,6 +5,7 @@
 // can show and how many times brighter it is.
 
 import type { Pixels } from "./backdrop";
+import { isMapColor, mapLed, tinted } from "./themeMap";
 import { contrast, fitLab, fromLab, toLab, type Lab, type Rgb } from "./oklab";
 
 /** A color as a picker has it, and its glow: 1 none, up to 2. */
@@ -79,7 +80,7 @@ const Groups: readonly { label: string; test: RegExp }[] = [
 ];
 
 const leader = new Map<string, MainKey>();
-for (const m of Mains) for (const n of [...m.follow.map((f) => `MainColors.${f}`), ...(m.more ?? [])]) leader.set(n, m.key);
+for (const m of Mains) for (const n of [...m.follow.map((f) => `MainColors.${f}`), ...(m.more ?? []), ...mapLed(m.key)]) leader.set(n, m.key);
 /** The main color that a color of the list follows, if it does. */
 export const leaderOf = (name: string): MainKey | undefined => leader.get(name);
 export const groupOf = (name: string): string => Mains.find((m) => m.key === leader.get(name))?.label ?? Groups.find((g) => g.test.test(name))?.label ?? "Others";
@@ -90,6 +91,7 @@ export const colorName = (name: string): string =>
   name
     .replace(/^MainColors\.(Fullscreen_)?/, "")
     .replace(/^MiniMapStyle\./, "Minimap ")
+    .replace(/^CityMap\./, "City Map ")
     .replace(/^ShadowBlob\.BackgroundColour$/, "Shadow")
     .replace(/^Briefings\.(\w+?)(panel)?Colour$/, "Briefing $1")
     .replace(/^Credits\./, "Credits ")
@@ -131,7 +133,7 @@ export function paintList(game: readonly GameColor[], colors: ThemeColors): Map<
   const own = new Map(game.map((g) => [g.name, g.value])), out = new Map<string, Rgb>();
   for (const { name, value } of game) {
     const set = colors.own[name], main = Mains.find((m) => m.key === leader.get(name)), to = main && colors.main[main.key], base = main && own.get(main.of);
-    out.set(name, set ? joined(set) : to && base ? follow(value, base, to) : value);
+    out.set(name, set ? joined(set) : to && base ? (main.key === "dark" && isMapColor(name) ? tinted(value, split(base).color, to.color) : follow(value, base, to)) : value);
   }
   return out;
 }
