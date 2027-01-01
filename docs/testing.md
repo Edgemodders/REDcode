@@ -130,6 +130,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 passed by EDGEweb's runs (2027-01-01) |
+| [What the editors' manuals turned up](#what-the-editors-manuals-turned-up) | By hand, in VS Code and the game | The Ad, Startup and Theme Editors | 2027-01-01 | Checked by script; MF-1 to MF-6 not run |
 | [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 passed by EDGEweb's run, but for three circuits in PS-6, fixed since |
 | [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 and PO-1 to PO-14 not run |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -5532,6 +5533,25 @@ Since TH2 the editor opens on **Colors**: click **Background** at the top left b
 | 2027-01-01, EDGEweb's run (11:10 to 11:16, game 2.51, REDnode 0.107.4, AutoSave-15) | **TH-9, second run, answered: no.** With the inventory open, each call changed the screen in the same frame or the next. (f) Lime, blue, then the game's own reds, as expected. (g) With `1` swapped in: lime at all four looks, never white. (h) **EdgeTryC**, never on before: violet, so it was read at the start too. (i) With `2` swapped in and the save loaded again: still lime, then the reds. No crash, no hang. So the game reads every theme of the list once, when it starts. A script can switch between those at once, and a color changed since then needs a restart |
 | 2027-01-01, EDGEweb's run (game 2.51, REDnode 0.107.5) | **TH-7 passes:** Russian, then Polish (Settings, the Graphics page too), then English again. Every letter is there, all in Comic Sans |
 | 2027-01-01, EDGEweb's run (the same save; Watson, Westbrook and City Center, near and far) | **TH-8's roads pass:** teal to pale, also behind and under the houses, no faint red anywhere; the houses violet with lighter edges. Only the districts' outlines and emblems keep red |
+
+## What the editors' manuals turned up
+
+Writing the wiki's manuals showed some faults of the Ad, Startup and Theme Editors. They are mended, and this checks it. MF-1 to MF-5 need no game.
+
+Before: a REDcode built from main in VS Code, a scratch REDcode project open, a PNG picture, and an MP4 of a wide film (2560 x 1080 or the like).
+
+| Step | Do | Should see |
+|---|---|---|
+| MF-1 | Run **REDcode: Open Theme Editor**, click **Violet** and **Apply**. Close the tab, delete `source/archive/base/gameplay/gui/common/main_colors.inkstyle` from the project, and open the editor again | The top bar says "Not applied yet" and **Apply** can be clicked. After it, the file is back and the bar says "In the project" |
+| MF-2 | Close the tab. In `source/theme.json` change the number of `"game"` to `"1"` and save. Open the Theme Editor | The top bar says "Game updated". **Apply** takes as long as the first time and ends in "In the project" |
+| MF-3 | Click **Background**, **Gradient**, type `#2b6bff` into the text field beside the first color and press Enter. Press Ctrl+Z | The gradient turns blue, and Ctrl+Z gives the old color back. Then under **Colors**: set one color of the list by itself and click **Steel**: the top bar says that Ctrl+Z brings that color back |
+| MF-4 | Run **REDcode: Open Startup Editor**, press **Card...**, and drag the PNG from Windows Explorer onto the page with Shift held | The picture is a new layer of the card, and no tab opens with it |
+| MF-5 | Run **REDcode: Open Ad Editor**, make a new ad, press **Box**, type `1024` into **Width**, `80` into **Height**, `512` into **Across**. Press **All Shapes**. Then press **Picture**, choose the PNG, and type another **Width** | The band reaches both edges in all nine shapes. The picture's **Height** follows its **Width** |
+| MF-6 | In the Startup Editor add the wide MP4 with **Video...**, **Apply**, then pack, install and start the game | The film plays whole in the middle of the screen with black above and below. **Look:** is it as wide as the screen, and not pulled out of shape? |
+
+| Run | Result |
+|---|---|
+| 2027-01-01, by script | Unit checks (289 pass) of what counts as applied, of a wide and a tall video's place, and of bands in the nine shapes. The theme page in Chrome: "Game updated", the line about Ctrl+Z, and a typed color with its undo. Not run in VS Code, nor in the game |
 
 ## Startup Editor (SU1)
 
