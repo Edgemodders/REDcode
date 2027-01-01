@@ -8,7 +8,8 @@ import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { locLanguage } from "./locView";
 import { cleanChanges } from "./perkEdit";
-import { applyPerks, changesKey, foreignPerks, readPerks, takeOutPerks, writePerks } from "./perkProject";
+import { addScreen, applyPerks, changesKey, foreignPerks, isScreenId, keepScreen, listScreens, readPerks, screenFile, takeOutPerks, writePerks } from "./perkProject";
+import { cleanScreen, emptyScreen, screenFrom } from "./perkScreens";
 import { perkData, pictureFile, type PerkCall } from "./perkTrees";
 import { fontFile, type FromPerkPage, type PerkData, type ToPerkPage } from "./perkTypes";
 import type { ProjectInfo } from "./project";
@@ -36,6 +37,12 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
           const setup = readPerks(project.dir);
           writePerks(project.dir, { ...setup, changes: cleanChanges(m.changes) });
         });
+      case "screen":
+        return this.next(async (project) => void keepScreen(project.dir, m.id, cleanScreen(m.design)));
+      case "newScreen":
+        return this.next((project) => this.newScreen(project, m.from));
+      case "dropScreen":
+        return this.next((project) => this.dropScreen(project, m.id));
       case "apply":
         return this.next((project) => this.apply(project));
       case "back":
@@ -43,17 +50,34 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
     }
   }
 
-  protected send(): void {
+  /** `open`: the screen to show now. */
+  protected send(open?: string): void {
     if (!this.panel) return;
     const project = this.host.project();
-    if (!project) return this.post({ type: "setup", changes: {}, applied: false, made: false });
-    const at = { project: project.name, dir: project.dir };
+    if (!project) return this.post({ type: "setup", changes: {}, applied: false, made: false, screens: [] });
+    const at = { project: project.name, dir: project.dir, screens: listScreens(project.dir), ...(open ? { open } : {}) };
     try {
       const { changes, made, applied } = readPerks(project.dir);
       this.post({ type: "setup", ...at, changes, applied: applied === changesKey(changes) && made.length > 0, made: made.length > 0 });
     } catch (e) {
       this.post({ type: "setup", ...at, changes: {}, applied: false, made: false, error: e instanceof Error ? e.message : String(e) });
     }
+  }
+
+  private async newScreen(project: ProjectInfo, from: string | undefined): Promise<void> {
+    const { data } = await this.game(), tree = data.trees.find((t) => t.id === from);
+    const name = await vscode.window.showInputBox({ title: "New Perk Screen", prompt: "Its title, as the player reads it. You can change it later.", value: tree?.name ?? "", placeHolder: "Netrunning", validateInput: (v) => (v.trim() ? undefined : "Give it a title.") });
+    if (!name?.trim()) return;
+    const title = name.trim().slice(0, 120);
+    this.send(addScreen(project.dir, title, tree ? screenFrom(data, tree, title) : emptyScreen(title)));
+  }
+  private async dropScreen(project: ProjectInfo, id: string): Promise<void> {
+    if (!isScreenId(id)) return;
+    const title = listScreens(project.dir).find((s) => s.id === id)?.design?.title || id;
+    const pick = await vscode.window.showWarningMessage(`Delete the perk screen "${title}"?`, { modal: true, detail: "It goes to the recycle bin." }, "Delete");
+    if (pick !== "Delete") return;
+    await vscode.workspace.fs.delete(vscode.Uri.file(screenFile(project.dir, id)), { useTrash: true });
+    this.send();
   }
 
   private async begin(): Promise<void> {

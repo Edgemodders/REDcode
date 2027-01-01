@@ -4436,6 +4436,97 @@ await check("packing several projects into one mod: the last wins, nothing is wr
   });
 
   const pe = require("../dist/perkEdit.js"), pp = require("../dist/perkProject.js");
+  const ps = require("../dist/perkScreens.js"), cs = require("../dist/circuits.js"), { readCircuit } = require("../dist/circuitRead.js");
+  // A picture of five thin lines side by side, as the game's circuits are: each box is [x, y, x2, y2].
+  const picture = (w, h, boxes) => {
+    const a = new Uint8Array(w * h);
+    for (const [x, y, x2, y2] of boxes) for (let j = y; j < y2; j++) for (let i = x; i < x2; i++) a[j * w + i] = 255;
+    return a;
+  };
+  const five = [-12, -6, 0, 6, 12], lines = (y) => five.map((o) => [10, y + o, 190, y + o + 2]);
+  const bar = readCircuit("a|wire_bar", picture(200, 40, lines(20)), 200, 40);
+  const bend = readCircuit("a|wire_bend", picture(200, 160, five.flatMap((o) => [[10, 20 + o, 170 - o, 22 + o], [168 - o, 20 + o, 170 - o, 150]])), 200, 160);
+  const screenOf = (...perks) => ps.cleanScreen({ perks: perks.map(([id, x, y, needs = [], cell = "small"]) => ({ id, x, y, cell, needs: needs.map((n) => (typeof n === "string" ? { id: n } : n)) })) });
+  await check("perk screens: a circuit's picture gives its two ends, its way, and where it can be longer", () => {
+    assert.deepEqual([bar.ends.map((e) => e.dx).sort(), bar.print], [[-1, 1], undefined]);
+    assert.ok(bar.across[0] < 30 && bar.across[1] > 170 && !bar.down, JSON.stringify(bar));
+    assert.ok(bend.across && bend.down && bend.path.length >= 3, JSON.stringify(bend));
+    for (const [x, y] of bend.path.slice(1, -1)) assert.ok((x <= bend.across[0] || x >= bend.across[1]) && (y <= bend.down[0] || y >= bend.down[1]), "a corner stands outside the straight lines");
+    assert.equal(readCircuit("a|none", new Uint8Array(400), 20, 20), undefined);
+    assert.equal(readCircuit("a|two", picture(200, 120, [...lines(20), ...lines(90)]), 200, 120), undefined, "two ribbons are no link");
+  });
+  await check("perk screens: a circuit between two perks reaches both, turned and as long as it must be", () => {
+    for (const to of [{ x: 900, y: 500 }, { x: 500, y: 1100 }, { x: 100, y: 500 }]) {
+      const from = { x: 500, y: 500, cell: "small" }, [first] = cs.fits([bar], from, { ...to, cell: "small" }), { path } = first.laid;
+      assert.ok(Math.hypot(path[0][0] - 500, path[0][1] - 500) < 75 && Math.hypot(path.at(-1)[0] - to.x, path.at(-1)[1] - to.y) < 75, JSON.stringify(path));
+      assert.ok(first.laid.grid && first.laid.w > 200, "longer than its picture");
+      assert.equal(!!first.laid.turn, to.y !== 500);
+    }
+    assert.ok(cs.fits([bar, bend], { x: 500, y: 500, cell: "small" }, { x: 900, y: 900, cell: "small" }).every((f) => f.laid.part === "a|wire_bend"), "a straight one goes round no corner");
+  });
+  await check("perk screens: circuits keep off other perks, a picked one stays, and one that fits no more gives way", () => {
+    const wiring = new ps.Wiring([bar, bend]), at = (d, i = 0) => wiring.all(d)[i].laid;
+    const over = (laid, x, y) => cs.awayFrom(laid.path, [x, y]) < 60;
+    const free = screenOf(["a", 500, 500], ["b", 1100, 1000, ["a"]]), first = at(free), corner = over(first, 1100, 500) ? [1100, 500] : [500, 1000];
+    assert.ok(!over(at(screenOf(["a", 500, 500], ["b", 1100, 1000, ["a"]], ["c", ...corner])), ...corner), "it goes the other way round");
+    const next = ps.nextCircuit(wiring.all(free)[0], 1), picked = ps.setWire(free, "a", "b", next);
+    assert.ok(!cs.sameCircuit(at(picked), first) && cs.sameCircuit(at(picked), next) && wiring.all(picked)[0].picked);
+    const level = wiring.all(ps.withPerk(picked, "b", { y: 500 }))[0];
+    assert.deepEqual([level.picked, level.laid.part], [false, "a|wire_bar"]);
+    assert.equal(at(ps.setWire(picked, "a", "b", undefined)).part, first.part);
+    assert.equal(wiring.all(screenOf(["a", 500, 500], ["b", 560, 540, ["a"]]))[0].laid, undefined, "too close: none");
+  });
+  await check("perk screens: a design from a file is cleaned: names, circles, sizes, colors", () => {
+    const d = ps.cleanScreen({ title: 5, points: { from: "gold", start: -4, each: 2.4 }, colors: { bought: "red", ready: "#ABCDEF" }, background: "url(x)", perks: [{ id: "a", x: -50, y: 9e9, cell: "constructor", cost: "2", needs: [{ id: "b" }, { id: "gone" }] }, { id: "b", needs: [{ id: "a", wire: { part: "..|x\"" } }, { id: "b" }] }, { id: "a" }, { id: "1x" }, { id: "x y" }], loose: [{ id: "c", part: "base\\g\\x.inkatlas|wire_1", turn: 7, w: 3, back: true }, { id: "c2", part: "no" }], texts: [{ id: "t", text: "Hi", size: 9999, color: "#12345" }] });
+    assert.deepEqual([d.title, d.points, d.colors, d.background], ["", { from: "own", start: 0, each: 2 }, { ready: "#abcdef" }, "#05040a"]);
+    assert.deepEqual(d.perks.map((p) => [p.id, p.x, p.y, p.cell, p.cost, p.levels.length, p.needs]), [["a", 0, 2160, "small", 1, 1, [{ id: "b" }]], ["b", 1920, 1080, "small", 1, 1, []]]);
+    assert.deepEqual(d.loose, [{ id: "c", x: 1920, y: 1080, part: "base\\g\\x.inkatlas|wire_1", w: 8, lit: "Default" }]);
+    assert.deepEqual([d.texts.length, d.texts[0].size, d.texts[0].color], [1, 300, "#5ef6ff"]);
+    assert.deepEqual(ps.cleanScreen(d), d, "a clean one stays as it is");
+    assert.deepEqual(ps.cleanScreen(null).perks, []);
+  });
+  await check("perk screens: moving, snapping, renaming and taking away keep the links right", () => {
+    const d = screenOf(["a", 500, 500], ["b", 900, 500, ["a"]], ["c", 1300, 700, ["a", "b"]]);
+    assert.equal(ps.mayLink(d, "c", "a"), "circle");
+    assert.equal(ps.mayLink(d, "a", "c"), "already");
+    const named = ps.renamePerk(d, "a", "Root");
+    assert.deepEqual(named.perks.map((p) => p.needs.map((n) => n.id)), [[], ["Root"], ["Root", "b"]]);
+    for (const bad of ["b", "a b", "1a", ""]) assert.equal(ps.renamePerk(d, "a", bad), d, bad);
+    const less = ps.takeAway(d, new Set(["b"]));
+    assert.deepEqual(less.perks.map((p) => [p.id, p.needs.map((n) => n.id)]), [["a", []], ["c", ["a"]]]);
+    assert.deepEqual(ps.takeAway(d, new Set(["a>c"])).perks.map((p) => p.needs.length), [0, 1, 1], "a link alone");
+    const moved = ps.moveBy(d, new Set(["a", "b"]), -9999, 40), [a, b] = moved.perks;
+    assert.deepEqual([b.x - a.x, a.y, a.x > 0, moved.perks[2].x], [400, 540, true, 1300], "together, and not off the screen");
+    assert.equal(ps.moveBy(d, new Set(["a"]), 0, 0), d);
+    assert.deepEqual(ps.snap(d, d.perks[2], 908, 1204, 20), { x: 900, y: 1200, over: "b" });
+    const spot = ps.freeSpot(d, { x: 900, y: 500 }, 142);
+    assert.ok(d.perks.every((p) => Math.abs(p.x - spot.x) >= 212 || Math.abs(p.y - spot.y) >= 212), JSON.stringify(spot));
+  });
+  await check("perk screens: other colors keep the greys and how bright a part is", () => {
+    const style = { "PerkWire.wireColor": { Default: [0.3, 0.1, 0.1, 1], Bought: [0.7, 0.5, 0.15, 1], Available: [0.4, 0.6, 0.7, 1] }, "PerkCell.fill": { Bought: [0.5, 0.5, 0.5, 0.4] }, "Other.color": { Bought: [1, 0, 0, 1] } };
+    const now = ps.screenStyle(style, { bought: "#00ff00" });
+    const [r, g, b] = now["PerkWire.wireColor"].Bought;
+    assert.ok(g > r && g > b && g < 1);
+    assert.deepEqual([now["PerkWire.wireColor"].Default, now["Other.color"].Bought], [[0.3, 0.1, 0.1, 1], [1, 0, 0, 1]]);
+    const grey = now["PerkCell.fill"].Bought;
+    assert.ok(Math.abs(grey[0] - grey[1]) < 0.01 && grey[3] === 0.4, JSON.stringify(grey));
+    assert.equal(ps.screenStyle(style, {}), style);
+  });
+  await check("perk screens: each has its own file; a deleted one is not written again, a broken one says so", () => {
+    const dir = fs.mkdtempSync(path.join(tmp, "perkscreens-"));
+    assert.deepEqual(pp.listScreens(dir), []);
+    const one = pp.addScreen(dir, "Net Running!", ps.emptyScreen("Net Running!")), two = pp.addScreen(dir, "net running", ps.emptyScreen("x"));
+    assert.deepEqual([one, two, pp.addScreen(dir, "../..", ps.emptyScreen("x")), pp.addScreen(dir, "CON", ps.emptyScreen("x"))], ["net_running", "net_running_2", "screen", "con_screen"]);
+    assert.equal(pp.keepScreen(dir, one, { ...ps.emptyScreen("Other"), perks: [] }), true);
+    fs.rmSync(pp.screenFile(dir, two));
+    assert.deepEqual([pp.keepScreen(dir, two, ps.emptyScreen("x")), pp.keepScreen(dir, "..\\x", ps.emptyScreen("x"))], [false, false]);
+    fs.writeFileSync(pp.screenFile(dir, "screen"), "{");
+    fs.writeFileSync(pp.screenFile(dir, "con_screen"), '{"version":2}');
+    const all = pp.listScreens(dir);
+    assert.deepEqual(all.map((s) => [s.id, s.design?.title]), [["con_screen", undefined], ["net_running", "Other"], ["screen", undefined]]);
+    assert.match(all[0].error, /another version/);
+    assert.match(all[2].error, /cannot be read/);
+  });
   // Three rows: two small places and a large one in the first, one of each in the second, one on top.
   const perkPlaces = { A: ["T1", "Simple"], B: ["T1", "Simple"], M: ["T1", "Milestone"], C: ["T2", "Simple"], N: ["T2", "Milestone"], Top: ["T3", "Master"] };
   const gamePerk = (type, slot, requires = [], levels = 1) => {

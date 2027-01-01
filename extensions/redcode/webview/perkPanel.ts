@@ -3,7 +3,7 @@
 
 import { bareNeeds, isCoded, levelText, mayNeed, MostLevels, ownLevels, resetPerk, statText, takeOutPerk, type LevelChange, type PerkChange, type PerkChanges, type StatKind, type StatLine } from "../src/perkEdit";
 import type { WireLink } from "../src/perkState";
-import type { PerkArt, PerkData, PerkTree, PerkTreePerk } from "../src/perkTypes";
+import type { PerkData, PerkPart, PerkTree, PerkTreePerk } from "../src/perkTypes";
 import { button } from "./bbKit";
 import { el } from "./viewerKit";
 
@@ -13,8 +13,8 @@ export interface IconSheet {
   w: number;
   h: number;
 }
-export function iconPicture(art: PerkArt, part: string | undefined, sheets: (IconSheet | undefined)[], size: number): HTMLElement {
-  const box = el("span", "perkglyph"), p = part ? art.parts[part] : undefined, sheet = p && sheets[p.texture];
+export function iconPicture(p: PerkPart | undefined, sheets: (IconSheet | undefined)[], size: number): HTMLElement {
+  const box = el("span", "perkglyph"), sheet = p && sheets[p.texture];
   box.style.width = box.style.height = `${size}px`;
   if (!p || !sheet) return box;
   const k = size / Math.max(p.w, p.h), inner = el("span");
@@ -30,8 +30,10 @@ export interface PickItem {
   tip?: string;
   /** A line over the first of its kind. */
   group?: string;
-  /** A UIIcon record: the list is a grid of pictures. */
+  /** A UIIcon record, or a circuit's part: the list is a grid of pictures. */
   icon?: string;
+  /** The size of its picture. */
+  size?: number;
 }
 
 export interface PanelHost {
@@ -155,6 +157,7 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
   // --- what it does ---
   const levels = (): LevelChange[] => mine().levels ?? ownLevels(own);
   const setLevel = (kind: string, i: number, l: LevelChange) => set(kind, { levels: levels().map((x, n) => (n === i ? l : x)) });
+  const asks: LevelHost = { data, levels, set: setLevel, own: own.levelIds, pick: host.pick, live };
   if (!open) {
     const texts = perk.levelTexts.filter(Boolean);
     if (texts.length === 1 && perk.levels === 1) box.append(el("p", "says", texts[0]));
@@ -166,7 +169,7 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
       const head = el("div", "perkrow head");
       head.append(el("h3", "", list.length > 1 ? `Level ${i + 1}` : "What it does"));
       if (list.length > 1) head.append(cross(`Take level ${i + 1} away`, () => set("level", { levels: list.filter((_, n) => n !== i) })));
-      box.append(head, ...oneLevel(i));
+      box.append(head, ...levelBoxes(asks, i));
     });
     if (list.length < MostLevels) {
       const tools = el("div", "perktools");
@@ -176,93 +179,6 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
     if (list.length > 1 && perk.category !== "Milestone") box.append(note("The game shows how many levels are bought only on the larger perks."));
     if (isCoded(own.type) && list.some((l) => !l.of || !own.levelIds.includes(l.of))) box.append(note("The game's scripts know this perk by name, so part of what it did stays."));
   }
-  function oneLevel(i: number): HTMLElement[] {
-    const l = levels()[i], mineOwn = !!l.of && own.levelIds.includes(l.of);
-    const words = el("textarea", "perkwords");
-    const auto = () => levelText(data, { ...levels()[i], text: undefined });
-    words.value = levelText(data, l);
-    words.placeholder = auto() || "What the player reads";
-    words.rows = Math.min(9, Math.max(2, Math.ceil(words.value.length / 34) + words.value.split("\n").length - 1));
-    words.maxLength = 4000;
-    words.setAttribute("aria-label", `Text of level ${i + 1}`);
-    words.title = "What the player reads. Empty: the text that goes with what it does";
-    words.addEventListener("input", () => setLevel(`type:text${i}`, i, { ...levels()[i], text: words.value.trim() && words.value !== auto() ? words.value : undefined }));
-    live.push(() => {
-      words.placeholder = auto() || "What the player reads";
-      if (document.activeElement !== words) words.value = levelText(data, levels()[i]);
-    });
-    const kinds = el("div", "perktabs");
-    const from = l.of ? whose(data, l.of) : undefined;
-    const mineButton = button("The Game's", "What the game gives this level", () => setLevel("effect", i, { of: own.levelIds[i] ?? own.levelIds.at(-1) }));
-    mineButton.disabled = !own.levelIds.length;
-    press(mineButton, mineOwn);
-    const other = button("From a Perk...", "Take what another of the game's perks does", () =>
-      host.pick("What a perk does", effects(data), (of) => setLevel("effect", i, { of }), l.of),
-    );
-    press(other, !!l.of && !mineOwn);
-    const stats = button("Stats", "Change V's stats by numbers of your own", () => l.of && setLevel("effect", i, { stats: (data.levels[l.of]?.more ? [] : (data.levels[l.of]?.stats ?? [])) as StatLine[] }));
-    press(stats, !l.of);
-    kinds.append(mineButton, other, stats);
-    const out: HTMLElement[] = [words, kinds];
-    if (from && !mineOwn) {
-      out.push(el("p", "dim", `Does what ${from.name} does`));
-      if (from.coded) out.push(note(`The game's scripts know ${from.name} by name, so part of what it does stays with it.`));
-    }
-    if (!l.of) out.push(...statLines(i));
-    return out;
-  }
-  function statLines(i: number): HTMLElement[] {
-    const out: HTMLElement[] = [], lines = levels()[i].stats ?? [];
-    const setLine = (kind: string, n: number, s: StatLine | undefined) => {
-      const l = levels()[i];
-      setLevel(kind, i, { ...l, stats: (l.stats ?? []).flatMap((x, at) => (at !== n ? [x] : s ? [s] : [])) });
-    };
-    const items = (): PickItem[] => data.stats.map((s) => ({ key: s.id, label: s.name, detail: s.uses.length ? `The game's perks: ${s.uses.join(", ")}` : "", tip: s.id, group: s.uses.length ? "The game's perks change these" : "More" }));
-    lines.forEach((s, n) => {
-      const row = el("div", "perkstat");
-      const stat = data.stats.find((x) => x.id === s.stat);
-      const name = button(stat?.name ?? s.stat.replace(/^.*\./, ""), "Another stat", () => host.pick("Stat", items(), (id) => setLine("stat", n, firstLine(id, data.stats.find((x) => x.id === id)?.uses ?? [])), s.stat), "perkstatname");
-      const how = el("select");
-      for (const k of Kinds) {
-        const o = el("option", "", k.label);
-        o.value = k.id;
-        o.title = k.title;
-        how.append(o);
-      }
-      how.value = s.kind;
-      how.title = Kinds.find((k) => k.id === s.kind)!.title;
-      how.setAttribute("aria-label", "How it changes");
-      how.addEventListener("change", () => {
-        const now = levels()[i].stats![n], kind = how.value as StatKind;
-        // The number in the box stays: 20 is 20 percent then.
-        setLine("stat", n, { ...now, kind, value: kept(kind, shown(now)) });
-      });
-      const value = el("input");
-      value.type = "number";
-      value.step = "any";
-      value.value = String(shown(s));
-      value.setAttribute("aria-label", "How much");
-      value.addEventListener("input", () => {
-        if (value.value.trim() === "" || !Number.isFinite(value.valueAsNumber)) return;
-        const now = levels()[i].stats![n];
-        setLine(`type:value${i}.${n}`, n, { ...now, value: kept(now.kind, value.valueAsNumber) });
-      });
-      value.addEventListener("blur", () => (value.value = String(shown(levels()[i]?.stats?.[n] ?? s))));
-      row.append(name, cross(`Take ${statText(data, s)} away`, () => setLine("stat", n, undefined)), how, value);
-      out.push(row);
-    });
-    const tools = el("div", "perktools");
-    tools.append(
-      button("Add Stat...", "Change one more of V's stats", () =>
-        host.pick("Stat", items(), (id) => {
-          const l = levels()[i];
-          setLevel("stat", i, { ...l, stats: [...(l.stats ?? []), firstLine(id, data.stats.find((x) => x.id === id)?.uses ?? [])] });
-        }),
-      ),
-    );
-    return [...out, tools];
-  }
-
   // --- what it needs, and what needs it ---
   const byId = new Map(now.perks.map((p) => [p.id, p]));
   const bare = new Set(bareNeeds(now.perks, host.links).map((n) => `${n.from} ${n.to}`));
@@ -314,6 +230,117 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
   return tell;
 }
 
+/** What the boxes of a perk's level work on. */
+export interface LevelHost {
+  readonly data: PerkData;
+  /** The levels at this moment: a box may be older than the last change. */
+  levels(): LevelChange[];
+  set(kind: string, i: number, l: LevelChange): void;
+  /** The game's own levels of the perk. None: a perk of the modder's own, which can also leave it all to the mod's code. */
+  readonly own?: readonly string[];
+  pick: PanelHost["pick"];
+  /** What is put right while a box is typed in. */
+  readonly live: (() => void)[];
+}
+/** A level's text and what it does. */
+export function levelBoxes(h: LevelHost, i: number): HTMLElement[] {
+  const { data, levels, live, own } = h;
+  const l = levels()[i], mineOwn = !!l.of && !!own?.includes(l.of);
+  const words = el("textarea", "perkwords");
+  const auto = () => levelText(data, { ...levels()[i], text: undefined });
+  words.value = levelText(data, l);
+  words.placeholder = auto() || "What the player reads";
+  words.rows = Math.min(9, Math.max(2, Math.ceil(words.value.length / 34) + words.value.split("\n").length - 1));
+  words.maxLength = 4000;
+  words.setAttribute("aria-label", `Text of level ${i + 1}`);
+  words.title = "What the player reads. Empty: the text that goes with what it does";
+  words.addEventListener("input", () => h.set(`type:text${i}`, i, { ...levels()[i], text: words.value.trim() && words.value !== auto() ? words.value : undefined }));
+  live.push(() => {
+    words.placeholder = auto() || "What the player reads";
+    if (document.activeElement !== words) words.value = levelText(data, levels()[i]);
+  });
+  const kinds = el("div", "perktabs");
+  const from = l.of ? whose(data, l.of) : undefined;
+  if (own) {
+    const mine = button("The Game's", "What the game gives this level", () => h.set("effect", i, { of: own[i] ?? own.at(-1) }));
+    mine.disabled = !own.length;
+    press(mine, mineOwn);
+    kinds.append(mine);
+  }
+  const other = button("From a Perk...", "Take what another of the game's perks does", () =>
+    h.pick("What a perk does", effects(data), (of) => h.set("effect", i, { of }), l.of),
+  );
+  press(other, !!l.of && !mineOwn);
+  const stats = button("Stats", "Change V's stats by numbers of your own", () => !l.stats && h.set("effect", i, { ...(l.of ? {} : { text: l.text }), stats: (!l.of || data.levels[l.of]?.more ? [] : (data.levels[l.of]?.stats ?? [])) as StatLine[] }));
+  press(stats, !!l.stats);
+  kinds.append(other, stats);
+  if (!own) {
+    const code = button("Own Code", "Nothing by itself: your mod's code asks whether V has it", () => h.set("effect", i, { ...(l.text === undefined ? {} : { text: l.text }) }));
+    press(code, !l.of && !l.stats);
+    kinds.append(code);
+  }
+  const out: HTMLElement[] = [words, kinds];
+  if (from && !mineOwn) {
+    out.push(el("p", "dim", `Does what ${from.name} does`));
+    if (from.coded) out.push(note(`The game's scripts know ${from.name} by name, so part of what it does stays with it.`));
+  }
+  if (l.stats) out.push(...statLines(h, i));
+  else if (!l.of) out.push(note("It does nothing by itself. Your mod's code asks for it by the perk's name in code."));
+  return out;
+}
+function statLines(h: LevelHost, i: number): HTMLElement[] {
+  const { data, levels } = h;
+  const out: HTMLElement[] = [], lines = levels()[i].stats ?? [];
+  const setLine = (kind: string, n: number, s: StatLine | undefined) => {
+    const l = levels()[i];
+    h.set(kind, i, { ...l, stats: (l.stats ?? []).flatMap((x, at) => (at !== n ? [x] : s ? [s] : [])) });
+  };
+  const items = (): PickItem[] => data.stats.map((s) => ({ key: s.id, label: s.name, detail: s.uses.length ? `The game's perks: ${s.uses.join(", ")}` : "", tip: s.id, group: s.uses.length ? "The game's perks change these" : "More" }));
+  lines.forEach((s, n) => {
+    const row = el("div", "perkstat");
+    const stat = data.stats.find((x) => x.id === s.stat);
+    const name = button(stat?.name ?? s.stat.replace(/^.*\./, ""), "Another stat", () => h.pick("Stat", items(), (id) => setLine("stat", n, firstLine(id, data.stats.find((x) => x.id === id)?.uses ?? [])), s.stat), "perkstatname");
+    const how = el("select");
+    for (const k of Kinds) {
+      const o = el("option", "", k.label);
+      o.value = k.id;
+      o.title = k.title;
+      how.append(o);
+    }
+    how.value = s.kind;
+    how.title = Kinds.find((k) => k.id === s.kind)!.title;
+    how.setAttribute("aria-label", "How it changes");
+    how.addEventListener("change", () => {
+      const now = levels()[i].stats![n], kind = how.value as StatKind;
+      // The number in the box stays: 20 is 20 percent then.
+      setLine("stat", n, { ...now, kind, value: kept(kind, shown(now)) });
+    });
+    const value = el("input");
+    value.type = "number";
+    value.step = "any";
+    value.value = String(shown(s));
+    value.setAttribute("aria-label", "How much");
+    value.addEventListener("input", () => {
+      if (value.value.trim() === "" || !Number.isFinite(value.valueAsNumber)) return;
+      const now = levels()[i].stats![n];
+      setLine(`type:value${i}.${n}`, n, { ...now, value: kept(now.kind, value.valueAsNumber) });
+    });
+    value.addEventListener("blur", () => (value.value = String(shown(levels()[i]?.stats?.[n] ?? s))));
+    row.append(name, cross(`Take ${statText(data, s)} away`, () => setLine("stat", n, undefined)), how, value);
+    out.push(row);
+  });
+  const tools = el("div", "perktools");
+  tools.append(
+    button("Add Stat...", "Change one more of V's stats", () =>
+      h.pick("Stat", items(), (id) => {
+        const l = levels()[i];
+        h.set("stat", i, { ...l, stats: [...(l.stats ?? []), firstLine(id, data.stats.find((x) => x.id === id)?.uses ?? [])] });
+      }),
+    ),
+  );
+  return [...out, tools];
+}
+
 function whose(data: PerkData, level: string): { name: string; coded: boolean } | undefined {
   for (const t of data.trees) {
     const p = t.perks.find((x) => x.levelIds.includes(level));
@@ -330,8 +357,8 @@ const effects = (data: PerkData): PickItem[] =>
     ),
   );
 
-const note = (text: string): HTMLElement => el("p", "dim perkhint", text);
-const cross = (title: string, click: () => void): HTMLButtonElement => {
+export const note = (text: string): HTMLElement => el("p", "dim perkhint", text);
+export const cross = (title: string, click: () => void): HTMLButtonElement => {
   const b = button("×", title, click, "perkcross");
   b.setAttribute("aria-label", title);
   return b;
@@ -342,7 +369,7 @@ export const press = (b: HTMLButtonElement, on: boolean): void => {
 };
 
 /** A list over the picture to pick from, with a Filter. */
-export function pickFrom(over: HTMLElement, title: string, items: PickItem[], glyph: (icon: string) => HTMLElement, now: string | undefined, take: (key: string) => void, closed: () => void): { close(): void } {
+export function pickFrom(over: HTMLElement, title: string, items: PickItem[], glyph: (icon: string, size: number) => HTMLElement, now: string | undefined, take: (key: string) => void, closed: () => void): { close(): void } {
   const box = el("div", "perkpick"), head = el("div", "perkrow head"), list = el("div", items[0]?.icon ? "perkicons" : "perkitems");
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", title);
@@ -367,7 +394,9 @@ export function pickFrom(over: HTMLElement, title: string, items: PickItem[], gl
     }
     const line = button(item.icon ? "" : item.label, item.tip ?? (item.icon ? item.label : ""), () => (close(), take(item.key)), item.icon ? "perkiconpick" : "perkitem");
     if (item.icon) {
-      line.append(glyph(item.icon));
+      const size = item.size ?? 40;
+      line.style.width = line.style.height = `${size + 12}px`;
+      line.append(glyph(item.icon, size));
       line.setAttribute("aria-label", item.label);
     } else if (item.detail) line.append(el("span", "dim", item.detail));
     if (item.key === now) line.classList.add("on");

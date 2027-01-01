@@ -126,6 +126,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 passed by EDGEweb's run; PG-1 to PG-9 not run |
+| [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 not run in VS Code; the page checked in Chrome |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -4956,6 +4957,32 @@ After: take EDGE Perk Edit Test out of EDGEdeck and deploy. Go on from a save ma
 | Run | Result |
 |---|---|
 | 2026-12-31, built, by script | The mod's script compiles with the installed game's own compiler. Nothing has run in the game |
+
+## A perk screen of one's own (PT3)
+
+The Perk Trees tab draws new perk screens (`docs/design/perk-trees.md`, PT3 as built). They do not reach the game yet.
+
+Before: a scratch WolvenKit project that may be thrown away, open in VS Code with REDcode. Press **Ctrl+Shift+P** and run **REDcode: Open Perk Trees** once, and wait for its first read (about half a minute). "The panel" is the part at the right; "the bar" is the row of buttons on top.
+
+| Step | Do | Should see |
+|---|---|---|
+| PS-1 | Press **New Screen...** in the bar, pick **Empty**, type `Netrunning` and press Enter | A dark screen with **NETRUNNING** at the top left and **POINTS 1** at the top right, and a **Netrunning** tab in the bar. The project has `source/perks/netrunning.redcode-perkscreen.json` |
+| PS-2 | In the panel press **Medium** under **Add a perk** | A perk in the middle, picked, with its settings in the panel |
+| PS-3 | Drag the round handle on its top edge to an empty spot up and to the left | A new small perk there, joined to the first by a circuit that touches both |
+| PS-4 | Drag the small perk slowly all around the medium one | The circuit changes by itself and always joins the two. Close to the same height or the same column a cyan line shows and the perk snaps to it |
+| PS-5 | Click the circuit. Press **Next Circuit** a few times, **Turn**, then **Automatic** | Other circuits between the same two perks; the last one is the first again |
+| PS-6 | Press **New Screen...**, pick **Body** and press Enter at the name it offers. Press the game's **Body** tab and the new one in turn | The same perks in the same places, with the same circuits. The new one has a plain background, a title and points |
+| PS-7 | On the new Body screen hold Shift and drag a box around four perks from an empty spot. Drag one of them, then press an arrow key | All four move together, and their circuits follow |
+| PS-8 | Press Delete, then Ctrl+Z until the undo button is grey | They go with their links, and everything comes back step by step |
+| PS-9 | Press Esc. Under **Colors** set **Bought** to pink and **Ready** to green, then press **Bought**, **Ready** and **Locked** in the bar | Cells, icons and circuits in pink, then in green. The dark parts stay dark. In **Locked** the perks with no needs are green |
+| PS-10 | Press **Circuit...** in the panel and pick one. In its panel change **Length** or **Height**, press **Mirror** and **Bought**. Press Esc and **Text**, and type a few words | A loose circuit that gets longer with its plugs and corners as they were. A text on the screen |
+| PS-11 | Click a perk. Type another name, press **Icon...** and pick one, press **Add Level**, and set one level to **Own Code** | The cell shows the icon. The panel has a second level, and **Own Code** is yellow on the one it was pressed for |
+| PS-12 | Close the tab and open Perk Trees again. Open the new Body screen, press Esc, then **Delete Screen...** and say yes | Everything as it was left. Then the tab is gone and its file is in the recycle bin |
+
+| Run | Result |
+|---|---|
+| 2026-12-31, unit checks | 7 new in `scripts/unit.mjs`: reading a circuit's picture, fitting, keeping clear and picking, cleaning a design, moving and renaming, colors, the files. All pass |
+| 2026-12-31, by script and in Chrome over the game's real pictures (REDbridge 0.25.0) | 97 of 105 circuits read. 93 of the game's 102 links get the game's own circuit first. Between the kinds of cells, every distance tried up to 700 has at least one. The six trees as screens of one's own: no link without a circuit, and 42 perks redraw in about 20 ms during a drag. PS-1 to PS-5 and PS-7 to PS-10 tried on the page as expected, no error; the game's own trees can still be changed, linked, applied and undone. Not run in VS Code |
 
 ## Perk Trees (PT0)
 

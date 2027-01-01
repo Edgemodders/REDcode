@@ -7,6 +7,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { readCircuit, type Circuit } from "./circuitRead";
 import { Atlases, chunk, GameFont, gameJson, pictureFile, Pictures, readFonts, str, type InkCall } from "./inkArt";
 import { InkHandles, inkDrawables, plain, type InkDrawable } from "./inkLayout";
 import { readRawStyle, styleValue } from "./inkStyle";
@@ -19,7 +20,30 @@ type Json = Record<string, unknown>;
 const ScreenFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks.inkwidget";
 const StyleFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks_style.inkstyle";
 /** Raise it when the art worked out from the files changes shape. */
-const ArtVersion = 5;
+const ArtVersion = 6;
+
+/** The atlases with the game's circuits: today's screens', and the older one's. */
+const CircuitAtlases = ["perks_new", "atlas_perks_connections"].map((a) => `base\\gameplay\\gui\\fullscreen\\perks\\${a}.inkatlas`);
+
+// pngjs has no types of its own; this is the part used here.
+type Pixels = { width: number; height: number; data: Uint8Array };
+const readPng = (file: string): Pixels => (require("pngjs") as { PNG: { sync: { read(bytes: Buffer): Pixels } } }).PNG.sync.read(fs.readFileSync(file));
+
+/** The circuits among the pictures read, with where each begins and ends. */
+async function readCircuits(atlases: Atlases, pictures: Pictures): Promise<Circuit[]> {
+  const out: Circuit[] = [], open = new Map<number, Pixels>();
+  for (const a of CircuitAtlases) await atlases.add(a);
+  for (const [key, p] of Object.entries(atlases.parts)) {
+    const [atlas, part] = key.split("|");
+    if (!CircuitAtlases.includes(atlas) || !/^(wire_|connect\d)/.test(part)) continue;
+    if (!open.has(p.texture)) open.set(p.texture, readPng(await pictures.file(atlases.textures[p.texture])));
+    const { data, width } = open.get(p.texture)!, alpha = new Uint8Array(p.w * p.h);
+    for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) alpha[y * p.w + x] = data[((p.y + y) * width + p.x + x) * 4 + 3];
+    const c = readCircuit(key, alpha, p.w, p.h);
+    if (c) out.push(c);
+  }
+  return out;
+}
 
 /** The styles of a file and of the ones it imports, the values looked up. */
 async function readStyle(call: PerkCall, file: string): Promise<PerkStyle> {
@@ -182,11 +206,12 @@ export async function perkArt(call: PerkCall, dir: string, progress?: (text: str
   const relic = item("Spy_PerksScreen");
   progress?.("the pictures");
   for (const a of new Set([...atlasesOf(attribute.root, attribute.handles), ...atlasesOf(relic.root, relic.handles)])) await atlases.add(a);
+  const circuits = await readCircuits(atlases, pictures);
   progress?.("the colours");
   const style = await readStyle(call, StyleFile);
   progress?.("the font");
   const fonts = await readFonts(call, GameFont, dir);
-  const art: PerkArt = { version: ArtVersion, attribute: readScreen(attribute, atlases), relic: readScreen(relic, atlases), style: {}, parts: {}, textures: atlases.textures, fonts };
+  const art: PerkArt = { version: ArtVersion, attribute: readScreen(attribute, atlases), relic: readScreen(relic, atlases), style: {}, circuits, parts: {}, textures: atlases.textures, fonts };
   // Only what the screens use is kept.
   const use = (d: InkDrawable & { mask?: InkDrawable }) => {
     if (d.atlas && d.part) {
@@ -196,6 +221,7 @@ export async function perkArt(call: PerkCall, dir: string, progress?: (text: str
     for (const b of Object.values(d.bind ?? {})) if (style[b]) art.style[b] = style[b];
     if (d.mask) use(d.mask);
   };
+  for (const c of circuits) art.parts[c.part] = atlases.parts[c.part];
   for (const s of [art.attribute, art.relic]) {
     for (const p of s.pieces) if ("piece" in p) use(p.piece);
     for (const c of s.cells) c.forEach(use);

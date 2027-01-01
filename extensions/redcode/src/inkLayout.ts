@@ -42,6 +42,8 @@ export interface InkDrawable {
   atlas?: string;
   part?: string;
   nineSlice?: true;
+  /** Borders of its own that keep their size, instead of the atlas's. */
+  grid?: { left: number; top: number; right: number; bottom: number };
   /** "Horizontal", "Vertical" or "Both". */
   mirror?: string;
   /** Red, green, blue and alpha, display values that may go over 1. */

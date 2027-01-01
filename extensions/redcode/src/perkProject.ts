@@ -5,7 +5,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { cleanChanges, perkScript, perkTweak, tidyChanges, type PerkChanges } from "./perkEdit";
-import type { PerkData } from "./perkTypes";
+import { cleanScreen, type PerkScreenDesign } from "./perkScreens";
+import type { PerkData, ScreenFile } from "./perkTypes";
 import { ownFolder } from "./startupProject";
 
 export interface PerkSetup {
@@ -31,6 +32,59 @@ export function readPerks(projectDir: string): PerkSetup {
   return { version: 1, changes: cleanChanges(j.changes), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 export const writePerks = (projectDir: string, setup: PerkSetup): void => writeJson(perksFile(projectDir), setup);
+
+// --- screens of the modder's own (PT3): a file each ---
+const ScreenEnding = ".redcode-perkscreen.json";
+export const isScreenId = (id: unknown): id is string => typeof id === "string" && /^[a-z0-9_]{1,40}$/.test(id);
+export const screenFile = (projectDir: string, id: string): string => path.join(path.dirname(perksFile(projectDir)), id + ScreenEnding);
+
+function readScreen(projectDir: string, id: string): PerkScreenDesign {
+  const file = screenFile(projectDir, id);
+  let j: { version?: unknown };
+  try {
+    j = JSON.parse(fs.readFileSync(file, "utf8")) as { version?: unknown };
+  } catch (e) {
+    throw new Error(`source/perks/${path.basename(file)} cannot be read: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (j?.version !== 1) throw new Error(`source/perks/${path.basename(file)} is from another version of REDcode. Update REDcode to open it.`);
+  return cleanScreen(j);
+}
+/** Every screen of the project; one that cannot be read says why. */
+export function listScreens(projectDir: string): ScreenFile[] {
+  let names: string[];
+  try {
+    names = fs.readdirSync(path.dirname(perksFile(projectDir)));
+  } catch {
+    return [];
+  }
+  return names
+    .filter((n) => n.endsWith(ScreenEnding) && isScreenId(n.slice(0, -ScreenEnding.length)))
+    .sort()
+    .map((n): ScreenFile => {
+      const id = n.slice(0, -ScreenEnding.length);
+      try {
+        return { id, design: readScreen(projectDir, id) };
+      } catch (e) {
+        return { id, error: e instanceof Error ? e.message : String(e) };
+      }
+    });
+}
+/** Keeps a screen that is there; one deleted in the meantime stays deleted. */
+export function keepScreen(projectDir: string, id: string, design: PerkScreenDesign): boolean {
+  if (!isScreenId(id) || !fs.existsSync(screenFile(projectDir, id))) return false;
+  writeJson(screenFile(projectDir, id), design);
+  return true;
+}
+/** Makes a screen's file. Its id comes from the name and stays when the title changes. */
+export function addScreen(projectDir: string, name: string, design: PerkScreenDesign): string {
+  const word = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30) || "screen";
+  // Windows keeps a few names for itself, whatever follows the dot.
+  const base = /^(con|prn|aux|nul|com\d|lpt\d)$/.test(word) ? `${word}_screen` : word;
+  let id = base;
+  for (let i = 2; fs.existsSync(screenFile(projectDir, id)); i++) id = `${base}_${i}`;
+  writeJson(screenFile(projectDir, id), design);
+  return id;
+}
 
 const files = (modName: string): { tweak: MadePlace; script: MadePlace } => ({
   tweak: { path: `r6\\tweaks\\${ownFolder(modName)}\\perk_trees.yaml`, in: "resources" },

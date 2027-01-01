@@ -53,7 +53,7 @@ export class PerkPainter extends InkPainter {
       if (!tex) return;
       const cut = d.mask?.atlas && d.mask.part ? this.parts.get(partKey(d.mask.atlas, d.mask.part)) : undefined;
       const mask = d.mask && cut ? { tex: cut, box: [d.mask.m[4] - d.m[4], d.mask.m[5] - d.m[5], d.mask.w, d.mask.h] as Box } : undefined;
-      this.picture(m, d, tex, d.nineSlice ? parts[key]?.slice : undefined, tint, alpha, mask);
+      this.picture(m, d, tex, d.grid ?? (d.nineSlice ? parts[key]?.slice : undefined), tint, alpha, mask);
     }
   }
 
@@ -113,6 +113,11 @@ export class PerkPainter extends InkPainter {
       } else this.piece(scene, Same, d, "Default");
     }
     this.end();
+  }
+
+  /** How large a text of the screen is, in its units. */
+  textSize(text: string, size: number): { w: number; h: number } {
+    return { w: this.width(text.toUpperCase(), "Medium", size), h: size * FontLine.height };
   }
 
   private place(scene: PerkScene, index: number): void {

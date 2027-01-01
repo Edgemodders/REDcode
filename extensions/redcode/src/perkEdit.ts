@@ -55,18 +55,20 @@ export function cleanChanges(v: unknown): PerkChanges {
     if (typeof c.icon === "string" && Id.test(c.icon)) change.icon = c.icon;
     if (typeof c.tier === "string" && Id.test(c.tier)) change.tier = c.tier;
     if (Array.isArray(c.levels) && c.levels.length) {
-      change.levels = c.levels.slice(0, MostLevels).map((l): LevelChange => {
-        const { of, stats, text } = obj(l), said = words(text, 4000);
-        return {
-          ...(typeof of === "string" && Id.test(of) ? { of } : { stats: (Array.isArray(stats) ? stats : []).flatMap(cleanStat) }),
-          ...(said !== undefined ? { text: said } : {}),
-        };
-      });
+      change.levels = c.levels.slice(0, MostLevels).map((l) => cleanLevel(l));
     }
     if (c.out === true) change.out = true;
     if (Object.keys(change).length) out[id] = change;
   }
   return out;
+}
+/** `bare`: a level may have neither effects nor stats (a screen of the modder's own). */
+export function cleanLevel(l: unknown, bare = false): LevelChange {
+  const { of, stats, text } = obj(l), said = words(text, 4000);
+  return {
+    ...(typeof of === "string" && Id.test(of) ? { of } : bare && !Array.isArray(stats) ? {} : { stats: (Array.isArray(stats) ? stats : []).flatMap(cleanStat) }),
+    ...(said !== undefined ? { text: said } : {}),
+  };
 }
 function cleanStat(v: unknown): StatLine[] {
   const { stat, kind, value } = obj(v);

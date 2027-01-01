@@ -60,7 +60,7 @@ Two mods that change different perks work together. If both change the same thin
 ### A new screen
 
 1. **New Screen**: empty, or started from one of the game's trees.
-2. Put perks anywhere: small, milestone and master cells, as the game has them. They snap to spacings where a game circuit fits exactly.
+2. Put perks anywhere: small, milestone and master cells, as the game has them. They snap in line with each other, and the circuits get as long as they must be.
 3. Link two perks and the editor picks the circuit that fits. **Next Circuit** and **Turn** change it. Loose circuits can be put anywhere as decoration.
 4. Set the title, colours, background, points and what each level does.
 5. **Make for Game** writes the screen into the project.
@@ -86,7 +86,7 @@ A mod opens it with one line of redscript. REDnode gets the same as a call from 
 | PT0 | Three small tests in the game, by hand-made files: move a perk and change what it needs; add a new perk, save, remove the mod, load; one small new screen with cells and coloured circuits | We know what works before the editor is built |
 | PT1 | The editor shows the game's six trees as the game draws them | They match pictures from the game |
 | PT2 | Change the game's trees | A changed tree plays in the game |
-| PT3 | Draw a new screen, with circuits that pick themselves | A screen can be drawn and saved |
+| PT3 | Draw a new screen, with circuits that pick themselves (built) | A screen can be drawn and saved |
 | PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it | A new screen plays in the game |
 | PT5 | New perks in the game's own trees | Only if PT0 shows that saves survive it |
 
@@ -135,6 +135,29 @@ Built 2026-12-31: the same tab changes the trees of the open project. `src/perkE
 
 Players need TweakXL, and redscript when there is a script.
 
+## PT3 as built
+
+Built 2026-12-31: **New Screen...** beside the trees makes a screen of the modder's own, empty or from one of the game's trees. Each screen is a tab and a file, `source/perks/<name>.redcode-perkscreen.json`, kept as it changes. Nothing of it reaches the game before PT4.
+
+| Part | File |
+|---|---|
+| Reading the circuits from the game's pictures | `src/circuitRead.ts` |
+| Which circuit fits between two perks | `src/circuits.ts` |
+| The design, its rules, and the screen as the painter takes it | `src/perkScreens.ts` |
+| The picture, zoom, drags and the panel's place, shared with the trees | `webview/perkStage.ts` |
+| The game's trees; a screen of one's own, and its panel | `webview/perkTree.ts`; `webview/perkScreen.ts`, `webview/perkScreenPanel.ts` |
+
+| What | How |
+|---|---|
+| The circuits | The game has 105 pictures of them in two files. 97 can be read as one ribbon with two ends: where each end is, which way it points, and where its lines run straight. The others are decoration only and are not offered |
+| A circuit that fits | A picture may be turned by quarters, mirrored, and made longer or shorter in the middle of its straight lines, so its plugs and corners keep their size. One with small print is never turned or mirrored. So there is a circuit between any two perks that are not too close, and perks need not stand at certain distances |
+| Which one comes first | The shortest way with the least changed about the picture. On the game's own 102 links it is the game's own circuit in 93; where a tree is taken over, the game's own are set |
+| Circuits keep clear | Of other perks and of each other, as far as they can. They are picked again while a perk is dragged. One the modder picked stays as long as it fits |
+| By hand | **Next Circuit**, **Previous**, **Turn**, **Automatic**. A loose circuit is a decoration: turned, mirrored, longer, and lit as locked, ready or bought |
+| Perks | Five sizes: small, medium and large as on the attributes' screens, and the Relic's two. Up to ten levels. A level does what one of the game's perks does, changes stats, or is left to the mod's own code |
+| Moving | A dragged perk snaps in line with others, those it is linked to first; Alt turns that off. Shift and a drag picks several |
+| Colours | One each for bought, ready and locked. The rest of a cell and its circuits follow them: as bright as in the game, and greys stay grey |
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -146,6 +169,7 @@ Players need TweakXL, and redscript when there is a script.
 
 ## Not checked
 
+- Whether the game draws a circuit made longer, turned or mirrored as the editor does. The script calls for it compile (`SetNineSliceScale` and `SetNineSliceGrid`, Codeware); a small test mod shows it at the next start of the game.
 - A script that puts right what a save made without the mod loses (see what the test in the game showed).
 - What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back, and EDGEweb's next start of the game shows whether it does (PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.
