@@ -87,6 +87,9 @@ class Page {
   private readonly applyButton = button("Apply", "Write the theme for the game into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
   private readonly backButton = button("Back to the Game's", "Take the theme's files out of the project. The theme stays", () => this.host({ type: "back" }));
 
+  /** Ends **Before**. */
+  letGo = (): void => undefined;
+
   constructor(
     private readonly project: string,
     private b: Backdrop,
@@ -149,7 +152,8 @@ class Page {
       this.colors.paint();
     };
     this.beforeButton.addEventListener("pointerdown", () => hold(true));
-    for (const e of ["pointerup", "pointerleave", "pointercancel", "blur"]) this.beforeButton.addEventListener(e, () => hold(false));
+    for (const e of ["pointerleave", "blur"]) this.beforeButton.addEventListener(e, () => hold(false));
+    this.letGo = () => hold(false);
     this.beforeButton.addEventListener("keydown", (e) => (e.key === " " || e.key === "Enter") && hold(true));
     this.beforeButton.addEventListener("keyup", () => hold(false));
     this.dragPicture(screen);
@@ -577,6 +581,9 @@ class Page {
 }
 
 let page: Page | undefined, shown = "";
+// Let go anywhere, or with the window left behind.
+for (const e of ["pointerup", "pointercancel"]) window.addEventListener(e, () => page?.letGo(), true);
+window.addEventListener("blur", () => page?.letGo());
 const say = (words: string, more?: HTMLElement) => {
   page = undefined;
   shown = "";

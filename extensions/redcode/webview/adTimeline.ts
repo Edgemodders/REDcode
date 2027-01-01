@@ -400,7 +400,7 @@ export class AdTimeline {
       this.draw();
       if (went && h.on !== "ruler") host.settled();
       // A click on the ruler is a click on the ruler, also where the end or the loop can be dragged.
-      else if (!went && (h.on === "loop" || h.on === "end")) host.seek(Math.max(0, Math.min(before.length, snapTime(t0, [], 0))));
+      else if (!went && (h.on === "loop" || h.on === "end")) (host.play(false), host.seek(Math.max(0, Math.min(before.length, snapTime(t0, [], 0)))));
     };
     canvas.addEventListener("pointermove", move);
     canvas.addEventListener("lostpointercapture", up, { once: true });

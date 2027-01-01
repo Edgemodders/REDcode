@@ -5148,6 +5148,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | Run | Result |
 |---|---|
 | 2026-12-31, by script | Unit checks: a video's files, its size, made once, made again when it changed, and gone with its layer. The page in Chrome over the real REDbridge 0.25.0: AV-1, AV-2 and AV-8; the video playing over and over in one shape, at most 0.17 s off; standing in all nine shapes; a wipe and a glitch on it. Not tried: playing in all shapes at once (AV-4), dragging a corner (AV-5), Take Out (AV-9). AV-6 with the real RAD Video Tools not run: the game was running. Not run in VS Code, nothing run in the game |
+| 2026-12-31, by EDGEweb's run | A test EDGEkit on 66f9631 and 64d4c1a with a scratch project and the real RAD Video Tools: **AV-1 to AV-9 passed**. Seen with it: a click within about 14 px of the length marker did nothing while the ad played, and a drag at a corner while it plays moves the video, since the corners are hidden then. The first is mended the same day: such a click stops the ad and goes there, as elsewhere on the ruler (type check and build only, not run again) |
 
 ## Ad Editor: one screen of the city (AD5)
 
@@ -5255,6 +5256,7 @@ Since TH2 the editor opens on **Colors**: click **Background** at the top left b
 | 2026-12-31, by script | The city on the map (TH3, third part): two unit checks (249 pass). The page in Chrome over a scratch project and the real REDbridge: TE-43, TE-45's files and TE-46 as expected, and a click picks a house. The eight files read back: only colors differ. Of what TH-5 listed as pink, most are Highlight colors, as they should be. Not run in VS Code, nor in the game |
 | 2026-12-31, EDGEweb's run (game 2.51, 20:38) | **TH-8 passes:** violet houses with lighter edges, teal to pale roads, a dark blue-violet ground with its lines, and Pacifica's landmarks violet. Still red: the outlines and emblems of some districts, and a faint dark red under some roads. **TH-6 passes:** Comic Sans in the main menu, the loading subtitle, the map, the inventory, character, journal, the hub, the Esc menu and the HUD; all readable, no empty boxes, nothing running out of its place as far as seen. The small code-like lines are in the other font |
 | 2026-12-31, why, and a mend | Each district's outline takes a color of its own from the list (Watson's is **Combat Red**), so it stays unless that color is changed by hand; the emblems are pictures. The faint red was the game's half clear color for roads behind houses, which REDcode left alone. It turns with the houses now (251 pass), with a new **EDGE Theme Colors Test** built. Not seen in the game yet |
+| 2026-12-31, by EDGEweb's run | A test EDGEkit on 66f9631 and 64d4c1a, a scratch project: **TE-33 to TE-46 passed**. The first Apply of the fonts took 33 s, the next 1.0 s; in TE-45 a map color and its Reset took 0.6 s, a new **Good** 25.8 s, with the map's eight files untouched. Seen with it: one drag of **Size** did not take (not found why), and **Before** stayed pressed once. The second is mended the same day: **Before** ends wherever the button is let go, and when the window is left (checked on the page in Chrome) |
 
 ## Startup Editor (SU1)
 
@@ -5322,6 +5324,7 @@ It needs an MP4 of a few seconds (H.264, the common kind), and RAD Video Tools o
 |---|---|
 | 2026-12-31, by script | Unit checks with a stand-in for RAD's tool: made, made once, made again for a newer MP4, a refusal, nothing for too long, Cancel, no tool. The real RAD Video Tools: two MP4s made, one cancelled, one broken file refused with the reason. The page in Chrome: SE-21 to SE-23, what it says without RAD Video Tools, and a dropped file's bytes sent (SE-25's first half). Not run in VS Code |
 | 2026-12-31, by EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project and the real RAD Video Tools: **SE-21 to SE-27 passed**, but SE-26 left a half made file behind (`long.making.bk2.tmp`, which the tool keeps beside its video). Fixed the same day; **SE-26 is to be run again**. Its video was 12 s long, cancelled at 64%. SE-25's drop was a script's, not from Explorer |
+| 2026-12-31, by EDGEweb's run | **SE-26 passed** on 17de5dc: a video of 62 s, cancelled at 12%. No file with `making` in its name is left, and `radvideo64.exe` ended about a second later |
 
 ### The main menu's video (SU2)
 
