@@ -32,7 +32,7 @@ In this order, from the start of the game:
 - The red panel and the logo are one picture, `menu_background.inkatlas`, with another for owners of Phantom Liberty. The pause menu uses the same picture, so a change shows in both.
 - None of the game's videos holds sound. The menu's music is a list of five music files in the game's music bank. Two of the five also play in other places. The bank says how long each piece plays, so a song in their place is cut to those lengths.
 - The game's program loads no sound part of the Bink player, so a sound inside a video is not heard (read from the program, not tried).
-- One event of the game stops the menu's music and nothing else, `mus_game_menus_03_STOP`; `mus_game_menus_00_title_screen_START` starts it again. Making a new V uses the same music player.
+- One event of the game stops the menu's music and nothing else, `mus_game_menus_03_STOP`; `mus_game_menus_00_title_screen_START` starts it again. Beside the music the menu has a looping sound of its own, `ui_main_menu_loop_start`, which that event leaves alone; `ui_main_menu_loop_stop` ends it. We found it after SU-9 heard something under our song (2026-12-31). Making a new V uses the same music player.
 - A script can give a video widget another video and let it loop (`SetVideoPath`, `SetLoop`): the game's own arcade machines and computers do.
 
 ## What a modder sees

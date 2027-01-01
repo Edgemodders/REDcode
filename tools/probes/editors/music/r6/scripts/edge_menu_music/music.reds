@@ -39,9 +39,10 @@ public class EdgeMenuSong extends ScriptableSystem {
     GameInstance.GetAudioSystem(this.GetGameInstance()).Stop(n"edge_menu_music");
   }
 
-  // The game's own song. Its start may come later than ours.
+  // The game's own song, and a hum of the menu's that is a sound of its own beside it. Their start may come later than ours.
   public final func Hush() -> Void {
     GameInstance.GetAudioSystem(this.GetGameInstance()).Play(n"mus_game_menus_03_STOP");
+    GameInstance.GetAudioSystem(this.GetGameInstance()).Play(n"ui_main_menu_loop_stop");
   }
 
   public final func Round(turn: Int32) -> Void {
@@ -110,6 +111,7 @@ protected cb func OnInitialize() -> Bool {
   } else {
     // The next best: once, with no loop.
     GameInstance.GetAudioSystem(game).Play(n"mus_game_menus_03_STOP");
+    GameInstance.GetAudioSystem(game).Play(n"ui_main_menu_loop_stop");
     GameInstance.GetAudioSystem(game).Play(n"edge_menu_music");
   };
   let line: ref<inkText> = new inkText();
