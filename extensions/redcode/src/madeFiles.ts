@@ -45,6 +45,16 @@ export const foreignFiles = (projectDir: string, paths: readonly (string | MadeP
     .map((m) => m.path);
 };
 
+/**
+ * How what Apply wrote stands against the project now. `written`: the settings are still the ones it wrote. They are in the
+ * project only while its files are there too: the settings may have been copied from another project, or a file deleted.
+ * `updated`: the game was updated since, and files made from its older ones must be made again.
+ */
+export function standsNow(projectDir: string, written: boolean, setup: { made: readonly MadeFile[]; game?: string }, build?: string): { applied: boolean; updated?: true } {
+  const updated = setup.made.length > 0 && !!setup.game && !!build && setup.game !== build;
+  return { applied: written && !updated && setup.made.every((m) => fs.existsSync(fileOf(projectDir, m))), ...(updated ? { updated: true } : {}) };
+}
+
 /** Writes one file at its game path and remembers it. */
 export async function makeFile(projectDir: string, place: string | MadePlace, make: (file: string) => Promise<unknown>): Promise<MadeFile> {
   const at: MadePlace = typeof place === "string" ? { path: place } : place, file = fileOf(projectDir, at);

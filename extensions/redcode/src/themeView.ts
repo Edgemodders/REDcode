@@ -7,6 +7,7 @@ import { cleanBackdrop } from "./backdrop";
 import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { pictureFile } from "./inkArt";
+import { standsNow } from "./madeFiles";
 import type { ProjectInfo } from "./project";
 import { installedFonts } from "./installedFonts";
 import { cleanColors } from "./themeColors";
@@ -56,7 +57,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     if (!project) return this.post({ type: "none" });
     try {
       const setup = readTheme(project.dir);
-      this.post({ type: "setup", project: project.name, backdrop: setup.backdrop, colors: colorsOf(setup), fonts: setup.fonts ?? {}, applied: setup.applied ? setup.applied === themeKey(setup) : setup.backdrop.kind === "game" && !setup.colors && !setup.fonts && !setup.made.length, made: setup.made.length > 0 });
+      this.post({ type: "setup", project: project.name, backdrop: setup.backdrop, colors: colorsOf(setup), fonts: setup.fonts ?? {}, ...standsNow(project.dir, setup.applied ? setup.applied === themeKey(setup) : setup.backdrop.kind === "game" && !setup.colors && !setup.fonts && !setup.made.length, setup, this.build()), made: setup.made.length > 0 });
     } catch (e) {
       this.post({ type: "error", text: e instanceof SyntaxError ? `${themeFile(project.dir)} cannot be read: ${e.message}` : e instanceof Error ? e.message : String(e) });
     }
@@ -157,7 +158,7 @@ export class ThemeView extends EditorTab<FromPage, ToPage> {
     this.busy = true;
     this.post({ type: "busy", on: true });
     try {
-      const done = await this.progress("writing the theme into the project", () => applyTheme(tools, project.dir, setup));
+      const done = await this.progress("writing the theme into the project", () => applyTheme(tools, project.dir, setup, this.build()));
       // A change made while it was painting stays the theme.
       const now = readTheme(project.dir);
       writeTheme(project.dir, withTheme(done, now));

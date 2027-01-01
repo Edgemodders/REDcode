@@ -12,7 +12,7 @@ import type { InkDrawable } from "../src/inkLayout";
 import { AdScene, type AdPainter } from "./adDraw";
 import { fonts, gamePictures, loadFont } from "./adOwn";
 import { button } from "./bbKit";
-import { hexOf, rgbOf, slider } from "./themeKit";
+import { hexField, hexOf, rgbOf, slider } from "./themeKit";
 import { ThemePainter, type ShownFonts } from "./themePainter";
 import { el } from "./viewerKit";
 
@@ -318,7 +318,7 @@ export class ColorsPart {
       const own = colors.own[name], value = split(paintList(art.colors, colors).get(name) ?? [0, 0, 0]);
       const put = (p: Paint) => (c: ThemeColors): ThemeColors => ({ ...c, own: { ...c.own, [name]: p } });
       out.push(el("h2", "", colorName(name)), ...this.paintBoxes(`own:${name}`, value, put));
-      out.push(el("p", "dim", own ? "Set by itself." : lead ? `It follows ${Mains.find((m) => m.key === lead)!.label}. Changed here, it no longer does.` : "The game's own. No main color moves it, since it means something in play."));
+      out.push(el("p", "dim", own ? "Set by itself." : lead ? `It follows ${Mains.find((m) => m.key === lead)!.label}. Changed here, it no longer does.` : `No main color moves it${groupOf(name) === "Others" ? "." : ", since it means something in play."}`));
       if (own) {
         const tools = el("div", "themetools");
         tools.append(
@@ -348,7 +348,7 @@ export class ColorsPart {
     if (at >= 0) boxes()[at]?.focus();
   }
   private paintBoxes(id: string, value: Paint, put: (p: Paint) => (c: ThemeColors) => ThemeColors): HTMLElement[] {
-    const line = el("div", "themepaint"), pick = el("input"), text = el("input");
+    const line = el("div", "themepaint"), pick = el("input"), text = hexField(() => now.color, (color) => set({ ...now, color }, true));
     let now = value;
     const set = (p: Paint, all = false) => {
       now = p;
@@ -357,22 +357,13 @@ export class ColorsPart {
       this.host.change(all ? "color" : `slide:${id}`, put(p), all);
     };
     pick.type = "color";
-    pick.value = text.value = hexOf(value.color);
+    pick.value = hexOf(value.color);
     pick.setAttribute("aria-label", "Color");
     pick.addEventListener("input", () => set({ ...now, color: rgbOf(pick.value) }));
     pick.addEventListener("change", () => {
       this.host.settled();
       this.drawLists();
       this.drawSide();
-    });
-    text.type = "text";
-    text.spellcheck = false;
-    text.title = "Red, green and blue as #rrggbb";
-    text.setAttribute("aria-label", "Color as #rrggbb");
-    text.addEventListener("change", () => {
-      const h = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(text.value.trim())?.[1];
-      if (h) set({ ...now, color: rgbOf(`#${h.length === 3 ? [...h].map((c) => c + c).join("") : h}`) }, true);
-      else text.value = hexOf(now.color);
     });
     line.append(pick, text);
     // What lies behind texts must not shine, and the map's materials cannot.

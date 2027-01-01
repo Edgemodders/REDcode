@@ -50,6 +50,8 @@ export interface ThemeSetup {
   mapped?: string;
   /** The theme Apply wrote last, as `themeKey` has it. */
   applied?: string;
+  /** The game's build it was written for. */
+  game?: string;
 }
 
 /** What the modder sets. */
@@ -76,7 +78,7 @@ export function readTheme(projectDir: string): ThemeSetup {
   const j = JSON.parse(text) as Partial<ThemeSetup>;
   if (j?.version !== 1) throw new Error("source/theme.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
   const colors = cleanColors(j.colors), fonts = cleanFonts(j.fonts);
-  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.mapped === "string" ? { mapped: j.mapped } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  return { version: 1, backdrop: cleanBackdrop(j.backdrop), ...(hasColors(colors) ? { colors } : {}), ...(hasFonts(fonts) ? { fonts } : {}), made: cleanMade(j.made), ...(typeof j.painted === "string" ? { painted: j.painted } : {}), ...(typeof j.tinted === "string" ? { tinted: j.tinted } : {}), ...(typeof j.mapped === "string" ? { mapped: j.mapped } : {}), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...(typeof j.game === "string" ? { game: j.game } : {}) };
 }
 /** The setup with other settings of the modder's, and all that Apply knows. */
 export function withTheme(setup: ThemeSetup, { backdrop, colors, fonts }: Theme): ThemeSetup {
@@ -278,9 +280,11 @@ function moved(value: Rgb, name: string, city: ReadonlyMap<string, Rgb>): Rgb {
 }
 
 /** Writes the game's files for the theme. The caller has asked about `foreignTheme` first. */
-export async function applyTheme(t: ThemeTools, projectDir: string, setup: ThemeSetup): Promise<ThemeSetup> {
+export async function applyTheme(t: ThemeTools, projectDir: string, setup: ThemeSetup, build?: string): Promise<ThemeSetup> {
   const colors = colorsOf(setup), painted = keyOf(setup.backdrop), tinted = keyOf(cleanColors(colors).main), made: MadeFile[] = [];
   let mapped: string | undefined;
+  // Pictures painted from an older build of the game are painted again.
+  if (build && setup.game && setup.game !== build) setup = { ...setup, painted: undefined, tinted: undefined, mapped: undefined };
   /** The pictures of one kind that are still as Apply made them, or none. */
   const whole = (of: ReadonlySet<string>, least: number): MadeFile[] | undefined => {
     const own = setup.made.filter((m) => of.has(m.path));
@@ -319,7 +323,7 @@ export async function applyTheme(t: ThemeTools, projectDir: string, setup: Theme
   }
   if (setup.fonts) made.push(...(await writeFonts(t, projectDir, setup.fonts)));
   removeMade(projectDir, leftOver(setup.made, made));
-  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}), ...(mapped ? { mapped } : {}) }, setup), applied: themeKey(setup) };
+  return { ...withTheme({ version: 1, backdrop: setup.backdrop, made, ...(setup.backdrop.kind === "game" ? {} : { painted }), ...(hasMains(colors) ? { tinted } : {}), ...(mapped ? { mapped } : {}) }, setup), applied: themeKey(setup), ...(build ? { game: build } : {}) };
 }
 
 /** Writes the theme's fonts in the place of the game's. A font in the game is the font's own file in a small wrapper. */

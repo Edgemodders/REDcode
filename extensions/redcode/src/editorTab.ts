@@ -4,6 +4,7 @@
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { buttonLinks } from "./buttons";
+import { gameBuild } from "./exportCache";
 import type { MadeFile } from "./madeFiles";
 import type { ProjectInfo } from "./project";
 
@@ -127,6 +128,12 @@ ${buttonLinks(webview, nonce)}
         void vscode.window.showErrorMessage(`${this.kind.name}: ${text}`);
       }
     });
+  }
+
+  /** The game's build, for what Apply makes from the game's own files. */
+  protected build(): string | undefined {
+    const dir = vscode.workspace.getConfiguration("redcode").get<string>("gamePath", "");
+    return dir ? gameBuild(dir) : undefined;
   }
 
   protected running(): BridgeClient {

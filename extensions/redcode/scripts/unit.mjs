@@ -5412,6 +5412,9 @@ await check("packing several projects into one mod: the last wins, nothing is wr
         const p = ads.placeIn(ad, box({ place: { x: px, y: py, w: 200, h: 100, turn: 0 } }), id);
         assert.ok(p.x - p.w / 2 >= -0.01 && p.x + p.w / 2 <= w + 0.01 && p.y - p.h / 2 >= -0.01 && p.y + p.h / 2 <= h + 0.01, `${id}: ${JSON.stringify(p)}`);
       }
+      const band = ads.placeIn(ad, box({ place: { x: 512, y: 500, w: 1024, h: 80, turn: 0 } }), id), post = ads.placeIn(ad, box({ place: { x: 100, y: 288, w: 90, h: 576, turn: 0 } }), id);
+      near([band.x, band.w, post.y, post.h], [w / 2, w, h / 2, h], `${id}: a band reaches both edges`, 0.01);
+      assert.ok(band.h <= 80.01 && band.y + band.h / 2 <= h && band.h > 20 && post.w > 20 && post.x > 0, `${id}: and no more than that changes`);
       const own = { x: 1, y: 2, w: 3, h: 4, turn: 5 };
       assert.equal(ads.placeIn(ad, box({ places: { [id]: own } }), id), own, "placed by hand");
     }
@@ -5470,6 +5473,18 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     for (const n of ["logo_train", "logo_train_long", "game_intro"]) assert.deepEqual(seq(made.anim, n), [], n);
     assert.deepEqual(seq(made.anim, "loc_message"), [{ path: [1], steps: [["Video", 0, 9, 0]] }], "the warning plays as it did");
     assert.equal(JSON.parse(made.anim).Data.RootChunk.sequences.length, 5);
+  });
+
+  await check("startup: a video of another form than the screen's is shown whole and in the middle, one of its own form fills it", () => {
+    const of = (w, h) => {
+      const made = su.startFiles([{ ...vid("a", 4), ...(w ? { w, h } : {}) }, ...games()], gameFiles());
+      const d = JSON.parse(made.widget).Data.RootChunk.libraryItems[0].package.Data.File.RootChunk.rootWidget.Data.children.Data.children[0].Data.children.Data.children[0].Data;
+      return [d.size.X, d.size.Y, d.layout.margin.left, d.layout.margin.top];
+    };
+    for (const s of [[], [1920, 1080], [1366, 768]]) assert.deepEqual(of(...s), of(), String(s));
+    const [full, wide, tall] = [of(), of(2560, 1080), of(1080, 1920)];
+    assert.deepEqual([full.slice(0, 2), wide.slice(0, 2), tall.slice(0, 2)], [[3840, 2160], [3840, 1620], [1215, 2160]]);
+    assert.deepEqual([wide[3] - full[3], tall[2] - full[2]], [270, 1312.5]);
   });
 
   await check("startup: a clip before the logos moves them later, one after them waits, and both show only then", () => {
@@ -5535,7 +5550,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     let setup = sp.readSetup(dir);
     assert.deepEqual(setup.rows.map((r) => [r.part, r.skip]), [["logos", true], ["warning", true], ["trailer", true]], "a new list skips all");
     const row = await sp.addVideo(dir, setup, path.join(tmp, "Our Team!.bk2"));
-    assert.deepEqual(row, { kind: "video", id: "our_team", name: "Our Team!", length: 3 });
+    assert.deepEqual(row, { kind: "video", id: "our_team", name: "Our Team!", length: 3, w: 1920, h: 1080 });
     assert.equal(fs.readFileSync(at("raw", "startup", "our_team.bk2")).subarray(0, 8).toString("latin1"), "KB2j\x07\x07\x07\x07", "only the letter changes");
     assert.equal(fs.readFileSync(path.join(tmp, "Our Team!.bk2")).subarray(0, 4).toString(), "KB2n", "the modder's own file stays as it is");
     assert.equal(sp.newId([row], "Our team"), "our_team_2");
@@ -5562,6 +5577,16 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     // All played and nothing added is the game's own start: no files.
     const plain = await sp.applyStartup({ bridge }, dir, "My Mod", { version: 1, made: [], rows: sp.firstRows().map((r) => ({ ...r, skip: false })) });
     assert.deepEqual(plain.made, []);
+  });
+
+  await check("editors: what Apply wrote counts as in the project only while its files are there and the game is the one it was written for", () => {
+    const { standsNow } = require("../dist/madeFiles.js"), { gameBuild } = require("../dist/exportCache.js"), dir = path.join(tmp, "stands"), game = path.join(tmp, "standsgame"), file = path.join(dir, "source", "archive", "base", "a.ink");
+    const made = [{ path: "base\\a.ink", hash: "x" }];
+    assert.deepEqual([standsNow(dir, true, { made }), gameBuild(game)], [{ applied: false }, undefined], "the settings came without the file");
+    for (const f of [file, path.join(game, "bin", "x64", "Cyberpunk2077.exe")]) fs.mkdirSync(path.dirname(f), { recursive: true }), fs.writeFileSync(f, "12345");
+    const build = gameBuild(game);
+    assert.deepEqual([build, standsNow(dir, true, { made, game: build }, build), standsNow(dir, false, { made, game: build }, build), standsNow(dir, true, { made }, build), standsNow(dir, true, { made, game: build })], ["5", { applied: true }, { applied: false }, { applied: true }, { applied: true }]);
+    assert.deepEqual([standsNow(dir, true, { made, game: "4" }, build), standsNow(dir, true, { made: [], game: "4" }, build)], [{ applied: false, updated: true }, { applied: true }], "the game was updated");
   });
 
   await check("startup editor: a song is cut to its part, its end goes over into its start as loud as the rest, and Apply lists it beside other sounds", async () => {
@@ -5632,7 +5657,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       assert.equal(await mp4Info(at(name)), undefined, name);
     }
     const row = await sp.addVideo(dir, sp.emptySetup(), at("Our Clip.mp4"));
-    assert.deepEqual(row, { kind: "video", id: "our_clip", name: "Our Clip", length: 4.5, mp4: true });
+    assert.deepEqual(row, { kind: "video", id: "our_clip", name: "Our Clip", length: 4.5, mp4: true, w: 1280, h: 720 });
     assert.deepEqual(sp.cleanRows([row]).find((r) => r.kind === "video"), row);
     assert.equal((await sp.addVideo(dir, sp.emptySetup(), at("Our Clip.mp4"))).id, "our_clip_2", "a removed row's file is not written over: Undo may bring it back");
     assert.deepEqual(sp.toConvert(dir, [row]), [row]);

@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { locLanguage } from "./locView";
+import { standsNow } from "./madeFiles";
 import { cleanChanges } from "./perkEdit";
 import { addScreen, applyPerks, changesKey, foreignPerks, forgetPerk, isScreenId, keepScreen, listScreens, readPerks, screenFile, screensToMake, takeOutPerks, writePerks } from "./perkProject";
 import { cleanScreen, emptyScreen, screenFrom } from "./perkScreens";
@@ -60,7 +61,7 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
     const screens = listScreens(project.dir), at = { project: project.name, dir: project.dir, screens, ...(open ? { open } : {}) };
     try {
       const { changes, made, applied, born = {} } = readPerks(project.dir);
-      this.post({ type: "setup", ...at, changes, born, applied: applied === changesKey(changes, screens.flatMap(({ id, design }) => (design ? [{ id, design }] : [])), born) && made.length > 0, made: made.length > 0 });
+      this.post({ type: "setup", ...at, changes, born, applied: applied === changesKey(changes, screens.flatMap(({ id, design }) => (design ? [{ id, design }] : [])), born) && made.length > 0 && standsNow(project.dir, true, { made }).applied, made: made.length > 0 });
     } catch (e) {
       this.post({ type: "setup", ...at, changes: {}, born: {}, applied: false, made: false, error: e instanceof Error ? e.message : String(e) });
     }

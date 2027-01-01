@@ -341,8 +341,8 @@ class Page {
         return this.open(m.id);
       case "state": {
         const my = this.mine.find((x) => x.id === m.id);
-        if (this.editor.id === m.id) this.editor.told(m.applied, m.made);
-        else if (my) Object.assign(my, { applied: m.applied, made: m.made });
+        if (this.editor.id === m.id) this.editor.told(m.applied, m.made, m.updated);
+        else if (my) Object.assign(my, { applied: m.applied, made: m.made, updated: m.updated });
         return;
       }
       case "copied":

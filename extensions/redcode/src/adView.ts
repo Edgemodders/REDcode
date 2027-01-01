@@ -13,6 +13,7 @@ import { AdGroups, AdShapes, type AdScreen, type AdShapeId } from "./ads";
 import type { FromAdPage, MyAd, ToAdPage } from "./adTypes";
 import type { EditorTabHost } from "./editorTab";
 import { pictureFile } from "./inkArt";
+import { standsNow } from "./madeFiles";
 import { screensNear } from "./nearScreens";
 import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
@@ -46,14 +47,15 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
     if (!project) return this.post({ type: "mine", ads: [], unread: [], rad: true });
     const all = listAds(project.dir), unread = all.flatMap((a) => (a.error ? [a.error] : []));
     for (const text of unread) this.log(text);
-    this.post({ type: "mine", project: project.name, ads: all.flatMap((a) => (a.setup ? [this.mine(a.id, a.setup)] : [])), unread, rad: this.rad() !== undefined });
+    this.post({ type: "mine", project: project.name, ads: all.flatMap((a) => (a.setup ? [this.mine(project.dir, a.id, a.setup)] : [])), unread, rad: this.rad() !== undefined });
   }
-  private mine(id: string, s: AdSetup): MyAd {
-    return { id, ad: s.ad, where: s.where, applied: s.applied === adKey(s), made: s.made.length > 0 };
+  /** An ad with a screen of its own holds a copy of the game's screen, which an update may have changed. */
+  private mine(dir: string, id: string, s: AdSetup): MyAd {
+    return { id, ad: s.ad, where: s.where, ...standsNow(dir, s.applied === adKey(s), s, s.where.screens?.length ? this.build() : undefined), made: s.made.length > 0 };
   }
-  private state(id: string, s: AdSetup): void {
-    const { applied, made } = this.mine(id, s);
-    this.post({ type: "state", id, applied, made });
+  private state(dir: string, id: string, s: AdSetup): void {
+    const { applied, made, updated } = this.mine(dir, id, s);
+    this.post({ type: "state", id, applied, made, ...(updated ? { updated } : {}) });
   }
 
   protected take(m: FromAdPage): void {
@@ -80,7 +82,7 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
         return this.next(async (project) => {
           const s = { ...readAd(project.dir, m.id), ad: cleanAd(m.ad), where: cleanWhere(m.where) };
           writeAd(project.dir, m.id, s);
-          this.state(m.id, s);
+          this.state(project.dir, m.id, s);
         });
       case "choosePicture":
         return this.next((project) => this.choose(project, "Pictures for the ad"));
@@ -303,9 +305,10 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
         if (!(await this.makeVideos(need.map((v) => ({ name: v.file, from: v.from, to: bink.get(v.file)!, silent: true, ...(v.size ? { size: v.size } : {}) }))))) return;
       }
       const done = await this.progress(`making "${s.ad.name}" for the game`, () => applyAd({ ...tools, bridge: this.running() }, project.dir, project.modName, id, s, bink));
-      writeAd(project.dir, id, done);
+      const game = this.build(), kept = { ...done, ...(game ? { game } : {}) };
+      writeAd(project.dir, id, kept);
       this.log(`wrote ${done.made.map((m) => m.path).join(", ")}`);
-      this.state(id, done);
+      this.state(project.dir, id, kept);
     } finally {
       // Our own folder, made above.
       if (videos) await fs.promises.rm(videos, { recursive: true, force: true });
@@ -323,7 +326,7 @@ export class AdView extends PictureTab<FromAdPage, ToAdPage> {
     const done = takeOutAd(project.dir, s);
     writeAd(project.dir, id, done);
     this.toldStaying(changed);
-    this.state(id, done);
+    this.state(project.dir, id, done);
   }
 
   private async remove(project: ProjectInfo, id: string): Promise<void> {

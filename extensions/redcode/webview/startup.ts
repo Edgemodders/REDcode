@@ -34,6 +34,7 @@ const MainFont = "base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily";
 
 const root = document.getElementById("startup")!;
 const bar = document.getElementById("bar")!;
+const PictureFile = /\.(png|jpe?g|tga|dds|bmp|tiff?)$/i;
 /** The parts of the main menu, picked in place of a row: no row can have such a name. */
 const MenuKey = "/menu";
 const SongKey = "/song";
@@ -94,7 +95,7 @@ class Page {
   private readonly strip = el("div", "startstrip");
   private readonly side = el("div", "meshside startside");
   private readonly status = el("span", "dim");
-  private readonly playButton = button("Play", "Play the whole start from the top. A video of yours shows as its name: this page cannot play Bink", () => this.play());
+  private readonly playButton = button("Play", "Play the whole start from the top. The game's own parts and a Bink video show as their names", () => this.play());
   private readonly applyButton = button("Apply", "Write the start into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
   private readonly backButton = button("Back to the Game's", "Take the changed start and main menu out of the project. The list and your files stay", () => this.host({ type: "back" }));
   private playing: { from: number; frame: number } | undefined;
@@ -107,6 +108,7 @@ class Page {
     private mine: MenuParts,
     private applied: boolean,
     private made: boolean,
+    private updated: boolean,
     private rad: boolean,
   ) {
     this.rows = rows;
@@ -169,7 +171,8 @@ class Page {
   }
 
   /** The host's answer after Apply and Back. The page's own list stays: it is the newer one. */
-  told(applied: boolean, made: boolean, rad: boolean): void {
+  told(applied: boolean, made: boolean, updated: boolean, rad: boolean): void {
+    this.updated = updated;
     // A change on its way is newer than the host's answer.
     this.applied = applied && !this.waiting;
     this.made = made;
@@ -413,8 +416,14 @@ class Page {
   async drop(files: readonly File[]): Promise<void> {
     const part = this.onPart;
     for (const f of files) {
-      if (part && !/\.(png|jpe?g|tga|dds|bmp|tiff?)$/i.test(f.name)) return this.hint(`${f.name} is not a picture that can be read. Drop a PNG or a JPG.`);
-      if (!part && (this.onSong ? !/\.(mp3|wav|m4a|aac|flac|wma|mp4|m4v)$/i.test(f.name) : !/\.(mp4|m4v|bk2)$/i.test(f.name))) return this.hint(this.onSong ? `${f.name} is not music that can be read. Drop an MP3, a WAV, an M4A or an MP4.` : `${f.name} is not a video that can be added. Drop an MP4 or a .bk2.`);
+      // A picture let go over a card is a new layer of it.
+      if (this.card && PictureFile.test(f.name)) {
+        this.editor.dropping();
+        this.host({ type: "dropped", name: f.name, bytes: await f.arrayBuffer(), to: "card" });
+        continue;
+      }
+      if (part && !PictureFile.test(f.name)) return this.hint(`${f.name} is not a picture that can be read. Drop a PNG or a JPG.`);
+      if (!part && (this.onSong ? !/\.(mp3|wav|m4a|aac|flac|wma|mp4|m4v)$/i.test(f.name) : !/\.(mp4|m4v|bk2)$/i.test(f.name))) return this.hint(this.onSong ? `${f.name} is not music that can be read. Drop an MP3, a WAV, an M4A or an MP4.` : `${f.name} is not a video that can be added. Drop an MP4 or a .bk2${PictureFile.test(f.name) ? ", or pick a card first" : ""}.`);
       if (f.size > 1024 ** 3) return this.hint(`${f.name} is large. Choose it with the button instead.`);
       this.host({ type: "dropped", name: f.name, bytes: await f.arrayBuffer(), ...(this.onMenu ? { to: part ?? (this.onSong ? ("song" as const) : ("menu" as const)) } : {}) });
       // The menu has one.
@@ -467,7 +476,8 @@ class Page {
   }
 
   private drawBar(): void {
-    this.status.textContent = this.busy ? "Writing" : this.applied ? (this.made ? "In the project" : "The game's own") : "Not applied yet";
+    this.status.textContent = this.busy ? "Writing" : this.applied ? (this.made ? "In the project" : "The game's own") : this.updated ? "Game updated" : "Not applied yet";
+    this.status.title = this.updated && !this.applied ? "The game was updated since the last Apply. Apply makes the files again from the new ones" : "";
     this.applyButton.disabled = this.busy || this.applied;
     this.backButton.disabled = this.busy || !this.made;
   }
@@ -881,9 +891,9 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "ownVideo") void page?.takeVideo(m.id, m.url).catch((e: unknown) => vscode.postMessage({ type: "log", text: String(e) }));
   else if (m.type === "ownPicture" || m.type === "noPicture" || m.type === "fonts" || m.type === "chosen") page?.take(m);
   else if (m.type === "setup") {
-    if (page && shown === m.project) return page.told(m.applied, m.made, m.rad);
+    if (page && shown === m.project) return page.told(m.applied, m.made, !!m.updated, m.rad);
     page?.close();
-    page = new Page(m.project, m.rows, m.mine, m.applied, m.made, m.rad);
+    page = new Page(m.project, m.rows, m.mine, m.applied, m.made, !!m.updated, m.rad);
     shown = m.project;
   }
 });

@@ -46,7 +46,6 @@ A tab with four parts and a preview on the right.
 | Logos | Skip |
 | Warning | Skip |
 | Trailer | Skip |
-| Press any key | Skip, if the test shows a way |
 
 A line on top adds up the time saved.
 
@@ -61,7 +60,7 @@ The same list, in the order it plays. The game's three parts keep their order, a
 | **Notice...** | A card with a plain layout to start from: a heading and a few lines, for a warning or a message of the team's own |
 
 1. Each row has its length and an on and off switch. Drag a row to move it.
-2. To replace one of the game's parts, set it to **Skip** and put your own in its place. **Replace...** on a row does both at once.
+2. To replace one of the game's parts, set it to **Skip** and put your own in its place.
 3. The preview plays one row, or the whole start from the top.
 4. The player can skip it with a key, as with the game's own. How that works with a row of ours is part of the test.
 

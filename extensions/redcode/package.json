@@ -2111,7 +2111,7 @@
         "redcode.radVideoToolsPath": {
           "type": "string",
           "default": "",
-          "description": "radvideo64.exe of RAD Video Tools, or the folder it is in, for the Startup Editor, which makes the game's videos from MP4 files with it. REDcode fills this in when it finds them where their installer puts them. Empty means it found none."
+          "description": "radvideo64.exe of RAD Video Tools, or the folder it is in, for the Startup Editor and the Ad Editor, which make the game's videos from MP4 files with it. REDcode fills this in when it finds them where their installer puts them. Empty means it found none."
         },
         "redcode.loc.language": {
           "type": "string",

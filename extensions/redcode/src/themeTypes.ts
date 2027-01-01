@@ -14,7 +14,7 @@ export type FontBytes = FontPick & { bytes: string };
 export type ThemeArt = AdFile & { colors: GameColor[] };
 
 export type ToPage =
-  | { type: "setup"; project: string; backdrop: Backdrop; colors: ThemeColors; fonts: ThemeFonts; applied: boolean; made: boolean }
+  | { type: "setup"; project: string; backdrop: Backdrop; colors: ThemeColors; fonts: ThemeFonts; applied: boolean; /** The game was updated since Apply. */ updated?: true; made: boolean }
   /** The game's colors and screens; no `data` when they could not be read. */
   | { type: "art"; data?: ThemeArt; textures: string[]; fonts: { key: string; url: string }[] }
   /** A picture to take colors from, small, as a PNG in the URL. */

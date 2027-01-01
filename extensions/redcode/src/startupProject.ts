@@ -25,6 +25,8 @@ export interface StartupSetup extends MenuParts {
   made: MadeFile[];
   /** The list Apply wrote last, as `listKey` has it. */
   applied?: string;
+  /** The game's build it was written for. */
+  game?: string;
 }
 
 export const startupFile = (projectDir: string): string => path.join(projectDir, "source", "startup.json");
@@ -57,7 +59,7 @@ export function cleanRows(rows: unknown): StartupRow[] {
     }
     if (!isId(r.id) || seen.has(r.id)) continue;
     const base = { id: r.id, name: String(r.name ?? r.id).slice(0, 80), ...(r.off === true ? { off: true } : {}) };
-    if (r.kind === "video" && isNumber(r.length, 0.05, 600)) out.push({ kind: "video", ...base, length: r.length, ...(r.mp4 === true ? { mp4: true as const } : {}) });
+    if (r.kind === "video" && isNumber(r.length, 0.05, 600)) out.push({ kind: "video", ...base, length: r.length, ...(r.mp4 === true ? { mp4: true as const } : {}), ...(isNumber(r.w, 16, 16384) && isNumber(r.h, 16, 16384) ? { w: r.w, h: r.h } : {}) });
     else if (r.kind === "card" && isCard(r.card)) out.push({ kind: "card", ...base, card: cleanCard(r.card) });
     else continue;
     seen.add(r.id);
@@ -121,7 +123,7 @@ export function readSetup(projectDir: string): StartupSetup {
   const j = JSON.parse(text) as Partial<StartupSetup>;
   if (j?.version !== 1) throw new Error("source/startup.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
   const rows = cleanRows(j.rows);
-  return { version: 1, rows, ...cleanParts(j, rows), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  return { version: 1, rows, ...cleanParts(j, rows), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...(typeof j.game === "string" ? { game: j.game } : {}) };
 }
 
 export const writeSetup = (projectDir: string, setup: StartupSetup): void => writeJson(startupFile(projectDir), setup);
@@ -169,7 +171,7 @@ async function bringIn(projectDir: string, rows: readonly StartupRow[], source: 
 }
 export async function addVideo(projectDir: string, setup: Pick<StartupSetup, "rows" | "menu">, source: string): Promise<Video> {
   const { id, name, info, length } = await bringIn(projectDir, allVideos(setup), source);
-  return { kind: "video", id, name, length, ...(info.bink ? {} : { mp4: true }) };
+  return { kind: "video", id, name, length, ...(info.bink ? {} : { mp4: true }), w: info.width, h: info.height };
 }
 /** Another video for the menu keeps the strength and the size that were set. */
 export async function addMenuVideo(projectDir: string, setup: Pick<StartupSetup, "rows" | "menu">, source: string): Promise<StartupMenu> {

@@ -21,6 +21,8 @@ export interface AdSetup {
   made: MadeFile[];
   /** The ad Apply wrote last, as `adKey` has it. */
   applied?: string;
+  /** The game's build it was written for. */
+  game?: string;
   /** What the game's copy of each video was made from, by its game path: one that is still right is not made again. */
   videos?: Record<string, string>;
 }
@@ -42,7 +44,7 @@ export function readAd(projectDir: string, id: string): AdSetup {
     throw new Error(e instanceof SyntaxError ? `source/ads/${id}${Ending} cannot be read: ${e.message}` : `source/ads/${id}${Ending} is not there any more.`);
   }
   if (j?.version !== 1) throw new Error(`source/ads/${id}${Ending} is from another version of REDcode. Update REDcode to open it.`);
-  return { version: 1, ad: cleanAd(j.ad), where: cleanWhere(j.where), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...videosMade(j.videos) };
+  return { version: 1, ad: cleanAd(j.ad), where: cleanWhere(j.where), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}), ...(typeof j.game === "string" ? { game: j.game } : {}), ...videosMade(j.videos) };
 }
 function videosMade(v: unknown): Pick<AdSetup, "videos"> {
   const of = Object.entries(v && typeof v === "object" ? v : {}).filter((e): e is [string, string] => typeof e[1] === "string");

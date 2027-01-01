@@ -15,7 +15,7 @@ export const StartParts: readonly { id: StartPart; label: string; tip: string; s
 export type StartRow =
   | { kind: "game"; part: StartPart; skip: boolean }
   /** `video` is its path in the mod, `length` its seconds. */
-  | { kind: "video"; id: string; name: string; video: string; length: number; off?: boolean }
+  | { kind: "video"; id: string; name: string; video: string; length: number; off?: boolean; w?: number; h?: number }
   /** An ad in the 16x9 shape, played once. */
   | { kind: "card"; id: string; name: string; card: Ad; pictures: AdPictures; off?: boolean };
 
@@ -48,6 +48,12 @@ export function startPlan(rows: readonly StartRow[]): { part: StartPart; skip: b
 const Width = 3840, Height = 2160;
 const Still = { mode: "EasyIn", curve: "Linear" } as const;
 
+/** Where a video of this size stands, as large as fits. One of the screen's own form, or nearly, fills it. */
+function whole(w = Width, h = Height): { x: number; y: number; w: number; h: number } {
+  const k = Math.min(Width / w, Height / h), fit = (n: number, screen: number) => (n * k > screen * 0.99 ? screen : Math.round(n * k)), to = { w: fit(w, Width), h: fit(h, Height) };
+  return { x: (Width - to.w) / 2, y: (Height - to.h) / 2, ...to };
+}
+
 /** One clip as a part of the screen, seen only from `start` on for its length. */
 function clipNode(r: Exclude<StartRow, { kind: "game" }>, index: number, start: number, total: number): { node: InkNode; targets: InkSequence["targets"]; resources: string[] } {
   const length = lengthOf(r), box = { name: r.id, x: 0, y: 0, w: Width, h: Height };
@@ -59,7 +65,8 @@ function clipNode(r: Exclude<StartRow, { kind: "game" }>, index: number, start: 
   show(start, start + length, 1);
   show(start + length, total, 0);
   const opacity = start === 0 ? 1 : 0;
-  if (r.kind === "video") return { node: { ...box, kind: "video", video: r.video, loop: false, opacity }, targets: [{ path: [index], steps: [...shown, { what: "Video", start, duration: length, ...Still }] }], resources: [r.video] };
+  // A video of another form than the screen's is shown whole, as in the preview.
+  if (r.kind === "video") return { node: { ...box, ...whole(r.w, r.h), kind: "video", video: r.video, loop: false, opacity }, targets: [{ path: [index], steps: [...shown, { what: "Video", start, duration: length, ...Still }] }], resources: [r.video] };
   const { item, sequence } = adShape({ ...r.card, loop: 0 }, r.id, "16x9", r.pictures), k = Width / item.size[0];
   const children = item.children.map((c) => scaled(c, k));
   const moved = (s: InkStep): InkStep => ({ ...s, start: s.start + start, ...(s.what === "Translation" ? { from: [s.from[0] * k, s.from[1] * k], to: [s.to[0] * k, s.to[1] * k] } : {}) }) as InkStep;

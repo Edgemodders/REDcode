@@ -9,7 +9,7 @@ import type { FromPage, ToPage } from "../src/themeTypes";
 import { button, enterLeaves } from "./bbKit";
 import { ColorsPart, GameArt, screenOf } from "./themeColors";
 import { FontsPart, OwnFonts } from "./themeFonts";
-import { hexOf as hex, percent, rgbOf as rgb, slider } from "./themeKit";
+import { hexField, hexOf as hex, percent, rgbOf as rgb, slider } from "./themeKit";
 import { el, sideSplitter } from "./viewerKit";
 
 const Parts = [
@@ -97,6 +97,7 @@ class Page {
     private f: ThemeFonts,
     private applied: boolean,
     private made: boolean,
+    private updated: boolean,
   ) {
     const body = el("div", "meshbody themebody"), stage = el("div", "themestage"), screen = el("div", "themescreen");
     screen.append(this.canvas, this.handles);
@@ -176,7 +177,8 @@ class Page {
     vscode.postMessage(m);
   }
 
-  told(applied: boolean, made: boolean): void {
+  told(applied: boolean, made: boolean, updated: boolean): void {
+    this.updated = updated;
     this.applied = applied && !this.waiting;
     this.made = made;
     this.drawBar();
@@ -239,10 +241,12 @@ class Page {
     }
   }
   private changeColors(kind: string, make: (c: ThemeColors) => ThemeColors, all = false): void {
-    const old = this.kept();
+    const old = this.kept(), alone = Object.keys(this.c.own).length;
     this.c = make(this.c);
     if (!this.remember(kind, old)) return;
     this.drawBar();
+    // A whole new set takes the colors set by themselves with it: no surprise, when the way back is told.
+    if (alone && (kind === "ready" || kind === "picture")) this.status.textContent = `${this.status.textContent}. Ctrl+Z brings back the ${alone === 1 ? "color" : `${alone} colors`} you had set by ${alone === 1 ? "itself" : "themselves"}`;
     if (all) this.colors.drawAll();
     else this.colors.drawQuick();
   }
@@ -347,7 +351,8 @@ class Page {
     this.paint();
   }
   private drawBar(): void {
-    this.status.textContent = this.busy ? "Painting" : this.applied ? (this.made ? "In the project" : "The game's own") : "Not applied yet";
+    this.status.textContent = this.busy ? "Painting" : this.applied ? (this.made ? "In the project" : "The game's own") : this.updated ? "Game updated" : "Not applied yet";
+    this.status.title = this.updated && !this.applied ? "The game was updated since the last Apply. Apply makes the theme's files again from the new ones" : "";
     this.applyButton.disabled = this.busy || this.applied;
     this.backButton.disabled = this.busy || !this.made;
   }
@@ -516,7 +521,10 @@ class Page {
         c.value = hex(s.color);
         c.title = `Color ${i + 1}`;
         c.setAttribute("aria-label", `Color ${i + 1}`);
-        c.addEventListener("input", () => this.setStop(i, { color: rgb(c.value) }, "color"));
+        c.addEventListener("input", () => {
+          this.setStop(i, { color: rgb(c.value) }, "color");
+          (c.nextElementSibling as HTMLInputElement).value = c.value;
+        });
         c.addEventListener("change", () => this.settled());
         const at = el("input");
         at.type = "range";
@@ -534,7 +542,7 @@ class Page {
         at.addEventListener("change", () => this.settled());
         const out = button("Remove", "Take this color out", () => this.change("stops", (x) => ({ ...x, stops: x.stops.filter((_, j) => j !== i) }), true));
         out.disabled = b.stops.length <= 2;
-        line.append(c, at, out);
+        line.append(c, hexField(() => this.b.stops[i]?.color ?? s.color, (color) => (this.setStop(i, { color }, "color"), (c.value = hex(color)), this.settled())), at, out);
         box.append(line);
       });
       const add = button("Add Color", "One more color, in the widest gap of the line", () => this.addStop());
@@ -619,9 +627,9 @@ window.addEventListener("message", (e: MessageEvent<ToPage>) => {
   else if (m.type === "palette") void pixelsOf(m.url).then((p) => page?.palette(p)).catch(failed(m.name));
   else if (m.type === "art") void art.take(m, (text) => vscode.postMessage({ type: "log", text })).then(() => page?.arrived());
   else if (m.type === "setup") {
-    if (page && shown === m.project) return page.told(m.applied, m.made);
+    if (page && shown === m.project) return page.told(m.applied, m.made, !!m.updated);
     if (shown !== m.project) ownFonts.clear();
-    page = new Page(m.project, m.backdrop, m.colors, m.fonts, m.applied, m.made);
+    page = new Page(m.project, m.backdrop, m.colors, m.fonts, m.applied, m.made, !!m.updated);
     shown = m.project;
   }
 });

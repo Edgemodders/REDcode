@@ -53,7 +53,7 @@ button.themecolor.on, .themelist button.themecolor.on { border-color: var(--acce
 .thememarks polygon { fill: rgba(255, 255, 255, .12); stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .themepaint { display: flex; gap: 8px; align-items: center; }
 .themepaint input[type="color"] { width: 56px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; }
-.themepaint input[type="text"] { width: 9ch; font-family: var(--vscode-editor-font-family, monospace); background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 3px 6px; }
+.themepaint input[type="text"], .themestop input[type="text"] { width: 9ch; box-sizing: border-box; font-family: var(--vscode-editor-font-family, monospace); background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); padding: 3px 6px; }
 .themeform { padding: 4px 8px 12px; display: flex; flex-direction: column; gap: 10px; }
 .themeform h2 { margin: 4px 0 0; }
 .themeform p { margin: 0; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; }
@@ -62,9 +62,9 @@ button.themecolor.on, .themelist button.themecolor.on { border-color: var(--acce
 .themeslide input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .themevalue { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .themetools { display: flex; flex-wrap: wrap; gap: 6px; }
-.themestop { display: grid; grid-template-columns: 48px 1fr auto; gap: 8px; align-items: center; }
+.themestop { display: grid; grid-template-columns: 40px 9ch 1fr auto; gap: 8px; align-items: center; }
 .themestop input[type="range"] { min-width: 0; width: 100%; accent-color: var(--accent); }
-.themestop input[type="color"] { width: 48px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
+.themestop input[type="color"] { width: 40px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
 /* Fonts: the game's on the left, the picked one's weights on the right. */
 .themefonts, .themeweights { display: flex; flex-direction: column; gap: 4px; }
 button.themefont { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 5px 8px; text-align: left; min-width: 0; }

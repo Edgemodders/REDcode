@@ -7,6 +7,7 @@ import * as vscode from "vscode";
 import { readAdFile } from "./adRead";
 import type { EditorTabHost } from "./editorTab";
 import { pictureFile } from "./inkArt";
+import { standsNow } from "./madeFiles";
 import { PictureTab } from "./pictureTab";
 import type { ProjectInfo } from "./project";
 import { menuParts, menuVideoSize, MenuWidget } from "./startupMenu";
@@ -30,8 +31,8 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
         return void vscode.commands.executeCommand("redcode.newProject");
       case "rows":
         return this.next(async (project) => {
-          const { made, applied } = readSetup(project.dir), rows = cleanRows(m.rows);
-          writeSetup(project.dir, { version: 1, rows, ...cleanParts(m.mine, rows), made, ...(applied ? { applied } : {}) });
+          const { made, applied, game } = readSetup(project.dir), rows = cleanRows(m.rows);
+          writeSetup(project.dir, { version: 1, rows, ...cleanParts(m.mine, rows), made, ...(applied ? { applied } : {}), ...(game ? { game } : {}) });
         });
       case "choosePicture":
         return this.next((project) => this.choose(project, "Pictures for the card"));
@@ -60,7 +61,7 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
       case "wantMenu":
         return void this.menu();
       case "dropped":
-        return this.next((project) => this.dropped(m.name, m.bytes, (file) => (m.to === "song" ? this.takeSong(project, file) : m.to === "panel" || m.to === "logo" ? this.takePart(project, m.to, file) : this.add(project, file, m.to === "menu" || undefined))));
+        return this.next((project) => this.dropped(m.name, m.bytes, (file) => (m.to === "card" ? this.addOne(project, file) : m.to === "song" ? this.takeSong(project, file) : m.to === "panel" || m.to === "logo" ? this.takePart(project, m.to, file) : this.add(project, file, m.to === "menu" || undefined))));
       case "wantVideo":
         return this.next(async (project) => {
           const mine = allVideos(readSetup(project.dir)).some((r) => r.kind === "video" && r.mp4 && r.id === m.id), file = mp4File(project.dir, m.id);
@@ -81,7 +82,7 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
     if (!project) return this.post({ type: "none" });
     try {
       const setup = readSetup(project.dir);
-      this.post({ type: "setup", project: project.name, rows: setup.rows, mine: menuParts(setup), applied: setup.applied === listKey(setup), made: setup.made.length > 0, rad: this.rad() !== undefined });
+      this.post({ type: "setup", project: project.name, rows: setup.rows, mine: menuParts(setup), ...standsNow(project.dir, setup.applied === listKey(setup), setup, this.build()), made: setup.made.length > 0, rad: this.rad() !== undefined });
     } catch (e) {
       this.post({ type: "error", text: e instanceof SyntaxError ? `${startupFile(project.dir)} cannot be read: ${e.message}` : e instanceof Error ? e.message : String(e) });
     }
@@ -143,7 +144,8 @@ export class StartupView extends PictureTab<FromPage, ToPage> {
     try {
       if (!(await this.convert(project, setup))) return;
       const done = await this.progress("writing the start into the project", () => applyStartup({ ...tools, bridge: this.running() }, project.dir, project.modName, setup));
-      writeSetup(project.dir, done);
+      const game = this.build();
+      writeSetup(project.dir, { ...done, ...(game ? { game } : {}) });
       this.log(done.made.length ? `wrote ${done.made.map((m) => m.path).join(", ")}` : "the start is the game's own");
       // Not waited for, so that the next press is heard.
       if (done.song) void this.asRedmod();

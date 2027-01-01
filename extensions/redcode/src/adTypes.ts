@@ -69,6 +69,8 @@ export interface MyAd {
   ad: Ad;
   where: AdWhere;
   applied: boolean;
+  /** The game was updated since Apply. */
+  updated?: true;
   made: boolean;
 }
 
@@ -77,7 +79,7 @@ export type ToAdPage =
   | { type: "mine"; project?: string; ads: MyAd[]; unread: string[]; rad: boolean }
   /** A new one was made: show it. */
   | { type: "made"; id: string }
-  | { type: "state"; id: string; applied: boolean; made: boolean }
+  | { type: "state"; id: string; applied: boolean; updated?: true; made: boolean }
   /** A picture of the project's, small, as a PNG in the URL, with its own size. */
   | { type: "ownPicture"; file: string; url: string; w: number; h: number }
   | { type: "noPicture"; file: string; text: string }

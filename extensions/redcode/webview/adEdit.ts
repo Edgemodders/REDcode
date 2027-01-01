@@ -217,8 +217,9 @@ export class AdEditor {
     this.drawSide();
     if (had) [...this.side.querySelectorAll("button")].find((b) => b.textContent === had)?.focus({ preventScroll: true });
   }
-  told(applied: boolean, made: boolean): void {
+  told(applied: boolean, made: boolean, updated?: true): void {
     if (!this.my) return;
+    this.my.updated = updated;
     this.my.applied = applied && !this.waiting;
     this.my.made = made;
     this.drawBar();
@@ -695,7 +696,7 @@ export class AdEditor {
     if (!my) return;
     const nowhere = showsNowhere(my.where), empty = !my.ad.layers.some((l) => !l.hidden);
     this.name.textContent = my.ad.name;
-    this.status.textContent = this.busy ? "Making" : empty ? "Empty" : nowhere ? "Shows nowhere yet" : my.applied ? "In the project" : my.made ? "Changed since Apply" : "Not applied yet";
+    this.status.textContent = this.busy ? "Making" : empty ? "Empty" : nowhere ? "Shows nowhere yet" : my.applied ? "In the project" : my.updated ? "Game updated" : my.made ? "Changed since Apply" : "Not applied yet";
     this.applyButton.disabled = this.busy || my.applied || nowhere || empty;
     this.outButton.disabled = this.busy || !my.made;
   }
@@ -1129,9 +1130,10 @@ export class AdEditor {
     const set = (what: "x" | "y" | "w" | "h" | "turn") => (n: number) =>
       this.edit(key(what), (x, a) => {
         const p = this.placeOf(x), to = { ...p, [what]: n };
-        // A text keeps its form.
-        if (x.kind === "text" && what === "w") to.h = (p.h * n) / p.w;
-        if (x.kind === "text" && what === "h") to.w = (p.w * n) / p.h;
+        // A text, a picture and a video keep their form, as at their corners.
+        const formed = x.kind === "text" || x.kind === "picture" || x.kind === "video";
+        if (formed && what === "w") to.h = (p.h * n) / p.w;
+        if (formed && what === "h") to.w = (p.w * n) / p.h;
         this.put(x, a, to);
       });
     const f = [this.number("Across", () => place().x, set("x"), { title: "Its middle, from the left edge" }), this.number("Down", () => place().y, set("y"), { title: "Its middle, from the top" }), this.number("Width", () => place().w, set("w"), { min: 1 }), this.number("Height", () => place().h, set("h"), { min: 1 }), this.number("Turn", () => place().turn, set("turn"), { min: -360, max: 360 })];

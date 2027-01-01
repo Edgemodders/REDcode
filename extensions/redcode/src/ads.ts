@@ -171,10 +171,14 @@ export function placeIn(ad: Ad, layer: AdLayer, shape: AdShapeId): AdPlace {
   // As large as it was against the smaller side, but never wider or taller than the screen allows.
   const room = 0.94;
   const s = Math.min(Math.sqrt((w2 * h2) / (w1 * h1)), (w2 * room) / p.w, (h2 * room) / p.h);
-  const w = p.w * s, h = p.h * s;
-  return { x: along(p.x, p.w, w1, w, w2, s), y: along(p.y, p.h, h1, h, h2, s), w, h, turn: p.turn };
+  // A band of one color from edge to edge reaches the edges here too.
+  const band = p.turn === 0 && (layer.kind === "box" || layer.kind === "gradient"), wide = band && spans(p.x, p.w, w1), tall = band && spans(p.y, p.h, h1);
+  const w = wide ? (p.w * w2) / w1 : p.w * s, h = tall ? (p.h * h2) / h1 : p.h * s;
+  return { x: wide ? (p.x * w2) / w1 : along(p.x, p.w, w1, w, w2, s), y: tall ? (p.y * h2) / h1 : along(p.y, p.h, h1, h, h2, s), w, h, turn: p.turn };
 }
-const covers = (p: AdPlace, [w, h]: Vec2) => p.turn === 0 && p.x - p.w / 2 <= 1 && p.x + p.w / 2 >= w - 1 && p.y - p.h / 2 <= 1 && p.y + p.h / 2 >= h - 1;
+/** From one edge of the screen to the other. */
+const spans = (at: number, size: number, screen: number) => at - size / 2 <= 1 && at + size / 2 >= screen - 1;
+const covers = (p: AdPlace, [w, h]: Vec2) => p.turn === 0 && spans(p.x, p.w, w) && spans(p.y, p.h, h);
 /** One axis: the gap to the nearer edge is kept, or the middle when it sits in the middle third. */
 function along(c: number, size: number, from: number, newSize: number, to: number, s: number): number {
   const near = c - size / 2, far = from - (c + size / 2);

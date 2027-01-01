@@ -50,6 +50,15 @@ export function gameStamp(gameDir: string | null): string {
   }
 }
 
+/** Which build of the game a folder holds, the same on every PC, or nothing. */
+export function gameBuild(gameDir: string): string | undefined {
+  try {
+    return String(fs.statSync(path.join(gameDir, "bin", "x64", "Cyberpunk2077.exe")).size);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Empties cacheRoot/game when its files came from another game build or folder, or from before
  * the stamp existed (so every cache made on game 2.31): a patch moves sounds inside the sound

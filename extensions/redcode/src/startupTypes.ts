@@ -7,7 +7,7 @@ import type { StartPart } from "./startup";
 export type StartupRow =
   | { kind: "game"; part: StartPart; skip: boolean }
   /** `mp4`: the modder's file is an MP4, which Apply makes a Bink video from. */
-  | { kind: "video"; id: string; name: string; length: number; mp4?: true; off?: boolean }
+  | { kind: "video"; id: string; name: string; length: number; mp4?: true; off?: boolean; /** Its own size: another form than the screen's keeps black beside it. */ w?: number; h?: number }
   | { kind: "card"; id: string; name: string; card: Ad; off?: boolean };
 
 /** The video behind the main menu. Its file is known by its id, as a row's is. */
@@ -66,7 +66,7 @@ export interface MenuParts {
 
 export type ToPage =
   /** `rad`: RAD Video Tools are on this PC, or no MP4 waits for them. */
-  | { type: "setup"; project: string; rows: StartupRow[]; mine: MenuParts; applied: boolean; made: boolean; rad: boolean }
+  | { type: "setup"; project: string; rows: StartupRow[]; mine: MenuParts; applied: boolean; /** The game was updated since Apply. */ updated?: true; made: boolean; rad: boolean }
   /** An MP4 to play in the page. No url: it cannot be read. */
   | { type: "ownVideo"; id: string; url?: string }
   | Extract<ToAdPage, { type: "ownPicture" | "noPicture" | "chosen" | "fonts" }>
@@ -95,7 +95,7 @@ export type FromPage =
   | { type: "wantSong"; id: string }
   | { type: "wantMenu" }
   /** Files let go over the page: their bytes, since it does not know where they lie. */
-  | { type: "dropped"; name: string; bytes: ArrayBuffer; to?: "menu" | "song" | MenuPartName }
+  | { type: "dropped"; name: string; bytes: ArrayBuffer; to?: "menu" | "song" | "card" | MenuPartName }
   | { type: "wantVideo"; id: string }
   | { type: "getRad" }
   | { type: "apply" }
