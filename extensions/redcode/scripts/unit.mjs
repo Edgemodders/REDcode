@@ -5789,7 +5789,8 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.deepEqual(setup.made.map((m) => [m.path, m.in]), [["my_mod\\startup\\night_drive.bk2", undefined], [script, "resources"]]);
     const text = fs.readFileSync(at("resources", ...script.split("\\")), "utf8");
     for (const has of ["module EdgeStartup.my_mod\n", 'SetVideoPath(r"my_mod\\\\startup\\\\night_drive.bk2")', "Vector2(3840.0, 2880.0)", "SetOpacity(0.7)", 'n"my_mod_menu_video"']) assert.ok(text.includes(has), has);
-    assert.match(sm.menuScript("2077_mod", "a.bk2", menu), /module EdgeStartup\.m_2077_mod\n/, "a module's name cannot begin with a number");
+    assert.match(sm.menuScript("2077_mod", { video: "a.bk2", atlas: "", part: () => "" }, { menu }), /module EdgeStartup\.m_2077_mod\n/, "a module's name cannot begin with a number");
+    assert.ok(!/inkImage|ChangePanel|ChangeLogo/.test(text), "only what was changed");
     assert.deepEqual([setup.applied === sp.listKey({ rows: played, menu }), sp.listKey({ rows: played, menu }) === sp.listKey({ rows: played })], [true, false]);
     assert.deepEqual(sp.foreign(dir, "My Mod", setup), []);
     fs.appendFileSync(at("resources", ...script.split("\\")), "// mine");
@@ -5806,6 +5807,46 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(sp.cleanMenu({ ...menu, w: 0 }, []), undefined);
     assert.equal(sp.cleanMenu(menu, [{ kind: "video", id: "night_drive", name: "", length: 1 }]), undefined);
     assert.equal(sp.cleanMenu({ ...menu, strength: 9 }, []).strength, 0.7);
+  });
+
+  await check("startup editor: the menu's panel and logo are hidden or changed by the script, their pictures on one sheet, and the preview shows the same", async () => {
+    const sp = require("../dist/startupProject.js"), sm = require("../dist/startupMenu.js"), { PNG } = require("pngjs"), dir = path.join(tmp, "startlook"), at = (...p) => path.join(dir, "source", ...p);
+    fs.mkdirSync(at("raw", "startup"), { recursive: true });
+    for (const [f, width, height] of [["band.png", 500, 1000], ["name.png", 2000, 500]]) fs.writeFileSync(at("raw", "startup", f), PNG.sync.write(new PNG({ width, height })));
+    const jobs = [], tools = {
+      cache: path.join(tmp, "lookcache"),
+      paint: async (j) => void jobs.push(j),
+      bridge: { toJson: async () => assert.fail("reads the game"), fromJson: async (f, { json }) => fs.writeFileSync(f, json), importFile: async (from, raw, archive) => fs.writeFileSync(path.join(archive, path.relative(raw, from).replace(/\.png$/, ".xbm")), "xbm") },
+    };
+    assert.deepEqual([sm.partPlace("panel", 500, 1000), sm.partPlace("panel", 1920, 1080), sm.partPlace("logo", 2000, 500)], [{ x: 735, y: 1080, size: 1080 }, { x: 1920, y: 1080, size: 3840 }, { x: 735, y: 540, size: 1050 }]);
+    const picture = (part, file, w, h) => ({ kind: "picture", file, name: file, w, h, ...sm.partPlace(part, w, h) }), panel = picture("panel", "band.png", 500, 1000), logo = picture("logo", "name.png", 2000, 500);
+    const played = sp.firstRows().map((r) => ({ ...r, skip: false })), files = ["my_mod\\startup\\menu\\pictures.xbm", "my_mod\\startup\\menu\\pictures_1080p.xbm", "my_mod\\startup\\menu\\pictures_720p.xbm", "my_mod\\startup\\menu\\pictures.inkatlas", "r6\\scripts\\my_mod\\startup_menu.reds"];
+    sp.writeSetup(dir, { ...sp.emptySetup(), rows: played, panel, logo });
+    let setup = sp.readSetup(dir);
+    assert.deepEqual([setup.panel, setup.logo], [panel, logo]);
+    setup = await sp.applyStartup(tools, dir, "My Mod", setup);
+    assert.deepEqual(setup.made.map((m) => m.path), files);
+    assert.deepEqual([setup.applied === sp.listKey(setup), sp.foreign(dir, "My Mod", setup)], [true, []]);
+    assert.deepEqual(jobs[0].pictures.map((p) => [p.file, p.width, p.height]).sort(), [["band.png", 500, 1000], ["name.png", 1050, 263]], "never larger than it is, nor than it is drawn");
+    const script = () => fs.readFileSync(at("resources", "r6", "scripts", "my_mod", "startup_menu.reds"), "utf8"), text = script();
+    for (const has of ['BoxFor(menu, n"bg2")', 'FindPart(menu, n"delete--frlr")', "Vector2(735.0, 1080.0), Vector2(1080.0, 2160.0)", "Vector2(735.0, 540.0), Vector2(1050.0, 262.5)", 'SetAtlasResource(r"my_mod\\\\startup\\\\menu\\\\pictures.inkatlas")', 'n"picture_1"', 'n"picture_2"']) assert.ok(text.includes(has), has);
+    assert.ok(!/inkVideo|backgroundContainer/.test(text), "the newest save's picture stays without a video of ours");
+    // Hidden: no sheet, and nothing is put there.
+    setup = await sp.applyStartup(tools, dir, "My Mod", { ...setup, panel: { kind: "none" }, logo: undefined });
+    assert.deepEqual([setup.made.map((m) => m.path), "logo" in setup, fs.existsSync(at("archive", "my_mod"))], [[files[4]], false, false]);
+    assert.ok(script().includes('HidePart(menu, n"bg2")') && !/PutPicture|BoxFor|ChangeLogo/.test(script()));
+    setup = await sp.applyStartup(tools, dir, "My Mod", { ...setup, panel: undefined });
+    assert.deepEqual([setup.made, fs.existsSync(at("resources")) && fs.existsSync(at("resources", "r6")), fs.existsSync(at("raw", "startup", "band.png"))], [[], false, true]);
+    // From somebody else.
+    assert.deepEqual([sp.cleanPart("logo", { ...logo, file: "..\\x.png" }), sp.cleanPart("logo", { kind: "x" }), sp.cleanPart("logo", { ...logo, x: 1e9, size: -1, y: 100 })], [undefined, undefined, { ...logo, y: 100 }]);
+    // The preview: the game's parts go, and ours stand where the script puts them.
+    const node = (name, children) => ({ name, visible: 1, layout: {}, ...(children ? { children: { children } } : {}) });
+    const game = { parts: {}, items: { Root: { root: node("Root", ["bganim", "shadowBlob", "bgmain", "bg2"].map((n) => node(n)).concat(node("Logo_Base", [node("logo"), node("fullbg")]), node("logoDist6"), node("mainListVert", []), node("textCode2"))) } } };
+    const names = (mine) => { const walk = (t) => t.children ? [t.name, ...t.children.children.flatMap(walk)] : [t.name]; return walk(sm.menuPicture(game, mine).items.menu.root).slice(1).join(" "); };
+    assert.equal(names({}), "shadowBlob bgmain bg2 Logo_Base logo fullbg logoDist6 mainListVert textCode2");
+    assert.equal(names({ panel, logo }), "shadowBlob menu_panel Logo_Base menu_logo mainListVert");
+    assert.equal(names({ panel: { kind: "none" } }), "shadowBlob Logo_Base logo logoDist6 mainListVert");
+    assert.equal(names({ logo: { kind: "none" }, menu: { id: "a", w: 16, h: 9, strength: 0.7 } }), "menu_video shadowBlob bgmain bg2 Logo_Base fullbg mainListVert textCode2");
   });
 
   await check("startup editor: a list from somebody else is cleaned, and its files cannot lead out of the project", () => {

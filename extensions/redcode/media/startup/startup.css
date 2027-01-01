@@ -41,3 +41,6 @@ button.startplay { width: 68px; }
 .startwave { width: 100%; height: 72px; display: block; cursor: ew-resize; touch-action: none; color: var(--vscode-editor-foreground); background: var(--vscode-editorWidget-background, transparent); }
 .startnumbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .startform input[type="number"] { color: var(--vscode-input-foreground); width: 100%; box-sizing: border-box; }
+
+/* --- the menu's panel and logo --- */
+.startscreen canvas.moves { cursor: move; touch-action: none; }

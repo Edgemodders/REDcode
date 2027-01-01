@@ -4,25 +4,23 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { cleanAd } from "./adClean";
+import { cleanAd, isPicture } from "./adClean";
 import { picturesOf, sheetFiles, writeSheet, type AdTools } from "./adPictures";
 import { shapeSize, type Ad, type AdPictures } from "./ads";
 import { cleanMade, foreignFiles, hashOf, leftOver, makeFile, removeMade, writeJson, type MadeFile, type MadePlace } from "./madeFiles";
 import { StartParts, startFiles, startRows, type StartRow } from "./startup";
 import { LongestSong, readWav, ShortestRound, songPart, songScript, writeWav } from "./song";
-import { menuScript, MenuStrength } from "./startupMenu";
-import type { StartupMenu, StartupRow, StartupSong } from "./startupTypes";
+import { changesMenu, menuParts, menuScript, MenuStrength, partPlace } from "./startupMenu";
+import type { MenuPart, MenuPartName, MenuParts, StartupMenu, StartupRow, StartupSong } from "./startupTypes";
 import { copyBink, videoInfo, type VideoInfo } from "./videos";
 
 const Splash = "base\\gameplay\\gui\\fullscreen\\splash_screen_loading\\";
 export const StartWidget = `${Splash}splash_screen_loading.inkwidget`;
 export const StartAnim = `${Splash}splash_screen_loading_animations.inkanim`;
 
-export interface StartupSetup {
+export interface StartupSetup extends MenuParts {
   version: 1;
   rows: StartupRow[];
-  menu?: StartupMenu;
-  song?: StartupSong;
   /** What Apply wrote last: game paths and their hashes. */
   made: MadeFile[];
   /** The list Apply wrote last, as `listKey` has it. */
@@ -36,7 +34,9 @@ export const videoFile = (projectDir: string, id: string): string => path.join(p
 export const mp4File = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.mp4`);
 /** The menu's song, whole, as a WAV. */
 export const songFile = (projectDir: string, id: string): string => path.join(projectDir, "source", "raw", "startup", `${id}.wav`);
-export const listKey = ({ rows, menu, song }: Pick<StartupSetup, "rows" | "menu" | "song">): string => hashOf(Buffer.from(JSON.stringify(song ? [rows, menu ?? null, song] : menu ? [rows, menu] : rows)));
+/** The same for a list without the later parts as before there were any. */
+export const listKey = ({ rows, menu, song, panel, logo }: Pick<StartupSetup, "rows"> & MenuParts): string =>
+  hashOf(Buffer.from(JSON.stringify(panel || logo ? [rows, menu ?? null, song ?? null, panel ?? null, logo ?? null] : song ? [rows, menu ?? null, song] : menu ? [rows, menu] : rows)));
 
 export const firstRows = (): StartupRow[] => StartParts.map((p) => ({ kind: "game", part: p.id, skip: true }));
 export const emptySetup = (): StartupSetup => ({ version: 1, rows: firstRows(), made: [] });
@@ -82,6 +82,18 @@ export function cleanSong(song: unknown): StartupSong | undefined {
   return { id: s.id, name: String(s.name ?? s.id).slice(0, 80), length: s.length, from, to, strength: isNumber(s.strength, 0.1, 1) ? s.strength : 1, join: round3(Math.min(isNumber(s.join, 0, 10) ? s.join : 0, (to - from) / 3)) };
 }
 
+/** The panel's or the logo's stand-in as it can be trusted. */
+export function cleanPart(name: MenuPartName, part: unknown): MenuPart | undefined {
+  const p = part as Partial<Extract<MenuPart, { kind: "picture" }>> | { kind: "none" } | undefined;
+  if (!p || typeof p !== "object") return undefined;
+  if (p.kind === "none") return { kind: "none" };
+  if (p.kind !== "picture" || !isPicture(p.file) || !isNumber(p.w, 1, 16384) || !isNumber(p.h, 1, 16384)) return undefined;
+  const place = partPlace(name, p.w, p.h), at = (v: unknown, low: number, high: number, other: number) => (isNumber(v, low, high) ? Math.round(v) : other);
+  return { kind: "picture", file: p.file, name: String(p.name ?? p.file).slice(0, 80), w: p.w, h: p.h, x: at(p.x, 0, 3840, place.x), y: at(p.y, 0, 2160, place.y), size: at(p.size, 20, 7680, place.size) };
+}
+/** All of the menu that was changed, as it can be trusted. */
+export const cleanParts = (m: MenuParts, rows: readonly StartupRow[]): MenuParts => menuParts({ menu: cleanMenu(m.menu, rows), panel: cleanPart("panel", m.panel), logo: cleanPart("logo", m.logo), song: cleanSong(m.song) });
+
 const Card = "16x9";
 /** The start is drawn at 3840 by 2160. */
 const Dots = 3840 / shapeSize(Card)[0];
@@ -108,8 +120,8 @@ export function readSetup(projectDir: string): StartupSetup {
   }
   const j = JSON.parse(text) as Partial<StartupSetup>;
   if (j?.version !== 1) throw new Error("source/startup.json is from another version of REDcode. Update REDcode, or move the file away to start again.");
-  const rows = cleanRows(j.rows), menu = cleanMenu(j.menu, rows), song = cleanSong(j.song);
-  return { version: 1, rows, ...(menu ? { menu } : {}), ...(song ? { song } : {}), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
+  const rows = cleanRows(j.rows);
+  return { version: 1, rows, ...cleanParts(j, rows), made: cleanMade(j.made), ...(typeof j.applied === "string" ? { applied: j.applied } : {}) };
 }
 
 export const writeSetup = (projectDir: string, setup: StartupSetup): void => writeJson(startupFile(projectDir), setup);
@@ -211,14 +223,27 @@ export function listSong(projectDir: string, modName: string, on: boolean): void
   writeJson(soundsFile(projectDir), { ...info, customSounds: [...list.filter((s) => s?.name !== name), ...(on ? [entry] : [])] });
 }
 
+/** The sheet with the menu's own pictures. No row's file can have a name with a folder in it. */
+const menuSheet = (modName: string) => sheetFiles(`${ownFolder(modName)}\\startup\\menu\\pictures`);
+/** The menu's own pictures at the size they are drawn. */
+function menuPictures({ panel, logo }: MenuParts): { file: string; w: number; h: number }[] {
+  const out = new Map<string, { file: string; w: number; h: number }>();
+  for (const p of [panel, logo]) {
+    if (p?.kind !== "picture") continue;
+    const was = out.get(p.file), w = Math.max(p.size, was?.w ?? 0);
+    out.set(p.file, { file: p.file, w, h: (w * p.h) / p.w });
+  }
+  return [...out.values()];
+}
+
 /** The files Apply would write that are in the project and not as it left them: another tool's work, or the modder's own. */
 export const foreign = (projectDir: string, modName: string, setup: StartupSetup): string[] =>
-  foreignFiles(projectDir, [...(changesStart(setup.rows) ? [StartWidget, StartAnim] : []), ...(setup.menu ? [menuScriptFile(modName)] : []), ...(setup.song ? [songScriptFile(modName), songSound(modName)] : [])], setup.made);
+  foreignFiles(projectDir, [...(changesStart(setup.rows) ? [StartWidget, StartAnim] : []), ...(changesMenu(setup) ? [menuScriptFile(modName)] : []), ...(menuPictures(setup).length ? [menuSheet(modName).atlas, ...menuSheet(modName).sheets] : []), ...(setup.song ? [songScriptFile(modName), songSound(modName)] : [])], setup.made);
 
 /** Writes the game's files for the list, the menu and its music. The caller has asked about `foreign` first, and has made the videos of `toConvert`. */
 export async function applyStartup(t: AdTools, projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
   const { menu, song } = setup, start = changesStart(setup.rows);
-  if (!start && !menu && !song) return { ...(await backToGame(projectDir, modName, setup)), applied: listKey(setup) };
+  if (!start && !changesMenu(setup) && !song) return { ...(await backToGame(projectDir, modName, setup)), applied: listKey(setup) };
   const own = `${ownFolder(modName)}\\startup\\`;
   const videos = allVideos(setup).filter((r) => r.kind === "video" && !r.off) as Video[];
   for (const v of videos) if (!fs.existsSync(videoFile(projectDir, v.id))) throw new Error(`The video "${v.name}" is not in the project any more. Add it again, or remove it.`);
@@ -240,7 +265,14 @@ export async function applyStartup(t: AdTools, projectDir: string, modName: stri
   }
   const write = async (place: string | MadePlace, make: (file: string) => Promise<unknown>) => void list.push(await makeFile(projectDir, place, make));
   for (const v of videos) await write(`${own}${v.id}.bk2`, (file) => fs.promises.copyFile(videoFile(projectDir, v.id), file));
-  if (menu) await write(menuScriptFile(modName), (file) => fs.promises.writeFile(file, menuScript(ownFolder(modName), `${own}${menu.id}.bk2`, menu)));
+  if (changesMenu(setup)) {
+    const pictures = menuPictures(setup), f = menuSheet(modName);
+    // The menu is drawn at 3840 by 2160: one dot for each of its units.
+    const sheet = pictures.length ? await writeSheet(t, projectDir, "startup", f, pictures, 1) : undefined;
+    list.push(...(sheet?.made ?? []));
+    const script = menuScript(ownFolder(modName), { video: menu ? `${own}${menu.id}.bk2` : "", atlas: f.atlas, part: (file) => sheet?.part(file) ?? "" }, setup);
+    await write(menuScriptFile(modName), (file) => fs.promises.writeFile(file, script));
+  }
   if (song) {
     const part = songPart(readWav(await fs.promises.readFile(songFile(projectDir, song.id))), song);
     await write(songSound(modName), (file) => fs.promises.writeFile(file, writeWav(part)));
@@ -254,12 +286,12 @@ export async function applyStartup(t: AdTools, projectDir: string, modName: stri
   }
   listSong(projectDir, modName, !!song);
   removeMade(projectDir, leftOver(setup.made, list));
-  return { version: 1, rows: setup.rows, ...(menu ? { menu } : {}), ...(song ? { song } : {}), made: list, applied: listKey(setup) };
+  return { version: 1, rows: setup.rows, ...menuParts(setup), made: list, applied: listKey(setup) };
 }
 
 /** Takes Apply's files out again. The list and the modder's videos stay. */
 export async function backToGame(projectDir: string, modName: string, setup: StartupSetup): Promise<StartupSetup> {
   listSong(projectDir, modName, false);
   removeMade(projectDir, setup.made);
-  return { version: 1, rows: setup.rows, ...(setup.menu ? { menu: setup.menu } : {}), ...(setup.song ? { song: setup.song } : {}), made: [] };
+  return { version: 1, rows: setup.rows, ...menuParts(setup), made: [] };
 }

@@ -4,7 +4,7 @@ title: Startup Editor
 
 # Startup Editor
 
-Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1, SU1b, SU2 and SU3 are built (see each stage as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
+Asked for by the owner on 2026-12-31 and agreed the same day, with all three recommendations. **Your own start** was added at the owner's ask later that day. SU1 to SU4 are built (see each stage as built). The facts come from the game's files (game 2.5), its decompiled scripts, and a first test in the game on 2026-12-31 (SU-1 to SU-7 in `docs/testing.md`).
 
 **The goal:** one editor in REDcode, **REDcode: Open Startup Editor**, for three jobs.
 
@@ -139,7 +139,7 @@ Built 2026-12-31.
 - **The script** (`r6\scripts\<mod>\startup_menu.reds`) needs redscript in the player's game and nothing else. The game's animations find the menu's parts by their number, so a video put in front would shift them all. The script puts a box in the place of the game's video, and that video, hidden, and ours into the box. Then it hides the box with the loading screen of the newest save. The test mod of SU-2 did put its video in front, so this script has a test of its own, SU-8.
 - Code: `src/startupMenu.ts` (the script, and the menu's drawing), with SU1's files.
 
-Not in it: where the video starts and ends (cut it before), and the panel and the logo, which are SU4. Wider screens than 16:9 were not tried.
+Not in it: where the video starts and ends (cut it before). Wider screens than 16:9 were not tried.
 
 ## SU3 as built: the main menu's music
 
@@ -154,6 +154,18 @@ Built 2026-12-31, ahead of the last game test (SU-13).
 - Code: `src/song.ts` (the cut, the fades, the script), `src/toWav.ts`, `webview/startupSong.ts`, with SU1's files.
 
 A song of four minutes is about 46 MB in the mod, since a REDmod sound is a WAV. Ten minutes are the most.
+
+## SU4 as built: the panel and the logo
+
+Built 2026-12-31, ahead of its game test (SU-14 and SU-15).
+
+- **Menu Panel** and **Menu Logo** are rows under **Main menu**, each with **Game's Own**, **Hide** and **Picture...**. A picture can be dropped on the page too while its row is picked. A PNG with see-through parts works best.
+- A picture of ours starts where the game's part is: the panel as high as the screen, the logo over the menu's lines. Drag it in the preview, or type **Across**, **Down** and **Width** (the menu is 3840 x 2160). **Fit** puts it back.
+- The panel takes its small signs with it, and the red band that owners of Phantom Liberty see. The soft shadow behind the lines stays when the panel is hidden, so they can be read over any video.
+- The menu's lines stay where they are, in the theme's colors. The pause menu keeps the game's panel and logo: no picture of the game's is replaced.
+- **Apply** puts both pictures into one sheet (`<mod>\startup\menu\pictures.inkatlas`), sharp on a 4K screen, and writes the same script as the menu's video, `startup_menu.reds`, with only the steps a mod needs. Our panel takes the place of the game's in a box, as the video does; our logo goes into an empty box that the game's menu has over its logos.
+- The game's own animations of the menu change how strong, how large and where its parts are, but never whether they show, so a part we hide should stay hidden (read from the files; SU-14 tries it).
+- Code: `src/startupMenu.ts`, `webview/startupPart.ts`, with SU1's files.
 
 ## SU1b as built: MP4 videos
 
@@ -198,4 +210,5 @@ Built 2026-12-31.
 - What a key press does during a clip of ours (SU-7). Each clip holds the next part back until it ends (SU-4).
 - Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. If SU-9 passes, a REDmod sound may do here too.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
+- The panel and the logo in the game (SU-14, SU-15), and the menu's video with the script as it is since SU4: SU-8 passed on the one before.
 - The join of the menu's music in the game, where two rounds of one sound play at once (SU-13), and that nothing of the game's is left under it (SU-9 to SU-11, again).

@@ -4985,6 +4985,13 @@ It can be checked without listening: `powershell -NoProfile -File tools/probes/e
 | SU-12 | Click **Continue** (or load any save), and stand in the game for 30 seconds | The song ends when the game loads, and the four notes are not heard in the game. Its own music and sounds are as always |
 | SU-13 | With **EDGE Menu Song Test** in place of **EDGE Menu Music Test** (both are REDmods, never on together), and the game started with its REDmods (`-modded`): stay in the main menu for 45 seconds | A steady low tone that goes on without a gap, and a short high note each 10 seconds. With REDnode's sound trace: `edge_menu_song_test_menu_music` starts every 10.0 s. The meter stays about level where the rounds meet (each 10 s, for 2 s). **Look:** no click, gap or bump is heard there, for somebody who can listen |
 
+**The menu's panel and logo** (**EDGE Menu Look Test**, then **EDGE Menu Bare Test**; one at a time, and neither with EDGE Startup Test, EDGE Startup Test Menu or EDGE Menu Video Test). They need redscript and nothing else, so either start of the game will do.
+
+| Step | Do | Should see |
+|---|---|---|
+| SU-14 | With **EDGE Menu Look Test** on, start the game and stay in the main menu for 30 seconds. Open **Settings** and come back. Then load a save and press Escape | In the menu: the game's trailer plays behind, a blue band with a bright cyan edge at its left stands behind the menu's lines, and an orange arrow over a white line stands where the game's name was. Nothing of the red panel, its small signs or the game's logo shows, at the start, after a while or after **Settings**. The lines can be picked as always. In the game, the Escape menu has the game's own red band and logo. **Look:** are the band and the arrow sharp, and not stretched? |
+| SU-15 | With **EDGE Menu Bare Test** in its place, the same | The newest save's loading screen with only the menu's lines over it and a soft shadow behind them: no red, no small signs, no logo, also after 30 seconds and after **Settings**. The Escape menu as always |
+
 After: turn off and remove them all in EDGEdeck, turn **Fast Launch** back on, and deploy.
 
 | Run | Result |
@@ -5349,6 +5356,26 @@ Built 2026-12-31. Needs a project and no game: an MP3 or M4A of a song of half a
 | Date | Result |
 |---|---|
 | 2026-12-31, by script | A unit check of the cut, the fades (the join is as loud as the rest) and what Apply writes and takes out, beside another sound in the list (250 pass). Windows' reader on MP3, M4A, FLAC, WAV of 24 bits, MP4 with and without sound, OGG and Opus (not read, and said so). The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-36 to SE-43 but for the message, with the sound off. The script compiles with the installed game's own compiler. Nobody listened. Not run in VS Code, nor in the game |
+
+## Startup Editor: the main menu's panel and logo (SU4)
+
+Built 2026-12-31. Needs a project and no game: two pictures, best PNGs with see-through parts, one tall for the panel and one wide for the logo.
+
+| ID | Do | Should see |
+|---|---|---|
+| SE-46 | Open the Startup Editor and click **Menu Panel**, under **Main menu** | The game's menu in the picture. At the right **Game's Own** (chosen), **Hide** and **Picture...** |
+| SE-47 | Click **Hide**. Then click **Menu Logo** and **Hide** | First the red band and its small signs go, then the game's name. The menu's lines stay, with a soft shadow. Both rows say **Hidden** |
+| SE-48 | On **Menu Logo** click **Picture...** and pick the wide picture. On **Menu Panel** do the same with the tall one | The logo stands over the menu's lines, the panel behind them from the top of the screen to its bottom, neither stretched. Both rows say **Yours**, and the right side has the picture's name and size, **Across**, **Down** and **Width** |
+| SE-49 | With **Menu Logo** picked, drag the logo in the picture to the right. Press Ctrl+Z, then Ctrl+Y | It follows the pointer and the numbers follow it. Undo puts it back in one step, Redo moves it again |
+| SE-50 | Type 99999 into **Width** and press Enter. Press Ctrl+Z. Click **Fit** | 99999 becomes 7680. Undo brings the width back. **Fit** puts the logo over the lines again |
+| SE-51 | Press Delete, then Ctrl+Z | The game's logo is back, then yours again |
+| SE-52 | Drop another picture on the page, then a text file | The picture takes the logo's place. For the text file a line under the list says that it cannot be read |
+| SE-53 | Choose a menu video too (**Menu Video**), then click **Apply** | **In the project**. `source/archive/<mod>/startup/menu` has `pictures.inkatlas` and three `.xbm`, and `source/resources/r6/scripts/<mod>` has `startup_menu.reds` |
+| SE-54 | Close the tab and open it again. Then click **Back to the Game's** and **Take Out** | After opening: the same panel, logo and video. After **Take Out**: the files of SE-53 are gone from the project, and the editor still has your choices |
+
+| Date | Result |
+|---|---|
+| 2026-12-31, by script | A unit check of the places, the script, the sheet and what Apply writes and takes out (251 pass). The page in Chrome over a scratch project, the game's real menu and the real REDbridge 0.25.0: SE-46 to SE-54, with a stand-in for RAD's tool and without the tab's own windows (**Picture...** took a set file, **Take Out** was not asked). The scripts of both game tests compile with the installed game's own compiler. Not run in VS Code, nor in the game |
 
 ## Stop REDbridge
 

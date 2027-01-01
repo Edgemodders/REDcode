@@ -1,6 +1,6 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes thirteen mods, each a folder and a zip to add in EDGEdeck:
+// Writes fifteen mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
@@ -8,6 +8,8 @@
 //   EDGE Menu Music Test      a song of our own in the main menu, by script and a REDmod sound (SU-9); with any of the others
 //   EDGE Menu Song Test       the same as the Startup Editor writes it (SU-13): rounds of 10 s of a 12 s song, each fading into the next; not with
 //                             EDGE Menu Music Test
+//   EDGE Menu Look Test       a panel, a logo and a menu video of our own, by the Startup Editor's own Apply (SU-14)
+//   EDGE Menu Bare Test       the menu with no panel and no logo, by the same (SU-15)
 //   EDGE Startup Test Key     a script that tries to pass "press any key"
 //   EDGE Theme Test           the game's reds changed by a copy of its list, the blues by script, F9 for a theme of our own, a new menu
 //                             background, a pixel font by script and wide headers by replacing a font file
@@ -21,7 +23,7 @@
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
 //   EDGE Ad Screen Test       three screens of Little China that show only the ad of EDGE Ad Test, which has to be on too
 // EDGE Startup Test is never on together with Team (they change the same file) or with Menu (the same script), and only
-// one of Menu and EDGE Menu Video Test at a time (both put a video behind the menu).
+// one of Menu, EDGE Menu Video Test, EDGE Menu Look Test and EDGE Menu Bare Test at a time (all change the menu).
 // The ads and the start are written by REDcode's own code (src/ads.ts, src/startup.ts, src/inkWrite.ts). The game's folder is only read
 // (REDCODE_GAME_PATH); REDbridge is REDBRIDGE_EXE. Nothing here is committed or released: three mods hold copies of
 // files that are not ours (a video, a song, fonts) for this PC's test only.
@@ -83,11 +85,13 @@ async function mod(name, from, fill, more) {
         await bridge.importFile(f, raw, archive, false, undefined, { group: "TEXG_Generic_UI", compression: "TCM_QualityColor", rawFormat: "TRF_TrueColor", isGamma: true, hasMipchain: false, isStreamable: false });
       },
     });
-    const packed = path.join(dir, "archive/pc/mod");
-    fs.mkdirSync(packed, { recursive: true });
-    await bridge.pack(archive, packed, name.replace(/ /g, "_").toLowerCase());
-    const info = await bridge.openMod(path.join(packed, `${name.replace(/ /g, "_").toLowerCase()}.archive`));
-    console.log(`${name}: ${info.files?.length ?? info.items?.length ?? "?"} files in its archive`);
+    if (fs.readdirSync(archive).length) {
+      const packed = path.join(dir, "archive/pc/mod");
+      fs.mkdirSync(packed, { recursive: true });
+      await bridge.pack(archive, packed, name.replace(/ /g, "_").toLowerCase());
+      const info = await bridge.openMod(path.join(packed, `${name.replace(/ /g, "_").toLowerCase()}.archive`));
+      console.log(`${name}: ${info.files?.length ?? info.items?.length ?? "?"} files in its archive`);
+    } else console.log(`${name}: no archive`);
   }
   const zip = spawnSync(tar, ["-a", "-c", "-f", path.join(out, `${name}.zip`), ...fs.readdirSync(dir)], { cwd: dir, encoding: "utf8" });
   if (zip.status) throw new Error(zip.stderr);
@@ -137,9 +141,43 @@ mods.push(
     const own = "edge_menu_video", video = `${own}\\startup\\trailer.bk2`;
     const info = bink.binkInfo(fs.readFileSync(await m.copy(`${Movies}common\\intro_after_splash_screens.bk2`, video)).subarray(0, 44));
     // Said to be 4:3, so that Fit leaves black at both sides.
-    fs.writeFileSync(file(m.dir, "r6/scripts", own, "startup_menu.reds"), menus.menuScript(own, video, { id: "trailer", name: "Trailer", length: info.length, w: 1440, h: 1080, strength: 0.7, fit: true }));
+    fs.writeFileSync(file(m.dir, "r6/scripts", own, "startup_menu.reds"), menus.menuScript(own, { video, atlas: "", part: () => "" }, { menu: { id: "trailer", name: "Trailer", length: info.length, w: 1440, h: 1080, strength: 0.7, fit: true } }));
   }),
 );
+/** The menu as the Startup Editor's own Apply writes it, with its build in dist: the archive's files and the script's. */
+async function menuMod(m, name, fill) {
+  const dist = (f) => path.join(repo, "extensions/redcode/dist", f), starts = load(dist("startupProject.js")), { paintAside } = load(dist("themePaint.js")), project = fs.mkdtempSync(path.join(out, "work", "menu-"));
+  fs.mkdirSync(path.join(project, "source", "archive"), { recursive: true });
+  const setup = { ...starts.emptySetup(), rows: starts.firstRows().map((r) => ({ ...r, skip: false })), ...(await fill(project, starts)) };
+  const done = await starts.applyStartup({ bridge, cache: path.join(project, "cache"), paint: (job) => paintAside(dist("themePaint.js"), job) }, project, name, setup);
+  fs.cpSync(path.join(project, "source", "archive"), m.archive, { recursive: true });
+  fs.cpSync(path.join(project, "source", "resources"), m.dir, { recursive: true });
+  console.log(`  ${done.made.map((x) => x.path).join(", ")}`);
+}
+/** A picture of ours in the project, and where the editor puts it first. */
+function menuPart(project, part, w, h, draw) {
+  const png = new PNG({ width: w, height: h });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) png.data.set(draw(x / w, y / h).map((n) => Math.round(Math.max(0, Math.min(1, n)) * 255)), (y * w + x) * 4);
+  fs.writeFileSync(file(project, "source/raw/startup", `${part}.png`), PNG.sync.write(png));
+  return { kind: "picture", file: `${part}.png`, name: `${part}.png`, w, h, ...menus.partPlace(part, w, h) };
+}
+mods.push(
+  await mod("EDGE Menu Look Test", undefined, (m) =>
+    menuMod(m, "EDGE Menu Look Test", async (project, starts) => {
+      const clip = starts.videoFile(project, "trailer");
+      await bridge.extract(`${Movies}common\\intro_after_splash_screens.bk2`, file(clip));
+      const info = bink.binkInfo(fs.readFileSync(clip).subarray(0, 44));
+      return {
+        menu: { id: "trailer", name: "Trailer", length: info.length, w: info.width, h: info.height, strength: 0.7 },
+        // Blue with a cyan edge at the left, see-through towards the right.
+        panel: menuPart(project, "panel", 700, 1200, (x, y) => (x < 0.02 ? [0, 0.9, 1, 1] : [0.03, 0.15 + 0.2 * y, 0.3 + 0.25 * y, Math.min(1, (1 - x) * 3)])),
+        // An orange arrow to the right over a white line, nothing behind them.
+        logo: menuPart(project, "logo", 1180, 420, (x, y) => (y > 0.9 ? [1, 1, 1, 1] : y < 0.8 && x < 0.9 && Math.abs(y - 0.4) < 0.4 * (1 - x / 0.9) ? [1, 0.55, 0, 1] : [0, 0, 0, 0])),
+      };
+    }),
+  ),
+);
+mods.push(await mod("EDGE Menu Bare Test", undefined, (m) => menuMod(m, "EDGE Menu Bare Test", async () => ({ panel: { kind: "none" }, logo: { kind: "none" } }))));
 /** The test's song, twelve seconds: four short high notes, one a second, then a low one of three seconds, then nothing. */
 function song() {
   const rate = 48000, wav = Buffer.alloc(44 + 12 * rate * 4), notes = [[0, 0.5, 523.25], [1, 0.5, 659.25], [2, 0.5, 783.99], [3, 0.5, 1046.5], [5, 3, 130.81]];

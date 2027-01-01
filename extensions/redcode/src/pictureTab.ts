@@ -62,10 +62,14 @@ export abstract class PictureTab<From, To> extends EditorTab<From, To | PictureA
     for (const p of picked ?? []) await this.addOne(project, p.fsPath);
   }
   protected async addOne(project: ProjectInfo, from: string): Promise<void> {
+    this.post({ type: "chosen", ...(await this.bring(project, from)) });
+  }
+  /** Copies a picture into the project and shows it to the page. */
+  protected async bring(project: ProjectInfo, from: string): Promise<{ file: string; name: string; w: number; h: number }> {
     const { file, name } = await addPicture(project.dir, from, this.folder);
     const size = await this.progress("reading the picture", () => this.picture(project, file));
     if (!size) throw new Error(`${name} cannot be read as a picture.`);
-    this.post({ type: "chosen", file, name, ...size });
+    return { file, name, ...size };
   }
 
   protected async fonts(family: string): Promise<void> {
