@@ -38,7 +38,9 @@
   "edgemodders": {
     "opens": [
       { "tweakdb": { "type": "Item", "flat": "itemType", "is": "ItemType.Prt_Program" }, "command": "openstest.open" },
-      { "tweakdb": { "type": "ObjectAction", "flat": "isQuickHack", "is": true }, "command": "openstest.open" }
+      { "tweakdb": { "type": "ObjectAction", "flat": "isQuickHack", "is": true }, "command": "openstest.open" },
+      { "files": { "ext": ["anims", "wem"], "also": ["mesh"] }, "command": "openstest.open" },
+      { "files": { "ext": ["mesh"] }, "command": "openstest.open", "arg": "path", "label": "Look at It in Opens Test" }
     ]
   }
 }

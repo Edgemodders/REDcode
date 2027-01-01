@@ -392,7 +392,7 @@ The kinds `.sound` and `.mlsetup` are there since REDcode 0.10.3, for EDGEwave a
 
 ## Menus in the Game Assets view
 
-Game files in Game Assets (`view == redcode.assets`) are `assetFile`, with a kind for some: `assetFile.texture` (`.xbm`), `assetFile.mesh`, `assetFile.mlsetup` and `assetFile.mltemplate` (since 0.10.5). Folders are `assetFolder`. An entry's command gets the node, `{ kind: "file", file: { name, archive, size, hash } }`, where `name` is the game path.
+Game files in Game Assets (`view == redcode.assets`) are `assetFile`, with a kind for some: `assetFile.texture` (`.xbm`), `assetFile.mesh`, `assetFile.mlsetup` and `assetFile.mltemplate` (since 0.10.5), and after 0.10.20 `assetFile.claimed`: a file of another type that a tool [claims](#opening-game-files-in-your-tool). Folders are `assetFolder`. An entry's command gets the node, `{ kind: "file", file: { name, archive, size, hash } }`, where `name` is the game path.
 
 ```json
 { "command": "edgemat.openMesh", "when": "view == redcode.assets && viewItem =~ /^assetFile\\.(mesh|mlsetup|mltemplate)$/" }
@@ -426,7 +426,32 @@ What REDcode does with it:
 - A claimed record's `viewItem` is `tweakRecord.claimed`; others stay `tweakRecord`. Match `/^tweakRecord/` for an entry on every record.
 - REDcode works out a claim's records when the view first lists them, once per bridge: for EDGEhack's two claims on game 2.5, 92 of 10,203 items and 417 of 2,195 object actions, in under 0.1 s.
 
-A malformed entry is skipped, with a line in Output > REDcode. `"files"` entries, for files in the Project and Game Assets views, are planned and are not read yet.
+A malformed entry is skipped, with a line in Output > REDcode.
+
+## Opening game files in your tool
+
+The same list says which types of game files your tool opens ([REDcode issue #70](https://github.com/Edgemodders/REDcode/issues/70)). Any EDGE tool that shows game files can read it, as EDGEdb does, and send the file to the right tool. REDcode reads it after 0.10.20, not released.
+
+```json
+"edgemodders": {
+  "opens": [
+    { "files": { "ext": ["mlsetup", "mltemplate"], "also": ["mesh"] }, "command": "edgemat.openMesh" },
+    { "files": { "ext": ["wem", "opus"] }, "command": "edgewave.openSound", "arg": "path" }
+  ]
+}
+```
+
+| Field | Means |
+|---|---|
+| `files.ext` | The types your tool is the **first choice** for: file extensions without the dot, any case |
+| `files.also` | Types it opens too, listed after the first choices. At least one of the two lists has a type |
+| `command` | Your command. It gets one argument: the game path as a string (`base\...\x.mesh`) |
+| `arg` | Leave it out for the string. `"path"` gives your command `{ path }` instead, for a command that takes an object already. Nothing else is allowed |
+| `label` | The menu's words. Left out: **Open in** and your extension's display name, so give one when that is long (`EDGEanim for Cyberpunk 2077`) |
+
+For a tool that reads the list: the order for a file is every claim with its type in `ext`, then every claim with it in `also`, then REDcode's `openFile`, which opens any game file. Within each, the order of the installed extensions. An entry has `tweakdb` or `files`, not both.
+
+What REDcode does with it: a right-click on a file of a claimed type in **Game Assets** has **Open In...**, with the tools in that order and **Open in REDcode** last. A click stays REDcode's own view. The Project view has no such entry, since a claim's command takes a game path and would open the game's copy, not the project's: use a menu entry of your own there ([Menus in the Project view](#menus-in-the-project-view)). When your tool declares a type, drop your own entry for it from Game Assets, unless it does something else.
 
 ## Stop REDbridge
 

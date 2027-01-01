@@ -11,6 +11,7 @@ What changed in each EDGEanim release. Changes are grouped as **New**, **Changed
 - With EDGEdeck (the version after 0.37.1), the app is added to EDGEdeck and only that mod is deployed, so your other changes there keep waiting. Without it the app is copied in. An app another mod manager put in the game is left to that manager, and EDGEanim opens the page to get the new version from.
 - **Pack and Play** at the top of the Project view, REDcode's own command: it packs the open project and gets it into the game, with no trip to REDcode's side bar.
 - In EDGEkit, a book at the top of EDGEanim's side bar opens EDGEanim's own section of the wiki (EDGEkit's next release).
+- Other EDGE tools can open the game's `.anims` files in EDGEanim: **Open In...** in REDcode's Game Assets, and a file shown in EDGEdb.
 
 **Changed**
 

@@ -800,7 +800,8 @@ export function activate(context: vscode.ExtensionContext): void {
       await vscode.commands.executeCommand("redcode.library.refreshProject");
       readAll();
     }),
-    over("edgeanim.game.open", (f?: GameFile) => f && open(f.path)),
+    // Also what other tools run on a game file: edgemodders.opens in package.json (REDcode issue #70).
+    over("edgeanim.game.open", (f?: GameFile | string) => f && open(typeof f === "string" ? f : f.path)),
     over("edgeanim.game.copy", (f?: GameFile) => f && copyFromGame(f)),
     // REDcode's animation view asks for this on a game clip (Edit a Copy).
     over("edgeanim.copyGameClip", async (set?: string, clip?: string) => {

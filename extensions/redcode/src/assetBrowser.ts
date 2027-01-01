@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { folderChildren, indexFiles, itemPasses, searchWords, type FileIndex, type SearchWords } from "./assetHits";
 import type { BridgeClient } from "./bridgeClient";
 import { meshesByBody, type ItemEntry, type ItemIndex } from "./itemSearch";
+import { claimsForFile, type FileClaim } from "./opens";
 import { OpenRows } from "./openRows";
 import { isGameTexture } from "./textureViewer";
 import { compileFilter, type TreeFilter } from "./treeFilter";
@@ -92,6 +93,8 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
     private readonly getBridge: () => BridgeClient | undefined,
     private readonly items: ItemIndex,
     private readonly log: (line: string) => void = () => undefined,
+    /** The types of files other tools open, for a file's Open In... (src/opens.ts). */
+    private readonly claims: () => readonly FileClaim[] = () => [],
   ) {}
 
   refresh(): void {
@@ -468,7 +471,9 @@ export class AssetBrowser implements vscode.TreeDataProvider<AssetRow> {
           item.command = { command: "redcode.openTexture", title: "Open Texture", arguments: [node] };
         } else {
           // Other extensions' menus match the kind, as in the Project view (REDcode issue #15, docs/api.md).
-          item.contextValue = "assetFile" + (/\.(mesh|mlsetup|mltemplate)$/i.exec(f.name)?.[0].toLowerCase() ?? "");
+          // A file of another type that a tool opens is .claimed, for Open In... (issue #70); the kinds above keep
+          // their name, as released menus match it whole, and the context key redcode.claimedKinds says which are claimed.
+          item.contextValue = "assetFile" + (/\.(mesh|mlsetup|mltemplate)$/i.exec(f.name)?.[0].toLowerCase() ?? (claimsForFile(f.name, this.claims()).length ? ".claimed" : ""));
           item.command = { command: "redcode.openAssetInEditor", title: "Open in Editor", arguments: [node] };
         }
         return item;

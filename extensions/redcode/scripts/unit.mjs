@@ -706,6 +706,34 @@ await check("open contract: malformed entries are skipped and said, a files entr
   assert.equal(said.length, 3, said.join("\n"));
 });
 
+await check("open contract: files claims are read, a first choice goes before one that opens the type too (#70)", () => {
+  const said = [];
+  const claims = opens.readFileClaims(
+    [
+      { id: "a.look", packageJSON: { displayName: "Look", edgemodders: { opens: [{ files: { ext: ["mlsetup", ".MLTemplate"], also: ["mesh", "mlsetup"] }, command: "look.open" }] } } },
+      { id: "b.fab", packageJSON: { name: "fab", edgemodders: { opens: [{ files: { ext: ["mesh"] }, command: "fab.open", arg: "path", label: "Edit as a Prop" }] } } },
+      { id: "c.bad", packageJSON: { edgemodders: { opens: [{ files: { ext: [] }, command: "c.open" }, { files: { ext: ["wem"] } }, { files: { ext: ["wem"] }, command: "c.open", arg: "uri" }] } } },
+      edgehack, // its files entry is a pattern, which the contract never had
+    ],
+    (m) => said.push(m),
+  );
+  assert.deepEqual(claims[0], { ext: ["mlsetup", "mltemplate"], also: ["mesh"], command: "look.open", extension: "a.look", title: "Look", label: "Open in Look" });
+  assert.equal(claims.length, 2);
+  assert.equal(said.length, 4, said.join("\n"));
+  assert.deepEqual(opens.claimsForFile("base\\a.b\\x.MESH", claims).map((c) => c.label), ["Edit as a Prop", "Open in Look"]);
+  assert.deepEqual(opens.claimsForFile("base\\a.mesh\\x", claims), []);
+  assert.deepEqual(opens.fileArg(claims[1], "base\\x.mesh"), { path: "base\\x.mesh" });
+  assert.equal(opens.fileArg(claims[0], "base\\x.mesh"), "base\\x.mesh");
+});
+
+await check("open contract: EDGEanim claims the game's .anims (#70)", () => {
+  const packageJSON = JSON.parse(fs.readFileSync(new URL("../../edgeanim/package.json", import.meta.url), "utf8"));
+  const [claim] = opens.claimsForFile("base\\x.anims", opens.readFileClaims([{ id: "edgemodders.edgeanim", packageJSON }]));
+  assert.equal(claim.command, "edgeanim.game.open");
+  assert.equal(claim.label, "Open in EDGEanim");
+  assert.ok(packageJSON.contributes.commands.some((c) => c.command === claim.command));
+});
+
 await check("open contract: flat values match as tweakdb.records gives them", () => {
   assert.equal(opens.flatIs("ItemType.Prt_Program", "itemtype.prt_program"), true);
   assert.equal(opens.flatIs("ItemType.Con_Ammo", "ItemType.Prt_Program"), false);

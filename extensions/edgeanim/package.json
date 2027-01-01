@@ -37,6 +37,19 @@
   "extensionDependencies": [
     "edgemodders.redcode-cyberpunk"
   ],
+  "edgemodders": {
+    "opens": [
+      {
+        "files": {
+          "ext": [
+            "anims"
+          ]
+        },
+        "command": "edgeanim.game.open",
+        "label": "Open in EDGEanim"
+      }
+    ]
+  },
   "main": "./dist/extension.js",
   "activationEvents": [
     "onView:edgeanim.create",

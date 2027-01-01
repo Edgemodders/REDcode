@@ -42,6 +42,7 @@ import { askRedmod } from "./redmodAsk";
 import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSwapped, uninstallDirect, uninstallHot } from "./install";
 import { pauseGameTab, registerGameView } from "./gameView";
 import { openTab } from "./openTab";
+import { claimsForFile, fileArg, type FileClaim } from "./opens";
 import { callArchivesReload, installedNote, looseNote, looseNotInGame, readEditorChannel, readRednodeMcp, summarize, swapThroughChannel, type ChannelMiss, type ReloadResult } from "./hotSwap";
 import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
 import { MeshViewer } from "./meshViewer";
@@ -73,7 +74,7 @@ import { uthanaKeyFor } from "./animMake";
 import { shortType, tweakYaml, type TweakMode } from "./tweakYaml";
 import { createProject, findProject, gamePathOf, ProjectFolders, projectPathFor, type ProjectInfo } from "./project";
 import { ProjectExplorer, type ProjectNode, type ProjectRow } from "./projectExplorer";
-import { isTexture, TextureViewer, textureViewTypeFor } from "./textureViewer";
+import { isGameTexture, isTexture, TextureViewer, textureViewTypeFor } from "./textureViewer";
 import type { BridgeInfo, GameFileInfo, MeshImport, SoundImportResult, TextureSetup } from "./types";
 
 /**
@@ -189,9 +190,10 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   extensionDir = context.extensionPath;
   globalStore = context.globalState;
 
-  assets = new AssetBrowser(() => bridge, itemIndex, (line) => log.appendLine(line));
   tweakDb = new TweakDb(() => bridge);
   tweakClaims = new TweakClaims(tweakDb, (line) => log.appendLine(line));
+  assets = new AssetBrowser(() => bridge, itemIndex, (line) => log.appendLine(line), () => tweakClaims.files);
+  showClaimedKinds();
   tweakTree = new TweakTree(tweakDb, tweakClaims);
   locTree = new LocTree(() => bridge, () => project?.dir);
   tweakPanel = new TweakRecordPanel(context.extensionUri, tweakDb, tweakClaims, log, (gamePath) => void openGameFileByPath(gamePath));
@@ -250,6 +252,7 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     status,
     gameFs.register(),
     vscode.commands.registerCommand("redcode.openAssetInEditor", (node: AssetNode) => openAssetInEditor(node)),
+    vscode.commands.registerCommand("redcode.openFileIn", (node?: AssetNode) => openFileIn(node)),
     (assetsView = assets.view = vscode.window.createTreeView("redcode.assets", { treeDataProvider: assets, showCollapseAll: true })),
     assets.followOpen(assetsView),
     (projectView = explorer.view = vscode.window.createTreeView("redcode.project", { treeDataProvider: explorer, showCollapseAll: true })),
@@ -276,10 +279,12 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.openPerkTrees", () => perkTrees.show()),
     vscode.commands.registerCommand("redcode.openTweakRecord", (arg?: string | TweakNode) => openTweakRecord(arg)),
     vscode.commands.registerCommand("redcode.openTweakRecordIn", (arg?: string | TweakNode) => openTweakRecordIn(arg)),
-    // A tool installed or removed may claim records, or stop claiming them.
+    // A tool installed or removed may claim records or files, or stop claiming them.
     vscode.extensions.onDidChange(() => {
       tweakClaims.reload();
+      showClaimedKinds();
       tweakTree.refresh();
+      assets.refresh();
     }),
     vscode.commands.registerCommand("redcode.newTweakFromRecord", (arg?: string | TweakNode) => newTweakFromRecord(arg)),
     vscode.commands.registerCommand("redcode.copyTweakPath", (node?: TweakNode) => node?.kind === "record" && copyText(node.ref.path ?? node.ref.id)),
@@ -2596,6 +2601,27 @@ async function openAssetInEditor(node: AssetNode): Promise<void> {
     return;
   }
   await openTab(gameUri(node.file.name), soundViewTypeFor(node.file.name) ?? cr2wViewTypeFor(node.file.name));
+}
+
+/** Which rows of Game Assets have Open In...: the ones of a type some tool claims (src/opens.ts). */
+function showClaimedKinds(): void {
+  const kinds: Record<string, string> = { mesh: "mesh", mlsetup: "mlsetup", mltemplate: "mltemplate", xbm: "texture" };
+  const claimed = Object.entries(kinds).filter(([type]) => claimsForFile(`x.${type}`, tweakClaims.files).length);
+  void vscode.commands.executeCommand("setContext", "redcode.claimedKinds", ["assetFile.claimed", ...claimed.map(([, kind]) => `assetFile.${kind}`)]);
+}
+
+/** Open In... on a game file: the tools that claim its type, and REDcode's own view of it last. */
+async function openFileIn(node?: AssetNode): Promise<void> {
+  if (node?.kind !== "file") return;
+  const file = node.file.name;
+  const items: (vscode.QuickPickItem & { claim?: FileClaim })[] = [
+    ...claimsForFile(file, tweakClaims.files).map((claim) => ({ label: claim.label, description: claim.extension, claim })),
+    { label: "Open in REDcode", description: "the same as a click" },
+  ];
+  const pick = await vscode.window.showQuickPick(items, { title: path.win32.basename(file), placeHolder: "Open the file in" });
+  if (!pick) return;
+  if (pick.claim) await vscode.commands.executeCommand(pick.claim.command, fileArg(pick.claim, file));
+  else await vscode.commands.executeCommand(isGameTexture(file) ? "redcode.openTexture" : "redcode.openAssetInEditor", node);
 }
 
 /** The audio player for a .wem or .opus, the sound list for an .opusinfo, else undefined. */

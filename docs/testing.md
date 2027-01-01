@@ -31,6 +31,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [V3 TweakDB view](#v3-tweakdb-view) | By hand | C5 | 2026-10-15 | Pass, one fix |
 | [Add to Library (#19)](#add-to-library-19) | By hand | Requests | 2026-11-06 | Pass, one fix |
 | [Open contract (#22)](#open-contract-22) | By hand | Requests | 2026-11-06 | Pass |
+| [Open contract: game files (#70)](#game-files-70) | Unit checks; by script, in VS Code | Requests | 2027-01-01 | The checks **pass**; OF-1 to OF-7 not run |
 | [Animations A1 (#21)](#animations-a1) | By hand | Requests | 2026-11-06 | Pass |
 | [Animations A2 (#21)](#animations-a2) | By hand | Requests | 2026-11-15 | Pass, three fixes |
 | [Animations A3 (#21)](#animations-a3) | By hand | Requests | 2026-11-20 | Pass (owner, REDbridge 0.17.0), with three fixes |
@@ -696,6 +697,20 @@ Built 2026-11-05 for EDGEhack, in REDcode 0.10.6. F5 with **Run REDcode with Ope
 | 6 | Restart with plain **Run REDcode**, without Opens Test | Every record opens REDcode's page on a click again, and no record has **Open In...** |
 
 **Result (2026-11-06, the owner, on the laptop):** steps 1 to 6 pass, with no fixes.
+
+### Game files (#70)
+
+Built 2027-01-01. Same F5: **Run REDcode with Opens Test (no other extensions)**. Opens Test claims `.anims`, `.wem` and `.mesh`. No game, no project.
+
+| Step | Do | Should see |
+|---|---|---|
+| OF-1 | In **Game Assets** press the magnifying glass, type `t2_064_pwa_jacket` and press Enter. Right-click a `.mesh` of the hits | **Open In...** is in the menu |
+| OF-2 | Pick it | A list at the top titled with the file's name: **Look at It in Opens Test**, **Open in Opens Test**, **Open in REDcode** |
+| OF-3 | Pick the first, then open the list again and pick the second | `Opens Test got {"path":"base\\..."}`, then `Opens Test got "base\\..."`, both with the whole game path |
+| OF-4 | Open the list again and pick **Open in REDcode** | The mesh opens in REDcode's 3D view, as with a click |
+| OF-5 | Search `q001_00c_trauma_arrives_male_average` and right-click the `.anims`. Then click it | **Open In...** has **Open in Opens Test** and **Open in REDcode**. The click still opens REDcode's animation view |
+| OF-6 | Search `.ent jacket` and right-click a file no one claims, and a folder | No **Open In...** |
+| OF-7 | F5 with **Run REDcode and EDGEanim** and right-click the same `.anims`, **Open In...**, **Open in EDGEanim** | It opens in the animation view |
 
 Before release 0.10.6 with `redcode.minBridgeVersion` 0.12.0: the smoke test passes against REDbridge 0.12.0, built from its tag (2026-11-06, game 2.5, in 21.4 s).
 
@@ -4841,7 +4856,7 @@ Two requests from EDGEmat ([REDcode issue #61](https://github.com/Edgemodders/RE
 
 From REDnode, asked by the owner on 2026-12-16 ([REDcode issue #55](https://github.com/Edgemodders/REDcode/issues/55)): a modder who uses no assistant can leave the MCP server off. Pack and Play sends its swap to REDnode's editor channel (`archives.reload`, REDnode 0.101.0), which asks the player once per game session. An older REDnode gets it through its MCP server as before. The sector view's Show in Game calls EDGEbuilder the same way (`service.call`, REDnode 0.70.0); a pick alone never opens the question. To be released after REDnode 0.101.0 or later is out.
 
-**Before:** Start the game with REDnode 0.101.0 or later (0.102.2 is in the game now) and load a save. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug (the list at the top of that view) and press F5. In the new window: File > Open Folder..., C:\Users\VYRAL\Documents\PairGame, and click the REDcode icon at the far left. PairGame's archive is in the game already, so the swap puts the same mod back.
+**Before:** Start the game with REDnode 0.101.0 or later (the one in the game now is newer) and load a save. In VS Code open the folder E:\Modding\Cyberpunk 2077\REDcode, pick **Run REDcode and EDGEanim** in Run and Debug (the list at the top of that view) and press F5. In the new window: File > Open Folder..., C:\Users\VYRAL\Documents\PairGame, and click the REDcode icon at the far left. PairGame's archive is in the game already, so the swap puts the same mod back.
 
 | Step | Do | Expected |
 |---|---|---|

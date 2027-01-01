@@ -7,7 +7,7 @@
 
 import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
-import { flatIs, matchKey, readClaims, type TweakClaim, type TweakMatch } from "./opens";
+import { flatIs, matchKey, readClaims, readFileClaims, type FileClaim, type TweakClaim, type TweakMatch } from "./opens";
 import { OpenRows } from "./openRows";
 import { mainFlats, shortType, shortValue } from "./tweakYaml";
 import type { TweakRecordFull, TweakTypes } from "./types";
@@ -129,9 +129,11 @@ export class TweakDb {
   }
 }
 
-/** The records other tools open (the open contract, src/opens.ts, REDcode issue #22), read from every installed extension. */
+/** The records and game files other tools open (the open contract, src/opens.ts, REDcode issue #22), read from every installed extension. */
 export class TweakClaims {
   private list: TweakClaim[] = [];
+  /** The types of game files other tools open (issue #70). */
+  files: readonly FileClaim[] = [];
 
   constructor(
     private readonly db: TweakDb,
@@ -142,7 +144,9 @@ export class TweakClaims {
 
   /** Reads the claims again, after extensions were installed or removed. */
   reload(): void {
-    this.list = readClaims(vscode.extensions.all, (m) => this.log(`Open contract: ${m}`));
+    const said = (m: string) => this.log(`Open contract: ${m}`);
+    this.list = readClaims(vscode.extensions.all, said);
+    this.files = readFileClaims(vscode.extensions.all, said);
   }
 
   get all(): readonly TweakClaim[] {
