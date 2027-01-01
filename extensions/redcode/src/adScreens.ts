@@ -26,7 +26,14 @@ const AdNode = "worldAdvertisementNode", AdPart = "AdvertisementWidgetComponent"
 const said = (v: Json): string | undefined => (typeof v?.$value === "string" && v.$value !== "0" && v.$value !== "None" ? v.$value : undefined);
 const partsOf = (entity: Json): Json[] => (Array.isArray(entity?.Data?.Chunks) ? entity.Data.Chunks.filter((c: Json) => c?.$type === AdPart) : []);
 /** The ads named on an entity's own copy in the sector. One that names none shows what its template says. */
-const placedParts = (node: Json): Json[] => partsOf(node?.instanceData?.Data?.buffer);
+const placedParts = (node: Json): Json[] => partsOf(placedData(node));
+const placedData = (node: Json): Json => node?.instanceData?.Data?.buffer;
+/** Which part of the template each of them stands for. The game goes by these numbers: a part whose number is not the template's
+ *  changes nothing, which is so for one of the game's own stands (seen in the game, AD-5). */
+const placedIds = (node: Json): string[] => {
+  const { Chunks, CruidDict } = placedData(node)?.Data ?? {};
+  return (Array.isArray(Chunks) ? Chunks : []).flatMap((c: Json, i: number) => (c?.$type === AdPart && CruidDict?.[i] ? [String(CruidDict[i])] : []));
+};
 /** An entity template keeps its parts twice; both have to say the same. */
 const templateParts = (root: Json): Json[] => [...(Array.isArray(root?.components) ? root.components.map((c: Json) => c?.Data ?? c).filter((c: Json) => c?.$type === AdPart) : []), ...partsOf(root?.compiledData)];
 
@@ -75,7 +82,7 @@ const apart = (a: readonly number[], b: readonly number[]): number => Math.hypot
 /** The screens among a sector's entries, with what each shows now. `unknown`: one in a shape an ad cannot have. */
 export async function readScreens(call: ScreensCall, sector: string, entries?: readonly number[]): Promise<{ screen: AdScreen; now: AdOn }[]> {
   const root = parsed(await call("cr2w.toJson", { path: sector })), nodes = listOf(root.nodes), data = listOf(root.nodeData), out: { screen: AdScreen; now: AdOn }[] = [];
-  const templates = new Map<string, AdOn>();
+  const templates = new Map<string, { shows: AdOn; ids: string[] }>();
   for (const [entry, d] of data.entries()) {
     if (entries && !entries.includes(entry)) continue;
     const n = nodes[Number(d.nodeIdx)], node = n?.Data ?? n;
@@ -83,8 +90,13 @@ export async function readScreens(call: ScreensCall, sector: string, entries?: r
     if (!now) continue;
     const file = node.$type === AdNode ? said(node.mesh?.DepotPath) : templateOf(node);
     if ((!now.format || (!now.always && !now.list)) && file && node.$type !== AdNode) {
-      if (!templates.has(file)) templates.set(file, adOf(templateParts(parsed(await call("cr2w.toJson", { path: file })))[0]));
-      const { format, ...shows } = templates.get(file)!;
+      if (!templates.has(file)) {
+        const parts = templateParts(parsed(await call("cr2w.toJson", { path: file })));
+        templates.set(file, { shows: adOf(parts[0]), ids: parts.map((p) => String(p.id)) });
+      }
+      const { shows: { format, ...shows }, ids } = templates.get(file)!, placed = placedIds(node);
+      // What its place says counts only when it is said of a part that the template has.
+      if (placed.length && !placed.some((id) => ids.includes(id))) now = { ...(now.format ? { format: now.format } : {}) };
       now = { ...(format ? { format } : {}), ...(now.always || now.list ? {} : shows), ...now };
     }
     const shape = AdShapes.find((s) => s.id === now.format)?.id;
@@ -141,25 +153,40 @@ export async function makeScreens(call: ScreensCall, work: string, screens: read
   };
   const whole = JSON.parse(await text(built.sector)), root = whole.Data.RootChunk, nodes = listOf(root.nodes), data = listOf(root.nodeData);
   if (data.length !== screens.length || nodes.length !== screens.length) throw new Error(`REDbridge made ${data.length} screens of ${screens.length}.`);
-  const templates = new Map<string, string>();
+  const templates = new Map<string, { json: Json; ads: Json[]; own?: string }>(), sources = new Map<string, Json>();
   for (const [i, s] of screens.entries()) {
     const d = data[i], n = nodes[Number(d.nodeIdx)], node = n?.Data ?? n;
     if (node?.$type !== s.kind || apart(point(d.transform?.position), s.at) > 0.03) throw new Error(`REDbridge made something else of ${s.name}.`);
-    const parts = node.$type === AdNode ? [node] : placedParts(node);
-    for (const p of parts) show(p, record);
-    if (parts.length) continue;
+    if (node.$type === AdNode) {
+      show(node, record);
+      continue;
+    }
+    // REDbridge gives the parts of a copy new numbers, and with those the game finds none of them in the template.
+    const placed = placedData(node)?.Data;
+    if (placed?.Chunks?.length) {
+      const key = s.sector.toLowerCase();
+      if (!sources.has(key)) sources.set(key, parsed(await call("cr2w.toJson", { path: s.sector })));
+      const src = sources.get(key)!, n0 = listOf(src.nodes)[Number(listOf(src.nodeData)[objects[i].from.index]?.nodeIdx)], was = placedData(n0?.Data ?? n0)?.Data;
+      if (JSON.stringify(was?.Chunks?.map((c: Json) => c.$type)) !== JSON.stringify(placed.Chunks.map((c: Json) => c.$type))) throw new Error(`REDbridge made something else of ${s.name}.`);
+      if (was.CruidDict) placed.CruidDict = was.CruidDict;
+    }
+    for (const p of placedParts(node)) show(p, record);
     const from = templateOf(node);
     if (!from) throw new Error(`${s.name} names no template.`);
-    let own = templates.get(from);
-    if (!own) {
-      own = files.template(templates.size + 1);
-      templates.set(from, own);
-      const { json } = await call<{ json: string | null }>("cr2w.toJson", { path: from }), t = JSON.parse(json ?? "null"), of = templateParts(t?.Data?.RootChunk);
-      if (!of.length) throw new Error(`${s.name} has no ad on it.`);
-      for (const p of of) show(p, record);
-      await make(own, (file) => call("cr2w.fromJson", { outFile: file, json: JSON.stringify(t) }));
+    if (!templates.has(from)) {
+      const { json } = await call<{ json: string | null }>("cr2w.toJson", { path: from }), t = JSON.parse(json ?? "null");
+      templates.set(from, { json: t, ads: templateParts(t?.Data?.RootChunk) });
     }
-    node.entityTemplate.DepotPath = { $type: "ResourcePath", $storage: "string", $value: own };
+    const t = templates.get(from)!, ids = placedIds(node);
+    if (!t.ads.length) throw new Error(`${s.name} has no ad on it.`);
+    // Each of its ads is said at its place: it can keep the game's template.
+    if (t.ads.every((p) => ids.includes(String(p.id)))) continue;
+    if (!t.own) {
+      t.own = files.template([...templates.values()].filter((x) => x.own).length + 1);
+      for (const p of t.ads) show(p, record);
+      await make(t.own, (file) => call("cr2w.fromJson", { outFile: file, json: JSON.stringify(t.json) }));
+    }
+    node.entityTemplate.DepotPath = { $type: "ResourcePath", $storage: "string", $value: t.own };
   }
   await make(files.sector, (file) => call("cr2w.fromJson", { outFile: file, json: JSON.stringify(whole) }));
   // The mod's own names, in place of the ones the builder gives.

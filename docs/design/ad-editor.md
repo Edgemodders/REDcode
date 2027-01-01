@@ -224,6 +224,8 @@ Built on 2026-12-31. One screen of the city shows only this ad, all the time. Th
 
 **How.** ArchiveXL can take a thing out of a sector but not change which ad it shows. So the game's screen goes, and an exact copy stands in its place, in one small sector of the mod's own (`src/adScreens.ts`, over REDbridge's `sector.build`). The copy names our ad: `enableOverride` and `adOverrideTDBID`, as the game's own fixed screens do. For about one device in eight only its template names the ad, so those get a template of the mod's own.
 
+**Part numbers.** What a sector says of a device's parts is matched to the template's parts by their numbers (`CruidDict`). Two things follow, both found in the game on 2026-12-31 (AD-5): REDbridge 0.25.0 gives a copy's parts new numbers, so REDcode puts the original ones back; and one of the game's own stands has a number its template does not have, so the game never reads the ad named there. Such a screen gets a template of the mod's own, and the lists say what its template shows.
+
 **What it refuses.** A screen another ad of the project has. A screen in a sector the project has its own copy of: ArchiveXL checks how many things a sector has before it takes one out. The ad can be named in that copy by hand. A screen in a shape an ad cannot have.
 
 A second mod that takes out the same screen, or replaces that sector, gets in the way of this one, as with every ArchiveXL removal.
@@ -238,7 +240,7 @@ A second mod that takes out the same screen, or replaces that sector, gets in th
 
 ## Not checked
 
-- **On This Screen** in the game (AD-5): that the copy lights its surroundings, and is not drawn twice from far away.
+- **On This Screen** in the game: a billboard and a street ad passed (AD-5, 2026-12-31). The street stand kept the game's ad; that is fixed (Part numbers, above) and is to be looked at again.
 - **Instead of** in the game. A new ad plays there as made (AD-1 and AD-2, 2026-12-31), on the screens; the tall street light boxes and the posters on walls are not from the ad list and keep the game's.
 - The game draws our blur as several copies side by side, cut at the layer's own box. To be looked at: the editor shows a soft blur.
 - How the game draws the glitch, the light and the blur; ours are our own.

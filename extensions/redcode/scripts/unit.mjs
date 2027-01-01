@@ -5407,7 +5407,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const as = require("../dist/adScreens.js"), ap = require("../dist/adProject.js");
     const id = (v) => ({ $type: "TweakDBID", $storage: "string", $value: v }), at = (x) => ({ $type: "Vector4", X: x, Y: 2, Z: 3, W: 1 }), place = (v) => ({ DepotPath: { $type: "ResourcePath", $storage: "string", $value: v } });
     const part = (o) => ({ $type: "AdvertisementWidgetComponent", enableOverride: 0, adOverrideTDBID: id("0"), adGroupTDBID: id("0"), format: "Format_0_7x1", ...o });
-    const own = part({ format: "Format_9x16", adGroupTDBID: id("Adverts.Kabuki") }), device = (chunks) => ({ $type: "worldEntityNode", entityTemplate: place("base\\gameplay\\devices\\advertising\\tall.ent"), instanceData: chunks ? { Data: { buffer: { Data: { Chunks: chunks } } } } : null });
+    const own = part({ id: "77", format: "Format_9x16", adGroupTDBID: id("Adverts.Kabuki") }), device = (chunks, number = "77") => ({ $type: "worldEntityNode", entityTemplate: place("base\\gameplay\\devices\\advertising\\tall.ent"), instanceData: chunks ? { Data: { buffer: { Data: { CruidDict: { 0: number }, Chunks: chunks } } } } : null });
     const nodes = [
       { $type: "worldMeshNode", mesh: place("a.mesh") },
       { $type: "worldAdvertisementNode", mesh: place("base\\billboard_g.mesh"), format: "Format_16x9", adGroupTDBID: id("Adverts.LittleChina"), enableOverride: 0, adOverrideTDBID: id("0") },
@@ -5415,10 +5415,12 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       device([part({ adGroupTDBID: id("Adverts.Watson") })]),
       device(undefined),
       { $type: "worldAdvertisementNode", mesh: place("base\\odd.mesh"), format: "Format_0_7x1", adGroupTDBID: id("Adverts.Watson") },
+      // What is said of a part that the template does not have, the game passes over.
+      device([part({ adGroupTDBID: id("Adverts.Watson") })], "5"),
     ];
     const sector = (list, order) => ({ Data: { RootChunk: { nodes: list.map((n) => ({ Data: n })), nodeData: { Data: order.map((n, i) => ({ nodeIdx: n, transform: { position: at(i * 10) } })) } } } });
     // Entry 5 is the second place of node 1: an entry is a place, not a node.
-    const game = sector(nodes, [0, 1, 2, 3, 4, 1, 5]), template = { Data: { RootChunk: { components: [{ Data: own }], compiledData: { Data: { Chunks: [own] } } } } };
+    const game = sector(nodes, [0, 1, 2, 3, 4, 1, 5, 6]), template = { Data: { RootChunk: { components: [{ Data: own }], compiledData: { Data: { Chunks: [own] } } } } };
     const files = new Map(), calls = [], copy = (v) => JSON.parse(JSON.stringify(v));
     const request = async (method, p) => {
       calls.push([method, p]);
@@ -5429,6 +5431,8 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       if (method === "sector.build") {
         const from = p.scene.objects.map((o) => o.from.index), all = game.Data.RootChunk.nodeData.Data, made = sector(from.map((i) => copy(nodes[all[i].nodeIdx])), from.map((_, i) => i));
         made.Data.RootChunk.nodeData.Data.forEach((d, i) => (d.transform.position = at(from[i] * 10)));
+        // As REDbridge 0.25.0 does: the parts of a copy get new numbers.
+        for (const { Data: n } of made.Data.RootChunk.nodes) if (n.instanceData) n.instanceData.Data.buffer.Data.CruidDict = { 0: "999" };
         files.set("sector", JSON.stringify(made)).set("block", JSON.stringify({ of: "built\\one.streamingsector" }));
         fs.writeFileSync(path.join(p.project, "one.xl"), "# theirs\nstreaming:\n  blocks: [ built\\one.streamingblock ]\n");
         return { sector: "sector", block: "block", xl: path.join(p.project, "one.xl"), sectorPath: "built\\one.streamingsector", blockPath: "built\\one.streamingblock", refused: [] };
@@ -5436,7 +5440,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       throw new Error(method);
     };
     const S = "base\\worlds\\Exterior_1.streamingsector", found = await as.readScreens(request, S);
-    assert.deepEqual(found.map((f) => [f.screen.entry, f.screen.shape, f.screen.name, f.now.always ?? f.now.list, f.screen.at[0]]), [[1, "16x9", "billboard_g", "Adverts.LittleChina", 10], [2, "16x9", "billboard_h", "Adverts.Cirrus", 20], [3, "9x16", "tall", "Adverts.Watson", 30], [4, "9x16", "tall", "Adverts.Kabuki", 40], [5, "16x9", "billboard_g", "Adverts.LittleChina", 50]], "the odd shape and the mesh are left out; a device's template fills in what its place does not say");
+    assert.deepEqual(found.map((f) => [f.screen.entry, f.screen.shape, f.screen.name, f.now.always ?? f.now.list, f.screen.at[0]]), [[1, "16x9", "billboard_g", "Adverts.LittleChina", 10], [2, "16x9", "billboard_h", "Adverts.Cirrus", 20], [3, "9x16", "tall", "Adverts.Watson", 30], [4, "9x16", "tall", "Adverts.Kabuki", 40], [5, "16x9", "billboard_g", "Adverts.LittleChina", 50], [7, "9x16", "tall", "Adverts.Kabuki", 70]], "the odd shape and the mesh are left out; a device's template fills in what its place does not say");
     assert.ok(found.every((f) => f.screen.sector === S.toLowerCase()));
     assert.match(as.adWords(game, 2), /always shows/);
     assert.equal(as.adWords(game, 0), undefined);
@@ -5453,7 +5457,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const list = read(f.screens.sector).Data.RootChunk.nodes.map((n) => n.Data);
     assert.deepEqual([list[0].enableOverride, list[0].adOverrideTDBID.$value, list[0].adGroupTDBID.$value], [1, record, "Adverts.LittleChina"]);
     const chunk = list[1].instanceData.Data.buffer.Data.Chunks[0];
-    assert.deepEqual([chunk.enableOverride, chunk.adOverrideTDBID.$value], [1, record]);
+    assert.deepEqual([chunk.enableOverride, chunk.adOverrideTDBID.$value, list[1].instanceData.Data.buffer.Data.CruidDict[0], list[1].entityTemplate.DepotPath.$value.split("\\").pop()], [1, record, "77", "tall.ent"], "its part keeps the game's number, by which the game finds it");
     assert.equal(list[2].entityTemplate.DepotPath.$value, f.screens.template(1), "one whose ad only its template names gets a template of the mod's own");
     const mine = read(f.screens.template(1)).Data.RootChunk;
     assert.deepEqual([mine.components[0].Data.adOverrideTDBID.$value, mine.compiledData.Data.Chunks[0].enableOverride], [record, 1]);
@@ -5463,6 +5467,10 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const build = calls.find((c) => c[0] === "sector.build")[1];
     assert.deepEqual(build.removals.map((r) => [r.index, r.hash]), [[1, "h1"], [3, "h3"], [4, "h4"]]);
     assert.deepEqual(fs.readdirSync(t.cache), [], "the build folder is gone");
+    // One whose place speaks of a part that is not there gets a template of the mod's own too.
+    s.where.screens = [found[5].screen];
+    s = await ap.applyAd(t, dir, "My Mod", name, s);
+    assert.equal(read(f.screens.sector).Data.RootChunk.nodes[0].Data.entityTemplate.DepotPath.$value, f.screens.template(1));
     // A game update numbered the entries again: it is found by its place, or named when it is gone.
     s.where.screens = [{ ...found[0].screen, entry: 3 }];
     s = await ap.applyAd(t, dir, "My Mod", name, s);
