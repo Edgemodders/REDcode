@@ -109,7 +109,7 @@ The theme is one file in the project, so the editor opens again as it was left, 
 | TH2 | The colors, with a preview of the Escape menu and the HUD | A whole new set shows in the game's menus and HUD |
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
 | TH3b | The fonts and text sizes, with the preview | A chosen font is in the game's menus and HUD, and Russian and Japanese still read |
-| TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode. The way is known: a theme of our own in the list, switched on by a script, changes an open menu at once (TH-4, 2026-12-31). To find out first: whether the game can read a theme's file again while it runs. It does not take a changed list (TH-9's first run, 2026-12-31), so the list would hold our themes from the start and only their own files be swapped (TH-9's second run) | A changed color shows without a restart |
+| TH4 | **Try in Game**, in another form than planned: switch between versions of a theme in the running game. A color that changes while it is edited is not possible (TH-9, below). Proposed, the owner decides | Two versions of a theme, switched in an open inventory without a restart |
 
 ## TH1 as built
 
@@ -211,6 +211,28 @@ Built on 2026-12-31. **Fonts** stands between **Colors** and **Background**.
 | The preview | All five screens, in the font as it will be. A click on a text picks its font |
 
 Checked: files written by Apply were read back from the project over REDbridge. Both kinds of font have the width that was meant, and the rest of each file is the same as the game's. Seen in the game on 2026-12-31 (TH-6), in the menus and the HUD.
+
+## TH4: Try in Game, what the game allows
+
+The plan was a color that changes in the running game while it is edited. The game does not allow it (TH-9, two runs, 2026-12-31 and 2027-01-01):
+
+| Tried | What the game did |
+|---|---|
+| Another list of colors, swapped into the running game | Nothing. It reads the list once, when it starts |
+| Another file for a theme that is in the list, swapped in | Nothing, also after the theme was switched off and on, and after a save was loaded again |
+| A theme in the list that was never on before | It had been read at the start as well |
+| A script that changes the colors once the file is loaded (TH-1) | Nothing. The script finds no colors in it any more |
+| **Switching between themes that were in the list at the start** | **The open menu changes at once, also back to the game's own colors** |
+
+So the last row is what Try in Game can be built on.
+
+**Proposed: versions.** In the Theme Editor, **Keep** saves the colors as they are now as a version with a name, up to eight of them. **Try in Game** puts them all in one test archive, which the game takes at its next start. From then on a click on a version in REDcode changes the game's menus and HUD at once, and **Game's** brings the game's own colors back. A version that was changed after the start says that it needs a restart.
+
+- It needs REDnode on the modder's PC. A player needs nothing, as before: Apply writes one version, the chosen one.
+- It switches the colors of the list. The red pictures, the background, the fonts and the city on the map stay as they were at the start. Not checked: how much that shows when two versions differ a lot.
+- The test archive is taken out again with **Stop Trying**.
+
+Other ways, not recommended: leave Try in Game out, so that each look costs a start of the game; or look for the colors in the game's memory from a plugin, which breaks with game patches and can crash the game.
 
 ## Agreed
 
