@@ -248,6 +248,6 @@ A second mod that takes out the same screen, or replaces that sector, gets in th
 - Colors: the game shows an ad brighter and paler than the editor, mostly by the game's exposure and glow (AE-9). The box with hard edges around the moving Tiancha's face is in the game too, fainter.
 - Some moving ads stand still when V is far away: All Foods 2 moves from about 10 m and holds at one picture from about 35 m (AE-9). The game's files mark moments in an ad to pause at, and it held at a full picture, so it probably holds there. Not known: from which distance, and why Combatcab, which has such marks too, moves from farther away. An ad of ours has no such marks. Whether it then always moves, or stops anywhere, is to be looked at.
 - How the game picks an ad from a group. A new one in a full list was on 6 of about 11 screens in one place, on none of 5 in another, and on 1 of about 9 in the city center.
-- How far away a screen gives way to its still picture: not yet at 87 m.
+- How far away the smaller screens give way to their still picture: one 12.9 m wide had not at 109 m. A large billboard, 14.7 m wide, does at about 127 m, and takes our ad back at the same distance (AD-3, 2027-01-01).
 - Whether anything can be done about the baked pictures seen from afar.
 - Each drawing is stored twice in its file. Which one the game reads is not known, so REDcode writes both.
