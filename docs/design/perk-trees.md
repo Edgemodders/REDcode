@@ -211,6 +211,7 @@ PT0 showed that a save keeps a new perk by its name, and that a save made withou
 
 | For the modder | |
 |---|---|
+| Stats of one name | The game calls some stats the same: **Health** is also the name of Poise. The record's own word stands beside each of them |
 | Names are not used twice | The perks file remembers every new perk that was applied (`born`). A new one gets the next free number |
 | Taking one out after Apply | The mod gives its points back to saves that have it, so the perk stays under **Taken out** in the panel. **Forget** drops it for good, for when nobody has played with it |
 | What a level does | The same choices as for the game's perks, and **Own Code**: nothing by itself |

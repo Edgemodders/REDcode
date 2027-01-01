@@ -1,7 +1,7 @@
 // The panel of the Perk Trees page (docs/design/perk-trees.md, PT2): what the picked perk is, and the boxes that change
 // it. The page (webview/perkTrees.ts) keeps the changes; the rules are in src/perkEdit.ts.
 
-import { bareNeeds, gonePerks, isCoded, levelText, mayNeed, MostLevels, newPerksOf, ownLevels, resetPerk, statText, takeOutPerk, type LevelChange, type PerkChange, type PerkChanges, type StatKind, type StatLine } from "../src/perkEdit";
+import { bareNeeds, gonePerks, isCoded, levelText, mayNeed, MostLevels, newPerksOf, ownLevels, resetPerk, statNote, statText, takeOutPerk, type LevelChange, type PerkChange, type PerkChanges, type StatKind, type StatLine } from "../src/perkEdit";
 import { newPerkWord, type BornPerks } from "../src/perkNew";
 import type { WireLink } from "../src/perkState";
 import type { PerkData, PerkPart, PerkTree, PerkTreePerk } from "../src/perkTypes";
@@ -319,11 +319,12 @@ function statLines(h: LevelHost, i: number): HTMLElement[] {
     const l = levels()[i];
     h.set(kind, i, { ...l, stats: (l.stats ?? []).flatMap((x, at) => (at !== n ? [x] : s ? [s] : [])) });
   };
-  const items = (): PickItem[] => data.stats.map((s) => ({ key: s.id, label: s.name, detail: s.uses.length ? `The game's perks: ${s.uses.join(", ")}` : "", tip: s.id, group: s.uses.length ? "The game's perks change these" : "More" }));
+  const items = (): PickItem[] => data.stats.filter((s) => s.uses.length || !/_inline\d+$/.test(s.id)).map((s) => ({ key: s.id, label: s.name, detail: [statNote(data, s.id), s.uses.length ? `The game's perks: ${s.uses.join(", ")}` : ""].filter(Boolean).join("\n"), tip: s.id, group: s.uses.length ? "The game's perks change these" : "More" }));
   lines.forEach((s, n) => {
     const row = el("div", "perkstat");
     const stat = data.stats.find((x) => x.id === s.stat);
-    const name = button(stat?.name ?? s.stat.replace(/^.*\./, ""), "Another stat", () => h.pick("Stat", items(), (id) => setLine("stat", n, firstLine(id, data.stats.find((x) => x.id === id)?.uses ?? [])), s.stat), "perkstatname");
+    const name = button(stat?.name ?? s.stat.replace(/^.*\./, ""), "Another stat", () => h.pick("Stat", items(), (id) => setLine("stat", n, firstLine(id, data.stats.find((x) => x.id === id)?.uses ?? [])), s.stat), "perkstatname"), word = statNote(data, s.stat);
+    if (word) name.append(el("span", "dim", ` ${word}`));
     const how = el("select");
     for (const k of Kinds) {
       const o = el("option", "", k.label);

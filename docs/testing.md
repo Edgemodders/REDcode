@@ -5027,6 +5027,7 @@ After: take EDGE Perk Screen Test out of EDGEdeck and deploy. Load the save from
 |---|---|
 | 2026-12-31, unit checks | 3 new in `scripts/unit.mjs`: the game's own circuits in a copied tree, the script and the tweak, Apply and Back with screens. All 268 pass |
 | 2026-12-31, by script and in Chrome (REDbridge 0.25.0) | All 172 circuits the game shows on the five attribute trees are in a copied tree, at the same spots. The test mod and a project applied on the page compile with the installed game's own compiler. Tried on the page as expected: the names, dragging a circuit by its frame, Length, the button's switch, Apply, a change after it, Undo, no error. Not run in VS Code, nothing run in the game |
+| 2027-01-01, EDGEweb's run (a test VS Code on 065cccd) | **PS-13 to PS-19 passed**, numbers read and pictures looked at: **My Body** has the 33 perks and 31 links of the game's Body at the same spots |
 
 ## New perks in the game's trees (PT5)
 
@@ -5072,6 +5073,7 @@ After: take both mods out of EDGEdeck and deploy. Load the save from before the 
 |---|---|
 | 2026-12-31, unit checks | 2 new in `scripts/unit.mjs`: a new perk through the file, its moves and its taking out; the tweak and the script, with names that are never used twice. All 270 pass |
 | 2026-12-31, by script and in Chrome (REDbridge 0.25.0) | Both test mods compile with the installed game's own compiler, also beside the screen of PT4 and another mod's new perk. Tried on the page as expected: PN-1 to PN-3, moving, linking, Undo, Apply, Take Out, Forget, the files going away, and PN-10 to PN-12. Found and mended: **Put Back** did nothing, without a word, when no place was free; the line **Click an empty place.** stayed after Esc. PN-8 and PN-9's second perk were not tried. Not run in VS Code, nothing run in the game |
+| 2027-01-01, EDGEweb's run (a test VS Code on 065cccd) | **PN-1 to PN-12 passed**. Found: the list of stats has some names twice, and only the tooltip told them apart (**Health** is also the name of Poise). Mended the same day: the record's own word stands beside each such name, in the list and in the panel (271 pass, seen on the page in Chrome) |
 
 ## Perk Trees (PT0)
 

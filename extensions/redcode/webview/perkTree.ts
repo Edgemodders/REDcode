@@ -263,8 +263,11 @@ export class TreeEditor implements StageUser {
       if (k === "z" && !e.shiftKey) this.step("undo");
       else if (k === "y" || k === "z") this.step("redo");
       else return false;
-    } else if (e.key === "Escape" && this.placing) this.place(false);
-    else if (e.key === "Escape" && this.selected) this.select(undefined);
+    } else if (e.key === "Escape" && this.placing) {
+      this.place(false);
+      // The button would look pressed: a key brings its ring out.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    } else if (e.key === "Escape" && this.selected) this.select(undefined);
     else if (e.key === "Delete" && this.desk.open && this.selected) this.change("out", takeOutPerk(this.changes, this.selected));
     else return false;
     return true;

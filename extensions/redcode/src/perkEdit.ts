@@ -107,6 +107,11 @@ export function tidyChanges(data: PerkData, changes: PerkChanges): PerkChanges {
 }
 
 const round = (v: number): string => String(Math.round(v * 1000) / 1000);
+/** The record's own word for a stat whose name another stat has too: two are called Health, and one of them is Poise. */
+export function statNote(data: Pick<PerkData, "stats">, id: string): string {
+  const name = data.stats.find((x) => x.id === id)?.name.toLowerCase(), word = id.replace(/^.*\./, "");
+  return name && name.replace(/\W/g, "") !== word.toLowerCase() && data.stats.some((x) => x.id !== id && x.name.toLowerCase() === name) ? word : "";
+}
 /** "Health +35", when the modder wrote no text. */
 export function statText(data: PerkData, s: StatLine): string {
   const name = data.stats.find((x) => x.id === s.stat)?.name ?? s.stat.replace(/^.*\./, "");

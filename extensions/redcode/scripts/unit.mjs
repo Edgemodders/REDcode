@@ -4620,6 +4620,11 @@ await check("packing several projects into one mod: the last wins, nothing is wr
   });
   const atlasOf = (slots, relic) => ({ places: slots.map((slot) => ({ slot })) });
   const withPlaces = { ...perkGame, art: { attribute: atlasOf(Object.keys(perkGame.places).filter((s) => !perkGame.places[s].relic)), relic: atlasOf([]) } };
+  await check("perk trees: two stats of one name are told apart by the record's own word", () => {
+    const stats = [["BaseStats.Health", "Health"], ["BaseStats.Poise", "Health"], ["BaseStats.AimInTime", "ADS Time"], ["BaseStats.AimTime", "ADS Time"], ["BaseStats.Armor", "Armor"]].map(([id, name]) => ({ id, name, uses: [] }));
+    assert.deepEqual(stats.map((s) => pe.statNote({ stats }, s.id)), ["", "Poise", "AimInTime", "AimTime", ""]);
+    assert.equal(pe.statNote({ stats }, "BaseStats.None"), "");
+  });
   await check("perk trees: a new perk goes to an empty place, moves, links and leaves as the game's own do", () => {
     const empty = pe.emptyPlaces(withPlaces, gameTree, {});
     assert.ok(empty.length, "the test's tree has an empty place");
