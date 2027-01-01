@@ -5171,6 +5171,9 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     const l = (anchor, X, Y, margin = {}) => ({ anchor, anchorPoint: { X, Y }, margin: { ...none, ...margin } });
     assert.deepEqual(canvasBox(l("Centered", 0.5, 0.5, { left: 10 }), 100, 50, 1000, 500), { x: 460, y: 225, w: 100, h: 50 });
     assert.deepEqual(canvasBox(l("BottomRight", 1, 1, { right: 5, bottom: 7 }), 100, 50, 1000, 500), { x: 895, y: 443, w: 100, h: 50 });
+    // The other side's margin is nothing to it, but for the top's at the middle of the bottom (the game's Rookie perks and their circuits).
+    assert.deepEqual(canvasBox(l("CenterRight", 1, 0.5, { left: 9, bottom: 10 }), 100, 50, 1000, 500), { x: 900, y: 215, w: 100, h: 50 });
+    assert.deepEqual(canvasBox(l("BottomCenter", 0, 1, { left: 76, top: 18 }), 100, 50, 1000, 500), { x: 576, y: 468, w: 100, h: 50 });
     assert.deepEqual(canvasBox(l("Fill", 0, 0, { left: 10, right: 20 }), 1, 1, 1000, 500), { x: 10, y: 0, w: 970, h: 500 });
     assert.deepEqual(slotBox({ HAlign: "Center", VAlign: "Fill", margin: none }, 100, 50, { x: 200, y: 0, w: 300, h: 80 }), { x: 300, y: 0, w: 100, h: 80 });
   });

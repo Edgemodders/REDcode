@@ -48,7 +48,7 @@ function cell(pieces: readonly CellPiece[]): string[] {
     if (d.hidden === "around" || (d.hidden && d.role !== "lock") || d.role === "points") continue;
     const [a, b, p, q, x, y] = d.m, at = (u: number, v: number) => [num(a * u + p * v + x), num(b * u + q * v + y)];
     if (d.kind === "text" && d.text) {
-      if (d.role === "level") out.push(`      this.Count(cell, ${at(0, 0).join(", ")}, ${Math.round(d.text.size)}, ${name(d.text.weight ?? "Medium")}, ${name(d.bind?.tintColor)});`);
+      if (d.role === "level") out.push(`      this.Count(cell, ${at(d.w * d.text.ax, d.h / 2).join(", ")}, ${Math.round(d.text.size)}, ${name(d.text.weight ?? "Medium")}, ${name(d.bind?.tintColor)});`);
       continue;
     }
     if (d.kind !== "image" || !d.atlas || !d.part) continue;
@@ -790,10 +790,13 @@ public class PerkKeeper extends ScriptableSystem {
   public final func Open(id: CName) -> Bool {
     let screen: ref<PerkScreenInfo> = this.Screen(id);
     let popup: ref<PerkScreenPopup>;
-    if !IsDefined(screen) || !IsDefined(this.V()) || (IsDefined(this.m_popup) && this.m_popup.IsInitialized()) {
+    if !IsDefined(screen) || !IsDefined(this.V()) {
       return false;
     };
     popup = PerkScreenPopup.Make(screen, !GameInstance.GetBlackboardSystem(this.GetGameInstance()).Get(GetAllBlackboardDefs().UI_System).GetBool(GetAllBlackboardDefs().UI_System.IsInMenu));
+    if !PerkDoor.Get().Enter(popup) {
+      return false;
+    };
     this.m_popup = popup;
     GameInstance.GetUISystem(this.GetGameInstance()).QueueEvent(ShowCustomPopupEvent.Create(popup));
     return true;
@@ -804,6 +807,107 @@ public class PerkKeeper extends ScriptableSystem {
       this.m_popup.Draw();
     };
   }
+}
+
+// --- when a screen may open --------------------------------------------------------------------
+
+// Codeware shows a popup only when no other has its place, and a popup that never closed keeps that place until the game
+// ends. So none opens behind a loading screen, and one that is open when another save loads is cleared away.
+public class PerkDoor extends ScriptableService {
+  private let m_bar: wref<LoadingScreenProgressBarController>;
+  private let m_barSince: Float;
+  private let m_popup: ref<PerkScreenPopup>;
+  private let m_popupSince: Float;
+
+  public final static func Get() -> ref<PerkDoor> {
+    return GameInstance.GetScriptableServiceContainer().GetService(n"//MODULE//.PerkDoor") as PerkDoor;
+  }
+
+  private cb func OnLoad() {
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Session/BeforeEnd", this, n"OnSessionEnd");
+  }
+
+  private cb func OnSessionEnd(event: ref<GameSessionEvent>) {
+    this.Clear();
+  }
+
+  private final func Now() -> Float {
+    return EngineTime.ToFloat(GameInstance.GetEngineTime(GetGameInstance()));
+  }
+
+  private final func Since(time: Float) -> Float {
+    let past: Float = this.Now() - time;
+    return past < 0.0 ? 100000.0 : past;
+  }
+
+  public final func LoadingStarts(bar: wref<LoadingScreenProgressBarController>) -> Void {
+    this.m_bar = bar;
+    this.m_barSince = this.Now();
+  }
+
+  public final func LoadingEnds(bar: wref<LoadingScreenProgressBarController>) -> Void {
+    if this.m_bar == bar {
+      this.m_bar = null;
+    };
+  }
+
+  // No loading screen stays for longer than this; should the game keep an old one, screens open again all the same.
+  private final func IsLoading() -> Bool {
+    return GameInstance.GetSystemRequestsHandler().IsPreGame() || (IsDefined(this.m_bar) && this.Since(this.m_barSince) < 180.0);
+  }
+
+  public final func Enter(popup: ref<PerkScreenPopup>) -> Bool {
+    let manager: ref<CustomPopupManager> = CustomPopupManager.GetInstance();
+    if this.IsLoading() || !IsDefined(manager) || !manager.IsInitialized() {
+      return false;
+    };
+    // It is on the screen, or on its way there.
+    if IsDefined(this.m_popup) && !this.m_popup.IsGone() && (this.m_popup.IsInitialized() || this.Since(this.m_popupSince) < 3.0) {
+      return false;
+    };
+    if ArrayContains(manager.m_notificationQueues, popup.GetQueueName()) {
+      return false;
+    };
+    this.m_popup = popup;
+    this.m_popupSince = this.Now();
+    return true;
+  }
+
+  // The screen that stood when the game was left: nothing would ever close it.
+  public final func Clear() -> Void {
+    let manager: ref<CustomPopupManager> = CustomPopupManager.GetInstance();
+    if IsDefined(this.m_popup) && !this.m_popup.IsGone() {
+      this.m_popup.Abandon();
+      if IsDefined(manager) {
+        ArrayRemove(manager.m_notificationQueues, this.m_popup.GetQueueName());
+      };
+    };
+    this.m_popup = null;
+  }
+
+  public final func NewGame(controller: ref<inkGameController>) -> Void {
+    if IsDefined(this.m_popup) && !this.m_popup.IsGone() && this.m_popup.GetGameController() != controller {
+      this.Clear();
+    };
+  }
+}
+
+@wrapMethod(LoadingScreenProgressBarController)
+protected cb func OnInitialize() -> Bool {
+  PerkDoor.Get().LoadingStarts(this);
+  return wrappedMethod();
+}
+
+@wrapMethod(LoadingScreenProgressBarController)
+protected cb func OnUninitialize() -> Bool {
+  PerkDoor.Get().LoadingEnds(this);
+  return wrappedMethod();
+}
+
+@wrapMethod(PopupsManager)
+protected cb func OnPlayerAttach(playerPuppet: ref<GameObject>) -> Bool {
+  PerkDoor.Get().NewGame(this);
+  return wrappedMethod(playerPuppet);
 }
 
 // --- the screen --------------------------------------------------------------------------------
@@ -824,6 +928,12 @@ public class PerkScreenPopup extends InMenuPopup {
   private let m_tip: wref<inkCompoundWidget>;
   private let m_tipLines: wref<inkCompoundWidget>;
   private let m_over: Int32;
+  private let m_tipEdge: wref<inkWidget>;
+  private let m_tipFill: wref<inkWidget>;
+  private let m_hintsAt: wref<inkCompoundWidget>;
+  private let m_hints: ref<ButtonHintsEx>;
+  private let m_isUp: Bool;
+  private let m_isGone: Bool;
 
   public final static func Make(screen: ref<PerkScreenInfo>, inWorld: Bool) -> ref<PerkScreenPopup> {
     let self: ref<PerkScreenPopup> = new PerkScreenPopup();
@@ -852,6 +962,10 @@ public class PerkScreenPopup extends InMenuPopup {
     canvas.SetAnchor(inkEAnchor.Centered);
     canvas.SetAnchorPoint(Vector2(0.5, 0.5));
     canvas.Reparent(root);
+    // While playing, the game bends this layer like the HUD and its edges go out of sight.
+    if this.m_inWorld {
+      canvas.SetScale(Vector2(0.9, 0.9));
+    };
     this.m_canvas = canvas;
     this.m_container = canvas;
     this.SetContainerWidget(canvas);
@@ -890,11 +1004,26 @@ public class PerkScreenPopup extends InMenuPopup {
     super.OnInitialize();
     // The popup would close on the confirm key as well, which buys here.
     this.m_confirmAction = n"edge_perk_screen_none";
+    this.m_hints = ButtonHintsManager.GetInstance().SpawnButtonHints(this.m_hintsAt);
+    this.m_hints.SetStyle(n"popup");
+    this.DrawHints();
+  }
+
+  public final func IsGone() -> Bool {
+    return this.m_isGone;
+  }
+
+  // The game ends while the screen stands.
+  public final func Abandon() -> Void {
+    this.m_isGone = true;
+    this.Leave();
   }
 
   // While playing, the game has to be told that a screen is up. In a menu it knows.
   protected cb func OnShow() {
     super.OnShow();
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKey");
+    this.m_isUp = true;
     if this.m_inWorld {
       let ui: ref<UISystem> = GameInstance.GetUISystem(this.GetGame());
       ui.PushGameContext(UIGameContext.ModalPopup);
@@ -903,8 +1032,28 @@ public class PerkScreenPopup extends InMenuPopup {
     };
   }
 
+  // The keys are those of the screen's own input context, which is there by now.
+  protected cb func OnShown() {
+    super.OnShown();
+    this.DrawHints();
+  }
+
   protected cb func OnHide() {
     super.OnHide();
+    this.Leave();
+  }
+
+  protected cb func OnHidden() {
+    super.OnHidden();
+    this.m_isGone = true;
+  }
+
+  private final func Leave() -> Void {
+    if !this.m_isUp {
+      return;
+    };
+    this.m_isUp = false;
+    GameInstance.GetCallbackSystem().UnregisterCallback(n"Input/Key", this, n"OnKey");
     if this.m_inWorld {
       let ui: ref<UISystem> = GameInstance.GetUISystem(this.GetGame());
       ui.PopGameContext(UIGameContext.ModalPopup);
@@ -968,10 +1117,11 @@ public class PerkScreenPopup extends InMenuPopup {
     image.SetRenderTransformPivot(Vector2(0.5, 0.5));
     if c.long {
       image.SetNineSliceScale(true);
-      image.SetNineSliceGrid(c.grid);
+      image.SetNineSliceGrid(c.mirrored ? inkMargin(c.grid.right, c.grid.top, c.grid.left, c.grid.bottom) : c.grid);
     };
+    // A scale of -1 leaves the picture out.
     if c.mirrored {
-      image.SetScale(Vector2(-1.0, 1.0));
+      image.SetBrushMirrorType(inkBrushMirrorType.Horizontal);
     };
     if c.quarters > 0 {
       image.SetRotation(90.0 * Cast<Float>(c.quarters));
@@ -1066,42 +1216,103 @@ public class PerkScreenPopup extends InMenuPopup {
 
   private final func Hints() -> Void {
     let place: ref<inkCanvas> = new inkCanvas();
-    let hints: ref<ButtonHintsEx>;
     place.SetName(n"hints");
     place.SetFitToContent(true);
     place.SetHAlign(inkEHorizontalAlign.Right);
     place.SetAnchor(inkEAnchor.BottomRight);
     place.SetAnchorPoint(Vector2(1.0, 1.0));
+    place.SetRenderTransformPivot(Vector2(1.0, 1.0));
     place.SetMargin(inkMargin(0.0, 0.0, 100.0, 40.0));
     place.Reparent(this.m_canvas);
-    hints = ButtonHintsManager.GetInstance().SpawnButtonHints(place);
-    hints.AddButtonHint(n"click", GetLocalizedText("UI-ScriptExports-Buy0"));
-    hints.AddButtonHint(n"secondaryAction", GetLocalizedText("LocKey#93125"));
-    hints.AddButtonHint(n"cancel", GetLocalizedText("UI-UserActions-Close"));
+    this.m_hintsAt = place;
+  }
+
+  // Said again, a hint takes the key of the moment and is not there twice.
+  private final func DrawHints() -> Void {
+    if !IsDefined(this.m_hints) {
+      return;
+    };
+    this.m_hints.AddButtonHint(n"click", GetLocalizedText("UI-ScriptExports-Buy0"));
+    this.m_hints.AddButtonHint(n"secondaryAction", GetLocalizedText("LocKey#93125"));
+    this.m_hints.AddButtonHint(n"cancel", GetLocalizedText("UI-UserActions-Close"));
   }
 
   private final func Tip() -> Void {
-    let tip: ref<inkFlex> = new inkFlex();
+    let tip: ref<inkCanvas> = new inkCanvas();
     let lines: ref<inkVerticalPanel> = new inkVerticalPanel();
     tip.SetName(n"tip");
-    tip.SetFitToContent(true);
+    tip.SetSize(Vector2(860.0, 100.0));
     tip.SetVisible(false);
     this.Place(tip, this.m_canvas, 0.0, 0.0);
-    this.Box(tip, HDRColor(0.2, 0.5, 0.55, 1.0), HDRColor(0.02, 0.03, 0.05, 1.0));
+    this.m_tipEdge = this.TipSide(tip, n"edge", 0.0, HDRColor(0.2, 0.5, 0.55, 1.0));
+    this.m_tipFill = this.TipSide(tip, n"fill", 3.0, HDRColor(0.02, 0.03, 0.05, 1.0));
     lines.SetName(n"lines");
     lines.SetFitToContent(true);
-    lines.SetMargin(inkMargin(40.0, 34.0, 40.0, 36.0));
+    lines.SetChildOrder(inkEChildOrder.Forward);
+    lines.SetMargin(inkMargin(40.0, 34.0, 0.0, 0.0));
     lines.Reparent(tip);
+    lines.RegisterToCallback(n"OnArrangeChildrenComplete", this, n"OnTipArranged");
     this.m_tip = tip;
     this.m_tipLines = lines;
+  }
+
+  private final func TipSide(tip: ref<inkCompoundWidget>, name: CName, inside: Float, color: HDRColor) -> ref<inkWidget> {
+    let side: ref<inkRectangle> = new inkRectangle();
+    side.SetName(name);
+    side.SetAnchor(inkEAnchor.TopLeft);
+    side.SetMargin(inkMargin(inside, inside, 0.0, 0.0));
+    side.SetTintColor(color);
+    side.Reparent(tip);
+    return side;
+  }
+
+  // Only the game knows how high the lines are, and only once it has laid them out.
+  protected cb func OnTipArranged(widget: wref<inkWidget>) -> Bool {
+    this.SizeTip();
+  }
+
+  private final func SizeTip() -> Void {
+    let size: Vector2 = this.m_tipLines.GetDesiredSize();
+    let w: Float = MaxF(size.X, 300.0) + 80.0;
+    let h: Float = MaxF(size.Y, 60.0) + 70.0;
+    let now: Vector2 = this.m_tip.GetSize();
+    if AbsF(now.X - w) < 0.5 && AbsF(now.Y - h) < 0.5 {
+      return;
+    };
+    this.m_tip.SetSize(Vector2(w, h));
+    this.m_tipEdge.SetSize(Vector2(w, h));
+    this.m_tipFill.SetSize(Vector2(w - 6.0, h - 6.0));
   }
 
   private final func Line(text: String, size: Int32, weight: CName, color: HDRColor, above: Float) -> ref<inkText> {
     let label: ref<inkText> = this.Words(this.m_tipLines, text, 0.0, 0.0, size, weight, color, 0.0);
     label.SetLetterCase(textLetterCase.OriginalCase);
     label.SetWrapping(true, 780.0);
+    label.SetAnchorPoint(Vector2(0.0, 0.0));
     label.SetMargin(inkMargin(0.0, above, 0.0, 0.0));
     return label;
+  }
+
+  // The game's texts have marks for colours and keys, which a plain text would show as they are written.
+  private final static func Plain(text: String) -> String {
+    let from: Int32 = StrFindFirst(text, "<");
+    while from >= 0 {
+      let rest: String = StrMid(text, from);
+      let to: Int32 = StrFindFirst(rest, ">");
+      let put: String = "";
+      if to < 0 {
+        return text;
+      };
+      if StrBeginsWith(rest, "<Input") {
+        put = "[" + StrBeforeFirst(StrAfterFirst(StrLeft(rest, to), "actionName=\""), "\"") + "]";
+      };
+      if StrBeginsWith(rest, "<br") {
+        put = "\n";
+      };
+      text = StrLeft(text, from) + put + StrMid(rest, to + 1);
+      from = StrFindFirst(text, "<");
+    };
+    return text;
   }
 
   // --- how it stands ---
@@ -1216,7 +1427,7 @@ public class PerkScreenPopup extends InMenuPopup {
 
   // What a level does: the game's own text in the player's language where it is the game's level, else the mod's.
   private final func LevelText(label: ref<inkText>, perk: ref<PerkInfo>, level: Int32) -> Void {
-    let own: String = NotEquals(perk.keys[level], "") ? GetLocalizedText(perk.keys[level]) : "";
+    let own: String = NotEquals(perk.keys[level], "") ? PerkScreenPopup.Plain(GetLocalizedText(perk.keys[level])) : "";
     let record: ref<NewPerkLevelUIData_Record>;
     let numbers: ref<UILocalizationDataPackage>;
     if Equals(own, "") {
@@ -1294,13 +1505,24 @@ public class PerkScreenPopup extends InMenuPopup {
         this.Sound(n"ui_menu_perk_buy_fail");
       };
     };
-    if evt.IsAction(n"sell_perk") || evt.IsAction(n"secondaryAction") {
-      if this.m_keeper.Sell(this.m_screen, perk) {
-        this.Sound(n"ui_menu_perk_buy");
-        this.Draw();
-      } else {
-        this.Sound(n"ui_menu_perk_buy_fail");
-      };
+    if evt.IsAction(n"secondaryAction") {
+      this.GiveBack(perk);
+    };
+  }
+
+  // The middle mouse button gives a perk back on the game's own perk screens, whose input is not there in a popup.
+  private cb func OnKey(event: ref<KeyInputEvent>) {
+    if this.m_isUp && this.m_over >= 0 && Equals(event.GetKey(), EInputKey.IK_MiddleMouse) && Equals(event.GetAction(), EInputAction.IACT_Press) {
+      this.GiveBack(this.m_screen.perks[this.m_over]);
+    };
+  }
+
+  private final func GiveBack(perk: ref<PerkInfo>) -> Void {
+    if this.m_keeper.Sell(this.m_screen, perk) {
+      this.Sound(n"ui_menu_perk_buy");
+      this.Draw();
+    } else {
+      this.Sound(n"ui_menu_perk_buy_fail");
     };
   }
 

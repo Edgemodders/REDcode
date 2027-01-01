@@ -87,7 +87,7 @@ A mod opens it with one line of redscript. REDnode gets the same as a call from 
 | PT1 | The editor shows the game's six trees as the game draws them | They match pictures from the game |
 | PT2 | Change the game's trees | A changed tree plays in the game |
 | PT3 | Draw a new screen, with circuits that pick themselves (built) | A screen can be drawn and saved |
-| PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it (built, its game test to come) | A new screen plays in the game |
+| PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it (built, first game run 2027-01-01, to be run again) | A new screen plays in the game |
 | PT5 | New perks in the game's own trees (built, its game test to come) | A new perk plays in the game, and a save made without the mod costs no points |
 
 PT0 needs a save the owner can lose: the second test may damage it. The steps are in [Testing](../testing.html), Perk Trees (PT0).
@@ -167,11 +167,12 @@ Built 2026-12-31: **Apply** writes the screens beside the changed trees: `r6/scr
 |---|---|
 | The code | `src/perkScreenScript.ts` writes it. Each mod's script is a module of its own, `EdgePerkScreens.<mod>`, so mods made here stay out of each other's way |
 | Opening | A button on the Character screen above the game's own, or none (**In the game** in the screen's panel). The mod's code opens it with one line, from a menu or while playing |
-| Buying | The confirm key buys a level, the secondary one gives the last back, and **Reset** gives all back after a second press. A perk that another bought one needs cannot be given back |
+| Buying | The confirm key buys a level, the secondary one gives the last back, the middle mouse button too, and **Reset** gives all back after a second press. A perk that another bought one needs cannot be given back |
 | Points | The screen's own: so many at first and for each of V's levels, and more from the mod's code. Or the game's perk points or Relic points |
 | In the save | Each bought perk by its name, its level and the points it cost. A perk or level that a newer version of the mod no longer has gives its points back at the next load |
 | What levels do | Switched on when bought and again each time V comes into the game, since the game does not keep that |
 | Texts | A level taken from the game shows the game's own text, in the player's language. A title, name or text that is a LocKey (`LocKey#123`) is looked up too |
+| When it does not open | Behind a loading screen, in the main menu, or while another such screen stands: the call gives `false`. Codeware shows one at a time, and one that never closed would keep its place until the game ends. So one that stands while another save loads is cleared away |
 | Taking the mod out | The screen's own points and perks are gone with it. The game's points that were spent stay spent, so the panel says to reset first |
 
 ### For a mod's own code
@@ -230,7 +231,7 @@ PT0 showed that a save keeps a new perk by its name, and that a save made withou
 
 ## Not checked
 
-- Everything PT4 does in the game: the script compiles with the game's own compiler and has not run yet. Above all, whether the game draws a circuit made longer, turned or mirrored as the editor does. The steps are PO-1 to PO-14 in [Testing](../testing.html).
+- PT4 in the game after its first run (2027-01-01): buying, points, effects and the save work, and seven faults in how the screen shows and opens are mended but not seen again there. The steps are PO-1 to PO-14 in [Testing](../testing.html).
 - Everything PT5 does in the game: both test mods compile with the game's own compiler and have not run yet. Above all, whether the quest facts of a perk survive a save made without the mod, and whether what is missing is then bought back. The steps are PR-1 to PR-12 in [Testing](../testing.html).
 - What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back (seen in the game, 2027-01-01, PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

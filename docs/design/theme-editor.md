@@ -172,7 +172,7 @@ Built on 2026-12-31. **Inventory**, **Cyberware** and **Character** stand beside
 | Where they come from | The game's own screen files, as the first two do (`src/themeScreens.ts`). A game's worth of things is put into them: weapons, clothes, implants, points, six attributes. The body in the middle is left out, since it is a 3D figure in the game |
 | Their background | The theme's own menu background, or the game's when there is none, so colors and background are seen together |
 | States | One thing of each kind is shown as the mouse makes it (**Backpack** is under the mouse), and slots are shown full and empty |
-| The layout | These screens use more of the game's panel rules than the ads and perk trees do: margins for every child, room shared out, grids, panels filled from their end. They are in `src/inkLayout.ts` behind the option `panels`, so the ads and perk trees draw as before |
+| The layout | These screens use more of the game's panel rules than the ads and perk trees do: room shared out, grids, panels filled from their end. They are in `src/inkLayout.ts` behind the option `panels`, so the ads and perk trees draw as before |
 | Picking | As before. A thin line or bar can be clicked a little beside it |
 | Speed | About 18 s to read all five screens the first time, then about 12 ms to draw one |
 

@@ -20,7 +20,7 @@ type Json = Record<string, unknown>;
 const ScreenFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks.inkwidget";
 const StyleFile = "base\\gameplay\\gui\\fullscreen\\perks\\new_perks_style.inkstyle";
 /** Raise it when the art worked out from the files changes shape. */
-const ArtVersion = 6;
+const ArtVersion = 7;
 
 /** The atlases with the game's circuits: today's screens', and the older one's. */
 const CircuitAtlases = ["perks_new", "atlas_perks_connections"].map((a) => `base\\gameplay\\gui\\fullscreen\\perks\\${a}.inkatlas`);

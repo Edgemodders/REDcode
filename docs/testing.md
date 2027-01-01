@@ -132,7 +132,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 passed by EDGEweb's runs (2027-01-01) |
 | [What the editors' manuals turned up](#what-the-editors-manuals-turned-up) | By hand, in VS Code and the game | The Ad, Startup and Theme Editors | 2027-01-01 | MF-1 to MF-5 passed by EDGEweb's run; MF-6 (a start of the game) not run |
 | [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 passed by EDGEweb's run, but for three circuits in PS-6, fixed since |
-| [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 and PO-1 to PO-14 not run |
+| [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 passed 2027-01-01 (EDGEweb's run). PO partly run in the game the same day: most of it works, seven faults found and mended, to be run again |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -5112,7 +5112,7 @@ Before: a scratch WolvenKit project that may be thrown away, open in VS Code wit
 | PO-6 | Buy Steel Skin three times. Write down V's highest health before, and after each | The count under it goes 1/3, 2/3, 3/3. Highest health goes up by 50, 50 and about 35. The points go down by one each time. After the third it is green, and the circuits to **Pay Day** and **Side Step** look ready |
 | PO-7 | Write down V's money, and buy **Pay Day**, the upper small one | A line on the screen names it, and V has 100 more |
 | PO-8 | Buy **Side Step**, then **Giant** and **Core** | Giant costs 2 and opens only after both small ones, Core only after Giant. Their circuits turn green |
-| PO-9 | Try to give **Giant** back (the key named **Refund** at the bottom), then **Core**, then **Giant** | Giant cannot be given back while Core is bought. Then both go, and their points come back |
+| PO-9 | Try to give **Giant** back (R or the middle mouse button; the key is named at the bottom right), then **Core**, then **Giant** | Giant cannot be given back while Core is bought. Then both go, and their points come back |
 | PO-10 | Press Esc until you are playing. Press **F8**, then Esc, then **F7** | **EDGE HIDDEN** with one large perk, then **EDGE SCREEN**. The game slows or stops behind them, the mouse pointer shows, and after Esc V can walk and shoot as before |
 | PO-11 | Close it. Press **Ctrl+F7** and open EDGE SCREEN with F7 | 5 points more |
 | PO-12 | Save as a new save, quit to the main menu, load that save, and open EDGE SCREEN | The same perks are bought, the points are the same, and V's highest health is what it was |
@@ -5126,6 +5126,8 @@ After: take EDGE Perk Screen Test out of EDGEdeck and deploy. Load the save from
 | 2026-12-31, unit checks | 3 new in `scripts/unit.mjs`: the game's own circuits in a copied tree, the script and the tweak, Apply and Back with screens. All 268 pass |
 | 2026-12-31, by script and in Chrome (REDbridge 0.25.0) | All 172 circuits the game shows on the five attribute trees are in a copied tree, at the same spots. The test mod and a project applied on the page compile with the installed game's own compiler. Tried on the page as expected: the names, dragging a circuit by its frame, Length, the button's switch, Apply, a change after it, Undo, no error. Not run in VS Code, nothing run in the game |
 | 2027-01-01, EDGEweb's run (a test VS Code on 065cccd) | **PS-13 to PS-19 passed**, numbers read and pictures looked at: **My Body** has the 33 perks and 31 links of the game's Body at the same spots |
+| 2027-01-01, EDGEweb's run in the game, EDGE Perk Screen Test as first made | **As expected:** PO-1, PO-4, PO-6 to PO-8 and PO-11. PO-9 with the R key. PO-10 but for the screen's edges. PO-12's levels and points, and PO-13 through `Perks.Reset` (the button's question not pressed). PO-14's call and its fact, with no picture of the screen. **Seven faults:** a screen asked for behind a loading screen never closed, and none opened after it; no key hints, and the middle mouse button did nothing; the box beside a perk was cut off, its lines upside down and marks such as `<Rich>` in its texts; the turned circuit at the right was missing; each count stood about 25 too high; one perk of Reflexes and its circuit 9 and 18 off; opened while playing, the edges were out of sight |
+| 2027-01-01, all seven mended, by script | The seven test scripts compile with the installed game's own compiler. Of the game's Reflexes only the last Rookie perk and its circuit moved, to where the game's picture has them. Unit checks 291 pass. **Not run in the game since: PO-2, PO-3, PO-5, PO-9, PO-10 and PO-12 to PO-14 again** |
 
 ## New perks in the game's trees (PT5)
 

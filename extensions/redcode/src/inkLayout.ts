@@ -174,16 +174,17 @@ interface Layout {
   sizeCoefficient?: number;
 }
 
-/** Where a canvas of pw by ph puts a child of w by h. `ownSide`: a child held at a side takes only that side's margin. */
-export function canvasBox(l: Pick<Layout, "anchor" | "anchorPoint" | "margin">, w: number, h: number, pw: number, ph: number, ownSide = false): Box {
+/** Where a canvas of pw by ph puts a child of w by h. A child held at a side takes only that side's margin, but one held
+ *  at the middle of the bottom takes the top's too (both measured on the game's perk screen). */
+export function canvasBox(l: Pick<Layout, "anchor" | "anchorPoint" | "margin">, w: number, h: number, pw: number, ph: number): Box {
   const m = l.margin;
   const fillX = l.anchor === "Fill" || /^(Top|Bottom|Center)Fill/.test(l.anchor);
   const fillY = l.anchor === "Fill" || /^(Left|Right|Center)FillVer/.test(l.anchor);
   const side = /^(Right|Bottom)/.test(l.anchor) ? 1 : /^Center/.test(l.anchor) ? 0.5 : 0;
   const [ax, ay] = Anchors[l.anchor] ?? [fillX ? 0 : side, fillY ? 0 : side];
   return {
-    x: fillX ? m.left : ax * pw + (ownSide && ax === 1 ? 0 : m.left) - (ownSide && ax === 0 ? 0 : m.right) - l.anchorPoint.X * w,
-    y: fillY ? m.top : ay * ph + (ownSide && ay === 1 ? 0 : m.top) - (ownSide && ay === 0 ? 0 : m.bottom) - l.anchorPoint.Y * h,
+    x: fillX ? m.left : ax * pw + (ax === 1 ? 0 : m.left) - (ax === 0 ? 0 : m.right) - l.anchorPoint.X * w,
+    y: fillY ? m.top : ay * ph + (ay === 1 && l.anchor !== "BottomCenter" ? 0 : m.top) - (ay === 0 ? 0 : m.bottom) - l.anchorPoint.Y * h,
     w: fillX ? pw - m.left - m.right : w,
     h: fillY ? ph - m.top - m.bottom : h,
   };
@@ -376,7 +377,7 @@ export function inkDrawables(handles: InkHandles, root: Json, options: InkOption
       const l = layoutOf(c);
       const s = measure(c);
       if (k === "Flex") return [c, slotBox(l, s.w, s.h, { x: 0, y: 0, w: box.w, h: box.h }), holdOf(l)];
-      return [c, canvasBox(l, s.w, s.h, box.w, box.h, options.panels), [l.anchorPoint.X, l.anchorPoint.Y]];
+      return [c, canvasBox(l, s.w, s.h, box.w, box.h), [l.anchorPoint.X, l.anchorPoint.Y]];
     });
     if (k === "VerticalPanel" || k === "HorizontalPanel") {
       const down = k === "VerticalPanel";
