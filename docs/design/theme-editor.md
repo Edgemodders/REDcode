@@ -109,7 +109,7 @@ The theme is one file in the project, so the editor opens again as it was left, 
 | TH2 | The colors, with a preview of the Escape menu and the HUD | A whole new set shows in the game's menus and HUD |
 | TH3 | The inventory, cyberware and character screens in the preview, picking by a click, the screens with colors of their own | What the preview shows matches a picture from the game |
 | TH3b | The fonts and text sizes, with the preview | A chosen font is in the game's menus and HUD, and Russian and Japanese still read |
-| TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode. The way is known: a theme of our own in the list, switched on by a script, changes an open menu at once (TH-4, 2026-12-31) | A changed color shows without a restart |
+| TH4 | **Try in Game**: the colors change in the running game while they are edited, over REDnode. The way is known: a theme of our own in the list, switched on by a script, changes an open menu at once (TH-4, 2026-12-31). To find out first: whether the game takes a changed list that REDnode swaps in while it runs (TH-9) | A changed color shows without a restart |
 
 ## TH1 as built
 

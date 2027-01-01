@@ -1,6 +1,6 @@
 // SU0, TH0 and AD0 (docs/design/startup-editor.md, theme-editor.md, ad-editor.md): makes the test mods in a new folder.
 //   node tools/probes/editors/build.mjs <new folder outside the repo> [a word in the mods' names]
-// Writes eleven mods, each a folder and a zip to add in EDGEdeck:
+// Writes twelve mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Startup Test         the start videos emptied, our own video behind the main menu by script, other menu music
 //   EDGE Startup Test Team    a team's own start: a card, a video and a notice of ours in place of the game's
 //   EDGE Startup Test Menu    our own video behind the main menu by script and nothing else, to go with the team's start
@@ -12,6 +12,8 @@
 //   EDGE Theme Colors Test    a whole theme as the Theme Editor writes it (TH-5): Violet's colors, red pictures and background; not with EDGE Theme Test
 //   EDGE Theme Fonts Test     fonts as the Theme Editor writes them (TH-6): Comic Sans for Main, a game font of the .otf kind for Code and at another
 //                             size, Headings larger; goes with EDGE Theme Colors Test, not with EDGE Theme Test
+//   EDGE Theme Try Test       nothing to see by itself; beside it three archives of the same name to swap in while the game runs (TH-9),
+//                             each with the game's list of colors changed and two themes of our own in it; not with the two above
 //   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
@@ -162,6 +164,17 @@ const background = (x, y) => {
   const t = (x + y) / 2, line = (x * 10) % 1 < 0.01 || (y * 10) % 1 < 0.018 ? 0.35 : 0;
   return [0.05 + 0.75 * t + line, 0.1 + 0.25 * t + line, 0.55 - 0.5 * t + line, 1];
 };
+const common = "base\\gameplay\\gui\\common\\", mains = (...names) => names.map((x) => `MainColors.${x}`);
+const reds = mains("Red", "ActiveRed", "PanelRed"), blues = mains("Blue", "ActiveBlue", "PanelBlue");
+/** Gives the named colors of a list one value, in red, green and blue; how many there were. */
+const set = (doc, names, [Red, Green, Blue]) => {
+  let n = 0;
+  for (const s of doc.Data.RootChunk.styles) {
+    if (s.styleID.$value !== "MainColors" || s.state.$value !== "Default") continue;
+    for (const p of s.properties) if (names.includes(p.propertyPath.$value)) (Object.assign(p.value, { $type: "HDRColor", Value: { $type: "HDRColor", Alpha: 1, Blue, Green, Red } }), n++);
+  }
+  return n;
+};
 mods.push(
   await mod("EDGE Theme Test", "theme", async (m) => {
     await m.picture(`${Gui}pause_menu\\tex\\menu_bg_texture.xbm`, 3840, 2160, background);
@@ -173,16 +186,7 @@ mods.push(
     await m.copy("base\\gameplay\\gui\\fonts\\orbitron\\orbitron-black.fnt", "base\\gameplay\\gui\\fonts\\raj\\raj-semibold.fnt");
     // The list of colors at the game's own path with its reds violet, and a theme of our own in it that F9 lays over
     // everything: reds orange, blues white. The script changes the blues by itself.
-    const common = "base\\gameplay\\gui\\common\\", second = "edge\\theme_test\\second.inkstyle";
-    const reds = ["Red", "ActiveRed", "PanelRed"].map((x) => `MainColors.${x}`), blues = ["Blue", "ActiveBlue", "PanelBlue"].map((x) => `MainColors.${x}`);
-    const set = (doc, names, [Red, Green, Blue]) => {
-      let n = 0;
-      for (const s of doc.Data.RootChunk.styles) {
-        if (s.styleID.$value !== "MainColors" || s.state.$value !== "Default") continue;
-        for (const p of s.properties) if (names.includes(p.propertyPath.$value)) (Object.assign(p.value, { $type: "HDRColor", Value: { $type: "HDRColor", Alpha: 1, Blue, Green, Red } }), n++);
-      }
-      return n;
-    };
+    const second = "edge\\theme_test\\second.inkstyle";
     const list = JSON.parse((await bridge.toJson(`${common}main_colors.inkstyle`)).json), theme = JSON.parse((await bridge.toJson(`${common}themes\\main_colors_johnny.inkstyle`)).json);
     const own = structuredClone(list.Data.RootChunk.themes[0]);
     own.themeID.$value = "EdgeTest";
@@ -193,6 +197,36 @@ mods.push(
     await m.write(second, JSON.stringify(theme));
   }),
 );
+
+// TH-9, the first question of the Theme Editor's Try in Game: does the running game take a changed list of colors? The mod
+// is there before the game starts and changes nothing. The three archives take its place one after the other, as Pack and
+// Play does. Each has the game's list with other reds and two themes of our own in it, each theme a file of its own.
+if ("EDGE Theme Try Test".includes(only)) {
+  const name = "EDGE Theme Try Test", slot = (n) => `edge\\theme_try\\${n}.inkstyle`, johnny = `${common}themes\\main_colors_johnny.inkstyle`;
+  mods.push(await mod(name, undefined, (m) => m.copy(johnny, slot("none"))));
+  const [list, theme] = [await bridge.toJson(`${common}main_colors.inkstyle`), await bridge.toJson(johnny)].map((x) => x.json);
+  const orange = [1.3, 0.55, 0], yellow = [1.2, 1.1, 0.1], lime = [0.5, 1.2, 0.1], blue = [0.1, 0.35, 1.4], white = [1, 1, 1];
+  for (const [n, main, slots] of [[1, orange, { A: lime }], [2, orange, { A: lime, B: blue }], [3, yellow, { A: white, B: blue }]]) {
+    const work = path.join(out, "work", `try-${n}`), to = path.join(out, `${name} swaps`, String(n)), write = (p, doc) => bridge.fromJson(file(work, win(p)), { json: JSON.stringify(doc) });
+    const colors = JSON.parse(list);
+    set(colors, reds, main);
+    for (const id of ["A", "B"]) {
+      const own = structuredClone(colors.Data.RootChunk.themes[0]);
+      own.themeID.$value = `EdgeTry${id}`;
+      own.styleResource.DepotPath.$value = slot(id.toLowerCase());
+      colors.Data.RootChunk.themes.push(own);
+    }
+    await write(`${common}main_colors.inkstyle`, colors);
+    for (const [id, color] of Object.entries(slots)) {
+      const own = JSON.parse(theme);
+      if (!set(own, reds, color)) throw new Error("The theme has none of the reds");
+      await write(slot(id.toLowerCase()), own);
+    }
+    fs.mkdirSync(to, { recursive: true });
+    await bridge.pack(work, to, name.replace(/ /g, "_").toLowerCase());
+    console.log(`  swap ${n}: ${fs.readdirSync(to).join(", ")}`);
+  }
+}
 
 // The ad: a picture, two texts, a box and a gradient, with every kind of move, each at its own time.
 const layer = (o) => ({ opacity: 1, start: 0, end: 12, fadeIn: 0, fadeOut: 0, clips: [], color: [1, 1, 1], ...o });
