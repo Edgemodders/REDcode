@@ -56,7 +56,7 @@ The same list, in the order it plays. The game's three parts keep their order, a
 | Add | What it is |
 |---|---|
 | **Video...** | A clip of the team's own: a `.bk2`, or an MP4 converted on **Apply** as below |
-| **Card...** | A picture, a text or both, with moves, drawn with the [Ad Editor](ad-editor.html)'s layers and timeline: the team's name, credits, a thank you |
+| **Add Card** | A picture, a text or both, with moves, drawn with the [Ad Editor](ad-editor.html)'s layers and timeline: the team's name, credits, a thank you |
 | **Notice...** | A card with a plain layout to start from: a heading and a few lines, for a warning or a message of the team's own |
 
 1. Each row has its length and an on and off switch. Drag a row to move it.

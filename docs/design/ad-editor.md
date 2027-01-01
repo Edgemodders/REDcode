@@ -156,11 +156,11 @@ Built on 2026-12-31. **Edit a Copy**, at the top while one of the game's ads is 
 | Part | How it is |
 |---|---|
 | Layers | One for each thing the ad draws, with its name from the game's file. Texts stay texts, boxes stay boxes. Every picture is cut out of the game's sheet into `source/raw/ads` |
-| What the editor has no layer for | Drawn as a picture: a circle, a drawn shape, a frame, a gradient that fades away, a picture cut by a mask that stands still |
+| What the editor has no layer for | Drawn as a picture: a circle, a drawn shape, a frame, a gradient that fades away, a picture cut by a mask that stands still, or by wipes that stand still when a part has more than one |
 | Moves | The game's own steps become clips: slides, grows, turns, slants, fades, colors and the effects. A mover higher up in the game's file is worked into each layer it moves |
 | Shapes | Every shape the game's ad has, each with its own places. The shape shown last becomes the ad's own. Many of the game's ads are staged anew for each shape, with other lengths and other moves: such a shape has its own time (below) |
 | Where it shows | **Instead of** the game's ad, so the change is seen where the ad hangs. If another ad of the project has that place already, the copy joins the districts instead |
-| What did not come along | Named in a message: films, masks that move, a second wipe on one part |
+| What did not come along | Named in a message: films, masks that move, a second wipe that moves over the same part |
 | Which ads | 215 of the game's 303. The others are for screens with a shape of their own, such as vending machines, and the button says so |
 
 A moving ad of the game has many small clips: about 120 in the middle, 2,838 in the largest. A clip too narrow for its name shows a small sign for its kind.

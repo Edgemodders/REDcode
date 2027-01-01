@@ -6484,6 +6484,33 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     }
   });
 
+  await check("ad editor: in a copy, wipes that stand still are cut into the picture and the one that moves stays a clip", () => {
+    const { copyAd } = require("../dist/adCopy.js"), { drawCut } = require("../dist/adCuts.js"), { previewShape } = require("../dist/adPreview.js");
+    const layer = (clips) => ({ id: "p", name: "p", kind: "picture", file: "x.png", start: 0, end: 6, fadeIn: 0, fadeOut: 0, opacity: 1, color: [1, 1, 1], place: { x: 500, y: 300, w: 100, h: 50, turn: 0 }, clips });
+    const sheet = { width: 100, height: 50, data: new Uint8Array(100 * 50 * 4).fill(255) };
+    const copy = (still, clips = []) => {
+      const { file, item } = previewShape({ version: 1, name: "a", length: 6, loop: 0, shape: "16x9", shapes: ["16x9"], background: [0, 0, 0], light: [1, 1, 1], layers: [layer(clips)] }, "16x9"), root = structuredClone(file.items[item].root);
+      const find = (w) => (JSON.stringify(w.texturePart ?? "").includes("x.png") ? w : Object.values(w).flatMap((v) => (v && typeof v === "object" ? [find(v)] : [])).find(Boolean));
+      const image = find(root);
+      image.effects = [...(image.effects ?? []), ...still.map(([angle, transition], i) => ({ $type: "inkLinearWipeEffect", effectName: `still${i}`, angle, transition, isEnabled: 1 }))];
+      const { ad, cuts, left } = copyAd({ version: 1, items: { one: { ...file.items[item], root } }, sequences: file.sequences, parts: { "own|x.png": { texture: 0, x: 0, y: 0, w: 100, h: 50 } }, textures: ["x.xbm"], fonts: [], light: [1, 1, 1] }, "Mine", [{ id: "16x9", item: "one" }], "16x9", () => ({ w: 1, h: 1 }));
+      const px = drawCut({ cut: cuts[0], parts: { "own|x.png": { texture: 0, x: 0, y: 0, w: 100, h: 50, from: "s" } } }, () => sheet), seen = (x, y) => px.data[(y * 100 + x) * 4 + 3];
+      return { wipes: ad.layers[0].clips.filter((c) => c.kind === "wipe").map((c) => c.angle), masks: cuts[0].masks?.length ?? 0, left, seen };
+    };
+    // Right of a quarter, and left of two thirds named from the other side.
+    const two = copy([[90, 0.25], [270, 0.66]]);
+    assert.deepEqual([two.wipes, two.masks, two.left], [[], 2, []]);
+    assert.deepEqual([two.seen(23, 20), two.seen(27, 20), two.seen(64, 20), two.seen(68, 20)], [0, 255, 255, 0]);
+    const down = copy([[0, 0.5], [90, 0.5]]);
+    assert.deepEqual([down.seen(75, 10), down.seen(25, 40), down.seen(75, 40)], [0, 0, 255], "one down, one to the right");
+    const slanted = copy([[45, 0.5], [90, 0.1]]);
+    assert.deepEqual([slanted.seen(30, 10), slanted.seen(70, 40)], [0, 255]);
+    const one = copy([[90, 0.25]]);
+    assert.deepEqual([one.wipes, one.masks, one.left], [[90], 0, []], "one alone stays a wipe that can be changed");
+    const moving = copy([[90, 0.25]], [{ id: "w", kind: "wipe", to: 0, start: 1, end: 3, ease: "linear", angle: 0 }]);
+    assert.deepEqual([moving.wipes.every((a) => a === 0) && moving.wipes.length > 0, moving.masks, moving.left], [true, 1, []]);
+  });
+
   await check("ad editor: a shape with its own time changes by itself, and what a layer looks like changes in all", () => {
     const { adIn, changeIn, setOwnTime, lengthIn } = require("../dist/ads.js"), ap = require("../dist/adProject.js"), dir = fs.mkdtempSync(path.join(tmp, "owntime-"));
     const cleanAd = (ad) => ap.readAd(dir, ap.addAd(dir, "Own Time", ad)).ad;

@@ -8,7 +8,7 @@ import { cleanAd, freeId } from "./adClean";
 import { AdFonts, AdShapes, eased, shapeSize, timingOf, type Ad, type AdClip, type AdEase, type AdLayer, type AdLook, type AdMove, type AdMoveKind, type AdPlace, type AdShapeId, type AdTiming } from "./ads";
 import type { AdCut, AdFile } from "./adTypes";
 import { FontLine, InkHandles, inkDrawables, times, type InkColor, type InkDrawable, type InkEffectOn, type Matrix } from "./inkLayout";
-import { childrenOf, InkPlay, wipeTurned } from "./inkPlay";
+import { childrenOf, inkDown, InkPlay, wipeTurned } from "./inkPlay";
 import { partKey } from "./inkTypes";
 import type { Rgb } from "./inkWrite";
 
@@ -65,7 +65,8 @@ interface Piece {
   rest: Look;
   wipeAngle?: number;
   lightAngle?: number;
-  masks: { drawn: InkDrawable; to: Matrix }[];
+  /** What it is cut by: a mask, or a side of a line. */
+  masks: { drawn?: InkDrawable; to: Matrix }[];
 }
 
 const Fine = 1 / 30;
@@ -175,18 +176,15 @@ function readShape(file: AdFile, item: string, [w, h]: readonly [number, number]
   function effect(p: Piece, l: Look, d: InkDrawable, g: InkDrawable, alone: boolean, e: InkEffectOn): void {
     switch (e.$type) {
       case "inkLinearWipeEffect": {
-        const angle = numberOf(e, "angle");
-        let v = numberOf(e, "transition");
-        if (!alone) {
-          // The line goes over the group's box: where that is in the piece's own.
-          const r = times(inverse(boxed(g)), boxed(d)), across = Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.99, down = Math.abs(Math.cos((angle * Math.PI) / 180)) > 0.99;
-          if ((!across && !down) || Math.abs(r[1]) > 0.01 || Math.abs(r[2]) > 0.01 || r[0] <= 0 || r[3] <= 0) return void left.add("a wipe over several slanted parts");
-          v = across ? (v - r[4]) / r[0] : (v - r[5]) / r[3];
+        const angle = numberOf(e, "angle"), line = numberOf(e, "transition"), on = alone ? undefined : times(inverse(boxed(g)), boxed(d));
+        const w: Wipe = { of: `${g.id} ${angle}`, angle, mask: sideOf(angle, line, g, on) };
+        // The line goes over the group's box: where that is in the piece's own.
+        const across = Math.abs(Math.sin((angle * Math.PI) / 180)) > 0.99, down = Math.abs(Math.cos((angle * Math.PI) / 180)) > 0.99;
+        if (!on || ((across || down) && Math.abs(on[1]) <= 0.01 && Math.abs(on[2]) <= 0.01 && on[0] > 0 && on[3] > 0)) {
+          const v = Math.max(0, Math.min(1, !on ? line : across ? (line - on[4]) / on[0] : (line - on[5]) / on[3]));
+          w.shown = wipeTurned(angle) ? v : 1 - v;
         }
-        if (p.wipeAngle !== undefined && p.wipeAngle !== angle) return void left.add("a second wipe on the same part");
-        p.wipeAngle = angle;
-        v = Math.max(0, Math.min(1, v));
-        l.wipe = Math.min(l.wipe, wipeTurned(angle) ? v : 1 - v);
+        wipesAt.set(l, [...(wipesAt.get(l) ?? []), w]);
         return;
       }
       case "inkGlitchEffect":
@@ -207,7 +205,55 @@ function readShape(file: AdFile, item: string, [w, h]: readonly [number, number]
   for (const p of pieces.values()) settle(p, length, left);
   return { pieces: [...pieces.values()], cuts, length };
 }
-const masksAt = new WeakMap<Look, Piece["masks"]>();
+const masksAt = new WeakMap<Look, { drawn: InkDrawable; to: Matrix }[]>();
+
+/** A wipe over a piece at one moment. */
+interface Wipe {
+  /** Which one it is. */
+  of: string;
+  angle: number;
+  /** How much of the piece it shows; nothing when its line does not go along the piece's own box. */
+  shown?: number;
+  /** The side it shows, as a mask's box over the piece. */
+  mask: Matrix;
+}
+const wipesAt = new WeakMap<Look, Wipe[]>();
+/** The side of a wipe's line that shows, as a box twice as deep as `g`, from a piece's box that lies `on` it. */
+function sideOf(angle: number, line: number, g: Pick<InkDrawable, "w" | "h">, on?: Matrix): Matrix {
+  const turned = wipeTurned(angle), to = inkDown(angle), [x, y] = [to[0] * g.w, to[1] * g.h], k = (1 / (Math.abs(x) + Math.abs(y) || 1)) / 2;
+  // Along the line's way, 0 to 1 over the box, as the wipe itself goes; a turned one shows what lies behind it.
+  const m: Matrix = [x * k, 0, y * k, 0, 0.25 - (x + y) * (k / 2) - line / 2, 0.5];
+  if (turned) m[4] += line - 0.5;
+  return on ? times(m, on) : m;
+}
+const hides = (m: Matrix): boolean => m[4] + Math.min(0, m[0]) + Math.min(0, m[2]) < -0.002;
+/** A wipe that stands still is cut into the picture when there are others; one that moves becomes the piece's own. */
+function wipes(p: Piece, left: Set<string>): void {
+  const all = new Map<string, { first: Wipe; still: boolean; cuts: boolean; along: boolean }>();
+  for (const l of p.looks)
+    for (const w of (l.seen > 0.01 && wipesAt.get(l)) || []) {
+      const a = all.get(w.of);
+      if (!a) all.set(w.of, { first: w, still: true, cuts: hides(w.mask), along: w.shown !== undefined });
+      else {
+        a.still &&= w.mask.every((n, i) => Math.abs(n - a.first.mask[i]!) < 0.004);
+        a.cuts ||= hides(w.mask);
+        a.along &&= w.shown !== undefined;
+      }
+    }
+  const on = [...all.values()].filter((w) => w.cuts), baked = on.length > 1 || on.some((w) => !w.along) ? on.filter((w) => w.still && p.drawn.kind !== "text") : [];
+  p.masks.push(...baked.map((w) => ({ to: w.first.mask.map((n) => round(n)) as Matrix })));
+  const own = new Set<string>();
+  for (const w of on) {
+    if (baked.includes(w)) continue;
+    if (!w.along) left.add("a wipe over several slanted parts");
+    else if (p.wipeAngle !== undefined && p.wipeAngle !== w.first.angle) left.add("a second wipe that moves over the same part");
+    else {
+      p.wipeAngle = w.first.angle;
+      own.add(w.first.of);
+    }
+  }
+  for (const l of p.looks) for (const w of wipesAt.get(l) ?? []) if (own.has(w.of) && w.shown !== undefined) l.wipe = Math.min(l.wipe, w.shown);
+}
 const round6 = (m: Matrix): Matrix => m.map((n) => round(n, 100)) as Matrix;
 
 const poseKey = (l: Look): string => [l.x, l.y, l.w, l.h].map((n) => Math.round(n)).join() + "," + Math.round(l.turn * 2) + "," + round(l.slant, 50);
@@ -236,6 +282,7 @@ function settle(p: Piece, length: number, left: Set<string>): void {
     if (cuts && p.looks.some((l) => l.seen > 0.01 && masksAt.get(l)?.[i]?.to.some((n, k) => Math.abs(n - m.to[k]!) > 0.03))) left.add("a mask that moves over a part: the copy is cut as it is at rest");
     return cuts;
   });
+  wipes(p, left);
 }
 const inside = (m: Matrix): boolean => [[0, 0], [1, 0], [0, 1], [1, 1]].every(([u, v]) => [m[0] * u! + m[2] * v! + m[4], m[1] * u! + m[3] * v! + m[5]].every((n) => n > -0.02 && n < 1.02));
 
@@ -430,10 +477,10 @@ function madeOf(p: Piece, file: AdFile, left: Set<string>): Made | undefined {
   const d = p.drawn, r = p.rest, place: AdPlace = { x: round(r.x, 100), y: round(r.y, 100), w: round(Math.max(1, Math.abs(r.w)), 100), h: round(Math.max(1, Math.abs(r.h)), 100), turn: round(r.turn, 100) };
   const flip: [boolean, boolean] = [r.w < 0 !== /Horizontal|Both/.test(d.mirror ?? ""), r.h < 0 !== /Vertical|Both/.test(d.mirror ?? "")];
   const masks = p.masks.map((m) => {
-    const part = m.drawn.part ? file.parts[partKey(m.drawn.atlas ?? "", m.drawn.part)] : undefined;
+    const by = m.drawn, part = by?.part ? file.parts[partKey(by.atlas ?? "", by.part)] : undefined;
     // A piece that lies mirrored stands straight in the copy, with its picture mirrored: the mask is turned to fit.
     const to = times(m.to, [r.w < 0 ? -1 : 1, 0, 0, r.h < 0 ? -1 : 1, r.w < 0 ? 1 : 0, r.h < 0 ? 1 : 0]);
-    return { to, ...(m.drawn.invert ? { invert: true as const } : {}), ...(part ? { part: partKey(m.drawn.atlas ?? "", m.drawn.part!) } : {}) };
+    return { to, ...(by?.invert ? { invert: true as const } : {}), ...(part ? { part: partKey(by!.atlas ?? "", by!.part!) } : {}) };
   });
   const color: Rgb = [r.color[0], r.color[1], r.color[2]];
   const cut = (draw: AdCut["draw"], size: [number, number], named: string, tint = color): Made => {

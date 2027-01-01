@@ -130,7 +130,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
 | [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 passed by EDGEweb's runs (2027-01-01) |
-| [What the editors' manuals turned up](#what-the-editors-manuals-turned-up) | By hand, in VS Code and the game | The Ad, Startup and Theme Editors | 2027-01-01 | Checked by script; MF-1 to MF-6 not run |
+| [What the editors' manuals turned up](#what-the-editors-manuals-turned-up) | By hand, in VS Code and the game | The Ad, Startup and Theme Editors | 2027-01-01 | MF-1 to MF-5 passed by EDGEweb's run; MF-6 (a start of the game) not run |
 | [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 passed by EDGEweb's run, but for three circuits in PS-6, fixed since |
 | [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 and PO-1 to PO-14 not run |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
@@ -5379,6 +5379,7 @@ In the game, with AD0's tests or on any other day: AE-9, find the billboards of 
 | 2026-12-31, EDGEweb's run in EDGEkit (05082ab, REDbridge 0.25.0) | **AC-1 to AC-3 and AC-5 to AC-10 pass** (AC-3's Look: yes). **AC-4 failed**: in the shapes other than 16:9 figures were missing or stood wrong, since the copy had one timeline for shapes the game stages each by itself. Fixed the same day: a shape can have its own time. Also from its notes: only the tracks of the shape in sight are listed, the question for the name says which shape becomes the copy's own, and a click on the ruler where the loop begins moves the time marker |
 | 2026-12-31, by script, after the fix | All 215 ads in every shape against the game's drawing: 176 within 2 %, 203 within 10 %. In Chrome over the real REDbridge: a copy of All Foods 2 Animated is whole in all nine shapes; length, Own Time, Undo, order and the hidden tracks as in AC-11 to AC-14; Apply, read back, draws the same in nine shapes at 61 moments. |
 | 2026-12-31, EDGEweb's run in EDGEkit (a2ecd4a, REDbridge 0.25.0) | **AC-2, AC-4, AC-5 and AC-11 to AC-14 pass**, so the test passes (AC-4's Look: yes). The copy beside the game's ad in nine shapes, 14 to 21 moments each: the same lengths, and nearly every moment differs in under 2 % of the pixels; the most, 7 %, for a moment while the logo slides in. Its note, fixed after it: with **All Shapes** in sight the clock said the length of the shape shown before, not the longest's |
+| 2027-01-01, by script | Parts with more than one wipe, such as the letters of Combatcab Animated, lost all but one of them: the copy read COMBATBAB. Wipes that stand still are cut into the picture now. Unit check (291 pass). All 215 ads measured before and after: nothing worse, and four ads come over whole that did not. In Chrome the copy of Combatcab Animated and the game's ad at 4.95 s look the same |
 
 ## Ad Editor: the effects (AD4)
 
@@ -5539,6 +5540,7 @@ Since TH2 the editor opens on **Colors**: click **Background** at the top left b
 | 2027-01-01, EDGEweb's run (game 2.51, REDnode 0.107.5) | **TH-7 passes:** Russian, then Polish (Settings, the Graphics page too), then English again. Every letter is there, all in Comic Sans |
 | 2027-01-01, EDGEweb's run (the same save; Watson, Westbrook and City Center, near and far) | **TH-8's roads pass:** teal to pale, also behind and under the houses, no faint red anywhere; the houses violet with lighter edges. Only the districts' outlines and emblems keep red |
 | 2027-01-01, by script | Versions and Try in Game (TH4): one new unit check and one made longer (290 pass). The page in Chrome over a scratch project and the real REDbridge 0.25.0: TE-47 and TE-48 as expected, and **Try in Game** and **Stop Trying** with the host's part by script. Read back: the list has its ten themes and ours, its styles are the game's, and each theme has its own red. Found with it: since 65ffb95 (the same day) the right side stayed empty once the game's colors were read; mended. TE-49, TE-50 and TH-10 not run |
+| 2027-01-01, by EDGEweb's run | **TE-47 to TE-50 passed** on 82d1c77 (VS Code 1.151.1, REDbridge 0.25.0, a new scratch project). In TE-49 no file of the project or of the empty game folder changed. TH-10 not run |
 
 ## What the editors' manuals turned up
 
@@ -5551,13 +5553,14 @@ Before: a REDcode built from main in VS Code, a scratch REDcode project open, a 
 | MF-1 | Run **REDcode: Open Theme Editor**, click **Violet** and **Apply**. Close the tab, delete `source/archive/base/gameplay/gui/common/main_colors.inkstyle` from the project, and open the editor again | The top bar says "Not applied yet" and **Apply** can be clicked. After it, the file is back and the bar says "In the project" |
 | MF-2 | Close the tab. In `source/theme.json` change the number of `"game"` to `"1"` and save. Open the Theme Editor | The top bar says "Game updated". **Apply** takes as long as the first time and ends in "In the project" |
 | MF-3 | Click **Background**, **Gradient**, type `#2b6bff` into the text field beside the first color and press Enter. Press Ctrl+Z | The gradient turns blue, and Ctrl+Z gives the old color back. Then under **Colors**: set one color of the list by itself and click **Steel**: the top bar says that Ctrl+Z brings that color back |
-| MF-4 | Run **REDcode: Open Startup Editor**, press **Card...**, and drag the PNG from Windows Explorer onto the page with Shift held | The picture is a new layer of the card, and no tab opens with it |
+| MF-4 | Run **REDcode: Open Startup Editor**, press **Add Card**, and drag the PNG from Windows Explorer onto the page with Shift held | The picture is a new layer of the card, and no tab opens with it |
 | MF-5 | Run **REDcode: Open Ad Editor**, make a new ad, press **Box**, type `1024` into **Width**, `80` into **Height**, `512` into **Across**. Press **All Shapes**. Then press **Picture**, choose the PNG, and type another **Width** | The band reaches both edges in all nine shapes. The picture's **Height** follows its **Width** |
 | MF-6 | In the Startup Editor add the wide MP4 with **Video...**, **Apply**, then pack, install and start the game | The film plays whole in the middle of the screen with black above and below. **Look:** is it as wide as the screen, and not pulled out of shape? |
 
 | Run | Result |
 |---|---|
 | 2027-01-01, by script | Unit checks (289 pass) of what counts as applied, of a wide and a tall video's place, and of bands in the nine shapes. The theme page in Chrome: "Game updated", the line about Ctrl+Z, and a typed color with its undo. Not run in VS Code, nor in the game |
+| 2027-01-01, by EDGEweb's run | **MF-1 to MF-5 passed** on 82d1c77 (VS Code 1.151.1, REDbridge 0.25.0). The first Apply took 42.7 s, the one after a game update 35.0 s. In MF-4 the drag was made with browser events with Shift held, not by a hand from Explorer. MF-6 not run |
 
 ## Startup Editor (SU1)
 
