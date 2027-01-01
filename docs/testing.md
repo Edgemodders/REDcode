@@ -5351,7 +5351,7 @@ Built 2026-12-31. Needs a project and no game: an MP3 or M4A of a song of half a
 | SE-39 | Click the row's name **Menu Music** and press Space. Let it play past its end, then press Space again | The song plays and a line runs along the wave. At the end a second line starts at the left while the first runs out. Space stops it. **Look:** is the join smooth to hear? |
 | SE-40 | Type 99 into **Join** and press Enter, then 0.5 and Enter | 99 becomes a third of the part, at most 10. Then 0.5 |
 | SE-41 | Click **Menu Video**, choose the MP4 with sound, go back to **Menu Music** and click **From the Video** | The video's sound takes the song's place, by the video's name |
-| SE-42 | Drop a text file on the page, and then an OGG or another file that Windows cannot read | The first is refused in a line at the left. For the second a message says to save it as an MP3 or a WAV. The song stays |
+| SE-42 | Drop a text file on the page, then an OGG, then a text file renamed to `.mp3` | The first two are refused in a line at the left that says what to drop. For the third a message says to save it as an MP3 or a WAV. The song stays |
 | SE-43 | Click **Apply** | **In the project**, and a message that offers **Pack as REDmod** (not when the setting `redcode.pack.redmod` is on). `source/customSounds` has `<mod>_menu_music.wav`, `source/resources/info.json` names it, and `source/resources/r6/scripts/<mod>` has `startup_music.reds` |
 | SE-44 | Click **Pack as REDmod**, then run **REDcode: Pack** | `packed/mods/<mod>/customSounds` has the WAV and `packed/mods/<mod>/info.json` its line; `packed/r6/scripts/<mod>` has the script |
 | SE-45 | Click **Remove**, then **Apply** | The WAV and the script are gone and the list has no line of it. Ctrl+Z brings the song back in the editor |
@@ -5359,6 +5359,7 @@ Built 2026-12-31. Needs a project and no game: an MP3 or M4A of a song of half a
 | Date | Result |
 |---|---|
 | 2026-12-31, by script | A unit check of the cut, the fades (the join is as loud as the rest) and what Apply writes and takes out, beside another sound in the list (250 pass). Windows' reader on MP3, M4A, FLAC, WAV of 24 bits, MP4 with and without sound, OGG and Opus (not read, and said so). The page in Chrome over a scratch project and the real REDbridge 0.25.0: SE-36 to SE-43 but for the message, with the sound off. The script compiles with the installed game's own compiler. Nobody listened. Not run in VS Code, nor in the game |
+| 2026-12-31, EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: SE-36 to SE-45 pass, **Pack as REDmod** and its pack included; a song of 40 s was read in 2.3 s. SE-42 expected another line for an OGG: the step was wrong and is put right above; its third file was not tried. Files were dropped by a script, not from Explorer. SE-39's **Look** is left for the owner's ear |
 
 ## Startup Editor: the main menu's panel and logo (SU4)
 
@@ -5379,6 +5380,7 @@ Built 2026-12-31. Needs a project and no game: two pictures, best PNGs with see-
 | Date | Result |
 |---|---|
 | 2026-12-31, by script | A unit check of the places, the script, the sheet and what Apply writes and takes out (251 pass). The page in Chrome over a scratch project, the game's real menu and the real REDbridge 0.25.0: SE-46 to SE-54, with a stand-in for RAD's tool and without the tab's own windows (**Picture...** took a set file, **Take Out** was not asked). The scripts of both game tests compile with the installed game's own compiler. Not run in VS Code, nor in the game |
+| 2026-12-31, EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: SE-46 to SE-54 pass, **Picture...** and **Take Out** in their own windows included. Apply took 3.5 s. Files were dropped by a script, not from Explorer |
 
 ## Stop REDbridge
 
