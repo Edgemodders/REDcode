@@ -1,7 +1,8 @@
 // One of the game's own perk trees in the editor (docs/design/perk-trees.md, PT1 and PT2): perks dragged to other places,
 // linked, and changed in the panel (webview/perkPanel.ts). The rules are in src/perkEdit.ts.
 
-import { bareNeeds, changedTree, cleanChanges, mayNeed, movePerk, takeOutPerk, tidyChanges, type PerkChanges } from "../src/perkEdit";
+import { addPerk, bareNeeds, changedTree, cleanChanges, emptyPlaces, mayNeed, movePerk, takeOutPerk, tidyChanges, type PerkChanges } from "../src/perkEdit";
+import type { BornPerks } from "../src/perkNew";
 import { previewPlayer, treeLook, type WireLink } from "../src/perkState";
 import type { PerkPlace, PerkTree, PerkTreePerk } from "../src/perkTypes";
 import { placeAt, type PerkScene } from "./perkDraw";
@@ -25,11 +26,13 @@ export class TreeEditor implements StageUser {
   changes: PerkChanges = {};
   readonly steps = new Steps<Step>();
   private hold: Hold | undefined;
+  /** The next click puts a new perk in an empty place. */
+  private placing = false;
   private tell: () => void = () => undefined;
 
   constructor(
     private readonly desk: PerkDesk,
-    private readonly host: { /** The changes are other ones now. */ changed(): void; /** Undo went to another tree. */ turned(tree: PerkTree): void },
+    private readonly host: { /** The changes are other ones now. */ changed(): void; /** Undo went to another tree. */ turned(tree: PerkTree): void; /** New perks that Apply has written before. */ born(): BornPerks; /** No save has this one. */ forget(id: string): void },
     tree: PerkTree,
     public selected: string | undefined,
   ) {
@@ -39,11 +42,13 @@ export class TreeEditor implements StageUser {
   show(tree: PerkTree): void {
     if (tree === this.tree) return;
     this.tree = tree;
+    this.placing = false;
     this.selected = undefined;
     this.steps.part();
   }
   take(changes: PerkChanges): void {
     this.changes = tidyChanges(this.desk.data, changes);
+    this.placing = false;
     this.steps.clear();
   }
 
@@ -61,6 +66,7 @@ export class TreeEditor implements StageUser {
     const s = this.steps[way]({ changes: this.changes, tree: this.tree, selected: this.selected });
     if (!s) return;
     this.desk.stage.calm();
+    this.placing = false;
     this.changes = s.changes;
     this.selected = s.selected;
     this.host.changed();
@@ -79,10 +85,33 @@ export class TreeEditor implements StageUser {
     this.desk.keep({ selected: this.selected });
     this.scene = { art, icons, texts, screen, tree: now, look: treeLook(now.perks, this.links, player, tree.relic), level: player.level, selected: this.slotOf(this.selected), hover: undefined };
     stage.use(this);
+    stage.stage.classList.toggle("placing", this.placing);
     this.desk.bar();
     stage.draw();
     if (typed) this.tell();
     else this.panel();
+  }
+  /** Apply has written the new perks there are, or one is forgotten: the panel's list of those taken out. */
+  bornNow(): void {
+    if (!this.selected && !this.desk.stage.dragging) this.panel();
+  }
+  /** Another page has the picture now. */
+  rest(): void {
+    if (this.placing) this.place(false);
+  }
+  private place(on: boolean): void {
+    this.placing = on;
+    this.desk.stage.stage.classList.toggle("placing", on);
+    if (on) this.desk.stage.say("Click an empty place.");
+    else this.desk.stage.hush();
+    this.desk.stage.draw();
+  }
+  private put(p: StagePoint): void {
+    const slot = placeAt({ ...this.scene, screen: { ...this.scene.screen, places: this.places() } }, p.x, p.y, true), made = slot && addPerk(this.desk.data, this.tree, this.changes, this.host.born(), slot);
+    if (!made) return this.desk.stage.say("Click an empty place, or press Esc.");
+    this.place(false);
+    this.change("new", made.changes);
+    this.select(made.id);
   }
   private slotOf(id: string | undefined): string | undefined {
     return id ? this.now.perks.find((p) => p.id === id)?.slot : undefined;
@@ -100,7 +129,7 @@ export class TreeEditor implements StageUser {
   }
   /** The perk whose round handle shows, and where it is. */
   private handle(): { perk: PerkTreePerk; x: number; y: number } | undefined {
-    if (!this.desk.open || this.hold?.kind === "perk") return undefined;
+    if (!this.desk.open || this.placing || this.hold?.kind === "perk") return undefined;
     const perk = this.hold?.perk ?? this.perkIn(this.scene.hover) ?? this.perkIn(this.scene.selected);
     const place = this.placeOf(perk?.slot);
     if (!perk || !place) return undefined;
@@ -147,6 +176,10 @@ export class TreeEditor implements StageUser {
       }
       out.push(shape("line", "pull", { x1: from.x, y1: from.y, x2: hold.to.x, y2: hold.to.y }));
     }
+    if (this.placing) {
+      const empty = new Set(emptyPlaces(this.desk.data, this.tree, this.changes));
+      for (const p of this.places()) if (empty.has(p.slot)) frame(p, "place good");
+    }
     const h = this.handle();
     if (h) out.push(shape("circle", "handle", { cx: h.x, cy: h.y, r: 7 }));
     return out;
@@ -170,7 +203,7 @@ export class TreeEditor implements StageUser {
   }
 
   down(p: StagePoint): StageDrag | undefined {
-    if (!this.desk.open) return undefined;
+    if (!this.desk.open || this.placing) return undefined;
     if (this.overHandle(p)) return this.linking(this.handle()!.perk, p);
     const perk = this.perkIn(placeAt(this.scene, p.x, p.y));
     return perk && this.moving(perk);
@@ -221,6 +254,7 @@ export class TreeEditor implements StageUser {
     };
   }
   click(p: StagePoint): void {
+    if (this.placing) return this.put(p);
     this.select(this.perkIn(placeAt(this.scene, p.x, p.y))?.id);
   }
 
@@ -229,7 +263,8 @@ export class TreeEditor implements StageUser {
       if (k === "z" && !e.shiftKey) this.step("undo");
       else if (k === "y" || k === "z") this.step("redo");
       else return false;
-    } else if (e.key === "Escape" && this.selected) this.select(undefined);
+    } else if (e.key === "Escape" && this.placing) this.place(false);
+    else if (e.key === "Escape" && this.selected) this.select(undefined);
     else if (e.key === "Delete" && this.desk.open && this.selected) this.change("out", takeOutPerk(this.changes, this.selected));
     else return false;
     return true;
@@ -273,6 +308,9 @@ export class TreeEditor implements StageUser {
         return page.changes;
       },
       closed: this.desk.closed(),
+      born: this.host.born(),
+      add: emptyPlaces(data, this.tree, this.changes).length ? () => this.place(!this.placing) : undefined,
+      forget: (id) => this.host.forget(id),
       change: (kind, next) => this.change(kind, next),
       select: (id, look) => this.select(id, look),
       pick: (title, items, take, now) => stage.pick(title, items, take, now),

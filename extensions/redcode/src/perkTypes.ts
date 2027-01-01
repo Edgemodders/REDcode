@@ -8,6 +8,7 @@ export { fontFile, partKey } from "./inkTypes";
 export type { InkPart as PerkPart, Rgba } from "./inkTypes";
 import type { Circuit } from "./circuitRead";
 import type { PerkChanges } from "./perkEdit";
+import type { BornPerks } from "./perkNew";
 import type { PerkScreenDesign } from "./perkScreens";
 import type { PerkLevelMark, PerkNode, WireLink } from "./perkState";
 
@@ -131,6 +132,8 @@ export function styled(style: PerkStyle, property: string | undefined, state: st
 
 // What the page and its host tell each other.
 export type FromPerkPage = { type: "ready" } | { type: "log"; text: string } | { type: "record"; path: string } | { type: "changes"; changes: PerkChanges } | { type: "apply" } | { type: "back" } | { type: "newProject" }
+  /** A new perk that was taken out: no save has it. */
+  | { type: "forget"; id: string }
   /** A screen of the modder's own, by its file's name: changed, to be made (from one of the game's trees), to go. */
   | { type: "screen"; id: string; design: PerkScreenDesign }
   | { type: "newScreen"; from?: string }
@@ -141,7 +144,7 @@ export type ToPerkPage =
   | { type: "data"; data: PerkData; textures: string[]; fonts: Record<string, string> }
   | { type: "busy"; on: boolean }
   /** No project: there is nothing to keep changes in. */
-  | { type: "setup"; project?: string; dir?: string; changes: PerkChanges; applied: boolean; made: boolean; error?: string; screens: ScreenFile[]; /** The screen to show now. */ open?: string };
+  | { type: "setup"; project?: string; dir?: string; changes: PerkChanges; /** New perks that Apply has written before. */ born: BornPerks; applied: boolean; made: boolean; error?: string; screens: ScreenFile[]; /** The screen to show now. */ open?: string };
 
 /** A screen's file in the project: `id` is its name. */
 export interface ScreenFile {

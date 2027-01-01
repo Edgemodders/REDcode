@@ -18,6 +18,8 @@
 //                             size, Headings larger; goes with EDGE Theme Colors Test, not with EDGE Theme Test
 //   EDGE Theme Try Test       nothing to see by itself; beside it three archives of the same name to swap in while the game runs (TH-9),
 //                             each with the game's list of colors changed and two themes of our own in it; not with the two above
+//   EDGE Theme Try 2 Test     TH-9's second run: three themes of our own known from the start, two of them in an archive of their own
+//                             with two others of the same name beside it to swap in; not with any other theme test
 //   EDGE Ad Test              a new ad in most districts (the first run had it alone in Kabuki); two of the game's ads replaced, one at its
 //                             own paths and one by TweakXL, which is how the Ad Editor's Instead of does it, both alone in Kabuki;
 //                             Little China shows three moving ads of the game only, to compare with the Ad Editor's
@@ -280,6 +282,41 @@ if ("EDGE Theme Try Test".includes(only)) {
     await bridge.pack(work, to, name.replace(/ /g, "_").toLowerCase());
     console.log(`  swap ${n}: ${fs.readdirSync(to).join(", ")}`);
   }
+}
+
+// TH-9 again: its first run showed that a swapped list is not read. Here the list has our themes before the game starts
+// (A lime, B blue, C violet), and only the themes' own files are swapped: A after it was on, C before it ever was.
+if ("EDGE Theme Try 2 Test".includes(only)) {
+  const name = "EDGE Theme Try 2 Test", slot = (n) => `edge\\theme_try\\${n}.inkstyle`, johnny = `${common}themes\\main_colors_johnny.inkstyle`, themes = "edge_theme_try_2_themes";
+  const [list, theme] = [await bridge.toJson(`${common}main_colors.inkstyle`), await bridge.toJson(johnny)].map((x) => x.json);
+  const lime = [0.5, 1.2, 0.1], blue = [0.1, 0.35, 1.4], violet = [0.75, 0.2, 1.3], white = [1, 1, 1], yellow = [1.2, 1.1, 0.1], orange = [1.3, 0.55, 0];
+  const painted = (color) => {
+    const own = JSON.parse(theme);
+    if (!set(own, reds, color)) throw new Error("The theme has none of the reds");
+    return JSON.stringify(own);
+  };
+  const pack = async (n, to, slots) => {
+    const work = path.join(out, "work", `try-2-${n}`);
+    for (const [id, color] of Object.entries(slots)) await bridge.fromJson(file(work, win(slot(id))), { json: painted(color) });
+    fs.mkdirSync(to, { recursive: true });
+    await bridge.pack(work, to, themes);
+  };
+  mods.push(
+    await mod(name, undefined, async (m) => {
+      const colors = JSON.parse(list);
+      for (const id of ["A", "B", "C"]) {
+        const own = structuredClone(colors.Data.RootChunk.themes[0]);
+        own.themeID.$value = `EdgeTry${id}`;
+        own.styleResource.DepotPath.$value = slot(id.toLowerCase());
+        colors.Data.RootChunk.themes.push(own);
+      }
+      await m.write(`${common}main_colors.inkstyle`, JSON.stringify(colors));
+      await m.write(slot("b"), painted(blue));
+      await pack("start", path.join(m.dir, "archive/pc/mod"), { a: lime, c: violet });
+    }),
+  );
+  for (const [n, slots] of [[1, { a: white, c: yellow }], [2, { a: orange, c: yellow }]]) await pack(n, path.join(out, `${name} swaps`, String(n)), slots);
+  console.log(`  swaps of ${themes}.archive: 1 and 2`);
 }
 
 // The ad: a picture, two texts, a box and a gradient, with every kind of move, each at its own time.

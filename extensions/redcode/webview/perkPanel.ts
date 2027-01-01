@@ -1,7 +1,8 @@
 // The panel of the Perk Trees page (docs/design/perk-trees.md, PT2): what the picked perk is, and the boxes that change
 // it. The page (webview/perkTrees.ts) keeps the changes; the rules are in src/perkEdit.ts.
 
-import { bareNeeds, isCoded, levelText, mayNeed, MostLevels, ownLevels, resetPerk, statText, takeOutPerk, type LevelChange, type PerkChange, type PerkChanges, type StatKind, type StatLine } from "../src/perkEdit";
+import { bareNeeds, gonePerks, isCoded, levelText, mayNeed, MostLevels, newPerksOf, ownLevels, resetPerk, statText, takeOutPerk, type LevelChange, type PerkChange, type PerkChanges, type StatKind, type StatLine } from "../src/perkEdit";
+import { newPerkWord, type BornPerks } from "../src/perkNew";
 import type { WireLink } from "../src/perkState";
 import type { PerkData, PerkPart, PerkTree, PerkTreePerk } from "../src/perkTypes";
 import { button } from "./bbKit";
@@ -45,6 +46,11 @@ export interface PanelHost {
   readonly changes: PerkChanges;
   /** Why nothing can be changed; none when it can. */
   readonly closed: HTMLElement | undefined;
+  /** New perks that Apply has written before. */
+  readonly born: BornPerks;
+  /** The next click on an empty place puts a new perk there. None: every place is taken. */
+  readonly add: (() => void) | undefined;
+  forget(id: string): void;
   /** One change. A `kind` that says "type:..." twice in a row is one step of Undo, and leaves the panel as it is. */
   change(kind: string, next: PerkChanges): void;
   select(id: string | undefined, look?: boolean): void;
@@ -82,21 +88,35 @@ function wholeTree(box: HTMLElement, host: PanelHost): () => void {
   const { tree, now, changes } = host;
   box.append(el("h2", "", tree.name), el("p", "dim", `${now.perks.length} perks`), el("p", "", "Click a perk to read what it does and what it needs."));
   if (host.closed) box.append(host.closed);
-  else box.append(el("p", "", "Drag a perk to another place. Drag the round handle on a perk to the perk that should need it."));
+  else {
+    const add = button("New Perk", host.add ? "Then click the empty place it goes to" : "Every place of this tree has a perk. Take one out first", () => host.add?.()), tools = el("div", "perktools");
+    add.disabled = !host.add;
+    tools.append(add);
+    box.append(el("p", "", "Drag a perk to another place. Drag the round handle on a perk to the perk that should need it."), tools);
+  }
   box.append(el("p", "dim", "The wheel zooms, a drag beside the perks moves the screen, F shows all of it."));
   const out = tree.perks.filter((p) => changes[p.id]?.out);
-  if (out.length) {
+  const gone = host.closed ? [] : gonePerks(changes, host.born).filter((id) => host.born[id].tree === tree.id);
+  if (out.length + gone.length) {
     box.append(el("h3", "", "Taken out"));
     for (const p of out) {
       const row = el("div", "perkrow");
-      row.append(el("span", "", p.name), button("Put Back", `Put ${p.name} back as the game has it`, () => (host.change("put back", resetPerk(host.data, tree, changes, p.id)), host.select(p.id, true))));
+      const back = resetPerk(host.data, tree, changes, p.id), put = button("Put Back", back === changes ? "Every place it could go to has a perk. Take one out first" : `Put ${p.name} back as the game has it`, () => (host.change("put back", back), host.select(p.id, true)));
+      put.disabled = back === changes;
+      row.append(el("span", "", p.name), put);
       box.append(row);
     }
+    for (const id of gone) {
+      const row = el("div", "perkrow"), name = host.born[id].name || newPerkWord(id);
+      row.append(el("span", "", name), button("Forget", `Nobody's save has ${name}: leave it out of the mod altogether`, () => host.forget(id)));
+      box.append(row);
+    }
+    if (gone.length) box.append(note("A new perk you took out after Apply. The mod gives its points back to V. Forget it when nobody has played with it."));
   }
-  const mine = tree.perks.filter((p) => changes[p.id]);
+  const mine = [...tree.perks.filter((p) => changes[p.id]).map((p) => p.id), ...newPerksOf(tree, changes)];
   if (mine.length && !host.closed) {
     const tools = el("div", "perktools");
-    tools.append(button("Reset Tree", "Put every perk of this tree back as the game has it", () => host.change("reset tree", Object.fromEntries(Object.entries(changes).filter(([k]) => !mine.some((p) => p.id === k))))));
+    tools.append(button("Reset Tree", "Put every perk of this tree back as the game has it, and take the new ones out", () => host.change("reset tree", Object.fromEntries(Object.entries(changes).filter(([k]) => !mine.includes(k))))));
     box.append(el("h3", "", "Changed"), el("p", "", mine.length === 1 ? "1 perk" : `${mine.length} perks`), tools);
   }
   return () => undefined;
@@ -104,7 +124,8 @@ function wholeTree(box: HTMLElement, host: PanelHost): () => void {
 
 function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => void {
   const { data, tree, now } = host;
-  const own = tree.perks.find((p) => p.id === perk.id)!;
+  /** As the game has it; none: a new perk. */
+  const own = tree.perks.find((p) => p.id === perk.id);
   const open = !host.closed;
   /** The changes at this moment: a box may be older than the last change. */
   const mine = (): PerkChange => host.changes[perk.id] ?? {};
@@ -133,9 +154,9 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
     name.type = "text";
     name.maxLength = 200;
     name.value = perk.name;
-    name.placeholder = own.name;
+    name.placeholder = own?.name ?? "New Perk";
     name.setAttribute("aria-label", "Name");
-    name.title = "Its name. Empty: the game's";
+    name.title = own ? "Its name. Empty: the game's" : "Its name, as the player reads it";
     name.addEventListener("input", () => set("type:name", { name: name.value.trim() ? name.value : undefined }));
     box.append(name);
   } else box.append(el("h2", "", perk.name));
@@ -155,9 +176,9 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
   }
 
   // --- what it does ---
-  const levels = (): LevelChange[] => mine().levels ?? ownLevels(own);
+  const levels = (): LevelChange[] => mine().levels ?? (own ? ownLevels(own) : []);
   const setLevel = (kind: string, i: number, l: LevelChange) => set(kind, { levels: levels().map((x, n) => (n === i ? l : x)) });
-  const asks: LevelHost = { data, levels, set: setLevel, own: own.levelIds, pick: host.pick, live };
+  const asks: LevelHost = { data, levels, set: setLevel, own: own?.levelIds, pick: host.pick, live };
   if (!open) {
     const texts = perk.levelTexts.filter(Boolean);
     if (texts.length === 1 && perk.levels === 1) box.append(el("p", "says", texts[0]));
@@ -173,11 +194,11 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
     });
     if (list.length < MostLevels) {
       const tools = el("div", "perktools");
-      tools.append(button("Add Level", "One more level to buy. It starts as the last one", () => set("level", { levels: [...levels(), own.levelIds[list.length] ? { of: own.levelIds[list.length] } : structuredClone(levels().at(-1) ?? { stats: [] })] })));
+      tools.append(button("Add Level", "One more level to buy. It starts as the last one", () => set("level", { levels: [...levels(), own?.levelIds[list.length] ? { of: own.levelIds[list.length] } : structuredClone(levels().at(-1) ?? { stats: [] })] })));
       box.append(tools);
     }
     if (list.length > 1 && perk.category !== "Milestone") box.append(note("The game shows how many levels are bought only on the larger perks."));
-    if (isCoded(own.type) && list.some((l) => !l.of || !own.levelIds.includes(l.of))) box.append(note("The game's scripts know this perk by name, so part of what it did stays."));
+    if (own && isCoded(own.type) && list.some((l) => !l.of || !own.levelIds.includes(l.of))) box.append(note("The game's scripts know this perk by name, so part of what it did stays."));
   }
   // --- what it needs, and what needs it ---
   const byId = new Map(now.perks.map((p) => [p.id, p]));
@@ -211,18 +232,21 @@ function onePerk(box: HTMLElement, host: PanelHost, perk: PerkTreePerk): () => v
   needs("Needs", perk.requires.flatMap((r) => byId.get(r) ?? []), (p) => [p.id, perk], "Add Need...", "A perk that must be bought in full before this one");
   needs("Opens", now.perks.filter((p) => p.requires.includes(perk.id)), (p) => [perk.id, p], "Add...", "A perk that needs this one bought in full first");
 
+  if (!own) {
+    const call = el("code", "perkcall", `TreePerks.Level(n"${newPerkWord(perk.id)}")`);
+    call.title = "For your mod's own script. The file Apply writes says what to import";
+    box.append(el("h3", "", "In code"), el("p", "dim", "Your mod's script asks how often V has bought it with"), call, el("p", "dim", "Players need TweakXL, redscript and Codeware."));
+  }
   // --- the rest ---
   box.append(el("h3", "", "Place"), el("p", "dim mono", perk.slot));
   const tools = el("div", "perktools");
   if (open) {
     const reset = button("Reset", "Put it back as the game has it", () => host.change("reset", resetPerk(data, tree, host.changes, perk.id)));
     live.push(() => (reset.disabled = !host.changes[perk.id]));
-    tools.append(
-      button("Take Out", "Take it out of the tree (Delete)", () => host.change("out", takeOutPerk(host.changes, perk.id))),
-      reset,
-    );
+    tools.append(button("Take Out", "Take it out of the tree (Delete)", () => host.change("out", takeOutPerk(host.changes, perk.id))));
+    if (own) tools.append(reset);
   }
-  tools.append(button("TweakDB Record", `Open ${perk.id}`, () => host.record(perk.id)));
+  if (own) tools.append(button("TweakDB Record", `Open ${perk.id}`, () => host.record(perk.id)));
   box.append(tools);
   if (host.closed) box.append(host.closed);
   const tell = () => live.forEach((f) => f());

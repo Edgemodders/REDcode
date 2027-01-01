@@ -9,7 +9,7 @@ body { overflow: hidden; }
 .perkbody { --side: 300px; }
 .perkstage { background: #000; cursor: grab; outline-offset: -1px; touch-action: none; }
 .perkstage.over { cursor: pointer; }
-.perkstage.linking { cursor: crosshair; }
+.perkstage.linking, .perkstage.placing { cursor: crosshair; }
 .perkstage.moving { cursor: grabbing; }
 .perkstage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .perkside { overflow: auto; min-width: 0; }

@@ -1,6 +1,7 @@
-// The modder's changes to the game's perk trees (docs/design/perk-trees.md, PT2): what a perk may be changed in, how the
-// trees look with it, and the TweakXL file and script that make the game so. No imports of Node: the page uses it too.
+// The modder's changes to the game's perk trees (docs/design/perk-trees.md, PT2 and PT5): what a perk may be changed in, new
+// perks, how the trees look with them, and the TweakXL file and script that make the game so. No imports of Node: the page uses it too.
 
+import { isNewPerk, newPerkScript, newPerkType, newPerkWord, type BornPerks } from "./perkNew";
 import { shownWires, type PerkNode, type WireLink } from "./perkState";
 import type { PerkData, PerkTree, PerkTreePerk } from "./perkTypes";
 
@@ -31,6 +32,8 @@ export interface PerkChange {
   levels?: LevelChange[];
   /** Taken out of its tree. */
   out?: true;
+  /** A perk the game does not have (`isNewPerk`), and the tree it is in. */
+  fresh?: string;
 }
 /** By the perk's record. */
 export type PerkChanges = Record<string, PerkChange>;
@@ -46,8 +49,8 @@ const words = (v: unknown, most: number): string | undefined => (typeof v === "s
 export function cleanChanges(v: unknown): PerkChanges {
   const out: PerkChanges = {};
   for (const [id, raw] of Object.entries(obj(v))) {
-    if (!Id.test(id)) continue;
-    const c = obj(raw), change: PerkChange = {};
+    const c = obj(raw), change: PerkChange = {}, fresh = isNewPerk(id);
+    if (!Id.test(id) || (fresh ? typeof c.fresh !== "string" || !Word.test(c.fresh) || typeof c.slot !== "string" || !Word.test(c.slot) : /^New\./.test(id))) continue;
     if (typeof c.slot === "string" && Word.test(c.slot)) change.slot = c.slot;
     if (Array.isArray(c.requires)) change.requires = [...new Set(c.requires.filter((r): r is string => typeof r === "string" && Id.test(r) && r !== id))];
     const name = words(c.name, 200);
@@ -55,14 +58,15 @@ export function cleanChanges(v: unknown): PerkChanges {
     if (typeof c.icon === "string" && Id.test(c.icon)) change.icon = c.icon;
     if (typeof c.tier === "string" && Id.test(c.tier)) change.tier = c.tier;
     if (Array.isArray(c.levels) && c.levels.length) {
-      change.levels = c.levels.slice(0, MostLevels).map((l) => cleanLevel(l));
+      change.levels = c.levels.slice(0, MostLevels).map((l) => cleanLevel(l, fresh));
     }
-    if (c.out === true) change.out = true;
+    if (fresh) Object.assign(change, { fresh: c.fresh, levels: change.levels ?? [{}] });
+    else if (c.out === true) change.out = true;
     if (Object.keys(change).length) out[id] = change;
   }
   return out;
 }
-/** `bare`: a level may have neither effects nor stats (a screen of the modder's own). */
+/** `bare`: a level may have neither effects nor stats (a perk of the modder's own). */
 export function cleanLevel(l: unknown, bare = false): LevelChange {
   const { of, stats, text } = obj(l), said = words(text, 4000);
   return {
@@ -85,6 +89,10 @@ export function tidyChanges(data: PerkData, changes: PerkChanges): PerkChanges {
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   for (const [id, c] of Object.entries(changes)) {
     const p = byId.get(id);
+    if (c.fresh && c.slot) {
+      const tree = data.trees.find((t) => t.id === c.fresh), place = data.places[c.slot];
+      if (tree && place?.relic === tree.relic) out[id] = c;
+    }
     if (!p) continue;
     const left: PerkChange = { ...c };
     if (left.slot === p.slot) delete left.slot;
@@ -107,12 +115,18 @@ export function statText(data: PerkData, s: StatLine): string {
 }
 export const levelText = (data: PerkData, l: LevelChange): string => l.text ?? (l.of ? (data.levels[l.of]?.text ?? "") : (l.stats ?? []).map((s) => statText(data, s)).join("\n"));
 
-/** A tree with the changes in it, as the screen is to show it. The perks taken out are not among its perks. */
+/** The new perks of a tree, as they are in the changes. */
+export const newPerksOf = (tree: PerkTree, changes: PerkChanges): string[] => Object.keys(changes).filter((id) => changes[id].fresh === tree.id);
+
+/** A tree with the changes in it, as the screen is to show it: new perks are among its perks, those taken out are not. */
 export function changedTree(data: PerkData, tree: PerkTree, changes: PerkChanges): PerkTree {
-  const gone = new Set(tree.perks.filter((p) => changes[p.id]?.out).map((p) => p.id));
+  const taken = new Set(tree.perks.filter((p) => changes[p.id]?.out).map((p) => p.id));
+  const gone = { has: (id: string) => taken.has(id) || (isNewPerk(id) && changes[id]?.fresh !== tree.id) };
+  // The Relic's one tier is not among those to pick from: it is its perks'.
+  const fresh = newPerksOf(tree, changes).map((id): PerkTreePerk => ({ id, slot: "", requires: [], levels: 0, points: 0, category: "Simple", name: "New Perk", type: newPerkWord(id), levelTexts: [], levelIds: [], tier: "", tierId: tree.perks[0]?.tierId ?? "" }));
   return {
     ...tree,
-    perks: tree.perks.flatMap((p): PerkTreePerk[] => {
+    perks: [...tree.perks, ...fresh].flatMap((p): PerkTreePerk[] => {
       const c = changes[p.id];
       if (gone.has(p.id)) return [];
       if (!c) return [p.requires.some((r) => gone.has(r)) ? { ...p, requires: p.requires.filter((r) => !gone.has(r)) } : p];
@@ -169,8 +183,28 @@ export function movePerk(data: PerkData, tree: PerkTree, changes: PerkChanges, i
   return tidyChanges(data, out);
 }
 
-/** Takes a perk out of its tree. What needs it needs it no longer (`changedTree`), until it is put back. */
-export const takeOutPerk = (changes: PerkChanges, id: string): PerkChanges => ({ ...changes, [id]: { ...changes[id], out: true } });
+/** Takes a perk out of its tree. What needs it needs it no longer (`changedTree`), until it is put back. A new one goes whole. */
+export function takeOutPerk(changes: PerkChanges, id: string): PerkChanges {
+  if (!isNewPerk(id)) return { ...changes, [id]: { ...changes[id], out: true } };
+  return Object.fromEntries(Object.entries(changes).flatMap(([k, c]) => (k === id ? [] : [[k, c.requires?.includes(id) ? { ...c, requires: c.requires.filter((r) => r !== id) } : c]])));
+}
+
+/** The places of a tree with no perk in them. */
+export function emptyPlaces(data: PerkData, tree: PerkTree, changes: PerkChanges): string[] {
+  const taken = new Set(changedTree(data, tree, changes).perks.map((p) => p.slot)), screen = tree.relic ? data.art.relic : data.art.attribute;
+  return screen.places.map((p) => p.slot).filter((s) => !taken.has(s) && data.places[s]?.relic === tree.relic);
+}
+/** A new perk in an empty place. Its name in the file is none that a save could know from before (`born`). */
+export function addPerk(data: PerkData, tree: PerkTree, changes: PerkChanges, born: BornPerks, slot: string): { changes: PerkChanges; id: string } | undefined {
+  if (!emptyPlaces(data, tree, changes).includes(slot)) return undefined;
+  let n = 1;
+  while (changes[`New.perk_${n}`] || born[`New.perk_${n}`]) n++;
+  const id = `New.perk_${n}`, tier = data.places[slot].tier ?? tree.perks[0]?.tierId, used = new Set(changedTree(data, tree, changes).perks.map((p) => p.icon));
+  const icon = Object.keys(data.icons).find((i) => !used.has(i)) ?? Object.keys(data.icons)[0];
+  return { id, changes: { ...changes, [id]: { fresh: tree.id, slot, requires: [], name: "New Perk", levels: [{ stats: [] }], ...(icon ? { icon } : {}), ...(tier ? { tier } : {}) } } };
+}
+/** New perks that Apply has written before and that the modder has taken out since, by tree. */
+export const gonePerks = (changes: PerkChanges, born: BornPerks): string[] => Object.keys(born).filter((id) => !changes[id]);
 
 /** Puts a perk back as the game has it. Where another perk stands in its place now, that one goes to the place left empty, or else the perk goes to an empty place. */
 export function resetPerk(data: PerkData, tree: PerkTree, changes: PerkChanges, id: string): PerkChanges {
@@ -181,8 +215,8 @@ export function resetPerk(data: PerkData, tree: PerkTree, changes: PerkChanges, 
   delete out[id];
   if (there) {
     const taken = new Set(perks.map((p) => p.slot));
-    const empty = now?.slot ?? there.slot, home = tree.perks.find((p) => p.id === there.id)!.slot;
-    const to = now ? empty : !taken.has(home) ? home : Object.keys(data.places).find((s) => !taken.has(s) && data.places[s].relic === tree.relic && data.places[s].category === own.category);
+    const empty = now?.slot ?? there.slot, home = tree.perks.find((p) => p.id === there.id)?.slot;
+    const to = now ? empty : home && !taken.has(home) ? home : Object.keys(data.places).find((s) => !taken.has(s) && data.places[s].relic === tree.relic && data.places[s].category === own.category);
     if (!to) return changes;
     const tier = data.places[to].tier;
     out[there.id] = { ...out[there.id], slot: to, ...(tier && tier !== data.places[there.slot].tier ? { tier } : {}) };
@@ -216,12 +250,41 @@ const quoted = (s: string): string => JSON.stringify(s);
 const num = (v: number): string => (Number.isInteger(v) ? String(v) : v.toFixed(6).replace(/0+$/, ""));
 
 /** The TweakXL file, with only what is not the game's own. `own`: the mod's name in record names. */
-export function perkTweak(data: PerkData, changes: PerkChanges, own: string): string {
-  const out: string[] = [], records: string[] = [];
+export function perkTweak(data: PerkData, changes: PerkChanges, own: string, born: BornPerks = {}): string {
+  const out: string[] = [], records: string[] = [], record = (id: string) => (isNewPerk(id) ? `NewPerks.${newPerkType(id, own)}` : id), list = (all: readonly string[]) => `[${all.length ? ` ${all.join(", ")} ` : ""}]`;
+  // The same fields as the game's own perks, each of them said: a field left out would be another perk's.
+  const whole = (id: string, tree: string, p: { name: string; slot: string; category: string; tier: string; icon?: string; requires: readonly string[]; levels: readonly string[] }) => [
+    `# ${p.name.replace(/\s+/g, " ")}`,
+    `${record(id)}:`,
+    "  $type: NewPerk",
+    `  attribute: NewPerks.${tree}`,
+    `  category: NewPerks.${p.category}NewPerkCategory`,
+    `  enumName: ${newPerkType(id, own)}`,
+    `  enumComment: ${quoted(p.name)}`,
+    `  loc_name_key: ${quoted(p.name)}`,
+    '  loc_desc_key: ""',
+    `  slot: ${p.slot}`,
+    `  tier: ${p.tier}`,
+    ...(p.icon ? [`  perkIcon: ${p.icon}`] : []),
+    `  requiresPerks: ${list(p.requires.map(record))}`,
+    `  levels: ${list(p.levels)}`,
+    "",
+  ];
   for (const tree of data.trees) {
     const now = new Map(changedTree(data, tree, changes).perks.map((p) => [p.id, p]));
-    const gone = tree.perks.filter((p) => changes[p.id]?.out);
-    if (gone.length) out.push(`NewPerks.${tree.id}.perks:`, ...gone.map((p) => `  - !remove ${p.id}`), "");
+    const gone = tree.perks.filter((p) => changes[p.id]?.out), fresh = newPerksOf(tree, changes);
+    if (gone.length + fresh.length) out.push(`NewPerks.${tree.id}.perks:`, ...gone.map((p) => `  - !remove ${p.id}`), ...fresh.map((id) => `  - !append-once ${record(id)}`), "");
+    for (const id of fresh) {
+      const p = now.get(id)!, names = changes[id].levels!.map((l, i) => {
+        const name = `${own}.${p.type}_Level${i + 1}`;
+        records.push(...levelRecord(data, l, name));
+        return name;
+      });
+      out.push(...whole(id, tree.id, { ...p, slot: data.places[p.slot].id, tier: p.tierId, levels: names }));
+    }
+    // Not in the tree: only so that a save can give its points back.
+    const any = tree.perks[0];
+    for (const id of gonePerks(changes, born)) if (born[id].tree === tree.id && any) out.push(...whole(id, tree.id, { name: born[id].name, slot: data.places[any.slot].id, category: any.category, tier: any.tierId, requires: [], levels: [] }));
     for (const p of tree.perks) {
       const c = changes[p.id], n = now.get(p.id), lines: string[] = [];
       if (!n) continue;
@@ -229,7 +292,7 @@ export function perkTweak(data: PerkData, changes: PerkChanges, own: string): st
       if (n.slot !== p.slot) set("slot", data.places[n.slot].id);
       if (n.category !== p.category) set("category", `NewPerks.${n.category}NewPerkCategory`);
       if (n.tierId !== p.tierId) set("tier", n.tierId);
-      if (n.requires.join() !== p.requires.join()) set("requiresPerks", `[${n.requires.length ? ` ${n.requires.join(", ")} ` : ""}]`);
+      if (n.requires.join() !== p.requires.join()) set("requiresPerks", list(n.requires.map(record)));
       if (n.icon && n.icon !== p.icon) set("perkIcon", n.icon);
       if (n.name !== p.name) set("loc_name_key", quoted(n.name));
       if (c?.levels) {
@@ -243,7 +306,7 @@ export function perkTweak(data: PerkData, changes: PerkChanges, own: string): st
             records.push(...levelRecord(data, l, name));
             return name;
           });
-          set("levels", `[ ${names.join(", ")} ]`);
+          set("levels", list(names));
         }
       }
       if (lines.length) out.push(`# ${p.name.replace(/\s+/g, " ")}`, ...lines, "");
@@ -290,9 +353,9 @@ export function effectRecord(data: PerkData, l: LevelChange, name: string): stri
 /**
  * The script that puts a save right when it loads. A save keeps which perks are open for buying and how often each was
  * bought, and the game only adds to it: a perk that now needs another one would stay open, and one taken out of its tree
- * would keep its points. Undefined: no change asks for it.
+ * would keep its points. New perks are in it too. Undefined: no change asks for it.
  */
-export function perkScript(data: PerkData, changes: PerkChanges, own: string): string | undefined {
+export function perkScript(data: PerkData, changes: PerkChanges, own: string, born: BornPerks = {}): string | undefined {
   const lines: string[] = [], trees: string[] = [];
   const type = (p: PerkTreePerk) => `gamedataNewPerkType.${p.type}`;
   for (const tree of data.trees) {
@@ -317,23 +380,30 @@ export function perkScript(data: PerkData, changes: PerkChanges, own: string): s
     });
     if (lines.length > before || opens) trees.push(`    data.UnlockFreeNewPerks(gamedataAttributeDataType.${tree.id});`);
   }
-  if (!trees.length) return undefined;
-  return `// Made by REDcode's Perk Trees. Apply writes it again.
-// Puts the perks in a save right that were bought or opened before this mod changed them.
+  const fresh = data.trees.flatMap((t) => inOrder(changedTree(data, t, changes).perks).filter(isNewPerk)), gone = gonePerks(changes, born), news = fresh.length + gone.length > 0;
+  if (!trees.length && !news) return undefined;
+  const steps = [...(news ? ["    lost = EdgePerksKeep.Before(data);"] : []), ...lines, ...trees, ...(news ? ["    EdgePerksKeep.After(data, lost);"] : [])];
+  return `// Made by REDcode's Perk Trees. Apply writes it again, so keep your own code in another file.
+// Puts the perks in a save right that were bought or opened before this mod changed them${news ? `, and brings the new ones into
+// the game. Needs redscript, Codeware and TweakXL.
+//
+// From your own script, with: import ${perkModule(own)}.*
+//   TreePerks.Level(n"${newPerkWord([...fresh, ...gone][0])}"): how often V has bought a new perk
+// Quests and other tools can read the same as a quest fact: "${newPerkType([...fresh, ...gone][0], own)}".` : "."}
 
-module EdgePerks.${/^\d/.test(own) ? `m_${own}` : own}
+module ${perkModule(own)}
 
 public class EdgePerksTidy extends ScriptableSystem {
   private final func OnPlayerAttach(request: ref<PlayerAttachRequest>) -> Void {
-    let data: ref<PlayerDevelopmentData> = PlayerDevelopmentSystem.GetData(request.owner);
+    let data: ref<PlayerDevelopmentData> = PlayerDevelopmentSystem.GetData(request.owner);${news ? "\n    let lost: array<Int32>;" : ""}
     if !IsDefined(data) {
       return;
     };
-${[...lines, ...trees].join("\n")}
+${news ? "    EdgePerksNames.Ready();\n" : ""}${steps.join("\n")}
   }
 
   // A perk that is in no tree any more: its points go back to V.
-  private final static func TakeBack(data: ref<PlayerDevelopmentData>, perk: gamedataNewPerkType) -> Void {
+  public final static func TakeBack(data: ref<PlayerDevelopmentData>, perk: gamedataNewPerkType) -> Void {
     let sold: Int32;
     while data.ForceSellNewPerk(perk, sold) {
     };
@@ -341,7 +411,7 @@ ${[...lines, ...trees].join("\n")}
   }
 
   // A perk bought more often than it has levels now.
-  private final static func Cap(data: ref<PlayerDevelopmentData>, perk: gamedataNewPerkType) -> Void {
+  public final static func Cap(data: ref<PlayerDevelopmentData>, perk: gamedataNewPerkType) -> Void {
     let sold: Int32;
     let most: Int32 = RPGManager.GetNewPerkRecord(perk).GetLevelsCount();
     while data.IsNewPerkBought(perk) > most && data.ForceSellNewPerk(perk, sold) {
@@ -349,7 +419,7 @@ ${[...lines, ...trees].join("\n")}
   }
 
   // A perk open for buying though V may not have it yet. One that is bought stays.
-  private final static func Close(data: ref<PlayerDevelopmentData>, perk: gamedataNewPerkType) -> Void {
+  public final static func Close(data: ref<PlayerDevelopmentData>, perk: gamedataNewPerkType) -> Void {
     let needs: array<wref<NewPerk_Record>>;
     let open: Bool;
     let i: Int32 = 0;
@@ -369,5 +439,20 @@ ${[...lines, ...trees].join("\n")}
     };
   }
 }
-`;
+${news ? newPerkScript(own, fresh.map((id) => newPerkType(id, own)), gone.map((id) => newPerkType(id, own))) : ""}`;
+}
+/** The module of the trees' script, as the mod's own code imports it. */
+export const perkModule = (own: string): string => `EdgePerks.${/^\d/.test(own) ? `m_${own}` : own}`;
+/** Each perk after those it needs. */
+function inOrder(perks: readonly PerkNode[]): string[] {
+  const byId = new Map(perks.map((p) => [p.id, p])), out = new Set<string>(), on = new Set<string>();
+  const put = (id: string) => {
+    const p = byId.get(id);
+    if (!p || on.has(id)) return;
+    on.add(id);
+    p.requires.forEach(put);
+    out.add(id);
+  };
+  for (const p of perks) put(p.id);
+  return [...out];
 }

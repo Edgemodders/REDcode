@@ -1,11 +1,13 @@
-// PT0, PT2 and PT4 (docs/design/perk-trees.md): puts the test mods together and compiles their scripts, in a new folder.
+// PT0, PT2, PT4 and PT5 (docs/design/perk-trees.md): puts the test mods together and compiles their scripts, in a new folder.
 //   node tools/probes/perk-trees/build.mjs <new folder outside the repo>
 // Writes four mods, each a folder and a zip to add in EDGEdeck:
 //   EDGE Perk Test                a small perk screen, and a report on V's perks
 //   EDGE Perk Test Move           moves a perk and changes what three perks need, by TweakXL alone
 //   EDGE Perk Test New 900, 901   a brand new perk, under two numbers: only one at a time in the game
-// and, when REDBRIDGE_EXE names REDbridge, two made by the Perk Trees editor's own code (build REDcode first):
+// and, when REDBRIDGE_EXE names REDbridge, four made by the Perk Trees editor's own code (build REDcode first):
 //   EDGE Perk Edit Test           the game's Body tree changed in every way the editor has
+//   EDGE Perk Fresh Test          five new perks in the game's trees
+//   EDGE Perk Fresh Test 2        the same mod, later: one of them taken out, one with fewer levels (never both in the game)
 //   EDGE Perk Screen Test         three perk screens of our own, and a small script that uses them
 // The scripts are compiled with the game's own compiler in a box of its own, beside Codeware's and TweakXL's, as each
 // set of mods would be in the game. The game's folder is only read (REDCODE_GAME_PATH).
@@ -48,10 +50,10 @@ function zip(m) {
 
 const dist = (f) => createRequire(import.meta.url)(path.join(here, "../../../extensions/redcode/dist", f));
 /** A mod of what the editor's Apply writes into a project, and what else is beside it. */
-async function applied(name, data, changes, screens, beside) {
+async function applied(name, data, changes, screens, beside, mod = name, born = undefined) {
   const project = path.join(out, "work", name), m = { name, dir: path.join(out, name) };
   fs.mkdirSync(project, { recursive: true });
-  await dist("perkProject.js").applyPerks(data, project, name, { version: 1, changes, made: [] }, screens);
+  await dist("perkProject.js").applyPerks(data, project, mod, { version: 1, changes, made: [], ...(born ? { born } : {}) }, screens);
   // Kept beside it as a project has them, to look at in the editor.
   for (const { id, design } of screens) dist("perkProject.js").addScreen(project, id, design);
   fs.cpSync(path.join(project, "source", "resources"), m.dir, { recursive: true });
@@ -78,6 +80,36 @@ function edited(name, data) {
   };
   changes[id("Dorph-head")] = { requires: [...perk("Dorph-head").requires, id("Army of One")] };
   return applied(name, data, edit.tidyChanges(data, edit.cleanChanges(changes)), []);
+}
+/** PT5: new perks for V at Body 4 and Cool 4, one of the Relic's among them; `later`: the mod's next version. */
+function fresh(name, data, later) {
+  const edit = dist("perkEdit.js"), body = data.trees.find((t) => t.id === "BodyAttributeData"), cool = data.trees.find((t) => t.id === "CoolAttributeData"), relic = data.trees.find((t) => t.relic);
+  const perk = (t, n) => t.perks.find((p) => p.name === n), health = (value) => ({ stats: [{ stat: "BaseStats.Health", kind: "Additive", value }] }), first = data.tiers[0];
+  let changes = {}, born = {};
+  const add = (t, where, what) => {
+    const slot = edit.emptyPlaces(data, t, changes).find(where), made = slot && edit.addPerk(data, t, changes, {}, slot);
+    if (!made) throw new Error(`No empty place for ${what.name}`);
+    changes = made.changes;
+    Object.assign(changes[made.id], what);
+    return made.id;
+  };
+  const low = (s) => data.places[s].category === "Simple" && data.places[s].tier === first.id;
+  // One that hangs on a perk of the game, one behind it, and one that needs nothing and asks the mod's code.
+  const one = add(body, (s) => s === "Right_Perk_1_2", { name: "EDGE First", requires: [perk(body, "Fury Road").id], levels: [health(100)] });
+  add(body, low, { name: "EDGE Second", requires: [one], levels: [health(50), health(50)] });
+  add(body, low, { name: "EDGE Code", levels: [{ text: "Nothing by itself." }] });
+  add(cool, low, { name: "EDGE Cool", levels: [health(10)] });
+  // The Relic's places are all taken, so one of the game's goes.
+  const end = relic.perks.find((p) => !relic.perks.some((x) => x.requires.includes(p.id)) && p.category === "Simple");
+  changes = edit.takeOutPerk(changes, end.id);
+  add(relic, (s) => s === end.slot, { name: "EDGE Relic", requires: end.requires, levels: [health(5)] });
+  changes = edit.tidyChanges(data, edit.cleanChanges(changes));
+  if (later) {
+    born = Object.fromEntries(Object.entries(changes).filter(([, c]) => c.fresh).map(([id, c]) => [id, { tree: c.fresh, name: c.name }]));
+    changes = edit.takeOutPerk(changes, one);
+    changes["New.perk_2"] = { ...changes["New.perk_2"], levels: [health(50)] };
+  }
+  return applied(name, data, changes, [], undefined, "EDGE Perk Fresh Test", born);
 }
 /** PT4: a screen with every kind of circuit and point, one of the game's trees to compare with it, and one that only a key opens. */
 function screens(name, data) {
@@ -113,12 +145,12 @@ async function byTheEditor() {
   bridge.start();
   try {
     const data = await dist("perkTrees.js").perkData((m, p) => bridge.request(m, p), path.join(out, "work", "cache"), "en-us", () => undefined);
-    return [await edited("EDGE Perk Edit Test", data), await screens("EDGE Perk Screen Test", data)];
+    return [await edited("EDGE Perk Edit Test", data), await screens("EDGE Perk Screen Test", data), await fresh("EDGE Perk Fresh Test", data), await fresh("EDGE Perk Fresh Test 2", data, true)];
   } finally {
     await bridge.stopAndWait();
   }
 }
-const [editTest, screenTest] = process.env.REDBRIDGE_EXE ? await byTheEditor() : [];
+const [editTest, screenTest, freshTest, freshLater] = process.env.REDBRIDGE_EXE ? await byTheEditor() : [];
 
 // The compiler takes everything under one scripts folder, as in the game.
 async function compile(label, sets) {
@@ -146,5 +178,5 @@ async function compile(label, sets) {
   for (const l of bad) console.log(`  ${l.trim()}`);
   return !/\[ERROR/.test(log) && /Compilation complete/.test(log);
 }
-const ok = await Promise.all([compile("screen", [mods[0]]), compile("screen and new 900", [mods[0], mods[2]]), compile("screen and new 901", [mods[0], mods[3]]), ...(editTest ? [compile("trees by the editor", [editTest]), compile("trees and screens by the editor", [editTest, screenTest])] : [])]);
+const ok = await Promise.all([compile("screen", [mods[0]]), compile("screen and new 900", [mods[0], mods[2]]), compile("screen and new 901", [mods[0], mods[3]]), ...(editTest ? [compile("trees by the editor", [editTest]), compile("trees and screens by the editor", [editTest, screenTest]), compile("new perks, a screen and another mod's new perk", [freshTest, screenTest, mods[0], mods[2]]), compile("new perks, later", [freshLater])] : [])]);
 process.exit(ok.every(Boolean) ? 0 : 1);

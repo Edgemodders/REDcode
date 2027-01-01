@@ -88,7 +88,7 @@ A mod opens it with one line of redscript. REDnode gets the same as a call from 
 | PT2 | Change the game's trees | A changed tree plays in the game |
 | PT3 | Draw a new screen, with circuits that pick themselves (built) | A screen can be drawn and saved |
 | PT4 | Make for Game: the screen opens, perks are bought and kept in the save, effects work, REDnode can open it (built, its game test to come) | A new screen plays in the game |
-| PT5 | New perks in the game's own trees | Only if PT0 shows that saves survive it |
+| PT5 | New perks in the game's own trees (built, its game test to come) | A new perk plays in the game, and a save made without the mod costs no points |
 
 PT0 needs a save the owner can lose: the second test may damage it. The steps are in [Testing](../testing.html), Perk Trees (PT0).
 
@@ -197,6 +197,26 @@ quests.watch(["my_mod_netrunning_perk_1"], ({ name, value }) => console.log(name
 
 Every perk's level is also a quest fact, `<mod>_<screen>_<perk>` in small letters, for quests and for other tools.
 
+## PT5 as built
+
+Built 2026-12-31: **New Perk** in the panel of each of the game's trees. Click the empty place it goes to, and give it a name, an icon, a tier, levels and needs as any other perk. It can be moved, swapped and linked like the game's own. Players need TweakXL, redscript and Codeware for it.
+
+PT0 showed that a save keeps a new perk by its name, and that a save made without the mod loses it with its points. So the script does three things beside the tweak (`src/perkNew.ts` writes it, into the same `perk_trees.reds`):
+
+| What | How |
+|---|---|
+| The name | A perk's name in the game is `<mod>_perk_1`: its record, its entry in the game's list of perks, and a quest fact. The list is filled at each start, with numbers that begin at a place of the mod's own and go around what is taken. Only the name is kept in a save |
+| A save made without the mod | Each new perk's level is also in its quest fact, which such a save keeps (to be seen in the game: PR-10). At the next load with the mod the script buys back what is missing, without taking points again, and clears away the nameless entry the game left behind |
+| Reset | The game's own reset ends at the last number of its own list. The script gives the new perks back after it |
+
+| For the modder | |
+|---|---|
+| Names are not used twice | The perks file remembers every new perk that was applied (`born`). A new one gets the next free number |
+| Taking one out after Apply | The mod gives its points back to saves that have it, so the perk stays under **Taken out** in the panel. **Forget** drops it for good, for when nobody has played with it |
+| What a level does | The same choices as for the game's perks, and **Own Code**: nothing by itself |
+| For the mod's own code | `import EdgePerks.<mod>.*`, then `TreePerks.Level(n"perk_1")` says how often V has bought it. Or the quest fact `<mod>_perk_1` |
+| The Relic | Its tree has no empty place, so one of the game's goes out first. A new perk there costs one Relic point a level |
+
 ## Agreed
 
 | # | Question | Agreed |
@@ -209,6 +229,6 @@ Every perk's level is also a quest fact, `<mod>_<screen>_<perk>` in small letter
 ## Not checked
 
 - Everything PT4 does in the game: the script compiles with the game's own compiler and has not run yet. Above all, whether the game draws a circuit made longer, turned or mirrored as the editor does. The steps are PO-1 to PO-14 in [Testing](../testing.html).
-- A script that puts right what a save made without the mod loses (see what the test in the game showed).
+- Everything PT5 does in the game: both test mods compile with the game's own compiler and have not run yet. Above all, whether the quest facts of a perk survive a save made without the mod, and whether what is missing is then bought back. The steps are PR-1 to PR-12 in [Testing](../testing.html).
 - What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back, and EDGEweb's next start of the game shows whether it does (PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

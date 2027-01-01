@@ -8,7 +8,7 @@ import { EditorTab, type EditorTabHost } from "./editorTab";
 import { gameStamp, stampFolder } from "./exportCache";
 import { locLanguage } from "./locView";
 import { cleanChanges } from "./perkEdit";
-import { addScreen, applyPerks, changesKey, foreignPerks, isScreenId, keepScreen, listScreens, readPerks, screenFile, screensToMake, takeOutPerks, writePerks } from "./perkProject";
+import { addScreen, applyPerks, changesKey, foreignPerks, forgetPerk, isScreenId, keepScreen, listScreens, readPerks, screenFile, screensToMake, takeOutPerks, writePerks } from "./perkProject";
 import { cleanScreen, emptyScreen, screenFrom } from "./perkScreens";
 import { perkData, pictureFile, type PerkCall } from "./perkTrees";
 import { fontFile, type FromPerkPage, type PerkData, type ToPerkPage } from "./perkTypes";
@@ -37,6 +37,8 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
           const setup = readPerks(project.dir);
           writePerks(project.dir, { ...setup, changes: cleanChanges(m.changes) });
         });
+      case "forget":
+        return this.next(async (project) => (writePerks(project.dir, forgetPerk(readPerks(project.dir), m.id)), this.send()));
       case "screen":
         return this.next(async (project) => void keepScreen(project.dir, m.id, cleanScreen(m.design)));
       case "newScreen":
@@ -54,13 +56,13 @@ export class PerkTreesView extends EditorTab<FromPerkPage, ToPerkPage> {
   protected send(open?: string): void {
     if (!this.panel) return;
     const project = this.host.project();
-    if (!project) return this.post({ type: "setup", changes: {}, applied: false, made: false, screens: [] });
+    if (!project) return this.post({ type: "setup", changes: {}, born: {}, applied: false, made: false, screens: [] });
     const screens = listScreens(project.dir), at = { project: project.name, dir: project.dir, screens, ...(open ? { open } : {}) };
     try {
-      const { changes, made, applied } = readPerks(project.dir);
-      this.post({ type: "setup", ...at, changes, applied: applied === changesKey(changes, screens.flatMap(({ id, design }) => (design ? [{ id, design }] : []))) && made.length > 0, made: made.length > 0 });
+      const { changes, made, applied, born = {} } = readPerks(project.dir);
+      this.post({ type: "setup", ...at, changes, born, applied: applied === changesKey(changes, screens.flatMap(({ id, design }) => (design ? [{ id, design }] : [])), born) && made.length > 0, made: made.length > 0 });
     } catch (e) {
-      this.post({ type: "setup", ...at, changes: {}, applied: false, made: false, error: e instanceof Error ? e.message : String(e) });
+      this.post({ type: "setup", ...at, changes: {}, born: {}, applied: false, made: false, error: e instanceof Error ? e.message : String(e) });
     }
   }
 

@@ -2,6 +2,7 @@
 // (webview/perkTree.ts), and screens of the modder's own (webview/perkScreen.ts). The host (src/perkTreesView.ts) sends
 // what it read from the game and keeps the changes and the screens in the project.
 
+import { gonePerks, newPerksOf } from "../src/perkEdit";
 import { Wiring } from "../src/perkScreens";
 import type { PerkPreview } from "../src/perkState";
 import { fontFamily, type FromPerkPage, type PerkData, type PerkTree, type ToPerkPage } from "../src/perkTypes";
@@ -81,7 +82,7 @@ class Page implements PerkDesk {
   private readonly applyButton = button("Apply", "Write the changed trees and your screens into the project. Pack and install as always", () => this.host({ type: "apply" }), "main");
   private readonly backButton = button("Back to the Game's", "Take the changed trees and your screens out of the mod. They stay here", () => this.host({ type: "back" }));
 
-  private setup: Setup = { type: "setup", changes: {}, applied: false, made: false, screens: [] };
+  private setup: Setup = { type: "setup", changes: {}, born: {}, applied: false, made: false, screens: [] };
   private busy = false;
   private readonly later = new Map<string, Later>();
 
@@ -96,7 +97,7 @@ class Page implements PerkDesk {
       keep();
     });
     root.replaceChildren(this.stage.body);
-    this.trees = new TreeEditor(this, { changed: () => this.changed(), turned: (t) => this.turn(t) }, data.trees.find((t) => t.id === state.tree) ?? data.trees[0], state.selected);
+    this.trees = new TreeEditor(this, { changed: () => this.changed(), turned: (t) => this.turn(t), born: () => this.setup.born, forget: (id) => this.host({ type: "forget", id }) }, data.trees.find((t) => t.id === state.tree) ?? data.trees[0], state.selected);
 
     const trees = el("div", "perktabs");
     for (const t of data.trees) {
@@ -156,6 +157,7 @@ class Page implements PerkDesk {
     if (this.screen === undefined && tree === this.trees.tree) return;
     this.trees.show(tree);
     this.turn(tree);
+    if (this.screen !== undefined) this.trees.rest();
     this.stage.calm();
     this.editor.dress();
   }
@@ -170,6 +172,7 @@ class Page implements PerkDesk {
     this.screen = id;
     state.screen = id;
     keep();
+    if (this.screen !== undefined) this.trees.rest();
     this.stage.calm();
     this.editor.dress();
   }
@@ -200,7 +203,11 @@ class Page implements PerkDesk {
     // After a reload the project can come later than the page.
     if (setup.dir) state.screen = this.screen;
     keep();
-    if (!other && was === this.screen) return this.bar();
+    if (!other && was === this.screen) {
+      if (this.screen === undefined) this.trees.bornNow();
+      return this.bar();
+    }
+    if (this.screen !== undefined) this.trees.rest();
     this.stage.calm();
     this.editor.dress();
   }
@@ -232,12 +239,12 @@ class Page implements PerkDesk {
   }
 
   bar(): void {
-    const { changes } = this.trees, any = Object.keys(changes).length + this.setup.screens.length > 0, { made } = this.setup, screen = this.screen !== undefined;
+    const { changes } = this.trees, any = Object.keys(changes).length + this.setup.screens.length + gonePerks(changes, this.setup.born).length > 0, { made } = this.setup, screen = this.screen !== undefined;
     // A change on its way is newer than the host's answer.
     const applied = this.setup.applied && ![...this.later.values()].some((l) => l.waits);
     for (const [id, b] of this.tabs) {
       const t = this.data.trees.find((x) => x.id === id)!;
-      const n = t.perks.filter((p) => changes[p.id]).length;
+      const n = t.perks.filter((p) => changes[p.id]).length + newPerksOf(t, changes).length;
       b.classList.toggle("changed", n > 0);
       b.title = `${t.name}: ${t.perks.length} perks${n ? `, ${n} changed` : ""}`;
       press(b, !screen && t === this.trees.tree);

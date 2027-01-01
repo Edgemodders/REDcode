@@ -262,12 +262,16 @@ export class PerkStage {
   private saying = 0;
   /** A word over the picture, for a moment. */
   say(text: string): void {
-    this.stage.querySelector(".perksaid")?.remove();
+    this.hush();
     const line = el("div", "perksaid", text);
     line.setAttribute("role", "status");
     this.stage.append(line);
     clearTimeout(this.saying);
     this.saying = window.setTimeout(() => line.remove(), 4000);
+  }
+  /** Takes the last thing it said away. */
+  hush(): void {
+    this.stage.querySelector(".perksaid")?.remove();
   }
   /** One of the game's pictures, for the page itself: an icon's record or a part. */
   glyph(key: string, size: number): HTMLElement {

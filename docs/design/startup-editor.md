@@ -164,7 +164,7 @@ Built 2026-12-31, ahead of its game test (SU-14 and SU-15).
 - The panel takes its small signs with it, and the red band that owners of Phantom Liberty see. The soft shadow behind the lines stays when the panel is hidden, so they can be read over any video.
 - The menu's lines stay where they are, in the theme's colors. The pause menu keeps the game's panel and logo: no picture of the game's is replaced.
 - **Apply** puts both pictures into one sheet (`<mod>\startup\menu\pictures.inkatlas`), sharp on a 4K screen, and writes the same script as the menu's video, `startup_menu.reds`, with only the steps a mod needs. Our panel takes the place of the game's in a box, as the video does; our logo goes into an empty box that the game's menu has over its logos.
-- The game's own animations of the menu change how strong, how large and where its parts are, but never whether they show, so a part we hide should stay hidden (read from the files; SU-14 tries it).
+- The game's own animations of the menu change how strong, how large and where its parts are, but never whether they show, so a part we hide stays hidden (read from the files; seen in SU-14).
 - Code: `src/startupMenu.ts`, `webview/startupPart.ts`, with SU1's files.
 
 ## SU1b as built: MP4 videos
@@ -210,5 +210,5 @@ Built 2026-12-31.
 - What a key press does during a clip of ours (SU-7). Each clip holds the next part back until it ends (SU-4).
 - Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. If SU-9 passes, a REDmod sound may do here too.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
-- The panel and the logo in the game (SU-14, SU-15), and the menu's video with the script as it is since SU4: SU-8 passed on the one before.
+- The menu with no panel and no logo in the game (SU-15; our own panel and logo passed, SU-14, 2026-12-31), and the menu's video with the script as it is since SU4: SU-8 passed on the one before.
 - How the join of the menu's music sounds in the game (SU-13 found no gap by the meter; nobody has listened), and that nothing of the game's is left under it (SU-9 to SU-11, again).
