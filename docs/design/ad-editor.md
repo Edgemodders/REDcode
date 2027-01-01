@@ -240,7 +240,7 @@ A second mod that takes out the same screen, or replaces that sector, gets in th
 
 ## Not checked
 
-- **On This Screen** in the game: a billboard and a street ad passed (AD-5, 2026-12-31). The street stand kept the game's ad; that is fixed (Part numbers, above) and is to be looked at again.
+- **On This Screen** in the game: a billboard, a street ad and a street stand passed (AD-5, 2026-12-31).
 - **Instead of** in the game. A new ad plays there as made (AD-1 and AD-2, 2026-12-31), on the screens; the tall street light boxes and the posters on walls are not from the ad list and keep the game's.
 - The game draws our blur as several copies side by side, cut at the layer's own box. To be looked at: the editor shows a soft blur.
 - How the game draws the glitch, the light and the blur; ours are our own.

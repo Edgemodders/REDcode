@@ -40,7 +40,8 @@ export const MapFiles: readonly { path: string; colors: readonly string[] }[] = 
   { path: `${Folder}3dmap_mesh_static.mi`, colors: ["CityMap.Buildings"] },
   { path: `${Folder}rcr_park_ferris_wheel.mesh`, colors: ["CityMap.Buildings"] },
   { path: `${Folder}northoak_sign_a.mesh`, colors: ["CityMap.Buildings"] },
-  { path: `${Folder}3dmap_roads.mesh`, colors: ["CityMap.Roads"] },
+  // Roads behind houses show through them in a half clear red, which turns with the houses.
+  { path: `${Folder}3dmap_roads.mesh`, colors: ["CityMap.Roads", "CityMap.Buildings"] },
   { path: `${Folder}3dmap_roads_borders.mesh`, colors: ["CityMap.RoadEdges"] },
   { path: `${Folder}3dmap_terrain.mi`, colors: ["CityMap.Ground", "CityMap.GroundLines"] },
   { path: `${Folder}3dmap_cliffs.mesh`, colors: ["CityMap.Ground", "CityMap.GroundLines"] },
@@ -90,8 +91,7 @@ export function paintedMapFile(json: string, file: (typeof MapFiles)[number], mo
       const scale = v.BaseColorScale as Record<"X" | "Y" | "Z", number> | undefined, glow = v.EmissiveColor as Channels | undefined, solid = v.Color as (Channels & { Alpha?: number }) | undefined;
       if (scale && "X" in scale) put([scale.X, scale.Y, scale.Z], name, (to) => Object.assign(scale, { X: to[0], Y: to[1], Z: to[2] }));
       if (glow && "Red" in glow) colored(glow, name);
-      // The half clear one is for a moment in which the roads are seen through the houses.
-      if (solid && "Red" in solid && (solid.Alpha ?? 255) === 255) colored(solid, name);
+      if (solid && "Red" in solid) colored(solid, (solid.Alpha ?? 255) === 255 ? name : (file.colors[1] ?? name));
     }
   };
   // A mesh has its materials twice, for the game and for the tools: both are changed.

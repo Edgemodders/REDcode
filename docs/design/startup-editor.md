@@ -211,4 +211,4 @@ Built 2026-12-31.
 - Sound for a team's own clips. The game's own are silent files with a sound started beside them, so ours are silent at first. If SU-9 passes, a REDmod sound may do here too.
 - Whether the game waits for the end of an animation or of the video. If it waits for the video, the skipped ones need a one-frame video too.
 - The panel and the logo in the game (SU-14, SU-15), and the menu's video with the script as it is since SU4: SU-8 passed on the one before.
-- The join of the menu's music in the game, where two rounds of one sound play at once (SU-13), and that nothing of the game's is left under it (SU-9 to SU-11, again).
+- How the join of the menu's music sounds in the game (SU-13 found no gap by the meter; nobody has listened), and that nothing of the game's is left under it (SU-9 to SU-11, again).

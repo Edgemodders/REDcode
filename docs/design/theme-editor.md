@@ -186,11 +186,11 @@ Built on 2026-12-31, after TH-5 showed that the map's houses stay red and its ro
 |---|---|
 | Colors | Six more in the list, named **City Map**: **Buildings** and **Building Edges** follow **Main**, **Roads** and **Road Edges** follow **Second**, **Ground** and **Ground Lines** take the hue of **Dark** and stay as light as they are. Each can be set by itself, without glow |
 | What is seen | The map's light makes a color much darker than its file says, about its third power (measured on pictures of the map). The editor shows and moves the color that is seen, and Apply works out the one to write |
-| In the game's files | Eight: the houses, three landmarks, the roads and their edges, the ground and the cliffs. Only the colors in them change. The red, half clear roads that are seen through houses stay |
+| In the game's files | Eight: the houses, three landmarks, the roads and their edges, the ground and the cliffs. Only the colors in them change. The half clear red of roads that are seen through houses turns with the houses |
 | Apply | About 20 s for the map when its colors change, since the road edges are a large file. Not again while they stay the same |
 | Preview | A sixth screen, **Map**: the game's own filters, pins and texts over a city of ours made of boxes |
 
-Checked: the eight files read back with REDbridge differ from the game's in their colors only. Not seen in the game yet (TH-8).
+Checked: the eight files read back with REDbridge differ from the game's in their colors only. Seen in the game on 2026-12-31 (TH-8). The outlines of the districts each have a color of the list for themselves (Watson's is **Combat Red**), so they keep the game's until that color is set by itself. The emblems are pictures and stay.
 
 Of what else TH-5 found pink with **Violet**, most is right: the perk points, the Level Up badge, cyberware's capacity, the heart of a favourite, the money sign and the tracked quest are **Highlight** colors, and Violet's Highlight is pink. An iconic weapon's card keeps the game's color on purpose. The account label in the Escape menu stays red; why is not found.
 
@@ -210,7 +210,7 @@ Built on 2026-12-31. **Fonts** stands between **Colors** and **Background**.
 | What is not taken | Collections (`.ttc`), web fonts (`.woff`), damaged files, and files over 12 MB. A font whose maker marked it as not to be passed on is taken, with a warning |
 | The preview | All five screens, in the font as it will be. A click on a text picks its font |
 
-Checked: files written by Apply were read back from the project over REDbridge. Both kinds of font have the width that was meant, and the rest of each file is the same as the game's. Not seen in the game yet (TH-6).
+Checked: files written by Apply were read back from the project over REDbridge. Both kinds of font have the width that was meant, and the rest of each file is the same as the game's. Seen in the game on 2026-12-31 (TH-6), in the menus and the HUD.
 
 ## Agreed
 
@@ -224,11 +224,11 @@ Checked: files written by Apply were read back from the project over REDbridge. 
 ## Not checked
 
 - How a theme goes with another mod that changes the same list.
-- Fonts in the HUD. In the menus both ways work: a family pointed to our font by a script, and a replaced font file. A wide font makes long headings run onto their icons.
+- In the menus two ways work: a family pointed to our font by a script, and a replaced font file. The HUD follows the second too (TH-6). A wide font makes long headings run onto their icons.
 - Whether a font changes in the running game, or only after a restart.
 - What the game shows for a letter that a font does not have.
 - What the game shows of a font that holds all its weights in one file. We expect the one it starts with.
 - Whether text drawn on screens in the world and in ads follows the same families.
 - Which screen uses which of the game's darkening settings.
 - Whether some colors sit in TweakDB. The four kinds of records we looked at hold none.
-- How the map's city looks in the game in a theme's colors (TH-8).
+- The roads behind houses on the map, in the game.

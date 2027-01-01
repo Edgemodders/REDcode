@@ -5197,7 +5197,9 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     for (const m of houses) assert.deepEqual(m.values, [...cubes().values, { $type: "Color", BaseColorScale: rgb([x, y, z]) }], "both copies get the color, as the map's light needs it, and the edges stay the game's");
     const mark = read(landmark).values;
     assert.ok(house.name === "kept" && mark[0].BaseColorScale.Z > mark[0].BaseColorScale.X + 0.2 && mark[1].EmissiveColor.Blue > mark[1].EmissiveColor.Red + 50);
-    assert.deepEqual(read(roads).localMaterialBuffer.materials.map((m) => m.values[0].Color), [rgb([255, 0, 0], 70), rgb([128, 255, 0])], "the half clear roads stay");
+    const [behind, road] = read(roads).localMaterialBuffer.materials.map((m) => m.values[0].Color);
+    assert.deepEqual(road, rgb([128, 255, 0]));
+    assert.ok(behind.Blue > behind.Red + 50 && behind.Alpha === 70, `the roads seen through the houses turn with them: ${JSON.stringify(behind)}`);
     // Another color that is not the map's writes none of it again, and the map's colors taken back take its files out.
     wrote.length = 0;
     theme = await tp.applyTheme(t, dir, tp.withTheme(theme, { ...theme, colors: { main: {}, own: { ...theme.colors.own, "MainColors.Red": blue } } }));
