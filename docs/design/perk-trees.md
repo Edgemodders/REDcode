@@ -132,6 +132,7 @@ Built 2026-12-31: the same tab changes the trees of the open project. `src/perkE
 | Perks the game's scripts know by name | About 80. Part of what they do is in those scripts, and does not go along to another perk. The editor says so where it matters |
 | Texts | In the tweak itself: the game's fields take plain text, as PT0's test showed. So no text file, and no need of ArchiveXL |
 | A save made before the mod | The script gives back the points of a perk that was taken out or has fewer levels now, closes a perk V may not have yet, and opens what has become open. A perk V has bought stays |
+| The mod taken out again | Nothing of ours runs then. The game keeps the perks it knows, each with the levels it knows; points spent on levels the mod added are gone (seen in the game, 2027-01-01, PG-9). A player gets them back by refunding such perks before the mod goes: say so on a mod's page |
 
 Players need TweakXL, and redscript when there is a script.
 
@@ -231,5 +232,5 @@ PT0 showed that a save keeps a new perk by its name, and that a save made withou
 
 - Everything PT4 does in the game: the script compiles with the game's own compiler and has not run yet. Above all, whether the game draws a circuit made longer, turned or mirrored as the editor does. The steps are PO-1 to PO-14 in [Testing](../testing.html).
 - Everything PT5 does in the game: both test mods compile with the game's own compiler and have not run yet. Above all, whether the quest facts of a perk survive a save made without the mod, and whether what is missing is then bought back. The steps are PR-1 to PR-12 in [Testing](../testing.html).
-- What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back, and EDGEweb's next start of the game shows whether it does (PG-3).
+- What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back (seen in the game, 2027-01-01, PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.
