@@ -56,6 +56,8 @@ const noRoll = (item: OverlayItem): item is Extract<OverlayItem, { kind: "frustu
 export function createHandles(o: HandlesHost): Handles & {
   /** The pointer is on a handle, or drags one: a press there is the handles', not the view's. */
   readonly over: boolean;
+  /** The item the handles stand on, while they show. */
+  readonly on: string | null;
   /** An overlay changed: the handles go where their item is now, or away with it. */
   changed(): void;
   /** An item set while it is dragged: as given, standing where the drag has it. The same item when none has it. */
@@ -280,6 +282,9 @@ export function createHandles(o: HandlesHost): Handles & {
     },
     get over() {
       return attached && !!controls && (controls.dragging || controls.axis !== null);
+    },
+    get on() {
+      return attached ? id : null;
     },
     cancel,
     changed() {

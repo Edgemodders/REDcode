@@ -202,6 +202,12 @@ export interface SectorToolView {
   camera(): Promise<SectorCamera>;
   /** Moves the camera; false when the target is not there. */
   show(target: SectorTarget): Promise<boolean>;
+  /**
+   * What of an overlay is not in the view, in words: a mesh that could not be drawn, a sector's thing that is not
+   * there by that number. [] when all of it is. Answers once the sector and the overlay's meshes have come, which takes
+   * as long as they do; it throws after a minute.
+   */
+  problems(id: string): Promise<string[]>;
   /** What the modder has selected: things of the sectors', and any tool's items. */
   selection(): Promise<SectorThing[]>;
   /** Selects these, or adds them to what is selected; answers how many of them are there. An instanced mesh with no copy named is all its copies. */
@@ -310,6 +316,8 @@ export interface PageAsk {
   sectors?: { box: { min: number[]; max: number[] }; ghost: boolean };
   /** A place to click; hint is what to say, name the tool's. Answered with a PagePlace, or null. */
   place?: { hint?: string; name: string };
+  /** What of an overlay is not in the view: answered with lines once all that can has come. */
+  problems?: { overlay: string };
 }
 
 /** A thing to select as the page takes it: overlay is the page's id. */
@@ -649,7 +657,8 @@ export class SectorTools {
         const timer = setTimeout(() => {
           p.asks.delete(n);
           reject(new Error("The sector view did not answer"));
-        }, m.sectors ? SectorsMs : m.show && "entry" in m.show ? OpenMs : AnswerMs);
+          p.host.post({ type: "sectorAskEnd", ask: n });
+        }, m.sectors ? SectorsMs : m.problems || (m.show && "entry" in m.show) ? OpenMs : AnswerMs);
         // A click comes when the modder makes it.
         if (m.place) clearTimeout(timer);
         const give = () => {
@@ -741,6 +750,11 @@ export class SectorTools {
           to = { position: checkPoint(t.position, "show: position"), ...(t.radius !== undefined ? { radius: t.radius as number } : {}) };
         } else throw new Error("show takes { position }, { overlay, item }, { nodeRef } or { camera }");
         return (await ask({ show: to })) === true;
+      },
+      problems: async (id) => {
+        own(state().kept, id, "problems");
+        const list = await ask({ problems: { overlay: pageId(r.key, id) } });
+        return (Array.isArray(list) ? list : []).filter((x): x is string => typeof x === "string");
       },
       selection: async () => {
         const list = await ask({ selection: true });

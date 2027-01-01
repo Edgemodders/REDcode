@@ -87,6 +87,8 @@ export interface ToolAsk {
   select?: { things: PageSelect[]; add: boolean };
   sectors?: { box: GameBox; ghost: boolean };
   place?: { hint?: string; name: string };
+  /** What of an overlay did not come into the view, once all that can has. */
+  problems?: { overlay: string };
 }
 
 /** Another tool's overlay (REDcode issue #35; src/sectorTools.ts sends them): id is "<tool>/<overlay>", name the tool's own. */
@@ -1046,7 +1048,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     }
   };
   /** What an overlay's row says beside its count: meshes on their way or not to be had, things of the sector's not found. */
-  const toolNotes = (o: ToolOverlay): { waiting: boolean; short: string; long: string } => {
+  const toolNotes = (o: ToolOverlay): { waiting: boolean; short: string; long: string; problems: string[] } => {
     const meshes = new Map(o.overlay.items.flatMap((x) => (x.kind === "mesh" ? [[x.mesh.toLowerCase(), x.mesh] as const] : [])));
     const bad = [...meshes].filter(([m]) => failedMeshes.has(m));
     const worn = meshLooks.notes(o.id, loaded);
@@ -1059,21 +1061,36 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     // Only the things that were found: one that is not there is not hidden either.
     const gone = new Set(lost.map(said));
     const looks = (["ghost", "hide", "highlight"] as const).map((k) => [nodes.filter((n) => n.look === k && !gone.has(said(n))).length, words[k]] as const).filter(([n]) => n);
+    const undrawn = bad.map(([m, name]) => `Not drawn: ${name}: ${failedMeshes.get(m)}`);
+    const unfound = lost.length ? [`Not found in the sector as it is now (another game version, or another thing by that number): ${lost.slice(0, 20).map(said).join(", ")}${lost.length > 20 ? ` and ${lost.length - 20} more` : ""}`] : [];
     return {
       waiting: [...meshes.keys()].some((m) => askedMeshes.has(m)) || worn.waiting,
+      problems: [...worn.lines, ...undrawn, ...unfound],
       short: [bad.length || worn.lines.length ? `${bad.length + worn.lines.length} not drawn` : "", lost.length ? `${lost.length} not found` : ""].filter((x) => x).join(", "),
       long: [
         ...(looks.length ? [`Of the sector's own things: ${looks.map(([n, w]) => `${n.toLocaleString()} ${w}`).join(", ")}. Only here in the view: the sector's file stays as it is`] : []),
         ...(o.overlay.meshes?.length ? [`Materials on every copy of ${o.overlay.meshes.length === 1 ? fileName(o.overlay.meshes[0].mesh) : `${o.overlay.meshes.length} meshes`}. Only here in the view`] : []),
         ...worn.lines.slice(0, 10),
-        ...bad.slice(0, 10).map(([m, name]) => `Not drawn: ${name}: ${failedMeshes.get(m)}`),
-        ...(lost.length ? [`Not found in the sector as it is now (another game version, or another thing by that number): ${lost.slice(0, 20).map(said).join(", ")}${lost.length > 20 ? ` and ${lost.length - 20} more` : ""}`] : []),
+        ...undrawn.slice(0, 10),
+        ...unfound,
       ].join("\n"),
     };
   };
 
+  /** Questions about what did not come into the view, each open until its overlay has all it can have. */
+  const problemAsks = new Map<number, string>();
+  const answerProblems = () => {
+    for (const [ask, id] of problemAsks) {
+      const o = toolOverlays.get(id);
+      const notes = o && toolNotes(o);
+      if (notes && (!loaded || notes.waiting)) continue;
+      problemAsks.delete(ask);
+      source.tools?.answer(ask, notes?.problems ?? []);
+    }
+  };
   // ---- the Tools tab: each tool's overlays, with a checkbox, a count and Fly To ----
   const renderTools = () => {
+    answerProblems();
     const sections = toolPanel.sections();
     // The sections are drawn on their own, when they change: here they only keep their place.
     const held = document.activeElement instanceof HTMLElement && sections.some((s) => s.box.contains(document.activeElement)) ? document.activeElement : null;
@@ -1392,6 +1409,11 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     try {
       if (m.sectors) return sectorsForTool(m.ask, m.sectors);
       if (m.place) return placeForTool(m.ask, m.place);
+      if (m.problems) {
+        problemAsks.set(m.ask, m.problems.overlay);
+        // A mesh just handed over is asked for before this is.
+        return answerProblems();
+      }
       if (m.selection) return source.tools?.answer(m.ask, selection.map(toolThing).filter((x) => x));
       if (m.select) return source.tools?.answer(m.ask, selectForTool(m.select));
       const camera: GameCamera | undefined = m.camera ? view.gameCamera() : undefined;
@@ -2600,6 +2622,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
           answerTool(m);
           return;
         case "sectorAskEnd":
+          problemAsks.delete(m.ask);
           if (placeAsked?.ask === m.ask) placeAsked.stop();
           return;
         case "sectorScript":
@@ -2644,8 +2667,9 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             if (pendingSelect !== undefined) selectEntry(pendingSelect);
             else if (leftAt) selectBack(leftAt);
             else if (toolShow) {
-              // frame() for the camera's near and far; the camera stays where the tool, or the modder since, put it.
-              const now = view.camera.pose;
+              // frame() for the camera's near and far; the camera stays where the tool, or the modder since, put it,
+              // or goes on to where it was going: the last meshes can come while it is on its way.
+              const now = view.camera.goal;
               view.frame();
               view.camera.setPose(now);
               if (Date.now() - toolShow.at < 2000) toolShow.again();

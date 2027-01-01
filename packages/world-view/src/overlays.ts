@@ -69,6 +69,8 @@ export interface OverlaysHost {
   camera: THREE.PerspectiveCamera;
   /** Where a mesh item stands once the view draws it; undefined while its mesh is not there. */
   meshBox?(item: OverlayMesh): THREE.Box3 | undefined;
+  /** The item with the handles on it: its label would cover them. */
+  handled?(): string | null;
 }
 
 export function createOverlays(o: OverlaysHost): Overlays {
@@ -355,6 +357,7 @@ export function createOverlays(o: OverlaysHost): Overlays {
       g.textBaseline = "middle";
       const labels: typeof spots = [];
       const glyphs: (() => void)[] = [];
+      const handled = o.handled?.();
       for (const s of seen) {
         const { item, uid } = s.e;
         const ink = colourOf(s.d, s.e);
@@ -384,7 +387,7 @@ export function createOverlays(o: OverlaysHost): Overlays {
           });
           spots.push({ uid, x0: s.x - 5, y0: s.y - 5, x1: s.x + 5, y1: s.y + 5 });
         }
-        if (!item.label || labels.length >= MaxLabels) continue;
+        if (!item.label || uid === handled || labels.length >= MaxLabels) continue;
         const text = item.label.length > 60 ? `${item.label.slice(0, 59)}…` : item.label;
         const wide = g.measureText(text).width + 8;
         if (item.kind !== "point") left = s.x - wide / 2;

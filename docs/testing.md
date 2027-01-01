@@ -83,8 +83,9 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Made lines W4](#made-lines-w4-lips-from-the-voice-51) | Scripts; by hand, in VS Code and in the game | Made lines W4 (#51) | 2026-12-30 | The checks **pass**, and VL-1 to VL-5 by script in a test VS Code; VL-1 to VL-5 **passed** (EDGEweb's run on 4cd3250); VL-6's look **passed** (the owner, 2026-12-30); VL-7, in the game, **failed** on 4cd3250 (EDGEweb's run: the mouth hung open in a pause), fixed the same day, not run again |
 | [Other tools in the sector view (P1)](#other-tools-in-the-sector-view-p1) | Unit checks; by script, in VS Code | Sector view plugins P1 (#35) | 2026-12-30 | **Pass**: SV-1 to SV-9 by EDGEweb's run on d24fe5a |
 | [Other tools in the sector view (P2)](#other-tools-in-the-sector-view-p2) | Unit checks; by script, in a browser and in VS Code | Sector view plugins P2 (#35) | 2026-12-31 | **Passed**: the checks, and SV-10 to SV-16 (EDGEweb's run on 25ab763); its three small finds fixed |
-| [Other tools in the sector view (P3)](#other-tools-in-the-sector-view-p3) | Unit checks and a browser; by script, in VS Code | Sector view plugins P3 (#35) | 2027-01-01 | The checks **pass**; SV-17 to SV-25 not run |
-| [Other tools in the sector view (P4)](#other-tools-in-the-sector-view-p4) | Unit checks and a browser; by script, in VS Code | Sector view plugins P4 (#35) | 2027-01-01 | The checks **pass**; SV-26 to SV-34 not run |
+| [Other tools in the sector view (P3)](#other-tools-in-the-sector-view-p3) | Unit checks and a browser; by script, in VS Code | Sector view plugins P3 (#35) | 2027-01-01 | **Passed**: the checks, and SV-17 to SV-25 (EDGEweb's run on c44dfc9); two small fixes from it |
+| [Other tools in the sector view (P4)](#other-tools-in-the-sector-view-p4) | Unit checks and a browser; by script, in VS Code | Sector view plugins P4 (#35) | 2027-01-01 | **Passed**: the checks, and SV-26 to SV-34 (EDGEweb's run on 254d95d) |
+| [Other tools in the sector view (P5)](#other-tools-in-the-sector-view-p5) | Unit checks, an MCP client and a browser; by script, in VS Code | Sector view plugins P5 (#35) | 2027-01-01 | The checks **pass**; SV-35 to SV-41 not run |
 | [Find Every Copy (W3)](#find-every-copy-w3) | Unit checks and a probe; by script, in VS Code | World index W3 | 2026-12-30 | **Passed**: the checks, and FC-1 to FC-6 (EDGEweb's run on d0f547c); two small fixes from it |
 | [Made lines W5](#made-lines-w5-the-lips-changed-by-hand-51) | Scripts; by script, in VS Code | Made lines W5 (#51) | 2026-12-30 | **Passed**: the checks, and CE-1 to CE-6 (EDGEweb's run on c86b603) |
 | [Made lines W3](#made-lines-w3-the-lip-sync-tab-51) | Unit checks and a scratch script; by hand, in VS Code and in the game | Made lines W3 (#51) | 2026-12-15 | **Passed**: MW1 to MW6 by EDGEweb's script after one fix, MW7 to MW11 by the owner in the game |
@@ -4005,6 +4006,8 @@ Built 2027-01-01 ([design](design/sector-plugins.html), P3 as built). No game; t
 - Six unit checks: what a move, a turn and a scale write for each kind of item, several going as one, the handles checked, the moves told only to the tool they belong to, and a place asked for, given and given up.
 - The real page in Chrome with Corpo Plaza's rest area from REDbridge 0.25.0 and Opens Test's tool: every step below, and 5,000 chairs moved at once.
 
+**SV-17 to SV-25 passed by EDGEweb's run (2027-01-01, c44dfc9, REDbridge 0.25.0).** Two small things from it, mended with P5: Ctrl+click on a chair behind one end of the handles did nothing, and the blue arrow's tip stood under the chair's own label. Checked in Chrome: the click goes through, a drag from the same handle still moves, and the label is gone while the handles are on.
+
 Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. **The menu** below is Ctrl+Shift+P, **Opens Test: Sector View Actions...** What the tool heard: `vscode.extensions.getExtension("edgemodders.opens-test").exports.heard`.
 
 | Step | Do | Expected |
@@ -4027,6 +4030,8 @@ Built 2027-01-01 ([design](design/sector-plugins.html), P4 as built). No game; t
 - Four unit checks: a mesh's look and what is refused, a tool's buttons in every view and what a press says, a section as a tree where only what it has now can be pressed, and a pick's part and material.
 - The real page in Chrome with Corpo Plaza's rest area from REDbridge 0.25.0, edgemat-core's renderer and Opens Test's tool: every step below but SV-34, and a list of 10,000 rows.
 
+**SV-26 to SV-34 passed by EDGEweb's run (2027-01-01, 254d95d, REDbridge 0.25.0).** Seen on the way, both as meant: in SV-32 **Benches** is folded out at the click already, since one of its rows is selected; after **Take Away** the row **Orange chair** stays, as the list is Opens Test's own.
+
 Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. **The menu** below is Ctrl+Shift+P, **Opens Test: Sector View Actions...** What the tool heard: `vscode.extensions.getExtension("edgemodders.opens-test").exports.heard`.
 
 | Step | Do | Expected |
@@ -4040,6 +4045,27 @@ Start: VS Code on `E:\Modding\Cyberpunk 2077\REDcode`, Run and Debug, **Run REDc
 | SV-32 | Click the row **Benches**; Arrow Right, Arrow Down, Enter; then the button **Count to Ten** | Both benches are selected ("Selections (2)"). The row folds out to "The bench by the wall", and Enter selects that one alone. Then a bar fills in four seconds, with the folding as it was |
 | SV-33 | **Opens Test ▾**, **Draw My Things**; click the row **Orange chair**; **Take Away** under the view | The chairs stand in the street. The orange one is selected, and **Take Away** is there for it and not for a bench. Then it is gone, and nothing is selected |
 | SV-34 | Ctrl+Shift+P, **Developer: Reload Webviews**; the menu, **Only One Button on the Bar**; the menu, **Take Everything Away** | After the reload the list, the painted benches and the bar's menu are back. Then the bar has **Draw My Things** alone in place of the menu. At the end the tool's button, its list and its looks are gone |
+
+### Other tools in the sector view (P5)
+
+Built 2027-01-01 ([design](design/sector-plugins.html), P5 as built): an assistant draws in the sector view through redcode-mcp. No game. `tools/probes/sector-overlay/ask.mjs` stands in for the assistant.
+
+**Checks, passed (2027-01-01):**
+- Three unit checks: an assistant's call read and refused, an open sector known by its game path or its file, and two windows of which the one with the sector open draws, once, with both taking their own away and another tool's staying.
+- redcode-mcp through a client: 75 tools, both with their annotations, and REDbridge not started for them. With no window: "No REDcode window answered" after 6 s.
+- The client and the real page in Chrome with Corpo Plaza's rest area from REDbridge 0.25.0: drawn with the sector still loading, the camera there at the end, what is not there said back, **Take Away**, and cleared by the client.
+
+Start: in a terminal in `E:\Modding\Cyberpunk 2077\REDcode`, `npm run mcp:build`. VS Code on that folder, Run and Debug, **Run REDcode with Opens Test (no other extensions)**, F5. In the new window no sector is open. Each command below runs in the terminal of that folder.
+
+| Step | Do | Expected |
+|---|---|---|
+| SV-35 | `node tools/probes/sector-overlay/ask.mjs draw` | `exterior_-22_7_0_0.streamingsector` opens in 3D and the camera goes to the rest area: "Lamp 1" with a pin, "Lamp 2" with a ring, the yellow box "Kiosk", the low area "Keep clear", and the left bench in cyan. The **Tools** tab is in front: **Assistant**, "Where the lamps would stand", 5, and **Take Away**. The command prints `"shown": true` and `"problems": []`; on a first load, `problems` may be missing |
+| SV-36 | `node tools/probes/sector-overlay/ask.mjs again` | The same row, now with "1 not drawn, 1 not found"; only Lamp 1 and a small box are left. `problems` names `here.mesh` and `#999999` |
+| SV-37 | Turn the camera away by a drag; open any other file in the same pane; `node tools/probes/sector-overlay/ask.mjs quiet` | The other file stays in front, and the command prints `"shown": false`. Back on the sector's tab: a second row "A quiet mark", with the camera where you left it |
+| SV-38 | `node tools/probes/sector-overlay/ask.mjs clear-one`, then **Take Away** in the Tools tab | "A quiet mark" goes and the command names it; then the rest goes, and the **Tools** tab with it |
+| SV-39 | Close the sector's tab. `node tools/probes/sector-overlay/ask.mjs place` | A sector opens by itself (the command names it) with the pin "Here" in the middle |
+| SV-40 | `node tools/probes/sector-overlay/ask.mjs wrong`; then `node tools/probes/sector-overlay/ask.mjs clear`, twice | Both calls are refused with why, and no tab opens. The first clear names "Found by its place", the second an empty list |
+| SV-41 | Ctrl+Shift+P, **Opens Test: Draw in the Sector View**; `node tools/probes/sector-overlay/ask.mjs draw`; Ctrl+Shift+P, **Developer: Reload Webviews**; then `node tools/probes/sector-overlay/ask.mjs clear` | Both tools' rows are in the **Tools** tab, after the reload too. At the end only Opens Test's are left |
 
 ### Find Every Copy (W3)
 

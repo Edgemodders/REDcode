@@ -4,7 +4,7 @@ title: Other tools in the sector view
 
 # Other tools in the sector view
 
-Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so are **P2** (2026-12-31), **P3** and **P4** (2027-01-01); P5 is not. Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
+Agreed by the owner on 2026-12-04, with all five recommendations (Decisions, below). **P1 is built** (2026-12-30, below), and so are **P2** (2026-12-31), **P3**, **P4** and **P5** (2027-01-01). Draft 0.1 was written 2026-11-30. It answers [REDcode #35](https://github.com/Edgemodders/REDcode/issues/35), filed by EDGEbuilder on 2026-11-22 with the owner's idea: the sector view may need a way for other tools to add their own things to it, so a modder has one view of a sector, and no tool builds a second one.
 
 ## What the tools asked for
 
@@ -174,7 +174,28 @@ Settled while building:
 - **Materials** in the view steps back for a mesh a tool gives a look to, and says whose it is.
 - **Messages between the page's first answer and the view being up were lost**, for overlays too since P1. They wait for it now.
 - **Measured:** a bench's look from a changed copy is there after 3 s, and after 1.5 s the second time. A list of 10,000 rows folded into 100 is drawn in 12 ms, all 10,000 in sight in half a second.
-- **Left:** the Remove slice below, which waits on EDGEbuilder's R1. **P5:** the MCP tools.
+- **Left:** the Remove slice below, which waits on EDGEbuilder's R1. P5 is built too, below.
+
+## P5 as built (2027-01-01)
+
+An assistant draws in the sector view: redcode-mcp's `sector_overlay_set` and `sector_overlay_clear`.
+
+| Part | Where |
+|---|---|
+| The request, the window that takes it, and the answer | `extensions/redcode/src/sectorAsk.ts` |
+| The two tools | `packages/redcode-mcp/src/server.ts` |
+| `problems(id)` on a view: what of an overlay is not there | `extensions/redcode/src/sectorTools.ts`, `extensions/redcode/webview/sectorViewer.ts` |
+| A client that calls both, for the tests | `tools/probes/sector-overlay/ask.mjs` |
+
+Settled while building:
+- **REDcode registers itself as one more tool, named Assistant**, so what an assistant draws is listed, hidden and flown to as any tool's. All assistants share the name.
+- **The window that has the sector open takes it**, then the one in front, then any other. They talk through files in `%LOCALAPPDATA%\REDcode`, as Stop REDbridge does; the server's own REDbridge is not started.
+- **The modder has the last word:** **Take Away** under the overlays removes them, the checkbox hides them, and closing the tab ends them. Nothing is drawn again by itself.
+- **The answer says what is not there** (`problems`): a mesh that could not be drawn, an entry the sector does not have. Without it an assistant would speak of a mark nobody sees. Tools have the same through `view.problems(id)`.
+- **A wrong call is refused before a tab opens**, and places are taken as `[x, y, z]` too, as the other sector tools write them.
+- **No sector named:** the overlay's own first place finds it.
+- **Mended with it:** the camera stopped halfway when a sector's last meshes came while it was on its way to a tool's things. And from EDGEweb's run of P3: Ctrl+click on a handle's end takes what stands behind it, and the label of the thing with the handles no longer covers the blue arrow.
+- **Not in it:** what the modder picks or selects is not told to an assistant. No one has asked for that yet.
 
 ## Remove in the sector view (asked 2026-12-13; three decisions agreed the same day)
 

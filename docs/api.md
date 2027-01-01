@@ -240,7 +240,7 @@ if (typeof api.setModelMotions === "function") {
 
 ## Your things in the sector view
 
-A tool can draw its own things over a sector in REDcode's 3D sector view, its own meshes too, ghost, hide or highlight the sector's things, hear what the modder picks and selects there, let them move its things by handles, ask them to click a place, put its own buttons and its own list beside the view, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stages P1 to P4). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
+A tool can draw its own things over a sector in REDcode's 3D sector view, its own meshes too, ghost, hide or highlight the sector's things, hear what the modder picks and selects there, let them move its things by handles, ask them to click a place, put its own buttons and its own list beside the view, and read and move the camera ([REDcode issue #35](https://github.com/Edgemodders/REDcode/issues/35), [design](design/sector-plugins.html), stages P1 to P5). The tool hands over data; REDcode draws it. None of the tool's code runs in the view, and none of it is written to the sector. REDcode after 0.10.20, not released.
 
 ```js
 // An older REDcode has none of this: check first.
@@ -290,6 +290,7 @@ if (api.sectorView) {
 | `clearOverlay(id?)` | Takes one away, or all of yours |
 | `camera()` | `{ position, yaw, pitch, fov }`, such as to make a shot from what the modder sees |
 | `show(target)` | Moves the camera; answers `false` when the target is not there |
+| `problems(id)` | What of an overlay is not in the view, in words: a mesh that could not be drawn, an entry the sector does not have. `[]` when all of it is there. It answers once the sector and the overlay's meshes have come, and rejects after a minute |
 | `selection()` | What is selected now, in the form of a picked thing (below) |
 | `setSection(section, { show })` | Your own list in the **Tools** tab, or `null` to take it away (below) |
 | `select(things, { add })` | Selects your items (`{ overlay, item }`), sectors' things (`{ entry, copy?, sector? }`) and every copy of a mesh that is drawn (`{ mesh, appearance? }`), or adds them to what is selected. Answers how many it found; an instanced mesh with no `copy` counts, and is selected, as all its copies |

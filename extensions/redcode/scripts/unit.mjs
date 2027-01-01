@@ -4677,6 +4677,110 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     assert.equal(await got, 12);
     await assert.rejects(t.views[0].select([{ name: "a" }]), /or \{ mesh, appearance \}/);
   });
+
+  const sa = require("../dist/sectorAsk.js");
+  const sectorA = "base\\a.streamingsector", sectorB = "base\\b.streamingsector";
+
+  await check("sector view tools (#35 P5): an assistant's overlay is read as the other tools write places, and a wrong one is refused before a window hears of it", () => {
+    const at = { x: 1, y: 2, z: 3 };
+    assert.deepEqual(sa.readOverlayAsk({ title: " Lamps ", sector: "base/a.streamingsector", colour: "#FFAA00", items: [{ kind: "point", position: [1, 2, 3] }, { kind: "box", id: "b", position: at, size: [1, 1, 1], rotation: [0, 0, 0, 1] }] }), {
+      sector: sectorA,
+      id: "Lamps",
+      overlay: { title: "Lamps", items: [{ kind: "point", id: "1", position: at }, { kind: "box", id: "b", position: at, size: { x: 1, y: 1, z: 1 }, rotation: { i: 0, j: 0, k: 0, r: 1 } }], colour: "#ffaa00", visible: true },
+      show: true,
+    });
+    // Where no sector is named, the overlay says where it is: its first place, or its first thing's sector.
+    const outline = [[5, 5, 0], [6, 5, 0], [6, 6, 0]];
+    assert.deepEqual(sa.readOverlayAsk({ title: "A", show: false, items: [{ kind: "volume", outline, height: 2 }] }).position, { x: 5, y: 5, z: 0 });
+    assert.equal(sa.readOverlayAsk({ title: "A", nodes: [{ sector: "base/b.streamingsector", entry: 1, look: "ghost" }] }).sector, sectorB);
+    const file = "C:\\mod\\source\\archive\\base\\a.streamingsector", entry = { entry: 1, look: "hide" };
+    assert.deepEqual(sa.readOverlayAsk({ title: "A", sector: file, nodes: [entry] }).overlay.nodes, [entry], "its own sector is the view's");
+    for (const [bad, why] of [
+      [{ items: [] }, /title is a string/],
+      [{ title: "A" }, /overlay is empty/],
+      [{ title: "A", items: [{ kind: "point" }] }, /items\[0\]\.position is a place/],
+      [{ title: "A", items: {} }, /items is a list/],
+      [{ title: "A", sector: "base\\a.mesh", nodes: [entry] }, /is a \.streamingsector/],
+      [{ title: "A", sector: sectorA, position: [0, 0, 0], nodes: [entry] }, /not both/],
+      [{ title: "A", position: [0, 0, 0], nodes: [entry] }, /give sector, or a sector on each/],
+      [{ title: "A", sector: sectorA, nodes: [{ entry: -1, look: "hide" }] }, /nodes\[0\]\.entry/],
+      [{ title: "A", meshes: [{ mesh: "base\\a.mesh" }] }, /nothing in this overlay says where/],
+    ]) assert.throws(() => sa.readOverlayAsk(bad), why, JSON.stringify(bad));
+  });
+
+  await check("sector view tools (#35 P5): an open sector is known by its game path or its file", () => {
+    const own = { sector: sectorA, uri: "file:///c%3A/My%20Mod/source/archive/base/a.streamingsector" };
+    assert.ok(sa.isView(own, "BASE/a.streamingsector"));
+    assert.ok(sa.isView(own, "C:\\My Mod\\source\\archive\\base\\a.streamingsector"));
+    assert.ok(!sa.isView(own, "C:\\Other\\source\\archive\\base\\a.streamingsector"));
+    assert.ok(!sa.isView({ sector: sectorA, uri: "redcode-game:/base/a.streamingsector" }, "C:\\My Mod\\source\\archive\\base\\a.streamingsector"));
+  });
+
+  await check("sector view tools (#35 P5): the window with the sector open draws an assistant's overlay, once, and every window takes its own away", async () => {
+    const was = process.env.LOCALAPPDATA;
+    process.env.LOCALAPPDATA = path.join(tmp, "sector-ask");
+    const state = path.join(tmp, "sector-ask", "REDcode");
+    /** A window: its views, and a page that answers as the real one does. */
+    const window = (name, focused) => {
+      const posts = [], opened = [];
+      const add = (sector) => {
+        const uri = `redcode-game:/${sector}`;
+        const p = tools.openView({ sector, uri, findNode: async () => undefined, post: (m) => {
+          posts.push(m);
+          if (m.type === "sectorAsk") setTimeout(() => p.receive({ type: "sectorAnswer", ask: m.ask, value: m.problems ? [`Not drawn in ${name}`] : true }));
+        } });
+        return uri;
+      };
+      const tools = new st.SectorTools(async (target) => {
+        opened.push(target);
+        if (/missing/.test(target)) throw new Error(`There is no ${target}`);
+        return /^redcode-game:/.test(target) ? target : add(target);
+      }, () => undefined, async (p) => (p.x === 9 ? undefined : sectorB));
+      const tool = tools.register("redcode", { name: "Assistant" });
+      const other = tools.register("maker.a", { name: "A" });
+      const d = sa.answerOverlays(tool, { focused: () => focused, workspace: () => name, log: () => undefined });
+      return { name, tools, tool, other, posts, opened, add, d, drawn: () => posts.filter((m) => m.type === "sectorOverlay" && m.tool === "redcode").map((m) => m.id) };
+    };
+    const front = window("Front", true), back = window("Back", false);
+    back.add(sectorA);
+    back.other.views[0].setOverlay("theirs", { title: "Theirs", items: [] });
+    const ask = (v) => sa.askOverlay(sa.readOverlayAsk({ title: "Here", items: [{ kind: "point", position: [0, 0, 0] }], ...v }));
+    try {
+      const a = await ask({ sector: sectorA });
+      assert.deepEqual(a, { sector: sectorA, uri: `redcode-game:/${sectorA}`, overlay: "Here", items: 1, shown: true, problems: ["Not drawn in Back"], overlays: ["Here"], window: "Back" });
+      assert.deepEqual([front.opened, front.drawn(), back.opened, back.drawn()], [[], [], [a.uri], ["redcode/Here"]], "its tab came forward there, and the window in front did nothing");
+      // Without show the tab stays where it is.
+      assert.deepEqual([(await ask({ sector: sectorA, id: "two", show: false })).shown, back.opened.length], [false, 1]);
+      // Open nowhere: the window in front opens it. By a place: the sector with the most there.
+      assert.deepEqual([(await ask({})).sector, front.opened], [sectorB, [sectorB]]);
+      await assert.rejects(ask({ sector: "base\\missing.streamingsector" }), /There is no base/);
+      await assert.rejects(ask({ position: [9, 0, 0] }), /no sector has anything at 9, 0, 0/);
+
+      // The modder's own button takes away what stands in that view.
+      const section = back.posts.filter((m) => m.type === "sectorToolSection").at(-1).section;
+      assert.deepEqual(section.buttons.map((b) => b.label), ["Take Away"]);
+      assert.deepEqual(await sa.askClear({ id: "two" }, 600), [{ sector: sectorA, overlay: "two" }]);
+      assert.deepEqual(back.tools.pages.keys().next().value.overlays().map((o) => o.id), ["maker.a/theirs", "redcode/Here"]);
+      assert.deepEqual((await sa.askClear({}, 600)).map((c) => c.sector).sort(), [sectorA, sectorB]);
+      assert.deepEqual(back.tools.pages.keys().next().value.overlays().map((o) => o.id), ["maker.a/theirs"], "another tool's stays");
+      assert.equal(back.posts.filter((m) => m.type === "sectorToolSection").at(-1).section, null);
+      assert.deepEqual(await sa.askClear({}, 400), []);
+      await ask({ sector: sectorA });
+      const page = back.tools.pages.keys().next().value;
+      page.receive({ type: "sectorToolUse", tool: "redcode", button: "clear" });
+      assert.deepEqual(page.overlays().map((o) => o.id), ["maker.a/theirs"]);
+      assert.deepEqual([fs.readdirSync(path.join(state, "sector-view")), fs.readdirSync(state)], [[], ["sector-view"]], "nothing of a request is left behind");
+    } finally {
+      front.d.dispose();
+      back.d.dispose();
+    }
+    try {
+      await assert.rejects(sa.askOverlay(sa.readOverlayAsk({ title: "A", items: [{ kind: "point", position: [0, 0, 0] }] }), { claimMs: 300 }), /No REDcode window answered/);
+      assert.deepEqual(fs.readdirSync(state), ["sector-view"]);
+    } finally {
+      process.env.LOCALAPPDATA = was;
+    }
+  });
 }
 
 {

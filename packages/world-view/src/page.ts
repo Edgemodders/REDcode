@@ -217,7 +217,7 @@ export interface WorldView {
  */
 export type CameraMove = "forward" | "back" | "left" | "right" | "up" | "down" | "panUp" | "panDown" | "zoomIn" | "zoomOut" | "orbitLeft" | "orbitRight";
 
-export type WorldCamera = THREE.PerspectiveCamera & { readonly pose: Pose; setPose(pose: Pose): void };
+export type WorldCamera = THREE.PerspectiveCamera & { readonly pose: Pose; readonly goal: Pose; setPose(pose: Pose): void };
 
 /** A place a mesh is drawn: a sector's, or an overlay's item. */
 type Placed = PagePlacement & { overlay?: string; tint?: THREE.Color };
@@ -511,7 +511,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     return !(p.hide?.near !== undefined && d < p.hide.near) && !(p.hide?.far !== undefined && d > p.hide.far);
   };
 
-  const overlays = createOverlays({ canvas, scene, camera, meshBox: (item) => records.get(item.mesh.toLowerCase())?.box.clone().applyMatrix4(new THREE.Matrix4().fromArray(meshMatrix(item))) });
+  const overlays = createOverlays({ canvas, scene, camera, handled: () => handles.on, meshBox: (item) => records.get(item.mesh.toLowerCase())?.box.clone().applyMatrix4(new THREE.Matrix4().fromArray(meshMatrix(item))) });
 
   /** Rebuilds a mesh's instanced draws for the placements that show now. */
   const redraw = (record: MeshRecord) => {
@@ -851,8 +851,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     }
     // Any button gives the view the keyboard (W A S D, and the caller's Ctrl+A, F and Esc).
     canvas.focus({ preventScroll: true });
-    if (handled === e.pointerId) return;
     if (e.button === 0) downAt = { x: e.clientX, y: e.clientY };
+    if (handled === e.pointerId) return;
     if (pointerListeners.size) {
       const p = pick(e.clientX, e.clientY);
       for (const l of pointerListeners) l("down", e, p?.id ?? null);
@@ -880,8 +880,11 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     }
     if (handled === e.pointerId || handles.dragging) {
       handled = null;
+      const from = downAt;
       downAt = null;
       if (!handles.dragging) controls.enabled = true;
+      // Ctrl adds what stands behind a handle to the selection: that click is the view's, as long as it dragged nothing.
+      if (e.button === 0 && e.ctrlKey && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 3) clicked(e, pick(e.clientX, e.clientY));
       return;
     }
     const p = pick(e.clientX, e.clientY);
@@ -1152,6 +1155,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
 
   const worldCamera = Object.defineProperties(camera, {
     pose: { get: () => ({ position: camera.position.toArray(), target: controls.target.toArray() }) },
+    goal: { get: () => glide?.to ?? { position: camera.position.toArray(), target: controls.target.toArray() } },
     setPose: {
       value: (pose: Pose) => {
         camera.position.fromArray(pose.position);

@@ -17,6 +17,7 @@ import { z, type ZodRawShape } from "zod";
 import { audioFormat, GameSoundIndex, opusSound, parseOpusInfo, wwiseHash, type OpusIndex } from "../../../extensions/redcode/src/audio";
 import { BridgeClient, KeyAccess } from "../../../extensions/redcode/src/bridgeClient";
 import { answerFree } from "../../../extensions/redcode/src/bridgeRest";
+import { askClear, askOverlay, readOverlayAsk } from "../../../extensions/redcode/src/sectorAsk";
 import * as anim from "../../anim-core/src/index";
 import * as lipsync from "../../lipsync-core/src/index";
 import * as world from "../../world-view/src/host";
@@ -141,6 +142,8 @@ const Destructive = new Set(["game_start", "game_stop"]);
  * credits); script_run runs the modder's own script, which is code and can reach anything.
  */
 const OpenWorld = new Set(["anim_generate", "script_run"]);
+/** They talk to a REDcode window, whose own REDbridge does the work: this server's stays asleep. */
+const NoBridge = new Set(["sector_overlay_set", "sector_overlay_clear"]);
 
 /** A tool's annotations, by its name (REDcode #49). */
 export function annotationsOf(name: string): ToolAnnotations {
@@ -152,8 +155,7 @@ export function annotationsOf(name: string): ToolAnnotations {
 function tool<T extends ZodRawShape>(name: string, description: string, shape: T, run: (args: z.infer<z.ZodObject<T>>, b: BridgeClient) => Promise<unknown>): void {
   const callback = async (args: z.infer<z.ZodObject<T>>): Promise<CallToolResult> => {
     try {
-      const b = await getBridge();
-      const result = await run(args, b);
+      const result = await run(args, NoBridge.has(name) ? (undefined as unknown as BridgeClient) : await getBridge());
       return { content: [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result, null, 2) }] };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -1352,6 +1354,60 @@ tool("script_run", `Runs one of the modder's sector scripts (script_list) on a .
     ms: result.ms,
   };
 });
+
+// ---- an assistant draws in the sector view (REDcode #35, P5) ----
+
+const Spot = z.union([z.array(z.number()).length(3), z.object({ x: z.number(), y: z.number(), z: z.number() })]);
+const OverlayItemSchema = z.object({
+  kind: z.enum(["point", "box", "volume", "frustum", "mesh"]),
+  id: z.string().optional().describe("Unique in the overlay; its number in the list when not given."),
+  label: z.string().optional().describe("Drawn beside it, at the same size from any distance."),
+  colour: z.string().optional().describe("#rrggbb; the overlay's when not given."),
+  position: Spot.optional().describe("Where a point, a camera or a mesh stands, or a box's middle. All but a volume have one."),
+  yaw: z.number().optional().describe("Degrees: 0 looks along +Y and it grows counterclockwise from above. A point then has an arrow; a frustum needs one."),
+  rotation: z.array(z.number()).length(4).optional().describe("For a box or a mesh, a full turn [x, y, z, w] in place of yaw, as sector_entries gives it."),
+  shape: z.enum(["pin", "ring"]).optional().describe("A point: a pin, or a ring on the ground. A pin when not given."),
+  size: Spot.optional().describe("A box: its whole length along its own X, Y and Z."),
+  outline: z.array(Spot).optional().describe("A volume: its floor, corner by corner, 3 to 256, not closed."),
+  height: z.number().optional().describe("A volume: how far up it goes."),
+  pitch: z.number().optional().describe("A frustum: degrees, up is positive."),
+  roll: z.number().optional(),
+  fov: z.number().optional().describe("A frustum: degrees from the top to the bottom of the picture."),
+  aspect: z.number().optional(),
+  length: z.number().optional().describe("A frustum: how far it is drawn, in metres."),
+  mesh: z.string().optional().describe("A mesh: its game path, or a .mesh or .glb on disk."),
+  appearance: z.string().optional(),
+  scale: z.union([z.number(), Spot]).optional(),
+});
+
+tool("sector_overlay_set", `Draws over a sector in REDcode's 3D sector view, for the modder to see: places, boxes, areas with walls, what a camera sees and whole meshes (items), the sector's own things ghosted, hidden or highlighted (nodes), and other materials on every copy of a mesh (meshes). Use it to show where something is or would stand before anything is written, or which things you mean. It is a look only: no file and no sector changes. It needs REDcode running in VS Code; the sector's tab opens, or comes forward, and the camera goes to the overlay. The modder sees it under Assistant in the view's Tools tab, where they can hide it or take it away; it is gone when the tab is closed. The same id again draws it anew. The answer's problems say what could not be drawn or found, and are left out while the sector is still loading. ${GamePlaces} Needs a REDcode later than 0.10.20.`, {
+  title: z.string().describe("Its line in the Tools tab, in the modder's words, such as Where the lamps would stand."),
+  id: z.string().optional().describe("The overlay's id; its title when not given."),
+  sector: z.string().optional().describe("The sector to draw over: its game path, or a project's copy on disk. Left out, the sector with the most things round position, or round the overlay's own first place."),
+  position: Spot.optional().describe("In place of sector: a world place."),
+  colour: z.string().optional().describe("#rrggbb for what names none of its own."),
+  items: z.array(OverlayItemSchema).max(20000).optional(),
+  nodes: z.array(z.object({
+    entry: z.number().int().min(0).describe("The node data entry: index in sector_entries, entry in sector_nodes."),
+    look: z.enum(["highlight", "ghost", "hide"]),
+    copy: z.number().int().min(0).optional().describe("One copy of an instanced mesh; all of them when not given."),
+    sector: z.string().optional().describe("Its sector's game path, when it is not the one opened."),
+    colour: z.string().optional(),
+    mesh: z.string().optional().describe("Only while the entry still draws this mesh: its number can name another thing in another version of the sector."),
+  })).max(20000).optional(),
+  meshes: z.array(z.object({
+    mesh: z.string().describe("The mesh's game path."),
+    appearance: z.string().optional().describe("Only the copies in this appearance."),
+    file: z.string().optional().describe("A changed copy on disk, at its game path in a project: every copy in the view wears its materials."),
+    wears: z.string().optional().describe("The appearance they all wear."),
+  })).max(64).optional(),
+  show: z.boolean().optional().describe("False draws without moving the modder's camera, when the sector is open already. Default true."),
+}, async (a) => askOverlay(readOverlayAsk(a)));
+
+tool("sector_overlay_clear", "Takes away what sector_overlay_set drew, in every REDcode window: one overlay by its id, or all of them. Only an assistant's own overlays, never the modder's work or another tool's. Do it when what was shown is settled. Answers which went.", {
+  id: z.string().optional().describe("The overlay's id; all of them when not given."),
+  sector: z.string().optional().describe("Only in this sector's view: its game path, or its file."),
+}, async (a) => ({ cleared: await askClear(a) }));
 
 const requestsDir = (project?: string) => {
   const dir = project ?? currentProjectDir();

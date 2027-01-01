@@ -5,6 +5,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { answerFree, askFree, freeText } from "./bridgeRest";
+import { answerOverlays } from "./sectorAsk";
 import { AssetBrowser, type AssetNode, type AssetRow } from "./assetBrowser";
 import { searchGameFiles as showGameSearch } from "./gameSearch";
 import { showViewInput } from "./viewInputBox";
@@ -375,6 +376,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     vscode.commands.registerCommand("redcode.restartBridge", () => restartBridge(context)),
     vscode.commands.registerCommand("redcode.stopBridges", () => stopBridges()),
     answerFree(() => bridge, () => vscode.workspace.name),
+    // What an assistant draws in the sector view, as a tool of REDcode's own (redcode-mcp's sector_overlay_set).
+    answerOverlays(sectorTools.register(context.extension.id, { name: "Assistant" }), { focused: () => vscode.window.state.focused, workspace: () => vscode.workspace.name, log: (line) => log.appendLine(line) }),
     vscode.commands.registerCommand("redcode.updateBridge", () => updateBridge(context, false)),
     vscode.commands.registerCommand("redcode.installBridge", () => updateBridge(context, true)),
     vscode.commands.registerCommand("redcode.showLog", () => log.show(true)),
