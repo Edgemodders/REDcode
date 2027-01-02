@@ -113,12 +113,20 @@ export interface LoaderOptions {
   onProgress?(p: Progress): void;
 }
 
+/** A thing that could not be drawn, or a sector that could not be read. */
+export interface Skipped {
+  id: string;
+  why: string;
+  /** A helper the game never draws (roleOf), such as an occluder: nothing is missing from the picture. */
+  helper?: boolean;
+}
+
 export interface SectorLoader {
   /**
    * Loads the sectors new to the list and unloads those that left it. A newer set() cancels the exports an
    * older one still has queued. Resolves when this set's meshes are all handed over, with what was skipped.
    */
-  set(sectors: (SectorRef | string)[]): Promise<{ skipped: { id: string; why: string }[] }>;
+  set(sectors: (SectorRef | string)[]): Promise<{ skipped: Skipped[] }>;
   dispose(): void;
 }
 
@@ -365,7 +373,7 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
           complete.delete(key);
         }
       }
-      const skipped: { id: string; why: string }[] = [];
+      const skipped: Skipped[] = [];
       // Every new sector's items first, so the page shows its cached meshes and markers at once.
       const queue: { sector: SectorRef; mesh: string; placements: Placement[] }[] = [];
       const toRead = [...wanted].filter(([key, ref]) => !asLoaded(key, ref)).length;
@@ -415,7 +423,7 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
         if (!loaded.has(q.sector.path.toLowerCase())) continue;
         const why = failed.get(q.mesh.toLowerCase());
         if (why !== undefined) {
-          for (const p of q.placements) skipped.push({ id: p.id, why });
+          for (const p of q.placements) skipped.push({ id: p.id, why, ...(p.class && roleOf(p.class) === "helper" ? { helper: true } : {}) });
           continue;
         }
         const cached = fs.existsSync(meshGlbPath(options.cacheDir, q.mesh));
@@ -442,7 +450,7 @@ export function createSectorLoader(bridge: Bridge, options: LoaderOptions): Sect
           handled.add(q.mesh.toLowerCase());
           const why = e instanceof Error ? e.message : String(e);
           failed.set(q.mesh.toLowerCase(), why);
-          for (const p of q.placements) skipped.push({ id: p.id, why });
+          for (const p of q.placements) skipped.push({ id: p.id, why, ...(p.class && roleOf(p.class) === "helper" ? { helper: true } : {}) });
         }
       }
       if (mine === generation) {

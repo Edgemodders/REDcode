@@ -77,6 +77,7 @@ What changed in each REDcode release. The release notes on GitHub, the stores an
 
 **Fixed**
 
+- The sector view's "could not be drawn" no longer counts the occluders, which the game never draws either.
 - In the sector view, a mesh that two sectors use could miss some of its copies when both came at the same moment, until the view was opened again.
 - In a narrow panel, the sector view's **Overlaps** tab shows each sector's name again: its controls go to a second line, and the area's numbers fit on two.
 - **Undock puts the game back where it was**: a borderless game that already ran when you docked it stayed where the tab had been, partly off its screen.

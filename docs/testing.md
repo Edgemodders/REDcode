@@ -141,7 +141,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Startup Editor: the main menu's music (SU3)](#startup-editor-the-main-menus-music-su3) | By hand, in VS Code | The three editors | 2026-12-31 | SE-36 to SE-45 **passed** (EDGEweb's run) but for SE-39's listen, which goes with SU-13's |
 | [Startup Editor: the main menu's panel and logo (SU4)](#startup-editor-the-main-menus-panel-and-logo-su4) | By hand, in VS Code | The three editors | 2026-12-31 | SE-46 to SE-54 **passed** (EDGEweb's run) |
 | [The Proxies switch (O3)](#the-proxies-switch-o3) | Unit check; by script, in VS Code | Sector overlaps O3 | 2027-01-02 | The check and REDcode's own run pass; **passed**: PX-1 to PX-6 by EDGEweb's run |
-| [Remove in the sector view (#35)](#remove-in-the-sector-view-35) | Unit checks; a run on the real EDGEbuilder command; by script, in VS Code | Sector view plugins (#35) | 2027-01-02 | The checks and REDcode's own run pass; RM-1 to RM-6 and RM-9 **passed** by EDGEweb's run; RM-7 and RM-8 failed in it and are mended, to run again; RM-10 (in the game) not run |
+| [Remove in the sector view (#35)](#remove-in-the-sector-view-35) | Unit checks; a run on the real EDGEbuilder command; by script, in VS Code | Sector view plugins (#35) | 2027-01-02 | The checks and REDcode's own run pass; RM-1 to RM-9 **passed** by EDGEweb's run (RM-7 and RM-8 after a mend); RM-10 (in the game) not run |
 | [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | NW-1 to NW-3 as expected by REDcode's own script, NW-4 by numbers; EDGEweb's run to come |
 | [Perk Trees (PT0)](#perk-trees-pt0) | By hand, in the game | Perk Trees | 2026-12-31 | PK-1 to PK-9 **passed** (EDGEweb's run) |
 | [Perk Trees (PT1)](#perk-trees-pt1) | By hand, in VS Code | Perk Trees | 2026-12-30 | PV-1 to PV-6 **passed** (REDcode's own script) |
@@ -5770,7 +5770,8 @@ Built 2027-01-02 on the branch `remove-in-sector` ([design](design/sector-plugin
 | Date | Result |
 |---|---|
 | 2027-01-02, by EDGEweb's run (f53d468, and e3f5faf for the end; VS Code test copy, REDbridge 0.26.0) | **RM-1 to RM-6 and RM-9 pass.** **RM-7 failed:** after a Bake, Remove and Restore waited without a word until the "Baked" message was answered or closed. **RM-8 failed:** both things were removed, but nothing said that the stand-in stayed |
-| 2027-01-02, the mends, by REDcode's own script (on `sector-proxies`) | No button waits for a message any more: with "Baked" unanswered, Remove ran. Of the three selected, "1 thing of 3 stayed: A stand-in mesh for far views..." came after the two were removed. With the stand-in picked last, Remove is no longer grey while something it can take is selected too. **RM-7 and RM-8 to run again** |
+| 2027-01-02, the mends, by REDcode's own script (on `sector-proxies`) | No button waits for a message any more: with "Baked" unanswered, Remove ran. Of the three selected, "1 thing of 3 stayed: A stand-in mesh for far views..." came after the two were removed. With the stand-in picked last, Remove is no longer grey while something it can take is selected too |
+| 2027-01-02, by EDGEweb's run again (5518647, 01:47 to 01:54) | **RM-7 and RM-8 pass**, so RM-1 to RM-9 have all passed. With "Baked" left unanswered throughout, two kinds of Restore, Restore All Copies, Remove All Copies and Remove each ran |
 
 ## The Proxies switch (O3)
 

@@ -64,7 +64,7 @@ export type SectorMessage =
   | { type: "sectorMarkers"; sector: string; markers: PageMarker[] }
   | { type: "sectorUnload"; sector: string }
   | { type: "sectorProgress"; phase?: "reading" | "exporting"; done: number; total: number; etaMs?: number; current?: string; cached?: boolean }
-  | { type: "sectorDone"; skipped: { id: string; why: string }[]; sectors: string[] }
+  | { type: "sectorDone"; skipped: { id: string; why: string; helper?: boolean }[]; sectors: string[] }
   | { type: "sectorScript"; state: "running" | "done" | "applied"; name: string; done?: number; total?: number; note?: string; selected?: number[] | null; selectedIds?: string[] | null; line?: string }
   | { type: "sectorOverlapQuery"; query: OverlapQuery }
   | { type: "sectorOverlapLayer"; layer: OverlapLayer }
@@ -2715,7 +2715,8 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
             selectThings(things);
           }
           {
-            const all = [...m.skipped, ...failed];
+            // Occluders and the like are never drawn in the game: nothing is missing without them.
+            const all = [...m.skipped.filter((s) => !s.helper), ...failed];
             progress.textContent = all.length ? `${all.length.toLocaleString()} thing(s) could not be drawn` : "";
             progress.title = all.slice(0, 20).map((s) => `${s.id}: ${s.why}`).join("\n");
           }

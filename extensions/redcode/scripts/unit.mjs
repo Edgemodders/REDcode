@@ -1667,6 +1667,20 @@ await check("world view: reading several sectors says how far it is, before the 
   assert.deepEqual(seen, ["exporting:0/0"], "one sector, or none left to read: no reading steps");
 });
 
+await check("world view: of the meshes that give no .glb, an occluder is told apart from a thing that is missing", async () => {
+  const transform = { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] };
+  const item = (index, kind) => ({ index, node: index, kind, resource: "engine\\plane.mesh", transform });
+  const bridge = {
+    async request(method) {
+      if (method === "sector.nodes") return { items: [item(0, "worldStaticOccluderMeshNode"), item(1, "worldMeshNode")] };
+      throw new Error("WolvenKit wrote no .glb");
+    },
+  };
+  const loader = wv.createSectorLoader(bridge, { cacheDir: path.join(tmp, "wvcache-occ"), onMesh: () => undefined, onMarkers: () => undefined, onUnload: () => undefined });
+  const { skipped } = await loader.set(["s\\a.streamingsector"]);
+  assert.deepEqual(skipped.map((x) => [x.id, x.helper]), [["s\\a.streamingsector#0", true], ["s\\a.streamingsector#1", undefined]]);
+});
+
 // ---- Keys (REDcode issue #33, K4b; docs/design/keys.md) ----
 
 await check("keys: service ids, the store's folder, consent names and REDbridge's refusals", () => {
