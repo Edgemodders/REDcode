@@ -231,7 +231,7 @@ PT0 showed that a save keeps a new perk by its name, and that a save made withou
 
 ## Not checked
 
-- PT4 in the game after its first run (2027-01-01): buying, points, effects and the save work, and seven faults in how the screen shows and opens are mended but not seen again there. The steps are PO-1 to PO-14 in [Testing](../testing.html).
+- PT4 in the game: seen on 2027-01-01, but for the box behind the text beside a perk and a screen asked for while the game loads, both mended since. The steps are PO-1 to PO-14 in [Testing](../testing.html).
 - Everything PT5 does in the game: both test mods compile with the game's own compiler and have not run yet. Above all, whether the quest facts of a perk survive a save made without the mod, and whether what is missing is then bought back. The steps are PR-1 to PR-12 in [Testing](../testing.html).
 - What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back (seen in the game, 2027-01-01, PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

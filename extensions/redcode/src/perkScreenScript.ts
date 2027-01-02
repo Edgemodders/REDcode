@@ -1028,8 +1028,8 @@ public class PerkScreenPopup extends InMenuPopup {
   private let m_tip: wref<inkCompoundWidget>;
   private let m_tipLines: wref<inkCompoundWidget>;
   private let m_over: Int32;
-  private let m_tipEdge: wref<inkWidget>;
-  private let m_tipFill: wref<inkWidget>;
+  private let m_tipTick: ref<inkAnimProxy>;
+  private let m_tipGuess: Float;
   private let m_hintsAt: wref<inkCompoundWidget>;
   private let m_hints: ref<ButtonHintsEx>;
   private let m_isUp: Bool;
@@ -1146,6 +1146,7 @@ public class PerkScreenPopup extends InMenuPopup {
 
   protected cb func OnHide() {
     super.OnHide();
+    this.WatchTip(false);
     this.Leave();
   }
 
@@ -1350,44 +1351,55 @@ public class PerkScreenPopup extends InMenuPopup {
     tip.SetSize(Vector2(860.0, 100.0));
     tip.SetVisible(false);
     this.Place(tip, this.m_canvas, 0.0, 0.0);
-    this.m_tipEdge = this.TipSide(tip, n"edge", 0.0, HDRColor(0.2, 0.5, 0.55, 1.0));
-    this.m_tipFill = this.TipSide(tip, n"fill", 3.0, HDRColor(0.02, 0.03, 0.05, 1.0));
+    this.Box(tip, HDRColor(0.2, 0.5, 0.55, 1.0), HDRColor(0.02, 0.03, 0.05, 1.0));
     lines.SetName(n"lines");
     lines.SetFitToContent(true);
     lines.SetChildOrder(inkEChildOrder.Forward);
     lines.SetMargin(inkMargin(40.0, 34.0, 0.0, 0.0));
     lines.Reparent(tip);
-    lines.RegisterToCallback(n"OnArrangeChildrenComplete", this, n"OnTipArranged");
     this.m_tip = tip;
     this.m_tipLines = lines;
   }
 
-  private final func TipSide(tip: ref<inkCompoundWidget>, name: CName, inside: Float, color: HDRColor) -> ref<inkWidget> {
-    let side: ref<inkRectangle> = new inkRectangle();
-    side.SetName(name);
-    side.SetAnchor(inkEAnchor.TopLeft);
-    side.SetMargin(inkMargin(inside, inside, 0.0, 0.0));
-    side.SetTintColor(color);
-    side.Reparent(tip);
-    return side;
+  // Only the game knows how high the lines are, and only once it has laid them out. It tells nobody, so the box asks at
+  // every beat of an animation that changes nothing, for as long as it is up.
+  private final func WatchTip(isUp: Bool) -> Void {
+    let still: ref<inkAnimTransparency>;
+    let beat: ref<inkAnimDef>;
+    let options: inkAnimOptions;
+    if IsDefined(this.m_tipTick) {
+      this.m_tipTick.Stop();
+      this.m_tipTick = null;
+    };
+    if !isUp {
+      return;
+    };
+    still = new inkAnimTransparency();
+    still.SetStartTransparency(1.0);
+    still.SetEndTransparency(1.0);
+    still.SetDuration(0.02);
+    beat = new inkAnimDef();
+    beat.AddInterpolator(still);
+    options.loopType = inkanimLoopType.Cycle;
+    options.loopInfinite = true;
+    this.m_tipTick = this.m_tip.PlayAnimationWithOptions(beat, options);
+    this.m_tipTick.RegisterToCallback(inkanimEventType.OnStartLoop, this, n"OnTipTick");
+    this.SizeTip();
   }
 
-  // Only the game knows how high the lines are, and only once it has laid them out.
-  protected cb func OnTipArranged(widget: wref<inkWidget>) -> Bool {
+  protected cb func OnTipTick(anim: ref<inkAnimProxy>) -> Bool {
     this.SizeTip();
   }
 
   private final func SizeTip() -> Void {
     let size: Vector2 = this.m_tipLines.GetDesiredSize();
-    let w: Float = MaxF(size.X, 300.0) + 80.0;
-    let h: Float = MaxF(size.Y, 60.0) + 70.0;
+    let w: Float = (size.X < 1.0 ? 780.0 : MaxF(size.X, 300.0)) + 80.0;
+    let h: Float = (size.Y < 1.0 ? this.m_tipGuess : size.Y) + 70.0;
     let now: Vector2 = this.m_tip.GetSize();
     if AbsF(now.X - w) < 0.5 && AbsF(now.Y - h) < 0.5 {
       return;
     };
     this.m_tip.SetSize(Vector2(w, h));
-    this.m_tipEdge.SetSize(Vector2(w, h));
-    this.m_tipFill.SetSize(Vector2(w - 6.0, h - 6.0));
   }
 
   private final func Line(text: String, size: Int32, weight: CName, color: HDRColor, above: Float) -> ref<inkText> {
@@ -1396,6 +1408,7 @@ public class PerkScreenPopup extends InMenuPopup {
     label.SetWrapping(true, 780.0);
     label.SetAnchorPoint(Vector2(0.0, 0.0));
     label.SetMargin(inkMargin(0.0, above, 0.0, 0.0));
+    this.m_tipGuess += Cast<Float>(size) * 1.3 + above;
     return label;
   }
 
@@ -1490,12 +1503,14 @@ public class PerkScreenPopup extends InMenuPopup {
     let i: Int32 = 0;
     this.m_tip.SetVisible(this.m_over >= 0);
     if this.m_over < 0 {
+      this.WatchTip(false);
       return;
     };
     perk = this.m_screen.perks[this.m_over];
     level = this.m_keeper.Level(perk);
     most = ArraySize(perk.effects);
     this.m_tipLines.RemoveAllChildren();
+    this.m_tipGuess = 0.0;
     this.Line(PerkKeeper.Say(perk.title), 50, n"Semi-Bold", //TEXTCOLOR//, 0.0);
     if most > 1 {
       this.Line(GetLocalizedText("LocKey#6865") + " " + IntToString(level) + "/" + IntToString(most), 34, n"Medium", dim, 4.0);
@@ -1529,6 +1544,7 @@ public class PerkScreenPopup extends InMenuPopup {
       this.m_tip.SetAnchorPoint(Vector2(1.0, perk.y / 2160.0));
       this.m_tip.SetMargin(inkMargin(perk.x - side, perk.y, 0.0, 0.0));
     };
+    this.WatchTip(true);
   }
 
   // What a level does: the game's own text in the player's language where it is the game's level, else the mod's.
