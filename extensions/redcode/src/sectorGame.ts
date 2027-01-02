@@ -24,6 +24,11 @@ export interface SectorGame {
   show(sector: string, entry: number, how: "focus" | "select", root?: string): Promise<void>;
   /** A sector opened in the sector view: offers EDGEbuilder once, when the game's REDnode has none. */
   opened(): void;
+  /**
+   * The scene files open in EDGEbuilder in the running game. Quiet: over REDnode's MCP server, or its editor channel
+   * once the player has allowed REDcode there; none when neither can say.
+   */
+  openScenes(): Promise<string[]>;
 }
 
 export interface SectorGameHost {
@@ -277,5 +282,15 @@ export function registerSectorGame(context: vscode.ExtensionContext, host: Secto
       });
   };
 
-  return { show, opened };
+  const openScenes = async (): Promise<string[]> => {
+    const channel = readEditorChannel();
+    const mcp = readRednodeMcp();
+    let r: ToolResult | ChannelMiss | undefined;
+    if (channel && allowedPid === channel.pid) r = await callServiceThroughChannel(channel, "edgebuilder", "scenes", [], 5000);
+    else if (mcp.installed && mcp.token && mcp.enabled) r = await callRednodeTool({ port: mcp.port, token: mcp.token }, "edgebuilder__scenes", {}, 5000);
+    const list = r?.kind === "answer" && Array.isArray(r.value) ? (r.value as { file?: unknown; open?: unknown }[]) : [];
+    return list.flatMap((s) => (s?.open === true && typeof s.file === "string" ? [s.file] : []));
+  };
+
+  return { show, opened, openScenes };
 }

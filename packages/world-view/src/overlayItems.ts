@@ -104,7 +104,7 @@ export interface OverlayNode {
   colour?: string;
   /** Only while the entry still draws this mesh: an entry's number can name another thing after a game patch. */
   mesh?: string;
-  /** Only while the entry is still of this class, for a thing with no mesh. */
+  /** Only while the entry is still of this class; for a thing with no mesh, the one way to tell. */
   class?: string;
 }
 

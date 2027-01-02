@@ -65,6 +65,7 @@ import type { LocEntry } from "./types";
 import { createApi, projectRef, type AnimationOptions, type ImportResult, type ModelOptions, type PackApiOptions, type REDcodeApi } from "./api";
 import { callerExtension, checkPartActions, PartActionRegistry } from "./partActions";
 import { checkRow, checkSection, ModelSessions } from "./modelSection";
+import { registerRemove } from "./sectorRemoveUi";
 import { SectorTools } from "./sectorTools";
 import { openWorldIndex, sectorAt, type WorldIndex } from "../../../packages/world-view/src/host";
 import { publishProject, syncRednodePackage, withdrawProject } from "./rednodeService";
@@ -426,12 +427,25 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
     shipCommand,
   );
   // The sector view and the game, both ways (docs/design/sector-layers.md L4, docs/design/sector-tools.md L1).
-  cr2wEditor.sectorGame = registerSectorGame(context, {
+  const sectorGame = (cr2wEditor.sectorGame = registerSectorGame(context, {
     log,
     bridge: () => bridge,
     projectDir: () => project?.dir,
     openSector: async (target, options) => void (await openSectorInEditor(target, options)),
+  }));
+  // Remove in the sector view: through EDGEbuilder's command line, into a scene of the project's.
+  const removals = registerRemove(context, sectorTools, {
+    log,
+    bridge: () => bridge,
+    bridgeExe: () => resolveBridgeExe(context, vscode.workspace.getConfiguration("redcode").get<string>("bridgePath", "")),
+    projectDir: () => project?.dir,
+    openScenes: () => sectorGame.openScenes(),
+    refresh: () => explorer.refresh(),
   });
+  context.subscriptions.push(
+    projectChanged.event(() => removals.refresh()),
+    vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration("redcode.gamePath") && removals.refresh()),
+  );
   // A project's sector copied from another build of the game: said once, and updated when the modder confirms.
   oldSectors = sectorCopies(context, { log, bridge: () => bridge, project: () => project, refresh: () => explorer.refresh() });
   context.subscriptions.push(

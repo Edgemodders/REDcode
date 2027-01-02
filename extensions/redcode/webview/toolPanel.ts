@@ -14,6 +14,10 @@ export interface PickedNow {
   copy?: number;
   mesh?: string;
   appearance?: string;
+  /** The node's class. */
+  class?: string;
+  /** Its entry places more than this one. */
+  copies?: boolean;
 }
 
 type Row = NonNullable<PageSectorSection["rows"]>[number];
@@ -47,6 +51,8 @@ export function createToolPanel(o: {
   use(tool: string, row?: string, button?: string): void;
   select(thing: PageSelect): void;
   fly(thing: PageSelect): void;
+  /** One of the tool's overlays names this thing in its nodes. */
+  marked(tool: string, thing: PickedNow): boolean;
 }) {
   const actions = new Map<string, SectorActionsMessage>();
   const sections = new Map<string, Section>();
@@ -118,12 +124,17 @@ export function createToolPanel(o: {
   };
 
   // ---- the picked thing's buttons ----
-  const fits = (tool: string, action: SectorActionsMessage["actions"][number], p: Pick<PickedNow, "id" | "entry" | "mesh">): boolean => {
+  type Action = SectorActionsMessage["actions"][number];
+  /** Why an action is not for this class of thing, in the tool's words. */
+  const whyNot = (a: Action, p: PickedNow): string | undefined => (a.not && p.class ? Object.entries(a.not).find(([c]) => c.toLowerCase() === p.class!.toLowerCase())?.[1] : undefined);
+  const fits = (tool: string, action: Action, p: PickedNow): boolean => {
     if (action.where !== "picked") return false;
     const item = overlayItemOf(p.id);
     if (item) return (action.for === "items" || action.for === "all") && item.overlay.startsWith(`${tool}/`) && (action.overlay === undefined || item.overlay === `${tool}/${action.overlay}`);
     if (p.entry === undefined) return false;
-    return action.for === "things" || action.for === "all" || (action.for === "meshes" && !!p.mesh);
+    if (action.for === "items" || (action.for === "meshes" && !p.mesh)) return false;
+    if (action.copies !== undefined && action.copies !== !!p.copies) return false;
+    return action.marked === undefined || action.marked === o.marked(tool, p);
   };
   const drawPicked = () => {
     o.picked.replaceChildren();
@@ -133,7 +144,9 @@ export function createToolPanel(o: {
       o.picked.append(el("span", "dim", m.name));
       for (const a of list) {
         const b = el("button", "linkbtn", a.label);
-        b.title = a.title ?? `${m.name}: ${a.label}`;
+        const why = whyNot(a, picked!);
+        b.title = why ?? a.title ?? `${m.name}: ${a.label}`;
+        b.disabled = !!why;
         b.addEventListener("click", () => o.act(m.tool, a.id, "picked"));
         o.picked.append(b);
       }
@@ -281,10 +294,12 @@ export function createToolPanel(o: {
     },
     /** The tools with a section, and its element for the Tools tab. */
     sections: (): { tool: string; name: string; box: HTMLElement }[] => [...sections].map(([tool, s]) => ({ tool, name: s.name, box: s.box })),
-    fits: (tool: string, action: string, p: Pick<PickedNow, "id" | "entry" | "mesh">): boolean => {
+    fits: (tool: string, action: string, p: PickedNow): boolean => {
       const a = actions.get(tool)?.actions.find((x) => x.id === action);
-      return !!a && fits(tool, a, p);
+      return !!a && fits(tool, a, p) && !whyNot(a, p);
     },
+    /** What the tool marks has changed: the picked thing's buttons again. */
+    marksChanged: () => drawPicked(),
     /** What is picked now: its buttons, and its row, folded out and brought into sight. */
     pick(p: PickedNow | null): void {
       picked = p;

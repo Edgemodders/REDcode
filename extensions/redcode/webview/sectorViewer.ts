@@ -32,7 +32,7 @@ import {
 import { cssColour, el, iconButton, lightControls, sideSplitter, type LightSettings } from "./viewerKit";
 import { disposeLive, renderedMaterial, setLiveUniforms, watchShaderErrors, type RenderedMaps } from "./renderedMaterial";
 import { createMeshLooks, plainPart, texturesInto, type RenderedLook } from "./meshLooks";
-import { createToolPanel } from "./toolPanel";
+import { createToolPanel, type PickedNow } from "./toolPanel";
 import type { PageSelect, SectorActionsMessage, SectorSectionMessage } from "../src/sectorTools";
 
 /** The selected list's icons, drawn on a 16 px grid (see iconButton). */
@@ -526,7 +526,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
 
   let picked: string | null = null;
   /** What each placement draws, from the host's meshes: for the picked panel and its buttons. */
-  const drawnAs = new Map<string, { mesh: string; appearance?: string; hide?: { near?: number; far?: number } }>();
+  const drawnAs = new Map<string, { mesh: string; appearance?: string; hide?: { near?: number; far?: number }; class?: string }>();
   /** When the game shows a thing, from its hide distances: " · hidden closer than 54 m, farther than 320 m". */
   const hideText = (hide?: { near?: number; far?: number }) => {
     const parts = [hide?.near !== undefined ? `closer than ${Math.round(hide.near)} m` : "", hide?.far !== undefined ? `farther than ${Math.round(hide.far)} m` : ""].filter((x) => x);
@@ -712,8 +712,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
       pickedMeta.title = tools.about;
     }
     showPart();
-    const at = id ? gameEntryOf(id) : null;
-    toolPanel.pick(id ? { id, ...(at ?? {}), copy: copyOf(id), ...(what ?? {}) } : null);
+    toolPanel.pick(id ? pickedNow(id) : null);
     void showMaterials();
     if (!quietPick) source.picked(path);
     tellTools();
@@ -739,7 +738,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (!at) return null;
     const what = drawnAs.get(id);
     const copy = copyOf(id);
-    const cls = markerOf.get(id)?.class;
+    const cls = markerOf.get(id)?.class ?? what?.class;
     const part = clicked && clicked.id === id && what ? { part: clicked.part, ...(partMaterial(what, clicked.part) ? { material: partMaterial(what, clicked.part) } : {}) } : {};
     return { kind: "node", ...at, ...(copy !== undefined ? { copy } : {}), ...(what ? { mesh: what.mesh, ...(what.appearance ? { appearance: what.appearance } : {}) } : {}), ...(cls ? { class: cls } : {}), ...part };
   };
@@ -951,14 +950,39 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
 
   // ---- what tools' overlays draw as meshes: asked of the host, once each while it is not here ----
   const askedMeshes = new Set<string>();
+  /** What a tool's buttons go by. */
+  const pickedNow = (id: string): PickedNow => {
+    const what = drawnAs.get(id);
+    const copy = copyOf(id);
+    const copies = copy !== undefined && (copy > 0 || drawnAs.has(id.replace(/\.0$/, ".1")));
+    const cls = markerOf.get(id)?.class ?? what?.class;
+    return { id, ...(gameEntryOf(id) ?? {}), copy, ...(what ? { mesh: what.mesh, appearance: what.appearance } : {}), ...(cls ? { class: cls } : {}), ...(copies ? { copies } : {}) };
+  };
+  /** The sector's own things that each overlay gives a look, as "<sector>#<entry>" or with ".<copy>"; made when asked for. */
+  const marksOf = new Map<string, Set<string>>();
+  const isMarked = (tool: string, p: PickedNow): boolean => {
+    const own = `${p.sector}#${p.entry}`.toLowerCase();
+    for (const o of toolOverlays.values()) {
+      if (o.tool !== tool || !o.overlay.nodes?.length) continue;
+      let marks = marksOf.get(o.id);
+      if (!marks) marksOf.set(o.id, (marks = new Set(o.overlay.nodes.map((n) => `${n.sector}#${n.entry}${n.copy === undefined ? "" : `.${n.copy}`}`.toLowerCase()))));
+      if (marks.has(own) || (p.copy !== undefined && marks.has(`${own}.${p.copy}`))) return true;
+    }
+    return false;
+  };
+  const marksChanged = (overlay: string) => {
+    marksOf.delete(overlay);
+    toolPanel.marksChanged();
+  };
   const toolPanel = createToolPanel({
+    marked: isMarked,
     bar: toolBar,
     picked: toolPicked,
     act(tool, action, where) {
       const id = where === "picked" ? picked : null;
       if (!source.tools || (where === "picked" && !id)) return;
       if (!id) return source.tools.act(tool, action, null, []);
-      const all = selection.filter((x) => toolPanel.fits(tool, action, { id: x, entry: gameEntryOf(x)?.entry, mesh: drawnAs.get(x)?.mesh }));
+      const all = selection.filter((x) => toolPanel.fits(tool, action, pickedNow(x)));
       void wholeThing(id, 10000).then((thing) => source.tools!.act(tool, action, thing, all.map((x) => (x === id ? thing : toolThing(x))).filter((x): x is ToolThing => !!x)));
     },
     use: (tool, row, press) => source.tools?.use(tool, row, press),
@@ -1190,6 +1214,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     for (const x of o.overlay.items) if (x.kind === "mesh") failedMeshes.delete(x.mesh.toLowerCase());
     noteMeshes(o.id, o.overlay.items, old?.overlay.items.map((x) => x.id));
     view.setOverlay(o.id, o.overlay);
+    marksChanged(o.id);
     meshLooks.set(o.id, o.overlay.meshes ?? [], o.overlay.visible !== false);
     askMeshes();
     renderTools();
@@ -1200,6 +1225,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (!o) return;
     const { set, remove, ...rest } = change;
     Object.assign(o.overlay, rest);
+    if (rest.nodes) marksChanged(id);
     if (set || remove) {
       const items = new Map(o.overlay.items.map((x) => [x.id, x]));
       for (const x of remove ?? []) items.delete(x);
@@ -1219,6 +1245,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     noteMeshes(id, [], toolOverlays.get(id)?.overlay.items.map((x) => x.id));
     const dressed = !!toolOverlays.get(id)?.overlay.meshes?.length;
     toolOverlays.delete(id);
+    marksChanged(id);
     view.removeOverlay(id);
     meshLooks.set(id, [], false);
     if (dressed) void showMaterials();
@@ -2540,7 +2567,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     receive(m) {
       switch (m.type) {
         case "sectorMesh":
-          for (const p of m.placements) drawnAs.set(p.id, { mesh: m.mesh, ...(p.appearance ? { appearance: p.appearance } : {}), ...(p.hide ? { hide: p.hide } : {}) });
+          for (const p of m.placements) drawnAs.set(p.id, { mesh: m.mesh, ...(p.appearance ? { appearance: p.appearance } : {}), ...(p.hide ? { hide: p.hide } : {}), ...(p.class ? { class: p.class } : {}) });
           copiesChanged();
           view.addMesh(m.mesh, b64(m.data), m.placements).then(
             () => {

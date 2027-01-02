@@ -28,6 +28,8 @@ export interface PagePlacement {
   appearance?: string;
   /** The distances at which the game hides it (the host half's Placement.hide): culling "streaming" goes by them too. */
   hide?: { near?: number; far?: number };
+  /** The node's class: a look that names one goes only on a node of it. */
+  class?: string;
 }
 
 /** A mesh appearance as the host half's meshMaterials reads it: the material named per submesh index. */
@@ -392,7 +394,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     for (const k of dot > key.lastIndexOf("#") ? [key, key.slice(0, dot)] : [key]) {
       for (const w of wants.get(k) ?? []) {
         if (w.node.mesh && w.node.mesh.toLowerCase() !== mesh) continue;
-        if (w.node.class && w.node.class.toLowerCase() !== cls) continue;
+        if (w.node.class && cls !== undefined && w.node.class.toLowerCase() !== cls) continue;
         w.found = true;
         const now = nodeLooks.get(id);
         if (w.visible && (!now || LookStrength[w.node.look] > LookStrength[now.node.look])) nodeLooks.set(id, w);
@@ -412,7 +414,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         else wants.set(key, [w]);
       }
     if (!wants.size) return;
-    for (const r of records.values()) for (const p of r.placements) if (!p.overlay) lookFor(p.id, r.key, undefined);
+    for (const r of records.values()) for (const p of r.placements) if (!p.overlay) lookFor(p.id, r.key, p.class?.toLowerCase());
     for (const m of markers.values()) lookFor(m.marker.id, undefined, m.marker.class.toLowerCase());
   };
   /** Things drawn with another .glb follow what hides them. */
@@ -1229,7 +1231,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
       for (const p of placements) {
         if (known.has(p.id)) continue;
         place(record, p);
-        lookFor(p.id, key, undefined);
+        lookFor(p.id, key, p.class?.toLowerCase());
       }
       const items = waiting.get(key);
       waiting.delete(key);

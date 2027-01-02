@@ -64,7 +64,7 @@ export type SectorThing =
       copy?: number;
       mesh?: string;
       appearance?: string;
-      /** The node's class, for a thing with no mesh. */
+      /** The node's class, such as worldMeshNode. */
       class?: string;
       /** In a pick and an action: which part of the mesh was clicked, by its submesh's number. Not there when none was, as for a thing chosen in a list. */
       part?: number;

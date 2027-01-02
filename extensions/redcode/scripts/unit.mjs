@@ -4706,8 +4706,210 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     await assert.rejects(t.views[0].select([{ name: "a" }]), /or \{ mesh, appearance \}/);
   });
 
+  await check("sector view tools (#35): an action can be for marked things, for copies, and not for some classes", () => {
+    const t = new st.SectorTools(async () => "").register("maker.a", { name: "A" });
+    const on = { id: "a", label: "A", where: "picked", for: "things" };
+    t.setActions([{ ...on, marked: false, copies: true, not: { worldCollisionNode: "No." } }]);
+    for (const [bad, why] of [
+      [{ ...on, marked: "yes" }, /marked is true or false/],
+      [{ ...on, for: "items", copies: true }, /copies goes with for/],
+      [{ ...on, for: "items", not: {} }, /not goes with for/],
+      [{ ...on, not: ["worldCollisionNode"] }, /names at most/],
+      [{ ...on, not: { worldCollisionNode: 1 } }, /not\.worldCollisionNode/],
+    ]) assert.throws(() => t.setActions([bad]), why, JSON.stringify(bad));
+  });
+
   const sa = require("../dist/sectorAsk.js");
   const sectorA = "base\\a.streamingsector", sectorB = "base\\b.streamingsector";
+
+  const sr = require("../dist/sectorRemove.js");
+  await check("remove in the sector view (#35): a removal is drawn only where the entry still is what was removed", () => {
+    const entry = { index: 5, kind: "worldMeshNode", resource: "base\\bin.mesh", transform: { position: [1, 2, 3] } };
+    const r = { sector: sectorA, entry: 5, kind: "worldMeshNode", resource: "Base\\Bin.mesh", position: [1, 2, 3.05] };
+    assert.ok(sr.isStill(r, entry));
+    assert.ok(!sr.isStill(r, undefined), "no such entry any more");
+    assert.ok(!sr.isStill(r, { ...entry, kind: "worldStaticDecalNode" }), "another class");
+    assert.ok(!sr.isStill(r, { ...entry, resource: "base\\lamp.mesh" }), "another mesh");
+    assert.ok(!sr.isStill(r, { ...entry, transform: { position: [9, 2, 3] } }), "the same mesh somewhere else");
+    // An instanced entry's own place is the sector's: one of its copies has to stand there, and the copy has to be there.
+    const copies = { ...entry, transform: { position: [0, 0, 0] }, instances: [{ position: [7, 7, 7] }, { position: [1, 2, 3] }] };
+    assert.ok(sr.isStill({ ...r, instances: [1] }, copies));
+    assert.ok(!sr.isStill({ ...r, instances: [2] }, copies), "fewer copies now");
+  });
+
+  await check("remove in the sector view (#35): Remove, Restore and Bake, through EDGEbuilder's command, into a scene of the project's", async () => {
+    const dir = path.join(tmp, "remove");
+    const project = path.join(dir, "Project");
+    fs.mkdirSync(project, { recursive: true });
+    const cli = path.join(dir, "cli.mjs");
+    // A stand-in for EDGEbuilder's cli.mjs: the same arguments and answers, over the same scene file.
+    fs.writeFileSync(cli, `
+      import fs from "node:fs"; import path from "node:path";
+      const a = process.argv.slice(2), opt = (n) => { const i = a.indexOf("--" + n); return i < 0 ? undefined : a[i + 1]; };
+      fs.appendFileSync(${JSON.stringify(path.join(dir, "calls.txt"))}, JSON.stringify(a) + "\\n");
+      const say = (r, code = 0) => { console.log(JSON.stringify({ edgebuilder: "0.14.9", done: [], refused: [], errors: [], warnings: [], ...r })); process.exit(code); };
+      if (fs.existsSync(${JSON.stringify(path.join(dir, "old"))})) say({ ok: false, errors: [{ code: "usage", text: "removals is not a command" }] }, 2);
+      if (a[0] === "bake") {
+        const raw = path.join(opt("project"), "source", "raw", "edgebuilder"); fs.mkdirSync(raw, { recursive: true });
+        fs.writeFileSync(path.join(raw, "removals.bake.json"), JSON.stringify({ file: a[1], date: new Date(Date.now() + 1000).toISOString() }));
+        say({ ok: true, removals: JSON.parse(fs.readFileSync(a[1], "utf8")).worldEdits.length, nodes: 0, written: [] });
+      }
+      const file = opt("scene"), sector = opt("sector"), entry = Number(opt("entry")), copy = opt("copy") === undefined ? undefined : Number(opt("copy"));
+      const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { format: 3, name: "Removals", objects: [], worldEdits: [] };
+      if (a[1] === "list") say({ ok: true, removals: [], perCopy: true, kinds: [{ kind: "worldMeshNode", remove: true, far: "stays" }, { kind: "worldCookedCollisionNode", remove: false, why: "Collision goes with its object.", far: "gone" }] });
+      const save = () => fs.writeFileSync(file, JSON.stringify(s));
+      const had = s.worldEdits.find((e) => e.node.sector === sector && e.node.entry === entry);
+      if (a[1] === "add") {
+        if (opt("bridge") === "broken.exe") say({ ok: false, errors: [{ code: "redbridge", text: "REDbridge failed: REDbridge exited (1)" }] }, 1);
+        if (entry === 9) say({ ok: false, refused: [{ sector, entry, code: "kind-refused", why: "Not this one." }] }, 1);
+        if (had) had.instances.push(copy);
+        else s.worldEdits.push({ id: "e" + entry, action: "remove", label: "thing " + entry, node: { sector, entry, type: "worldMeshNode" }, fingerprint: { position: [entry, 0, 0] }, ...(copy === undefined ? {} : { instances: [copy], copies: 3 }), ...(entry === 1 ? { parts: [{ node: { sector, entry: 2, type: "worldMeshNode" } }, { node: { sector, entry: 3, type: "worldCookedCollisionNode" }, actors: [4] }] } : {}) });
+        save(); say({ ok: true, done: [{ did: "added", id: "e" + entry, sector, entry, ...(entry === 1 ? { parts: 2 } : {}) }] });
+      }
+      if (had) { if (copy !== undefined && had.instances?.length > 1) had.instances = had.instances.filter((i) => i !== copy); else s.worldEdits.splice(s.worldEdits.indexOf(had), 1); save(); }
+      say({ ok: true, done: had ? [{ did: "dropped", id: had.id, sector, entry }] : [] });
+    `);
+    const calls = () => fs.readFileSync(path.join(dir, "calls.txt"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    const mesh = (index, more) => ({ index, kind: "worldMeshNode", resource: "base\\a.mesh", transform: { position: [index, 0, 0] }, ...more });
+    const entries = [mesh(1), mesh(2), { index: 3, kind: "worldCookedCollisionNode", transform: { position: [0, 0, 0] } }, mesh(4, { transform: { position: [0, 0, 0] }, instances: [4, 40, 41].map((x) => ({ position: [x, 0, 0] })) }), mesh(5, { instances: [{ position: [5, 0, 0] }] }), mesh(9)];
+    const told = [], said = [], trashed = [], chosen = {};
+    let hidden = false, open = false, answer, bridge = {}, reads = 0;
+    const tools = new st.SectorTools(async () => "", () => undefined);
+    const posts = [];
+    const view = tools.openView({ sector: sectorA, uri: "redcode-game:/a", post: (m) => posts.push(m), findNode: async () => undefined });
+    const tool = tools.register("removals", { name: "Removals" });
+    const d = sr.offerRemove(tool, {
+      cli: () => ({ file: cli, node: process.execPath }),
+      bridge: () => bridge,
+      projectDir: () => project,
+      entries: async () => (reads++, entries),
+      chosen: (p) => chosen[p],
+      choose: (p, f) => (chosen[p] = f),
+      hidden: () => hidden,
+      setHidden: (on) => (hidden = on),
+      pickScene: async () => answer,
+      openInGame: async () => open,
+      busy: (_title, run) => run(() => undefined, new AbortController().signal),
+      tell: async (_level, text, ...buttons) => (told.push(text), buttons.includes(answer) ? answer : undefined),
+      say: (t) => said.push(t),
+      trash: async (f) => void trashed.push(...f),
+      openFile: () => undefined,
+      packAndInstall: () => undefined,
+      changed: () => undefined,
+      log: () => undefined,
+    });
+    const until = async (what, test) => {
+      for (let i = 0; i < 400; i++) {
+        const v = test();
+        if (v) return v;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      throw new Error(`never: ${what}; told ${JSON.stringify(told)}`);
+    };
+    const last = (type) => posts.filter((m) => m.type === type).at(-1);
+    const nodes = () => (last("sectorOverlay")?.overlay.nodes ?? []).map((n) => `${n.entry}${n.copy === undefined ? "" : `.${n.copy}`} ${n.look}`);
+    const press = (action, ...things) => {
+      const all = things.map(([entry, copy]) => ({ kind: "node", sector: sectorA, entry, ...(copy === undefined ? {} : { copy }) }));
+      view.receive({ type: "sectorToolAct", tool: "removals", action, thing: all[0], things: all });
+    };
+    const use = (button, row) => view.receive({ type: "sectorToolUse", tool: "removals", button, row });
+    const scene = path.join(project, "source", "scenes", "removals.scene.json");
+    try {
+      const buttons = await until("the buttons", () => last("sectorToolActions")?.actions.length && last("sectorToolActions").actions);
+      assert.deepEqual(buttons.map((b) => b.label), ["Remove", "Remove All Copies", "Restore", "Restore All Copies"]);
+      assert.deepEqual(buttons[0].not, { worldCookedCollisionNode: "Collision goes with its object." });
+      assert.ok(!last("sectorToolSection"), "nothing is listed before anything is removed");
+
+      // A bin with what lies in it: the scene is made, both are ghosted, its collision pieces are not.
+      press("remove", [1]);
+      await until("the bin ghosted", () => nodes().length === 2);
+      assert.deepEqual(nodes(), ["1 ghost", "2 ghost"]);
+      assert.ok(fs.existsSync(scene));
+      const section = await until("the section", () => last("sectorToolSection")?.section);
+      assert.equal(section.title, "Scene: Removals");
+      assert.match(section.text, /Nothing changes in the game until/);
+      assert.deepEqual(section.rows.map((r) => [r.label, r.detail]), [["thing 1", "with 2 more things · still seen from far away"]]);
+      // One copy of three; one of one is the entry itself.
+      press("remove", [4, 1], [5, 0]);
+      await until("a copy ghosted", () => nodes().includes("5 ghost"));
+      assert.deepEqual(nodes(), ["1 ghost", "2 ghost", "4.1 ghost", "5 ghost"]);
+      const added = calls().filter((a) => a[1] === "add");
+      assert.ok(added[1].join(" ").includes("--entry 4 --copy 1") && !added[2].includes("--copy"), JSON.stringify(added));
+      assert.equal(reads, 1, "the sector is read once");
+
+      // Hidden in place of ghosted, and back.
+      use("hide");
+      await until("hidden", () => nodes()[0] === "1 hide");
+      use("hide");
+      await until("ghosted again", () => nodes()[0] === "1 ghost");
+
+      // Refused by EDGEbuilder's rules, and a REDbridge that does not start: EDGEbuilder's own is tried.
+      press("remove", [9]);
+      await until("the refusal", () => told.includes("Not this one."));
+      bridge = { exe: "broken.exe", game: "G" };
+      const before = calls().length;
+      press("remove", [9]);
+      await until("both tries", () => told.filter((t) => t === "Not this one.").length === 2);
+      assert.deepEqual(calls().slice(before).map((a) => a.includes("--bridge")), [true, false]);
+
+      // What was taken along comes back with its removal; a copy alone; the list's own Restore.
+      press("restore", [2]);
+      await until("the bin back", () => !nodes().includes("1 ghost"));
+      use("restore", "r|e5");
+      await until("5 back", () => nodes().join() === "4.1 ghost");
+
+      // Baked, and changed since.
+      use("bake");
+      await until("the bake", () => told.some((t) => t.startsWith("Baked 1 removal into the project.")));
+      await until("the section says so", () => /^Baked\./.test(last("sectorToolSection").section.text));
+      fs.utimesSync(scene, new Date(Date.now() + 60_000), new Date(Date.now() + 60_000));
+      d.refresh();
+      await until("changed since", () => /^Changed since/.test(last("sectorToolSection").section.text));
+
+      // After a game update the number names something else: not ghosted, and said.
+      entries[3].instances[1].position = entries[3].instances[0].position = entries[3].instances[2].position = [500, 0, 0];
+      d.refresh();
+      const lost = await until("lost", () => /no longer fits the sector/.test(last("sectorToolSection").section.text) && last("sectorToolSection").section);
+      assert.match(lost.rows[0].detail, /^find it again in EDGEbuilder/);
+      assert.equal(lost.rows[0].thing, undefined);
+      assert.equal(last("sectorOverlayGone")?.id, "removals/removed");
+
+      // Nothing left, with a bake in the project: it can be taken out.
+      use("restore", "r|e4");
+      await until("nothing left", () => last("sectorToolSection").section?.buttons[0].id === "unbake");
+      use("unbake");
+      await until("the record in the bin", () => trashed.length === 1);
+      assert.match(trashed[0], /removals\.bake\.json$/);
+
+      // The project's own copy of the sector, and a scene open in the game: asked and refused, and nothing is written.
+      const own = path.join(project, "source", "archive", "base", "a.streamingsector");
+      fs.mkdirSync(path.dirname(own), { recursive: true });
+      fs.writeFileSync(own, "");
+      const then = calls().length;
+      press("remove", [1]);
+      await until("the warning", () => told.some((t) => /has its own copy of a, and nothing is taken out/.test(t)));
+      open = true;
+      press("remove", [1]);
+      await until("open in the game", () => told.some((t) => /is open in EDGEbuilder in the game/.test(t)));
+      assert.equal(calls().length, then);
+
+      // A file that is no scene is not taken.
+      open = false;
+      answer = path.join(dir, "no.scene.json");
+      fs.writeFileSync(answer, "{");
+      use("scene");
+      await until("no scene", () => told.some((t) => /is not a scene REDcode can read/.test(t)));
+      assert.deepEqual(chosen, {});
+    } finally {
+      d.dispose();
+      view.close();
+    }
+
+    // An EDGEbuilder without the command: one button, which says what to do.
+    fs.writeFileSync(path.join(dir, "old"), "");
+    const rules = await sr.readRules({ file: cli, node: process.execPath });
+    assert.match(rules.old, /Update EDGEbuilder to 0\.14\.2 or later .*: the game has 0\.14\.9\./);
+  });
 
   await check("sector view tools (#35 P5): an assistant's overlay is read as the other tools write places, and a wrong one is refused before a window hears of it", () => {
     const at = { x: 1, y: 2, z: 3 };

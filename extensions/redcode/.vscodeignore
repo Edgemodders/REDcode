@@ -11,6 +11,7 @@ dist/gameRun.js
 *.vsix
 webview/**
 dist/opens.js
+dist/sectorRemove.js
 dist/partSelection.js
 dist/modelMotions.js
 dist/assistant.js

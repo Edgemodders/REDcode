@@ -23,6 +23,15 @@ export interface SectorAction {
   for?: ActionFor;
   /** Only for the items of this overlay. */
   overlay?: string;
+  /**
+   * For an action on the sector's things. true: only for a thing that one of the tool's overlays names in its nodes,
+   * such as one it ghosts; false: only for one that none does.
+   */
+  marked?: boolean;
+  /** For an action on the sector's things: only for one of several copies that an entry places. */
+  copies?: boolean;
+  /** Classes of the sector's nodes it cannot be used on, each with why: the button is then there, greyed out, and says so. */
+  not?: Record<string, string>;
 }
 
 /** A line of a tool's section. */
@@ -55,6 +64,7 @@ export interface SectorSection {
 }
 
 export const MaxActions = 24;
+const MaxClasses = 200;
 /** A scene's objects can be thousands; the folded ones cost nothing. */
 export const MaxSectionRows = 10000;
 
@@ -83,6 +93,18 @@ export function checkActions(v: unknown): SectorAction[] {
     if (o.overlay !== undefined) {
       if (whom !== "items") throw new Error(`${at}.overlay goes with for: "items"`);
       out.overlay = checkText(o.overlay, `${at}.overlay`, 200);
+    }
+    for (const k of ["marked", "copies"] as const) {
+      if (o[k] === undefined) continue;
+      if (typeof o[k] !== "boolean") throw new Error(`${at}.${k} is true or false`);
+      if (whom === "items") throw new Error(`${at}.${k} goes with for: "things", "meshes" or "all"`);
+      out[k] = o[k];
+    }
+    if (o.not !== undefined) {
+      if (whom === "items") throw new Error(`${at}.not goes with for: "things", "meshes" or "all"`);
+      const list = o.not && typeof o.not === "object" && !Array.isArray(o.not) ? Object.entries(o.not) : undefined;
+      if (!list || list.length > MaxClasses) throw new Error(`${at}.not names at most ${MaxClasses} node classes, each with why: { worldMeshNode: "..." }`);
+      out.not = Object.fromEntries(list.map(([c, why]) => [checkText(c, `${at}.not`, 200), checkText(why, `${at}.not.${c}`, 300)]));
     }
     return out;
   });

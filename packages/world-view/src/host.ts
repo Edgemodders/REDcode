@@ -56,6 +56,8 @@ export interface Placement {
    * than which it is hidden.
    */
   hide?: { near?: number; far?: number };
+  /** The node's class, such as worldMeshNode. */
+  class?: string;
 }
 
 /** A unique mesh of one sector: its .glb (exported once, cached) and every place the sector draws it. */
@@ -215,7 +217,7 @@ export function itemsToBatches(sector: string, items: SectorItem[], kinds?: stri
       const list = batch.placements;
       const copies = it.instances?.length ? it.instances : undefined;
       const hide = hideOf(it);
-      const extra = { ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}), ...(hide ? { hide } : {}) };
+      const extra = { class: it.kind, ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}), ...(hide ? { hide } : {}) };
       if (copies)
         copies.forEach((c, k) => {
           if (whole || only!.has(`${it.index}.${k}`)) list.push({ id: `${id}.${k}`, matrix: transformToGltf(c.position, c.rotation, c.scale), ...extra });
