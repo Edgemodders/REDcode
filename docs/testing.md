@@ -140,8 +140,8 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Startup Editor (SU1, SU1b, SU2)](#startup-editor-su1) | By hand, in VS Code | The three editors | 2026-12-31 | SE-1 to SE-35 **passed** (EDGEweb's runs, SE-26 after a fix) |
 | [Startup Editor: the main menu's music (SU3)](#startup-editor-the-main-menus-music-su3) | By hand, in VS Code | The three editors | 2026-12-31 | SE-36 to SE-45 **passed** (EDGEweb's run) but for SE-39's listen, which goes with SU-13's |
 | [Startup Editor: the main menu's panel and logo (SU4)](#startup-editor-the-main-menus-panel-and-logo-su4) | By hand, in VS Code | The three editors | 2026-12-31 | SE-46 to SE-54 **passed** (EDGEweb's run) |
-| [The Proxies switch (O3)](#the-proxies-switch-o3) | Unit check; by script, in VS Code | Sector overlaps O3 | 2027-01-02 | The check and REDcode's own run pass; PX-1 to PX-6 (EDGEweb) not run |
-| [Remove in the sector view (#35)](#remove-in-the-sector-view-35) | Unit checks; a run on the real EDGEbuilder command; by script, in VS Code | Sector view plugins (#35) | 2027-01-02 | The checks and REDcode's own run pass; RM-1 to RM-9 (EDGEweb) and RM-10 (in the game) not run |
+| [The Proxies switch (O3)](#the-proxies-switch-o3) | Unit check; by script, in VS Code | Sector overlaps O3 | 2027-01-02 | The check and REDcode's own run pass; **passed**: PX-1 to PX-6 by EDGEweb's run |
+| [Remove in the sector view (#35)](#remove-in-the-sector-view-35) | Unit checks; a run on the real EDGEbuilder command; by script, in VS Code | Sector view plugins (#35) | 2027-01-02 | The checks and REDcode's own run pass; RM-1 to RM-6 and RM-9 **passed** by EDGEweb's run; RM-7 and RM-8 failed in it and are mended, to run again; RM-10 (in the game) not run |
 | [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | NW-1 to NW-3 as expected by REDcode's own script, NW-4 by numbers; EDGEweb's run to come |
 | [Perk Trees (PT0)](#perk-trees-pt0) | By hand, in the game | Perk Trees | 2026-12-31 | PK-1 to PK-9 **passed** (EDGEweb's run) |
 | [Perk Trees (PT1)](#perk-trees-pt1) | By hand, in VS Code | Perk Trees | 2026-12-30 | PV-1 to PV-6 **passed** (REDcode's own script) |
@@ -5767,6 +5767,11 @@ Built 2027-01-02 on the branch `remove-in-sector` ([design](design/sector-plugin
 | RM-9 | Press **Add to Project** for the sector, go back to the game's copy, pick another thing and press **Remove** | A warning that the project has its own copy of the sector, with **Open My Copy** and **Remove Anyway**. Close it: nothing is removed |
 | RM-10 | In the game, with the owner's yes to Pack and Install: a baked project with the bench and its three copies of rebar removed; V goes to the bench, at about -1350, 452, 9 | The bench is gone and V walks through its place. With the mod taken out it is back |
 
+| Date | Result |
+|---|---|
+| 2027-01-02, by EDGEweb's run (f53d468, and e3f5faf for the end; VS Code test copy, REDbridge 0.26.0) | **RM-1 to RM-6 and RM-9 pass.** **RM-7 failed:** after a Bake, Remove and Restore waited without a word until the "Baked" message was answered or closed. **RM-8 failed:** both things were removed, but nothing said that the stand-in stayed |
+| 2027-01-02, the mends, by REDcode's own script (on `sector-proxies`) | No button waits for a message any more: with "Baked" unanswered, Remove ran. Of the three selected, "1 thing of 3 stayed: A stand-in mesh for far views..." came after the two were removed. With the stand-in picked last, Remove is no longer grey while something it can take is selected too. **RM-7 and RM-8 to run again** |
+
 ## The Proxies switch (O3)
 
 Built 2027-01-02 on the branch `sector-proxies`, which holds `remove-in-sector` too ([design](design/sector-overlaps.html), O3 as built). No game needed.
@@ -5784,6 +5789,10 @@ Built 2027-01-02 on the branch `sector-proxies`, which holds `remove-in-sector` 
 | PX-4 | Set the list to **Proxies: ghost** | The stand-in is a see-through shape over the vent; 8,986 of 8,986 |
 | PX-5 | Pick entry 17 (`ventilation_fan_6m_v1.mesh`), **Frame** the selection, clear it, and click the middle of the fan, with **ghost** and then with **shown** | Ghost: something other than 17 is picked, most often a part of the fan inside (`ventilation_fan_6m_cover`, `_base` or the fan itself). Shown: entry 17 is picked |
 | PX-6 | Set **Proxies: off**, turn on **Coarser levels** and wait, then open `exterior_-6_4_0_2` in a tab of its own | The number beside **off** grows with the coarser sectors, and no stand-in of theirs shows. The other sector's tab opens with **Proxies: shown** |
+
+| Date | Result |
+|---|---|
+| 2027-01-02, by EDGEweb's run (e3f5faf, VS Code test copy, REDbridge 0.26.0) | **PX-1 to PX-6 pass.** PX-6: off grew from 3 to 29,324 with every coarser sector in, 214,904 of 244,228 copies shown, and no stand-in on the screen; loading took about 11 minutes |
 
 ## Stop REDbridge
 

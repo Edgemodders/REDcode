@@ -51,6 +51,8 @@ export function createToolPanel(o: {
   use(tool: string, row?: string, button?: string): void;
   select(thing: PageSelect): void;
   fly(thing: PageSelect): void;
+  /** All that is selected, the picked one among them: made when it is asked for. */
+  selected(): Iterable<PickedNow>;
   /** One of the tool's overlays names this thing in its nodes. */
   marked(tool: string, thing: PickedNow): boolean;
 }) {
@@ -136,6 +138,11 @@ export function createToolPanel(o: {
     if (action.copies !== undefined && action.copies !== !!p.copies) return false;
     return action.marked === undefined || action.marked === o.marked(tool, p);
   };
+  const anyFor = (tool: string, a: Action): boolean => {
+    if (!whyNot(a, picked!)) return true;
+    for (const p of o.selected()) if (fits(tool, a, p) && !whyNot(a, p)) return true;
+    return false;
+  };
   const drawPicked = () => {
     o.picked.replaceChildren();
     for (const m of picked ? byName() : []) {
@@ -144,7 +151,8 @@ export function createToolPanel(o: {
       o.picked.append(el("span", "dim", m.name));
       for (const a of list) {
         const b = el("button", "linkbtn", a.label);
-        const why = whyNot(a, picked!);
+        // Greyed only when it can do none of what is selected.
+        const why = anyFor(m.tool, a) ? undefined : whyNot(a, picked!);
         b.title = why ?? a.title ?? `${m.name}: ${a.label}`;
         b.disabled = !!why;
         b.addEventListener("click", () => o.act(m.tool, a.id, "picked"));
@@ -298,8 +306,17 @@ export function createToolPanel(o: {
       const a = actions.get(tool)?.actions.find((x) => x.id === action);
       return !!a && fits(tool, a, p) && !whyNot(a, p);
     },
+    /** It would be for this thing, but the tool said it cannot do its class. */
+    keptOut: (tool: string, action: string, p: PickedNow): boolean => {
+      const a = actions.get(tool)?.actions.find((x) => x.id === action);
+      return !!a && fits(tool, a, p) && !!whyNot(a, p);
+    },
     /** What the tool marks has changed: the picked thing's buttons again. */
     marksChanged: () => drawPicked(),
+    /** The selection changed round the picked thing: only a greyed button can come out otherwise. */
+    selectionChanged(): void {
+      if (picked && byName().some((m) => m.actions.some((a) => fits(m.tool, a, picked!) && whyNot(a, picked!)))) drawPicked();
+    },
     /** What is picked now: its buttons, and its row, folded out and brought into sight. */
     pick(p: PickedNow | null): void {
       picked = p;

@@ -561,6 +561,7 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
   };
 
   // ---- what the buttons do, one after another ----
+  // Nothing in here waits for an answer to a message: one left in the bell would hold up every button after it.
   let line: Promise<unknown> = Promise.resolve();
   const inTurn = (run: () => Promise<void>) => {
     line = line.then(run).catch((e: unknown) => {
@@ -577,12 +578,12 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
   /** The project and its scene, when they can be written. */
   const ready = async (): Promise<{ dir: string; file: string; cli: Cli } | undefined> => {
     const cli = host.cli();
-    if (rules?.now.old) return void (await host.tell("warning", rules.now.old));
-    if (!cli || !rules) return void (await host.tell("warning", "EDGEbuilder is not in the game's REDnode apps any more, and it is what takes things out."));
+    if (rules?.now.old) return void host.tell("warning", rules.now.old);
+    if (!cli || !rules) return void host.tell("warning", "EDGEbuilder is not in the game's REDnode apps any more, and it is what takes things out.");
     const dir = host.projectDir();
-    if (!dir) return void (await host.tell("warning", "Open a project first: what you remove is kept in it."));
+    if (!dir) return void host.tell("warning", "Open a project first: what you remove is kept in it.");
     const file = sceneOf(dir);
-    if (await host.openInGame(file)) return void (await host.tell("warning", `${path.basename(file)} is open in EDGEbuilder in the game, which would write over this. Open another scene there, or remove it there.`));
+    if (await host.openInGame(file)) return void host.tell("warning", `${path.basename(file)} is open in EDGEbuilder in the game, which would write over this. Open another scene there, or remove it there.`);
     return { dir, file, cli };
   };
   /** A command that reads the sector, with REDcode's REDbridge, or EDGEbuilder's own when that one does not start. */
@@ -595,13 +596,13 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
     return runCli(cli, on, { signal });
   };
 
-  const remove = async (e: SectorActionEvent, all: boolean): Promise<void> => {
+  const remove = async (e: SectorActionEvent, all: boolean, anyway = false): Promise<void> => {
     const at = await ready();
     if (!at) return;
     const wanted = new Map<string, Node>();
     const refused: string[] = [];
     let asked = 0;
-    for (const t of e.things) {
+    for (const t of [...e.things, ...e.left]) {
       if (t.kind !== "node") continue;
       const copy = all ? undefined : t.copy;
       // The rules say it at once; EDGEbuilder would read the sector first.
@@ -614,12 +615,14 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
     }
     for (const sector of new Set([...wanted.values()].map((t) => t.sector))) {
       const own = path.join(at.dir, "source", "archive", ...sector.split("\\"));
-      if (!fs.existsSync(own)) continue;
+      if (anyway || !fs.existsSync(own)) continue;
       const shown = !!rootOf(e.view, sector);
       const open = shown ? undefined : "Open My Copy";
-      const pick = await host.tell("warning", `Your project has its own copy of ${nameOf(sector)}, and nothing is taken out of a sector the mod replaces. ${shown ? "Delete the entry in the Tree instead." : "Delete the entry in your copy instead."}`, ...(open ? [open] : []), "Remove Anyway");
-      if (pick === open && open) return host.openFile(own);
-      if (pick !== "Remove Anyway") return;
+      void host.tell("warning", `Your project has its own copy of ${nameOf(sector)}, and nothing is taken out of a sector the mod replaces. ${shown ? "Delete the entry in the Tree instead." : "Delete the entry in your copy instead."}`, ...(open ? [open] : []), "Remove Anyway").then((pick) => {
+        if (pick === open && open) host.openFile(own);
+        else if (pick === "Remove Anyway") inTurn(() => remove(e, all, true));
+      });
+      return;
     }
     const things = [...wanted.values()];
     asked += things.length;
@@ -711,8 +714,7 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
     const n = readScene(at.file)?.removals.length ?? 0;
     const bad = (r.report.warnings ?? []).filter((w) => w.code === "removal-refused" || w.code === "sector-replaced").map((w) => w.text);
     const text = `Baked ${many(n, "removal")}${r.report.nodes ? ` and ${many(r.report.nodes, "object")}` : ""} into the project.`;
-    const pick = await host.tell(bad.length ? "warning" : "info", `${text} ${bad.length ? bad.join(" ") : "Pack and install the mod to see it in the game."}`, "Pack and Install");
-    if (pick) host.packAndInstall();
+    void host.tell(bad.length ? "warning" : "info", `${text} ${bad.length ? bad.join(" ") : "Pack and install the mod to see it in the game."}`, "Pack and Install").then((pick) => pick && host.packAndInstall());
   };
   const unbake = async (): Promise<void> => {
     const dir = host.projectDir();

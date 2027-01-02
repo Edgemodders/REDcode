@@ -150,7 +150,7 @@ Built 2026-11-29, hand test pending (`docs/testing.md`, Sector overlaps O2).
 
 ### O3 as built
 
-Built 2027-01-02 on the branch `sector-proxies`, for the release after 0.10.21. Hand test PX-1 to PX-6 in [docs/testing.md](../testing.html), not run.
+Built 2027-01-02 on the branch `sector-proxies`, for the release after 0.10.21. PX-1 to PX-6 in [docs/testing.md](../testing.html) passed by EDGEweb's run the same day.
 
 **Probe O3**, over the world index of game 2.5 (every sector, each placed thing by its class):
 
@@ -378,7 +378,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **O0** | The probe above (done 2026-11-26) |
 | **O1** | Roles, the footprint, thing-to-thing matching, Nearby, Area, Why and Copy Diagnostics |
 | **O2** | Layers draw only their matches; Full sector per row; the loader's id list |
-| **O3** | Probe O3, then the Proxies switch and Include proxies (built 2027-01-02, above; hand test PX-1 to PX-6) |
+| **O3** | Probe O3, then the Proxies switch and Include proxies (built 2027-01-02, above; PX-1 to PX-6 passed the same day) |
 | **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
 | **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11; hand test WI1 to WI7 passed 2026-12-14 by EDGEweb's script; the question moved to W2) |
 | **W2** | Overlaps and Area from the index; `findThings`; the MCP tools (built 2026-12-15, above; hand test WQ1 to WQ5) |

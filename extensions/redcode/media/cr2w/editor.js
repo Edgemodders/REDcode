@@ -642,7 +642,7 @@
         tools: {
           overlays: payload.overlays ?? [],
           panels: payload.panels ?? [],
-          act: (tool, action, thing, things) => vscode.postMessage({ type: "sectorToolAct", tool, action, thing, things }),
+          act: (tool, action, thing, things, left) => vscode.postMessage({ type: "sectorToolAct", tool, action, thing, things, left }),
           use: (tool, row, button) => vscode.postMessage({ type: "sectorToolUse", tool, row, button }),
           look: (mesh, appearance, file) => request("sectorRender", { mesh, appearance, file, look: true }, false),
           picked: (thing) => vscode.postMessage({ type: "sectorPicked", thing }),

@@ -240,7 +240,7 @@ export interface SectorSource {
     /** Their buttons and sections as they stand. */
     panels: (SectorActionsMessage | SectorSectionMessage)[];
     /** One of their buttons was pressed: on the picked thing, with what else is selected, or on the bar. */
-    act(tool: string, action: string, thing: ToolThing | null, things: ToolThing[]): void;
+    act(tool: string, action: string, thing: ToolThing | null, things: ToolThing[], left: ToolThing[]): void;
     /** A row or a button of a tool's section. */
     use(tool: string, row?: string, button?: string): void;
     /** A mesh's materials in one appearance, from a changed copy when a file is given. */
@@ -847,7 +847,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     if (shownCurrent !== now) {
       shownCurrent = now;
       showCurrent();
-    }
+    } else toolPanel.selectionChanged();
     renderList();
     showHandles();
   };
@@ -991,14 +991,25 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   };
   const toolPanel = createToolPanel({
     marked: isMarked,
+    *selected() {
+      for (const id of selection) yield pickedNow(id);
+    },
     bar: toolBar,
     picked: toolPicked,
     act(tool, action, where) {
-      const id = where === "picked" ? picked : null;
-      if (!source.tools || (where === "picked" && !id)) return;
-      if (!id) return source.tools.act(tool, action, null, []);
-      const all = selection.filter((x) => toolPanel.fits(tool, action, pickedNow(x)));
-      void wholeThing(id, 10000).then((thing) => source.tools!.act(tool, action, thing, all.map((x) => (x === id ? thing : toolThing(x))).filter((x): x is ToolThing => !!x)));
+      if (!source.tools || (where === "picked" && !picked)) return;
+      if (where !== "picked") return source.tools.act(tool, action, null, [], []);
+      const all: string[] = [];
+      const left: string[] = [];
+      for (const x of selection) {
+        const p = pickedNow(x);
+        if (toolPanel.fits(tool, action, p)) all.push(x);
+        else if (toolPanel.keptOut(tool, action, p)) left.push(x);
+      }
+      // The picked one may be what the tool cannot do, with others selected that it can.
+      const id = all.length && !all.includes(picked!) ? all[all.length - 1] : picked!;
+      const named = (x: string) => toolThing(x);
+      void wholeThing(id, 10000).then((thing) => source.tools!.act(tool, action, thing, all.map((x) => (x === id ? thing : named(x))).filter((x): x is ToolThing => !!x), left.map(named).filter((x): x is ToolThing => !!x)));
     },
     use: (tool, row, press) => source.tools?.use(tool, row, press),
     select(thing) {

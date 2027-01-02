@@ -4805,7 +4805,8 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       pickScene: async () => answer,
       openInGame: async () => open,
       busy: (_title, run) => run(() => undefined, new AbortController().signal),
-      tell: async (_level, text, ...buttons) => (told.push(text), buttons.includes(answer) ? answer : undefined),
+      // A message with buttons is never answered unless a step says so: the next press must not wait for it.
+      tell: (_level, text, ...buttons) => (told.push(text), buttons.includes(answer) ? Promise.resolve(answer) : new Promise(() => undefined)),
       say: (t) => said.push(t),
       trash: async (f) => void trashed.push(...f),
       openFile: () => undefined,
@@ -4864,6 +4865,9 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       view.receive({ type: "sectorToolAct", tool: "removals", action: "remove", thing: { kind: "node", sector: sectorA, entry: 7, class: "worldEffectNode" }, things: [{ kind: "node", sector: sectorA, entry: 7, class: "worldEffectNode" }, { kind: "node", sector: sectorA, entry: 3, class: "worldCookedCollisionNode" }] });
       await until("both kinds", () => told.includes("2 things of 2 stayed: EDGEbuilder does not take out a worldEffectNode. Collision goes with its object."));
       assert.equal(calls().length, quiet);
+      // Of a selection, what the button could not take is named too, with why.
+      view.receive({ type: "sectorToolAct", tool: "removals", action: "remove", thing: { kind: "node", sector: sectorA, entry: 9 }, things: [{ kind: "node", sector: sectorA, entry: 9 }], left: [{ kind: "node", sector: sectorA, entry: 7, class: "worldBuildingProxyMeshNode" }] });
+      await until("the stand-in that stayed", () => told.some((t) => /^2 things of 2 stayed: A stand-in mesh .* Not this one\.$/.test(t)));
 
       // Refused by EDGEbuilder itself, and a REDbridge that does not start: EDGEbuilder's own is tried.
       press("remove", [9]);
@@ -4917,10 +4921,15 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       const then = calls().length;
       press("remove", [1]);
       await until("the warning", () => told.some((t) => /has its own copy of a, and nothing is taken out/.test(t)));
+      answer = "Remove Anyway";
+      press("remove", [1]);
+      // Twice: the REDbridge given is still the one that does not start.
+      await until("removed anyway", () => calls().length === then + 2);
+      answer = undefined;
       open = true;
       press("remove", [1]);
       await until("open in the game", () => told.some((t) => /is open in EDGEbuilder in the game/.test(t)));
-      assert.equal(calls().length, then);
+      assert.equal(calls().length, then + 2);
 
       // A file that is no scene is not taken.
       open = false;

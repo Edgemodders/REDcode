@@ -135,6 +135,8 @@ export interface SectorActionEvent {
   thing: SectorThing | null;
   /** All that is selected and that the action is for, the picked one among them; [] for one on the bar. */
   things: SectorThing[];
+  /** What is selected too but the action's `not` keeps it from, so the tool can say what stayed and why; else []. */
+  left: SectorThing[];
 }
 
 /** The modder used the tool's section. */
@@ -370,7 +372,7 @@ export interface SectorPage {
   /** The tools' buttons and sections, for the same page. */
   panels(): (SectorActionsMessage | SectorSectionMessage)[];
   /** A message of the page's: sectorPicked, sectorSelected, sectorMoved, sectorOverlayShown, sectorToolAct, sectorToolUse or sectorAnswer. */
-  receive(m: { type: string; thing?: unknown; tool?: string; action?: string; things?: unknown; button?: string; row?: string; count?: number; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string; phase?: string; mode?: string; items?: unknown }): void;
+  receive(m: { type: string; thing?: unknown; tool?: string; action?: string; things?: unknown; left?: unknown; button?: string; row?: string; count?: number; overlay?: string; on?: boolean; ask?: number; value?: unknown; error?: string; phase?: string; mode?: string; items?: unknown }): void;
   close(): void;
 }
 
@@ -561,8 +563,9 @@ export class SectorTools {
           if (!r || !view || !action) return;
           const thing = action.where === "picked" ? pickedThing(m.thing) : null;
           if (action.where === "picked" && !thing) return;
-          const things = (thing && Array.isArray(m.things) ? m.things : []).map(pickedThing).filter((x): x is SectorThing => !!x);
-          r.ran.fire({ view, action: action.id, thing: thing ?? null, things: thing && !things.length ? [thing] : things });
+          const list = (v: unknown) => (thing && Array.isArray(v) ? v : []).map(pickedThing).filter((x): x is SectorThing => !!x);
+          const things = list(m.things);
+          r.ran.fire({ view, action: action.id, thing: thing ?? null, things: thing && !things.length ? [thing] : things, left: list(m.left) });
         } else if (m.type === "sectorToolUse") {
           const r = this.tools.get(m.tool ?? "");
           const view = r?.handles.get(page);
