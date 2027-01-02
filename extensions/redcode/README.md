@@ -61,7 +61,7 @@ A project is any folder with a `.cpmodproj` file in it, opened as the workspace 
 | **REDcode: Find Workspots...** | Searches the game's workspots by words and opens one on its animations, on V's or a person's body |
 | **REDcode: Build World Index** | Reads every sector of the game once (about half an hour, about 900 MB), so overlaps across the city answer in about a second |
 | **REDcode: Find Every Copy** | Lists every place in the city where a mesh stands, nearest first. It uses the world index |
-| **REDcode: Open Perk Trees** | The game's six perk trees as the game draws them, to read and, with a project open, to change |
+| **REDcode: Open Perk Trees** | The game's six perk trees as the game draws them, to read and, with a project open, to change, and perk screens of your own |
 | **REDcode: Open Ad Editor** | The game's ads, playing, and ads of your own for the city's billboards and screens, on a timeline |
 | **REDcode: Open Startup Editor** | What plays before the main menu, and the video, panel and logo of the menu itself |
 | **REDcode: Open Theme Editor** | The colors and fonts of the game's menus and HUD, and the background of the pause screens |
