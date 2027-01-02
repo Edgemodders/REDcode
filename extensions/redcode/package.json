@@ -24,7 +24,13 @@
     "vscode": "^1.70.0"
   },
   "redcode": {
-    "minBridgeVersion": "0.24.0"
+    "minBridgeVersion": "0.24.0",
+    "heldBack": [
+      "newScreen",
+      "newPerk",
+      "menuMusic",
+      "tryInGame"
+    ]
   },
   "categories": [
     "Other",

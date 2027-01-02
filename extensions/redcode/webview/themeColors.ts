@@ -12,6 +12,7 @@ import type { InkDrawable } from "../src/inkLayout";
 import { AdScene, type AdPainter } from "./adDraw";
 import { fonts, gamePictures, loadFont } from "./adOwn";
 import { button } from "./bbKit";
+import { isHeld } from "./held";
 import { hexField, hexOf, rgbOf, slider } from "./themeKit";
 import { ThemePainter, type ShownFonts } from "./themePainter";
 import { el } from "./viewerKit";
@@ -183,7 +184,7 @@ export class ColorsPart {
     this.filter.addEventListener("input", () => this.refilter(this.filter.value));
     clear.hidden = true;
     const tools = el("div", "themetools");
-    tools.append(this.keepButton, this.updateButton, this.tryButton);
+    tools.append(this.keepButton, this.updateButton, ...(isHeld("tryInGame") && !this.host.trying ? [] : [this.tryButton]));
     this.toldLine.setAttribute("aria-live", "polite");
     box.append(this.filter, clear);
     this.left.append(el("h2", "", "Main colors"), this.mains, el("h2", "", "Start from"), starts, button("From a Picture...", "Takes six colors out of a picture of yours. The picture does not go into the project", () => this.host.fromPicture()), el("h2", "", "Versions"), this.rows, tools, this.toldLine, el("h2", "", "All colors"), box, this.list);

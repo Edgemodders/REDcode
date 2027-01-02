@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import type { BridgeClient } from "./bridgeClient";
 import { buttonLinks } from "./buttons";
 import { gameBuild } from "./exportCache";
+import type { HeldPart } from "./held";
 import type { MadeFile } from "./madeFiles";
 import type { ProjectInfo } from "./project";
 
@@ -16,6 +17,8 @@ export interface EditorTabHost {
   /** REDcode's own cache folder for this editor. */
   cache: string;
   log: vscode.OutputChannel;
+  /** Parts its page leaves out in this window (src/held.ts). */
+  held: readonly HeldPart[];
 }
 
 export interface EditorTabKind {
@@ -91,7 +94,7 @@ ${styleOf ? `<link rel="stylesheet" href="${asset(styleOf, `${styleOf}.css`)}">\
 ${buttonLinks(webview, nonce)}
 <title>${name}</title>
 </head>
-<body>
+<body data-held="${this.host.held.join(" ")}">
 <header id="bar"></header>
 <div id="${folder}"></div>
 <script nonce="${nonce}" src="${asset(folder, `${folder}.js`)}"></script>

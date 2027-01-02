@@ -6,6 +6,7 @@ import { newPerkWord, type BornPerks } from "../src/perkNew";
 import type { WireLink } from "../src/perkState";
 import type { PerkData, PerkPart, PerkTree, PerkTreePerk } from "../src/perkTypes";
 import { button } from "./bbKit";
+import { isHeld } from "./held";
 import { el } from "./viewerKit";
 
 /** A picture of the art, for an icon on the page itself. */
@@ -91,7 +92,7 @@ function wholeTree(box: HTMLElement, host: PanelHost): () => void {
   else {
     const add = button("New Perk", host.add ? "Then click the empty place it goes to" : "Every place of this tree has a perk. Take one out first", () => host.add?.()), tools = el("div", "perktools");
     add.disabled = !host.add;
-    tools.append(add);
+    if (!isHeld("newPerk")) tools.append(add);
     box.append(el("p", "", "Drag a perk to another place. Drag the round handle on a perk to the perk that should need it."), tools);
   }
   box.append(el("p", "dim", "The wheel zooms, a drag beside the perks moves the screen, F shows all of it."));

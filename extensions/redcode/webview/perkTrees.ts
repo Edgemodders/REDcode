@@ -7,6 +7,7 @@ import { Wiring } from "../src/perkScreens";
 import type { PerkPreview } from "../src/perkState";
 import { fontFamily, type FromPerkPage, type PerkData, type PerkTree, type ToPerkPage } from "../src/perkTypes";
 import { button, enterLeaves } from "./bbKit";
+import { isHeld } from "./held";
 import { press, type IconSheet } from "./perkPanel";
 import { ScreenEditor } from "./perkScreen";
 import { PerkStage, type PerkDesk } from "./perkStage";
@@ -257,7 +258,7 @@ class Page implements PerkDesk {
     });
     const add = button("New Screen...", this.open ? "A perk screen of your own, empty or from one of the game's trees" : "Open a project first", () => this.newScreen());
     add.disabled = !this.open;
-    this.screenTabs.replaceChildren(el("span", "perkbar"), ...screens, add);
+    this.screenTabs.replaceChildren(el("span", "perkbar"), ...screens, ...(isHeld("newScreen") ? [] : [add]));
     for (const [id, b] of this.previews) press(b, id === this.preview);
     const { undo, redo } = this.editor.steps.any;
     this.undoButton.disabled = !undo;

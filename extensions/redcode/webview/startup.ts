@@ -12,6 +12,7 @@ import type { AdFile } from "../src/adTypes";
 import { AdEditor } from "./adEdit";
 import { fonts, gamePictures, loadFont, OwnCanvas, OwnThings } from "./adOwn";
 import { button, enterLeaves } from "./bbKit";
+import { isHeld } from "./held";
 import { inLimits, partForm, type PartPicture } from "./startupPart";
 import { SongPart } from "./startupSong";
 import { el, sideSplitter } from "./viewerKit";
@@ -38,12 +39,12 @@ const PictureFile = /\.(png|jpe?g|tga|dds|bmp|tiff?)$/i;
 /** The parts of the main menu, picked in place of a row: no row can have such a name. */
 const MenuKey = "/menu";
 const SongKey = "/song";
-const MenuRows = [
+const MenuRows = ([
   { key: MenuKey, part: "menu", label: "Menu Video", tip: "The moving picture behind the main menu" },
   { key: "/panel", part: "panel", label: "Menu Panel", tip: "The red band behind the menu's lines" },
   { key: "/logo", part: "logo", label: "Menu Logo", tip: "The game's name over the menu" },
   { key: SongKey, part: "song", label: "Menu Music", tip: "The music of the main menu" },
-] as const;
+] as const).filter((r) => r.key !== SongKey || !isHeld("menuMusic"));
 const keyOf = (r: StartupRow): string => (r.kind === "game" ? r.part : r.id);
 const lengthOf = (r: StartupRow): number => (r.kind === "game" ? GameTimes[r.part] : r.kind === "video" ? r.length : r.card.length);
 const plays = (r: StartupRow): boolean => (r.kind === "game" ? !r.skip : !r.off);

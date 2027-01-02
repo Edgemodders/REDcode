@@ -6720,5 +6720,24 @@ await check("packing several projects into one mod: the last wins, nothing is wr
   });
 }
 
+{
+  const { heldBack, HeldParts } = require("../dist/held.js");
+  await check("held back: a release leaves the named parts out, a development window shows them unless it is asked not to", () => {
+    const m = { redcode: { heldBack: ["newPerk", "gone", "menuMusic"] } };
+    assert.deepEqual(heldBack(m, false, {}), ["newPerk", "menuMusic"], "a name no page knows is nothing");
+    assert.deepEqual(heldBack(m, true, {}), []);
+    assert.deepEqual(heldBack(m, true, { REDCODE_HELD: "1" }), ["newPerk", "menuMusic"]);
+    assert.deepEqual(heldBack({}, false, {}), []);
+    assert.deepEqual(heldBack(undefined, false, {}), []);
+  });
+  await check("held back: package.json names only parts there are, and a page asks for each", () => {
+    const here = fileURLToPath(new URL("..", import.meta.url)), web = path.join(here, "webview");
+    const named = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).redcode.heldBack ?? [];
+    assert.deepEqual(named.filter((p) => !HeldParts.includes(p)), []);
+    const pages = fs.readdirSync(web).filter((f) => f.endsWith(".ts")).map((f) => fs.readFileSync(path.join(web, f), "utf8")).join("\n");
+    for (const p of HeldParts) assert.ok(pages.includes(`isHeld("${p}")`), p);
+  });
+}
+
 fs.rmSync(tmp, { recursive: true, force: true });
 process.send({ passed, failed: failures.length, seen }, () => process.exit(failures.length ? 1 : 0));

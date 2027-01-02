@@ -44,6 +44,7 @@ import { gameEnv, installDirect, launchTarget, planInstall, readRecord, recordSw
 import { pauseGameTab, registerGameView } from "./gameView";
 import { openTab } from "./openTab";
 import { claimsForFile, fileArg, type FileClaim } from "./opens";
+import { heldBack } from "./held";
 import { callArchivesReload, installedNote, looseNote, looseNotInGame, readEditorChannel, readRednodeMcp, summarize, swapThroughChannel, type ChannelMiss, type ReloadResult } from "./hotSwap";
 import { isSoundWav, sourceFolderOf, targetsUnder } from "./modkit";
 import { MeshViewer } from "./meshViewer";
@@ -198,7 +199,8 @@ export function activate(context: vscode.ExtensionContext): REDcodeApi | undefin
   tweakTree = new TweakTree(tweakDb, tweakClaims);
   locTree = new LocTree(() => bridge, () => project?.dir);
   tweakPanel = new TweakRecordPanel(context.extensionUri, tweakDb, tweakClaims, log, (gamePath) => void openGameFileByPath(gamePath));
-  const editorTab = (folder: string) => ({ extensionUri: context.extensionUri, bridge: () => bridge, project: () => project, projectChanged: projectChanged.event, cache: path.join(storage.fsPath, folder), log });
+  const held = heldBack(context.extension.packageJSON, context.extensionMode === vscode.ExtensionMode.Development, process.env);
+  const editorTab = (folder: string) => ({ extensionUri: context.extensionUri, bridge: () => bridge, project: () => project, projectChanged: projectChanged.event, cache: path.join(storage.fsPath, folder), log, held });
   const perkTrees = new PerkTreesView(editorTab("perks"));
   const startupEditor = new StartupView(editorTab("startup"));
   const themeEditor = new ThemeView(editorTab("theme"));
