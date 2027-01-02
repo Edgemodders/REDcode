@@ -140,6 +140,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Startup Editor (SU1, SU1b, SU2)](#startup-editor-su1) | By hand, in VS Code | The three editors | 2026-12-31 | SE-1 to SE-35 **passed** (EDGEweb's runs, SE-26 after a fix) |
 | [Startup Editor: the main menu's music (SU3)](#startup-editor-the-main-menus-music-su3) | By hand, in VS Code | The three editors | 2026-12-31 | SE-36 to SE-45 **passed** (EDGEweb's run) but for SE-39's listen, which goes with SU-13's |
 | [Startup Editor: the main menu's panel and logo (SU4)](#startup-editor-the-main-menus-panel-and-logo-su4) | By hand, in VS Code | The three editors | 2026-12-31 | SE-46 to SE-54 **passed** (EDGEweb's run) |
+| [The Proxies switch (O3)](#the-proxies-switch-o3) | Unit check; by script, in VS Code | Sector overlaps O3 | 2027-01-02 | The check and REDcode's own run pass; PX-1 to PX-6 (EDGEweb) not run |
 | [Remove in the sector view (#35)](#remove-in-the-sector-view-35) | Unit checks; a run on the real EDGEbuilder command; by script, in VS Code | Sector view plugins (#35) | 2027-01-02 | The checks and REDcode's own run pass; RM-1 to RM-9 (EDGEweb) and RM-10 (in the game) not run |
 | [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | NW-1 to NW-3 as expected by REDcode's own script, NW-4 by numbers; EDGEweb's run to come |
 | [Perk Trees (PT0)](#perk-trees-pt0) | By hand, in the game | Perk Trees | 2026-12-31 | PK-1 to PK-9 **passed** (EDGEweb's run) |
@@ -5765,6 +5766,24 @@ Built 2027-01-02 on the branch `remove-in-sector` ([design](design/sector-plugin
 | RM-8 | Restore the bench. Select it, entry 411 and entry 16 together (Ctrl+click), with 411 the last, and press **Remove** | "removing 2 things" or "1 of 2" counting up; then a warning that one thing of the selection stayed, and why |
 | RM-9 | Press **Add to Project** for the sector, go back to the game's copy, pick another thing and press **Remove** | A warning that the project has its own copy of the sector, with **Open My Copy** and **Remove Anyway**. Close it: nothing is removed |
 | RM-10 | In the game, with the owner's yes to Pack and Install: a baked project with the bench and its three copies of rebar removed; V goes to the bench, at about -1350, 452, 9 | The bench is gone and V walks through its place. With the mod taken out it is back |
+
+## The Proxies switch (O3)
+
+Built 2027-01-02 on the branch `sector-proxies`, which holds `remove-in-sector` too ([design](design/sector-overlaps.html), O3 as built). No game needed.
+
+- A unit check: which things are marked as stand-in meshes, by class and by the distance they show from.
+- REDcode's own look in VS Code 1.151.1 in the HUD theme, on `exterior_-22_7_0_0`: PX-1 to PX-4 as expected. PX-5 was tried without framing the fan: by clicks on 100 spots over the view, only those on entry 17 changed between **shown** and **ghost**.
+
+**Before:** the branch `sector-proxies` built (`npm ci`, then `npm run build` in `extensions/redcode`), VS Code with a REDcode project open and `redcode.rednode.installPackage` off. Open `base\worlds\03_night_city\_compiled\default\exterior_-22_7_0_0.streamingsector` from Game Assets (**Search Game Files...**, type `exterior_-22_7_0_0`) and wait until its line says 105 meshes. To pick an entry by number: **Tree**, `nodeData`, the entry, then **3D**; or a script's `openSector(path, { select: [16] })`.
+
+| # | Do | Should see |
+|---|---|---|
+| PX-1 | Look at the bar above the view, after **Streamed** | A list that says **Proxies: shown**; the line says 8,986 of 8,986 copies shown |
+| PX-2 | Pick entry 16 (`ventilation_street_b.mesh`), then set the list to **Proxies: off** | The picked vent stays, in blue; the list says **2 off** and the line 8,984 of 8,986 |
+| PX-3 | Clear the selection (the X beside "1 selected") | The stand-in goes and the detailed vent in its place is clean, with no second shape cutting through it; **3 off**, 8,983 of 8,986 |
+| PX-4 | Set the list to **Proxies: ghost** | The stand-in is a see-through shape over the vent; 8,986 of 8,986 |
+| PX-5 | Pick entry 17 (`ventilation_fan_6m_v1.mesh`), **Frame** the selection, clear it, and click the middle of the fan, with **ghost** and then with **shown** | Ghost: something other than 17 is picked, most often a part of the fan inside (`ventilation_fan_6m_cover`, `_base` or the fan itself). Shown: entry 17 is picked |
+| PX-6 | Set **Proxies: off**, turn on **Coarser levels** and wait, then open `exterior_-6_4_0_2` in a tab of its own | The number beside **off** grows with the coarser sectors, and no stand-in of theirs shows. The other sector's tab opens with **Proxies: shown** |
 
 ## Stop REDbridge
 

@@ -1485,6 +1485,19 @@ await check("world view: a game transform becomes the glTF-axes matrix three.js 
   assert.deepEqual(wv.boxToGltf({ min: [0, 1, 2], max: [3, 4, 5] }), { min: [0, 2, -4], max: [3, 5, -1] });
 });
 
+await check("world view: stand-in meshes for distance are marked, by class and by what the sector says", () => {
+  const t = { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] };
+  const items = [
+    ["worldCookedGenericProxyMeshNode", { near: 18, far: 217 }, true],
+    ["worldCookedGenericProxyMeshNode", { near: 0, far: 217 }, undefined, "nothing takes its place up close"],
+    ["worldEntityProxyMeshNode", { near: 0 }, true, "the entity does"],
+    ["worldRoadProxyMeshNode", undefined, true, "a REDbridge that gives no distances"],
+    ["worldMeshNode", { near: 0, far: 90 }, undefined],
+  ].map(([kind, hide, proxy, why], index) => ({ index, node: 0, kind, resource: "base\\a.mesh", transform: t, ...(hide ? { hide } : {}), proxy, why }));
+  const got = wv.itemsToBatches("base\\x.streamingsector", items).meshes.get("base\\a.mesh").placements;
+  for (const [i, x] of items.entries()) assert.equal(got[i].proxy, x.proxy, `${x.kind}: ${x.why ?? ""}`);
+});
+
 await check("world view: a sector's items become one batch per mesh, a placement per copy, and markers", () => {
   const S = "base\\worlds\\x.streamingsector";
   const t = (x) => ({ position: [x, 0, 0], rotation: [0, 0, 0, 1], scale: [1, 1, 1] });

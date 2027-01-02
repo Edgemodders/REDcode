@@ -420,6 +420,15 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     colour.appendChild(o);
   }
   const markerButton = button("Markers", "Show the opened sector's things that have no mesh: entities, decals, lights, collision, sound and AI spots", true);
+  // The far view's stand-in meshes (docs/design/sector-overlaps.md, O3); not there in a sector without any.
+  const proxies = el("select");
+  proxies.title = "The stand-in meshes the game draws from far away, in place of the detail: show them, show them see-through (a click goes through them to what is inside), or leave them out";
+  const proxyOptions = new Map((["shown", "ghost", "hidden"] as const).map((v) => [v, el("option")]));
+  for (const [v, o] of proxyOptions) {
+    o.value = v;
+    proxies.appendChild(o);
+  }
+  proxies.hidden = true;
   const realButton = button("Materials", "Draw the picked thing with its materials, rendered by EDGEmat when it is installed, else by REDcode with EDGEmat's renderer");
   realButton.hidden = !source.render;
   const volumeButton = button("Volume", "Select with a box in the world: drag on the ground for its base, move the mouse for its height, and click. Its handles resize it, the round one above moves it; again to take it away");
@@ -429,7 +438,7 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   /** Other tools' buttons (docs/design/sector-plugins.md, P4). */
   const toolBar = el("span", "toolbarbuttons");
   const stats = el("span", "dim mono", "");
-  bar.append(fit, coarser, culling, markerButton, colour, realButton, volumeButton, touchingButton, scriptsButton, toolBar, ...lightControls(view.lighting, source.onLight), stats);
+  bar.append(fit, coarser, culling, proxies, markerButton, colour, realButton, volumeButton, touchingButton, scriptsButton, toolBar, ...lightControls(view.lighting, source.onLight), stats);
   const progress = el("span", "dim", "Reading the sector…");
   const pickedLine = el("span", "mono", "");
   const pickedMeta = el("span", "dim mono", "");
@@ -554,6 +563,12 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
   const showStats = () => {
     const s = view.stats();
     stats.textContent = `${s.meshes.toLocaleString()} meshes, ${s.shown.toLocaleString()} of ${s.placements.toLocaleString()} copies shown, ${s.markers.toLocaleString()} markers`;
+    proxies.hidden = !s.proxies;
+    const off = proxies.value === "hidden" ? `${s.proxiesHidden.toLocaleString()} off` : "off";
+    for (const [v, text] of [["shown", "Proxies: shown"], ["ghost", "Proxies: ghost"], ["hidden", `Proxies: ${off}`]] as const) {
+      const o = proxyOptions.get(v)!;
+      if (o.textContent !== text) o.textContent = text;
+    }
   };
   const statsTimer = setInterval(showStats, 1000);
   // Each sector's own counts, worked out when the pointer comes over the bar: with Coarser levels on, whether
@@ -2428,6 +2443,10 @@ export async function mountSector(container: HTMLElement, source: SectorSource):
     const on = !culling.classList.contains("on");
     culling.classList.toggle("on", on);
     view.setOptions({ culling: on ? "streaming" : "none" });
+  });
+  proxies.addEventListener("change", () => {
+    view.setOptions({ proxies: proxies.value as "shown" | "ghost" | "hidden" });
+    showStats();
   });
   markerButton.addEventListener("click", () => {
     const on = !markerButton.classList.contains("on");

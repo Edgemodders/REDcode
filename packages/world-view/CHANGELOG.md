@@ -6,6 +6,7 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 **New**
 
+- `WorldViewOptions.proxies` (`shown`, `ghost` or `hidden`) for the stand-in meshes for distance, which the host half marks with `proxy` on their placements; `stats()` says how many there are and how many it keeps out.
 - A placement of a mesh tells its node's `class`, and a look in `Overlay.nodes` may name the class of a mesh too.
 
 Every copy of a mesh across the world, and a tool's own things over it.

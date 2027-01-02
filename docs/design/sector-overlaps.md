@@ -146,7 +146,33 @@ Built 2026-11-29, hand test pending (`docs/testing.md`, Sector overlaps O2).
 - It shows how many are hidden ("Proxies: 14 off"), so nothing disappears without a word.
 - Proxies take no part in overlap matching unless **Include proxies** is ticked in the Overlaps tab.
 - A proxy is found by its class: `worldBuildingProxyMeshNode`, `worldGenericProxyMeshNode`, `worldDestructibleProxyMeshNode`, `worldTerrainProxyMeshNode`, and for a cooked node, its inner record's class. A cooked node is never a proxy because it is cooked: some hold detail meshes. Anything not sure is **Unknown**, which shows with Detail and can be switched off on its own.
-- **Probe O3** comes first: which proxy classes the game's sectors use, at which levels, and how many cooked inner records are proxies. The list above is from WolvenKit's class names and is **unverified** against the game's sectors.
+- **Probe O3** comes first: which proxy classes the game's sectors use, at which levels, and how many cooked inner records are proxies. The list above is from WolvenKit's class names and is **unverified** against the game's sectors. (Done 2027-01-02, below.)
+
+### O3 as built
+
+Built 2027-01-02 on the branch `sector-proxies`, for the release after 0.10.21. Hand test PX-1 to PX-6 in [docs/testing.md](../testing.html), not run.
+
+**Probe O3**, over the world index of game 2.5 (every sector, each placed thing by its class):
+
+| Class | Placed |
+|---|---|
+| `worldCookedGenericProxyMeshNode` | 240,419, of which 2,051 show from 0 m, so they are Detail |
+| `worldEntityProxyMeshNode` | 52,669 |
+| `worldRoadProxyMeshNode` | 8,507 |
+| `worldBuildingProxyMeshNode` | 6,053 |
+| `worldTerrainProxyMeshNode` | 5,451 |
+| `worldDestructibleEntityProxyMeshNode` | 2,960 |
+| `worldDestructibleProxyMeshNode`, `worldInvalidProxyMeshNode`, `worldAreaProxyMeshNode` | 532, 472 and 1 |
+
+The level 0 exteriors alone hold 39,162 of the first and 4,275 of the second, so they are beside the detail a modder works on, not only in the coarse levels.
+
+- The switch is a list in the view's bar after **Streamed**: **Proxies: shown**, **Proxies: ghost**, **Proxies: 3 off**. It is there only when a loaded sector has proxies. **Shown** is what a sector opens with, as before.
+- **Ghost** draws them see-through in their own colour. A click goes through a ghost to what is inside or behind it, and takes the ghost only where nothing else is.
+- **A selected proxy shows in every setting**, so one picked from the tree, a script or the Overlaps tab is never invisible. So does one that another tool marks, such as with Remove.
+- It covers the opened sector, its layers and Coarser levels, and it works together with Streamed.
+- A proxy is what the Overlaps tab calls one (`roleOf`): its class, and for a cooked one also that the game hides it up close.
+
+**Changed from the page above:** Unknown has no switch of its own. The placed things with no role are effects, minimap data, audio tags, stickers, boundaries and dynamic events: none of them draws a mesh, and **Markers** hides them already.
 
 ## The world index
 
@@ -352,7 +378,7 @@ With the index, candidates come from the grid, not from streaming boxes, so a th
 | **O0** | The probe above (done 2026-11-26) |
 | **O1** | Roles, the footprint, thing-to-thing matching, Nearby, Area, Why and Copy Diagnostics |
 | **O2** | Layers draw only their matches; Full sector per row; the loader's id list |
-| **O3** | Probe O3, then the Proxies switch and Include proxies |
+| **O3** | Probe O3, then the Proxies switch and Include proxies (built 2027-01-02, above; hand test PX-1 to PX-6) |
 | **W0** | The measurement probe: the whole game's sectors and things, time and size (done 2026-12-08, above) |
 | **W1** | The index: the build, the question, progress, Cancel, Stale, the shared folder (built 2026-12-11; hand test WI1 to WI7 passed 2026-12-14 by EDGEweb's script; the question moved to W2) |
 | **W2** | Overlaps and Area from the index; `findThings`; the MCP tools (built 2026-12-15, above; hand test WQ1 to WQ5) |

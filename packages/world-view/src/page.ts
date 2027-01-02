@@ -30,6 +30,8 @@ export interface PagePlacement {
   hide?: { near?: number; far?: number };
   /** The node's class: a look that names one goes only on a node of it. */
   class?: string;
+  /** A stand-in mesh for distance (the host half's Placement.proxy): WorldViewOptions.proxies is for these. */
+  proxy?: boolean;
 }
 
 /** A mesh appearance as the host half's meshMaterials reads it: the material named per submesh index. */
@@ -67,6 +69,11 @@ export interface WorldViewOptions {
   colourBy?: "mesh" | "material";
   /** "streaming": a placement shows only within its streaming distance of the camera, as in the game. "none": all of them. */
   culling?: "streaming" | "none";
+  /**
+   * The stand-in meshes for distance (PagePlacement.proxy), in every sector loaded: as the rest, see-through, or not at
+   * all. One that is selected, or has a look of an overlay's, shows all the same. "shown" when not given.
+   */
+  proxies?: "shown" | "ghost" | "hidden";
   background?: THREE.ColorRepresentation;
   /** Draw the markers (things with no mesh). On at first. */
   markers?: boolean;
@@ -201,9 +208,10 @@ export interface WorldView {
   /** How many placements, markers and draws are on screen now, for a status line. */
   /**
    * What is loaded and drawn. With a sector's path, only its things (placements whose id starts `<sector>#`):
-   * the meshes with any, its placements, and how many of them show; its markers; draws stays the whole view's.
+   * the meshes with any, its placements, and how many of them show; its markers; draws stays the whole view's. proxies:
+   * how many of the placements are stand-in meshes, and proxiesHidden how many of those the proxies option keeps out.
    */
-  stats(sector?: string): { meshes: number; placements: number; shown: number; markers: number; draws: number };
+  stats(sector?: string): { meshes: number; placements: number; shown: number; markers: number; draws: number; proxies: number; proxiesHidden: number };
   /** The sectors with things loaded, by the ids' `<sector>#` part, in the order first seen. */
   sectors(): string[];
   readonly lighting: Stage;
@@ -326,11 +334,15 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   const ghostGroup = new THREE.Group();
   scene.add(ghostGroup);
 
+  /** A stand-in mesh that the proxies option draws see-through, or keeps out; an overlay's look goes first. */
+  const faded = (p: Placed) => !!p.proxy && opts.proxies === "ghost" && !nodeLooks.has(p.id);
+  const keptOut = (p: Placed) => !!p.proxy && opts.proxies === "hidden" && !nodeLooks.has(p.id) && !highlighted.has(p.id);
+
   const dresses = new Map<string, MeshDress[]>();
   /** What a copy wears (an index in its mesh's dresses), or -1: a look, a tint and a layer's see-through go first. */
   const dressOf = (record: MeshRecord, p: Placed): number => {
     const list = dresses.size ? dresses.get(record.key) : undefined;
-    if (!list || p.tint || nodeLooks.has(p.id) || lookOf(p.id)) return -1;
+    if (!list || p.tint || nodeLooks.has(p.id) || lookOf(p.id) || faded(p)) return -1;
     const own = (p.appearance ?? "").toLowerCase();
     const named = list.findIndex((d) => d.appearance !== undefined && d.appearance.toLowerCase() === own);
     return named >= 0 ? named : list.findIndex((d) => d.appearance === undefined);
@@ -356,7 +368,8 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     if (placement.tint) return placement.tint;
     const look = lookOf(placement.id);
     if (look) return look.colour;
-    if (!byMaterial(record)) return white;
+    // Its own colour, on the see-through material that all of them share.
+    if (!byMaterial(record)) return faded(placement) ? materialFor(record).color : white;
     const m = record.materials!;
     const names = (placement.appearance && m.byName.get(placement.appearance.toLowerCase())) || m.first;
     const name = names[part.submesh] || part.material;
@@ -381,7 +394,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     if (worn >= 0) return `dress:${worn}`;
     const node = nodeLooks.get(p.id);
     if (node) return node.node.look === "ghost" ? "ghost" : "flat";
-    return p.tint ? "flat" : (lookOf(p.id)?.key ?? "");
+    return p.tint ? "flat" : (lookOf(p.id)?.key ?? (faded(p) ? "ghost" : ""));
   };
   lookMaterials.set("ghost", new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false }));
   lookMaterials.set("flat", new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 }));
@@ -504,7 +517,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
   const centre = new THREE.Vector3();
   const visible = (record: MeshRecord, i: number) => {
     const p = record.placements[i];
-    if (hidden.has(p.id) || ghosted.has(p.id) || replaced.has(p.id) || nodeLooks.get(p.id)?.node.look === "hide") return false;
+    if (hidden.has(p.id) || ghosted.has(p.id) || replaced.has(p.id) || nodeLooks.get(p.id)?.node.look === "hide" || keptOut(p)) return false;
     if (p.overlay) return toolSets.get(p.overlay)?.visible !== false;
     if (opts.culling !== "streaming" || ((p.range === undefined || p.range === null) && !p.hide)) return true;
     const d = record.boxes[i].getCenter(centre).distanceTo(camPos);
@@ -699,7 +712,9 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         best = { id, point: hit.clone() };
       }
     };
-    for (const r of records.values()) for (const i of r.slots) consider(r.placements[i].id, r.boxes[i]);
+    // A see-through stand-in often has the detail it stands for inside it: it is picked only where nothing else is.
+    const behind: [string, THREE.Box3][] = [];
+    for (const r of records.values()) for (const i of r.slots) faded(r.placements[i]) ? behind.push([r.placements[i].id, r.boxes[i]]) : consider(r.placements[i].id, r.boxes[i]);
     markerSlots.forEach((ids) => ids.forEach((id) => consider(id, markers.get(id)!.box)));
     for (const [id, o] of [...objects, ...replaced]) {
       const hits = raycaster.intersectObject(o, true);
@@ -708,6 +723,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         best = { id, point: hits[0].point.clone() };
       }
     }
+    if (!best) for (const [id, box] of behind) consider(id, box);
     return best;
   };
 
@@ -720,7 +736,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     for (const r of records.values()) {
       for (const i of r.slots) {
         const id = r.placements[i].id;
-        if (nodeLooks.get(id)?.node.look === "ghost" || !ray.intersectBox(r.boxes[i], hit)) continue;
+        if (nodeLooks.get(id)?.node.look === "ghost" || faded(r.placements[i]) || !ray.intersectBox(r.boxes[i], hit)) continue;
         near.push({ far: r.boxes[i].containsPoint(ray.origin) ? 0 : hit.distanceTo(ray.origin), id, record: r, i });
       }
     }
@@ -918,7 +934,7 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
     };
     for (const r of records.values()) {
       r.placements.forEach((p, i) => {
-        if (hidden.has(p.id) || nodeLooks.get(p.id)?.node.look === "hide" || (p.overlay && toolSets.get(p.overlay)?.visible === false)) return;
+        if (hidden.has(p.id) || nodeLooks.get(p.id)?.node.look === "hide" || keptOut(p) || (p.overlay && toolSets.get(p.overlay)?.visible === false)) return;
         if (inRange(r.boxes[i], p.range, p.hide)) out.push([p.id, r.boxes[i]]);
       });
     }
@@ -1551,9 +1567,17 @@ export function createWorldView(canvas: HTMLCanvasElement, options: WorldViewOpt
         placements += own;
         shown += r.slots.reduce((n, i) => n + (!r.placements[i].overlay && mine(r.placements[i].id) ? 1 : 0), 0);
       }
+      let proxies = 0;
+      let proxiesHidden = 0;
+      for (const r of records.values())
+        for (const p of r.placements)
+          if (p.proxy && !p.overlay && mine(p.id)) {
+            proxies++;
+            if (keptOut(p)) proxiesHidden++;
+          }
       let markerCount = 0;
       for (const id of markers.keys()) if (mine(id)) markerCount++;
-      return { meshes, placements, shown, markers: markerCount, draws: draws + markerMeshes.length };
+      return { meshes, placements, shown, markers: markerCount, draws: draws + markerMeshes.length, proxies, proxiesHidden };
     },
     sectors() {
       const seen = new Map<string, string>();

@@ -56,6 +56,8 @@ export interface Placement {
    * than which it is hidden.
    */
   hide?: { near?: number; far?: number };
+  /** A stand-in mesh for distance (roleOf): the page half draws these see-through, or not, on its own switch. */
+  proxy?: boolean;
   /** The node's class, such as worldMeshNode. */
   class?: string;
 }
@@ -217,7 +219,7 @@ export function itemsToBatches(sector: string, items: SectorItem[], kinds?: stri
       const list = batch.placements;
       const copies = it.instances?.length ? it.instances : undefined;
       const hide = hideOf(it);
-      const extra = { class: it.kind, ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}), ...(hide ? { hide } : {}) };
+      const extra = { class: it.kind, ...(range !== undefined ? { range } : {}), ...(it.appearance ? { appearance: it.appearance } : {}), ...(hide ? { hide } : {}), ...(roleOf(it.kind, it.hide?.near === 0) === "proxy" ? { proxy: true } : {}) };
       if (copies)
         copies.forEach((c, k) => {
           if (whole || only!.has(`${it.index}.${k}`)) list.push({ id: `${id}.${k}`, matrix: transformToGltf(c.position, c.rotation, c.scale), ...extra });
