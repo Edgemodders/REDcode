@@ -2,7 +2,7 @@
 
 Every test of REDcode on record: how to run it again, what to expect, and what it showed. Each step of the build ends with a hand test by the owner in VS Code ([CR2W editor](design/cr2w-editor.html#milestones), [Ship](design/ship.html), [View](design/view.html)). Add new tests here when they are first run.
 
-Gathered on 2026-10-16 from the design pages, the project notes and the session logs. Last updated 2026-10-16.
+Gathered on 2026-10-16 from the design pages, the project notes and the session logs. Last updated 2027-01-01.
 
 ## At a glance
 
@@ -127,12 +127,34 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Simple motions on a model a tool opened (#68)](#simple-motions-on-a-model-a-tool-opened-68) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-30 | MO-1 to MO-6 **passed** (EDGEweb's run on 3fc4c0a) |
 | [The app for the game, offered in VS Code](#the-app-for-the-game-offered-in-vs-code) | By hand, in VS Code and the game | EDGEanim | 2026-12-28 | GA-1 to GA-6 **passed** (EDGEweb's script); GA-9 to GA-14 **passed** (EDGEweb's script; GA-11 after a fix); GA-7 and GA-8 closed without a run (2026-12-29, covered by the rest) |
 | [Colour only in the 3D view](#colour-only-in-the-3d-view-56) | By hand, in VS Code | Requests | 2026-12-28 | **Passed** (EDGEweb's script; by the pixel in Chrome before) |
-| [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2026-12-31 | Not run; built and read back by script |
-| [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | Not run in VS Code; the page checked in Chrome over the real REDbridge |
+| [The Ad, Startup and Theme Editors: what the game takes (SU0, TH0, AD0)](#the-ad-startup-and-theme-editors-what-the-game-takes-su0-th0-ad0) | By hand, in the game | The three editors | 2027-01-01 | **Partly run** (EDGEweb's runs): passed or answered but for SU-9 to SU-11 (the silence under our own song, with the game in front); the owner's: how the song sounds (SU-3, SU-13) |
+| [Ad Editor: the game's ads (AD1)](#ad-editor-the-games-ads-ad1) | By hand, in VS Code | The three editors | 2026-12-31 | AE-1 to AE-9 **passed** (EDGEweb's runs) |
+| [Ad Editor: a still ad of your own (AD2)](#ad-editor-a-still-ad-of-your-own-ad2) | By hand, in VS Code | The three editors | 2026-12-31 | AO-1 to AO-14 **passed** (EDGEweb's runs, AO-6 after a fix) |
+| [Ad Editor: an ad that moves (AD3)](#ad-editor-an-ad-that-moves-ad3) | By hand, in VS Code | The three editors | 2026-12-31 | AM-1 to AM-12 **passed** (EDGEweb's run) |
+| [Ad Editor: one of the game's ads as a copy (AD3b)](#ad-editor-one-of-the-games-ads-as-a-copy-ad3b) | By hand, in VS Code | The three editors | 2026-12-31 | AC-1 to AC-14 **passed** (EDGEweb's runs) |
+| [Ad Editor: the effects (AD4)](#ad-editor-the-effects-ad4) | By hand, in VS Code | The three editors | 2026-12-31 | AF-1 to AF-8 **passed** (EDGEweb's run) |
+| [Ad Editor: a video in an ad (AD4)](#ad-editor-a-video-in-an-ad-ad4) | By hand, in VS Code | The three editors | 2026-12-31 | AV-1 to AV-9 **passed** (EDGEweb's run) |
+| [Ad Editor: one screen of the city (AD5)](#ad-editor-one-screen-of-the-city-ad5) | By hand, in VS Code, AP-7 with the game | The three editors | 2027-01-01 | AP-1 to AP-8 **passed** (EDGEweb's runs) |
+| [Theme Editor, the background (TH1)](#theme-editor-the-background-th1) | By hand, in VS Code | The three editors | 2026-12-31 | TE-1 to TE-12 **passed** (EDGEweb's run) |
+| [Theme Editor, the colors, fonts, map and versions (TH2 to TH4)](#theme-editor-the-colors-th2) | By hand, in VS Code; TH-10 in the game | The three editors | 2027-01-01 | TE-13 to TE-50 **passed** (EDGEweb's runs). TH-10, Try in Game, not run: it installs a test theme, which waits for the owner's yes |
+| [Startup Editor (SU1, SU1b, SU2)](#startup-editor-su1) | By hand, in VS Code | The three editors | 2026-12-31 | SE-1 to SE-35 **passed** (EDGEweb's runs, SE-26 after a fix) |
+| [Startup Editor: the main menu's music (SU3)](#startup-editor-the-main-menus-music-su3) | By hand, in VS Code | The three editors | 2026-12-31 | SE-36 to SE-45 **passed** (EDGEweb's run) but for SE-39's listen, which goes with SU-13's |
+| [Startup Editor: the main menu's panel and logo (SU4)](#startup-editor-the-main-menus-panel-and-logo-su4) | By hand, in VS Code | The three editors | 2026-12-31 | SE-46 to SE-54 **passed** (EDGEweb's run) |
+| [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | NW-1 to NW-3 as expected by REDcode's own script, NW-4 by numbers; EDGEweb's run to come |
+| [Perk Trees (PT0)](#perk-trees-pt0) | By hand, in the game | Perk Trees | 2026-12-31 | PK-1 to PK-9 **passed** (EDGEweb's run) |
+| [Perk Trees (PT1)](#perk-trees-pt1) | By hand, in VS Code | Perk Trees | 2026-12-30 | PV-1 to PV-6 **passed** (REDcode's own script) |
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 passed by EDGEweb's runs (2027-01-01) |
 | [What the editors' manuals turned up](#what-the-editors-manuals-turned-up) | By hand, in VS Code and the game | The Ad, Startup and Theme Editors | 2027-01-01 | MF-1 to MF-5 passed by EDGEweb's run; MF-6 (a start of the game) not run |
 | [A perk screen of one's own (PT3)](#a-perk-screen-of-ones-own-pt3) | By hand, in VS Code | Perk Trees | 2026-12-31 | PS-1 to PS-12 passed by EDGEweb's run, but for three circuits in PS-6, fixed since |
 | [A perk screen of one's own in the game (PT4)](#a-perk-screen-of-ones-own-in-the-game-pt4) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PS-13 to PS-19 passed 2027-01-01 (EDGEweb's run). PO-1 to PO-14 passed in the game the same day (EDGEweb's runs), after eight faults mended between them |
+| [New perks in the game's trees (PT5)](#new-perks-in-the-games-trees-pt5) | By hand, in VS Code and the game | Perk Trees | 2027-01-01 | PN-1 to PN-12 **passed**; PR-2 to PR-9 **passed** in the game after two faults mended (EDGEweb's runs). PR-10 to PR-12 not run |
+| [Actions on a clicked part (#57)](#actions-on-a-clicked-part-57) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-28 | **Passed** (EDGEweb's script; PA-2's Look, the owner's) |
+| [A tool's section and live materials in the 3D view (#62)](#a-tools-section-and-live-materials-in-the-3d-view-62) | By hand, in VS Code | Requests (EDGEfab) | 2026-12-28 | MS-1 to MS-16 **passed** (EDGEweb's script; two Looks, the owner's) |
+| [The wiki's books](#the-wikis-books-in-the-side-bars-header-and-in-the-integrated-browser) | By hand, in VS Code | Requests | 2026-12-24 | BK-1 to BK-5 **passed** (EDGEweb's script) |
+| [An open file is one tab, and a mesh follows its file (#61, #59)](#an-open-file-is-one-tab-and-a-mesh-follows-its-file-61-59) | By hand, in VS Code | Requests | 2026-12-24 | FO-1 to FO-5 **passed** (REDcode's own script) |
+| [Pack and Play with REDnode's MCP server off (#55)](#pack-and-play-with-rednodes-mcp-server-off-55) | By hand, in VS Code and the game | Requests (REDnode) | 2026-12-24 | EC-1 to EC-6 not run: the owner's (RC57). The calls checked by script |
+| [REDbridge ends when idle](#redbridge-ends-when-idle) | Scripts | Requests | 2026-12-30 | **Passed** by script |
+| [Stop REDbridge](#stop-redbridge) | By hand, in VS Code | Requests | 2027-01-01 | SB-1 to SB-3 and WB-1 to WB-4 **passed** (EDGEweb's runs) |
 | [Never run](#never-run) | | | Not run | Three of them run by EDGEweb's script on 2026-12-05: Blender found, Open in EDGEwave from a vsix of v0.3.0, a template with another submesh count; all as expected |
 
 ## Automated
@@ -5702,6 +5724,23 @@ Built 2026-12-31. Needs a project and no game: two pictures, best PNGs with see-
 |---|---|
 | 2026-12-31, by script | A unit check of the places, the script, the sheet and what Apply writes and takes out (251 pass). The page in Chrome over a scratch project, the game's real menu and the real REDbridge 0.25.0: SE-46 to SE-54, with a stand-in for RAD's tool and without the tab's own windows (**Picture...** took a set file, **Take Out** was not asked). The scripts of both game tests compile with the installed game's own compiler. Not run in VS Code, nor in the game |
 | 2026-12-31, EDGEweb's run | A test EDGEkit on 64d4c1a with a scratch project: SE-46 to SE-54 pass, **Picture...** and **Take Out** in their own windows included. Apply took 3.5 s. Files were dropped by a script, not from Explorer |
+
+## The editors in a narrow tab
+
+Found 2027-01-01 in the first start of the 0.10.21 package, with VS Code's Chat panel open: the Startup Editor's right panel was cut off at the edge, and the Theme Editor's **Menu**, **HUD**, **Inventory** and the rest ran over its right panel. Fixed the same day (11a2639): the columns shrink under 860 px. Needs a project (an empty one will do) and no game.
+
+Before: open the project, close VS Code's own bar at the right, and make the editor area about 780 px wide: open the Chat panel (Ctrl+Alt+I), or drag the side bar wider.
+
+| ID | Do | Should see |
+|---|---|---|
+| NW-1 | **REDcode: Open Startup Editor** | Three columns. The names **Logos**, **Warning** and **Trailer** can be read, each with its length under it, and the panel at the right is whole, with its right edge showing |
+| NW-2 | **REDcode: Open Theme Editor** | The buttons **Menu** to **Map** stand in two rows over the picture, and none lies over the panel at the right, which is whole |
+| NW-3 | **REDcode: Open Ad Editor**, **New Ad**, type a name, Enter, then **Text** | The list, the picture with its timeline, and the text's settings beside each other, all whole. The timeline's clip shows its times |
+| NW-4 | Close the Chat panel, so the tab is wider than 860 px, and look at the three again | As before the change: the lengths stand beside the names in the Startup Editor, and the screens' buttons are in one row in the Theme Editor |
+
+| Date | Result |
+|---|---|
+| 2027-01-01, by REDcode's own script (the 0.10.21 package with the changed styles, VS Code 1.151.1, REDbridge 0.26.0) | **NW-1 to NW-3 as expected** at 785 px, seen in pictures. At 1,081 px nothing runs past the edge, by numbers |
 
 ## Stop REDbridge
 
