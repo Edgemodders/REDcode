@@ -31,7 +31,7 @@ export interface EDGEdeckApi {
   deployMod?(id: string): Promise<DeployResult | undefined>;
   turnOff(id: string): void;
   /**
-   * The version after EDGEdeck 0.37.1: a tool's own downloaded release (its SHA-256 checked by the caller) into the library,
+   * EDGEdeck 0.38.0 or later: a tool's own downloaded release (its SHA-256 checked by the caller) into the library,
    * on in place of its older version. Does not deploy: deployMod(id) does, and takes out what only the older one had.
    * `key` is the same for every version, a REDnode app's id. Undefined when cancelled.
    */
