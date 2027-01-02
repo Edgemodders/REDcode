@@ -210,7 +210,7 @@ The owner's ask: EDGEanim notices that REDnode has no EDGEanim app, and installs
 
 | Setup | Install or Update |
 |---|---|
-| EDGEdeck with `installRelease` (the version after 0.37.1), deploying to the same game folder | The zip goes into EDGEdeck's library as a GitHub release, on in place of the older version, and `deployMod` deploys that one mod. A hand copy that is in the way goes to EDGEdeck's `backup` folder |
+| EDGEdeck with `installRelease` (0.38.0 or later), deploying to the same game folder | The zip goes into EDGEdeck's library as a GitHub release, on in place of the older version, and `deployMod` deploys that one mod. A hand copy that is in the way goes to EDGEdeck's `backup` folder |
 | The game is running | EDGEdeck asks to close it. Left at that, the app waits in EDGEdeck for the next Deploy, EDGEanim says so and does not offer it again |
 | The modder switched the app off in EDGEdeck | No offer |
 | No such EDGEdeck, and the app was copied in | Each file is written beside the old one and then takes its place; one that cannot be written puts the old ones back. A file only the old version had stays |
