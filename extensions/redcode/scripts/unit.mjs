@@ -4756,7 +4756,9 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       }
       const file = opt("scene"), sector = opt("sector"), entry = Number(opt("entry")), copy = opt("copy") === undefined ? undefined : Number(opt("copy"));
       const s = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { format: 3, name: "Removals", objects: [], worldEdits: [] };
-      if (a[1] === "list") say({ ok: true, removals: [], perCopy: true, kinds: [{ kind: "worldMeshNode", remove: true, far: "stays" }, { kind: "worldCookedCollisionNode", remove: false, why: "Collision goes with its object.", far: "gone" }] });
+      if (a[1] === "list" && s.worldEdits.length) say({ ok: true, removals: [], perCopy: true, kinds: [{ kind: "worldMeshNode", remove: true, far: "stays" }, { kind: "worldCookedCollisionNode", remove: false, why: "Collision goes with its object.", far: "gone" }] });
+      // 0.14.3 takes a scene with nothing to bake for a fault, in list and add as in a bake.
+      if (fs.existsSync(file) && !s.worldEdits.length) say({ ok: false, errors: [{ code: "nothing-to-bake", text: "The scene has nothing a bake can write." }] }, 1);
       const save = () => fs.writeFileSync(file, JSON.stringify(s));
       const had = s.worldEdits.find((e) => e.node.sector === sector && e.node.entry === entry);
       if (a[1] === "add") {
@@ -4817,7 +4819,8 @@ await check("packing several projects into one mod: the last wins, nothing is wr
     try {
       const buttons = await until("the buttons", () => last("sectorToolActions")?.actions.length && last("sectorToolActions").actions);
       assert.deepEqual(buttons.map((b) => b.label), ["Remove", "Remove All Copies", "Restore", "Restore All Copies"]);
-      assert.deepEqual(buttons[0].not, { worldCookedCollisionNode: "Collision goes with its object." });
+      assert.equal(buttons[0].not.worldCookedCollisionNode, "Collision goes with its object.");
+      assert.match(buttons[0].not.worldBuildingProxyMeshNode, /^A stand-in mesh/);
       assert.ok(!last("sectorToolSection"), "nothing is listed before anything is removed");
 
       // A bin with what lies in it: the scene is made, both are ghosted, its collision pieces are not.
@@ -4828,7 +4831,7 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       const section = await until("the section", () => last("sectorToolSection")?.section);
       assert.equal(section.title, "Scene: Removals");
       assert.match(section.text, /Nothing changes in the game until/);
-      assert.deepEqual(section.rows.map((r) => [r.label, r.detail]), [["thing 1", "with 2 more things · still seen from far away"]]);
+      assert.deepEqual(section.rows.map((r) => [r.label, r.detail]), [["thing 1", "with 1 more · still seen from far away"]]);
       // One copy of three; one of one is the entry itself.
       press("remove", [4, 1], [5, 0]);
       await until("a copy ghosted", () => nodes().includes("5 ghost"));
@@ -4843,7 +4846,13 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       use("hide");
       await until("ghosted again", () => nodes()[0] === "1 ghost");
 
-      // Refused by EDGEbuilder's rules, and a REDbridge that does not start: EDGEbuilder's own is tried.
+      // What the rules refuse is said without a command.
+      const quiet = calls().length;
+      view.receive({ type: "sectorToolAct", tool: "removals", action: "remove", thing: { kind: "node", sector: sectorA, entry: 7, class: "worldEffectNode" }, things: [{ kind: "node", sector: sectorA, entry: 7, class: "worldEffectNode" }, { kind: "node", sector: sectorA, entry: 3, class: "worldCookedCollisionNode" }] });
+      await until("both kinds", () => told.includes("2 things of 2 stayed: EDGEbuilder does not take out a worldEffectNode. Collision goes with its object."));
+      assert.equal(calls().length, quiet);
+
+      // Refused by EDGEbuilder itself, and a REDbridge that does not start: EDGEbuilder's own is tried.
       press("remove", [9]);
       await until("the refusal", () => told.includes("Not this one."));
       bridge = { exe: "broken.exe", game: "G" };
@@ -4880,6 +4889,13 @@ await check("packing several projects into one mod: the last wins, nothing is wr
       use("unbake");
       await until("the record in the bin", () => trashed.length === 1);
       assert.match(trashed[0], /removals\.bake\.json$/);
+
+      // The emptied scene takes the next one, and keeps what else is in it.
+      fs.writeFileSync(scene, JSON.stringify({ ...JSON.parse(fs.readFileSync(scene, "utf8")), name: "Mine", meta: { kept: 1 } }));
+      press("remove", [5, 0]);
+      await until("5 again", () => nodes().join() === "5 ghost");
+      const kept = JSON.parse(fs.readFileSync(scene, "utf8"));
+      assert.deepEqual([kept.name, kept.meta, kept.worldEdits.length], ["Mine", { kept: 1 }, 1]);
 
       // The project's own copy of the sector, and a scene open in the game: asked and refused, and nothing is written.
       const own = path.join(project, "source", "archive", "base", "a.streamingsector");

@@ -92,16 +92,45 @@ export interface Rules {
   kinds: Map<string, KindRule>;
 }
 
+/** The scene has nothing a bake writes, which 0.14.3 takes for a fault in every removals command, add too. */
+const isEmpty = (r: Ran): boolean => !r.report?.ok && !!r.report?.errors?.some((e) => e.code === "nothing-to-bake");
+
+/**
+ * An add into a scene with nothing to bake, such as one whose last removal was put back: into a new scene in a folder
+ * of its own, and from there into this one.
+ */
+async function addToEmpty(scene: string, add: (scene: string) => Promise<Ran>): Promise<Ran> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-removal-"));
+  try {
+    const made = path.join(dir, "removal.scene.json");
+    const r = await add(made);
+    if (!r.report?.done?.length) return r;
+    type Data = { format?: number; worldEdits?: unknown[] };
+    const one = JSON.parse(fs.readFileSync(made, "utf8")) as Data;
+    const data = JSON.parse(fs.readFileSync(scene, "utf8").replace(/^\uFEFF/, "")) as Data;
+    data.worldEdits = [...(data.worldEdits ?? []), ...(one.worldEdits ?? [])];
+    // One copy, or collision pieces, need the newer format.
+    data.format = Math.max(data.format ?? 1, one.format ?? 1);
+    fs.writeFileSync(`${scene}.tmp`, `${JSON.stringify(data, null, 2)}\n`);
+    fs.renameSync(`${scene}.tmp`, scene);
+    return r;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** EDGEbuilder's rules for every node class, or that it is too old to have them. */
 export async function readRules(cli: Cli): Promise<Rules> {
-  // list wants a scene that is there: an empty one, in a folder of its own.
+  // list wants a scene that is there and has something to bake: one made-up removal, in a folder of its own.
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "redcode-rules-"));
   const scene = path.join(dir, "rules.scene.json");
   try {
-    fs.writeFileSync(scene, JSON.stringify({ format: 3, name: "Rules", id: "0000000000000000", groups: [], objects: [], worldEdits: [] }));
+    fs.writeFileSync(scene, JSON.stringify({ format: 3, name: "Rules", id: "0000000000000000", groups: [], objects: [], worldEdits: [{ id: "rules", action: "remove", label: "rules", node: { sector: "base\\rules.streamingsector", sectorHash: "0", entry: 0, type: "worldMeshNode" }, fingerprint: { position: [0, 0, 0] } }] }));
     const r = await runCli(cli, ["removals", "list", "--scene", scene], { timeoutMs: 30_000 });
     const version = r.report?.edgebuilder;
-    if (r.exit === 2 || !r.report?.kinds) return { version, old: `Update EDGEbuilder to ${MinEdgebuilder} or later to remove things from the sector view${version ? `: the game has ${version}` : ""}.`, kinds: new Map() };
+    // An older one does not know the command; anything else is a fault, said in its own words.
+    if (r.exit !== 2 && !r.report?.kinds) return { version, old: `EDGEbuilder${version ? ` ${version}` : ""} did not say what can be removed: ${wrong(r)}`, kinds: new Map() };
+    if (!r.report?.kinds) return { version, old: `Update EDGEbuilder to ${MinEdgebuilder} or later to remove things from the sector view${version ? `: the game has ${version}` : ""}.`, kinds: new Map() };
     return { version, kinds: new Map(r.report.kinds.map((k) => [k.kind.toLowerCase(), k])) };
   } finally {
     fs.rmSync(scene, { force: true });
@@ -310,6 +339,16 @@ type Node = Extract<SectorThing, { kind: "node" }>;
 
 const Overlay = "removed";
 
+/** A removal by what it is: EDGEbuilder's label starts with the class, which a narrow list shows alone. */
+const named = (r: Removal): string => (r.resource ? r.resource.slice(r.resource.lastIndexOf("\\") + 1) : r.label).slice(0, 200);
+
+/** How many things went along with a removal; its collision goes with nearly every one, so that is not said. */
+const along = (r: Removal): number => r.parts.filter((p) => !p.actors).length;
+
+/** Meshes drawn in place of many others from far away. EDGEbuilder's rules name only the entities' own. */
+const StandIns = ["worldCookedGenericProxyMeshNode", "worldGenericProxyMeshNode", "worldBuildingProxyMeshNode", "worldRoadProxyMeshNode", "worldTerrainProxyMeshNode", "worldDestructibleEntityProxyMeshNode", "worldDestructibleProxyMeshNode"];
+const NoStandIn = "A stand-in mesh for far views, which EDGEbuilder does not take out. Remove what it stands for.";
+
 /**
  * Remove and Restore in the sector view, with `tool`, REDcode's own registration there. refresh() after the project,
  * the game folder or a setting changed.
@@ -416,12 +455,12 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
       const detail = [
         found(r) === false ? "find it again in EDGEbuilder" : "",
         copies,
-        r.parts.length ? `with ${many(r.parts.length, "more thing")}` : "",
+        along(r) ? `with ${along(r)} more` : "",
         rules?.now.kinds.get(r.kind.toLowerCase())?.far === "stays" ? "still seen from far away" : "",
       ].filter((x) => x);
       return {
         id: `r|${r.id}`,
-        label: r.label.slice(0, 200),
+        label: named(r),
         ...(detail.length ? { detail: detail.join(" · ").slice(0, 300) } : {}),
         ...(parent ? { parent } : {}),
         buttons: [{ id: "restore", label: "Restore" }],
@@ -483,10 +522,14 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
   // ---- the buttons ----
   const setButtons = () => {
     if (!rules) return tool.setActions([]);
-    const not = Object.fromEntries([...rules.now.kinds.values()].filter((k) => !k.remove).map((k) => [k.kind, (k.why ?? "EDGEbuilder does not take this kind out.").slice(0, 300)]));
+    const kinds = rules.now.kinds;
+    const not = Object.fromEntries([
+      ...(kinds.size ? StandIns.filter((k) => !kinds.has(k.toLowerCase())).map((k) => [k, NoStandIn]) : []),
+      ...[...kinds.values()].filter((k) => !k.remove).map((k) => [k.kind, (k.why ?? "EDGEbuilder does not take this kind out.").slice(0, 300)]),
+    ]);
     const on = { where: "picked", for: "things" } as const;
     const actions: SectorAction[] = [
-      { ...on, id: "remove", label: "Remove", marked: false, title: "Takes it out of the world with your mod, and what lies in it or on it. The game's files stay as they are", ...(Object.keys(not).length ? { not } : {}) },
+      { ...on, id: "remove", label: "Remove", marked: false, title: "Takes it out of the world with your mod, with its collision and what lies in it. The game's files stay as they are", ...(Object.keys(not).length ? { not } : {}) },
       { ...on, id: "removeAll", label: "Remove All Copies", marked: false, copies: true, title: "Takes out every copy this entry of the sector places", ...(Object.keys(not).length ? { not } : {}) },
       { ...on, id: "restore", label: "Restore", marked: true, title: "Puts it back: your mod no longer takes it out" },
       { ...on, id: "restoreAll", label: "Restore All Copies", marked: true, copies: true, title: "Puts back every copy this entry of the sector places" },
@@ -556,9 +599,17 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
     const at = await ready();
     if (!at) return;
     const wanted = new Map<string, Node>();
+    const refused: string[] = [];
+    let asked = 0;
     for (const t of e.things) {
       if (t.kind !== "node") continue;
       const copy = all ? undefined : t.copy;
+      // The rules say it at once; EDGEbuilder would read the sector first.
+      if (t.class && !rules?.now.kinds.get(t.class.toLowerCase())?.remove) {
+        asked++;
+        refused.push(rules?.now.kinds.get(t.class.toLowerCase())?.why ?? (StandIns.some((k) => same(k, t.class!)) ? NoStandIn : `EDGEbuilder does not take out a ${t.class}.`));
+        continue;
+      }
       wanted.set(`${t.sector}#${t.entry}.${copy}`.toLowerCase(), { ...t, copy });
     }
     for (const sector of new Set([...wanted.values()].map((t) => t.sector))) {
@@ -570,22 +621,28 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
       if (pick === open && open) return host.openFile(own);
       if (pick !== "Remove Anyway") return;
     }
-    fs.mkdirSync(path.dirname(at.file), { recursive: true });
     const things = [...wanted.values()];
-    const refused: string[] = [];
+    asked += things.length;
+    const say = () => {
+      if (refused.length) void host.tell("warning", `${asked > 1 ? `${many(refused.length, "thing")} of ${asked} stayed: ` : ""}${[...new Set(refused)].join(" ")}`);
+    };
+    if (!things.length) return say();
+    fs.mkdirSync(path.dirname(at.file), { recursive: true });
     let out = 0;
-    let along = 0;
+    const ids = new Set<string>();
     let stopped = false;
-    await host.busy(things.length === 1 ? "removing it" : `removing ${many(things.length, "thing")}`, async (say, signal) => {
+    await host.busy(things.length === 1 ? "removing it" : `removing ${many(things.length, "thing")}`, async (tell, signal) => {
       for (const [i, t] of things.entries()) {
         if (signal.aborted) return;
-        if (things.length > 1) say(`${i + 1} of ${things.length}`);
+        if (things.length > 1) tell(`${i + 1} of ${things.length}`);
         // One of one is the entry itself to EDGEbuilder.
         const copies = t.copy === undefined ? 0 : ((await entriesOf(t.sector, rootOf(e.view, t.sector)).catch(() => [])).find((x) => x.index === t.entry)?.instances?.length ?? 1);
         const root = rootOf(e.view, t.sector);
         let r: Ran;
         try {
-          r = await withBridge(at.cli, ["removals", "add", "--scene", at.file, "--sector", t.sector, "--entry", String(t.entry), ...(copies > 1 ? ["--copy", String(t.copy)] : []), ...(root ? ["--root", root] : [])], signal);
+          const add = (scene: string) => withBridge(at.cli, ["removals", "add", "--scene", scene, "--sector", t.sector, "--entry", String(t.entry), ...(copies > 1 ? ["--copy", String(t.copy)] : []), ...(root ? ["--root", root] : [])], signal);
+          r = await add(at.file);
+          if (isEmpty(r)) r = await addToEmpty(at.file, add);
         } catch (err) {
           if (!signal.aborted) throw err;
           stopped = true;
@@ -595,16 +652,17 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
         for (const x of r.report?.warnings ?? []) host.log(`Removals: ${x.text}`);
         for (const x of r.report?.done ?? []) {
           out++;
-          along += x.parts ?? 0;
+          ids.add(x.id);
         }
         if (!r.report?.ok && !r.report?.refused?.length) throw new Error(`${out ? `${many(out, "thing")} removed, then it stopped. ` : ""}${wrong(r)}`);
       }
     }).finally(() => {
       if (out) done();
     });
-    host.log(`Removals: ${many(out, "thing")} into ${at.file}${along ? `, with ${along} more that lie there` : ""}${stopped ? ", then stopped" : ""}.`);
-    if (refused.length) void host.tell("warning", `${things.length > 1 ? `${many(refused.length, "thing")} of ${things.length} stayed: ` : ""}${[...new Set(refused)].join(" ")}`);
-    else if (out) host.say(`removed ${many(out, "thing")}${along ? ` with ${many(along, "more")}` : ""}. Bake in the Tools tab when you are done`);
+    const more = (readScene(at.file)?.removals ?? []).filter((r) => ids.has(r.id)).reduce((n, r) => n + along(r), 0);
+    host.log(`Removals: ${many(out, "thing")} into ${at.file}${more ? `, with ${more} more that lie there` : ""}${stopped ? ", then stopped" : ""}.`);
+    if (refused.length) say();
+    else if (out) host.say(`removed ${many(out, "thing")}${more ? ` with ${more} more` : ""}. Bake in the Tools tab when you are done`);
   };
 
   /** Drops removals: whole ones, or one copy out of one. */
@@ -622,7 +680,7 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
       if (back) done();
     }
     if (refused.length) void host.tell("warning", [...new Set(refused)].join(" "));
-    else if (back) host.say(`put back ${wanted.length === 1 ? wanted[0].r.label : many(back, "thing")}`);
+    else if (back) host.say(`put back ${wanted.length === 1 ? named(wanted[0].r) : many(back, "thing")}`);
   };
   const restore = async (e: SectorActionEvent, all: boolean): Promise<void> => {
     const at = await ready();
@@ -649,7 +707,8 @@ export function offerRemove(tool: SectorTool, host: RemoveHost): { refresh(): vo
     if (!r.report?.ok) throw new Error(`Nothing was baked: ${wrong(r)}`);
     for (const f of r.report.written ?? []) host.log(`Bake: wrote ${f}`);
     done();
-    const n = typeof r.report.removals === "number" ? r.report.removals : 0;
+    // The report counts each collision piece's entry too.
+    const n = readScene(at.file)?.removals.length ?? 0;
     const bad = (r.report.warnings ?? []).filter((w) => w.code === "removal-refused" || w.code === "sector-replaced").map((w) => w.text);
     const text = `Baked ${many(n, "removal")}${r.report.nodes ? ` and ${many(r.report.nodes, "object")}` : ""} into the project.`;
     const pick = await host.tell(bad.length ? "warning" : "info", `${text} ${bad.length ? bad.join(" ") : "Pack and install the mod to see it in the game."}`, "Pack and Install");

@@ -379,7 +379,7 @@ view.setOverlay("desk", {
 
 A picked thing is one of these:
 
-- `{ kind: "node", sector, entry, copy?, mesh?, appearance?, class?, part?, material? }`: `sector` can be a layer's or a coarser sector's, and `copy` is which copy of an instanced mesh. `part` is the submesh that was clicked, by its number, and `material` the name of the material that part wears in the mesh, in the appearance it has here. Both are there only after a click on the thing itself, not for one chosen in a list, and `material` only when it could be read within a moment.
+- `{ kind: "node", sector, entry, copy?, mesh?, appearance?, class?, part?, material? }`: `sector` can be a layer's or a coarser sector's, and `copy` is which copy of an instanced mesh. `part` is the submesh that was clicked, by its number, and `material` the name of the material that part wears in the mesh, in the appearance it has here. Both are there only after a click on the thing itself, not for one chosen in a list, and `material` only when it could be read within a moment. `class` is the node's class, such as `worldMeshNode`.
 - `{ kind: "item", tool, overlay, item }`: `tool` is the extension id of the tool that drew it, so check it is yours.
 
 **Your buttons.** `setActions` takes the whole list each time, for every view, and `[]` takes them away:
@@ -397,6 +397,7 @@ tool.onDidRunAction(({ view, action, thing, things }) => {
 
 - `where: "bar"` is on the bar over the view: one button when you have one there, a menu with your tool's name when you have more.
 - `where: "picked"` is under the view while something is picked that it is for: your own items (`for: "items"`, when not given; with `overlay`, only that one's), the sectors' things (`"things"`), those of them that are a mesh (`"meshes"`), or both (`"all"`).
+- For the sectors' things you can say more: `marked: true` keeps the button to things one of your overlays names in its `nodes`, and `marked: false` to the others, such as Restore and Remove. `copies: true` keeps it to an entry that places more than one copy. `not` is a list of node classes it cannot do, each with why, such as `not: { worldCollisionNode: "It goes with its object." }`: the button is there, greyed, with your words in its tooltip.
 - `thing` is what is picked, and `things` all that is selected and that the action is for, the picked one among them. On the bar they are `null` and `[]`.
 - A label is at most 40 characters; one or two words fit best. At most 24 actions. Show progress with a notification or your section.
 

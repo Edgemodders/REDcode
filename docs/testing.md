@@ -140,6 +140,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Startup Editor (SU1, SU1b, SU2)](#startup-editor-su1) | By hand, in VS Code | The three editors | 2026-12-31 | SE-1 to SE-35 **passed** (EDGEweb's runs, SE-26 after a fix) |
 | [Startup Editor: the main menu's music (SU3)](#startup-editor-the-main-menus-music-su3) | By hand, in VS Code | The three editors | 2026-12-31 | SE-36 to SE-45 **passed** (EDGEweb's run) but for SE-39's listen, which goes with SU-13's |
 | [Startup Editor: the main menu's panel and logo (SU4)](#startup-editor-the-main-menus-panel-and-logo-su4) | By hand, in VS Code | The three editors | 2026-12-31 | SE-46 to SE-54 **passed** (EDGEweb's run) |
+| [Remove in the sector view (#35)](#remove-in-the-sector-view-35) | Unit checks; a run on the real EDGEbuilder command; by script, in VS Code | Sector view plugins (#35) | 2027-01-02 | The checks and REDcode's own run pass; RM-1 to RM-9 (EDGEweb) and RM-10 (in the game) not run |
 | [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | NW-1 to NW-3 as expected by REDcode's own script, NW-4 by numbers; EDGEweb's run to come |
 | [Perk Trees (PT0)](#perk-trees-pt0) | By hand, in the game | Perk Trees | 2026-12-31 | PK-1 to PK-9 **passed** (EDGEweb's run) |
 | [Perk Trees (PT1)](#perk-trees-pt1) | By hand, in VS Code | Perk Trees | 2026-12-30 | PV-1 to PV-6 **passed** (REDcode's own script) |
@@ -5741,6 +5742,29 @@ Before: open the project, close VS Code's own bar at the right, and make the edi
 | Date | Result |
 |---|---|
 | 2027-01-01, by REDcode's own script (the 0.10.21 package with the changed styles, VS Code 1.151.1, REDbridge 0.26.0) | **NW-1 to NW-3 as expected** at 785 px, seen in pictures. At 1,081 px nothing runs past the edge, by numbers |
+
+## Remove in the sector view (#35)
+
+Built 2027-01-02 on the branch `remove-in-sector` ([design](design/sector-plugins.html), Remove in the sector view, as built). Needs EDGEbuilder 0.14.2 or later in the game's REDnode apps. RM-1 to RM-9 need no game.
+
+- Three unit checks: an action for marked things, for copies and not for some classes; a removal drawn only where the entry still is what was removed; and the whole of Remove, Restore, Hide, Bake, Take Out and the refusals with a stand-in for EDGEbuilder's command.
+- EDGEbuilder 0.14.3's own command, on `exterior_-22_7_0_0.streamingsector` in a made-up project: one copy of three, an entity, a refused stand-in mesh, a restore and a bake.
+- REDcode's own look in VS Code 1.151.1 in the HUD theme: RM-1 to RM-7 as expected, with three things put right after it (the row's name, the bake's count, collision counted as more things).
+
+**Before:** the branch `remove-in-sector` built (`npm ci`, then `npm run build` in `extensions/redcode`), VS Code with a new, empty REDcode project open and `redcode.rednode.installPackage` off. Open `base\worlds\03_night_city\_compiled\default\exterior_-22_7_0_0.streamingsector` from Game Assets (**Search Game Files...**, type `exterior_-22_7_0_0`) and wait until its line says 105 meshes. To pick an entry by number: **Tree**, `nodeData`, the entry, then **3D**; or a script's `openSector(path, { select: [67] })`.
+
+| # | Do | Should see |
+|---|---|---|
+| RM-1 | Pick entry 67, the concrete bench (`megabuilding_deco_bench_a_dst.mesh`), and press **Remove** under the view | A notification "removing it" for 10 to 20 s, then the bench is see-through, the button is **Restore**, and a **Tools** tab is there. The project has `source/scenes/removals.scene.json` |
+| RM-2 | Open the **Tools** tab | **Removals**, "Scene: Removals", "Nothing changes in the game until you bake, pack and install.", **Bake**, **Hide Them**, **Other Scene...**, and a row with the bench's name and **Restore** |
+| RM-3 | Press **Hide Them**, then **Ghost Them** | The bench goes (its steel bars stay: they are things of their own), then it is back see-through |
+| RM-4 | Pick entry 411 (`rebar_i.mesh`, three copies) and press **Remove** | Only that copy is see-through; its row says "copy 1 of 3"; the buttons are **Restore** and **Restore All Copies** |
+| RM-5 | Pick entry 16 (`ventilation_street_b.mesh`) | **Remove** is grey, and its tooltip says it is a stand-in mesh for far views |
+| RM-6 | Press **Bake** in the Tools tab | In about half a minute "Baked 2 removals into the project."; the tab says "Baked."; the project has `source/resources/archive/pc/mod/removals.archive.xl`. Do not press Pack and Install |
+| RM-7 | Restore the rebar with **Restore All Copies**, then the bench with its row's **Restore**. Then pick the bench and **Remove** it again | After each, the thing is whole again. With nothing removed the tab says the last bake is still in the project, with **Take Out**. The second Remove works as the first |
+| RM-8 | Restore the bench. Select it, entry 411 and entry 16 together (Ctrl+click), with 411 the last, and press **Remove** | "removing 2 things" or "1 of 2" counting up; then a warning that one thing of the selection stayed, and why |
+| RM-9 | Press **Add to Project** for the sector, go back to the game's copy, pick another thing and press **Remove** | A warning that the project has its own copy of the sector, with **Open My Copy** and **Remove Anyway**. Close it: nothing is removed |
+| RM-10 | In the game, with the owner's yes to Pack and Install: a baked project with the bench and its three copies of rebar removed; V goes to the bench, at about -1350, 452, 9 | The bench is gone and V walks through its place. With the mod taken out it is back |
 
 ## Stop REDbridge
 

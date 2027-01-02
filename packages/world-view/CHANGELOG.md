@@ -4,6 +4,10 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 ## Unreleased
 
+**New**
+
+- A placement of a mesh tells its node's `class`, and a look in `Overlay.nodes` may name the class of a mesh too.
+
 Every copy of a mesh across the world, and a tool's own things over it.
 
 **New**

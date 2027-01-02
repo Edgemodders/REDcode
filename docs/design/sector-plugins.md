@@ -255,6 +255,22 @@ It waits on EDGEbuilder's R1, whose findings decide the kinds Remove offers, and
 - **Writes:** the CLI writes the scene whole, through a temporary file and a rename. Until R1, REDcode writes no scene that EDGEbuilder has open in the game (`scenesEditing`).
 - **A replaced sector:** `bake` warns with `sector-replaced`.
 
+**As built (2027-01-02, on the branch `remove-in-sector`, for the release after 0.10.21).** `src/sectorRemove.ts` is a tool of the sector view like any other, named **Removals**, over the same `setOverlay`, `setActions` and `setSection` another extension has. It has no VS Code imports; `src/sectorRemoveUi.ts` is its VS Code half.
+
+- **Buttons** under the picked thing: **Remove** and **Remove All Copies**, or **Restore** and **Restore All Copies** on a removed one. With several things selected, a button acts on all it is for. A kind EDGEbuilder's rules do not take has Remove greyed, with why. The rules are read when the installed EDGEbuilder changes. Far-view stand-ins other than an entity's are not in the rules, so REDcode names those itself.
+- **Needed from the contract, for every tool:** an action's `marked` (only for things one of the tool's overlays names in `nodes`, or only for the others), `copies`, and `not` (a class and why not). A picked mesh tells its `class` too.
+- **In the Tools tab:** the scene's name, whether it is baked, changed since or not baked, **Bake**, **Hide Them** or **Ghost Them**, **Other Scene...**, and a row for each removal with **Restore**. Removals in other sectors are under that sector's name, with **Open**. When nothing is removed any more and the last bake is still in the project, **Take Out** puts the bake's files in the Recycle Bin.
+- **After a game patch:** a removal is ghosted only where the entry still has the class, the file and the place that were recorded (within 0.1 m). Else its row says "find it again in EDGEbuilder".
+- **Refused:** a scene that is open in EDGEbuilder in the running game. **Asked first:** a sector the project has its own copy of.
+- **Time:** an add takes 10 to 20 s, since EDGEbuilder starts a REDbridge for each and reads the coarser sectors' collision. Several things run one after another, with a notification that counts and can be stopped.
+
+Found with EDGEbuilder 0.14.3, all asked of it:
+- `list` and `add` refuse a scene with nothing to bake, so a scene whose last removal was put back takes no new one. REDcode adds into a new scene and carries the removal over.
+- `list` has no fingerprint of a removal and no copies of its parts, so REDcode reads `worldEdits` from the scene file.
+- `bake`'s count of removals includes each collision piece's entry; REDcode says the scene's own number.
+- On a PC with a .NET for the user alone, a REDbridge that needs another part of .NET does not start from EDGEbuilder. REDcode then runs the command again without naming its own REDbridge.
+- A `worldPhysicalDestructionNode` such as a bench can have loose parts in entries of their own (the steel bars in a concrete bench). They stay when the bench goes; select them too.
+
 ## Not in this design
 
 - A tool's code in the view's page.
