@@ -4,7 +4,9 @@ What changed in each release of `@edgemodders/world-view`. Changes are grouped a
 
 ## Unreleased
 
-Every copy of a mesh across the world, and a tool's own things over it.
+## 0.4.0 (2027-01-02)
+
+Every copy of a mesh across the world, and a tool's own things over it. Goes out with REDcode 0.10.21.
 
 **New**
 

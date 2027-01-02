@@ -20,7 +20,7 @@ REDcode stands on [WolvenKit](https://github.com/WolvenKit/WolvenKit). Every gam
 - Windows.
 - Cyberpunk 2077: the Steam, GOG or Epic install.
 - The .NET 10 runtime. REDcode offers to install it when it is missing.
-- REDbridge 0.24.0 or newer. REDcode offers to download it, and says when it is too old.
+- REDbridge 0.26.0 or newer. REDcode offers to download it, and says when it is too old.
 
 On first start REDcode looks for the game, which you can change with **REDcode: Set Game Folder**. It also offers to download REDbridge for you.
 
@@ -60,11 +60,17 @@ A project is any folder with a `.cpmodproj` file in it, opened as the workspace 
 | **REDcode: Export to Raw**, **Import from Raw** | See [Export and import](#export-and-import) |
 | **REDcode: Find Workspots...** | Searches the game's workspots by words and opens one on its animations, on V's or a person's body |
 | **REDcode: Build World Index** | Reads every sector of the game once (about half an hour, about 900 MB), so overlaps across the city answer in about a second |
+| **REDcode: Find Every Copy** | Lists every place in the city where a mesh stands, nearest first. It uses the world index |
+| **REDcode: Open Perk Trees** | The game's six perk trees as the game draws them, to read and, with a project open, to change |
+| **REDcode: Open Ad Editor** | The game's ads, playing, and ads of your own for the city's billboards and screens, on a timeline |
+| **REDcode: Open Startup Editor** | What plays before the main menu, and the video, panel and logo of the menu itself |
+| **REDcode: Open Theme Editor** | The colors and fonts of the game's menus and HUD, and the background of the pause screens |
 | **REDcode: Check Sector Copies** | Finds the sectors in your project that were copied from another version of the game, and updates them with a backup |
 | **REDcode: Open the Wiki** | REDcode's guide on the EDGE wiki. The book button on each view opens that view's page |
 | **REDcode: Edit in Blender**, **Stop Watching Blender** | See [Making a new asset](#making-a-new-asset) |
 | **REDcode: Save JSON to Project** | On a JSON document opened from a project file: saves the document, asks to confirm, rebuilds the game file in `source/archive` from it through the bridge, then reads the file back into the editor and reports any value the format did not keep. It never runs on plain save, so a half-edited document cannot clobber the file |
 | **REDcode: Restart REDbridge** | Stops and restarts the bridge process |
+| **REDcode: Stop REDbridge** | Ends every REDbridge that nothing is using, which frees about 1 GB each. Each starts again when it is needed |
 | **REDcode: Install REDbridge**, **Update REDbridge** | Download the latest REDbridge release, or update the one in use. See below |
 | **REDcode: Show REDbridge log** | Opens the REDcode output channel. Clicking the status bar item does the same |
 
