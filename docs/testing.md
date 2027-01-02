@@ -140,7 +140,7 @@ Gathered on 2026-10-16 from the design pages, the project notes and the session 
 | [Startup Editor (SU1, SU1b, SU2)](#startup-editor-su1) | By hand, in VS Code | The three editors | 2026-12-31 | SE-1 to SE-35 **passed** (EDGEweb's runs, SE-26 after a fix) |
 | [Startup Editor: the main menu's music (SU3)](#startup-editor-the-main-menus-music-su3) | By hand, in VS Code | The three editors | 2026-12-31 | SE-36 to SE-45 **passed** (EDGEweb's run) but for SE-39's listen, which goes with SU-13's |
 | [Startup Editor: the main menu's panel and logo (SU4)](#startup-editor-the-main-menus-panel-and-logo-su4) | By hand, in VS Code | The three editors | 2026-12-31 | SE-46 to SE-54 **passed** (EDGEweb's run) |
-| [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | NW-1 to NW-3 as expected by REDcode's own script, NW-4 by numbers; EDGEweb's run to come |
+| [The editors in a narrow tab](#the-editors-in-a-narrow-tab) | By hand, in VS Code | The three editors | 2027-01-01 | **Passed** by EDGEweb's run (5061bbc) |
 | [Perk Trees (PT0)](#perk-trees-pt0) | By hand, in the game | Perk Trees | 2026-12-31 | PK-1 to PK-9 **passed** (EDGEweb's run) |
 | [Perk Trees (PT1)](#perk-trees-pt1) | By hand, in VS Code | Perk Trees | 2026-12-30 | PV-1 to PV-6 **passed** (REDcode's own script) |
 | [Changing the perk trees (PT2)](#changing-the-perk-trees-pt2) | By hand, in VS Code and the game | Perk Trees | 2026-12-31 | PE-1 to PE-15 and PG-1 to PG-9 passed by EDGEweb's runs (2027-01-01) |
@@ -5741,6 +5741,7 @@ Before: open the project, close VS Code's own bar at the right, and make the edi
 | Date | Result |
 |---|---|
 | 2027-01-01, by REDcode's own script (the 0.10.21 package with the changed styles, VS Code 1.151.1, REDbridge 0.26.0) | **NW-1 to NW-3 as expected** at 785 px, seen in pictures. At 1,081 px nothing runs past the edge, by numbers |
+| 2027-01-02, by EDGEweb's run (main at 5061bbc, a test copy of VS Code in the HUD theme, pictures looked at for each) | **NW-1 to NW-4 passed.** At 779 px the three editors are whole; at 1,083 px the Startup Editor's lengths are beside the names again and the Theme Editor's buttons stand in one row |
 
 ## Stop REDbridge
 
