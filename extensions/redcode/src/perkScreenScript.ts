@@ -127,6 +127,7 @@ protected cb func OnEdgePerks_${own}_${screen}(widget: wref<inkWidget>) -> Bool 
   const small = [...used].filter(([k]) => k !== "medium" && k !== "large"), is = (list: [string, number][]) => list.map(([, n]) => `perk.cell == ${n}`).join(" || ") || "false";
   const fill: Record<string, string> = {
     MODULE: screenModule(own),
+    OWN: own,
     SIZES: kindLines.join("\n"),
     PIECES: pieceLines.join("\n"),
     STYLE: res(Style),
@@ -790,6 +791,7 @@ public class PerkKeeper extends ScriptableSystem {
   public final func Open(id: CName) -> Bool {
     let screen: ref<PerkScreenInfo> = this.Screen(id);
     let popup: ref<PerkScreenPopup>;
+    let asked: ref<PerkScreenAsked>;
     if !IsDefined(screen) || !IsDefined(this.V()) {
       return false;
     };
@@ -798,7 +800,9 @@ public class PerkKeeper extends ScriptableSystem {
       return false;
     };
     this.m_popup = popup;
-    GameInstance.GetUISystem(this.GetGameInstance()).QueueEvent(ShowCustomPopupEvent.Create(popup));
+    asked = new PerkScreenAsked();
+    asked.popup = popup;
+    GameInstance.GetUISystem(this.GetGameInstance()).QueueEvent(asked);
     return true;
   }
 
@@ -812,12 +816,15 @@ public class PerkKeeper extends ScriptableSystem {
 // --- when a screen may open --------------------------------------------------------------------
 
 // Codeware shows a popup only when no other has its place, and a popup that never closed keeps that place until the game
-// ends. So none opens behind a loading screen, and one that is open when another save loads is cleared away.
+// ends. So none opens behind a loading screen, and one that is open when another save loads is cleared away. Should one
+// be asked for and never show all the same, it is taken back, with the pause that came with it.
 public class PerkDoor extends ScriptableService {
-  private let m_bar: wref<LoadingScreenProgressBarController>;
+  private let m_hasBar: Bool;
   private let m_barSince: Float;
   private let m_popup: ref<PerkScreenPopup>;
   private let m_popupSince: Float;
+  private let m_popupKeys: Int32;
+  private let m_request: ref<CustomPopupAttachRequest>;
 
   public final static func Get() -> ref<PerkDoor> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"//MODULE//.PerkDoor") as PerkDoor;
@@ -825,6 +832,7 @@ public class PerkDoor extends ScriptableService {
 
   private cb func OnLoad() {
     GameInstance.GetCallbackSystem().RegisterCallback(n"Session/BeforeEnd", this, n"OnSessionEnd");
+    GameInstance.GetCallbackSystem().RegisterCallback(n"Input/Key", this, n"OnKey");
   }
 
   private cb func OnSessionEnd(event: ref<GameSessionEvent>) {
@@ -840,20 +848,24 @@ public class PerkDoor extends ScriptableService {
     return past < 0.0 ? 100000.0 : past;
   }
 
-  public final func LoadingStarts(bar: wref<LoadingScreenProgressBarController>) -> Void {
-    this.m_bar = bar;
+  // The loading bar moves. The bar itself is made once, at the start of the game.
+  public final func BarMoves() -> Void {
+    this.m_hasBar = true;
     this.m_barSince = this.Now();
   }
 
-  public final func LoadingEnds(bar: wref<LoadingScreenProgressBarController>) -> Void {
-    if this.m_bar == bar {
-      this.m_bar = null;
-    };
-  }
-
-  // No loading screen stays for longer than this; should the game keep an old one, screens open again all the same.
   private final func IsLoading() -> Bool {
-    return GameInstance.GetSystemRequestsHandler().IsPreGame() || (IsDefined(this.m_bar) && this.Since(this.m_barSince) < 180.0);
+    let locks: array<gameSaveLock>;
+    if GameInstance.GetSystemRequestsHandler().IsPreGame() || (this.m_hasBar && this.Since(this.m_barSince) < 2.0) {
+      return true;
+    };
+    GameInstance.IsSavingLocked(GetGameInstance(), locks);
+    for lock in locks {
+      if Equals(lock.reason, gameSaveLockReason.LoadingScreen) {
+        return true;
+      };
+    };
+    return false;
   }
 
   public final func Enter(popup: ref<PerkScreenPopup>) -> Bool {
@@ -862,7 +874,8 @@ public class PerkDoor extends ScriptableService {
       return false;
     };
     // It is on the screen, or on its way there.
-    if IsDefined(this.m_popup) && !this.m_popup.IsGone() && (this.m_popup.IsInitialized() || this.Since(this.m_popupSince) < 3.0) {
+    this.Check(0);
+    if IsDefined(this.m_popup) && !this.m_popup.IsGone() {
       return false;
     };
     if ArrayContains(manager.m_notificationQueues, popup.GetQueueName()) {
@@ -870,7 +883,52 @@ public class PerkDoor extends ScriptableService {
     };
     this.m_popup = popup;
     this.m_popupSince = this.Now();
+    this.m_popupKeys = 0;
+    this.m_request = null;
+    GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(PerkDoorCheck.Create(popup), 3.0, false);
     return true;
+  }
+
+  // As Codeware shows its popups, but with a hold on the request, so that it can be taken back.
+  public final func Show(popup: ref<PerkScreenPopup>) -> Void {
+    let manager: ref<CustomPopupManager> = CustomPopupManager.GetInstance();
+    let data: ref<CustomPopupNotificationData>;
+    if popup != this.m_popup || popup.IsGone() || ArrayContains(manager.m_notificationQueues, popup.GetQueueName()) {
+      return;
+    };
+    data = new CustomPopupNotificationData();
+    data.manager = manager;
+    data.controller = popup;
+    data.notificationName = popup.GetName();
+    data.queueName = popup.GetQueueName();
+    data.isBlocking = popup.IsBlocking();
+    data.useCursor = popup.UseCursor();
+    ArrayPush(manager.m_notificationQueues, data.queueName);
+    this.m_request = CustomPopupAttachRequest.Create(popup, data, manager.m_gameController.ShowGameNotification(data), ArraySize(manager.m_notificationQueues) - 1);
+    GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(PerkDoorPlace.For(manager, this.m_request), 0.0);
+  }
+
+  // Delays stand still with the game, keys do not.
+  private cb func OnKey(event: ref<KeyInputEvent>) {
+    if Equals(event.GetAction(), EInputAction.IACT_Press) {
+      this.Check(1);
+    };
+  }
+
+  // A screen shows within a second. One that has not after three, or after the sixth key, never will.
+  public final func Check(keys: Int32) -> Void {
+    let request: ref<CustomPopupAttachRequest> = this.m_request;
+    if !IsDefined(this.m_popup) || this.m_popup.IsGone() || this.m_popup.IsShown() {
+      return;
+    };
+    this.m_popupKeys += keys;
+    if this.Since(this.m_popupSince) < 2.9 && this.m_popupKeys < 6 {
+      return;
+    };
+    this.Clear();
+    if IsDefined(request) && IsDefined(request.GetNotificationToken()) {
+      request.GetNotificationToken().TriggerCallback(request.GetNotificationData());
+    };
   }
 
   // The screen that stood when the game was left: nothing would ever close it.
@@ -883,6 +941,7 @@ public class PerkDoor extends ScriptableService {
       };
     };
     this.m_popup = null;
+    this.m_request = null;
   }
 
   public final func NewGame(controller: ref<inkGameController>) -> Void {
@@ -892,16 +951,57 @@ public class PerkDoor extends ScriptableService {
   }
 }
 
-@wrapMethod(LoadingScreenProgressBarController)
-protected cb func OnInitialize() -> Bool {
-  PerkDoor.Get().LoadingStarts(this);
-  return wrappedMethod();
+public class PerkDoorCheck extends DelayCallback {
+  private let m_popup: wref<PerkScreenPopup>;
+
+  public final static func Create(popup: ref<PerkScreenPopup>) -> ref<PerkDoorCheck> {
+    let self: ref<PerkDoorCheck> = new PerkDoorCheck();
+    self.m_popup = popup;
+    return self;
+  }
+
+  public func Call() -> Void {
+    if IsDefined(this.m_popup) && !this.m_popup.IsGone() {
+      PerkDoor.Get().Check(0);
+    };
+  }
 }
 
 @wrapMethod(LoadingScreenProgressBarController)
-protected cb func OnUninitialize() -> Bool {
-  PerkDoor.Get().LoadingEnds(this);
-  return wrappedMethod();
+public final func SetProgress(progress: Float) -> Void {
+  PerkDoor.Get().BarMoves();
+  wrappedMethod(progress);
+}
+
+// Codeware puts a screen in its place as soon as the game has made one. One that was taken back must not get it later.
+public class PerkDoorPlace extends CustomPopupAttachCallback {
+  public func Call() -> Void {
+    let popup: ref<PerkScreenPopup> = this.m_request.GetPopupController() as PerkScreenPopup;
+    if popup.IsGone() {
+      return;
+    };
+    if IsDefined(this.m_manager.m_notificationsContainer.GetWidget(this.m_request.GetQueueIndex())) {
+      this.m_manager.AttachPopup(this.m_request);
+    } else {
+      GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(this, 0.0);
+    };
+  }
+
+  public final static func For(manager: ref<CustomPopupManager>, request: ref<CustomPopupAttachRequest>) -> ref<PerkDoorPlace> {
+    let self: ref<PerkDoorPlace> = new PerkDoorPlace();
+    self.m_manager = manager;
+    self.m_request = request;
+    return self;
+  }
+}
+
+public class PerkScreenAsked extends Event {
+  public let popup: ref<PerkScreenPopup>;
+}
+
+@addMethod(PopupsManager)
+protected cb func OnEdgePerkScreenAsked_//OWN//(evt: ref<PerkScreenAsked>) -> Bool {
+  PerkDoor.Get().Show(evt.popup);
 }
 
 @wrapMethod(PopupsManager)
@@ -934,6 +1034,7 @@ public class PerkScreenPopup extends InMenuPopup {
   private let m_hints: ref<ButtonHintsEx>;
   private let m_isUp: Bool;
   private let m_isGone: Bool;
+  private let m_isShown: Bool;
 
   public final static func Make(screen: ref<PerkScreenInfo>, inWorld: Bool) -> ref<PerkScreenPopup> {
     let self: ref<PerkScreenPopup> = new PerkScreenPopup();
@@ -1013,7 +1114,11 @@ public class PerkScreenPopup extends InMenuPopup {
     return this.m_isGone;
   }
 
-  // The game ends while the screen stands.
+  public final func IsShown() -> Bool {
+    return this.m_isShown;
+  }
+
+  // The game ends while the screen stands, or it never showed.
   public final func Abandon() -> Void {
     this.m_isGone = true;
     this.Leave();
@@ -1035,6 +1140,7 @@ public class PerkScreenPopup extends InMenuPopup {
   // The keys are those of the screen's own input context, which is there by now.
   protected cb func OnShown() {
     super.OnShown();
+    this.m_isShown = true;
     this.DrawHints();
   }
 
