@@ -29,7 +29,7 @@ function firstNumber(own: string): number {
 /** `names`: the perks there are, each after those it needs. `gone`: those the modder has taken out since. */
 export function newPerkScript(own: string, names: readonly string[], gone: readonly string[]): string {
   const list = (all: readonly string[]): string => `[${all.map((n) => `n"${n}"`).join(", ")}]`;
-  const fill: Record<string, string> = { OWN: own, NAMES: list(names), GONE: list(gone), FIRST: String(firstNumber(own)) };
+  const fill: Record<string, string> = { OWN: own, MODULE: /^\d/.test(own) ? `m_${own}` : own, NAMES: list(names), GONE: list(gone), FIRST: String(firstNumber(own)) };
   // An empty list has no type the compiler could tell.
   return Script.replace(/^(.*)\/\/(NAMES|GONE)\/\/.*\n/gm, (line, _, k: string) => (fill[k] === "[]" ? "" : line)).replace(/\/\/([A-Z]+)\/\//g, (_, k: string) => fill[k]);
 }
@@ -104,8 +104,17 @@ public class EdgePerksNames extends ScriptableService {
     return TDBID.Create("NewPerks." + NameToString(name));
   }
 
-  public final static func NameOf(perk: gamedataNewPerkType) -> String {
-    return EnumValueToString("gamedataNewPerkType", Cast<Int64>(EnumInt(perk)));
+  // Its number in the game's list, or -1. The game's own way from a number to a name does not know names added to the list.
+  public final static func Number(name: CName) -> Int32 {
+    let list: ref<ReflectionEnum> = Reflection.GetEnum(n"gamedataNewPerkType");
+    if IsDefined(list) {
+      for one in list.GetConstants() {
+        if Equals(one.GetName(), name) {
+          return Cast<Int32>(one.GetValue());
+        };
+      }
+    };
+    return -1;
   }
 
   // False when the game does not know the perk: nothing may be done by a number that is another perk's.
@@ -115,7 +124,21 @@ public class EdgePerksNames extends ScriptableService {
       return false;
     };
     perk = record.Type();
-    return Equals(EdgePerksNames.NameOf(perk), NameToString(name));
+    return EnumInt(perk) == EdgePerksNames.Number(name);
+  }
+
+  public final func Level(perk: CName) -> Int32 {
+    let player: ref<GameObject> = GetPlayer(GetGameInstance());
+    let data: ref<PlayerDevelopmentData>;
+    let type: gamedataNewPerkType;
+    if !IsDefined(player) {
+      return 0;
+    };
+    data = PlayerDevelopmentSystem.GetData(player);
+    if !IsDefined(data) || !EdgePerksNames.Find(StringToName("//OWN//_" + NameToString(perk)), type) {
+      return 0;
+    };
+    return data.IsNewPerkBought(type);
   }
 }
 
@@ -123,12 +146,9 @@ public class EdgePerksNames extends ScriptableService {
 public abstract class TreePerks {
   // How often V has bought a new perk: TreePerks.Level(n"perk_1").
   public final static func Level(perk: CName) -> Int32 {
-    let data: ref<PlayerDevelopmentData> = PlayerDevelopmentSystem.GetData(GetPlayer(GetGameInstance()));
-    let type: gamedataNewPerkType;
-    if !IsDefined(data) || !EdgePerksNames.Find(StringToName("//OWN//_" + NameToString(perk)), type) {
-      return 0;
-    };
-    return data.IsNewPerkBought(type);
+    // Through the service: called from REDnode there is no object here, and the game's database ends the game without one.
+    let names: ref<EdgePerksNames> = GameInstance.GetScriptableServiceContainer().GetService(n"EdgePerks.//MODULE//.EdgePerksNames") as EdgePerksNames;
+    return IsDefined(names) ? names.Level(perk) : 0;
   }
 }
 
@@ -146,10 +166,16 @@ public abstract class EdgePerksKeep {
 
   // A perk was bought or given back.
   public final static func Changed(perk: gamedataNewPerkType, level: Int32) -> Void {
-    let name: CName = StringToName(EdgePerksNames.NameOf(perk));
-    if ArrayContains(EdgePerksNames.All(), name) || ArrayContains(EdgePerksNames.Gone(), name) {
-      EdgePerksKeep.Note(name, level);
-    };
+    for name in EdgePerksNames.All() {
+      if EnumInt(perk) == EdgePerksNames.Number(name) {
+        EdgePerksKeep.Note(name, level);
+      };
+    }
+    for name in EdgePerksNames.Gone() {
+      if EnumInt(perk) == EdgePerksNames.Number(name) {
+        EdgePerksKeep.Note(name, level);
+      };
+    }
   }
 
   // As the game's own reset does it, which ends at the last number of its own.
