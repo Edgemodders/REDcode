@@ -824,7 +824,9 @@ public class PerkDoor extends ScriptableService {
   private let m_popup: ref<PerkScreenPopup>;
   private let m_popupSince: Float;
   private let m_popupKeys: Int32;
-  private let m_request: ref<CustomPopupAttachRequest>;
+  // Weak: the game holds V until the last hold on a screen's notification is let go, the request's too. Whoever is to put
+  // the screen in its place keeps it until then, and after that only the screen has it.
+  private let m_request: wref<CustomPopupAttachRequest>;
 
   public final static func Get() -> ref<PerkDoor> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"//MODULE//.PerkDoor") as PerkDoor;
@@ -893,6 +895,7 @@ public class PerkDoor extends ScriptableService {
   public final func Show(popup: ref<PerkScreenPopup>) -> Void {
     let manager: ref<CustomPopupManager> = CustomPopupManager.GetInstance();
     let data: ref<CustomPopupNotificationData>;
+    let request: ref<CustomPopupAttachRequest>;
     if popup != this.m_popup || popup.IsGone() || ArrayContains(manager.m_notificationQueues, popup.GetQueueName()) {
       return;
     };
@@ -904,8 +907,9 @@ public class PerkDoor extends ScriptableService {
     data.isBlocking = popup.IsBlocking();
     data.useCursor = popup.UseCursor();
     ArrayPush(manager.m_notificationQueues, data.queueName);
-    this.m_request = CustomPopupAttachRequest.Create(popup, data, manager.m_gameController.ShowGameNotification(data), ArraySize(manager.m_notificationQueues) - 1);
-    GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(PerkDoorPlace.For(manager, this.m_request), 0.0);
+    request = CustomPopupAttachRequest.Create(popup, data, manager.m_gameController.ShowGameNotification(data), ArraySize(manager.m_notificationQueues) - 1);
+    GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(PerkDoorPlace.For(manager, request), 0.0);
+    this.m_request = request;
   }
 
   // Delays stand still with the game, keys do not.
@@ -918,6 +922,7 @@ public class PerkDoor extends ScriptableService {
   // A screen shows within a second. One that has not after three, or after the sixth key, never will.
   public final func Check(keys: Int32) -> Void {
     let request: ref<CustomPopupAttachRequest> = this.m_request;
+    let popup: ref<PerkScreenPopup> = this.m_popup;
     if !IsDefined(this.m_popup) || this.m_popup.IsGone() || this.m_popup.IsShown() {
       return;
     };
@@ -928,6 +933,8 @@ public class PerkDoor extends ScriptableService {
     this.Clear();
     if IsDefined(request) && IsDefined(request.GetNotificationToken()) {
       request.GetNotificationToken().TriggerCallback(request.GetNotificationData());
+    } else {
+      popup.LetGo();
     };
   }
 
@@ -982,6 +989,7 @@ public class PerkDoorPlace extends CustomPopupAttachCallback {
     };
     if IsDefined(this.m_manager.m_notificationsContainer.GetWidget(this.m_request.GetQueueIndex())) {
       this.m_manager.AttachPopup(this.m_request);
+      this.m_request = null;
     } else {
       GameInstance.GetDelaySystem(GetGameInstance()).DelayCallback(this, 0.0);
     };
@@ -1122,6 +1130,13 @@ public class PerkScreenPopup extends InMenuPopup {
   public final func Abandon() -> Void {
     this.m_isGone = true;
     this.Leave();
+  }
+
+  // In its place, but it never showed.
+  public final func LetGo() -> Void {
+    if IsDefined(this.m_notificationToken) {
+      this.ResetNotificationData();
+    };
   }
 
   // While playing, the game has to be told that a screen is up. In a menu it knows.
