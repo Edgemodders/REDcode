@@ -32,7 +32,7 @@ button.bbrow.on, .bbshapes button.on { border-color: var(--accent); background: 
 .bbbody .warn { color: var(--vscode-editorWarning-foreground); }
 
 /* Making one: the picture, its layers and the settings beside it. */
-.meshbody.bbedit { --side: 270px; min-width: 0; grid-template-columns: minmax(200px, 1fr) 14px var(--side); }
+.meshbody.bbedit { --side: 270px; min-width: 0; grid-template-columns: minmax(200px, 1fr) 14px minmax(0, var(--side)); }
 .meshbody.bbedit.drawerclosed { grid-template-columns: minmax(200px, 1fr) 24px; }
 .bbroom { flex: 1; min-height: 80px; display: grid; place-items: center; overflow: hidden; position: relative; touch-action: none; }
 .bbroom:focus { outline: none; }
@@ -90,3 +90,10 @@ button.bbothers { display: block; width: 100%; padding: 4px 8px 4px 24px; border
 /* Add Move's list is long: in a low window it scrolls. */
 .tlmenu { box-sizing: border-box; max-height: calc(100vh - 4px); overflow-y: auto; }
 .tlmenu > * { flex-shrink: 0; }
+/* A narrow tab (VS Code's Chat beside it): smaller columns, so the panel on the right stays whole. */
+@media (max-width: 860px) {
+  .bbbody { grid-template-columns: 184px minmax(150px, 1fr); gap: 8px; }
+  .meshbody.bbedit { grid-template-columns: minmax(150px, 1fr) 14px minmax(0, var(--side)); }
+  .meshbody.bbedit.drawerclosed { grid-template-columns: minmax(150px, 1fr) 24px; }
+  .bbnames { width: 104px; }
+}

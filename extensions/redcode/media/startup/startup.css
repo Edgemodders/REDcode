@@ -3,7 +3,7 @@
 #startup { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 12px; }
 .startnote { padding: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; max-width: 60ch; }
 .startbody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); }
-.meshbody.startview { --side: 280px; min-width: 0; grid-template-columns: minmax(200px, 1fr) 14px var(--side); }
+.meshbody.startview { --side: 280px; min-width: 0; grid-template-columns: minmax(200px, 1fr) 14px minmax(0, var(--side)); }
 .meshbody.startview.drawerclosed { grid-template-columns: minmax(200px, 1fr) 24px; }
 .meshbody.startview[hidden] { display: none; }
 .startleft { overflow: auto; padding-right: 12px; }
@@ -44,3 +44,14 @@ button.startplay { width: 68px; }
 
 /* --- the menu's panel and logo --- */
 .startscreen canvas.moves { cursor: move; touch-action: none; }
+/* A narrow tab (VS Code's Chat beside it): smaller columns, so the panel on the right stays whole. */
+@media (max-width: 860px) {
+  .startbody { grid-template-columns: 196px minmax(0, 1fr); }
+  /* The name on top, how long or what it is under it. */
+  .startrow { grid-template-columns: 14px minmax(0, 1fr) auto; row-gap: 0; }
+  .startrow > .startgrip, .startrow > .startplay { grid-row: 1 / span 2; }
+  .startrow > .startplay { grid-column: 3; }
+  .startrow > .dim { grid-column: 2; grid-row: 2; }
+  .meshbody.startview { grid-template-columns: minmax(150px, 1fr) 14px minmax(0, var(--side)); }
+  .meshbody.startview.drawerclosed { grid-template-columns: minmax(150px, 1fr) 24px; }
+}
