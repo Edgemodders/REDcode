@@ -208,7 +208,7 @@ PT0 showed that a save keeps a new perk by its name, and that a save made withou
 | What | How |
 |---|---|
 | The name | A perk's name in the game is `<mod>_perk_1`: its record, its entry in the game's list of perks, and a quest fact. The list is filled at each start, with numbers that begin at a place of the mod's own and go around what is taken. Only the name is kept in a save |
-| A save made without the mod | Each new perk's level is also in its quest fact, which such a save keeps (to be seen in the game: PR-10). At the next load with the mod the script buys back what is missing, without taking points again, and clears away the nameless entry the game left behind |
+| A save made without the mod | Each new perk's level is also in its quest fact, which such a save keeps (seen in the game 2027-01-01; the buying back is PR-10, still to be seen). At the next load with the mod the script buys back what is missing, without taking points again, and clears away the nameless entry the game left behind |
 | Reset | The game's own reset ends at the last number of its own list. The script gives the new perks back after it |
 
 | For the modder | |
@@ -231,7 +231,7 @@ PT0 showed that a save keeps a new perk by its name, and that a save made withou
 
 ## Not checked
 
-- PT4 in the game: seen on 2027-01-01, but for the box behind the text beside a perk and a screen asked for while the game loads, both mended since. The steps are PO-1 to PO-14 in [Testing](../testing.html).
-- PT5 in the game: the new perks show, unlock and take effect (2027-01-01). Their quest facts stayed 0 and a call from REDnode ended the game, both mended since and not seen again there. Above all, whether the quest facts of a perk survive a save made without the mod, and whether what is missing is then bought back. The steps are PR-1 to PR-12 in [Testing](../testing.html).
+- PT4 in the game: seen whole on 2027-01-01. The steps are PO-1 to PO-14 in [Testing](../testing.html).
+- PT5 in the game: the new perks show, unlock and take effect (2027-01-01). Their quest facts survive a save made without the mod (the same day). Still to be seen: whether what is missing is then bought back, and the mod's next version with a perk taken out. The steps are PR-1 to PR-12 in [Testing](../testing.html).
 - What happens to points already spent on a perk that a mod takes out of its tree: PT2's script gives them back (seen in the game, 2027-01-01, PG-3).
 - Whether **Custom Perk Framework** (Nexus 26771), which lists other mods' perk trees in one window, is worth supporting as another place to open a screen.

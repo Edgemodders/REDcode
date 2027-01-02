@@ -26,7 +26,6 @@
   "redcode": {
     "minBridgeVersion": "0.24.0",
     "heldBack": [
-      "newScreen",
       "newPerk",
       "menuMusic",
       "tryInGame"
